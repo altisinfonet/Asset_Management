@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.2.10** (milestone M2, the import polish before the founder's real-file trial). Tag `v0.2.10`; see the entry below for the commit.
+**Current version: 0.2.11** (milestone M2, the currency of a price column in an import). Tag `v0.2.11`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -36,6 +36,36 @@ commit (`git tag -a v0.2.4 -m "0.2.4: …"`) and push the tag.
 **Tags:** `v0.1.0` (`6634c54`), `v0.2.1` (`916b15c`) and `v0.2.2` (`2f7c467`) were added afterwards on their release merges;
 their `package.json` files still say `0.0.0` because versions were only introduced with 0.2.3. `v0.2.3` points at the commit
 that set the versions (the release content itself is `2d9a14b` plus that commit).
+
+---
+
+## 0.2.11 - 2026-11-27 - The currency a price column's header names
+
+One import item the 0.2.10 verification saw but did not change (AUDIT B.34, "seen, not changed"): a column titled "Price
+(Rs)" did not lend its currency to the plain numbers below it, so on a USD organisation one file gave INR (`Rs.44000/-`) and
+USD (`58000`) side by side. Branch `imp-header-currency` from `main` (`c83c157`); the release commit is tagged `v0.2.11`. One
+decision entry (ED-41), one contract change (`ImportMappingColumn.currency`, `ImportTemplateColumn.currency`,
+`ImportColumnProfile.currency_hint`, and texts), no migration. Verification: [AUDIT.md](AUDIT.md) B.35.
+
+### Added
+
+- **A currency in the price column's title counts for the whole column**: "Price (Rs)", "Cost in INR", "Price ₹", "Cost
+  (USD)", "Amount $", "Price EUR", "€", "£", "GBP" and the like, whole words only, with the "Rs" rule of 0.2.10 (the
+  organisation's rupee, else INR) and the same rule for "$" (the organisation's dollar, else USD).
+- **Match your columns** shows the currency of the Purchase cost column, for example "Currency: INR (from the column name
+  "Price (Rs)")", with a list to choose another currency or **Use the organisation's currency**. The choice is stored in the
+  mapping and kept by saved mappings.
+- **The dry run says once** when the prices are not in the organisation's currency: "Prices in this file are in INR; your
+  organisation uses USD. They are stored in INR." (`summary.currencies`, `summary.base_currency`). Nothing is converted.
+
+### Changed
+
+- **Which currency a price gets**, first to last: one written in the cell; a mapped Currency column; a currency set in the
+  wizard (beside Purchase cost, a fixed value, or **Currency of costs without one**); the column title; the organisation's.
+  Before, a Currency column came before the cell.
+- A price written with `$` (`$1,200`, `US$ 1,200`, `A$ 99`) names its dollar; before, it took the import's or the
+  organisation's currency. `US$1,200` and `A$ 99` are numbers (they were row errors).
+- Guide 1 ("Prices", step 4, step 6), walk-through steps 28 and 38, exit item 8 and "Changes in 0.2.11".
 
 ---
 

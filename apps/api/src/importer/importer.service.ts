@@ -911,7 +911,12 @@ export class ImportsService extends RegistryBase {
   async applyColumns(
     auth: AuthContext,
     id: string,
-    columns: Array<{ header: string; target: string | null; date_format?: string | undefined }>,
+    columns: Array<{
+      header: string;
+      target: string | null;
+      date_format?: string | undefined;
+      currency?: string | null | undefined;
+    }>,
     options: Record<string, unknown>,
   ): Promise<{ data: Record<string, unknown>; version: number }> {
     return this.tx(auth, async (trx) => {
@@ -931,6 +936,8 @@ export class ImportsService extends RegistryBase {
           index,
           target: hit?.target ?? null,
           ...(hit?.date_format ? { date_format: hit.date_format } : {}),
+          // ED-41: the Purchase cost column's currency choice travels with the saved mapping
+          ...(hit?.target && hit.currency !== undefined ? { currency: hit.currency } : {}),
         };
       });
       const merged = optionsSchema.parse({ ...this.options(job), ...options });

@@ -196,6 +196,19 @@ export const importsMessages = {
     autoNoneNote: 'We could not match any column. Choose a field for each column you want.',
     constantsHeading: 'Fixed values',
     constantsNote: 'Used for every row whose own cell is empty: {pairs}.',
+    currency: {
+      fromHeader: 'Currency: {currency} (from the column name "{header}")',
+      chosen: 'Currency: {currency} (chosen by you)',
+      constant: 'Currency: {currency} (a fixed value of this import)',
+      option: 'Currency: {currency} (the currency of costs without one, below)',
+      organisation: "Currency: {currency} (the organisation's currency)",
+      cellFirst: 'A price that names its currency ("$1,200", "€ 12") keeps it.',
+      cellThenColumn:
+        'A price that names its currency ("$1,200", "€ 12") keeps it; then the column "{column}".',
+      pickerFor: 'Currency of the prices in column {name}',
+      useHeader: 'From the column name ({currency})',
+      useOrganisation: "Use the organisation's currency ({currency})",
+    },
     problems: {
       category:
         'Choose a column for the category, or a default category below. Every asset needs one.',
@@ -369,6 +382,10 @@ export const importsMessages = {
       '{count} location sits below a parent location this import creates, so its last checks run when you import.',
     deferred_other:
       '{count} locations sit below a parent location this import creates, so their last checks run when you import.',
+    fileCurrency:
+      'Prices in this file are in {currency}; your organisation uses {organisation}. They are stored in {currency}.',
+    fileCurrencies:
+      'Prices in this file are in {currencies}; your organisation uses {organisation}. Each price is stored in its own currency, not converted.',
     checking: 'Checking your file...',
     waiting: 'Waiting for a worker to pick the check up.',
     progress: 'Checked {done} of {total} rows',

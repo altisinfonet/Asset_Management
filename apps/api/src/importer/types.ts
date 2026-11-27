@@ -55,6 +55,16 @@ export const mappingColumnSchema = z.strictObject({
   target: z.string().max(80).nullable(),
   /** Per-column override of the job's date format (`dmy`, `mdy`, `iso`). */
   date_format: z.enum(DATE_FORMATS).optional(),
+  /**
+   * ED-41, the column mapped to `purchase_cost` only: the currency of its plain numbers in place of the one its
+   * header names (`"Price (Rs)"`); null = none, the organisation's (or the import's default) currency.
+   * Omitted: the header's currency, if it names one.
+   */
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .nullable()
+    .optional(),
 });
 export const mappingSchema = z.strictObject({
   columns: z.array(mappingColumnSchema).max(500),

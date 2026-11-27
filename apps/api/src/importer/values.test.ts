@@ -3,6 +3,7 @@ import { guardFormula } from '../exports/index.js';
 import {
   cellText,
   currencyHint,
+  headerCurrency,
   normKey,
   parseBoolean,
   parseDate,
@@ -115,6 +116,63 @@ describe('numbers and money', () => {
     expect(currencyHint('44000 Rs', 'PKR')).toBe('PKR');
     expect(currencyHint('44000/-')).toBeNull();
     expect(currencyHint('Rsx 1')).toBeNull();
+  });
+
+  it('a dollar amount names its dollar (ED-41): "$" the fallback dollar or USD, "US$" / "A$" their own', () => {
+    expect(currencyHint('$1,200')).toBe('USD');
+    expect(currencyHint('$1,200', 'INR')).toBe('USD');
+    expect(currencyHint('$1,200', 'CAD')).toBe('CAD');
+    expect(currencyHint('US$ 1200', 'AUD')).toBe('USD');
+    expect(currencyHint('A$1200')).toBe('AUD');
+    expect(value(parseNumber('US$1,200.50'))).toBe(1200.5);
+    expect(value(parseNumber('A$ 99'))).toBe(99);
+  });
+});
+
+describe('header currency (ED-41)', () => {
+  it('reads the symbols, words and codes of ED-40 in a header', () => {
+    expect(headerCurrency('Price (Rs)')).toBe('INR');
+    expect(headerCurrency('Price (Rs.)')).toBe('INR');
+    expect(headerCurrency('Cost in INR')).toBe('INR');
+    expect(headerCurrency('cost_inr')).toBe('INR');
+    expect(headerCurrency('Price ₹')).toBe('INR');
+    expect(headerCurrency('Cost (USD)')).toBe('USD');
+    expect(headerCurrency('Amount $')).toBe('USD');
+    expect(headerCurrency('Price (US$)')).toBe('USD');
+    expect(headerCurrency('Price EUR')).toBe('EUR');
+    expect(headerCurrency('€')).toBe('EUR');
+    expect(headerCurrency('£')).toBe('GBP');
+    expect(headerCurrency('GBP')).toBe('GBP');
+    expect(headerCurrency('Price in euros')).toBe('EUR');
+    expect(headerCurrency('Price in rupees')).toBe('INR');
+    expect(headerCurrency('Cost (CHF)')).toBe('CHF');
+    expect(headerCurrency('PURCHASE PRICE (INR)')).toBe('INR');
+  });
+
+  it('"Rs" and "$" follow the organisation when it is a rupee or a dollar (the ED-40 rule)', () => {
+    expect(headerCurrency('Price (Rs)', 'USD')).toBe('INR');
+    expect(headerCurrency('Price (Rs)', 'PKR')).toBe('PKR');
+    expect(headerCurrency('Price (Rs)', 'LKR')).toBe('LKR');
+    expect(headerCurrency('Price (Rs)', 'NPR')).toBe('NPR');
+    expect(headerCurrency('Price (Rs)', 'MUR')).toBe('MUR');
+    expect(headerCurrency('Price (Rs)', 'SCR')).toBe('SCR');
+    expect(headerCurrency('Amount $', 'AUD')).toBe('AUD');
+    expect(headerCurrency('Amount $', 'INR')).toBe('USD');
+    expect(headerCurrency('Price (INR)', 'PKR')).toBe('INR');
+  });
+
+  it('counts whole tokens only and names no currency when there is none or two', () => {
+    expect(headerCurrency('Prsice')).toBeNull();
+    expect(headerCurrency('Rsvp cost')).toBeNull();
+    expect(headerCurrency('Costs')).toBeNull();
+    expect(headerCurrency('PriceINR')).toBeNull();
+    expect(headerCurrency('Purchase cost')).toBeNull();
+    expect(headerCurrency('Price')).toBeNull();
+    expect(headerCurrency('Price (USD/INR)')).toBeNull();
+    expect(headerCurrency('Price for ALL units')).toBeNull();
+    expect(headerCurrency('MRP')).toBeNull();
+    expect(headerCurrency('TOTAL COST ALL')).toBeNull();
+    expect(headerCurrency('Amount$')).toBeNull();
   });
 });
 

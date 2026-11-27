@@ -4,7 +4,14 @@ import { PRESETS } from './presets.js';
 import { analyseFile } from './analysis.js';
 import { FileFormatError } from './csv-reader.js';
 import { partialScore, suggestMapping } from './fields.js';
-import { type MapContext, checkMapping, mapRow, planColumns, summaryRowText } from './mapper.js';
+import {
+  type MapContext,
+  checkMapping,
+  costCurrency,
+  mapRow,
+  planColumns,
+  summaryRowText,
+} from './mapper.js';
 import { detectHeaderIndex, headerNames } from './reader.js';
 import { templateCsv, templateOf, templateXlsx } from './template-files.js';
 import { optionsSchema } from './types.js';
@@ -332,6 +339,147 @@ describe('row mapping', () => {
       ['purchase_cost', 'number'],
     ]);
     expect(record.f.serial).toBe('ok');
+  });
+
+  describe('the currency of a cost (ED-41)', () => {
+    const plan = (
+      headers: string[],
+      columns: Array<{ index: number; target: string | null; currency?: string | null }>,
+      options: Record<string, unknown> = {},
+      constants: Record<string, string> = {},
+      base = 'USD',
+    ): MapContext => ({
+      columns: planColumns('asset', { columns }, headers, base),
+      options: optionsSchema.parse(options),
+      baseCurrency: base,
+      constants,
+    });
+    const cost = (cells: string[], c: MapContext) => {
+      const { record, issues } = mapRow(cells, c);
+      expect(issues).toEqual([]);
+      return record.f.purchase_cost;
+    };
+
+    it('plain numbers of a "Price (Rs)" column are INR on a USD organisation; a cell with "$" still wins', () => {
+      const c = plan(
+        ['Tag', 'Price (Rs)'],
+        [
+          { index: 0, target: 'asset_tag' },
+          { index: 1, target: 'purchase_cost' },
+        ],
+      );
+      expect(cost(['A1', '58000'], c)).toEqual({ amount_minor: 5800000, currency: 'INR' });
+      expect(cost(['A2', 'Rs.44000/-'], c)).toEqual({ amount_minor: 4400000, currency: 'INR' });
+      expect(cost(['A3', '₹ 58,000'], c)).toEqual({ amount_minor: 5800000, currency: 'INR' });
+      expect(cost(['A4', '$1,200'], c)).toEqual({ amount_minor: 120000, currency: 'USD' });
+      expect(cost(['A5', 'EUR 99'], c)).toEqual({ amount_minor: 9900, currency: 'EUR' });
+    });
+
+    it('a mapped Currency column beats the header; the cell beats the Currency column', () => {
+      const c = plan(
+        ['Price (Rs)', 'Curr'],
+        [
+          { index: 0, target: 'purchase_cost' },
+          { index: 1, target: 'currency' },
+        ],
+      );
+      expect(cost(['58000', 'gbp'], c)).toEqual({ amount_minor: 5800000, currency: 'GBP' });
+      expect(cost(['58000', ''], c)).toEqual({ amount_minor: 5800000, currency: 'INR' });
+      expect(cost(['€ 12', 'GBP'], c)).toEqual({ amount_minor: 1200, currency: 'EUR' });
+    });
+
+    it('a currency chosen in the wizard, a fixed value and the default currency beat the header', () => {
+      const headers = ['Price (Rs)'];
+      const col = { index: 0, target: 'purchase_cost' };
+      expect(cost(['10'], plan(headers, [{ ...col, currency: 'EUR' }]))).toMatchObject({
+        currency: 'EUR',
+      });
+      expect(cost(['10'], plan(headers, [col], {}, { currency: 'gbp' }))).toMatchObject({
+        currency: 'GBP',
+      });
+      expect(cost(['10'], plan(headers, [col], { default_currency: 'CHF' }))).toMatchObject({
+        currency: 'CHF',
+      });
+      // the chosen currency comes before a fixed value and the option
+      expect(
+        cost(
+          ['10'],
+          plan(
+            headers,
+            [{ ...col, currency: 'EUR' }],
+            { default_currency: 'CHF' },
+            { currency: 'GBP' },
+          ),
+        ),
+      ).toMatchObject({ currency: 'EUR' });
+    });
+
+    it('"Use the organisation\'s currency" (currency null) drops the header; no hint means the organisation\'s', () => {
+      const col = { index: 0, target: 'purchase_cost' };
+      expect(cost(['10'], plan(['Price (Rs)'], [{ ...col, currency: null }]))).toMatchObject({
+        currency: 'USD',
+      });
+      expect(
+        cost(
+          ['10'],
+          plan(['Price (Rs)'], [{ ...col, currency: null }], { default_currency: 'CHF' }),
+        ),
+      ).toMatchObject({ currency: 'CHF' });
+      expect(cost(['10'], plan(['Price'], [col]))).toMatchObject({ currency: 'USD' });
+      expect(cost(['10'], plan(['Price (Rs)'], [col], {}, {}, 'PKR'))).toMatchObject({
+        currency: 'PKR',
+      });
+      // "Rs" in a cell follows the column's rupee
+      expect(cost(['Rs 10'], plan(['Price (LKR)'], [col]))).toMatchObject({ currency: 'LKR' });
+    });
+
+    it('costCurrency names the level that decided', () => {
+      const base = {
+        cell: '10',
+        column: null,
+        chosen: undefined,
+        constant: null,
+        option: null,
+        header: 'INR',
+        base: 'USD',
+      };
+      expect(costCurrency(base)).toEqual({ currency: 'INR', source: 'header' });
+      expect(costCurrency({ ...base, cell: '$10' })).toEqual({ currency: 'USD', source: 'cell' });
+      expect(costCurrency({ ...base, column: 'eur' })).toEqual({
+        currency: 'EUR',
+        source: 'column',
+      });
+      expect(costCurrency({ ...base, chosen: 'GBP' })).toEqual({
+        currency: 'GBP',
+        source: 'chosen',
+      });
+      expect(costCurrency({ ...base, constant: 'CHF' })).toEqual({
+        currency: 'CHF',
+        source: 'constant',
+      });
+      expect(costCurrency({ ...base, option: 'JPY' })).toEqual({
+        currency: 'JPY',
+        source: 'option',
+      });
+      expect(costCurrency({ ...base, chosen: null })).toEqual({ currency: 'USD', source: 'base' });
+      expect(costCurrency({ ...base, header: null })).toEqual({ currency: 'USD', source: 'base' });
+    });
+
+    it('a currency on a column that is not Purchase cost is a mapping problem', () => {
+      const issues = checkMapping(
+        'asset',
+        {
+          columns: [
+            { index: 0, target: 'asset_tag', currency: 'INR' },
+            { index: 1, target: 'category' },
+          ],
+        },
+        optionsSchema.parse({}),
+        new Set(),
+        2,
+      );
+      expect(issues.map((i) => i.code)).toContain('target');
+    });
   });
 
   it('checks enums', () => {

@@ -8,6 +8,7 @@ import {
   importsApi,
   importTemplatesApi,
   type ImportJob,
+  type ImportMapping,
   type ImportUpdate,
   type ImportValue,
 } from '@/lib/imports/api';
@@ -48,6 +49,23 @@ const MAPPING = {
     { index: 2, target: 'category' },
     { index: 3, target: 'location' },
     { index: 4, target: null },
+  ],
+};
+
+/** ED-41: a price column whose header names the currency, plain numbers, a rupee cell and a dollar cell. */
+const PRICE_CSV = [
+  'Serial Number,Asset ID,Category,Price (Rs)',
+  '5CG0601,CUR-0601,Chromebook,58000',
+  '5CG0602,CUR-0602,Chromebook,Rs.44000',
+  '5CG0603,CUR-0603,Chromebook,$1200',
+].join('\n');
+
+const PRICE_MAPPING: ImportMapping = {
+  columns: [
+    { index: 0, target: 'serial' },
+    { index: 1, target: 'asset_tag' },
+    { index: 2, target: 'category' },
+    { index: 3, target: 'purchase_cost' },
   ],
 };
 
@@ -471,6 +489,65 @@ describe('import: match the columns', () => {
     expect(within(preview).getAllByRole('row', { hidden: true })).toHaveLength(6);
   });
 
+  it('shows the currency a "Price (Rs)" header gives the Purchase cost and lets the person change it (ED-41)', async () => {
+    const job = await mapped(PRICE_CSV, { mapping: PRICE_MAPPING });
+    open(job.id);
+    const user = userEvent.setup();
+    const { container } = renderApp(<JobScreen />);
+    const table = await mappingTable();
+    const note = await within(table).findByTestId('import-cost-currency');
+    expect(note).toHaveTextContent('Currency: INR (from the column name "Price (Rs)")');
+    expect(note).toHaveTextContent('A price that names its currency ("$1,200", "€ 12") keeps it.');
+    const picker = within(table).getByRole('combobox', {
+      name: 'Currency of the prices in column Price (Rs)',
+    });
+    expect(picker).toHaveTextContent('From the column name (INR)');
+    await expectNoA11yViolations(container);
+
+    await user.click(picker);
+    await user.click(
+      await screen.findByRole('option', { name: "Use the organisation's currency (USD)" }),
+    );
+    expect(note).toHaveTextContent("Currency: USD (the organisation's currency)");
+    await user.click(picker);
+    await user.click(await screen.findByRole('option', { name: 'EUR - Euro' }));
+    expect(note).toHaveTextContent('Currency: EUR (chosen by you)');
+    // only the Purchase cost column has the control
+    expect(within(table).getAllByTestId('import-cost-currency')).toHaveLength(1);
+
+    // the choice is part of the mapping the dry run uses
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(async () =>
+      expect((await importsApi.get(job.id)).value.mapping.columns[3]).toMatchObject({
+        target: 'purchase_cost',
+        currency: 'EUR',
+      }),
+    );
+  });
+
+  it('keeps a saved currency choice and drops it when the column maps elsewhere (ED-41)', async () => {
+    const job = await mapped(PRICE_CSV, {
+      mapping: {
+        columns: PRICE_MAPPING.columns.map((c) =>
+          c.target === 'purchase_cost' ? { ...c, currency: null } : c,
+        ),
+      },
+    });
+    open(job.id);
+    const user = userEvent.setup();
+    renderApp(<JobScreen />);
+    const table = await mappingTable();
+    expect(await within(table).findByTestId('import-cost-currency')).toHaveTextContent(
+      "Currency: USD (the organisation's currency)",
+    );
+    expect(
+      within(table).getByRole('combobox', { name: 'Currency of the prices in column Price (Rs)' }),
+    ).toHaveTextContent("Use the organisation's currency (USD)");
+    await user.click(within(table).getByRole('combobox', { name: 'Field for column Price (Rs)' }));
+    await user.click(await screen.findByRole('option', { name: 'Notes' }));
+    expect(within(table).queryByTestId('import-cost-currency')).not.toBeInTheDocument();
+  });
+
   it('blocks the dry run until the asset has a category: a column, or a default', async () => {
     const job = await analysed(CSV);
     open(job.id);
@@ -825,6 +902,40 @@ describe('import: the dry run', () => {
     expect(await screen.findByTestId('import-tile-create', {}, { timeout: 8000 })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Run the dry run again' })).toBeVisible();
     void user;
+  });
+
+  it("says once that the prices are not in the organisation's currency and are stored as written (ED-41)", async () => {
+    const rupees = PRICE_CSV.split('\n').slice(0, 3).join('\n');
+    const job = await reviewed(rupees, { mapping: PRICE_MAPPING });
+    open(job.id);
+    const { container, unmount } = renderApp(<JobScreen />);
+    expect(await screen.findByTestId('import-currency-note')).toHaveTextContent(
+      'Prices in this file are in INR; your organisation uses USD. They are stored in INR.',
+    );
+    expect(screen.getAllByTestId('import-currency-note')).toHaveLength(1);
+    await expectNoA11yViolations(container);
+    unmount();
+
+    const mixed = await reviewed(PRICE_CSV, { mapping: PRICE_MAPPING });
+    open(mixed.id);
+    renderApp(<JobScreen />);
+    expect(await screen.findByTestId('import-currency-note')).toHaveTextContent(
+      'Prices in this file are in INR and USD; your organisation uses USD. Each price is stored in its own currency, not converted.',
+    );
+  });
+
+  it("says nothing about currencies when every price is in the organisation's currency", async () => {
+    const job = await reviewed(
+      'Serial Number,Asset ID,Category,Price\n5CG0701,CUR-0701,Chromebook,100',
+      {
+        mapping: PRICE_MAPPING,
+      },
+    );
+    expect(job.summary).toMatchObject({ currencies: [{ currency: 'USD', n: 1 }] });
+    open(job.id);
+    renderApp(<JobScreen />);
+    expect(await screen.findByTestId('import-tile-create')).toBeVisible();
+    expect(screen.queryByTestId('import-currency-note')).not.toBeInTheDocument();
   });
 
   it('stops a check that is running', async () => {

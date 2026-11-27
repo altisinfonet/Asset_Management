@@ -113,7 +113,12 @@ export interface MockMappingTemplate {
   name: string;
   description: string | null;
   entity_type: S['ImportJob']['entity_type'];
-  columns: Array<{ header: string; target: string | null; date_format?: string }>;
+  columns: Array<{
+    header: string;
+    target: string | null;
+    date_format?: string;
+    currency?: string | null;
+  }>;
   options: Record<string, unknown>;
   created_at: string;
   updated_at: string;

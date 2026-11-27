@@ -89,11 +89,22 @@ export class ImportTemplatesService extends RegistryBase {
 
   private checkColumns(
     entity: EntityType,
-    columns: ReadonlyArray<{ header: string; target: string | null }>,
+    columns: ReadonlyArray<{ header: string; target: string | null; currency?: string | null }>,
   ): void {
     const errors: FieldError[] = [];
     const seen = new Set<string>();
     columns.forEach((c, i) => {
+      if (
+        c.currency !== undefined &&
+        (!c.target ||
+          c.target.startsWith(CUSTOM_PREFIX) ||
+          specOf(entity, c.target)?.kind !== 'money')
+      )
+        errors.push({
+          pointer: `/columns/${i}/currency`,
+          message: 'Only the column mapped to Purchase cost can have a currency.',
+          code: 'invalid',
+        });
       if (!c.target) return;
       const known = c.target.startsWith(CUSTOM_PREFIX)
         ? entity === 'asset'
@@ -141,7 +152,12 @@ export class ImportTemplatesService extends RegistryBase {
           const mapped = (
             (
               job.mapping as {
-                columns?: Array<{ index: number; target: string | null; date_format?: string }>;
+                columns?: Array<{
+                  index: number;
+                  target: string | null;
+                  date_format?: string;
+                  currency?: string | null;
+                }>;
               }
             ).columns ?? []
           ).filter((c) => c.target);
@@ -149,6 +165,7 @@ export class ImportTemplatesService extends RegistryBase {
             header: headers[c.index] ?? `Column ${c.index + 1}`,
             target: c.target,
             ...(c.date_format ? { date_format: c.date_format as never } : {}),
+            ...(c.currency !== undefined ? { currency: c.currency } : {}),
           }));
           options = { ...(job.options as object), ...options };
         }

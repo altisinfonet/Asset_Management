@@ -16,9 +16,11 @@ import {
   commit,
   contractViolations,
   createTenant,
+  csv,
   dryRun,
   newTenancy,
   ownerTenantSql,
+  patchImport,
   registryCounts,
   startImportApp,
 } from './support.js';
@@ -284,6 +286,132 @@ describe.skipIf(!dbEnabled)(`import corpus (${mode})`, () => {
       { amount_minor: 4400000, currency: 'USD' },
       null,
     ]);
+  });
+
+  describe('a header that names the currency (ED-41)', () => {
+    const INR = (minor: number) => ({ amount_minor: minor, currency: 'INR' });
+
+    it('"Price (Rs)" on a USD organisation: every plain number is INR, a "$" cell is USD, a Currency cell wins', async () => {
+      const job = await analyse('price-rs-header.csv');
+      expect(targetsOf(job)).toMatchObject({ 'Price (Rs)': 'purchase_cost', Currency: 'currency' });
+      expect(job.profile.map((p: Json) => p.currency_hint)).toEqual([
+        null,
+        null,
+        null,
+        null,
+        'INR',
+        null,
+      ]);
+      const { done, rows } = await dry(job);
+      expect(rows.map((r) => r.outcome)).toEqual(Array(7).fill('create'));
+      expect(done.summary).toMatchObject({
+        base_currency: 'USD',
+        currencies: [
+          { currency: 'INR', n: 5 },
+          { currency: 'EUR', n: 1 },
+          { currency: 'USD', n: 1 },
+        ],
+      });
+      const { assets } = await commitAll(done);
+      expect(assets.map((a) => a!.purchase_cost)).toEqual([
+        INR(5800000),
+        INR(4400000),
+        INR(4400000),
+        INR(5800000),
+        INR(11490000),
+        { amount_minor: 120000, currency: 'USD' },
+        { amount_minor: 99000, currency: 'EUR' },
+      ]);
+    });
+
+    it('the Currency column beats the header on every row; a cell still beats the Currency column', async () => {
+      const body = Buffer.from(
+        csv([
+          ['Serial Number', 'Name', 'Category', 'Price (Rs)', 'Currency'],
+          ['PC-001', 'A', 'Laptops', '58000', 'GBP'],
+          ['PC-002', 'B', 'Laptops', '₹ 100', 'GBP'],
+          ['PC-003', 'C', 'Laptops', '200', ''],
+        ]),
+        'utf8',
+      );
+      const job = await analyzed(ih, admin(), t.tenantId, 'asset', {
+        filename: 'price-currency-column.csv',
+        body,
+      });
+      const { done } = await dry(job);
+      const { assets } = await commitAll(done);
+      expect(assets.map((a) => a!.purchase_cost)).toEqual([
+        { amount_minor: 5800000, currency: 'GBP' },
+        INR(10000),
+        INR(20000),
+      ]);
+    });
+
+    it('the wizard\'s choice is stored in the mapping, kept by a saved template, and "none" means the organisation\'s', async () => {
+      const job = await analyse('price-rs-header.csv');
+      const columns = job.mapping.columns.map((c: Json) =>
+        c.target === 'purchase_cost' ? { ...c, currency: null } : c,
+      );
+      const patched = await patchImport(admin(), job.id, { mapping: { columns } });
+      expect(patched.status, patched.raw).toBe(200);
+      expect(patched.body.mapping.columns[4]).toMatchObject({
+        target: 'purchase_cost',
+        currency: null,
+      });
+      const { done, rows } = await dry(job);
+      expect(rows.map((r) => r.mapped?.f?.purchase_cost?.currency ?? null)).toEqual([
+        'USD',
+        'USD',
+        'INR',
+        'INR',
+        'USD',
+        'USD',
+        'EUR',
+      ]);
+      expect(done.summary.currencies).toEqual([
+        { currency: 'USD', n: 4 },
+        { currency: 'INR', n: 2 },
+        { currency: 'EUR', n: 1 },
+      ]);
+      // a currency chosen in the picker: EUR for the plain numbers
+      const chosen = job.mapping.columns.map((c: Json) =>
+        c.target === 'purchase_cost' ? { ...c, currency: 'EUR' } : c,
+      );
+      expect((await patchImport(admin(), job.id, { mapping: { columns: chosen } })).status).toBe(
+        200,
+      );
+      const tpl = await admin().post('/v1/import-templates', {
+        name: `Rupee prices ${Date.now()}`,
+        from_import_id: job.id,
+      });
+      expect(tpl.status, tpl.raw).toBe(201);
+      expect(tpl.body.columns).toContainEqual({
+        header: 'Price (Rs)',
+        target: 'purchase_cost',
+        currency: 'EUR',
+      });
+      const next = await analyse('price-rs-header.csv');
+      const applied = await admin().post(`/v1/imports/${next.id}/apply-template`, {
+        template_id: tpl.body.id,
+      });
+      expect(applied.status, applied.raw).toBe(200);
+      expect(applied.body.mapping.columns[4]).toMatchObject({
+        target: 'purchase_cost',
+        currency: 'EUR',
+      });
+      const again = await dry(next);
+      expect(again.rows[0]!.mapped.f.purchase_cost).toEqual({
+        amount_minor: 5800000,
+        currency: 'EUR',
+      });
+      // a currency on another column is refused when a template is saved
+      const bad = await admin().post('/v1/import-templates', {
+        name: `bad ${Date.now()}`,
+        entity_type: 'asset',
+        columns: [{ header: 'Serial', target: 'serial', currency: 'INR' }],
+      });
+      expect(bad.status).toBe(422);
+    });
   });
 
   it('quoted fields with delimiters, doubled quotes and line breaks; a bare inch mark is kept', async () => {

@@ -6379,7 +6379,7 @@ export interface components {
              * @enum {string}
              */
             number_format?: "auto" | "dot" | "comma";
-            /** @description Currency of costs that name none; else the organisation's base currency. */
+            /** @description Currency of costs that name none, in the cell or in a Currency column; it comes before the currency the Purchase cost header names (ED-41). Else the header's, else the organisation's base currency. */
             default_currency?: string;
             /** @description Source recorded with a mapped external id (default `import`; the Google preset uses `google_admin`). */
             external_source?: string;
@@ -6427,6 +6427,8 @@ export interface components {
              * @enum {string}
              */
             date_format?: "auto" | "iso" | "dmy" | "mdy";
+            /** @description [ED-41] Only on the column mapped to `purchase_cost`: the currency of its plain numbers, in place of the one its header names (`currency_hint` of the column profile: "Price (Rs)" is INR). `null` = none ("Use the organisation's currency": the Default currency option, else the organisation's). Omit it to take the header's currency. A currency written in the cell, then a mapped Currency column, still come first; amounts are never converted. */
+            currency?: string | null;
         };
         ImportMapping: {
             columns: components["schemas"]["ImportMappingColumn"][];
@@ -6486,6 +6488,8 @@ export interface components {
             max_length: number;
             /** @description Up to five distinct values. */
             samples: string[];
+            /** @description [ED-41] The currency the header names ("Price (Rs)", "Cost in INR", "Price ₹", "Cost (USD)", "Amount $", "€"), whole words only; "Rs" and "$" are the organisation's currency when it is a rupee or a dollar, else INR and USD. Null when the header names none or two. Mapped to `purchase_cost`, it is the currency of the column's plain numbers unless the mapping column sets `currency`. Absent on imports analysed before 0.2.11. */
+            currency_hint?: string | null;
         };
         RowIssue: {
             /** @description The target field the problem belongs to (`serial`, `cf:os_version`), or null for the row as a whole. */
@@ -6560,7 +6564,7 @@ export interface components {
             cancel_requested: boolean;
             /** @description Why a failed import failed (a sentence; for a bad file it names the line). */
             error: string | null;
-            /** @description After a dry run: `counts`, `errors_by_code`, `skipped_by_code` (why rows are skipped, `[{ code, n }]`: `exists`, `unchanged`, `duplicate-in-file`, `summary-row`; ED-40), `will_create` (references the commit would create, with counts) and `validated_at_commit` (rows whose last checks wait for the commit: a location below a parent the same import creates, ED-29). On a preset import: `setup` (what creating the import created). */
+            /** @description After a dry run: `counts`, `errors_by_code`, `skipped_by_code` (why rows are skipped, `[{ code, n }]`: `exists`, `unchanged`, `duplicate-in-file`, `summary-row`; ED-40), `will_create` (references the commit would create, with counts), `validated_at_commit` (rows whose last checks wait for the commit: a location below a parent the same import creates, ED-29), `currencies` (the currencies of the purchase costs the commit would write, `[{ currency, n }]`, ED-41) and `base_currency` (the organisation's; prices are stored in their own currency, never converted). On a preset import: `setup` (what creating the import created). */
             summary: {
                 [key: string]: unknown;
             } | null;
@@ -6727,6 +6731,8 @@ export interface components {
             target: string | null;
             /** @enum {string} */
             date_format?: "auto" | "iso" | "dmy" | "mdy";
+            /** @description [ED-41] The Purchase cost column's currency choice, as `ImportMappingColumn.currency`. */
+            currency?: string | null;
         };
         ImportTemplate: {
             /** Format: uuid */

@@ -14,8 +14,19 @@ column is which, look at a preview, and only then save. This guide uses a small 
   97-2003 Workbook) is refused: open it in Excel and use Save As. Keep the rows on the first sheet, with the column
   titles in the first row. A file can hold up to 100,000 rows. The upload screen shows the size limit.
 - **Prices** may be written as plain numbers (`44000`, `44,000.00`, `1,14,900.00`) or with a currency, as registers
-  often do: `Rs.44000/-`, `Rs 44,000/-`, `INR 44000`, `₹ 58,000`, `$1,299.99`, `1.234,50 €`. A word such as "donated"
-  is an error for that row.
+  often do: `Rs.44000/-`, `Rs 44,000/-`, `INR 44000`, `₹ 58,000`, `$1,299.99`, `US$ 1,200`, `1.234,50 €`. A word such
+  as "donated" is an error for that row.
+  - **A currency in the column title counts for the whole column.** When the title of the price column names a
+    currency, such as **Price (Rs)**, **Cost in INR**, **Price ₹**, **Cost (USD)**, **Amount $**, **Price EUR** or
+    **£**, the plain numbers of that column are in that currency: `58000` under **Price (Rs)** is 58,000 rupees, even
+    when your organisation uses US dollars. The word must stand on its own ("Rs" inside another word does not count).
+    "Rs" is the rupee of your organisation when it uses one (Pakistani, Sri Lankan, Nepalese, Mauritian or Seychelles
+    rupee), else the Indian rupee; "$" is likewise your organisation's dollar, else the US dollar.
+  - **Which currency wins**, first to last: a currency written in the cell itself (`$1,200` under **Price (Rs)** stays
+    dollars); a **Currency** column of the file, on the rows where it is filled; a currency you set in the wizard (the
+    one you choose beside **Purchase cost** in step 4, a fixed currency, or **Currency of costs without one**); the
+    currency in the column title; your organisation's currency.
+  - Prices are stored in their own currency. Nothing is converted.
 - **One row per device.** Every device needs a **category** (for example "Laptops" or "Phones and tablets"). If your
   sheet has no category column, you can choose one category for the whole file in step 4.
 - **Get the order right.** An asset can only point at things that exist, or that the import is allowed to create:
@@ -66,6 +77,10 @@ at a glance.
    import)** for a column you do not need.
 2. Make sure the **Category (required)** field is matched to a column. No category column? Choose one under **Defaults
    for empty cells**.
+   - Under the column matched to **Purchase cost**, a line says which currency its plain numbers get, for example
+     **Currency: INR (from the column name "Price (Rs)")**. To change it, open the list below that line: choose another
+     currency, or **Use the organisation's currency**. Your choice is kept in the mapping, so a saved mapping brings it
+     back next time. A price that names its own currency (`$1,200`) keeps it.
 3. Below the table, check **Duplicates and settings**:
 
    - **Recognise existing assets by**: how the tracker decides that a row is a device it already has (**Tag, else
@@ -126,6 +141,8 @@ The four boxes tell you the story: **Will create**, **Will update**, **Skipped**
   before you press **Import** (a tag or serial number someone else takes, a record someone edits) is decided then. In a
   locations import, the rows below a parent location that the same import creates are counted in that line too: their
   last checks run when you import.
+- When the prices of the file are not in your organisation's currency, one more line says so, for example **Prices in
+  this file are in INR; your organisation uses USD. They are stored in INR.** The amounts are not converted.
 
 - **Why rows were rejected** lists the problems, in plain words, with the column they are about.
 - **Records the import would create on the way** lists the places and models that will be made, for example the new

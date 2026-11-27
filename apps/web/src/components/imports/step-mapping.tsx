@@ -29,8 +29,10 @@ import {
   type ImportTemplate,
 } from '@/lib/imports/api';
 import { importErrorText, type ImportErrorText } from '@/lib/imports/error-text';
+import { useAuth } from '@/lib/auth/auth-context';
 import {
   columnsOf,
+  costCurrencyOf,
   hasDateTarget,
   hasNumberTarget,
   mappedCount,
@@ -40,8 +42,10 @@ import {
   needsDateFormat,
   targetOfColumn,
   targetOptionsFor,
+  withCurrency,
   withDateFormat,
   withTarget,
+  type CostCurrency,
   type MappingProblem,
 } from '@/lib/imports/helpers';
 import { useCustomFields, useLookups } from '@/lib/registry/queries';
@@ -49,6 +53,47 @@ import { routes } from '@/lib/routes';
 
 const NONE = '__none__';
 const JOB_FORMAT = '__job__';
+const HEADER_CURRENCY = '__header__';
+const ORG_CURRENCY = '__organisation__';
+
+/** The ISO 4217 codes the currency picker offers (the browser's list; a short one where it has none). */
+const currencyCodes: readonly string[] = (() => {
+  try {
+    const all = (Intl as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.(
+      'currency',
+    );
+    if (all && all.length > 0) return all;
+  } catch {
+    // fall through to the short list
+  }
+  return [
+    'AUD',
+    'CAD',
+    'CHF',
+    'CNY',
+    'EUR',
+    'GBP',
+    'INR',
+    'JPY',
+    'LKR',
+    'NPR',
+    'PKR',
+    'SGD',
+    'USD',
+  ];
+})();
+
+const currencyNames = (() => {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'currency' });
+  } catch {
+    return null;
+  }
+})();
+const currencyLabel = (code: string): string => {
+  const name = currencyNames?.of(code);
+  return name && name !== code ? `${code} - ${name}` : code;
+};
 const SAVED_NONE = '__none_saved__';
 const PREVIEW_ROWS = 5;
 
@@ -146,16 +191,20 @@ export function StepMapping({
     enabled: canRun,
   });
 
+  const { me } = useAuth();
+  const organisationCurrency = me?.tenant.base_currency ?? 'USD';
   const headers = useMemo(() => job.headers ?? [], [job.headers]);
   const [mapping, setMapping] = useState<ImportMapping>(() => ({
     ...job.mapping,
-    columns: headers.map((_, index) => ({
-      index,
-      target: targetOfColumn(job.mapping, index),
-      ...(columnsOf(job.mapping).find((c) => c.index === index)?.date_format
-        ? { date_format: columnsOf(job.mapping).find((c) => c.index === index)!.date_format }
-        : {}),
-    })),
+    columns: headers.map((_, index) => {
+      const saved = columnsOf(job.mapping).find((c) => c.index === index);
+      return {
+        index,
+        target: targetOfColumn(job.mapping, index),
+        ...(saved?.date_format ? { date_format: saved.date_format } : {}),
+        ...(saved && saved.currency !== undefined ? { currency: saved.currency } : {}),
+      };
+    }),
   }));
   const [edit, setEdit] = useState<EditableOptions>(() => editableOf(job.options));
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
@@ -207,6 +256,41 @@ export function StepMapping({
     profile: profileOf(index),
   }));
 
+  // ED-41: the currency of the plain numbers in the Purchase cost column, and the picker that changes it
+  const cost =
+    entity === 'asset'
+      ? costCurrencyOf(mapping, headers, job.profile, edit, organisationCurrency)
+      : null;
+  const costLine = (c: CostCurrency): string => {
+    switch (c.source) {
+      case 'header':
+        return t('importMapping.currency.fromHeader', { currency: c.currency, header: c.header });
+      case 'chosen':
+        return t('importMapping.currency.chosen', { currency: c.currency });
+      case 'constant':
+        return t('importMapping.currency.constant', { currency: c.currency });
+      case 'option':
+        return t('importMapping.currency.option', { currency: c.currency });
+      case 'organisation':
+        return t('importMapping.currency.organisation', { currency: c.currency });
+    }
+  };
+  const currencyOptions = (c: CostCurrency) => [
+    ...(c.hint
+      ? [
+          {
+            value: HEADER_CURRENCY,
+            label: t('importMapping.currency.useHeader', { currency: c.hint }),
+          },
+        ]
+      : []),
+    {
+      value: ORG_CURRENCY,
+      label: t('importMapping.currency.useOrganisation', { currency: organisationCurrency }),
+    },
+    ...currencyCodes.map((code) => ({ value: code, label: currencyLabel(code) })),
+  ];
+
   const targetSelectOptions = useMemo(
     () => [
       { value: NONE, label: t('importMapping.doNotImport') },
@@ -242,15 +326,52 @@ export function StepMapping({
       id: 'field',
       header: t('importMapping.columns.field'),
       cell: (row) => (
-        <Select
-          size="sm"
-          variant="ghost"
-          className="-ml-2 min-w-48"
-          aria-label={t('importMapping.chooseFor', { name: row.header })}
-          value={targetOfColumn(mapping, row.index) || NONE}
-          options={targetSelectOptions}
-          onValueChange={(value) => setTarget(row.index, value === NONE ? null : value)}
-        />
+        <span className="flex flex-col items-start gap-1">
+          <Select
+            size="sm"
+            variant="ghost"
+            className="-ml-2 min-w-48"
+            aria-label={t('importMapping.chooseFor', { name: row.header })}
+            value={targetOfColumn(mapping, row.index) || NONE}
+            options={targetSelectOptions}
+            onValueChange={(value) => setTarget(row.index, value === NONE ? null : value)}
+          />
+          {cost && cost.index === row.index ? (
+            <span
+              className="flex max-w-80 flex-col gap-1 text-xs text-muted"
+              data-testid="import-cost-currency"
+            >
+              <span className="text-text">{costLine(cost)}</span>
+              <span>
+                {cost.currencyColumn
+                  ? t('importMapping.currency.cellThenColumn', { column: cost.currencyColumn })
+                  : t('importMapping.currency.cellFirst')}
+              </span>
+              <Select
+                size="sm"
+                className="w-full max-w-72"
+                aria-label={t('importMapping.currency.pickerFor', { name: row.header })}
+                value={
+                  cost.chosen === undefined
+                    ? cost.hint
+                      ? HEADER_CURRENCY
+                      : ORG_CURRENCY
+                    : (cost.chosen ?? ORG_CURRENCY)
+                }
+                options={currencyOptions(cost)}
+                onValueChange={(value) =>
+                  setMapping((current) =>
+                    withCurrency(
+                      current,
+                      row.index,
+                      value === HEADER_CURRENCY ? undefined : value === ORG_CURRENCY ? null : value,
+                    ),
+                  )
+                }
+              />
+            </span>
+          ) : null}
+        </span>
       ),
     },
     {

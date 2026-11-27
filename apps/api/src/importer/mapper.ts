@@ -4,6 +4,7 @@ import {
   type DateFormat,
   cellText,
   currencyHint,
+  headerCurrency,
   parseDate,
   parseNumber,
   toMinor,
@@ -18,10 +19,23 @@ export interface ColumnPlan {
   /** Custom field key (without the `cf:` prefix). */
   custom?: string;
   dateFormat?: DateFormat;
+  /** ED-41, a money column: the currency the user chose for its plain numbers (null = none); absent = not chosen. */
+  chosenCurrency?: string | null;
+  /** ED-41, a money column: the currency its header names (`Price (Rs)` is INR), or null. */
+  headerCurrency?: string | null;
 }
 
-/** The columns of a mapping that point at a known target (unknown targets are reported by `checkMapping`). */
-export function planColumns(entity: EntityType, mapping: Partial<Mapping>): ColumnPlan[] {
+/**
+ * The columns of a mapping that point at a known target (unknown targets are reported by `checkMapping`).
+ * A money column also carries the currency the user chose for it and the one its header names (ED-41);
+ * `baseCurrency` decides what "Rs" and "$" in a header are (a rupee or dollar organisation keeps its own).
+ */
+export function planColumns(
+  entity: EntityType,
+  mapping: Partial<Mapping>,
+  headers: readonly (string | null | undefined)[] = [],
+  baseCurrency?: string,
+): ColumnPlan[] {
   const out: ColumnPlan[] = [];
   for (const col of mapping.columns ?? []) {
     if (!col.target) continue;
@@ -42,6 +56,12 @@ export function planColumns(entity: EntityType, mapping: Partial<Mapping>): Colu
         target: col.target,
         spec,
         ...(col.date_format ? { dateFormat: col.date_format } : {}),
+        ...(spec.kind === 'money'
+          ? {
+              ...(col.currency !== undefined ? { chosenCurrency: col.currency } : {}),
+              headerCurrency: headerCurrency(headers[col.index] ?? '', baseCurrency),
+            }
+          : {}),
       });
     }
   }
@@ -85,6 +105,13 @@ export function checkMapping(
         field: col.target,
         code: 'target',
         message: `"${col.target}" is not a field of ${entity} imports.`,
+      });
+    }
+    if (col.currency !== undefined && (isCustom || specOf(entity, col.target)?.kind !== 'money')) {
+      issues.push({
+        field: col.target,
+        code: 'target',
+        message: `Only the column mapped to Purchase cost can have a currency (column ${col.index + 1}).`,
       });
     }
     if (seen.has(col.target)) {
@@ -176,6 +203,47 @@ export function summaryRowText(cells: readonly string[]): string | null {
   return /^(?:grand\s+|sub\s*-?\s*)?(?:totals?|sum|count)\b/i.test(text) ? text : null;
 }
 
+/** Where the currency of one cost came from (ED-41), highest first. */
+export type CurrencySource =
+  'cell' | 'column' | 'chosen' | 'constant' | 'option' | 'header' | 'base';
+
+/**
+ * The currency of one purchase cost (ED-41), highest first:
+ * 1. a currency in the cell itself (`₹ 58,000`, `Rs.44000/-`, `$1,200`, `EUR 12`);
+ * 2. the row's mapped Currency column;
+ * 3. a fixed currency set in the wizard: the one chosen beside Purchase cost (`chosen`, a code), else a fixed
+ *    Currency value (`mapping.constants.currency`), else the import's Default currency option;
+ * 4. the currency the cost column's header names (`Price (Rs)`), unless the user chose one, or chose none
+ *    (`chosen: null`, "Use the organisation's currency");
+ * 5. the organisation's base currency.
+ * Levels 3 to 5 are the currency of the column's plain numbers; "Rs" and "$" in a cell take it when it is a
+ * rupee or a dollar. Amounts are never converted.
+ */
+export function costCurrency(input: {
+  cell: string;
+  column: string | null;
+  chosen: string | null | undefined;
+  constant: string | null;
+  option: string | null;
+  header: string | null;
+  base: string;
+}): { currency: string; source: CurrencySource } {
+  const up = (s: string | null | undefined) => (s ? s.trim().toUpperCase() : null);
+  const plain: { currency: string; source: CurrencySource } = up(input.chosen)
+    ? { currency: up(input.chosen)!, source: 'chosen' }
+    : up(input.constant)
+      ? { currency: up(input.constant)!, source: 'constant' }
+      : up(input.option)
+        ? { currency: up(input.option)!, source: 'option' }
+        : input.chosen === undefined && input.header
+          ? { currency: input.header, source: 'header' }
+          : { currency: input.base, source: 'base' };
+  const inCell = currencyHint(input.cell, up(input.column) ?? plain.currency);
+  if (inCell) return { currency: inCell, source: 'cell' };
+  if (up(input.column)) return { currency: up(input.column)!, source: 'column' };
+  return plain;
+}
+
 /** One row of cells -> the typed record and the problems with the cells themselves. */
 export function mapRow(
   cells: readonly string[],
@@ -186,7 +254,8 @@ export function mapRow(
   const bad = (field: string, message: string, code: string) =>
     issues.push({ field, message, code });
   let costAmount: number | null = null;
-  let costHint: string | null = null;
+  let costText: string | null = null;
+  let costColumn: ColumnPlan | null = null;
 
   for (const col of ctx.columns) {
     const text = cellText(cells[col.index]);
@@ -233,7 +302,8 @@ export function mapRow(
         if (!n.ok) bad(spec.key, `${spec.label} ${n.message}`, n.code);
         else {
           costAmount = n.value;
-          costHint = currencyHint(text, ctx.options.default_currency ?? ctx.baseCurrency);
+          costText = text;
+          costColumn = col;
         }
         break;
       }
@@ -251,6 +321,8 @@ export function mapRow(
     }
   }
 
+  // the row's own Currency cell, before a fixed value (`constants.currency`) fills an empty one
+  const columnCurrency = typeof record.f.currency === 'string' ? record.f.currency : null;
   for (const [target, text] of Object.entries(ctx.constants ?? {})) {
     if (record.r[target] !== undefined || record.f[target] !== undefined) continue;
     if (target.startsWith(CUSTOM_PREFIX)) record.c[target.slice(CUSTOM_PREFIX.length)] ??= text;
@@ -259,14 +331,17 @@ export function mapRow(
   }
 
   if (costAmount !== null) {
-    const raw = typeof record.f.currency === 'string' ? record.f.currency.toUpperCase() : null;
-    const currency = raw ?? costHint ?? ctx.options.default_currency ?? ctx.baseCurrency;
+    const { currency } = costCurrency({
+      cell: costText ?? '',
+      column: columnCurrency,
+      chosen: costColumn?.chosenCurrency,
+      constant: ctx.constants?.currency ?? null,
+      option: ctx.options.default_currency ?? null,
+      header: costColumn?.headerCurrency ?? null,
+      base: ctx.baseCurrency,
+    });
     if (!/^[A-Z]{3}$/.test(currency)) {
-      bad(
-        'currency',
-        `"${String(record.f.currency).slice(0, 20)}" is not a three-letter currency code`,
-        'currency',
-      );
+      bad('currency', `"${currency.slice(0, 20)}" is not a three-letter currency code`, 'currency');
     } else {
       const minor = toMinor(costAmount, currency);
       if (!minor.ok) bad('purchase_cost', `Purchase cost ${minor.message}`, minor.code);

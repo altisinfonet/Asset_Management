@@ -19,7 +19,9 @@ import {
   PERSON_STATUSES,
   PRESETS,
   buildXlsx,
+  cellCurrency,
   departmentForPath,
+  headerCurrency,
   dictionary,
   looseKey,
   normKey,
@@ -329,12 +331,17 @@ function checkDefaults(options: Options): FieldError[] {
   );
 }
 
+/** The mock organisation's currency (`GET /v1/tenant`: `base_currency`). */
+const MOCK_BASE_CURRENCY = 'USD';
+
 // ---- mapping checks ---------------------------------------------------------------------------------------------
 
 interface MappingColumn {
   index: number;
   target: string | null;
   date_format?: DateFormat;
+  /** ED-41: the Purchase cost column's currency (null = the organisation's); absent = the header's. */
+  currency?: string | null;
 }
 interface MappingShape {
   columns: MappingColumn[];
@@ -376,6 +383,13 @@ function mappingIssues(job: MockImportJob, mapping: MappingShape, options: Optio
     }
     if (!col.target) continue;
     const isCustom = col.target.startsWith('cf:');
+    if (col.currency !== undefined && (isCustom || specOf(entity, col.target)?.kind !== 'money')) {
+      issues.push({
+        field: col.target,
+        code: 'target',
+        message: `Only the column mapped to Purchase cost can have a currency (column ${col.index + 1}).`,
+      });
+    }
     if (isCustom && entity !== 'asset') {
       issues.push({
         field: col.target,
@@ -478,7 +492,7 @@ function checkMappingShape(value: unknown): FieldError[] {
       return;
     }
     for (const key of Object.keys(c)) {
-      if (!['index', 'target', 'date_format'].includes(key)) {
+      if (!['index', 'target', 'date_format', 'currency'].includes(key)) {
         errors.push({
           pointer: at,
           message: `Unrecognized key: "${key}"`,
@@ -501,6 +515,13 @@ function checkMappingShape(value: unknown): FieldError[] {
         pointer: `${at}/date_format`,
         message: 'Invalid option',
         code: 'invalid_value',
+      });
+    }
+    if ('currency' in c && c.currency !== null && !/^[A-Z]{3}$/.test(String(c.currency))) {
+      errors.push({
+        pointer: `${at}/currency`,
+        message: 'Invalid string: must match pattern /^[A-Z]{3}$/',
+        code: 'invalid_format',
       });
     }
   });
@@ -811,6 +832,7 @@ function mapRow(
     }
     readCell(spec, cell, col.date_format ?? options.date_format, options, mapped, issue);
   }
+  const columnCurrency = typeof mapped.f.currency === 'string' ? mapped.f.currency : null;
   for (const [target, text] of Object.entries(mapping.constants ?? {})) {
     const spec = specOf(entity, target);
     if (!spec || target in mapped.r || target in mapped.f) continue;
@@ -819,7 +841,21 @@ function mapRow(
   }
   const cost = mapped.f.purchase_cost;
   if (typeof cost === 'number') {
-    const currency = String(mapped.f.currency ?? options.default_currency ?? 'USD').toUpperCase();
+    // ED-41: the cell, the Currency column, a currency set in the wizard, the header, the organisation's
+    const costCol = mapping.columns.find((c) => c.target === 'purchase_cost');
+    const up = (s: string | null | undefined) => (s ? s.trim().toUpperCase() : null);
+    const header =
+      costCol && costCol.currency === undefined
+        ? headerCurrency(job.headers?.[costCol.index] ?? '', MOCK_BASE_CURRENCY)
+        : null;
+    const plain =
+      up(costCol?.currency) ??
+      up(mapping.constants?.currency) ??
+      up(options.default_currency) ??
+      header ??
+      MOCK_BASE_CURRENCY;
+    const text = costCol ? (raw[costCol.index] ?? '') : '';
+    const currency = cellCurrency(text, up(columnCurrency) ?? plain) ?? up(columnCurrency) ?? plain;
     mapped.f.purchase_cost = { amount_minor: Math.round(cost * 100), currency };
     delete mapped.f.currency;
   }
@@ -1212,6 +1248,13 @@ function finishDryRun(job: MockImportJob): void {
     const code = row.warnings[row.warnings.length - 1]?.code ?? '';
     skipped.set(code, (skipped.get(code) ?? 0) + 1);
   }
+  // ED-41: the currencies of the costs the commit would write
+  const currencies = new Map<string, number>();
+  for (const row of rows.filter((r) => r.plan === 'create' || r.plan === 'update')) {
+    const cost = (row.mapped?.f as Record<string, unknown> | undefined)?.purchase_cost as
+      { currency?: string } | undefined;
+    if (cost?.currency) currencies.set(cost.currency, (currencies.get(cost.currency) ?? 0) + 1);
+  }
   const setup = (job.summary as { setup?: unknown } | null)?.setup;
   job.summary = {
     counts: { ...job.plan },
@@ -1225,6 +1268,10 @@ function finishDryRun(job: MockImportJob): void {
         (r.plan === 'create' || r.plan === 'update') &&
         r.warnings.some((w) => w.code === 'validated-at-commit'),
     ).length,
+    currencies: [...currencies.entries()]
+      .map(([currency, n]) => ({ currency, n }))
+      .sort((a, b) => b.n - a.n || a.currency.localeCompare(b.currency)),
+    base_currency: MOCK_BASE_CURRENCY,
     ...(setup ? { setup } : {}),
   };
   job.dry_run_digest = hex64(
@@ -2055,6 +2102,19 @@ function checkTemplateColumns(value: unknown): FieldError[] {
     if (c.target !== null && typeof c.target !== 'string') {
       errors.push({ pointer: `${at}/target`, message: 'Invalid input', code: 'invalid_type' });
     }
+    if ('currency' in c && c.currency !== null && !/^[A-Z]{3}$/.test(String(c.currency))) {
+      errors.push({
+        pointer: `${at}/currency`,
+        message: 'Invalid string: must match pattern /^[A-Z]{3}$/',
+        code: 'invalid_format',
+      });
+    } else if ('currency' in c && c.target !== 'purchase_cost') {
+      errors.push({
+        pointer: `${at}/currency`,
+        message: 'Only the column mapped to Purchase cost can have a currency.',
+        code: 'invalid',
+      });
+    }
     return errors;
   });
 }
@@ -2479,6 +2539,7 @@ export const importHandlers: HttpHandler[] = [
         index,
         target: hit?.target ?? null,
         ...(hit?.date_format ? { date_format: hit.date_format } : {}),
+        ...(hit?.target && hit.currency !== undefined ? { currency: hit.currency } : {}),
       };
     });
     mutateW3(() => {
@@ -2906,6 +2967,7 @@ export const importHandlers: HttpHandler[] = [
           header: job.headers?.[c.index] ?? `Column ${c.index + 1}`,
           target: c.target,
           ...(c.date_format ? { date_format: c.date_format } : {}),
+          ...(c.currency !== undefined ? { currency: c.currency } : {}),
         }));
       options = { ...job.options };
     }

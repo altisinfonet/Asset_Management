@@ -19520,7 +19520,7 @@ components:
         default_currency:
           type: string
           pattern: ^[A-Z]{3}$
-          description: Currency of costs that name none; else the organisation's base currency.
+          description: Currency of costs that name none, in the cell or in a Currency column; it comes before the currency the Purchase cost header names (ED-41). Else the header's, else the organisation's base currency.
         external_source:
           type: string
           maxLength: 100
@@ -19596,6 +19596,12 @@ components:
             - dmy
             - mdy
           description: Overrides the job's date format for this column.
+        currency:
+          type:
+            - string
+            - "null"
+          pattern: ^[A-Z]{3}$
+          description: "[ED-41] Only on the column mapped to `purchase_cost`: the currency of its plain numbers, in place of the one its header names (`currency_hint` of the column profile: \"Price (Rs)\" is INR). `null` = none (\"Use the organisation's currency\": the Default currency option, else the organisation's). Omit it to take the header's currency. A currency written in the cell, then a mapped Currency column, still come first; amounts are never converted."
       required:
         - index
         - target
@@ -19745,6 +19751,12 @@ components:
           items:
             type: string
           description: Up to five distinct values.
+        currency_hint:
+          type:
+            - string
+            - "null"
+          pattern: ^[A-Z]{3}$
+          description: "[ED-41] The currency the header names (\"Price (Rs)\", \"Cost in INR\", \"Price ₹\", \"Cost (USD)\", \"Amount $\", \"€\"), whole words only; \"Rs\" and \"$\" are the organisation's currency when it is a rupee or a dollar, else INR and USD. Null when the header names none or two. Mapped to `purchase_cost`, it is the currency of the column's plain numbers unless the mapping column sets `currency`. Absent on imports analysed before 0.2.11."
       required:
         - index
         - header
@@ -19945,7 +19957,7 @@ components:
             - object
             - "null"
           additionalProperties: true
-          description: "After a dry run: `counts`, `errors_by_code`, `skipped_by_code` (why rows are skipped, `[{ code, n }]`: `exists`, `unchanged`, `duplicate-in-file`, `summary-row`; ED-40), `will_create` (references the commit would create, with counts) and `validated_at_commit` (rows whose last checks wait for the commit: a location below a parent the same import creates, ED-29). On a preset import: `setup` (what creating the import created)."
+          description: "After a dry run: `counts`, `errors_by_code`, `skipped_by_code` (why rows are skipped, `[{ code, n }]`: `exists`, `unchanged`, `duplicate-in-file`, `summary-row`; ED-40), `will_create` (references the commit would create, with counts), `validated_at_commit` (rows whose last checks wait for the commit: a location below a parent the same import creates, ED-29), `currencies` (the currencies of the purchase costs the commit would write, `[{ currency, n }]`, ED-41) and `base_currency` (the organisation's; prices are stored in their own currency, never converted). On a preset import: `setup` (what creating the import created)."
         requested_by:
           type: string
           format: uuid
@@ -20397,6 +20409,12 @@ components:
             - iso
             - dmy
             - mdy
+        currency:
+          type:
+            - string
+            - "null"
+          pattern: ^[A-Z]{3}$
+          description: "[ED-41] The Purchase cost column's currency choice, as `ImportMappingColumn.currency`."
       required:
         - header
         - target

@@ -47,6 +47,20 @@ async function backdateFinish(page: Page, id: string, days: number): Promise<voi
 /** An import in the review step with the options of the asset file. */
 const reviewed = (page: Page, csv = CSV_ASSETS) => importAt(page, 'reviewed', { csv });
 
+/** ED-41: a price column whose header names the currency ("Price (Rs)"), the organisation's being USD. */
+const CSV_RUPEE_PRICES = [
+  'Serial Number,Asset ID,Category,Price (Rs)',
+  '5CG0801,RS-0801,Chromebook,58000',
+  '5CG0802,RS-0802,Chromebook,Rs.44000',
+  '5CG0803,RS-0803,Chromebook,"1,14,900"',
+].join('\n');
+const PRICE_MAPPING = {
+  'Serial Number': 'serial',
+  'Asset ID': 'asset_tag',
+  Category: 'category',
+  'Price (Rs)': 'purchase_cost',
+};
+
 test.describe('import wizard', () => {
   test('imports assets from a CSV: upload, match columns, dry run, commit, summary', async ({
     page,
@@ -459,6 +473,65 @@ test.describe('import polish (ED-40)', () => {
     await expect(page.getByText('No row can be imported')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Nothing to import' })).toBeDisabled();
   });
+
+  test('a "Price (Rs)" column: the currency is shown and can be changed, the dry run says it once (ED-41)', async ({
+    page,
+  }) => {
+    await loadApp(page);
+    const { id } = await importAt(page, 'mapped', {
+      csv: CSV_RUPEE_PRICES,
+      mapping: PRICE_MAPPING,
+    });
+    await page.goto(jobUrl(id, 'mapping'));
+    const columns = page.getByRole('table', { name: 'Columns of your file' });
+    const note = columns.getByTestId('import-cost-currency');
+    await expect(note).toContainText('Currency: INR (from the column name "Price (Rs)")');
+    const picker = columns.getByRole('combobox', {
+      name: 'Currency of the prices in column Price (Rs)',
+    });
+    await expect(picker).toContainText('From the column name (INR)');
+
+    // the organisation's currency, then back to the header's
+    await picker.click();
+    await page.getByRole('option', { name: "Use the organisation's currency (USD)" }).click();
+    await expect(note).toContainText("Currency: USD (the organisation's currency)");
+    await picker.click();
+    await page.getByRole('option', { name: 'From the column name (INR)' }).click();
+    await expect(note).toContainText('Currency: INR (from the column name "Price (Rs)")');
+
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByTestId('import-tile-create')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('import-currency-note')).toHaveText(
+      'Prices in this file are in INR; your organisation uses USD. They are stored in INR.',
+    );
+    const job = await api<{ mapping: { columns: Array<Record<string, unknown>> } }>(
+      page,
+      'GET',
+      `/v1/imports/${id}`,
+    );
+    expect(job.json.mapping.columns[3]).toEqual({ index: 3, target: 'purchase_cost' });
+
+    // a currency chosen in the picker is kept in the mapping and used by the dry run
+    await page.goto(jobUrl(id, 'mapping'));
+    await picker.click();
+    await page.getByRole('option', { name: 'EUR - Euro' }).click();
+    await expect(note).toContainText('Currency: EUR (chosen by you)');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByTestId('import-currency-note')).toHaveText(
+      'Prices in this file are in EUR and INR; your organisation uses USD. Each price is stored in its own currency, not converted.',
+      { timeout: 30_000 },
+    );
+    const again = await api<{ mapping: { columns: Array<Record<string, unknown>> } }>(
+      page,
+      'GET',
+      `/v1/imports/${id}`,
+    );
+    expect(again.json.mapping.columns[3]).toEqual({
+      index: 3,
+      target: 'purchase_cost',
+      currency: 'EUR',
+    });
+  });
 });
 
 /** axe (WCAG 2.2 A/AA, contrast included) in both colour schemes for the screens this change touched. */
@@ -499,6 +572,39 @@ const SCREENS: Array<{ name: string; open: (page: Page) => Promise<void> }> = [
       await expect(
         page.getByRole('combobox', { name: 'An empty cell when updating' }),
       ).toBeVisible();
+      await settled(page);
+    },
+  },
+  {
+    name: 'match the columns with the currency of a "Price (Rs)" column, changed in its picker',
+    open: async (page) => {
+      await loadApp(page);
+      const { id } = await importAt(page, 'mapped', {
+        csv: CSV_RUPEE_PRICES,
+        mapping: PRICE_MAPPING,
+      });
+      await page.goto(jobUrl(id, 'mapping'));
+      const columns = page.getByRole('table', { name: 'Columns of your file' });
+      await expect(columns.getByTestId('import-cost-currency')).toContainText('Currency: INR');
+      await columns
+        .getByRole('combobox', { name: 'Currency of the prices in column Price (Rs)' })
+        .click();
+      // axe reads the page with the list closed (an open list hides the rest of the page on purpose)
+      await page.getByRole('option', { name: "Use the organisation's currency (USD)" }).click();
+      await expect(columns.getByTestId('import-cost-currency')).toContainText('Currency: USD');
+      await settled(page);
+    },
+  },
+  {
+    name: 'the dry run of a file whose prices are in another currency',
+    open: async (page) => {
+      await loadApp(page);
+      const { id } = await importAt(page, 'reviewed', {
+        csv: CSV_RUPEE_PRICES,
+        mapping: PRICE_MAPPING,
+      });
+      await page.goto(jobUrl(id));
+      await expect(page.getByTestId('import-currency-note')).toBeVisible();
       await settled(page);
     },
   },

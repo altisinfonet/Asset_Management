@@ -245,12 +245,116 @@ export function withTarget(
   target: string | null,
 ): ImportMapping {
   const byIndex = new Map(columnsOf(mapping).map((c) => [c.index, c]));
+  // ED-41: a currency choice belongs to the Purchase cost column; it goes when the column maps elsewhere
+  const retarget = (column: ImportMappingColumn, next: string | null): ImportMappingColumn => {
+    const { currency: _currency, ...rest } = column;
+    return next === COST_TARGET ? { ...column, target: next } : { ...rest, target: next };
+  };
   const columns = Array.from({ length: headerCount }, (_, i) => {
     const current = byIndex.get(i) ?? { index: i, target: null };
-    if (i === index) return { ...current, target };
-    return target && current.target === target ? { ...current, target: null } : current;
+    if (i === index) return retarget(current, target);
+    return target && current.target === target ? retarget(current, null) : current;
   });
   return { ...mapping, columns };
+}
+
+// ---- the currency of the purchase cost (ED-41) ----------------------------------------------------------------
+
+/** The money target of an asset import. */
+export const COST_TARGET = 'purchase_cost';
+
+/** The mapping with the currency of one column set: a code, null ("the organisation's"), undefined (the header's). */
+export function withCurrency(
+  mapping: Partial<ImportMapping>,
+  index: number,
+  currency: string | null | undefined,
+): ImportMapping {
+  return {
+    ...mapping,
+    columns: columnsOf(mapping).map((c) => {
+      if (c.index !== index) return c;
+      const { currency: _unused, ...rest } = c;
+      return currency === undefined ? rest : { ...rest, currency };
+    }),
+  };
+}
+
+/** Where the currency of the cost column's plain numbers comes from, as the dry run decides it (ED-41). */
+export type CostCurrencySource = 'chosen' | 'constant' | 'option' | 'header' | 'organisation';
+
+export interface CostCurrency {
+  /** The column mapped to Purchase cost. */
+  index: number;
+  header: string;
+  /** The currency its header names (`profile.currency_hint`), or null. */
+  hint: string | null;
+  /** The choice stored in the mapping: a code, null ("Use the organisation's currency"), undefined (none made). */
+  chosen: string | null | undefined;
+  /** The currency the plain numbers of the column take. */
+  currency: string;
+  source: CostCurrencySource;
+  /** The header of a column mapped to Currency, which comes first on the rows where it is filled. */
+  currencyColumn: string | null;
+}
+
+/**
+ * The currency of the plain numbers in the Purchase cost column, by the precedence of ED-41: a currency set
+ * in the wizard (chosen beside Purchase cost, a fixed Currency value, the Default currency option), then the
+ * one the header names, then the organisation's. A currency in a cell, then a mapped Currency column, come
+ * before all of these row by row. Null when no column is mapped to Purchase cost.
+ */
+export function costCurrencyOf(
+  mapping: Partial<ImportMapping>,
+  headers: readonly string[],
+  profile: readonly ImportColumnProfile[] | null | undefined,
+  options: Pick<ImportOptions, 'default_currency'>,
+  organisation: string,
+): CostCurrency | null {
+  const columns = columnsOf(mapping);
+  const column = columns.find((c) => c.target === COST_TARGET);
+  if (!column) return null;
+  const valid = (code: string | null | undefined) =>
+    code && /^[A-Z]{3}$/.test(code.trim().toUpperCase()) ? code.trim().toUpperCase() : null;
+  const hint = profile?.find((p) => p.index === column.index)?.currency_hint ?? null;
+  const constant = valid(mapping.constants?.currency);
+  const option = valid(options.default_currency);
+  const chosen = column.currency;
+  const [currency, source]: [string, CostCurrencySource] = valid(chosen)
+    ? [valid(chosen)!, 'chosen']
+    : constant
+      ? [constant, 'constant']
+      : option
+        ? [option, 'option']
+        : chosen === undefined && hint
+          ? [hint, 'header']
+          : [organisation, 'organisation'];
+  const currencyIndex = columns.find((c) => c.target === 'currency')?.index;
+  return {
+    index: column.index,
+    header: headers[column.index] ?? '',
+    hint,
+    chosen,
+    currency,
+    source,
+    currencyColumn: currencyIndex === undefined ? null : (headers[currencyIndex] ?? null),
+  };
+}
+
+/**
+ * The currencies of the prices the commit would write, when one of them is not the organisation's (ED-41:
+ * said once in the dry-run review; amounts are stored as written, never converted). Null otherwise.
+ */
+export function fileCurrenciesOf(
+  job: Pick<ImportJob, 'summary'>,
+): { currencies: string[]; organisation: string } | null {
+  const summary = job.summary as { currencies?: unknown; base_currency?: unknown } | null;
+  const base = summary?.base_currency;
+  if (!Array.isArray(summary?.currencies) || typeof base !== 'string') return null;
+  const currencies = summary.currencies.flatMap((entry) => {
+    const e = entry as { currency?: unknown; n?: unknown };
+    return typeof e.currency === 'string' && typeof e.n === 'number' && e.n > 0 ? [e.currency] : [];
+  });
+  return currencies.some((c) => c !== base) ? { currencies, organisation: base } : null;
 }
 
 /** The mapping with the date format of one column set (`null` removes the override). */

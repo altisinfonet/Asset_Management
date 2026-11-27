@@ -1000,6 +1000,71 @@ export function readNumber(value: string, format: NumberFormat): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+// ---- currencies (ED-40, ED-41) ---------------------------------------------------------------------------------------
+
+const RUPEES = new Set(['INR', 'PKR', 'LKR', 'NPR', 'MUR', 'SCR']);
+const DOLLARS = new Set(['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'TWD', 'MXN']);
+const PREFIXED_DOLLARS: Record<string, string> = {
+  us: 'USD',
+  a: 'AUD',
+  au: 'AUD',
+  c: 'CAD',
+  ca: 'CAD',
+  nz: 'NZD',
+  s: 'SGD',
+  hk: 'HKD',
+};
+const rupee = (fallback: string) => (RUPEES.has(fallback) ? fallback : 'INR');
+const dollar = (fallback: string) => (DOLLARS.has(fallback) ? fallback : 'USD');
+const SYMBOLS: Record<string, string> = { '€': 'EUR', '£': 'GBP', '¥': 'JPY', '₹': 'INR' };
+const WORDS: Record<string, string> = {
+  inr: 'INR',
+  usd: 'USD',
+  eur: 'EUR',
+  gbp: 'GBP',
+  jpy: 'JPY',
+  aud: 'AUD',
+  cad: 'CAD',
+  chf: 'CHF',
+  pkr: 'PKR',
+  lkr: 'LKR',
+  euro: 'EUR',
+  euros: 'EUR',
+  pounds: 'GBP',
+};
+
+/** The currency a money cell names (the API's `currencyHint`), or null. */
+export function cellCurrency(text: string, fallback: string): string | null {
+  const t = text.trim();
+  if (!/\d/.test(t)) return null;
+  const code = /(?:^|[^A-Za-z])([A-Z]{3})(?:[^A-Za-z]|$)/.exec(t);
+  if (code) return code[1]!;
+  for (const [symbol, c] of Object.entries(SYMBOLS)) if (t.includes(symbol)) return c;
+  if (/^rs\.?(?![a-z])/i.test(t) || /[\d\s]rs\.?$/i.test(t)) return rupee(fallback);
+  if (t.includes('$')) {
+    const prefixed = /(?:^|[^A-Za-z])([A-Za-z]{1,2})\$/.exec(t);
+    return (prefixed && PREFIXED_DOLLARS[prefixed[1]!.toLowerCase()]) || dollar(fallback);
+  }
+  return null;
+}
+
+/** The currency a header names, whole words only (the API's `headerCurrency`, ED-41), or null. */
+export function headerCurrency(header: string, fallback: string): string | null {
+  const found = new Set<string>();
+  for (const [symbol, c] of Object.entries(SYMBOLS)) if (header.includes(symbol)) found.add(c);
+  for (const m of header.matchAll(/(?:^|[^\p{L}])(\p{L}{1,2})?\$/gu)) {
+    const prefix = m[1]?.toLowerCase();
+    found.add((prefix && PREFIXED_DOLLARS[prefix]) || dollar(fallback));
+  }
+  for (const m of header.matchAll(/\p{L}+/gu)) {
+    const lower = m[0].toLowerCase();
+    if (['rs', 'rupee', 'rupees'].includes(lower)) found.add(rupee(fallback));
+    else if (['dollar', 'dollars'].includes(lower)) found.add(dollar(fallback));
+    else if (WORDS[lower]) found.add(WORDS[lower]);
+  }
+  return found.size === 1 ? [...found][0]! : null;
+}
+
 // ---- profile ---------------------------------------------------------------------------------------------------------
 
 export type ColumnType = 'empty' | 'integer' | 'number' | 'date' | 'boolean' | 'email' | 'text';
@@ -1017,6 +1082,8 @@ export interface ColumnProfile {
   date_order: DateOrder;
   max_length: number;
   samples: string[];
+  /** ED-41: the currency the header names (the mock organisation's currency is USD). */
+  currency_hint: string | null;
 }
 
 const ISO = /^\d{4}-\d{1,2}-\d{1,2}$/;
@@ -1086,6 +1153,7 @@ export function profileOf(headers: readonly string[], rows: readonly string[][])
       date_order: type === 'date' ? dateOrderOf(filled) : null,
       max_length: filled.reduce((max, v) => Math.max(max, v.length), 0),
       samples: [...seen].slice(0, 5),
+      currency_hint: headerCurrency(header, 'USD'),
     };
   });
 }

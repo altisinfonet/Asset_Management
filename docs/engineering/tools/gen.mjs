@@ -2540,7 +2540,7 @@ S_.Me.required.push('mfa_policy');
     blank_cells: en(['ignore', 'clear'], { default: 'ignore', description: 'Update only: an empty cell leaves the field alone, or empties it.' }),
     date_format: en(DATE_FORMATS, { default: 'auto', description: '`auto` reads ISO dates, month names and unambiguous day/month dates; `03/04/2024` needs `dmy` or `mdy`.' }),
     number_format: en(['auto', 'dot', 'comma'], { default: 'auto', description: 'The decimal separator of numbers in the file; `auto` decides where the text is unambiguous (`1.234,50`, `1,234.50`) and reads `1,234` as a thousand.' }),
-    default_currency: str({ pattern: '^[A-Z]{3}$', description: 'Currency of costs that name none; else the organisation\'s base currency.' }),
+    default_currency: str({ pattern: '^[A-Z]{3}$', description: 'Currency of costs that name none, in the cell or in a Currency column; it comes before the currency the Purchase cost header names (ED-41). Else the header\'s, else the organisation\'s base currency.' }),
     external_source: str({ maxLength: 100, description: 'Source recorded with a mapped external id (default `import`; the Google preset uses `google_admin`).' }),
     references: { type: 'object', additionalProperties: en(['create', 'must_exist']), description: 'Per reference kind (`category`, `manufacturer`, `model`, `status`, `location`, `department`, `vendor`, `person`): create what is missing, or require it to exist. Defaults: `create`, except `status` and `person` (`must_exist`; a status label is never created).' },
     defaults: obj({ category: uuid(), status: uuid(), location: uuid(), department: uuid(), vendor: uuid() }, [], { additionalProperties: false, description: 'Ids used when a row\'s own cell is empty.' }),
@@ -2553,6 +2553,7 @@ S_.Me.required.push('mfa_policy');
     index: int({ minimum: 0, maximum: 499, description: '0-based column of the file.' }),
     target: nstr({ maxLength: 80, description: 'A field of the entity (`GET /v1/imports/presets` lists them), `cf:<custom field key>` for an asset custom field, or null to ignore the column.' }),
     date_format: en(DATE_FORMATS, { description: 'Overrides the job\'s date format for this column.' }),
+    currency: nstr({ pattern: '^[A-Z]{3}$', description: '[ED-41] Only on the column mapped to `purchase_cost`: the currency of its plain numbers, in place of the one its header names (`currency_hint` of the column profile: "Price (Rs)" is INR). `null` = none ("Use the organisation\'s currency": the Default currency option, else the organisation\'s). Omit it to take the header\'s currency. A currency written in the cell, then a mapped Currency column, still come first; amounts are never converted.' }),
   }, ['index', 'target'], { additionalProperties: false });
   S_.ImportMapping = obj({
     columns: arr(S('ImportMappingColumn')),
@@ -2581,6 +2582,7 @@ S_.Me.required.push('mfa_policy');
     type: en(['empty', 'integer', 'number', 'date', 'boolean', 'email', 'text']),
     date_order: { type: ['string', 'null'], enum: ['iso', 'dmy', 'mdy', 'ambiguous', 'mixed', null], description: 'Date columns: the order the data allows; `ambiguous` needs an explicit date format.' },
     max_length: int(), samples: arr(str(), { description: 'Up to five distinct values.' }),
+    currency_hint: nstr({ pattern: '^[A-Z]{3}$', description: '[ED-41] The currency the header names ("Price (Rs)", "Cost in INR", "Price ₹", "Cost (USD)", "Amount $", "€"), whole words only; "Rs" and "$" are the organisation\'s currency when it is a rupee or a dollar, else INR and USD. Null when the header names none or two. Mapped to `purchase_cost`, it is the currency of the column\'s plain numbers unless the mapping column sets `currency`. Absent on imports analysed before 0.2.11.' }),
   }, ['index', 'header', 'non_blank', 'blank', 'distinct', 'distinct_capped', 'duplicates', 'type', 'date_order', 'max_length', 'samples']);
   S_.RowIssue = obj({
     field: nstr({ description: 'The target field the problem belongs to (`serial`, `cf:os_version`), or null for the row as a whole.' }),
@@ -2612,7 +2614,7 @@ S_.Me.required.push('mfa_policy');
     data_purged_at: ndt({ description: 'When the retention job removed the rows of the file, the profile, the sample rows, the value map and the uploaded file of this finished import (ED-25); null while they are kept. The counts, summary, mapping and options stay.' }),
     cancel_requested: bool(),
     error: nstr({ description: 'Why a failed import failed (a sentence; for a bad file it names the line).' }),
-    summary: { type: ['object', 'null'], additionalProperties: true, description: 'After a dry run: `counts`, `errors_by_code`, `skipped_by_code` (why rows are skipped, `[{ code, n }]`: `exists`, `unchanged`, `duplicate-in-file`, `summary-row`; ED-40), `will_create` (references the commit would create, with counts) and `validated_at_commit` (rows whose last checks wait for the commit: a location below a parent the same import creates, ED-29). On a preset import: `setup` (what creating the import created).' },
+    summary: { type: ['object', 'null'], additionalProperties: true, description: 'After a dry run: `counts`, `errors_by_code`, `skipped_by_code` (why rows are skipped, `[{ code, n }]`: `exists`, `unchanged`, `duplicate-in-file`, `summary-row`; ED-40), `will_create` (references the commit would create, with counts), `validated_at_commit` (rows whose last checks wait for the commit: a location below a parent the same import creates, ED-29), `currencies` (the currencies of the purchase costs the commit would write, `[{ currency, n }]`, ED-41) and `base_currency` (the organisation\'s; prices are stored in their own currency, never converted). On a preset import: `setup` (what creating the import created).' },
     requested_by: uuid(),
     created_at: dt(), updated_at: dt(),
     profile: { type: ['array', 'null'], items: S('ImportColumnProfile'), description: 'Per-column statistics (only on a single import, not in lists). Without `import:run` the `samples` of each column are empty.' },
@@ -2670,7 +2672,7 @@ S_.Me.required.push('mfa_policy');
     columns: arr(S('ImportPresetColumn'), { description: 'The columns of the template with their data dictionary.' }),
   }, ['key', 'label', 'description', 'entity_type', 'source', 'notes', 'sets_up', 'columns']);
   S_.ImportPresetList = obj({ data: arr(S('ImportPreset')) }, ['data']);
-  S_.ImportTemplateColumn = obj({ header: str({ minLength: 1, maxLength: 200 }), target: nstr({ maxLength: 80 }), date_format: en(DATE_FORMATS) }, ['header', 'target'], { additionalProperties: false });
+  S_.ImportTemplateColumn = obj({ header: str({ minLength: 1, maxLength: 200 }), target: nstr({ maxLength: 80 }), date_format: en(DATE_FORMATS), currency: nstr({ pattern: '^[A-Z]{3}$', description: '[ED-41] The Purchase cost column\'s currency choice, as `ImportMappingColumn.currency`.' }) }, ['header', 'target'], { additionalProperties: false });
   S_.ImportTemplate = obj({
     id: uuid(), name: str(), description: nstr(), entity_type: en(ENTITY),
     columns: arr(S('ImportTemplateColumn')), options: S('ImportOptions'),

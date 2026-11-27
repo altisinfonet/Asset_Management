@@ -275,6 +275,25 @@ export const CORPUS: Record<string, () => Buffer> = {
         ]),
       'utf8',
     ),
+  /**
+   * A price column whose header names the currency (ED-41): "Price (Rs)" with plain numbers, rupee notations,
+   * a dollar cell, and a Currency column that is filled on one row only.
+   */
+  'price-rs-header.csv': () =>
+    Buffer.from(
+      BOM8 +
+        delimited([
+          ['Asset Tag', 'Serial Number', 'Name', 'Category', 'Price (Rs)', 'Currency'],
+          ['', 'PH-001', 'Laptop 1', 'Laptops', '58000', ''],
+          ['', 'PH-002', 'Laptop 2', 'Laptops', '44,000/-', ''],
+          ['', 'PH-003', 'Laptop 3', 'Laptops', 'Rs.44000/-', ''],
+          ['', 'PH-004', 'Laptop 4', 'Laptops', '₹ 58,000', ''],
+          ['', 'PH-005', 'Laptop 5', 'Laptops', '1,14,900.00', ''],
+          ['', 'PH-006', 'Laptop 6', 'Laptops', '$1,200', ''],
+          ['', 'PH-007', 'Laptop 7', 'Laptops', '990', 'EUR'],
+        ]),
+      'utf8',
+    ),
   /** Cells holding the delimiter, doubled quotes and line breaks; a bare inch mark in an unquoted cell. */
   'quoted-fields.csv': () =>
     Buffer.from(

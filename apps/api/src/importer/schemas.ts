@@ -91,6 +91,12 @@ export const templateColumnSchema = z.strictObject({
   header: str().trim().min(1).max(200),
   target: z.string().max(80).nullable(),
   date_format: z.enum(['auto', 'iso', 'dmy', 'mdy']).optional(),
+  /** ED-41: the Purchase cost column's currency choice (null = the organisation's), as in the mapping. */
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .nullable()
+    .optional(),
 });
 export const templateCreateSchema = z
   .strictObject({

@@ -4,6 +4,9 @@ import {
   analysisFailed,
   canCreate,
   columnsOf,
+  costCurrencyOf,
+  fileCurrenciesOf,
+  withCurrency,
   createAllMissing,
   entryFor,
   entryKind,
@@ -538,5 +541,85 @@ describe('what the dry run leaves to the commit (ED-29)', () => {
       { code: 'validated-at-commit', field: null, message: 'Checked when the import runs.' },
     ];
     expect(rowWarnings(warnings)).toEqual([warnings[0]]);
+  });
+});
+
+describe('the currency of the purchase cost (ED-41)', () => {
+  const headers = ['Serial', 'Price (Rs)', 'Curr'];
+  const profile = [
+    { index: 0, currency_hint: null },
+    { index: 1, currency_hint: 'INR' },
+    { index: 2, currency_hint: null },
+  ] as unknown as ImportJob['profile'];
+  const base: ImportMapping = {
+    columns: [
+      { index: 0, target: 'serial' },
+      { index: 1, target: 'purchase_cost' },
+      { index: 2, target: null },
+    ],
+  };
+
+  it("takes the header, unless the wizard sets a currency; none means the organisation's", () => {
+    expect(costCurrencyOf(base, headers, profile, {}, 'USD')).toMatchObject({
+      index: 1,
+      header: 'Price (Rs)',
+      hint: 'INR',
+      currency: 'INR',
+      source: 'header',
+      currencyColumn: null,
+    });
+    expect(costCurrencyOf(withCurrency(base, 1, 'EUR'), headers, profile, {}, 'USD')).toMatchObject(
+      { currency: 'EUR', source: 'chosen', chosen: 'EUR' },
+    );
+    expect(costCurrencyOf(withCurrency(base, 1, null), headers, profile, {}, 'USD')).toMatchObject({
+      currency: 'USD',
+      source: 'organisation',
+      chosen: null,
+    });
+    expect(
+      costCurrencyOf({ ...base, constants: { currency: 'gbp' } }, headers, profile, {}, 'USD'),
+    ).toMatchObject({ currency: 'GBP', source: 'constant' });
+    expect(
+      costCurrencyOf(base, headers, profile, { default_currency: 'CHF' }, 'USD'),
+    ).toMatchObject({ currency: 'CHF', source: 'option' });
+    expect(
+      costCurrencyOf(withTarget(base, 3, 2, 'currency'), headers, profile, {}, 'USD'),
+    ).toMatchObject({ currencyColumn: 'Curr' });
+    expect(costCurrencyOf(withTarget(base, 3, 1, null), headers, profile, {}, 'USD')).toBeNull();
+  });
+
+  it('withCurrency sets, clears and removes the choice; withTarget drops it off another field', () => {
+    const chosen = withCurrency(base, 1, 'EUR');
+    expect(chosen.columns[1]).toEqual({ index: 1, target: 'purchase_cost', currency: 'EUR' });
+    expect(withCurrency(chosen, 1, undefined).columns[1]).toEqual({
+      index: 1,
+      target: 'purchase_cost',
+    });
+    expect(withTarget(chosen, 3, 1, 'notes').columns[1]).toEqual({ index: 1, target: 'notes' });
+    // the cost moves to another column: the old one loses its choice
+    expect(withTarget(chosen, 3, 2, 'purchase_cost').columns[1]).toEqual({
+      index: 1,
+      target: null,
+    });
+  });
+
+  it("fileCurrenciesOf speaks only when a price is not in the organisation's currency", () => {
+    const job = (currencies: Array<{ currency: string; n: number }>) =>
+      ({ summary: { currencies, base_currency: 'USD' } }) as unknown as ImportJob;
+    expect(fileCurrenciesOf(job([{ currency: 'INR', n: 3 }]))).toEqual({
+      currencies: ['INR'],
+      organisation: 'USD',
+    });
+    expect(fileCurrenciesOf(job([{ currency: 'USD', n: 3 }]))).toBeNull();
+    expect(fileCurrenciesOf(job([]))).toBeNull();
+    expect(
+      fileCurrenciesOf(
+        job([
+          { currency: 'INR', n: 3 },
+          { currency: 'USD', n: 1 },
+        ]),
+      ),
+    ).toEqual({ currencies: ['INR', 'USD'], organisation: 'USD' });
+    expect(fileCurrenciesOf({ summary: { counts: {} } } as unknown as ImportJob)).toBeNull();
   });
 });

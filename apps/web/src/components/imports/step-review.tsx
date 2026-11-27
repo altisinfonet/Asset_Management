@@ -32,6 +32,7 @@ import { importErrorText, type ImportErrorText } from '@/lib/imports/error-text'
 import {
   CHROMEBOOK_CATEGORY,
   deferredRowsOf,
+  fileCurrenciesOf,
   errorGroupsOf,
   isKnownCode,
   nothingChanged,
@@ -124,6 +125,7 @@ export function StepReview({ job, canRun }: { job: ImportJob; canRun: boolean })
   const errorGroups = errorGroupsOf(job);
   const willCreate = willCreateOf(job);
   const deferred = deferredRowsOf(job);
+  const fileCurrencies = fileCurrenciesOf(job);
   const setup = setupOf(job);
   const reasonOf = (code: string) => (isKnownCode(code) ? t(`importCodes.${code}`) : code);
   const setupText = setup
@@ -278,6 +280,21 @@ export function StepReview({ job, canRun }: { job: ImportJob; canRun: boolean })
         <p>{t('importReview.checksNote')}</p>
         {deferred > 0 ? (
           <p className="text-text">{t('importReview.deferred', { count: deferred })}</p>
+        ) : null}
+        {fileCurrencies ? (
+          <p className="text-text" data-testid="import-currency-note">
+            {fileCurrencies.currencies.length === 1
+              ? t('importReview.fileCurrency', {
+                  currency: fileCurrencies.currencies[0]!,
+                  organisation: fileCurrencies.organisation,
+                })
+              : t('importReview.fileCurrencies', {
+                  currencies: new Intl.ListFormat('en', { type: 'conjunction' }).format(
+                    fileCurrencies.currencies,
+                  ),
+                  organisation: fileCurrencies.organisation,
+                })}
+          </p>
         ) : null}
       </div>
 

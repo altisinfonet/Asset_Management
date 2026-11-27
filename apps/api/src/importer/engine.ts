@@ -30,6 +30,7 @@ import {
   RUNNING_STATES,
   optionsSchema,
 } from './types.js';
+import { headerCurrency } from './values.js';
 
 export const IMPORT_ANALYZE_JOB = 'import.analyze';
 export const IMPORT_STEP_JOB = 'import.step';
@@ -182,6 +183,7 @@ export class ImportEngine {
     }
 
     const defs = await this.customTargets(tx);
+    const tenant = await tx.tenant.findFirst({ select: { base_currency: true } });
     await tx.import_row.deleteMany({ where: { job_id: job.id } }).catch(() => undefined);
     const open = () => this.deps.storage.read(att.storage_key);
     try {
@@ -242,7 +244,11 @@ export class ImportEngine {
             confidence: analysis.confidence,
           } as never,
           headers: analysis.headers,
-          profile: analysis.profile as never,
+          // ED-41: the currency each header names ("Price (Rs)" is INR), shown beside the Purchase cost mapping
+          profile: analysis.profile.map((p) => ({
+            ...p,
+            currency_hint: headerCurrency(p.header, tenant?.base_currency ?? 'USD'),
+          })) as never,
           samples: analysis.samples,
           mapping: mapping as never,
           options: options as never,
@@ -296,8 +302,13 @@ export class ImportEngine {
 
   private async env(tx: Tx, job: JobRow): Promise<HandlerEnv> {
     const options = optionsSchema.parse(job.options ?? {});
-    const columns = planColumns(job.entity_type, (job.mapping ?? {}) as never);
     const tenant = await tx.tenant.findFirst({ select: { base_currency: true } });
+    const columns = planColumns(
+      job.entity_type,
+      (job.mapping ?? {}) as never,
+      job.headers ?? [],
+      tenant?.base_currency ?? 'USD',
+    );
     return {
       tx,
       auth: jobAuth(job.tenant_id, job.requested_by) as AuthContext,
@@ -585,6 +596,14 @@ export class ImportEngine {
       select count(*)::int as n from app.import_row
        where job_id = ${job.id}::uuid and plan in ('create','update')
          and warnings @> '[{"code":"validated-at-commit"}]'::jsonb`;
+    // ED-41: the currencies of the costs the commit would write, so the review can say once that the file's
+    // prices are not in the organisation's currency (they are stored as written, never converted)
+    const currencies = await tx.$queryRaw<Array<{ currency: string; n: number }>>`
+      select mapped->'f'->'purchase_cost'->>'currency' as currency, count(*)::int as n
+        from app.import_row
+       where job_id = ${job.id}::uuid and plan in ('create','update')
+         and mapped->'f'->'purchase_cost'->>'currency' is not null
+       group by 1 order by n desc, 1 limit 20`;
     const rowDigest = await tx.$queryRaw<Array<{ d: string | null }>>`
       select md5(string_agg(row_no::text || ':' || plan || ':' || coalesce(entity_id::text, ''), ',' order by row_no)) as d
         from app.import_row where job_id = ${job.id}::uuid`;
@@ -618,6 +637,8 @@ export class ImportEngine {
       skipped_by_code: skipCodes,
       will_create: creates,
       validated_at_commit: deferred[0]?.n ?? 0,
+      currencies,
+      base_currency: env.baseCurrency,
     };
     await tx.import_job.update({
       where: { id: job.id },

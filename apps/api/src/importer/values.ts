@@ -123,6 +123,7 @@ export function parseNumber(text: string, format: NumberFormat = 'auto'): Parsed
   // currency symbols, words, codes, spaces and apostrophe separators around the number
   t = t
     .replace(/^(?:rs\.?|inr\.?)\s*/i, '')
+    .replace(/^(?:us|au|a|ca|c|nz|s|hk)(?=\$)/i, '')
     .replace(/(?<=[\d\s])rs\.?$/i, '')
     .replace(/\p{Sc}/gu, '')
     .replace(/^[A-Za-z]{3}(?=[\s\d-])/, '')
@@ -183,11 +184,29 @@ export function minorDigits(currency: string): number {
 
 /** Currencies whose amounts are written "Rs" (rupee): the Indian, Pakistani, Sri Lankan, Nepalese, ... rupee. */
 const RUPEES = new Set(['INR', 'PKR', 'LKR', 'NPR', 'MUR', 'SCR']);
+/** Currencies whose amounts are written "$" (ED-41): a bare "$" is one of these when the fallback is, else USD. */
+const DOLLARS = new Set(['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'TWD', 'MXN']);
+/** "US$", "A$", "C$", "NZ$", "S$", "HK$": a dollar that says whose it is. */
+const PREFIXED_DOLLARS: Record<string, string> = {
+  us: 'USD',
+  a: 'AUD',
+  au: 'AUD',
+  c: 'CAD',
+  ca: 'CAD',
+  nz: 'NZD',
+  s: 'SGD',
+  hk: 'HKD',
+};
+const rupee = (fallback?: string | null): string =>
+  fallback && RUPEES.has(fallback) ? fallback : 'INR';
+const dollar = (fallback?: string | null): string =>
+  fallback && DOLLARS.has(fallback) ? fallback : 'USD';
 
 /**
  * The ISO 4217 code a money cell names (`€`, `₹`, `USD 12`, `12 EUR`, `Rs.44000/-`), or null. "Rs" is the
- * rupee of several countries: it names `fallback` (the import's or the organisation's currency) when that
- * is a rupee, else INR.
+ * rupee of several countries: it names `fallback` (the currency plain numbers of the column take) when that
+ * is a rupee, else INR. A bare `$` is likewise `fallback` when that is a dollar, else USD; `US$`, `A$`, `C$`,
+ * `NZ$`, `S$` and `HK$` name their dollar (ED-41).
  */
 export function currencyHint(text: string, fallback?: string | null): string | null {
   const t = text.trim();
@@ -198,9 +217,97 @@ export function currencyHint(text: string, fallback?: string | null): string | n
   if (t.includes('¥')) return 'JPY';
   if (t.includes('₹')) return 'INR';
   if (/\d/.test(t) && (/^rs\.?(?![a-z])/i.test(t) || /[\d\s]rs\.?$/i.test(t))) {
-    return fallback && RUPEES.has(fallback) ? fallback : 'INR';
+    return rupee(fallback);
+  }
+  if (t.includes('$') && /\d/.test(t)) {
+    const prefixed = /(?:^|[^A-Za-z])([A-Za-z]{1,2})\$/.exec(t);
+    return (prefixed && PREFIXED_DOLLARS[prefixed[1]!.toLowerCase()]) || dollar(fallback);
   }
   return null;
+}
+
+/** Currency symbols of a header and what they name (`$` and the rupee words follow the fallback, as in a cell). */
+const HEADER_SYMBOLS: Record<string, string> = {
+  '€': 'EUR',
+  '£': 'GBP',
+  '¥': 'JPY',
+  '₹': 'INR',
+  '₩': 'KRW',
+  '₽': 'RUB',
+  '₺': 'TRY',
+  '₱': 'PHP',
+  '₦': 'NGN',
+  '₪': 'ILS',
+  '₫': 'VND',
+  '৳': 'BDT',
+};
+/** Words of a header that name a currency in any case ("Cost in inr", "Amount in euros"). */
+const HEADER_WORDS: Record<string, string> = {
+  inr: 'INR',
+  usd: 'USD',
+  eur: 'EUR',
+  gbp: 'GBP',
+  jpy: 'JPY',
+  aud: 'AUD',
+  cad: 'CAD',
+  nzd: 'NZD',
+  sgd: 'SGD',
+  hkd: 'HKD',
+  chf: 'CHF',
+  cny: 'CNY',
+  aed: 'AED',
+  pkr: 'PKR',
+  lkr: 'LKR',
+  npr: 'NPR',
+  bdt: 'BDT',
+  zar: 'ZAR',
+  kes: 'KES',
+  ngn: 'NGN',
+  euro: 'EUR',
+  euros: 'EUR',
+  sterling: 'GBP',
+  pounds: 'GBP',
+  yen: 'JPY',
+};
+const HEADER_RUPEE_WORDS = new Set(['rs', 'rupee', 'rupees']);
+const HEADER_DOLLAR_WORDS = new Set(['dollar', 'dollars']);
+/** Upper-case ISO codes that are also English words: not read as a currency from a header. */
+const CODE_WORDS = new Set(['ALL', 'TOP', 'CUP', 'MOP', 'BOB', 'TRY', 'PEN', 'SOS', 'MAD', 'GEL']);
+let isoCodes: ReadonlySet<string> | null = null;
+const isIsoCurrency = (code: string): boolean => {
+  isoCodes ??= new Set(Intl.supportedValuesOf('currency'));
+  return isoCodes.has(code);
+};
+
+/**
+ * The currency a column header names (ED-41): "Price (Rs)", "Cost in INR", "Price ₹", "Cost (USD)",
+ * "Amount $", "Price EUR", "€", "GBP". The symbols and words of a money cell (ED-40): `₹` and `INR` are INR,
+ * "Rs" (or "rupees") is `fallback` (the organisation's currency) when that is a rupee, else INR; a bare `$`
+ * (or "dollars") is `fallback` when that is a dollar, else USD. Words count only as whole tokens ("Rs"
+ * inside "Prsice" or "Rsvp" does not); any upper-case ISO 4217 code counts ("Cost (CHF)") unless the whole
+ * header is in capitals, where only the common codes of the word table do. Null when the header names no
+ * currency, or two different ones ("Price (USD/INR)").
+ */
+export function headerCurrency(header: string, fallback?: string | null): string | null {
+  const found = new Set<string>();
+  const text = header.normalize('NFKC');
+  for (const [symbol, code] of Object.entries(HEADER_SYMBOLS))
+    if (text.includes(symbol)) found.add(code);
+  for (const m of text.matchAll(/(?:^|[^\p{L}])(\p{L}{1,2})?\$/gu)) {
+    const prefix = m[1]?.toLowerCase();
+    found.add((prefix && PREFIXED_DOLLARS[prefix]) || dollar(fallback));
+  }
+  const shouting = !/\p{Ll}/u.test(text);
+  for (const m of text.matchAll(/\p{L}+/gu)) {
+    const word = m[0];
+    const lower = word.toLowerCase();
+    if (HEADER_RUPEE_WORDS.has(lower)) found.add(rupee(fallback));
+    else if (HEADER_DOLLAR_WORDS.has(lower)) found.add(dollar(fallback));
+    else if (HEADER_WORDS[lower]) found.add(HEADER_WORDS[lower]);
+    else if (!shouting && /^[A-Z]{3}$/.test(word) && !CODE_WORDS.has(word) && isIsoCurrency(word))
+      found.add(word);
+  }
+  return found.size === 1 ? [...found][0]! : null;
 }
 
 /** An amount in minor units: `12.5` EUR is 1250. Negative amounts are refused (a cost is never negative). */

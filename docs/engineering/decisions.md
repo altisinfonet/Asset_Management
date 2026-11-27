@@ -44,6 +44,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-38 | "Print labels for the new assets": the asset list and label filter `import_job_id` (BUG-2) | M2 | `openapi.yaml` (list filter, `LabelAssetFilter`), api-client; no migration |
 | ED-39 | After a scan opens an asset, focus stays in the scan box; the opened asset is announced (founder decision, BUG-8) | M2 | none (web only) |
 | ED-40 | Import polish: `.txt` / `.tsv` import files (M2-IMP-10, stored as `text/csv`), rupee prices (`Rs.44000/-`), uniqueness errors that name the field and the record, the value step's failing row count and category, "Nothing to change" on an unchanged re-import | M2 | `openapi.yaml` (`ImportValue.issue.rows` / `.categories`, summary and upload texts), api-client; ADR 0006 amended; no migration |
+| ED-41 | The currency of an import's prices: a currency the price column's header names ("Price (Rs)") counts for its plain numbers; the order cell, Currency column, wizard, header, organisation; the wizard's choice in the mapping; the dry run says it once; never converted | M2 | `openapi.yaml` (`ImportMappingColumn.currency`, `ImportTemplateColumn.currency`, `ImportColumnProfile.currency_hint`, summary and option texts), api-client; no migration |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -614,3 +615,55 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   and `.categories` (required), the `summary` description (`skipped_by_code`), the attachment and import create texts. No
   migration. ADR 0006 has an amendment note. Mock API parity (allow-list, analysis of `.txt`, issue counts, the summary).
 - **Milestone.** M2 (M2-IMP-02, M2-IMP-03, M2-IMP-04, M2-IMP-08, M2-IMP-10).
+
+## ED-41. The currency of an import's prices: the header of the price column, and which currency wins
+
+- **Decision** (v0.2.11; the "seen, not changed" item of AUDIT B.34).
+  - **The header names the column's currency.** When the column mapped to `purchase_cost` has a header that names a
+    currency, the plain numbers of that column take it: "Price (Rs)", "Cost in INR", "cost_inr", "Price ₹", "Cost (USD)",
+    "Amount $", "Price (US$)", "Price EUR", "Price in euros", "€", "£", "GBP" (`headerCurrency` in `importer/values.ts`).
+    The table is the one of a money cell (ED-40): `₹` and `INR` are INR; "Rs" (or "rupees") is the organisation's rupee when
+    its currency is INR, PKR, LKR, NPR, MUR or SCR, else INR; a bare `$` (or "dollars") is the organisation's dollar when it
+    has one (USD, CAD, AUD, NZD, SGD, HKD, TWD, MXN), else USD, and `US$`, `A$`, `C$`, `NZ$`, `S$`, `HK$` name theirs; `€`,
+    `£`, `¥` and a few more symbols; the common codes and words in any case; any other ISO 4217 code written in capitals
+    ("Cost (CHF)"), except in a header written all in capitals and except codes that are English words (`ALL`, `TOP`, `CUP`
+    ...). Only whole tokens count: "Rs" inside "Prsice" or "Rsvp", or "INR" inside "PriceINR", does not. A header that names
+    two currencies ("Price (USD/INR)") names none. The analysis stores the result per column as `profile[].currency_hint`
+    (with the organisation's currency deciding "Rs" and "$"); the dry run works it out again from the header.
+  - **Precedence**, highest first, for each row (`costCurrency` in `importer/mapper.ts`, unit-tested level by level):
+    1. a currency in the cell itself (`₹ 58,000`, `Rs.44000/-`, `$1,200`, `EUR 12`);
+    2. the row's mapped `currency` column, when that cell is filled;
+    3. a fixed currency the user set in the wizard: the one chosen beside Purchase cost (`columns[].currency`, a code), else a
+       fixed value `mapping.constants.currency`, else the import option `default_currency` ("Currency of costs without one");
+    4. the currency the header names (`currency_hint`), unless the user chose a currency for the column or chose none;
+    5. the organisation's base currency.
+    Levels 3 to 5 are "the currency of the column's plain numbers"; "Rs" and "$" in a cell follow it when it is a rupee or a
+    dollar (`Rs 10` under "Price (LKR)" is LKR). Until 0.2.10 a mapped Currency column came before the cell, and a `$` cell
+    had no currency of its own (it took the import's or the organisation's): a cell that says `$` now says USD (or the
+    organisation's dollar). Amounts are never converted.
+  - **The wizard.** The Match columns step shows, under the field chosen for the Purchase cost column, "Currency: INR (from
+    the column name "Price (Rs)")" (or "chosen by you", "a fixed value of this import", "the currency of costs without one,
+    below", "the organisation's currency"), says that a price naming its own currency keeps it (then the Currency column,
+    when one is mapped), and offers a picker: "From the column name (INR)" (when the header names one), "Use the
+    organisation's currency (USD)", then every ISO 4217 code. The choice is stored in the mapping column: `currency` absent
+    = the header's, a code = that currency, `null` = none (falls to the Default currency option, else the organisation's).
+    Saved mapping templates keep it (`ImportTemplateColumn.currency`, copied by "save from import" and by apply-template);
+    the column loses it when it is mapped to another field. A `currency` on a column that is not mapped to Purchase cost is
+    a mapping problem (`code: target`) and a 422 on a template.
+  - **The dry run says it once.** The summary gains `currencies` (`[{ currency, n }]`, the currencies of the costs the
+    commit would write) and `base_currency`. When one of them is not the organisation's, the review shows one line under
+    the checks note: "Prices in this file are in INR; your organisation uses USD. They are stored in INR." (several:
+    "Prices in this file are in INR and USD; your organisation uses USD. Each price is stored in its own currency, not
+    converted.").
+- **Rationale.** An Indian register writes the currency once, in the column title, and leaves the cells plain; reading only
+  the cells gave INR for `Rs.44000/-` and the organisation's USD for `58000` in the same column (B.34). The cell still comes
+  first because it is the most specific statement, and a Currency column is a per-row statement that beats anything said
+  about the whole column; what the user sets in the wizard beats a guess from the title, and the title beats the default.
+  Converting would need a rate and a date nobody gave, so prices stay in the currency they were written in and the review
+  says so.
+- **Consequences.** Contract (gen.mjs; api-client regenerated; the API.md catalogue is unchanged): `ImportMappingColumn.currency`,
+  `ImportTemplateColumn.currency`, `ImportColumnProfile.currency_hint` (not required: absent on imports analysed before
+  0.2.11, whose picker then offers no "From the column name"), the `summary` and `default_currency` descriptions. No
+  migration (mapping, profile and summary are JSON). Mock API parity (the hint in the profile, the precedence, the summary,
+  the mapping and template `currency`). Corpus file `price-rs-header.csv` (19 fixtures now).
+- **Milestone.** M2 (M2-IMP-03, M2-IMP-04, M2-IMP-08).

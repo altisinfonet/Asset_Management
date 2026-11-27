@@ -9,9 +9,11 @@ http://localhost:3001, signed in as the demo users, and mark every step **OK** o
   preparation run found (steps 2, 4, 5, 13, 18, 38, 39 and 44 test the new screens; see "Notes from the preparation run" at the end),
   and for **version 0.2.9**, which fixed what the automated run of this checklist found (steps 6, 12, 17, 20, 24, 27, 28, 39,
   40, 41, 43 and exit item 8 changed; see "Notes from the automated run" at the end), and for **version 0.2.10**, the
-  import polish before your real-file trial (steps 25, 28, 38, 39 and exit item 8; see "Changes in 0.2.10" at the end).
+  import polish before your real-file trial (steps 25, 28, 38, 39 and exit item 8; see "Changes in 0.2.10" at the end), and
+  for **version 0.2.11**, the currency a price column's title names, such as "Price (Rs)" (steps 28, 38 and exit item 8;
+  see "Changes in 0.2.11" at the end).
 - **Status (2026-11-27): deferred until you have the hardware (USB scanner, label stock, printer) and your real files.**
-  All M2 features are built and released (0.2.10), and every step without hardware was run through the UI by the
+  All M2 features are built and released (0.2.11), and every step without hardware was run through the UI by the
   automated runs. Only your five steps remain: **17** (USB scanner), **19** (print on real label stock and scan), **28**
   (your own files, the 30-minute target, M2-IMP-09), **37** on a real second device (phone or tablet), and the
   **wrap-up**.
@@ -583,6 +585,11 @@ The laptop for steps 8 to 12 is **LAP00004** (EliteBook 840 G10 (Lab), Ready to 
   errors"), and a long reason stays in its column (two lines, **Show the whole reason** for the rest); a Google row whose tag another
   asset has says "Asset tag CHR-00001 is already used by another asset."; and a second import of an unchanged file says **Nothing to
   change: every row matches what is already there.** in a blue note.
+  Since 0.2.11 (ED-41): a price column whose title names a currency ("Price (Rs)", "Cost in INR", "Cost (USD)", "Price €")
+  gives that currency to its plain numbers, so `58000` under **Price (Rs)** is 58,000 INR even though the demo organisation
+  uses USD. On **Match your columns** the **Purchase cost** row says **Currency: INR (from the column name "Price (Rs)")**,
+  with a list to choose another currency or **Use the organisation's currency**; the dry run says once **Prices in this file
+  are in INR; your organisation uses USD. They are stored in INR.** A price that names its own currency (`$1,200`) keeps it.
   Defects become stories; the time is recorded as the baseline for the target (M2-IMP-09).
 
 - [ ] OK - [ ] Not OK — note: ____
@@ -746,7 +753,10 @@ Not OK for any sentence that is unclear, any button or label that is not on the 
 - **You should see:** `assets-template.csv` with the columns Asset tag, Name, Serial number, Category, Manufacturer, Model, Status, Location, Department, Vendor, Assigned to, ... and an example row. After saving, the mapping is offered under **Saved mappings** ("Choose a saved mapping", **Use this mapping**).
   Also check the guide's error report example against step 27: row 8 names the fields `category, model`. And "Before you start"
   lists the Excel save formats that work (**Excel Workbook (.xlsx)**, the two **CSV** formats and **Unicode Text (.txt)**) and the
-  price notations it reads (0.2.10); the upload box says ".txt or .tsv, such as Excel's "Unicode text"".
+  price notations it reads (0.2.10) and that a currency in the price column's title counts for the whole column, with the
+  order in which currencies win (0.2.11); the upload box says ".txt or .tsv, such as Excel's "Unicode text"". On the column
+  screen of `school-devices.csv` the **Price** row (Purchase cost) says **Currency: USD (the organisation's currency)**: its
+  title names no currency (0.2.11).
 
 - [ ] OK - [ ] Not OK — note: ____
 
@@ -906,3 +916,17 @@ corpus. Nothing else in the checklist changed.
   stays in its column, two lines with **Show the whole reason** (step 28).
 - **A re-import where nothing changed**: a blue **Nothing to change: every row matches what is already there.** instead of the
   amber "No row can be imported" (steps 25, 39).
+
+## Changes in 0.2.11
+
+The currency of a price column (ED-41), the one import item the 0.2.10 run left as "seen, not changed". Nothing else in the
+checklist changed.
+
+- **A currency in the price column's title**: "Price (Rs)", "Cost in INR", "Price ₹", "Cost (USD)", "Amount $", "Price EUR",
+  "€" and the like give their currency to the plain numbers of the column, so one file no longer gives INR and USD side by side
+  (step 28). Which currency wins, first to last: one written in the cell, a **Currency** column of the file, a currency set in
+  the wizard, the column title, the organisation's.
+- **Match your columns**: under the **Purchase cost** match, "Currency: INR (from the column name "Price (Rs)")" and a list
+  to choose another currency or **Use the organisation's currency**; a saved mapping keeps the choice (steps 28, 38).
+- **The dry run** says once when the prices are not in the organisation's currency: "Prices in this file are in INR; your
+  organisation uses USD. They are stored in INR." Amounts are never converted (step 28).

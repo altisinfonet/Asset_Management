@@ -173,7 +173,11 @@ export function xlsx(sheets: XSheet[]): Buffer {
   files['xl/sharedStrings.xml'] = strToU8(
     `${head}<sst ${NS} count="${strings.length}" uniqueCount="${strings.length}">${strings.map((s) => `<si><t xml:space="preserve">${esc(s)}</t></si>`).join('')}</sst>`,
   );
-  return Buffer.from(zipSync(files, { mtime: new Date('2025-01-01T00:00:00Z'), level: 6 }));
+  // The zip format stores a LOCAL date and time (MS-DOS fields) and fflate fills them with the local-time
+  // getters of the Date: an instant such as '2025-01-01T00:00:00Z' gave 05:30 on a machine in India and
+  // 00:00 on the UTC CI runner, so the fixture bytes depended on the time zone. Midnight in local time is
+  // the same fields everywhere.
+  return Buffer.from(zipSync(files, { mtime: new Date(2025, 0, 1), level: 6 }));
 }
 
 // ------------------------------------------------------------------------------------- fixtures

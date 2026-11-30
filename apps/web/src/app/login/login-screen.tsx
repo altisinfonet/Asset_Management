@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AuthCard, AuthLayout } from '@/components/auth/auth-layout';
+import { AuthCard, AuthLayout, authLinkClass } from '@/components/auth/auth-layout';
 import { FormError } from '@/components/auth/form-error';
 import { PasswordField } from '@/components/auth/password-field';
 import { Banner } from '@/components/ui/banner';
@@ -49,6 +49,18 @@ export function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  /** Field that gets focus when the credentials card (re)appears. */
+  const focusOnCredentials = useRef<'email' | 'password'>('email');
+
+  // Email has focus when the page opens; back from a later step, the field the user needs next.
+  useEffect(() => {
+    if (step.kind !== 'credentials') return;
+    if (focusOnCredentials.current === 'password') passwordRef.current?.focus();
+    else {
+      emailRef.current?.focus();
+      emailRef.current?.select();
+    }
+  }, [step.kind]);
 
   const status = auth.state.status;
   useEffect(() => {
@@ -121,7 +133,8 @@ export function LoginScreen() {
     else void signIn();
   };
 
-  const backToCredentials = (message?: string) => {
+  const backToCredentials = (message?: string, focus: 'email' | 'password' = 'password') => {
+    focusOnCredentials.current = focus;
     setStep({ kind: 'credentials' });
     setPassword('');
     setNotice(message ?? null);
@@ -163,13 +176,15 @@ export function LoginScreen() {
               onChange={setPassword}
               error={errors.password}
               inputRef={passwordRef}
+              labelAside={
+                <Link href={routes.forgotPassword} className={authLinkClass}>
+                  {t('login.forgot')}
+                </Link>
+              }
             />
             <FormError message={formError?.message} requestId={formError?.requestId} />
-            <Button type="submit" variant="primary" loading={submitting}>
+            <Button type="submit" variant="primary" loading={submitting} className="mt-1">
               {t('login.submit')}
-            </Button>
-            <Button asChild variant="link" className="self-start">
-              <Link href={routes.forgotPassword}>{t('login.forgot')}</Link>
             </Button>
           </form>
         </AuthCard>
@@ -189,9 +204,10 @@ export function LoginScreen() {
         <MfaChallenge
           challengeId={step.challengeId}
           methods={step.methods}
+          email={email.trim()}
           onVerified={completeSignIn}
           onExpired={() => backToCredentials(t('login.mfa.challengeExpired'))}
-          onBack={() => backToCredentials()}
+          onBack={() => backToCredentials(undefined, 'email')}
         />
       ) : null}
     </AuthLayout>

@@ -81,8 +81,8 @@ async function signIn(browser, email) {
     await code.waitFor();
     // a code that was used already is refused, so try this step and then the next one
     for (const offset of [0, 1, 1]) {
+      // the sign-in screen sends a complete code by itself (a Verify click would send it twice)
       await code.fill(totp(OWNER_TOTP_SECRET, offset));
-      await page.getByRole('button', { name: 'Verify' }).click();
       if (
         await dashboard.waitFor({ timeout: 5000 }).then(
           () => true,

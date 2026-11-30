@@ -66,8 +66,8 @@ export async function signInAsOwner(page: Page): Promise<void> {
   // 30 s step needs the next step's code (the window accepts +1); wait out the step if even that fails.
   const dashboard = page.getByRole('heading', { level: 1, name: 'Dashboard' });
   for (const offset of [0, 1, 1]) {
+    // a complete code is sent as soon as it is in the field (no Verify click, or it would go twice)
     await code.fill(totp(DEMO_OWNER_TOTP_SECRET, offset));
-    await page.getByRole('button', { name: 'Verify' }).click();
     const ok = await expect(dashboard)
       .toBeVisible({ timeout: 4_000 })
       .then(

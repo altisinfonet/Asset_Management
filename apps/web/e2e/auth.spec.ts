@@ -52,12 +52,14 @@ test.describe('login', () => {
       page.getByRole('heading', { level: 1, name: 'Two-step verification' }),
     ).toBeVisible();
     await expect(page.getByLabel(/^Authentication code/)).toBeFocused();
+    await expect(page.getByTestId('mfa-account')).toHaveText(MOCK_ACCOUNTS.mfaOwner);
+    // a complete code is sent as soon as it is typed; Verify is there for a second try
     await page.getByLabel(/^Authentication code/).fill('000000');
+    await expect(alerts(page)).toContainText('That code is not correct');
     await page.getByRole('button', { name: 'Verify' }).click();
     await expect(alerts(page)).toContainText('That code is not correct');
 
     await page.getByLabel(/^Authentication code/).fill(MOCK_TOTP_CODE);
-    await page.getByRole('button', { name: 'Verify' }).click();
     await expectDashboard(page);
 
     await signOut(page);
@@ -77,6 +79,16 @@ test.describe('login', () => {
     await page.getByLabel(/^Recovery code/).fill(MOCK_RECOVERY_CODES[0]!);
     await page.getByRole('button', { name: 'Verify' }).click();
     await expectDashboard(page);
+  });
+
+  test('"Not you?" on the two-step step goes back to the email field', async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.getByLabel(/^Email/)).toBeFocused();
+    await signIn(page, MOCK_ACCOUNTS.mfaOwner);
+    await page.getByRole('button', { name: 'Not you?' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await expect(page.getByLabel(/^Email/)).toBeFocused();
+    await expect(page.getByLabel(/^Password/)).toHaveValue('');
   });
 
   test('wrong credentials give one generic message; a throttled account says how long to wait', async ({

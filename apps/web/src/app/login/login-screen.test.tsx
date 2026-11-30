@@ -30,6 +30,7 @@ describe('LoginScreen', () => {
   it('has labelled fields, a forgot-password link and no axe violations', async () => {
     const { container } = renderApp(<LoginScreen />);
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await waitFor(() => expect(screen.getByLabelText(/^Email/)).toHaveFocus());
     expect(screen.getByLabelText(/^Email/)).toHaveAttribute('autocomplete', 'username');
     expect(screen.getByLabelText(/^Password/)).toHaveAttribute('autocomplete', 'current-password');
     expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute(
@@ -125,16 +126,66 @@ describe('LoginScreen', () => {
     expect(code).toHaveAttribute('autocomplete', 'one-time-code');
     expect(code).toHaveAttribute('inputmode', 'numeric');
 
+    expect(code).toHaveAttribute('maxlength', '6');
+    // the account that is signing in is shown, with a way back for someone else
+    expect(screen.getByTestId('mfa-account')).toHaveTextContent(MOCK_ACCOUNTS.mfaOwner);
+    expect(screen.getByRole('button', { name: 'Not you?' })).toBeVisible();
+
+    // six digits are sent on their own, without pressing Verify
     const user = userEvent.setup();
     await user.type(code, '000000');
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('That code is not correct');
     expect(router.replace).not.toHaveBeenCalled();
+    // Verify still sends the code again on request
+    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That code is not correct');
 
     await user.clear(code);
-    await user.type(code, `${MOCK_TOTP_CODE.slice(0, 3)} ${MOCK_TOTP_CODE.slice(3)}`); // pasted with a space
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await user.type(code, `${MOCK_TOTP_CODE.slice(0, 3)} ${MOCK_TOTP_CODE.slice(3)}`); // typed with a space
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+  });
+
+  it('MFA: a complete code is sent once, and a pasted "123 456" or "123-456" is cleaned', async () => {
+    let requests = 0;
+    server.use(
+      http.post('/v1/auth/mfa/verify', () => {
+        requests += 1;
+        return HttpResponse.json(
+          { code: 'mfa-invalid-code', title: 'wrong code', status: 401 },
+          { status: 401, headers: { 'content-type': 'application/problem+json' } },
+        );
+      }),
+    );
+    renderApp(<LoginScreen />);
+    const user = await fillCredentials(MOCK_ACCOUNTS.mfaOwner);
+    const code = await screen.findByLabelText(/^Authentication code/);
+    await waitFor(() => expect(code).toHaveFocus());
+
+    await user.paste('123 456');
+    expect(code).toHaveValue('123456');
+    expect(await screen.findByRole('alert')).toHaveTextContent('That code is not correct');
+    expect(requests).toBe(1);
+
+    // Enter on the same complete code sends it once more, on request
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(requests).toBe(2));
+
+    // fewer than six digits are never sent on their own
+    await user.clear(code);
+    await user.paste('654-32');
+    expect(code).toHaveValue('65432');
+    expect(requests).toBe(2);
+    await user.type(code, '1');
+    await waitFor(() => expect(requests).toBe(3));
+  });
+
+  it('MFA: "Not you?" goes back to the email field', async () => {
+    renderApp(<LoginScreen />);
+    const user = await fillCredentials(MOCK_ACCOUNTS.mfaOwner);
+    await user.click(await screen.findByRole('button', { name: 'Not you?' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await waitFor(() => expect(screen.getByLabelText(/^Email/)).toHaveFocus());
+    expect(screen.getByLabelText(/^Password/)).toHaveValue('');
   });
 
   it('MFA: a recovery code works once', async () => {
@@ -160,7 +211,6 @@ describe('LoginScreen', () => {
     renderApp(<LoginScreen />);
     const user = await fillCredentials(MOCK_ACCOUNTS.mfaOwner);
     await user.type(await screen.findByLabelText(/^Authentication code/), MOCK_TOTP_CODE);
-    await user.click(screen.getByRole('button', { name: 'Verify' }));
     expect(
       await screen.findByText('Your sign-in timed out. Enter your password again.'),
     ).toBeVisible();

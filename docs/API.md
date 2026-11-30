@@ -344,7 +344,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m2`): **209 operations on 142 paths in 26 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m2`): **210 operations on 143 paths in 26 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -458,13 +458,14 @@ Check-out, check-in and transfer of assets.
 
 Asset, accessory and consumable categories.
 
-| Method | Path                  | Permission       | Requires | Purpose          |
-| ------ | --------------------- | ---------------- | -------- | ---------------- |
-| GET    | `/v1/categories`      | `catalog:read`   | -        | List categories  |
-| POST   | `/v1/categories`      | `catalog:manage` | -        | Create category  |
-| GET    | `/v1/categories/{id}` | `catalog:read`   | -        | Get category     |
-| PATCH  | `/v1/categories/{id}` | `catalog:manage` | If-Match | Update category  |
-| DELETE | `/v1/categories/{id}` | `catalog:manage` | If-Match | Archive category |
+| Method | Path                          | Permission       | Requires | Purpose                      |
+| ------ | ----------------------------- | ---------------- | -------- | ---------------------------- |
+| GET    | `/v1/categories`              | `catalog:read`   | -        | List categories              |
+| POST   | `/v1/categories`              | `catalog:manage` | -        | Create category              |
+| GET    | `/v1/categories/{id}`         | `catalog:read`   | -        | Get category                 |
+| PATCH  | `/v1/categories/{id}`         | `catalog:manage` | If-Match | Update category              |
+| DELETE | `/v1/categories/{id}`         | `catalog:manage` | If-Match | Archive category             |
+| POST   | `/v1/categories/{id}/restore` | `catalog:manage` | If-Match | Restore an archived category |
 
 ### Manufacturers
 
@@ -687,7 +688,7 @@ File metadata and presigned upload/download.
 | GET    | `/v1/attachments`               | `attachment:read`  | -        | List attachments of a record                   |
 | POST   | `/v1/attachments`               | `attachment:write` | -        | Start an upload                                |
 | GET    | `/v1/attachments/{id}`          | `attachment:read`  | -        | Get an attachment                              |
-| DELETE | `/v1/attachments/{id}`          | `attachment:write` | -        | Archive an attachment                          |
+| DELETE | `/v1/attachments/{id}`          | `attachment:write` | -        | Delete an attachment                           |
 | POST   | `/v1/attachments/{id}/complete` | `attachment:write` | -        | Confirm an upload                              |
 | GET    | `/v1/files/{token}`             | public             | -        | Download a file from local storage (presigned) |
 | PUT    | `/v1/files/{token}`             | public             | -        | Upload a file to local storage (presigned)     |

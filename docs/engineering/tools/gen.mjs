@@ -2917,6 +2917,24 @@ S_.Me.required.push('mfa_policy');
 }
 // ================================================================ [M2-REG-04] END
 
+// ================================================================ [ED-43] BEGIN
+// Categories of every kind on screen (an archived category can be restored) and a deleted file leaves the storage
+// (ED-43, v0.2.14): `POST /v1/categories/{id}/restore`, and the archive of an attachment removes its stored object.
+{
+  addOp('/v1/categories/{id}/restore', 'post', {
+    tag: 'Categories', id: 'restoreCategory', summary: 'Restore an archived category', perm: 'catalog:manage', params: [ID], ifMatch: true,
+    description: 'Takes an archived category back: it can be chosen again for new records of its kind (assets, accessories or consumables). Its kind, tag prefix, description and custom fields are as they were. `404` for an unknown category; `409 conflict` when the category is not archived, or (code `duplicate` at `/name`) when a live category of the same kind already has its name (rename one of them first). Audited as `category.restored`.',
+    success: { 200: okResp(200, 'Restored category.', S('Category'), { etag: true }) },
+  });
+  const del = doc.paths['/v1/attachments/{id}'].delete;
+  del.summary = 'Delete an attachment';
+  del.description = del.description.replace(
+    'Soft delete.',
+    'Deletes the file. The attachment row stays as history (archived, with who and when in the audit trail) and is never listed, served or linked again; there is no way to take it back. Right after the request commits, the worker removes the stored object and its thumbnail from the storage (job `attachment.purge`, retried while the storage fails; ED-43).',
+  );
+}
+// ================================================================ [ED-43] END
+
 // ================================================================ [M2-LOC-03] BEGIN
 // Location scoping of role assignments (story M2-LOC-03, ED-26). A role assignment with
 // `scope_type=location` limits the principal to that location subtree for the permissions of the role.

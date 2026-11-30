@@ -718,8 +718,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Archive an attachment
-         * @description Soft delete. `409` while the attachment is the primary picture of an asset or model (clear it there first).
+         * Delete an attachment
+         * @description Deletes the file. The attachment row stays as history (archived, with who and when in the audit trail) and is never listed, served or linked again; there is no way to take it back. Right after the request commits, the worker removes the stored object and its thumbnail from the storage (job `attachment.purge`, retried while the storage fails; ED-43). `409` while the attachment is the primary picture of an asset or model (clear it there first).
          *
          *     Requires permission `attachment:write`.
          */
@@ -1131,6 +1131,28 @@ export interface paths {
          * @description Requires permission `catalog:manage`.
          */
         patch: operations["updateCategory"];
+        trace?: never;
+    };
+    "/v1/categories/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived category
+         * @description Takes an archived category back: it can be chosen again for new records of its kind (assets, accessories or consumables). Its kind, tag prefix, description and custom fields are as they were. `404` for an unknown category; `409 conflict` when the category is not archived, or (code `duplicate` at `/name`) when a live category of the same kind already has its name (rename one of them first). Audited as `category.restored`.
+         *
+         *     Requires permission `catalog:manage`.
+         */
+        post: operations["restoreCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/companies": {
@@ -10853,6 +10875,49 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    restoreCategory: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored category. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Category"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
             428: components["responses"]["PreconditionRequired"];
             429: components["responses"]["TooManyRequests"];
         };

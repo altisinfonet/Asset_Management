@@ -2611,9 +2611,9 @@ paths:
       tags:
         - Attachments
       operationId: archiveAttachment
-      summary: Archive an attachment
+      summary: Delete an attachment
       description: |-
-        Soft delete. `409` while the attachment is the primary picture of an asset or model (clear it there first).
+        Deletes the file. The attachment row stays as history (archived, with who and when in the audit trail) and is never listed, served or linked again; there is no way to take it back. Right after the request commits, the worker removes the stored object and its thumbnail from the storage (job `attachment.purge`, retried while the storage fails; ED-43). `409` while the attachment is the primary picture of an asset or model (clear it there first).
 
         Requires permission `attachment:write`.
       x-permission: attachment:write
@@ -4358,6 +4358,56 @@ paths:
               $ref: "#/components/headers/RateLimitReset"
             Idempotent-Replayed:
               $ref: "#/components/headers/IdempotentReplayed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/categories/{id}/restore:
+    post:
+      tags:
+        - Categories
+      operationId: restoreCategory
+      summary: Restore an archived category
+      description: |-
+        Takes an archived category back: it can be chosen again for new records of its kind (assets, accessories or consumables). Its kind, tag prefix, description and custom fields are as they were. `404` for an unknown category; `409 conflict` when the category is not archived, or (code `duplicate` at `/name`) when a live category of the same kind already has its name (rename one of them first). Audited as `category.restored`.
+
+        Requires permission `catalog:manage`.
+      x-permission: catalog:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: Restored category.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":

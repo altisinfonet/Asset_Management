@@ -187,7 +187,12 @@ describe.skipIf(!dbEnabled)(`attachment isolation (${mode})`, () => {
   });
 
   it('the file job queues are tenant scoped, run in the worker, and take ids-only payloads', () => {
-    for (const name of ['attachment.scan', 'attachment.thumbnail', 'attachment.sweep'] as const) {
+    for (const name of [
+      'attachment.scan',
+      'attachment.thumbnail',
+      'attachment.sweep',
+      'attachment.purge',
+    ] as const) {
       expect(QUEUES[name].tenantScoped, name).toBe(true);
       expect(QUEUES[name].runsIn, name).toBe('worker');
     }

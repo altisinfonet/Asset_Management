@@ -20,9 +20,15 @@ import {
   type StorageAdapter,
   type VirusScanner,
 } from '../ports/index.js';
-import { variantKey } from '../storage/index.js';
+import { keyBelongsToTenant, variantKey } from '../storage/index.js';
 import type { Tx } from '../tenancy/index.js';
-import { type AttachmentRow, SCAN_JOB, SWEEP_JOB, THUMBNAIL_JOB } from './attachments.service.js';
+import {
+  type AttachmentRow,
+  PURGE_JOB,
+  SCAN_JOB,
+  SWEEP_JOB,
+  THUMBNAIL_JOB,
+} from './attachments.service.js';
 import { isThumbnailable, normalizeMime } from './content.js';
 import { parseFilesSettings } from './settings.js';
 
@@ -390,6 +396,89 @@ export class AttachmentPipeline {
     }
   }
 
+  // ------------------------------------------------------------------------------- purge
+
+  /**
+   * `attachment.purge` { tenantId, attachmentId } (ED-43): a deleted (archived) attachment's stored
+   * object and thumbnail leave the storage, and the row is stamped `purged_at`; the row itself stays as
+   * history. Queued in the transaction that archives the row, so it runs only after that commit.
+   *
+   *  - Only an ARCHIVED row is purged: a live attachment, an unknown id or another tenant's id (which does
+   *    not exist under RLS in this tenant's transaction) is skipped. Every key must carry the tenant's
+   *    own prefix, or the job fails without deleting anything.
+   *  - A missing object counts as deleted (S3 DeleteObject and the local `rm --force` both succeed), so a
+   *    replay is harmless; a storage error throws, the transaction rolls back and the queue retries.
+   *  - The thumbnail is deleted by its recorded key AND by its derived key (`<key>.thumb`): a thumbnail
+   *    job whose row update was rolled back may have left the object without the key on the row.
+   *  - An upload URL stays valid for `FILES_UPLOAD_URL_TTL_SECONDS` after the row was created, so a client
+   *    could PUT the object again after a quick delete. A purge inside that window queues one more purge
+   *    for just after the window; that one deletes again and moves `purged_at` past the window.
+   */
+  async purge(
+    payload: { tenantId: string; attachmentId?: unknown },
+    ctx: TenantJobContext,
+  ): Promise<void> {
+    const id = String(payload.attachmentId ?? '');
+    const { tx } = ctx;
+    const row = (await tx.attachment.findFirst({ where: { id } })) as AttachmentRow | null;
+    if (!row || !row.archived_at) {
+      ctx.logger.info({ attachment_id: id }, 'purge skipped: not a deleted attachment');
+      return;
+    }
+    const now = Date.now();
+    const urlExpiry = row.created_at.getTime() + this.config.FILES_UPLOAD_URL_TTL_SECONDS * 1000;
+    if (row.purged_at && (row.purged_at.getTime() >= urlExpiry || now < urlExpiry)) {
+      ctx.logger.info({ attachment_id: id }, 'purge skipped: already purged');
+      return;
+    }
+    const keys = [
+      ...new Set(
+        [row.storage_key, row.thumb_key, variantKey(row.storage_key, 'thumb')].filter(
+          (k): k is string => Boolean(k),
+        ),
+      ),
+    ];
+    const foreign = keys.filter((k) => !keyBelongsToTenant(k, payload.tenantId));
+    if (foreign.length > 0) {
+      // impossible under the CHECK constraints of 0005/0050; refuse loudly rather than delete
+      throw new Error(
+        `attachment ${id}: a storage key outside the tenant's prefix; nothing deleted`,
+      );
+    }
+    for (const key of keys) await this.storage.delete(key);
+
+    const first = row.purged_at === null;
+    await tx.attachment.updateMany({
+      where: { id: row.id, purged_at: row.purged_at },
+      data: { purged_at: new Date(now), version: { increment: 1 } },
+    });
+    if (first) {
+      await this.audit.write(tx, {
+        action: 'attachment.purged',
+        entityType: 'attachment',
+        entityId: row.id,
+        meta: {
+          filename: row.filename,
+          entity_type: row.entity_type,
+          entity_id: row.entity_id,
+          objects: keys.length,
+        },
+      });
+    }
+    if (now < urlExpiry) {
+      await this.jobs.enqueue(
+        PURGE_JOB,
+        { tenantId: payload.tenantId, attachmentId: row.id },
+        {
+          tx,
+          singletonKey: `purge-late:${row.id}`,
+          startAfterSeconds: Math.ceil((urlExpiry - now) / 1000) + 30,
+        },
+      );
+    }
+    ctx.logger.info({ attachment_id: id, objects: keys.length }, 'attachment purged');
+  }
+
   // ------------------------------------------------------------------------------- sweep
 
   /**
@@ -443,9 +532,30 @@ export class AttachmentPipeline {
         { tx, singletonKey: `scan:${row.id}` },
       );
     }
-    if (abandoned.length > 0 || stuck.length > 0) {
+    // ED-43: every archived attachment whose stored file was not removed yet gets its purge job. This is
+    // the backfill of the files deleted before 0.2.14 and the safety net of every path that archives a
+    // row without queuing the purge itself (rejected and abandoned uploads, a lost or dead-lettered job).
+    const unpurged = (await tx.attachment.findMany({
+      where: { archived_at: { not: null }, purged_at: null },
+      orderBy: { archived_at: 'asc' },
+      select: { id: true },
+      take: SWEEP_BATCH,
+    })) as Array<{ id: string }>;
+    for (const row of unpurged) {
+      await this.jobs.enqueue(
+        PURGE_JOB,
+        { tenantId: payload.tenantId, attachmentId: row.id },
+        { tx, singletonKey: `purge:${row.id}` },
+      );
+    }
+    if (abandoned.length > 0 || stuck.length > 0 || unpurged.length > 0) {
       ctx.logger.info(
-        { abandoned: abandoned.length, rescanned: stuck.length, job: SWEEP_JOB },
+        {
+          abandoned: abandoned.length,
+          rescanned: stuck.length,
+          purges: unpurged.length,
+          job: SWEEP_JOB,
+        },
         'attachment sweep',
       );
     }

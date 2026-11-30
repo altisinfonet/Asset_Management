@@ -355,6 +355,7 @@ model attachment {
   width              Int?
   height             Int?
   exif_stripped      Boolean       @default(false)
+  purged_at          DateTime?     @db.Timestamptz(6)
   asset              asset[]
   asset_model        asset_model[]
   tenant             tenant        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -367,6 +368,7 @@ model attachment {
   @@index([tenant_id, entity_type, entity_id, id(sort: Desc)], map: "attachment_entity_idx", where: raw("(archived_at IS NULL)"))
   @@index([tenant_id, created_at], map: "attachment_incomplete_idx", where: raw("((uploaded_at IS NULL) AND (archived_at IS NULL))"))
   @@index([tenant_id, uploaded_at], map: "attachment_pending_scan_idx", where: raw("((scan_status = 'pending'::text) AND (uploaded_at IS NOT NULL) AND (archived_at IS NULL))"))
+  @@index([tenant_id, archived_at], map: "attachment_unpurged_idx", where: raw("((archived_at IS NOT NULL) AND (purged_at IS NULL))"))
   @@schema("app")
 }
 

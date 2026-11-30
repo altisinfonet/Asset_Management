@@ -3,6 +3,7 @@ export {
   AttachmentsService,
   SCAN_JOB,
   SWEEP_JOB,
+  PURGE_JOB,
   THUMBNAIL_JOB,
   type AttachmentDto,
   type AttachmentRow,

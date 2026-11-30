@@ -34,6 +34,8 @@ import { effectiveMaxBytes, parseFilesSettings } from './settings.js';
 export const SCAN_JOB = 'attachment.scan';
 export const THUMBNAIL_JOB = 'attachment.thumbnail';
 export const SWEEP_JOB = 'attachment.sweep';
+/** ED-43: removes a deleted attachment's stored object and thumbnail. */
+export const PURGE_JOB = 'attachment.purge';
 
 export interface AttachmentRow {
   id: string;
@@ -60,6 +62,8 @@ export interface AttachmentRow {
   width: number | null;
   height: number | null;
   exif_stripped: boolean;
+  /** ED-43: when the stored object and thumbnail of this (archived) attachment were removed. */
+  purged_at: Date | null;
 }
 
 /** `Attachment` of the contract. */
@@ -548,6 +552,13 @@ export class AttachmentsService {
         {
           before: auditView(row),
         },
+      );
+      // ED-43: the stored file goes right after this commits (the job row is part of this transaction,
+      // so it is never run for a delete that rolled back). Nothing brings an archived attachment back.
+      await this.jobs.enqueue(
+        PURGE_JOB,
+        { tenantId: auth.tenantId, attachmentId: id },
+        { tx: trx, singletonKey: `purge:${id}` },
       );
     });
   }

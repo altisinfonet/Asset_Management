@@ -111,7 +111,23 @@ export const QUEUES = {
     expireInSeconds: 3 * MINUTE,
     dedupeSeconds: 5 * MINUTE,
   },
-  /** Orphan sweep: abandoned uploads, lost scan jobs (per tenant, from the scheduler). */
+  /**
+   * ED-43: removes the stored object and thumbnail of an archived (deleted) attachment and stamps
+   * `purged_at`. Queued in the transaction that archives the row (so it runs after the commit) and by the
+   * sweep for archived rows not purged yet. Idempotent; a storage error fails the job, which retries.
+   */
+  'attachment.purge': {
+    name: 'attachment.purge',
+    tenantScoped: true,
+    priorityClass: 'scheduled',
+    runsIn: 'worker',
+    retryLimit: 10,
+    retryDelay: 30,
+    retryDelayMax: 30 * MINUTE,
+    expireInSeconds: 2 * MINUTE,
+    dedupeSeconds: 5 * MINUTE,
+  },
+  /** Orphan sweep: abandoned uploads, lost scan jobs, unpurged deleted files (per tenant, from the scheduler). */
   'attachment.sweep': {
     name: 'attachment.sweep',
     tenantScoped: true,

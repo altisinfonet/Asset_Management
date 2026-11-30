@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dbEnabled } from '../auth/support.js';
+import { drainJobs } from '../files/support.js';
 import { mode } from '../support/db.js';
 import {
   type ImportHarness,
@@ -134,10 +135,18 @@ describe.skipIf(!dbEnabled)(`import retention and sweep (${mode})`, { timeout: 1
       expect(after.version ?? null).toBeNull(); // no version member on the read model
       // the rows endpoint has nothing left to page, the error report is just its header
       expect((await admin().get(`/v1/imports/${job.id}/rows`)).body.data).toEqual([]);
-      // the uploaded file: archived and its object gone
+      // the uploaded file: archived, its purge queued (ED-43), and after that job its object gone
       const [file] = await sql(t, `select archived_at from app.attachment where id = '${att!.id}'`);
       expect(file!.archived_at).not.toBeNull();
+      expect(
+        ih.h.jobs.jobs.some(
+          (j) => j.name === 'attachment.purge' && j.payload.attachmentId === att!.id,
+        ),
+      ).toBe(true);
+      await drainJobs(ih.h, ['attachment.purge']);
       expect(await ih.h.storage.head(att!.storage_key)).toBeNull();
+      const [purged] = await sql(t, `select purged_at from app.attachment where id = '${att!.id}'`);
+      expect(purged!.purged_at).not.toBeNull();
       // audited, with the number of rows
       const audit = await auditRows(
         t.tenantId,

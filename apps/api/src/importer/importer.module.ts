@@ -2,6 +2,7 @@ import { Inject, Injectable, Module, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { DepartmentsModule, DepartmentsService } from '../departments/index.js';
+import { PURGE_JOB } from '../files/index.js';
 import { JobHandlerRegistry, type TenantJobContext } from '../jobs/index.js';
 import { LifecycleModule, CustodyService } from '../lifecycle/index.js';
 import { LocationsModule, LocationsService } from '../locations/index.js';
@@ -49,7 +50,6 @@ export class ImportRunner {
     private readonly engine: ImportEngine,
     @Inject(JOB_QUEUE) private readonly jobs: JobQueue,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
   ) {}
 
@@ -123,17 +123,16 @@ export class ImportRunner {
         if (n < PURGE_ROWS_PER_STATEMENT) break;
       }
       if (job.file_attachment_id) {
-        const [file] = await ctx.tx.$queryRaw<
-          Array<{ storage_key: string; thumb_key: string | null }>
-        >`
+        await ctx.tx.$executeRaw`
           update app.attachment set archived_at = ${now}::timestamptz, version = version + 1
-           where id = ${job.file_attachment_id}::uuid and archived_at is null
-          returning storage_key, thumb_key`;
-        if (file) {
-          for (const key of [file.storage_key, file.thumb_key]) {
-            if (key) await this.storage.delete(key).catch(() => undefined);
-          }
-        }
+           where id = ${job.file_attachment_id}::uuid and archived_at is null`;
+        // ED-43: the stored file goes the way of every deleted attachment, after this commits, retried
+        // while the storage fails (it was a best-effort delete inside this transaction before 0.2.14).
+        await this.jobs.enqueue(
+          PURGE_JOB,
+          { tenantId: ctx.tenantId, attachmentId: job.file_attachment_id },
+          { tx: ctx.tx, singletonKey: `purge:${job.file_attachment_id}` },
+        );
       }
       await ctx.tx.$executeRaw`
         update app.import_job

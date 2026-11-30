@@ -173,6 +173,10 @@ describe.skipIf(!dbEnabled)(
         'get /v1/custom-fields/:id': [notFound('GET', `/v1/custom-fields/${randomUUID()}`)],
         'get /v1/categories': [list('/v1/categories?limit=200')],
         'post /v1/categories': [orgOnly('POST', '/v1/categories', { name: unique('S') })],
+        // ED-43: restoring a category needs catalog:manage, an org-only permission
+        'post /v1/categories/:id/restore': [
+          orgOnly('POST', `/v1/categories/${c.categoryId}/restore`),
+        ],
         'get /v1/manufacturers': [list('/v1/manufacturers?limit=200')],
         'post /v1/manufacturers': [orgOnly('POST', '/v1/manufacturers', { name: unique('S') })],
         'get /v1/models': [list('/v1/models?limit=200')],

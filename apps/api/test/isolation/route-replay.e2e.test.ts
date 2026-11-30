@@ -286,6 +286,10 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         refused('POST', '/v1/assets', { category_id: c.categoryId, department_id: c.departmentId }),
       ],
       'post /v1/assets/:id/restore': [notFound('POST', `/v1/assets/${c.assetId}/restore`)],
+      // ED-43
+      'post /v1/categories/:id/restore': [
+        notFound('POST', `/v1/categories/${c.categoryId}/restore`),
+      ],
       'post /v1/assets/:id/clone': [
         notFound('POST', `/v1/assets/${c.assetId}/clone`, { count: 2 }),
       ],

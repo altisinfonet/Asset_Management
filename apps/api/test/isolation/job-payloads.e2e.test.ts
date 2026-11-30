@@ -119,6 +119,16 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
       { filename: 'photo.png', content_type: 'image/png', body: await png(), kind: 'photo' },
     );
     await drainJobs(ih.h, ['attachment.scan', 'attachment.thumbnail']);
+    // deleting an attachment (attachment.purge, ED-43)
+    const doomed = await uploadFile(
+      ih.h,
+      admin,
+      t.tenantId,
+      { entity_type: 'asset', entity_id: asset.id },
+      { filename: 'doomed.png', content_type: 'image/png', body: await png(), kind: 'photo' },
+    );
+    expect((await admin.del(`/v1/attachments/${doomed.id}`)).status).toBe(204);
+    await drainJobs(ih.h, ['attachment.purge']);
 
     // labels (label.render) and exports (export.run)
     const batch = await admin.post(

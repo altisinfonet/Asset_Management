@@ -1,29 +1,12 @@
-import type { Page } from '@playwright/test';
 import { violations } from './axe';
 import { expect, settled, test } from './fixtures';
-import { choose, heldAsset, readyAsset, type AssetRef } from './m2-helpers';
+import { choose, heldAsset, readyAt } from './m2-helpers';
 
 /**
  * The v0.2.8 close-out of M2 (the founder walk-through): lost, found and dispose on the asset page
- * (M2-LIFE-05), bulk dispose and the bulk move from the asset list, Settings > Organisation, and
- * "Open PDF" on a finished label sheet showing the PDF instead of saving it.
+ * (M2-LIFE-05), bulk dispose and the bulk move from the asset list, Settings > Organisation. "Open PDF"
+ * on a finished label sheet is in open-pdf.spec.ts (it needs a browser with a PDF viewer).
  */
-
-/** A ready asset further down the list, so the tests do not share one. */
-async function readyAt(page: Page, n: number): Promise<AssetRef> {
-  await readyAsset(page);
-  return page.evaluate(async (index) => {
-    const list = await fetch(
-      '/v1/assets?state_type=deployable&assigned=false&limit=40&sort=asset_tag',
-    );
-    const body = (await list.json()) as {
-      data: Array<{ id: string; asset_tag: string; name: string | null }>;
-    };
-    const asset = body.data[index]!;
-    const one = await fetch(`/v1/assets/${asset.id}`);
-    return { ...asset, etag: one.headers.get('etag') ?? '' };
-  }, n);
-}
 
 test.describe('lost, found and dispose', () => {
   test('mark a checked-out asset lost: the check-out ends; mark it found somewhere else', async ({
@@ -155,25 +138,5 @@ test.describe('settings and labels', () => {
     await expect(page.getByRole('heading', { name: 'Files and photos' })).toBeVisible();
     await settled(page);
     expect(await violations(page)).toEqual([]);
-  });
-
-  test('Open PDF shows the sheet in a new tab instead of saving it', async ({ page }) => {
-    const asset = await readyAt(page, 8);
-    await page.goto(`/assets/view?id=${asset.id}`);
-    await page.getByRole('button', { name: 'Print labels' }).click();
-    const dialog = page.getByRole('dialog', { name: /^Print label for / });
-    await dialog.getByRole('button', { name: 'Generate PDF' }).click();
-    const ready = dialog.getByTestId('labels-ready');
-    await expect(ready).toBeVisible();
-    let downloaded = false;
-    page.on('download', () => {
-      downloaded = true;
-    });
-    const [tab] = await Promise.all([
-      page.context().waitForEvent('page'),
-      ready.getByRole('button', { name: 'Open PDF' }).click(),
-    ]);
-    await expect.poll(() => tab.url()).toMatch(/^blob:/);
-    expect(downloaded).toBe(false);
   });
 });

@@ -34,6 +34,22 @@ export const readyAsset = (page: Page) => firstAsset(page, 'state_type=deployabl
 /** The first asset that is checked out to a person. */
 export const heldAsset = (page: Page) => firstAsset(page, 'assigned=true');
 
+/** A ready asset further down the list, so the tests do not share one. */
+export async function readyAt(page: Page, n: number): Promise<AssetRef> {
+  await readyAsset(page);
+  return page.evaluate(async (index) => {
+    const list = await fetch(
+      '/v1/assets?state_type=deployable&assigned=false&limit=40&sort=asset_tag',
+    );
+    const body = (await list.json()) as {
+      data: Array<{ id: string; asset_tag: string; name: string | null }>;
+    };
+    const asset = body.data[index]!;
+    const one = await fetch(`/v1/assets/${asset.id}`);
+    return { ...asset, etag: one.headers.get('etag') ?? '' };
+  }, n);
+}
+
 /** A change made "by someone else" while a dialog is open: bumps the asset's version. */
 export async function touchAsset(page: Page, asset: AssetRef): Promise<void> {
   await page.evaluate(

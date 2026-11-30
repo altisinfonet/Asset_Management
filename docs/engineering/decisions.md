@@ -45,6 +45,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-39 | After a scan opens an asset, focus stays in the scan box; the opened asset is announced (founder decision, BUG-8) | M2 | none (web only) |
 | ED-40 | Import polish: `.txt` / `.tsv` import files (M2-IMP-10, stored as `text/csv`), rupee prices (`Rs.44000/-`), uniqueness errors that name the field and the record, the value step's failing row count and category, "Nothing to change" on an unchanged re-import | M2 | `openapi.yaml` (`ImportValue.issue.rows` / `.categories`, summary and upload texts), api-client; ADR 0006 amended; no migration |
 | ED-41 | The currency of an import's prices: a currency the price column's header names ("Price (Rs)") counts for its plain numbers; the order cell, Currency column, wizard, header, organisation; the wizard's choice in the mapping; the dry run says it once; never converted | M2 | `openapi.yaml` (`ImportMappingColumn.currency`, `ImportTemplateColumn.currency`, `ImportColumnProfile.currency_hint`, summary and option texts), api-client; no migration |
+| ED-42 | Model stock and receiving: the units of each model by state (one grouped count over `asset_model_stock_idx`, location-scoped), a minimum per model with a low-stock alert queued by triggers and decided by the outbox relay (latch as a row), a delivery of N units in one all-or-nothing request; a **Models** tab under **Stock** (M2-REG-04) | M2 | `openapi.yaml` (4 operations, `AssetModel.min_in_stock`, the `receipt_id` list and label filter), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0190; ADR 0005 and 0008 amended |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -667,3 +668,115 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   migration (mapping, profile and summary are JSON). Mock API parity (the hint in the profile, the precedence, the summary,
   the mapping and template `currency`). Corpus file `price-rs-header.csv` (19 fixtures now).
 - **Milestone.** M2 (M2-IMP-03, M2-IMP-04, M2-IMP-08).
+
+## ED-42. Model stock and receiving: the units of each model by state, a minimum per model, a delivery of N units in one request
+
+- **Decision** (v0.2.12; story M2-REG-04).
+  - **Serialised stock is counted by model.** Every unit is an ordinary asset; the units of one model are that model's
+    stock. `GET /v1/model-stock` (`asset:read`; `q` on the model name and model number, `category_id`, `manufacturer_id`,
+    `low_stock=true|false`, `cursor`, `include_total`) lists the live models by name, each with `counts` and `low_stock`;
+    `GET /v1/models/{id}/stock` (`asset:read`) gives the same for one model, an archived one too. `counts.total` is every
+    live unit (not archived, whatever its status) = `in_stock` (state type `deployable`, "Ready to deploy") + `assigned`
+    (`deployed`) + `not_deployable` (`undeployable`, `pending`, and a live asset in a status of type `archived`, a
+    retirement set by hand, ED-32) + `lost`; `archived` (`archived_at` set, disposed assets included) is counted apart and
+    is not part of `total`. Every number links to the asset list with the same filter (`model_id` with
+    `state_type=deployable`, `deployed`, `undeployable,pending,archived` or `lost`, or `archived=only`), and the API e2e
+    checks that each count equals the total of its list.
+  - **One grouped count over one index.** Migration 0190 replaces `asset_model_idx (tenant_id, model_id)` with
+    `asset_model_stock_idx (tenant_id, model_id, status_id) INCLUDE (location_id, archived_at) WHERE model_id IS NOT NULL`
+    (its prefix still serves the `model_id` filter and the foreign-key checks). The counts of a page are ONE statement: the
+    page of models first, then `GROUP BY model_id` over exactly those models joined to the tenant's handful of status
+    labels, an index-only scan (`registry/model-stock.ts`); a `low_stock` filter counts the candidate models first and pages
+    after. Measured on 2 x 50,000 assets with `PERF=1` (p95): first page 36.9 ms, `include_total` 61.9 ms, `low_stock=true`
+    21.5 ms, `low_stock=false` 33.5 ms, a user scoped to one site 46.6 ms, one model 10.4 ms; budgets 300 ms for the list
+    shapes and 150 ms for one model (`test/perf/model-stock-perf.e2e.test.ts`, entry `model-stock` in
+    `scripts/ci/perf-budgets.json`), and the plan check asserts the index-only scan.
+  - **Location scope (ED-26).** A location-scoped principal's counts cover only the assets inside its scope (the usual
+    `location_id IN (...)` predicate, which the included `location_id` keeps index-only); the models themselves are the
+    tenant-wide catalogue. `low_stock` then compares the minimum with the counts that caller sees.
+  - **The minimum.** `AssetModel.min_in_stock`: `null` (default) = no minimum, `0` = tell me when none is left, at most
+    100,000. It is set on Settings > Models (**Minimum in stock**) or with **Edit minimum** on the model page (both
+    `catalog:manage`, with `If-Match` like every model edit). A model is LOW while a minimum is set, the model is live and
+    `in_stock <= min_in_stock` (at or below, as in ADR 0008 section 3).
+  - **The alert: triggers queue, the outbox relay decides.** Triggers on `asset` (insert and delete, per statement; an update
+    of `model_id` or `status_id`, or archiving and restoring, per row), on `status_label` (a change of `state_type`) and on
+    `asset_model` (a change of `min_in_stock` or of archived; a model created with a minimum) call
+    `app.queue_model_stock_check`, which inserts ONE outbox event `asset_model.stock_changed` `{ modelId }` per model and
+    transaction (a transaction-local setting remembers the models queued; a savepoint that rolls back takes its insert and its
+    setting back together), and only for models that have a minimum or are alerted. The relay's subscriber
+    (`ModelStockSubscriber`, worker role) locks the model row `FOR NO KEY UPDATE`, counts the in-stock units
+    organisation-wide in a new statement and flips the latch: entering LOW inserts the model's row in
+    `asset_model_stock_alert` and publishes `asset_model.low_stock` `{ modelId }` once; leaving it deletes the row (re-arm);
+    the next crossing alerts again. The triggers' event ids are UUIDv7 made in SQL (`app.new_event_id()`), so the relay keeps
+    creation order; it is a function the trigger calls, not a column default, so ED-08 stands.
+  - **The notification.** Type `asset_model.low_stock`, **Low model stock** ("The units of a model in stock fell to or below
+    its minimum."), in the bell and in the daily-digest e-mail by default, role-configurable on Settings > Notification
+    rules; recipients: the holders of `asset:create`; the dedupe key is per event, so a redelivered event notifies once.
+    Title "Low stock: <name>", body "<name> is at or below its minimum. 3 in stock (minimum 5).", link `/stock/model?id=`.
+    Only ORGANISATION-WIDE users are told: `keepInScope` drops every location-scoped recipient for the entity `asset_model`,
+    because the count covers the whole organisation.
+  - **Receiving.** `POST /v1/asset-receipts` (`asset:create`, `Idempotency-Key` required) takes one live model, 1 to 500
+    serial numbers and the details the units share (status, location, department, supplier, purchase date, cost per unit,
+    order number, notes, name) and creates one asset per serial in ONE transaction through the ordinary asset create
+    (validation, the next automatic tag of the category, one `created` history entry per unit with the `receipt_id`, the
+    outbox event `asset.created` per unit): every unit or none, so any refused serial, reference or field is a `422` and
+    nothing is written. The receipt is a row of `asset_receipt`, audited once (`asset_receipt.created`, with the ids of the
+    units and the first and last tag; the units write no audit row of their own), and `asset.receipt_id` marks its units, so
+    the asset list and the label batch filter `receipt_id` select exactly them (the ED-38 approach). A unit cannot start in a
+    status of type `deployed` (nobody holds it yet); the default is the default status label. `POST
+    /v1/asset-receipts/check` (`asset:create`) writes nothing and says which serials the receipt would refuse: `duplicate` (a
+    repeat inside the list, ignoring case, every entry after the first) and `serial-taken` (a live asset has it: "Serial
+    number X is already used by LAP00012.", the rule and the words of ED-35). For a location-scoped user the location is
+    required and must be inside its scope (`422` `required` or `not-found` at `/location_id`), and an asset outside its scope
+    that has the serial is "another asset", without its tag: uniqueness stays tenant-wide, only the holder's name is hidden.
+  - **Where it lives in the web app.** A **Models** tab under **Stock** (`/stock?kind=model`), next to **Accessories** and
+    **Consumables**: Model, Category, Manufacturer, Total, In stock, Assigned, Not deployable, Lost, Archived (each number a
+    link to the asset list), Minimum and a **Low stock** badge, with search, category and manufacturer filters and **Low stock
+    only**. The page is titled **Models, accessories and consumables**, and the sidebar item **Stock** now also shows for
+    `asset:read`. The model page `/stock/model?id=` (its counts, the minimum with **Edit minimum**, the low-stock line,
+    **Receive units**). The receive form `/stock/receive?model=`, reached from the model page, the Models tab (toolbar and
+    row) and **Receive units** next to **New asset** on Assets: serial numbers one per line (a USB scanner's Enter only starts
+    a new line), live duplicate and taken checks, the limit of 500 stated, the `Idempotency-Key` kept while the content is
+    unchanged so a retry never creates the units twice; then "3 assets created" with **Print labels for these assets** (the
+    label dialog with the filter `receipt_id`), **View assets** and **Receive more**. Settings > Models stays the catalogue
+    where a model is defined and gets the **Minimum in stock** field. The dashboard's **Low stock** panel lists the low
+    models first.
+- **Rationale.**
+  - **Why by model.** A school or an office buys laptops by the box; "how many Latitude 5440 are on the shelf" and "tell me
+    before the last ones go" were answerable only by filtering the asset list by hand. Accessories and consumables had a
+    minimum and an alert; serialised items had neither, and a delivery of 30 laptops meant 30 asset forms or an import.
+  - **Why under Stock.** Stock is where quantities, minimums and low stock already live (two tabs, the dashboard panel, the
+    low-stock notifications), so a third tab puts "how many are left" in one place, readable by everyone who reads assets.
+    Settings > Models is the catalogue, managed with `catalog:manage` (an org-only permission, ED-26) and opened by few
+    people; it keeps the definition and gets the minimum field, but not the counts. Rejected: the counts on Settings > Models
+    (an administration screen that mixes catalogue and stock) and a new sidebar item (one more top-level entry for one list).
+  - **Why triggers and the relay, not the writing transaction.** ADR 0008's in-statement latch works because a consumable's
+    quantity is a column of its own row. A model's count is spread over many asset rows written by many paths (registry,
+    custody, lifecycle actions, repairs, imports, seeds); counting in each writing transaction would need a lock on the model
+    in every asset write, which serialises bulk edits and imports on a few model rows and deadlocks when two of them touch the
+    same models in another order. Counting after the commit, under the model's row lock, makes two evaluations of one model
+    run one after the other, each seeing the other's committed change and latch. Triggers catch every write path without
+    each having to remember a call; queuing only for models with a minimum or an alert keeps the cost off the rest, and one
+    event per model and transaction turns a 500-unit receipt or a bulk edit into one re-evaluation per model. The alert
+    comes a relay cycle later (seconds), which is fine for a reorder warning.
+  - **Why the latch is a row.** A `low_stock_alerted` column on `asset_model` (the accessory and consumable way) would bump
+    the model's `version` at every crossing, and the model form sends that version back as `If-Match`: a catalogue edit
+    would fail with `412` because stock moved. A row of its own leaves the model untouched.
+  - **Why only organisation-wide users are told.** The count covers the whole organisation; a site-limited user told "3 in
+    stock" would learn about units outside its scope. Per-scope counts and alerts were rejected (one latch per model and
+    scope, and a crossing that depends on who looks). A scoped user still sees its own counts and the **Low stock** badge
+    computed from them.
+  - **Why all or nothing, with a required key.** A delivery is one event; a half-created box is harder to put right than a
+    refused one, and the check shows every problem before **Create** is pressed. A dropped connection after a 500-unit
+    request must not create 1,000 assets, so the key is required and the form keeps it for retries of the same content.
+- **Consequences.** Contract (gen.mjs block `[M2-REG-04]`; api-client and API.md regenerated): `listModelStock` and
+  `getModelStock` (tag Models), `createAssetReceipt` and `checkAssetReceiptSerials` (tag Assets); schemas `ModelStockCounts`,
+  `ModelStock`, `ModelStockList`, `AssetReceiptCreate`, `AssetReceipt`, `ReceiptSerialCheck`, `ReceiptSerialProblem`,
+  `ReceiptSerialCheckResult`; `AssetModel.min_in_stock`; the asset list filter and `LabelAssetFilter` member `receipt_id`.
+  Migration 0190 (range 0190-0199): the column, the tables `asset_model_stock_alert` and `asset_receipt`, `asset.receipt_id`,
+  the index swap, `app.new_event_id`, `app.queue_model_stock_check` and six triggers (`schema.sql` B11a, `data_model.md`
+  3.3.1). Eleven notification types now (Low model stock), one new audit action. ADR 0005 and ADR 0008 have amendment notes.
+  Mock API parity. Tests: API e2e (`test/registry/model-stock.e2e.test.ts`), route replay and scoped replay, the perf suite,
+  web unit tests, the mock e2e (axe in light and dark, three widths) and the real-stack e2e. Not built: a list or page of
+  receipts (their assets are reached through `receipt_id`), a minimum per location, units without a serial number.
+- **Milestone.** M2 (M2-REG-04).

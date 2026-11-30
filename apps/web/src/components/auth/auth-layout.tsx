@@ -76,7 +76,8 @@ export function AuthCard({
       aria-labelledby={headingId}
       className={cn(
         'flex w-full flex-col gap-5 rounded-xl border border-border bg-surface p-6 shadow-lg sm:p-8',
-        wide ? 'max-w-lg' : 'max-w-[25rem]',
+        // in px: the root font size is 14 px, so rem-based widths would come out narrower
+        wide ? 'max-w-[544px]' : 'max-w-[400px]',
         className,
       )}
     >

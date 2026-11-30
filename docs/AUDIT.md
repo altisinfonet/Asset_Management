@@ -137,6 +137,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.34 | 2026-11-27 | Release 0.2.10: import polish before the founder's real-file trial (M2-IMP-10, ED-40) | IMP-10 and five import fixes; four sample files and a Unicode text file checked through the UI: 11/11; API e2e 803/803 direct and pooled (one relay-race flake, rerun), real-stack 72/72, mock 775/775 |
 | B.35 | 2026-11-30 | Release 0.2.11: the currency a price column's header names (ED-41) | "Price (Rs)" gives INR to its plain numbers; the school sample through the UI: 93 assets, all INR; API e2e 806/806 direct and pooled, real-stack 72/72, mock 780/780 |
 | B.36 | 2026-11-30 | Release 0.2.12: model stock and receiving (M2-REG-04, ED-42) | Units of each model by state, a minimum with a Low model stock alert, receiving N units in one request; the counts query rewritten after perf-check (p95 297 to 58 ms); API e2e 823/823 direct and pooled, real-stack 77/77, mock 805/805; UI check passed |
+| B.37 | 2026-11-30 | Release 0.2.13: tidy filters on the asset list (founder's screenshot) | The filters as a grid of equal columns, the two checkboxes in one line under it; screenshots before and after at 375 to 1920 px, light and dark; one e2e flake root-caused and fixed; web unit 901, mock 805/805 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1014,6 +1015,47 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   minimum** 10 (above 5 in stock): the model page showed "Low stock: 5 in stock (minimum 10).", the Models list the **Low
   stock** badge (also under **Low stock only**), and the bell "Low stock: Catalyst 1000-24T ... 5 in stock (minimum 10)."
   linking to the model page. Pass. Guide 9's nine pictures were shot on the same kind of fresh stack.
+- **Open:** as in B.35.
+
+### B.37 Release 0.2.13: tidy filters on the asset list - 2026-11-30 (version 0.2.13)
+
+- **Scope:** branch `assets-filters` from `main` (`77efc69`), web only (`apps/web/src/app/(app)/assets/assets-table.tsx`):
+  no contract, migration, API or message change. Trigger: the founder's screenshot (about 1540 px wide, dark theme) of a
+  ragged second row of filters, **Custody** taller than its neighbours with **Overdue only** under its select (the same for
+  **Include sublocations** under **Location**), widths from four different minimums and a gap on the right.
+- **What changed (item, fix, test):**
+  - **A grid of equal columns:** the filters are a CSS grid whose column count follows the list's own width through a
+    container query (the sidebar counts): 1 column below 406 px, then 2, 3, 4 and, from 1232 px, 6 (the root font is
+    14 px; every column keeps about 195 px, what "No custom field filter" needs). Search spans two columns. Each cell is a
+    label over one control of the same height, so the labels and controls of a row are on one line; a long choice ends in
+    an ellipsis instead of widening its column. With six columns the twelve units fill two rows exactly (Search, Status,
+    State, Category, Model; Location, Department, Custody, Held by, Show, Custom field).
+  - **The checkboxes under the grid:** **Overdue only** (always) and **Include sublocations** (while a location is chosen)
+    sit in one line under the grid, Overdue first so it does not move when a location is chosen. Same accessible names and
+    state logic (Overdue clears Custody **In stock**; **In stock** clears the person and Overdue).
+  - **Custom field:** the value control of the chosen field is a cell of its own, labelled with the field's name (its
+    accessible name stays "Value of ...").
+  - Unchanged: every label, `aria-label`, the ids `filter-location`, `filter-department`, `filter-person`, the test ids,
+    the URL behaviour, the **View** row and its buttons, the chip **Received together**. Covered by the existing web unit
+    tests and mock e2e (assets, dashboard tile links with Overdue only, saved views and export, labels, model stock links,
+    the axe scenarios of the asset list in light and dark, the no-sideways-scroll checks at 375, 768 and 1440 px).
+- **Result** on the final code: `pnpm install --frozen-lockfile` clean; web `lint`, `typecheck` clean, `test` 901/901 in
+  76 files, `build` (production export, static-export check) passed; `format:check` clean; web mock e2e (Chrome, port
+  30413) 805/805; a sideways-scroll check of the asset list with a custom field chosen at 320, 375, 1280 and 1540 px:
+  `scrollWidth` equals the viewport each time.
+- **Screenshots** (mock export, Chrome; not committed): the filter area before and after at 1540 and 1280 px in dark and
+  light, at 1400, 820 and 1920 px and at 375 px, each without filters and with a location, Overdue only, a custom field
+  and its value. After: every row's labels and controls on one line at each width, no column wider than the others.
+- **Found and fixed during the verification:**
+  - The full mock run failed once in `lifecycle.spec.ts` "bulk edit moves the selected assets to a location": a strict-mode
+    clash, because `getByText('Done: 2 assets updated.')` also matched the toast's live region ("Notifications Done: 2
+    assets updated."), which exists only for a moment. Not caused by this change: 4 of 30 repeats failed on the `main` build,
+    6 of 30 on this one. The spec now matches the text exactly (`bfb6dca`); 80/80 on ten repeats of the file.
+  - The first full run failed once in `a11y-scope` (the Users "Room 204" option in dark mode, under load), as in B.36; it
+    passed alone (19/19) and in the final full run.
+- **Not done:** the guide pictures that show the old filter area, `06-scoped-assets.png`, `06-unplaced-scoped.png`,
+  `06-unplaced-owner.png` and `06-holder-asset.png` (guide 6), are outdated; `shoot.mjs` needs a fresh seeded stack, which
+  this verification did not start. Guide text is unaffected (it names the fields, not their places).
 - **Open:** as in B.35.
 
 ---

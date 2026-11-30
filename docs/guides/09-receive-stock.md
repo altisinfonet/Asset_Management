@@ -86,7 +86,7 @@ again: the same receipt is never created twice.
 
 ![Three assets created](img/09-receive-done.png)
 
-The page says **3 assets created** with the model and the tags ("Latitude 5440: tags LAP00201 to LAP00203."). Each
+The page says **3 assets created** with the model and the tags (for example "Latitude 5440: tags LAP00201 to LAP00203."). Each
 laptop got the next tag of its category and a **Created** entry in its history.
 
 - **Print labels for these assets** opens the label window for exactly these laptops ("3 assets match the current

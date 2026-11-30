@@ -3,7 +3,7 @@
 Backlog story **M2-UX-01** ([docs/05_backlog.md](../05_backlog.md)). You follow this checklist on your own machine at
 http://localhost:3001, signed in as the demo users, and mark every step **OK** or **Not OK** with a note.
 
-- **45 steps**, grouped by area; plan for two to three hours without the hardware steps. Steps marked 👤 **needs hardware / real data** need
+- **47 steps** (45 numbered, plus 21a and 45a added in 0.2.12), grouped by area; plan for two to three hours without the hardware steps. Steps marked 👤 **needs hardware / real data** need
   your label printer and scanner, or your own files.
 - Written for **version 0.2.7** (`main` at `d1f826c`) and updated for **version 0.2.8**, which closed the gaps the first
   preparation run found (steps 2, 4, 5, 13, 18, 38, 39 and 44 test the new screens; see "Notes from the preparation run" at the end),
@@ -11,10 +11,11 @@ http://localhost:3001, signed in as the demo users, and mark every step **OK** o
   40, 41, 43 and exit item 8 changed; see "Notes from the automated run" at the end), and for **version 0.2.10**, the
   import polish before your real-file trial (steps 25, 28, 38, 39 and exit item 8; see "Changes in 0.2.10" at the end), and
   for **version 0.2.11**, the currency a price column's title names, such as "Price (Rs)" (steps 28, 38 and exit item 8;
-  see "Changes in 0.2.11" at the end).
+  see "Changes in 0.2.11" at the end), and for **version 0.2.12**, model stock and receiving (new steps 21a and 45a, step 23
+  and exit item 7; see "Changes in 0.2.12" at the end).
 - **Status (2026-11-27): deferred until you have the hardware (USB scanner, label stock, printer) and your real files.**
-  All M2 features are built and released (0.2.11), and every step without hardware was run through the UI by the
-  automated runs. Only your five steps remain: **17** (USB scanner), **19** (print on real label stock and scan), **28**
+  All M2 features are built and released (0.2.12), and every step without hardware was run through the UI by the
+  automated runs (steps 21a and 45a, new in 0.2.12, by the 0.2.12 verification, AUDIT B.36). Only your five steps remain: **17** (USB scanner), **19** (print on real label stock and scan), **28**
   (your own files, the 30-minute target, M2-IMP-09), **37** on a real second device (phone or tablet), and the
   **wrap-up**.
   Every step was checked against a fresh stack of the build it was written for; where the real app does not do what the
@@ -457,6 +458,24 @@ The laptop for steps 8 to 12 is **LAP00004** (EliteBook 840 G10 (Lab), Ready to 
 
 - [ ] OK - [ ] Not OK — note: ____
 
+### Step 21a. Models: units by state, receive a delivery, a minimum (0.2.12)
+
+- **Sign in as:** `admin@acme.example`
+- **Where:** **Stock**, tab **Models**.
+- **Do:**
+  1. Look at the list. On **Latitude 5440** note **Total** and **In stock**, click the **In stock** number, look at the asset list, then press the browser's Back button. Click **Latitude 5440** to open its page.
+  2. Press **Receive units**. In **Serial numbers, one per line** type `WT-5440-01`, Enter, `WT-5440-02`, Enter, `WT-5440-01` (a repeat). Read the line under the box, then delete the third line and add `WT-5440-03`. Type **Order number** `PO-WT-1`. Press **Create 3 assets**.
+  3. Press **Print labels for these assets**, read the window, close it (Esc). Press **View assets**.
+  4. Back on the model's page press **Edit minimum**, type the **In stock** number the page shows now, press **Save minimum**. Wait a few seconds and open the bell. Then open the **Dashboard**.
+  5. Press **Edit minimum** again, empty the field and press **Save minimum** (no minimum, as before).
+- **You should see:**
+  - The page is called **Models, accessories and consumables**, the tabs are **Accessories**, **Consumables**, **Models**; columns Model, Category, Manufacturer, Total, In stock, Assigned, Not deployable, Lost, Archived, Minimum ("None"). The **In stock** number opens **Assets** filtered to Model Latitude 5440 and State **Ready**, with exactly that many assets.
+  - The repeat is flagged: "Line 3: Serial number WT-5440-01 appears more than once in the list." and **Create 3 assets** is off until it is gone. After **Create**: **3 assets created**, "Latitude 5440: tags LAP000xx to LAP000yy." (the next three Laptops tags) with **Print labels for these assets**, **View assets** and **Receive more**.
+  - The label window says "3 assets match the current filter". **View assets** shows the 3 laptops under the chip **Received together**. On the model's page **Total** and **In stock** are 3 higher than in 1.
+  - After saving the minimum (N is the number you typed): the amber line "Low stock: N in stock (minimum N)."; the bell has **Low stock: Latitude 5440**, "Latitude 5440 is at or below its minimum. N in stock (minimum N)."; the Dashboard's **Low stock** panel lists **Latitude 5440** (Model) first, "N in stock (minimum N)". After removing the minimum the page says **No minimum**.
+
+- [ ] OK - [ ] Not OK — note: ____
+
 ## 8. Repairs
 
 ### Step 22. Log a repair, see the status, close it
@@ -488,7 +507,7 @@ The laptop for steps 8 to 12 is **LAP00004** (EliteBook 840 G10 (Lab), Ready to 
   4. Optional, as `owner@acme.example`: **Settings**, **Notification rules**.
 - **You should see:**
   - The bell lists notifications such as **Low stock**, **Your labels are ready**, **File blocked**, **Loan overdue** ("Overdue: CHR-00001 Chromebook 01") with **View**; after Mark all as read the red unread count is gone.
-  - **Notification settings** lists ten types (File blocked by the virus scan, Asset assigned to you, Export ready, Low stock, Low accessory stock, Labels could not be rendered, Labels ready, Loan overdue, Loan due soon, Import finished), each with **In the bell** (checkbox) and **By e-mail** (**Right away**, **Daily summary**, **Off**).
+  - **Notification settings** lists eleven types (File blocked by the virus scan, Asset assigned to you, Export ready, Low stock, Low accessory stock, Low model stock, Labels could not be rendered, Labels ready, Loan overdue, Loan due soon, Import finished; **Low model stock** is new in 0.2.12), each with **In the bell** (checkbox) and **By e-mail** (**Right away**, **Daily summary**, **Off**).
   - In Mailpit a new e-mail **Your labels are ready** to `admin@acme.example`.
   - The owner's **Notification rules** lets an administrator switch a type off for everybody.
 
@@ -741,7 +760,7 @@ Your machine's address is **192.168.1.101**. Without these settings you can open
 
 - [ ] OK - [ ] Not OK — note: ____
 
-## 15. Review of the eight user guides
+## 15. Review of the nine user guides
 
 Guides are in `E:\Sayak\asset_tracker\docs\guides\` (start with `README.md`, the index). For each: **read the whole guide**, try the one task named, and mark
 Not OK for any sentence that is unclear, any button or label that is not on the screen as written, a step that does not work, or a missing warning. Quote the sentence in the note.
@@ -821,6 +840,14 @@ Not OK for any sentence that is unclear, any button or label that is not on the 
 
 - [ ] OK - [ ] Not OK — note: ____
 
+### Step 45a. Guide 9: Receive stock (0.2.12)
+
+- **Read:** `09-receive-stock.md`. **Sign in as:** `admin@acme.example`.
+- **Try one task:** you received a delivery in step 21a. Compare the guide line by line with what you saw: the tab **Models**, the column names and what each counts, **Receive units**, **Serial numbers, one per line**, the messages for a repeated and a taken serial number, **Shared details**, **Create 3 assets**, **3 assets created**, **Print labels for these assets**, **View assets**, **Receive more**, **Edit minimum**, the low-stock line and the bell entry. Then read "What a site-limited user sees" and decide whether it is what you expect.
+- **You should see:** the same words as the guide; mark Not OK for every difference. (The guide's pictures are made by `docs/guides/tools/shoot.mjs`, stage `stock`.)
+
+- [ ] OK - [ ] Not OK — note: ____
+
 ---
 
 ## Exit criteria
@@ -835,7 +862,7 @@ The eight items of the M2 exit criteria in the backlog (docs/05_backlog.md, Mile
 | 4   | PDF label sheet with QR and Code128; print on real stock; resolve a label with a USB scanner and with a phone camera      | 18, **19 👤**, 15, 16, **17 👤**                             |
 | 5   | A loaner day: quick check-out of loaner Chromebooks with default due dates, one overdue with an alert, bulk check-in      | 29, 30, 31, 32                                               |
 | 6   | A repair record with cost and attachment, which sets "in repair", and closing it                                          | 22                                                           |
-| 7   | Accessories checked out, consumables used, with a low-stock alert                                                         | 20, 21                                                       |
+| 7   | Accessories checked out, consumables used, with a low-stock alert                                                         | 20, 21 (and 21a, models, since 0.2.12)                       |
 | 8   | The isolation suite (direct and pooled) still passes with every new table and route                                       | automated, see below; visible spot checks in steps 15 and 34 |
 
 Item 8 is not a click-through. Run it (Git Bash, in `E:\Sayak\asset_tracker`, stack running) or check the `api-e2e` job of the latest CI run.
@@ -930,3 +957,18 @@ checklist changed.
   to choose another currency or **Use the organisation's currency**; a saved mapping keeps the choice (steps 28, 38).
 - **The dry run** says once when the prices are not in the organisation's currency: "Prices in this file are in INR; your
   organisation uses USD. They are stored in INR." Amounts are never converted (step 28).
+
+## Changes in 0.2.12
+
+Model stock and receiving (M2-REG-04, ED-42), a new feature; two steps were added and one changed. Nothing else in the
+checklist changed.
+
+- **Stock, tab Models** (new step 21a): every model with its units by state (Total, In stock, Assigned, Not deployable,
+  Lost, Archived), each number a link to the asset list; the page is now called **Models, accessories and consumables**.
+- **Receive units** (step 21a): a delivery of one model by serial number, one per line, checked as you type, every unit or
+  none, then **Print labels for these assets** and **View assets**. It is also on **Assets**, next to **New asset**.
+- **A minimum per model** (step 21a): **Edit minimum** on the model's page or **Minimum in stock** in **Settings**,
+  **Models**; at or below it the **Low stock** line, the dashboard's **Low stock** panel (models first) and once the bell
+  entry **Low stock: <model>**. Step 1 is unchanged: the demo data sets no minimum on any model.
+- **Notification settings** lists eleven types, with **Low model stock** (step 23).
+- **Guide 9**, Receive stock (new step 45a).

@@ -79,6 +79,7 @@ import { BulkEditDialog, BulkResultsDialog, type BulkEditPatch } from './bulk-di
 import { ColumnsDialog } from './columns-dialog';
 import { uiErrorText } from '@/lib/error-text';
 import { cn } from '@/lib/cn';
+import { copyText } from '@/lib/clipboard';
 
 const ALL = '__all__';
 /** One cell of the filter grid: the label on top, the control below, never wider than its column. */
@@ -165,10 +166,9 @@ export function AssetsTable() {
   // ---- columns ------------------------------------------------------------------------------------
   const columns = useMemo<DataTableColumn<Asset>[]>(() => {
     const copyTag = async (tag: string) => {
-      try {
-        await navigator.clipboard.writeText(tag);
+      if (await copyText(tag)) {
         toast({ variant: 'success', title: t('assets.tagCopied', { tag }) });
-      } catch {
+      } else {
         toast({ variant: 'danger', title: t('assets.tagCopyFailed') });
       }
     };

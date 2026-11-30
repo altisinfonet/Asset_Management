@@ -78,6 +78,10 @@ Verification: [AUDIT.md](AUDIT.md) B.38.
 
 - A file uploaded on a record's **Attachments** tab and then deleted no longer comes back as a row still saying
   **Scanning** until the page is reloaded (founder report).
+- **Copy tag** (asset list and asset page) and the copy buttons of the setup key and recovery codes work when the app
+  is opened on a plain-HTTP address such as the LAN IP (ED-30). The browser's clipboard API exists only on HTTPS or
+  localhost, so on such an address the text is copied the older way; before, the list said "Could not copy to the
+  clipboard." (founder report).
 
 ---
 

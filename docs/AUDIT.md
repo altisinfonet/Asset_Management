@@ -1121,6 +1121,13 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   it is now dismissed once the list has the file, never during a transfer. Web unit test "a file uploaded here and then
   deleted leaves no upload row behind" (failed before the fix); web unit 916/916, typecheck and lint clean, mock e2e of
   the attachment, custody, import and axe specs 260/260 (Chrome).
+- **Founder report after the build (fixed in 0.2.14):** **Copy tag** said "Could not copy to the clipboard." when the
+  app was opened at the LAN address (`http://192.168.1.101:3001`): `navigator.clipboard` exists only in a secure context
+  (HTTPS or localhost). One helper, `copyText` (`apps/web/src/lib/clipboard.ts`), uses the Clipboard API on a secure page
+  and otherwise a hidden, focused text area with `execCommand('copy')`; the asset list, the asset page, the setup key and
+  the recovery codes use it. Unit tests (secure page, plain HTTP, both refused); web unit 919/919, typecheck, lint and
+  format clean; a Chrome check on the mock build opened at `http://192.168.1.101:30500` (`isSecureContext` false)
+  showed "Copied PRJ-00010" and no error.
 - **Open:** as in B.35.
 
 ---

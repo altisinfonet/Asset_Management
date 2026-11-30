@@ -19,6 +19,7 @@ import { authApi } from '@/lib/auth/auth-api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { isStatus, tooManyAttemptsMessage } from '@/lib/auth/messages';
 import { safeNext } from '@/lib/auth/next-url';
+import { copyText } from '@/lib/clipboard';
 import type { MfaEnrolment } from '@/lib/auth/types';
 import { routes } from '@/lib/routes';
 
@@ -34,15 +35,6 @@ function groupSecret(secret: string): string {
     .replace(/\s+/g, '')
     .replace(/(.{4})/g, '$1 ')
     .trim();
-}
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**

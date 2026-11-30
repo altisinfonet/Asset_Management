@@ -53,6 +53,7 @@ import { availableActions, type CustodyAction } from '@/lib/custody/helpers';
 import { lifecycleActions, type LifecycleAction } from '@/lib/registry/lifecycle';
 import { routes } from '@/lib/routes';
 import { uiErrorText } from '@/lib/error-text';
+import { copyText } from '@/lib/clipboard';
 
 const TABS = ['overview', 'history', 'repairs', 'attachments'] as const;
 type Tab = (typeof TABS)[number];
@@ -311,15 +312,16 @@ function AssetById({ id }: { id: string }) {
             })}
             <Button
               onClick={() => {
-                void navigator.clipboard
-                  ?.writeText(value.asset_tag)
-                  .then(() =>
-                    toast({
-                      variant: 'success',
-                      title: t('assets.tagCopied', { tag: value.asset_tag }),
-                    }),
-                  )
-                  .catch(() => toast({ variant: 'danger', title: t('assets.tagCopyFailed') }));
+                void copyText(value.asset_tag).then((copied) =>
+                  toast(
+                    copied
+                      ? {
+                          variant: 'success',
+                          title: t('assets.tagCopied', { tag: value.asset_tag }),
+                        }
+                      : { variant: 'danger', title: t('assets.tagCopyFailed') },
+                  ),
+                );
               }}
             >
               <Copy aria-hidden className="size-4" />

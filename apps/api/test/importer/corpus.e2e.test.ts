@@ -368,11 +368,10 @@ describe.skipIf(!dbEnabled)(`import corpus (${mode})`, () => {
         'USD',
         'EUR',
       ]);
-      expect(done.summary.currencies).toEqual([
-        { currency: 'USD', n: 4 },
-        { currency: 'INR', n: 2 },
-        { currency: 'EUR', n: 1 },
-      ]);
+      // the first test created these serials: every row is skipped, so the commit writes no price and the
+      // summary names no currency (it counts only what would be written)
+      expect(rows.map((r) => r.outcome)).toEqual(Array(7).fill('skip'));
+      expect(done.summary.currencies).toEqual([]);
       // a currency chosen in the picker: EUR for the plain numbers
       const chosen = job.mapping.columns.map((c: Json) =>
         c.target === 'purchase_cost' ? { ...c, currency: 'EUR' } : c,

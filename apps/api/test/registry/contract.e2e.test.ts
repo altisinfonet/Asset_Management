@@ -382,6 +382,37 @@ describe.skipIf(!dbEnabled)('registry contract (live)', () => {
     });
 
     // ---- deletes of the catalogue (the asset keeps category, model, vendor and label in use)
+    // ---- [M2-REG-04] model stock and receiving (ED-42)
+    const rcptKey = { 'idempotency-key': `contract-${uuid()}` };
+    const serial = `RCPT-${uuid().slice(0, 8)}`;
+    await hit('checkAssetReceiptSerials', 'POST', '/v1/asset-receipts/check', 200, {
+      body: { serials: [serial, serial] },
+    });
+    await hit('checkAssetReceiptSerials', 'POST', '/v1/asset-receipts/check', 422, {
+      body: { serials: 'x' },
+    });
+    const receipt = await hit('createAssetReceipt', 'POST', '/v1/asset-receipts', 201, {
+      body: { model_id: model.body.id, serials: [serial, `${serial}-2`] },
+      headers: rcptKey,
+    });
+    await hit('createAssetReceipt', 'POST', '/v1/asset-receipts', 201, {
+      body: { model_id: model.body.id, serials: [serial, `${serial}-2`] },
+      headers: rcptKey,
+    });
+    await hit('createAssetReceipt', 'POST', '/v1/asset-receipts', 422, {
+      body: { model_id: model.body.id, serials: [serial] },
+      headers: { 'idempotency-key': `contract-${uuid()}` },
+    });
+    await hit('createAssetReceipt', 'POST', '/v1/asset-receipts', 400, {
+      body: { model_id: model.body.id, serials: [`${serial}-3`] },
+    });
+    await hit('listAssets', 'GET', `/v1/assets?receipt_id=${receipt.body.id}`, 200);
+    await hit('listModelStock', 'GET', '/v1/model-stock?limit=5&include_total=true', 200);
+    await hit('listModelStock', 'GET', '/v1/model-stock?low_stock=true', 200);
+    await hit('listModelStock', 'GET', '/v1/model-stock?cursor=nope', 400);
+    await hit('getModelStock', 'GET', `/v1/models/${model.body.id}/stock`, 200);
+    await hit('getModelStock', 'GET', `/v1/models/${uuid()}/stock`, 404);
+
     await hit('archiveCategory', 'DELETE', `/v1/categories/${cat.body.id}`, 409, { ifMatch: '*' });
     await hit('archiveAssetModel', 'DELETE', `/v1/models/${model.body.id}`, 409, {
       ifMatch: etag(model2),

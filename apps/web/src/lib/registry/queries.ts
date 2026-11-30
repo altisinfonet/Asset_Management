@@ -66,6 +66,24 @@ export function useCategories(options: { includeArchived?: boolean } = {}) {
   });
 }
 
+/**
+ * Categories of every kind (asset, accessory, consumable) for Settings > Categories. The pickers keep
+ * `useCategories`, which lists asset categories only.
+ */
+export function useCategoriesOfAllKinds(options: { includeArchived?: boolean } = {}) {
+  const enabled = useCan('catalog:read');
+  const archived = options.includeArchived ? 'include' : 'exclude';
+  return useQuery({
+    queryKey: ['lookup', 'categories-all-kinds', archived],
+    queryFn: () =>
+      fetchAll<Category>((cursor) =>
+        categoriesApi.list({ limit: 200, cursor, archived, sort: ['name'] }),
+      ),
+    enabled,
+    staleTime: STALE,
+  });
+}
+
 export function useCustomFields(options: { includeArchived?: boolean } = {}) {
   const enabled = useCan('catalog:read');
   const archived = options.includeArchived ? 'include' : 'exclude';

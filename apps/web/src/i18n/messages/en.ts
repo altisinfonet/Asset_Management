@@ -200,6 +200,10 @@ export const en = {
     openAssignments_other: '{count} assets still checked out',
     loginAccounts_one: '{count} login account',
     loginAccounts_other: '{count} login accounts',
+    accessories_one: '{count} accessory',
+    accessories_other: '{count} accessories',
+    consumables_one: '{count} consumable',
+    consumables_other: '{count} consumables',
   },
   dashboard: {
     title: 'Dashboard',

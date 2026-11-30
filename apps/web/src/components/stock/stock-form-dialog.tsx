@@ -1,13 +1,20 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { Plus } from 'lucide-react';
+import Link from 'next/link';
+import { useMemo, useRef, useState } from 'react';
 import { FormDialog, type FormFieldSpec, type FormValues } from '@/components/registry/form-dialog';
 import { LocationPicker } from '@/components/registry/location-picker';
+import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/lib/auth/auth-context';
+import { categoriesApi } from '@/lib/registry/api';
 import { useLookups } from '@/lib/registry/queries';
+import type { Category } from '@/lib/registry/types';
+import { routes } from '@/lib/routes';
 import {
   accessoriesApi,
   consumablesApi,
@@ -50,7 +57,15 @@ export function StockFormDialog({
   const categories = useStockCategories(kind);
   const editing = !!item;
   const current = item?.value;
-  const scoped = !!useAuth().locationScope;
+  const auth = useAuth();
+  const scoped = !!auth.locationScope;
+  const manageCatalog = auth.can('catalog:manage');
+  // "New category" (M2-ACC-04): the small dialog is a sibling of this form's dialog, not inside its
+  // React tree (a synthetic submit event would bubble through the portal into this form); the
+  // category field hands over its setter when the button is pressed.
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const selectCategory = useRef<((id: string) => void) | null>(null);
+  const noCategories = !!categories.data && categories.data.length === 0;
 
   const fields = useMemo<FormFieldSpec[]>(() => {
     const list: FormFieldSpec[] = [
@@ -58,13 +73,50 @@ export function StockFormDialog({
       {
         name: 'category_id',
         label: t('stockForm.category'),
-        kind: 'select',
+        kind: 'custom',
         required: true,
-        hint:
-          categories.data && categories.data.length === 0
-            ? t('stockForm.noCategories')
-            : t('stockForm.categoryHint'),
-        options: (categories.data ?? []).map((c) => ({ value: c.id, label: c.name })),
+        hint: !noCategories ? (
+          t('stockForm.categoryHint')
+        ) : manageCatalog ? (
+          <>
+            {t(`stockForm.noCategories.${kind}`)} {t('stockForm.noCategoriesCreate')}{' '}
+            <Link
+              href={routes.settings('categories')}
+              className="rounded-sm text-primary-text underline underline-offset-2"
+            >
+              {t('stockForm.settingsCategories')}
+            </Link>
+            .
+          </>
+        ) : (
+          `${t(`stockForm.noCategories.${kind}`)} ${t('stockForm.noCategoriesAsk')}`
+        ),
+        render: ({ control, value, set, invalid }) => (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="min-w-0 flex-1">
+              <Select
+                {...control}
+                invalid={invalid}
+                value={String(value)}
+                onValueChange={set}
+                options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+              />
+            </div>
+            {manageCatalog ? (
+              <Button
+                type="button"
+                className="shrink-0"
+                onClick={() => {
+                  selectCategory.current = set;
+                  setCreatingCategory(true);
+                }}
+              >
+                <Plus aria-hidden className="size-4" />
+                {t('stockForm.newCategory')}
+              </Button>
+            ) : null}
+          </div>
+        ),
       },
     ];
     if (kind === 'accessory') {
@@ -140,7 +192,17 @@ export function StockFormDialog({
     }
     list.push({ name: 'notes', label: t('stockForm.notes'), kind: 'textarea' });
     return list;
-  }, [t, kind, editing, categories.data, lookups.manufacturers, lookups.vendors, scoped]);
+  }, [
+    t,
+    kind,
+    editing,
+    categories.data,
+    noCategories,
+    manageCatalog,
+    lookups.manufacturers,
+    lookups.vendors,
+    scoped,
+  ]);
 
   const initial = useMemo<FormValues>(
     () => ({
@@ -202,21 +264,80 @@ export function StockFormDialog({
   };
 
   return (
+    <>
+      <FormDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        size="lg"
+        title={
+          editing
+            ? t('stockForm.editTitle', { name: current?.name ?? '' })
+            : kind === 'accessory'
+              ? t('stockForm.createTitle.accessory')
+              : t('stockForm.createTitle.consumable')
+        }
+        fields={fields}
+        initial={initial}
+        submitLabel={editing ? t('stockForm.save') : t('stockForm.create')}
+        onSubmit={submit}
+      />
+      <NewStockCategoryDialog
+        open={creatingCategory}
+        onOpenChange={setCreatingCategory}
+        kind={kind}
+        onCreated={(category) => selectCategory.current?.(category.id)}
+      />
+    </>
+  );
+}
+
+/**
+ * A category of the form's kind, created without leaving the accessory or consumable form: added
+ * to the cached list of that kind at once, then selected by the caller.
+ */
+function NewStockCategoryDialog({
+  open,
+  onOpenChange,
+  kind,
+  onCreated,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  kind: StockKind;
+  onCreated: (category: Category) => void;
+}) {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const client = useQueryClient();
+  const fields: FormFieldSpec[] = [
+    { name: 'name', label: t('stockForm.newCategoryName'), kind: 'text', required: true },
+    { name: 'description', label: t('stockForm.newCategoryDescription'), kind: 'textarea' },
+  ];
+  return (
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      size="lg"
-      title={
-        editing
-          ? t('stockForm.editTitle', { name: current?.name ?? '' })
-          : kind === 'accessory'
-            ? t('stockForm.createTitle.accessory')
-            : t('stockForm.createTitle.consumable')
-      }
+      title={t(`stockForm.newCategoryTitle.${kind}`)}
       fields={fields}
-      initial={initial}
-      submitLabel={editing ? t('stockForm.save') : t('stockForm.create')}
-      onSubmit={submit}
+      initial={{ name: '', description: '' }}
+      submitLabel={t('stockForm.newCategoryCreate')}
+      onSubmit={async (values) => {
+        const created = await categoriesApi.create({
+          name: text(values.name),
+          kind,
+          description: text(values.description) || null,
+        });
+        const key = ['lookup', 'categories-of-kind', kind];
+        client.setQueryData<Category[]>(key, (list) =>
+          [...(list ?? []), created].sort((a, b) => a.name.localeCompare(b.name)),
+        );
+        void client.invalidateQueries({ queryKey: key });
+        onCreated(created);
+        toast({
+          variant: 'success',
+          title: t('stockForm.newCategoryCreated', { name: created.name }),
+        });
+      }}
     />
   );
 }

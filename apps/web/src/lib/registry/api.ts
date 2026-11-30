@@ -374,6 +374,14 @@ export const categoriesApi = {
       params: { path: { id }, header: { 'If-Match': ifMatch } },
     });
   },
+  /** `POST /v1/categories/{id}/restore`: refused (409) while a live category of the kind has the name. */
+  async restore(id: string, etag?: string): Promise<Versioned<Category>> {
+    const ifMatch = await freshEtag(etag, () => categoriesApi.get(id));
+    const { data } = await http().POST('/v1/categories/{id}/restore', {
+      params: { path: { id }, header: { 'If-Match': ifMatch } },
+    });
+    return versioned(data as Category, `/v1/categories/${id}`);
+  },
 };
 
 // ---- custom fields -----------------------------------------------------------------------------

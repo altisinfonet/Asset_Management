@@ -293,6 +293,33 @@ export function buildSeed(): RegistryData {
       archived_at: null,
     }),
   );
+  // Unused stock categories (archivable) and an archived one (restorable), for Settings > Categories.
+  categories.push(
+    base({
+      id: uid('category', 11),
+      name: 'Peripherals',
+      kind: 'accessory' as const,
+      tag_prefix: null,
+      description: 'Mice, keyboards and headsets.',
+      archived_at: null,
+    }),
+    base({
+      id: uid('category', 12),
+      name: 'Spare parts',
+      kind: 'consumable' as const,
+      tag_prefix: null,
+      description: null,
+      archived_at: null,
+    }),
+    base({
+      id: uid('category', 13),
+      name: 'Old adapters',
+      kind: 'accessory' as const,
+      tag_prefix: null,
+      description: null,
+      archived_at: iso(NOW - 60 * DAY),
+    }),
+  );
   const [chromebook, laptop, tablet, projector] = categories as [
     MockCategory,
     MockCategory,

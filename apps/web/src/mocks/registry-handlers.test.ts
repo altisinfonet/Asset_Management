@@ -182,6 +182,57 @@ describe('mock registry (owner)', () => {
     expect(all.data.map((c) => c.name)).toContain('Scratch');
   });
 
+  it('keeps category names unique per kind, and counts the accessories of a stock category', async () => {
+    // "Laptop" is an asset category: an accessory category may have the name, an asset one not
+    const accessory = await categoriesApi.create({ name: 'laptop', kind: 'accessory' });
+    expect(accessory.kind).toBe('accessory');
+    const twin = await fails(categoriesApi.create({ name: 'Laptop', kind: 'asset' }));
+    expect(twin.status).toBe(409);
+    const twinAccessory = await fails(categoriesApi.create({ name: 'LAPTOP', kind: 'accessory' }));
+    expect(twinAccessory.status).toBe(409);
+
+    const [chargers] = (await categoriesApi.list({ q: 'Chargers' })).data;
+    const refused = await fails(categoriesApi.archive(chargers!.id));
+    expect(refused.status).toBe(409);
+    const body = refused.body as { usage: Record<string, number>; detail: string };
+    expect(body.usage).toEqual({ assets: 0, models: 0, custom_fields: 0, accessories: 4 });
+    expect(body.detail).toMatch(/accessories: 4/);
+    const [paper] = (await categoriesApi.list({ q: 'Paper and supplies' })).data;
+    const paperRefused = await fails(categoriesApi.archive(paper!.id));
+    expect((paperRefused.body as { usage: Record<string, number> }).usage).toMatchObject({
+      consumables: 4,
+    });
+  });
+
+  it('restores an archived category, refusing a live one and a name taken in the same kind', async () => {
+    const live = await fails(categoriesApi.restore(uid('category', 11)));
+    expect(live.status).toBe(409);
+    expect((live.body as { code: string }).code).toBe('conflict');
+    const missing = await fails(categoriesApi.restore(uid('category', 999)));
+    expect(missing.status).toBe(404);
+
+    // "Old adapters" (accessory) is archived in the seed; a live accessory category takes the name
+    const taken = await categoriesApi.create({ name: 'Old adapters', kind: 'accessory' });
+    const clash = await fails(categoriesApi.restore(uid('category', 13)));
+    expect(clash.status).toBe(409);
+    expect((clash.body as { errors: unknown[] }).errors).toEqual([
+      expect.objectContaining({ pointer: '/name', code: 'duplicate' }),
+    ]);
+
+    await categoriesApi.archive(taken.id);
+    const restored = await categoriesApi.restore(uid('category', 13));
+    expect(restored.value.archived_at).toBeNull();
+    expect(restored.etag).toBeTruthy();
+    const listed = await categoriesApi.list({ kind: 'accessory' });
+    expect(listed.data.map((c) => c.name)).toContain('Old adapters');
+  });
+
+  it('only a catalogue manager restores a category', async () => {
+    seedSession(MOCK_ACCOUNTS.viewer);
+    const refused = await fails(categoriesApi.restore(uid('category', 13)));
+    expect(refused.status).toBe(403);
+  });
+
   it('bulk endpoints answer 200 with one result per id; a failing item does not stop the others', async () => {
     const page = (await assetsApi.list({ limit: 3, sort: ['asset_tag'] })).data;
     const ids = page.map((a) => a.id);

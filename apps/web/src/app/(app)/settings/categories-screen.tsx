@@ -13,15 +13,34 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { useT } from '@/i18n';
+import { getApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
+import { uiErrorText } from '@/lib/error-text';
 import { assetsApi, categoriesApi } from '@/lib/registry/api';
-import { useCategories, useCustomFields, useInvalidateLookups } from '@/lib/registry/queries';
+import {
+  useCategoriesOfAllKinds,
+  useCustomFields,
+  useInvalidateLookups,
+} from '@/lib/registry/queries';
 import type { Category } from '@/lib/registry/types';
 import { routes } from '@/lib/routes';
+import { accessoriesApi, consumablesApi } from '@/lib/stock/api';
 
-/** Categories (WEB-08): create, rename, tag prefix, archive with the impact stated first. */
+/** The kinds a category can be created with here (the contract also names component and license). */
+type CategoryKind = 'asset' | 'accessory' | 'consumable';
+const KINDS: CategoryKind[] = ['asset', 'accessory', 'consumable'];
+const ALL = 'all';
+
+const kindOf = (category: Category): CategoryKind =>
+  category.kind === 'accessory' || category.kind === 'consumable' ? category.kind : 'asset';
+
+/**
+ * Categories (WEB-08): create (with a kind: asset, accessory or consumable), rename, tag prefix,
+ * archive with the impact stated first, and restore an archived one.
+ */
 export function CategoriesScreen() {
   const t = useT();
   const { can } = useAuth();
@@ -29,10 +48,17 @@ export function CategoriesScreen() {
   const { toast } = useToast();
   const invalidate = useInvalidateLookups();
   const [showArchived, setShowArchived] = useState(false);
-  const categories = useCategories({ includeArchived: showArchived });
+  const [kindFilter, setKindFilter] = useState<string>(ALL);
+  const categories = useCategoriesOfAllKinds({ includeArchived: showArchived });
   const fields = useCustomFields();
   const editor = useEditor(categoriesApi.get);
   const [archiving, setArchiving] = useState<Category | null>(null);
+  const [restoring, setRestoring] = useState<string | null>(null);
+
+  const rows = useMemo(
+    () => (categories.data ?? []).filter((c) => kindFilter === ALL || kindOf(c) === kindFilter),
+    [categories.data, kindFilter],
+  );
 
   const fieldCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -44,8 +70,30 @@ export function CategoriesScreen() {
   }, [fields.data]);
   const sharedFields = (fields.data ?? []).filter((f) => !f.category_id).length;
 
-  const columns = useMemo<DataTableColumn<Category>[]>(
-    () => [
+  const columns = useMemo<DataTableColumn<Category>[]>(() => {
+    const restore = async (category: Category) => {
+      setRestoring(category.id);
+      try {
+        await categoriesApi.restore(category.id);
+        await invalidate();
+        toast({ variant: 'success', title: t('categories.restored') });
+      } catch (err) {
+        const ui = getApi().toUiError(err);
+        // A live category of the same kind has the name meanwhile (409 duplicate at /name).
+        const duplicate = ui.status === 409 && ui.fieldErrors.some((e) => e.pointer === '/name');
+        toast({
+          variant: 'danger',
+          title: duplicate ? t('categories.restoreFailed') : t(ui.messageKey),
+          description: duplicate
+            ? t(`categories.restoreDuplicate.${kindOf(category)}`)
+            : uiErrorText(t, ui),
+          requestId: ui.requestId,
+        });
+      } finally {
+        setRestoring(null);
+      }
+    };
+    return [
       {
         id: 'name',
         header: t('categories.columns.name'),
@@ -57,6 +105,11 @@ export function CategoriesScreen() {
         ),
       },
       {
+        id: 'kind',
+        header: t('categories.columns.kind'),
+        cell: (row) => t(`categories.kinds.${kindOf(row)}`),
+      },
+      {
         id: 'prefix',
         header: t('categories.columns.prefix'),
         mono: true,
@@ -66,14 +119,20 @@ export function CategoriesScreen() {
         id: 'fields',
         header: t('categories.columns.fields'),
         align: 'end',
-        cell: (row) => (
-          <Link
-            href={`${routes.settings('fields')}?category=${row.id}`}
-            className="rounded-sm text-primary-text underline underline-offset-2"
-          >
-            {fieldCounts.get(row.id) ?? 0}
-          </Link>
-        ),
+        cell: (row) =>
+          kindOf(row) === 'asset' ? (
+            <Link
+              href={`${routes.settings('fields')}?category=${row.id}`}
+              className="rounded-sm text-primary-text underline underline-offset-2"
+            >
+              {fieldCounts.get(row.id) ?? 0}
+            </Link>
+          ) : (
+            <span className="text-muted" title={t('categories.noFields')}>
+              <span aria-hidden>{'-'}</span>
+              <span className="sr-only">{t('categories.noFields')}</span>
+            </span>
+          ),
       },
       {
         id: 'description',
@@ -86,7 +145,16 @@ export function CategoriesScreen() {
         srOnlyHeader: true,
         align: 'end',
         cell: (row) =>
-          manage && !row.archived_at ? (
+          !manage ? null : row.archived_at ? (
+            <Button
+              size="sm"
+              loading={restoring === row.id}
+              onClick={() => void restore(row)}
+              aria-label={t('categories.restoreLabel', { name: row.name })}
+            >
+              {t('categories.restore')}
+            </Button>
+          ) : (
             <span className="inline-flex gap-1">
               <Button
                 size="sm"
@@ -103,25 +171,37 @@ export function CategoriesScreen() {
                 {t('common.archive')}
               </Button>
             </span>
-          ) : null,
+          ),
       },
-    ],
-    [t, manage, fieldCounts, editor],
-  );
+    ];
+  }, [t, manage, fieldCounts, editor, restoring, invalidate, toast]);
+
+  const editing = editor.target?.kind === 'edit' ? editor.target.versioned : undefined;
+  const kindOptions = KINDS.map((k) => ({ value: k, label: t(`categories.kinds.${k}`) }));
 
   const formFields: FormFieldSpec[] = [
     { name: 'name', label: t('categories.form.name'), kind: 'text', required: true },
+    {
+      name: 'kind',
+      label: t('categories.form.kind'),
+      kind: 'select',
+      required: !editing,
+      // fixed at creation: shown read-only when editing, and never sent in the PATCH
+      disabled: !!editing,
+      hint: editing ? t('categories.form.kindFixed') : t('categories.form.kindHint'),
+      options: kindOptions,
+    },
     {
       name: 'tag_prefix',
       label: t('categories.form.prefix'),
       kind: 'text',
       hint: t('categories.form.prefixHint'),
       mono: true,
+      // automatic asset tags: only asset categories have a prefix
+      visible: (values) => values.kind === 'asset',
     },
     { name: 'description', label: t('categories.form.description'), kind: 'textarea' },
   ];
-
-  const editing = editor.target?.kind === 'edit' ? editor.target.versioned : undefined;
 
   return (
     <>
@@ -131,6 +211,14 @@ export function CategoriesScreen() {
         description={t('categories.description')}
         actions={
           <>
+            <div className="w-40">
+              <Select
+                aria-label={t('categories.filterKind')}
+                value={kindFilter}
+                onValueChange={setKindFilter}
+                options={[{ value: ALL, label: t('categories.allKinds') }, ...kindOptions]}
+              />
+            </div>
             <Checkbox
               label={t('common.showArchived')}
               checked={showArchived}
@@ -151,7 +239,7 @@ export function CategoriesScreen() {
         <DataTable
           label={t('categories.tableLabel')}
           columns={columns}
-          rows={categories.data ?? []}
+          rows={rows}
           getRowId={(row) => row.id}
           loading={categories.isLoading}
           empty={
@@ -163,8 +251,9 @@ export function CategoriesScreen() {
           }
         />
       )}
+      <p className="mt-3 text-sm text-muted">{t('categories.fieldsNote')}</p>
       {sharedFields > 0 ? (
-        <p className="mt-3 text-sm text-muted">
+        <p className="mt-1 text-sm text-muted">
           {t('categories.sharedFields', { count: sharedFields })}
         </p>
       ) : null}
@@ -176,18 +265,20 @@ export function CategoriesScreen() {
         fields={formFields}
         initial={{
           name: editing?.value.name ?? '',
+          kind: editing ? kindOf(editing.value) : 'asset',
           tag_prefix: editing?.value.tag_prefix ?? '',
           description: editing?.value.description ?? '',
         }}
         submitLabel={editing ? t('common.save') : t('categories.create')}
         onSubmit={async (values) => {
+          const kind = (editing ? kindOf(editing.value) : values.kind) as CategoryKind;
           const body = {
             name: String(values.name).trim(),
-            tag_prefix: String(values.tag_prefix).trim() || null,
+            ...(kind === 'asset' ? { tag_prefix: String(values.tag_prefix).trim() || null } : {}),
             description: String(values.description).trim() || null,
           };
           if (editing) await categoriesApi.update(editing.value.id, body, editing.etag);
-          else await categoriesApi.create({ ...body, kind: 'asset' });
+          else await categoriesApi.create({ ...body, kind });
           await invalidate();
         }}
       />
@@ -206,7 +297,10 @@ export function CategoriesScreen() {
   );
 }
 
-/** Says how many assets use the category before archiving; the API refuses while any do. */
+/**
+ * Says how many assets (accessories, consumables: by the category's kind) use the category before
+ * archiving; the API refuses while any do.
+ */
 function ArchiveCategoryDialog({
   category,
   onClose,
@@ -217,18 +311,40 @@ function ArchiveCategoryDialog({
   onArchive: (category: Category) => Promise<void>;
 }) {
   const t = useT();
+  const kind = category ? kindOf(category) : 'asset';
   const usage = useQuery({
-    queryKey: ['category-usage', category?.id],
-    queryFn: () => assetsApi.list({ category_id: [category!.id], limit: 1, include_total: true }),
+    queryKey: ['category-usage', kind, category?.id],
+    queryFn: async () => {
+      const id = category!.id;
+      const list =
+        kind === 'accessory'
+          ? await accessoriesApi.list({ category_id: id, limit: 1, include_total: true })
+          : kind === 'consumable'
+            ? await consumablesApi.list({ category_id: id, limit: 1, include_total: true })
+            : await assetsApi.list({ category_id: [id], limit: 1, include_total: true });
+      return list.page.total ?? 0;
+    },
     enabled: !!category,
   });
-  const count = usage.data?.page.total ?? 0;
+  const count = usage.data ?? 0;
+  const impact =
+    kind === 'accessory'
+      ? count > 0
+        ? t('categories.impactAccessories', { count })
+        : t('categories.impactAccessoriesUnused')
+      : kind === 'consumable'
+        ? count > 0
+          ? t('categories.impactConsumables', { count })
+          : t('categories.impactConsumablesUnused')
+        : count > 0
+          ? t('categories.impactInUse', { count })
+          : t('categories.impactUnused');
   return (
     <ConfirmDialog
       open={category !== null}
       onOpenChange={(open) => !open && onClose()}
       title={t('categories.archiveTitle', { name: category?.name ?? '' })}
-      description={t('categories.archiveDescription')}
+      description={t(`categories.archiveDescription.${kind}`)}
       confirmLabel={t('common.archive')}
       destructive
       onConfirm={async () => {
@@ -236,11 +352,7 @@ function ArchiveCategoryDialog({
       }}
     >
       <p role="status" className="rounded-md bg-sunken p-3 text-base">
-        {usage.isLoading
-          ? t('common.loading')
-          : count > 0
-            ? t('categories.impactInUse', { count })
-            : t('categories.impactUnused')}
+        {usage.isLoading ? t('common.loading') : impact}
       </p>
     </ConfirmDialog>
   );

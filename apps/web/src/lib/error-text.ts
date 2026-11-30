@@ -13,6 +13,8 @@ const USAGE_LABELS = {
   open_assignments: 'usage.openAssignments',
   assignments: 'usage.openAssignments',
   login_accounts: 'usage.loginAccounts',
+  accessories: 'usage.accessories',
+  consumables: 'usage.consumables',
 } as const;
 
 /** "12 assets, 3 models" for the `usage` of a 409; empty when the problem carried none. */

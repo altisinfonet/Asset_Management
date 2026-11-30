@@ -14,6 +14,7 @@ import {
 } from './registry-fixtures';
 import { locationPathText, subtreeIds } from '@/lib/registry/locations';
 import { mutateRegistry, registry } from './registry-state';
+import { w2 } from './w2-state';
 import { w3 } from './w3-state';
 import { receiptAssetIds } from './model-stock-state';
 import { inScope, scopedLocationErrors } from './scope';
@@ -333,10 +334,9 @@ const categoryHandlers = resource<S['Category']>({
     }
     if (errors.length > 0) return errors;
     const name = text(body.name);
-    if (
-      name &&
-      data.categories.some((c) => c.id !== existing?.id && !c.archived_at && sameName(c.name, name))
-    ) {
+    // unique per kind among live categories, like the API's (tenant, kind, lower(name)) index
+    const kind = existing?.kind ?? (body.kind as S['Category']['kind']) ?? 'asset';
+    if (name && liveCategoryNamed(data, kind, name, existing?.id)) {
       return { conflict: 'A category with this name already exists', pointer: '/name' };
     }
     return [];
@@ -361,8 +361,59 @@ const categoryHandlers = resource<S['Category']>({
     const customFields = data.customFields.filter(
       (f) => !f.archived_at && f.category_id === category.id,
     ).length;
-    return inUse('Category', { assets, models, custom_fields: customFields });
+    // live accessories and consumables of the category (the wave 2 stock state)
+    const stock = w2();
+    const accessories = stock.accessories.filter(
+      (a) => !a.archived_at && a.category_id === category.id,
+    ).length;
+    const consumables = stock.consumables.filter(
+      (c) => !c.archived_at && c.category_id === category.id,
+    ).length;
+    return inUse('Category', {
+      assets,
+      models,
+      custom_fields: customFields,
+      ...(accessories > 0 ? { accessories } : {}),
+      ...(consumables > 0 ? { consumables } : {}),
+    });
   },
+});
+
+function liveCategoryNamed(
+  data: RegistryData,
+  kind: S['Category']['kind'],
+  name: string,
+  exceptId?: string,
+): boolean {
+  return data.categories.some(
+    (c) =>
+      c.id !== exceptId && !c.archived_at && (c.kind ?? 'asset') === kind && sameName(c.name, name),
+  );
+}
+
+/** `POST /v1/categories/{id}/restore`: refused while a live category of the same kind has the name. */
+const categoryRestoreHandler = http.post('/v1/categories/:id/restore', ({ request, params }) => {
+  const guard = requireSession(request, { mutation: true, permission: 'catalog:manage' });
+  if (!guard.ok) return guard.response;
+  const existing = registry().categories.find((c) => c.id === params.id);
+  if (!existing) return problem(404, 'not-found', 'Not found');
+  const stale = checkIfMatch(request, existing._v);
+  if (stale) return stale;
+  if (!existing.archived_at) return problem(409, 'conflict', 'The category is not archived');
+  if (liveCategoryNamed(registry(), existing.kind ?? 'asset', existing.name, existing.id)) {
+    return problem(409, 'conflict', 'Conflict', {
+      detail: `A category named "${existing.name}" already exists.`,
+      errors: [{ pointer: '/name', message: 'is already in use', code: 'duplicate' }],
+    });
+  }
+  const restored = mutateRegistry((data) => {
+    const target = data.categories.find((c) => c.id === existing.id)!;
+    target.archived_at = null;
+    target.updated_at = nowIso();
+    target._v += 1;
+    return target;
+  });
+  return one(restored);
 });
 
 const manufacturerHandlers = resource<S['Manufacturer']>({
@@ -2213,6 +2264,7 @@ const userHandlers: HttpHandler[] = [
 
 export const registryHandlers: HttpHandler[] = [
   ...categoryHandlers,
+  categoryRestoreHandler,
   ...fieldHandlers,
   ...statusHandlers,
   ...manufacturerHandlers,

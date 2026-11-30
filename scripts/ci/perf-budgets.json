@@ -29,6 +29,15 @@
       "requires": "registry"
     },
     {
+      "name": "model-stock",
+      "description": "GET /v1/model-stock, first page of the units of each model by state (M2-REG-04, ED-42; one grouped index-only count; budget of this repo: p95 < 300 ms on 2 x 50,000 assets)",
+      "path": "/v1/model-stock?limit=50",
+      "auth": true,
+      "p95Ms": 300,
+      "maxErrorRate": 0,
+      "requires": "registry"
+    },
+    {
       "name": "tag-lookup",
       "description": "GET /v1/assets?tag=<exact tag> (barcode scan path; backlog budget: p95 < 150 ms)",
       "path": "/v1/assets?tag={{assetTag}}",

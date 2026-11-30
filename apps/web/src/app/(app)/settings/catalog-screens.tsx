@@ -218,6 +218,22 @@ export function ModelsScreen() {
       min: 0,
     },
     { name: 'eol_date', label: t('models.form.eol'), kind: 'date' },
+    {
+      // M2-REG-04 (ED-42): empty = no minimum; the Models tab of Stock and the dashboard flag it
+      name: 'min_in_stock',
+      label: t('models.form.minInStock'),
+      kind: 'number',
+      min: 0,
+      max: 100000,
+      hint: t('models.form.minInStockHint'),
+      validate: (value) => {
+        const typed = str(value);
+        if (!typed) return undefined;
+        return /^\d{1,6}$/.test(typed) && Number(typed) <= 100000
+          ? undefined
+          : t('models.form.minInStockError');
+      },
+    },
   ];
   const body = (v: Record<string, unknown>) => ({
     name: str(v.name),
@@ -228,6 +244,7 @@ export function ModelsScreen() {
       ? Number(v.default_depreciation_months)
       : null,
     eol_date: orNull(v.eol_date),
+    min_in_stock: str(v.min_in_stock) ? Number(v.min_in_stock) : null,
   });
 
   return (
@@ -304,6 +321,7 @@ export function ModelsScreen() {
         model_number: r?.model_number ?? '',
         default_depreciation_months: r?.default_depreciation_months?.toString() ?? '',
         eol_date: r?.eol_date ?? '',
+        min_in_stock: r?.min_in_stock?.toString() ?? '',
       })}
       get={modelsApi.get}
       create={(v) => modelsApi.create(body(v))}

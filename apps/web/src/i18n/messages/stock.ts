@@ -4,10 +4,11 @@
  */
 export const stockMessages = {
   stock: {
-    title: 'Accessories and consumables',
-    description: 'Chargers, cables and supplies tracked by quantity.',
+    title: 'Stock',
+    description:
+      'Units of each model by state, and the chargers, cables and supplies tracked by quantity.',
     tabsLabel: 'Kind of item',
-    tabs: { accessory: 'Accessories', consumable: 'Consumables' },
+    tabs: { accessory: 'Accessories', consumable: 'Consumables', model: 'Models' },
     newItem: { accessory: 'New accessory', consumable: 'New consumable' },
     search: 'Search',
     searchPlaceholder: 'Name or model number',

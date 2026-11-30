@@ -36,7 +36,9 @@ export const routes = {
   assetByCode: (code: string) => `/assets/view?code=${encodeURIComponent(code)}`,
   /**
    * The asset list opened with a filter: a location (with its sublocations), a holder, a state
-   * type (`state_type`), checked-out assets (`assigned=yes`) or the overdue ones (`overdue=1`).
+   * type (`state_type`, comma-separated for several), checked-out assets (`assigned=yes`), the
+   * overdue ones (`overdue=1`), a model (`model_id`), the archived ones (`archived=only`) or the
+   * assets of one receipt (`receipt_id`, ED-42).
    */
   assetsFiltered: ({
     location,
@@ -45,6 +47,9 @@ export const routes = {
     stateType,
     assigned,
     overdue,
+    model,
+    archived,
+    receipt,
   }: {
     location?: string;
     department?: string;
@@ -52,21 +57,32 @@ export const routes = {
     stateType?: string;
     assigned?: boolean;
     overdue?: boolean;
+    model?: string;
+    archived?: 'include' | 'only';
+    receipt?: string;
   }) => {
     const params = new URLSearchParams();
     if (location) params.set('location', location);
     if (department) params.set('department', department);
     if (person) params.set('person', person);
+    if (model) params.set('model_id', model);
     if (stateType) params.set('state_type', stateType);
     if (assigned) params.set('assigned', 'yes');
     if (overdue) params.set('overdue', '1');
+    if (archived) params.set('archived', archived);
+    if (receipt) params.set('receipt_id', receipt);
     const query = params.toString();
     return query ? `/assets?${query}` : '/assets';
   },
   /** Locations tree, optionally with one location selected (`?id=`). */
   locations: (id?: string) => (id ? `/locations?id=${encodeURIComponent(id)}` : '/locations'),
-  /** Accessories and consumables; `kind` picks the tab. */
-  stock: (kind?: 'accessory' | 'consumable') => (kind ? `/stock?kind=${kind}` : '/stock'),
+  /** Stock: models (units by state), accessories and consumables; `kind` picks the tab. */
+  stock: (kind?: 'accessory' | 'consumable' | 'model') => (kind ? `/stock?kind=${kind}` : '/stock'),
+  /** One model with its units by state and its minimum (M2-REG-04). */
+  stockModel: (id: string) => `/stock/model?id=${encodeURIComponent(id)}`,
+  /** Receive N units of a model (one serial number per unit); `model` preselects it. */
+  stockReceive: (model?: string) =>
+    model ? `/stock/receive?model=${encodeURIComponent(model)}` : '/stock/receive',
   stockView: (kind: 'accessory' | 'consumable', id: string, tab?: string) =>
     `/stock/view?kind=${kind}&id=${encodeURIComponent(id)}${tab ? `&tab=${tab}` : ''}`,
   /** Repair log; `id` opens one repair's drawer. */

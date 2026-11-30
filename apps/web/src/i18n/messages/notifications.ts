@@ -68,6 +68,7 @@ export const notificationsMessages = {
     types: {
       consumable_low_stock: 'Low stock',
       accessory_low_stock: 'Low stock',
+      asset_model_low_stock: 'Low model stock',
       label_batch_ready: 'Labels ready',
       label_batch_failed: 'Labels failed',
       export_completed: 'Export ready',

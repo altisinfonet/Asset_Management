@@ -87,6 +87,7 @@ const KIND_CODE = {
   attachment: '0013',
   department: '0014',
   roleAssignment: '0015',
+  receipt: '0016',
 } as const;
 
 type Kind = keyof typeof KIND_CODE;
@@ -381,6 +382,7 @@ export function buildSeed(): RegistryData {
     ['Epson', 'EB-X49', projector, 'V11H982', 60],
     ['Epson', 'EB-992F', projector, 'V11H988', 60],
   ];
+  const MODEL_MINIMUMS: Record<string, number> = { 'Chromebook 3100': 10, 'EB-X49': 3 };
   const models: MockModel[] = modelDefs.map(([m, name, cat, number, months], i) =>
     base({
       id: uid('model', i + 1),
@@ -391,6 +393,8 @@ export function buildSeed(): RegistryData {
       default_depreciation_months: months,
       eol_date: i % 3 === 0 ? '2029-06-30' : null,
       notes: null,
+      // M2-REG-04 (ED-42): two models keep a minimum in stock; the EB-X49 projector is below it
+      min_in_stock: MODEL_MINIMUMS[name] ?? null,
       archived_at: null,
     }),
   );

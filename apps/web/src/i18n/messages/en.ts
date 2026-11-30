@@ -5,6 +5,7 @@ import { lifecycleMessages } from './lifecycle';
 import { loginLinkMessages } from './loginlink';
 import { loanersMessages } from './loaners';
 import { m2Messages } from './m2';
+import { modelStockMessages } from './model-stock';
 import { notificationsMessages } from './notifications';
 import { repairsMessages } from './repairs';
 import { stockMessages } from './stock';
@@ -263,9 +264,10 @@ export const en = {
     },
     stockPanel: {
       title: 'Low stock',
-      empty: 'Nothing is running low. Every accessory and consumable is above its minimum.',
+      empty: 'Nothing is running low. Every model, accessory and consumable is above its minimum.',
       left: '{count} left, minimum {min}',
-      kind: { accessory: 'Accessory', consumable: 'Consumable' },
+      inStock: '{count} in stock (minimum {min})',
+      kind: { accessory: 'Accessory', consumable: 'Consumable', model: 'Model' },
     },
     repairsPanel: {
       title: 'Open repairs',
@@ -524,6 +526,7 @@ export const en = {
   ...undoMessages,
   ...labelsMessages,
   ...stockMessages,
+  ...modelStockMessages,
   ...repairsMessages,
   ...notificationsMessages,
   ...viewsMessages,

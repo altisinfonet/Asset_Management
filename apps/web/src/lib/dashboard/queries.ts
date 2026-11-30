@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { assetsApi, type AssetListQuery } from '@/lib/registry/api';
 import { repairsApi } from '@/lib/repairs/api';
 import { accessoriesApi, consumablesApi } from '@/lib/stock/api';
+import { modelStockApi } from '@/lib/stock/model-stock';
 
 /**
  * What the dashboard reads. Only operations the API already has, and only `limit` pages with
@@ -125,19 +126,30 @@ export function useOpenRepairs(enabled: boolean) {
 }
 
 export interface LowStockItem {
-  kind: 'accessory' | 'consumable';
+  /** `model`: the units of a model in stock against its minimum (M2-REG-04). */
+  kind: 'accessory' | 'consumable' | 'model';
   id: string;
   name: string;
   left: number;
   min: number;
 }
 
-/** Accessories first, then consumables, `PANEL_SIZE` rows in all; the total counts both kinds. */
-export function useLowStock(options: { accessories: boolean; consumables: boolean }) {
+/**
+ * Models first (serialised assets, M2-REG-04), then accessories, then consumables, `PANEL_SIZE` rows
+ * in all; the total counts every kind. Each kind is read only with its read permission.
+ */
+export function useLowStock(options: {
+  accessories: boolean;
+  consumables: boolean;
+  models: boolean;
+}) {
   return useQuery({
-    queryKey: ['dashboard', 'low-stock', options.accessories, options.consumables],
+    queryKey: ['dashboard', 'low-stock', options.accessories, options.consumables, options.models],
     queryFn: async () => {
-      const [accessories, consumables] = await Promise.all([
+      const [models, accessories, consumables] = await Promise.all([
+        options.models
+          ? modelStockApi.list({ low_stock: true, limit: PANEL_SIZE, include_total: true })
+          : null,
         options.accessories
           ? accessoriesApi.list({ low_stock: true, limit: PANEL_SIZE, include_total: true })
           : null,
@@ -146,6 +158,13 @@ export function useLowStock(options: { accessories: boolean; consumables: boolea
           : null,
       ]);
       const items: LowStockItem[] = [
+        ...(models?.data ?? []).map((m) => ({
+          kind: 'model' as const,
+          id: m.model_id,
+          name: m.name,
+          left: m.counts.in_stock,
+          min: m.min_in_stock ?? 0,
+        })),
         ...(accessories?.data ?? []).map((a) => ({
           kind: 'accessory' as const,
           id: a.id,
@@ -162,10 +181,13 @@ export function useLowStock(options: { accessories: boolean; consumables: boolea
         })),
       ];
       return {
-        total: (accessories?.page.total ?? 0) + (consumables?.page.total ?? 0),
+        total:
+          (models?.page.total ?? 0) +
+          (accessories?.page.total ?? 0) +
+          (consumables?.page.total ?? 0),
         rows: items.slice(0, PANEL_SIZE),
       };
     },
-    enabled: options.accessories || options.consumables,
+    enabled: options.accessories || options.consumables || options.models,
   });
 }

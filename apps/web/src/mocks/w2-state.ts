@@ -162,6 +162,14 @@ export const NOTIFICATION_TYPES: MockNotificationType[] = [
     defaults: { in_app: true, email: 'digest' },
   },
   {
+    type: 'asset_model.low_stock',
+    label: 'Low model stock',
+    description: 'A model fell to or below its minimum number of units in stock.',
+    recipients: 'Users who add assets for the whole organisation.',
+    role_configurable: true,
+    defaults: { in_app: true, email: 'digest' },
+  },
+  {
     type: 'label.batch.ready',
     label: 'Labels ready',
     description: 'A batch of labels you asked for is ready to print.',

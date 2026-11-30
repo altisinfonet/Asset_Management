@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assetsApi } from '@/lib/registry/api';
 import { repairsApi } from '@/lib/repairs/api';
 import { accessoriesApi, consumablesApi } from '@/lib/stock/api';
+import { modelStockApi } from '@/lib/stock/model-stock';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
 import { server } from '@/mocks/server';
 import { expectNoA11yViolations } from '@/test/axe';
@@ -90,9 +91,14 @@ describe('Dashboard', () => {
     const stock = await screen.findByTestId('panel-stock');
     const lowAccessories = await accessoriesApi.list({ low_stock: true, include_total: true });
     const lowConsumables = await consumablesApi.list({ low_stock: true, include_total: true });
+    const lowModels = await modelStockApi.list({ low_stock: true, include_total: true });
+    expect(lowModels.data.length).toBeGreaterThan(0);
     await waitFor(() =>
       expect(within(stock).getAllByRole('listitem').length).toBe(
-        Math.min(5, lowAccessories.data.length + lowConsumables.data.length),
+        Math.min(
+          5,
+          lowModels.data.length + lowAccessories.data.length + lowConsumables.data.length,
+        ),
       ),
     );
     const lowest = lowAccessories.data[0]!;
@@ -101,6 +107,13 @@ describe('Dashboard', () => {
       `/stock/view?kind=accessory&id=${lowest.id}`,
     );
     expect(stock).toHaveTextContent(/(Low|Out of) stock: \d+ left, minimum \d+/);
+    // M2-REG-04: a model below its minimum, first, with its units in stock and a link to its page
+    const model = lowModels.data[0]!;
+    const modelRow = within(stock).getByRole('link', { name: new RegExp(model.name) });
+    expect(modelRow).toHaveAttribute('href', `/stock/model?id=${model.model_id}`);
+    expect(modelRow).toHaveTextContent(
+      `${model.counts.in_stock} in stock (minimum ${model.min_in_stock})`,
+    );
 
     const repairs = await screen.findByTestId('panel-repairs');
     const open = await repairsApi.list({ status: ['open', 'in_progress'], include_total: true });
@@ -155,6 +168,7 @@ describe('Dashboard', () => {
       }),
       http.get('/v1/accessories', () => empty(0)),
       http.get('/v1/consumables', () => empty(0)),
+      http.get('/v1/model-stock', () => empty(0)),
       http.get('/v1/repairs', () => empty(0)),
     );
     const { container } = renderApp(<Dashboard />);
@@ -189,6 +203,18 @@ describe('Dashboard', () => {
     expect(await screen.findByTestId('panel-overdue')).toBeVisible();
     expect(screen.getByTestId('tile-ready')).toBeVisible();
     expect(screen.queryByTestId('panel-repairs')).not.toBeInTheDocument();
+    // with asset access the low-stock panel stays, with the models only (M2-REG-04)
+    const stock = await screen.findByTestId('panel-stock');
+    await waitFor(() => expect(within(stock).getAllByRole('listitem').length).toBeGreaterThan(0));
+    for (const link of within(stock).getAllByRole('link')) {
+      expect(link.getAttribute('href')).not.toMatch(/^\/stock\/view/);
+    }
+  });
+
+  it('hides the low-stock panel without asset, accessory and consumable access', async () => {
+    withheld.list = ['repair:read', 'accessory:read', 'consumable:read', 'asset:read'];
+    renderApp(<Dashboard />);
+    expect(await screen.findByText(/no dashboard summaries/)).toBeVisible();
     expect(screen.queryByTestId('panel-stock')).not.toBeInTheDocument();
   });
 

@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LocationPicker } from '@/components/registry/location-picker';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
+import { ModelStockList } from '@/components/stock/model-stock-list';
 import { StockFormDialog } from '@/components/stock/stock-form-dialog';
 import {
   CheckoutAccessoryDialog,
@@ -40,11 +41,14 @@ import { useDebounced } from '@/lib/use-debounced';
 
 const ALL = '__all__';
 const PAGE_SIZE = 50;
-const KINDS: StockKind[] = ['accessory', 'consumable'];
+/** The tabs of Stock: the quantity items, and the serialised assets counted by model (M2-REG-04). */
+type StockTab = StockKind | 'model';
+const TABS: StockTab[] = ['accessory', 'consumable', 'model'];
 
-const READ_PERMISSION: Record<StockKind, string> = {
+const READ_PERMISSION: Record<StockTab, string> = {
   accessory: 'accessory:read',
   consumable: 'consumable:read',
+  model: 'asset:read',
 };
 const MANAGE_PERMISSION: Record<StockKind, string> = {
   accessory: 'accessory:manage',
@@ -52,7 +56,8 @@ const MANAGE_PERMISSION: Record<StockKind, string> = {
 };
 
 /**
- * Accessories and consumables (WEB-19, M2-ACC-04): one screen with a tab for each kind. Each list
+ * Stock (WEB-19, M2-ACC-04, M2-REG-04): one screen with a tab for each kind, the tabs the user may
+ * read: accessories, consumables and models (the units of each model by state). Each quantity list
  * has server-side search, category / location / low-stock filters and cursor pagination, shows the
  * stock level with an icon and words, and offers the everyday action on the row (check out, receive,
  * use); everything else is on the item's page.
@@ -63,12 +68,12 @@ export function StockScreen() {
   const params = useSearchParams();
   const { can } = useAuth();
   const [creating, setCreating] = useState<StockKind | null>(null);
-  const allowed = KINDS.filter((kind) => can(READ_PERMISSION[kind]));
+  const allowed = TABS.filter((tab) => can(READ_PERMISSION[tab]));
   const requested = params.get('kind');
-  const kind: StockKind =
+  const kind: StockTab =
     allowed.find((candidate) => candidate === requested) ?? allowed[0] ?? 'accessory';
 
-  const setKind = (next: string) => router.replace(routes.stock(next as StockKind));
+  const setKind = (next: string) => router.replace(routes.stock(next as StockTab));
 
   return (
     <>
@@ -77,7 +82,16 @@ export function StockScreen() {
         title={t('stock.title')}
         description={t('stock.description')}
         actions={
-          can(MANAGE_PERMISSION[kind]) ? (
+          kind === 'model' ? (
+            can('asset:create') ? (
+              <Button asChild variant="primary">
+                <Link href={routes.stockReceive()}>
+                  <PackagePlus aria-hidden className="size-4" />
+                  {t('modelStock.receive')}
+                </Link>
+              </Button>
+            ) : null
+          ) : can(MANAGE_PERMISSION[kind]) ? (
             <Button variant="primary" onClick={() => setCreating(kind)}>
               <Plus aria-hidden className="size-4" />
               {kind === 'accessory' ? t('stock.newItem.accessory') : t('stock.newItem.consumable')}
@@ -95,15 +109,21 @@ export function StockScreen() {
         </TabsList>
         {allowed.map((candidate) => (
           <TabsContent key={candidate} value={candidate}>
-            <StockList kind={candidate} onCreate={() => setCreating(candidate)} />
+            {candidate === 'model' ? (
+              <ModelStockList />
+            ) : (
+              <StockList kind={candidate} onCreate={() => setCreating(candidate)} />
+            )}
           </TabsContent>
         ))}
       </Tabs>
       <StockFormDialog
         open={creating !== null}
         onOpenChange={(open) => !open && setCreating(null)}
-        kind={creating ?? kind}
-        onSaved={(id) => router.push(routes.stockView(creating ?? kind, id))}
+        kind={creating ?? (kind === 'model' ? 'accessory' : kind)}
+        onSaved={(id) =>
+          router.push(routes.stockView(creating ?? (kind === 'model' ? 'accessory' : kind), id))
+        }
       />
     </>
   );

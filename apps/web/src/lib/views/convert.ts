@@ -18,7 +18,8 @@ import type { SavedView, SavedViewWarning, ViewDefinition } from './api';
 
 /** The server definition of a list state. */
 export function toDefinition(state: AssetViewState): ViewDefinition {
-  const { columns, sort, ...filters } = state;
+  // the receipt filter comes from a one-off link (ED-42) and is not part of a view
+  const { columns, sort, receipt_id: _receipt, ...filters } = state;
   return { filters: { ...filters }, columns: [...columns], sort: sort || null };
 }
 

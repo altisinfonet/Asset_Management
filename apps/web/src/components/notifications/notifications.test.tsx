@@ -139,8 +139,8 @@ describe('NotificationSettingsScreen', () => {
   it('lists every type with how the user hears about it, with no axe violations', async () => {
     const { container } = renderApp(<NotificationSettingsScreen />);
     const table = await screen.findByRole('table', { name: 'Notification delivery by type' });
-    // the header and the eight types of the API, with the API's own label and description
-    expect(within(table).getAllByRole('row')).toHaveLength(9);
+    // the header and the nine types of the API, with the API's own label and description
+    expect(within(table).getAllByRole('row')).toHaveLength(10);
     expect(
       within(table).getByText('A consumable fell to or below its reorder level.'),
     ).toBeVisible();

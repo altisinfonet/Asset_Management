@@ -15,10 +15,29 @@ export const STATE_TYPE_FILTERS = [
   'undeployable',
   'lost',
 ] as const;
-export type StateTypeFilter = '' | (typeof STATE_TYPE_FILTERS)[number];
+/**
+ * "Not deployable" of a model's stock (ED-42): in repair or broken, pending, and retired by hand
+ * (a status of state type `archived` on an asset that is not archived). One choice of the filter.
+ */
+export const NOT_DEPLOYABLE_STATE_TYPES = 'undeployable,pending,archived' as const;
+export type StateTypeFilter =
+  '' | (typeof STATE_TYPE_FILTERS)[number] | typeof NOT_DEPLOYABLE_STATE_TYPES;
 
-export const isStateTypeFilter = (value: unknown): value is (typeof STATE_TYPE_FILTERS)[number] =>
-  typeof value === 'string' && (STATE_TYPE_FILTERS as readonly string[]).includes(value);
+export const isStateTypeFilter = (value: unknown): value is Exclude<StateTypeFilter, ''> =>
+  typeof value === 'string' &&
+  ((STATE_TYPE_FILTERS as readonly string[]).includes(value) ||
+    value === NOT_DEPLOYABLE_STATE_TYPES);
+
+/** A `state_type` of a link: one state type, or the not-deployable group in any order. */
+export function stateTypeFromLink(value: string | null): StateTypeFilter {
+  if (!value) return '';
+  if (isStateTypeFilter(value)) return value;
+  const parts = new Set(value.split(',').map((part) => part.trim()));
+  const group = NOT_DEPLOYABLE_STATE_TYPES.split(',');
+  return parts.size === group.length && group.every((part) => parts.has(part))
+    ? NOT_DEPLOYABLE_STATE_TYPES
+    : '';
+}
 
 export type AssetSortKey =
   | 'asset_tag'
@@ -37,6 +56,8 @@ export interface AssetViewState {
   /** Any status label of this state type (the dashboard tiles link here). */
   state_type: StateTypeFilter;
   category_id: string;
+  /** Units of this model (the model stock counts link here, ED-42). */
+  model_id: string;
   location_id: string;
   /** Owned by this department (ED-17). */
   department_id: string;
@@ -50,6 +71,11 @@ export interface AssetViewState {
   person_id: string;
   person_name: string;
   archived: ArchivedFilter;
+  /**
+   * The assets one receipt created (ED-42, "View assets" after receiving units). Comes only from a
+   * link and is never part of a saved view.
+   */
+  receipt_id: string;
   /** One custom field filter (`cf[key]=value`, exact match). */
   cf: { key: string; value: string } | null;
   /** Sort key with `-` for descending, or `''` for the default (newest first). */
@@ -110,6 +136,7 @@ export function defaultViewState(): AssetViewState {
     status_id: '',
     state_type: '',
     category_id: '',
+    model_id: '',
     location_id: '',
     department_id: '',
     include_sublocations: true,
@@ -118,6 +145,7 @@ export function defaultViewState(): AssetViewState {
     person_id: '',
     person_name: '',
     archived: 'exclude',
+    receipt_id: '',
     cf: null,
     sort: '',
     columns: [...DEFAULT_COLUMNS],
@@ -126,19 +154,23 @@ export function defaultViewState(): AssetViewState {
 
 /**
  * The filters a link can open the list with: `?location=`, `?person=` (locations tree, a person's
- * page) and `?state_type=`, `?assigned=yes`, `?overdue=1` (the dashboard tiles).
+ * page), `?state_type=`, `?assigned=yes`, `?overdue=1` (the dashboard tiles) and `?model_id=`,
+ * `?archived=only`, `?receipt_id=` (the model stock counts and a receipt, ED-42).
  */
 export function stateFromLink(params: { get(name: string): string | null }): AssetViewState {
-  const stateType = params.get('state_type');
   const overdue = params.get('overdue');
+  const archived = params.get('archived');
   return {
     ...defaultViewState(),
     location_id: params.get('location') ?? '',
     department_id: params.get('department') ?? '',
     person_id: params.get('person') ?? '',
-    state_type: isStateTypeFilter(stateType) ? stateType : '',
+    model_id: params.get('model_id') ?? '',
+    state_type: stateTypeFromLink(params.get('state_type')),
     assigned: params.get('assigned') === 'yes' ? 'yes' : '',
     overdue: overdue === '1' || overdue === 'true',
+    archived: archived === 'only' || archived === 'include' ? archived : 'exclude',
+    receipt_id: params.get('receipt_id') ?? '',
   };
 }
 
@@ -148,6 +180,8 @@ export function hasActiveFilters(state: AssetViewState): boolean {
     state.status_id ||
     state.state_type ||
     state.category_id ||
+    state.model_id ||
+    state.receipt_id ||
     state.location_id ||
     state.department_id ||
     state.assigned ||
@@ -169,8 +203,12 @@ export function toAssetQuery(state: AssetViewState, cursor?: string): AssetListQ
   if (cursor) query.cursor = cursor;
   if (state.q.trim()) query.q = state.q.trim();
   if (state.status_id) query.status_id = [state.status_id];
-  if (state.state_type) query.state_type = [state.state_type];
+  if (state.state_type) {
+    query.state_type = state.state_type.split(',') as NonNullable<AssetListQuery['state_type']>;
+  }
   if (state.category_id) query.category_id = [state.category_id];
+  if (state.model_id) query.model_id = [state.model_id];
+  if (state.receipt_id) query.receipt_id = state.receipt_id;
   if (state.location_id) {
     query.location_id = state.location_id;
     query.include_sublocations = state.include_sublocations;
@@ -216,6 +254,7 @@ export function sanitiseState(value: unknown): AssetViewState {
     status_id: str(raw.status_id),
     state_type: isStateTypeFilter(raw.state_type) ? raw.state_type : '',
     category_id: str(raw.category_id),
+    model_id: str(raw.model_id),
     location_id: str(raw.location_id),
     department_id: str(raw.department_id),
     include_sublocations: raw.include_sublocations !== false,
@@ -224,6 +263,8 @@ export function sanitiseState(value: unknown): AssetViewState {
     person_id: str(raw.person_id),
     person_name: str(raw.person_name).slice(0, 200),
     archived: archived === 'include' || archived === 'only' ? archived : 'exclude',
+    // a receipt is a one-off link, never stored
+    receipt_id: '',
     cf:
       cf && typeof cf.key === 'string' && typeof cf.value === 'string'
         ? { key: cf.key, value: cf.value }

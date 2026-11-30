@@ -7,6 +7,7 @@ import {
   roleAssignmentView,
   roleIdFor,
   type MockAsset,
+  type MockCategory,
   type MockUserRecord,
   type Rec,
   type RegistryData,
@@ -14,6 +15,7 @@ import {
 import { locationPathText, subtreeIds } from '@/lib/registry/locations';
 import { mutateRegistry, registry } from './registry-state';
 import { w3 } from './w3-state';
+import { receiptAssetIds } from './model-stock-state';
 import { inScope, scopedLocationErrors } from './scope';
 
 /**
@@ -535,6 +537,19 @@ const modelHandlers = resource<S['AssetModel']>({
         code: 'type',
       });
     }
+    // M2-REG-04 (ED-42): the minimum in stock, a whole number from 0 to 100000 or null (none)
+    const minimum = body.min_in_stock;
+    if (
+      minimum !== undefined &&
+      minimum !== null &&
+      (!Number.isInteger(minimum) || (minimum as number) < 0 || (minimum as number) > 100_000)
+    ) {
+      errors.push({
+        pointer: '/min_in_stock',
+        message: 'must be a whole number from 0 to 100000',
+        code: 'type',
+      });
+    }
     return errors;
   },
   build: (body) => ({
@@ -547,9 +562,11 @@ const modelHandlers = resource<S['AssetModel']>({
       (body.default_depreciation_months as number | null | undefined) ?? null,
     eol_date: text(body.eol_date) ?? null,
     notes: text(body.notes) ?? null,
+    min_in_stock: (body.min_in_stock as number | null | undefined) ?? null,
   }),
   merge: (_e, body) => {
     const out: Partial<S['AssetModel']> = {};
+    if (body.min_in_stock !== undefined) out.min_in_stock = body.min_in_stock as number | null;
     if (body.name !== undefined) out.name = text(body.name)!;
     if (body.category_id !== undefined) out.category_id = body.category_id as string;
     if (body.manufacturer_id !== undefined)
@@ -993,6 +1010,22 @@ export function pushHistory(
   });
 }
 
+/**
+ * The next automatic tag of a category (inside `mutateRegistry`): the tenant template and the
+ * category prefix, skipping numbers that are taken. Also used by the receipts (M2-REG-04).
+ */
+export function nextAutoTag(data: RegistryData, category: MockCategory): string {
+  const template = data.tagTemplate;
+  const prefix =
+    template.prefix + (template.use_category_prefix ? (category.tag_prefix ?? '') : '');
+  let n = data.tagCounters[prefix] ?? 1;
+  const taken = new Set(data.assets.map((a) => a.asset_tag.toLowerCase()));
+  const numbered = (k: number) => prefix + String(k).padStart(template.width, '0');
+  while (taken.has(numbered(n).toLowerCase())) n += 1;
+  data.tagCounters[prefix] = n + 1;
+  return numbered(n);
+}
+
 // ---- asset writes shared by the single and the bulk endpoints ----------------------------------
 
 /** Applies a validated PATCH body to an asset (inside `mutateRegistry`) and writes its history. */
@@ -1267,6 +1300,9 @@ export function assetFilter(a: MockAsset, p: URLSearchParams): boolean {
     )
   )
     return false;
+  // ED-42: the assets received together by one receipt
+  const receipt = p.get('receipt_id');
+  if (receipt && !receiptAssetIds(receipt).has(a.id)) return false;
   const before = p.get('warranty_end_before');
   if (before && !(a.warranty_end && a.warranty_end <= before)) return false;
   const after = p.get('warranty_end_after');
@@ -1403,19 +1439,7 @@ const assetHandlers: HttpHandler[] = [
     }
     const asset = mutateRegistry((data) => {
       const category = data.categories.find((c) => c.id === body.category_id)!;
-      let tag = text(body.asset_tag);
-      if (!tag) {
-        // Auto-numbering from the tenant template and the category prefix; skips numbers taken.
-        const template = data.tagTemplate;
-        const prefix =
-          template.prefix + (template.use_category_prefix ? (category.tag_prefix ?? '') : '');
-        let n = data.tagCounters[prefix] ?? 1;
-        const taken = new Set(data.assets.map((a) => a.asset_tag.toLowerCase()));
-        const numbered = (k: number) => prefix + String(k).padStart(template.width, '0');
-        while (taken.has(numbered(n).toLowerCase())) n += 1;
-        tag = numbered(n);
-        data.tagCounters[prefix] = n + 1;
-      }
+      const tag = text(body.asset_tag) ?? nextAutoTag(data, category);
       const defaultStatus = data.statusLabels.find((s) => s.is_default && !s.archived_at)!;
       const stamp = nowIso();
       const created: MockAsset = {

@@ -12,6 +12,7 @@ import {
   Package,
   Plus,
   Printer,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -61,6 +62,7 @@ import {
   PAGE_SIZE,
   SORT_KEY_BY_COLUMN,
   defaultViewState,
+  NOT_DEPLOYABLE_STATE_TYPES,
   STATE_TYPE_FILTERS,
   hasActiveFilters,
   stateFromLink,
@@ -407,6 +409,13 @@ export function AssetsTable() {
   const canArchive = can('asset:delete');
   const loadFailed = list.error && !list.data;
   const catOptions = lookups.categories.map((c) => ({ value: c.id, label: c.name }));
+  const modelOptions = lookups.models
+    .filter((m) => !m.archived_at || m.id === state.model_id)
+    .map((m) => ({
+      value: m.id,
+      label:
+        `${lookups.manufacturerById.get(m.manufacturer_id ?? '')?.name ?? ''} ${m.name}`.trim(),
+    }));
   const filterableFields = lookups.fields.filter((f) =>
     ['text', 'select', 'boolean', 'number', 'date'].includes(f.data_type),
   );
@@ -445,6 +454,7 @@ export function AssetsTable() {
             options={[
               { value: ALL, label: t('assets.filters.anyStateType') },
               ...STATE_TYPE_FILTERS.map((type) => ({ value: type, label: t(`status.${type}`) })),
+              { value: NOT_DEPLOYABLE_STATE_TYPES, label: t('assets.filters.notDeployableGroup') },
             ]}
           />
         </label>
@@ -454,6 +464,13 @@ export function AssetsTable() {
           allLabel={t('assets.filters.allCategories')}
           options={catOptions}
           onChange={(v) => update({ category_id: v })}
+        />
+        <FilterSelect
+          label={t('assets.filters.model')}
+          value={state.model_id}
+          allLabel={t('assets.filters.allModels')}
+          options={modelOptions}
+          onChange={(v) => update({ model_id: v })}
         />
         <div className="flex min-w-56 flex-col gap-1.5 text-sm font-medium">
           <label htmlFor="filter-location">{t('assets.filters.location')}</label>
@@ -597,6 +614,22 @@ export function AssetsTable() {
         ) : null}
       </div>
 
+      {state.receipt_id ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            data-testid="receipt-filter"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-sunken py-0.5 pr-1 pl-3 text-sm"
+          >
+            {t('assets.filters.receiptChip')}
+            <IconButton
+              icon={X}
+              size="icon-sm"
+              label={t('assets.filters.removeReceipt')}
+              onClick={() => update({ receipt_id: '' })}
+            />
+          </span>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <SavedViewsBar current={state} lookups={lookups} onApply={applyView} />
         {filtered ? (

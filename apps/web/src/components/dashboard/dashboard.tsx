@@ -148,7 +148,8 @@ export function Dashboard() {
   const canLoaners = can('loaner:read');
   const canAccessories = can('accessory:read');
   const canConsumables = can('consumable:read');
-  const canStock = canAccessories || canConsumables;
+  // the low-stock panel: accessories, consumables and models (units in stock, M2-REG-04)
+  const canStock = canAccessories || canConsumables || canAssets;
 
   const total = useTotalAssets(canAssets);
   const ready = useAssetCount('ready', canAssets);
@@ -160,7 +161,11 @@ export function Dashboard() {
   const archived = useStateTypeCount('archived', canAssets);
   const overdue = useOverdueAssets(canAssets);
   const repairs = useOpenRepairs(canRepairs);
-  const lowStock = useLowStock({ accessories: canAccessories, consumables: canConsumables });
+  const lowStock = useLowStock({
+    accessories: canAccessories,
+    consumables: canConsumables,
+    models: canAssets,
+  });
 
   const counts = {
     total: countState(total),
@@ -330,6 +335,22 @@ export function Dashboard() {
                 >
                   {lowStock.data?.rows.map((item) => {
                     const level = stockLevel(item.left, item.min) === 'out' ? 'out' : 'low';
+                    if (item.kind === 'model') {
+                      return (
+                        <CardRow
+                          key={`model-${item.id}`}
+                          href={routes.stockModel(item.id)}
+                          icon={PackageMinus}
+                          tone={item.left === 0 ? 'danger' : 'warning'}
+                          primary={item.name}
+                          secondary={t('dashboard.stockPanel.kind.model')}
+                          aside={t('dashboard.stockPanel.inStock', {
+                            count: item.left,
+                            min: item.min,
+                          })}
+                        />
+                      );
+                    }
                     return (
                       <CardRow
                         key={`${item.kind}-${item.id}`}

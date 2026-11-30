@@ -110,7 +110,9 @@ export function toLabelFilter(query: AssetListQuery): LabelAssetFilter | null {
   if (query.q) filter.q = query.q;
   if (query.archived) filter.archived = query.archived;
   if (query.status_id?.length) filter.status_id = query.status_id;
+  if (query.state_type?.length) filter.state_type = query.state_type;
   if (query.category_id?.length) filter.category_id = query.category_id;
+  if (query.model_id?.length) filter.model_id = query.model_id;
   if (query.location_id) {
     filter.location_id = query.location_id;
     if (query.include_sublocations !== undefined) {
@@ -119,7 +121,9 @@ export function toLabelFilter(query: AssetListQuery): LabelAssetFilter | null {
   }
   if (query.assigned !== undefined) filter.assigned = query.assigned;
   if (query.assigned_person_id) filter.assigned_person_id = query.assigned_person_id;
+  if (query.overdue !== undefined) filter.overdue = query.overdue;
   if (query.import_job_id) filter.import_job_id = query.import_job_id;
+  if (query.receipt_id) filter.receipt_id = query.receipt_id;
   if (query.sort?.length) filter.sort = query.sort.join(',');
   return filter;
 }

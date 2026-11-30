@@ -84,7 +84,8 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Boxes,
     isActive: prefix('/stock'),
     available: true,
-    permission: ['accessory:read', 'consumable:read'],
+    // the Models tab (M2-REG-04) shows the units of each model to anyone who reads assets
+    permission: ['accessory:read', 'consumable:read', 'asset:read'],
   },
   {
     id: 'loaner',

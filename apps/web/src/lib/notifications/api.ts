@@ -112,6 +112,7 @@ interface TypeInfo {
 const TYPES: Record<string, TypeInfo> = {
   'consumable.low_stock': { icon: Boxes, label: 'notifications.types.consumable_low_stock' },
   'accessory.low_stock': { icon: Package, label: 'notifications.types.accessory_low_stock' },
+  'asset_model.low_stock': { icon: Package, label: 'notifications.types.asset_model_low_stock' },
   'label.batch.ready': { icon: Printer, label: 'notifications.types.label_batch_ready' },
   'label.batch.failed': { icon: Printer, label: 'notifications.types.label_batch_failed' },
   'export.completed': { icon: FileDown, label: 'notifications.types.export_completed' },
@@ -155,6 +156,8 @@ export function notificationHref(
         return routes.stockView('accessory', id);
       case 'consumable':
         return routes.stockView('consumable', id);
+      case 'asset_model':
+        return routes.stockModel(id);
       case 'person':
         return routes.personView(id);
       case 'location':

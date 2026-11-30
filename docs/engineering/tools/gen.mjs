@@ -378,6 +378,7 @@ defineResource('AssetModel', {
     default_depreciation_months: { type: ['integer', 'null'], minimum: 0 },
     eol_date: ndate(),
     notes: nstr(),
+    min_in_stock: { type: ['integer', 'null'], minimum: 0, maximum: 100000, description: '[M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left.' },
   },
   required: ['category_id', 'name'],
 });
@@ -1026,6 +1027,7 @@ S_.LabelAssetFilter = obj({
   assigned: bool(), assigned_person_id: uuid(), overdue: bool(),
   company_id: uuid(), vendor_id: uuid(), parent_asset_id: uuid(),
   import_job_id: uuid('[ED-38] The assets this import created ("Print labels for the new assets").'),
+  receipt_id: uuid('[ED-42] The assets received together by this receipt (`POST /v1/asset-receipts`, "Print labels for these assets").'),
   warranty_end_before: date(), warranty_end_after: date(),
   purchase_date_from: date(), purchase_date_to: date(),
   updated_since: dt(),
@@ -1708,6 +1710,7 @@ const assetFilters = [
   qp('loaner_pool_id', uuid(), '[LOAN] Members of this loaner pool (ED-20).'),
   qp('in_loaner_pool', bool(), '[LOAN] true = member of any loaner pool, false = in none.'),
   qp('import_job_id', uuid(), '[ED-38] The assets this import created (its rows with result `created`). Matches nothing once the import\'s rows are purged (ED-25).'),
+  qp('receipt_id', uuid(), '[ED-42] The assets received together by this receipt (`POST /v1/asset-receipts`).'),
   qp('warranty_end_before', date(), 'Warranty ends on or before.'),
   qp('warranty_end_after', date(), 'Warranty ends on or after.'),
   qp('purchase_date_from', date(), 'Purchased on or after.'),
@@ -2819,6 +2822,100 @@ S_.Me.required.push('mfa_policy');
   });
 }
 // ================================================================ [M2-W3 IMP] END
+
+// ================================================================ [M2-REG-04] BEGIN
+// Model stock and receiving (story M2-REG-04, ED-42): the units of each model by state, a minimum per model
+// with a low-stock alert (`AssetModel.min_in_stock`), and a delivery of N units of one model in one request.
+{
+  const count = (description) => int({ minimum: 0, description });
+  S_.ModelStockCounts = obj({
+    total: count('Live units: every asset of the model that is not archived and whose status is not of state type `archived` (`in_stock + assigned + not_deployable + lost`). The asset list: `model_id=<id>`.'),
+    in_stock: count('Status of state type `deployable` ("Ready to deploy"): on the shelf, ready to hand out. `model_id=<id>&state_type=deployable`.'),
+    assigned: count('State type `deployed`: checked out. `state_type=deployed`.'),
+    not_deployable: count('State types `undeployable` (in repair, broken), `pending` and, while not archived, `archived` (retired by hand). `state_type=undeployable,pending,archived`.'),
+    lost: count('State type `lost`. `state_type=lost`.'),
+    archived: count('Archived assets (`archived_at` set; disposed assets are archived), whatever their status; not part of `total`. `model_id=<id>&archived=only`.'),
+  }, ['total', 'in_stock', 'assigned', 'not_deployable', 'lost', 'archived'], { description: 'Units of one model by state. For a location-scoped principal (ED-26) only the assets inside its scope are counted.' });
+  S_.ModelStock = obj({
+    model_id: uuid(),
+    name: str(),
+    model_number: nstr(),
+    category: obj({ id: uuid(), name: str() }, ['id', 'name']),
+    manufacturer: { oneOf: [obj({ id: uuid(), name: str() }, ['id', 'name']), { type: 'null' }] },
+    image_attachment_id: nuuid('The model\'s picture (`AssetModel.image_attachment_id`).'),
+    min_in_stock: { type: ['integer', 'null'], description: 'The model\'s minimum (`AssetModel.min_in_stock`); null = none.' },
+    counts: S('ModelStockCounts'),
+    low_stock: bool({ description: 'True while `min_in_stock` is set and `counts.in_stock <= min_in_stock`. For a location-scoped principal this compares the minimum with the units inside its scope.' }),
+  }, ['model_id', 'name', 'model_number', 'category', 'manufacturer', 'image_attachment_id', 'min_in_stock', 'counts', 'low_stock'], { description: '[M2-REG-04] A model with the units of it by state (ED-42).' });
+  S_.ModelStockList = obj({ data: arr(S('ModelStock')), page: S('PageInfo') }, ['data', 'page']);
+
+  addOp('/v1/model-stock', 'get', {
+    tag: 'Models', id: 'listModelStock', summary: 'Units of each model by state', perm: 'asset:read', hasId: false,
+    description: 'The live models (archived models are left out), ordered by name, each with its units by state (`ModelStockCounts`) and its low-stock flag. The counts come from one grouped query over an index (`asset_model_stock_idx`) for the models of the page. `q` matches the model name and model number. `low_stock=true` lists only the models whose `min_in_stock` is set and whose in-stock count is at or below it; `false` the others. For a location-scoped principal (ED-26) every count covers only the assets inside its scope; the models themselves are the tenant-wide catalogue.',
+    params: listParams([
+      qp('category_id', uuid(), 'Models of this category.'),
+      qp('manufacturer_id', uuid(), 'Models of this manufacturer.'),
+      qp('low_stock', bool(), 'true = only models at or below their minimum; false = all the others.'),
+    ], { archived: false }),
+    success: { 200: okResp(200, 'A page of models with their counts.', S('ModelStockList'), { replay: false }) },
+  });
+  addOp('/v1/models/{id}/stock', 'get', {
+    tag: 'Models', id: 'getModelStock', summary: 'Units of one model by state', perm: 'asset:read', params: [ID],
+    description: 'The same breakdown as one row of `GET /v1/model-stock`, for one model (an archived model too). `404` for an unknown model. For a location-scoped principal (ED-26) the counts cover the assets inside its scope.',
+    success: { 200: okResp(200, 'The model with its counts.', S('ModelStock'), { replay: false }) },
+  });
+
+  const serials = arr(str({ minLength: 1, maxLength: 200, pattern: '\\S' }), { minItems: 1, maxItems: 500, description: 'The serial numbers of the units, one per unit (at most 500 per receipt). Leading and trailing spaces are removed; send no blank entries (the web form drops blank lines). Two equal serials in the list (ignoring case) are refused at both places (`duplicate`), and so is a serial number that a live (not archived) asset already has (`serial-taken`, "Serial number X is already used by LAP00012."; for a location-scoped principal an asset outside its scope is "another asset"), the rule of ED-35.' });
+  S_.AssetReceiptCreate = obj({
+    model_id: uuid('The model of every unit (live). The units take its category.'),
+    serials,
+    status_id: uuid('Status of the new units; default: the default status label ("Ready to deploy"). Not a status of state type `deployed` (nobody holds a unit that was just received).'),
+    location_id: nuuid('Where the units are. Required for a location-scoped principal, and inside its scope (ED-26).'),
+    department_id: nuuid('[ED-17] The owning department.'),
+    vendor_id: nuuid('The supplier.'),
+    purchase_date: ndate(),
+    purchase_cost: nref('Money'),
+    order_number: nstr({ maxLength: 200 }),
+    notes: nstr({ maxLength: 10000 }),
+    name: nstr({ maxLength: 200, description: 'Optional name of every unit.' }),
+  }, ['model_id', 'serials'], { additionalProperties: false, description: '[M2-REG-04] One delivery of N units of one model: a serial number per unit and the details they share (ED-42).' });
+  S_.AssetReceipt = obj({
+    id: ro(uuid('The receipt. List or print its assets with `receipt_id=<id>` (`GET /v1/assets`, `LabelAssetFilter`).')),
+    model_id: uuid(),
+    location_id: nuuid(),
+    count: int({ description: 'Units created.' }),
+    created_at: ro(dt()),
+    assets: arr(obj({ id: uuid(), asset_tag: str(), serial: str() }, ['id', 'asset_tag', 'serial']), { description: 'The new assets, in the order of `serials`.' }),
+  }, ['id', 'model_id', 'location_id', 'count', 'created_at', 'assets']);
+  S_.ReceiptSerialCheck = obj({
+    serials: arr(str({ maxLength: 200 }), { maxItems: 500, description: 'The serial numbers as entered (blank entries are ignored).' }),
+  }, ['serials'], { additionalProperties: false });
+  S_.ReceiptSerialProblem = obj({
+    index: int({ minimum: 0, description: 'Position in `serials`.' }),
+    serial: str(),
+    code: en(['duplicate', 'serial-taken']),
+    message: str({ description: '"Serial number X appears more than once in the list." or "Serial number X is already used by LAP00012." ("by another asset" for an asset outside the scope of a location-scoped principal).' }),
+    asset_id: nuuid('The live asset that has the serial (`serial-taken`), when the caller can see it.'),
+    asset_tag: nstr({ description: 'Its tag, when the caller can see it.' }),
+  }, ['index', 'serial', 'code', 'message', 'asset_id', 'asset_tag']);
+  S_.ReceiptSerialCheckResult = obj({ data: arr(S('ReceiptSerialProblem'), { description: 'The entries that would be refused; empty when every serial can be received.' }) }, ['data']);
+
+  addOp('/v1/asset-receipts', 'post', {
+    tag: 'Assets', id: 'createAssetReceipt', summary: 'Receive units of a model', perm: 'asset:create', hasId: false, idem: 'required',
+    description: 'Creates one asset per serial number, all of the model `model_id`, with the shared details, in ONE transaction: every unit or none (any refused serial, reference or field is a `422` and nothing is written). Each unit gets the next automatic asset tag of its category (the tag sequence) and its own `created` history event; the receipt is audited once (`asset_receipt.created`, with the ids of the units), and every unit publishes the outbox event `asset.created`. A retried request with the same `Idempotency-Key` returns the stored answer and creates nothing (`Idempotent-Replayed: true`). At most 500 serials per receipt. The units\' in-stock count changes the model\'s low-stock state (ED-42). Print their labels with the label batch filter `{ "receipt_id": "<id>" }`.',
+    body: jsonBody(S('AssetReceiptCreate'), true, { model_id: '0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d93', serials: ['PF3K2A01', 'PF3K2A02', 'PF3K2A03'], purchase_date: '2026-11-30', purchase_cost: { amount_minor: 74900, currency: 'USD' }, order_number: 'PO-2211', location_id: '0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d94' }),
+    conflict: false,
+    problems: { 409: { codes: ['idempotency-key-in-flight'], text: 'A request with the same Idempotency-Key is still running.' } },
+    success: { 201: okResp(201, 'The receipt with its new assets.', S('AssetReceipt')) },
+  });
+  addOp('/v1/asset-receipts/check', 'post', {
+    tag: 'Assets', id: 'checkAssetReceiptSerials', summary: 'Check serial numbers before receiving', perm: 'asset:create', hasId: false, idem: 'none', conflict: false,
+    description: 'Writes nothing. Says which of the serial numbers `POST /v1/asset-receipts` would refuse and why: a repeat inside the list (`duplicate`, every entry after the first) or a serial number a live asset already has (`serial-taken`, with that asset\'s tag when the caller can see it). The receive form calls it as lines are entered.',
+    body: jsonBody(S('ReceiptSerialCheck')),
+    success: { 200: okResp(200, 'The entries that would be refused.', S('ReceiptSerialCheckResult'), { replay: false }) },
+  });
+}
+// ================================================================ [M2-REG-04] END
 
 // ================================================================ [M2-LOC-03] BEGIN
 // Location scoping of role assignments (story M2-LOC-03, ED-26). A role assignment with

@@ -344,7 +344,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m2`): **205 operations on 138 paths in 26 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m2`): **209 operations on 142 paths in 26 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -416,28 +416,30 @@ Users, roles, companies and API keys.
 
 The asset registry: CRUD, search, scan resolution and history.
 
-| Method | Path                              | Permission       | Requires | Purpose                                  |
-| ------ | --------------------------------- | ---------------- | -------- | ---------------------------------------- |
-| GET    | `/v1/assets`                      | `asset:read`     | -        | List and search assets                   |
-| POST   | `/v1/assets`                      | `asset:create`   | -        | Create an asset                          |
-| GET    | `/v1/assets/{id}`                 | `asset:read`     | -        | Get an asset                             |
-| PATCH  | `/v1/assets/{id}`                 | `asset:update`   | If-Match | Update an asset                          |
-| DELETE | `/v1/assets/{id}`                 | `asset:delete`   | If-Match | Archive an asset                         |
-| GET    | `/v1/assets/{id}/assignments`     | `asset:read`     | -        | Assignment history of an asset           |
-| POST   | `/v1/assets/{id}/clone`           | `asset:create`   | -        | Clone an asset                           |
-| POST   | `/v1/assets/{id}/dispose`         | `asset:delete`   | -        | Dispose of an asset                      |
-| GET    | `/v1/assets/{id}/history`         | `asset:read`     | -        | Chain of custody and lifecycle events    |
-| POST   | `/v1/assets/{id}/mark-found`      | `asset:update`   | -        | Mark a lost asset found                  |
-| POST   | `/v1/assets/{id}/mark-lost`       | `asset:update`   | -        | Mark an asset lost or stolen             |
-| POST   | `/v1/assets/{id}/move`            | `asset:update`   | -        | Move an asset to a location              |
-| POST   | `/v1/assets/{id}/restore`         | `asset:delete`   | If-Match | Restore an archived asset                |
-| POST   | `/v1/assets/bulk-archive`         | `asset:delete`   | -        | Archive many assets                      |
-| POST   | `/v1/assets/bulk-move`            | `asset:update`   | -        | Move many assets to a location           |
-| POST   | `/v1/assets/bulk-restore`         | `asset:delete`   | -        | Restore many assets                      |
-| POST   | `/v1/assets/bulk-update`          | `asset:update`   | -        | Edit many assets                         |
-| GET    | `/v1/scan/resolve`                | `asset:read`     | -        | Resolve a scanned code                   |
-| GET    | `/v1/settings/asset-tag-template` | `catalog:read`   | -        | Get the asset tag numbering template     |
-| PUT    | `/v1/settings/asset-tag-template` | `catalog:manage` | If-Match | Replace the asset tag numbering template |
+| Method | Path                              | Permission       | Requires        | Purpose                                  |
+| ------ | --------------------------------- | ---------------- | --------------- | ---------------------------------------- |
+| POST   | `/v1/asset-receipts`              | `asset:create`   | Idempotency-Key | Receive units of a model                 |
+| POST   | `/v1/asset-receipts/check`        | `asset:create`   | -               | Check serial numbers before receiving    |
+| GET    | `/v1/assets`                      | `asset:read`     | -               | List and search assets                   |
+| POST   | `/v1/assets`                      | `asset:create`   | -               | Create an asset                          |
+| GET    | `/v1/assets/{id}`                 | `asset:read`     | -               | Get an asset                             |
+| PATCH  | `/v1/assets/{id}`                 | `asset:update`   | If-Match        | Update an asset                          |
+| DELETE | `/v1/assets/{id}`                 | `asset:delete`   | If-Match        | Archive an asset                         |
+| GET    | `/v1/assets/{id}/assignments`     | `asset:read`     | -               | Assignment history of an asset           |
+| POST   | `/v1/assets/{id}/clone`           | `asset:create`   | -               | Clone an asset                           |
+| POST   | `/v1/assets/{id}/dispose`         | `asset:delete`   | -               | Dispose of an asset                      |
+| GET    | `/v1/assets/{id}/history`         | `asset:read`     | -               | Chain of custody and lifecycle events    |
+| POST   | `/v1/assets/{id}/mark-found`      | `asset:update`   | -               | Mark a lost asset found                  |
+| POST   | `/v1/assets/{id}/mark-lost`       | `asset:update`   | -               | Mark an asset lost or stolen             |
+| POST   | `/v1/assets/{id}/move`            | `asset:update`   | -               | Move an asset to a location              |
+| POST   | `/v1/assets/{id}/restore`         | `asset:delete`   | If-Match        | Restore an archived asset                |
+| POST   | `/v1/assets/bulk-archive`         | `asset:delete`   | -               | Archive many assets                      |
+| POST   | `/v1/assets/bulk-move`            | `asset:update`   | -               | Move many assets to a location           |
+| POST   | `/v1/assets/bulk-restore`         | `asset:delete`   | -               | Restore many assets                      |
+| POST   | `/v1/assets/bulk-update`          | `asset:update`   | -               | Edit many assets                         |
+| GET    | `/v1/scan/resolve`                | `asset:read`     | -               | Resolve a scanned code                   |
+| GET    | `/v1/settings/asset-tag-template` | `catalog:read`   | -               | Get the asset tag numbering template     |
+| PUT    | `/v1/settings/asset-tag-template` | `catalog:manage` | If-Match        | Replace the asset tag numbering template |
 
 ### Custody
 
@@ -480,13 +482,15 @@ Manufacturer catalogue.
 
 Asset models (make/model templates).
 
-| Method | Path              | Permission       | Requires | Purpose             |
-| ------ | ----------------- | ---------------- | -------- | ------------------- |
-| GET    | `/v1/models`      | `catalog:read`   | -        | List models         |
-| POST   | `/v1/models`      | `catalog:manage` | -        | Create asset model  |
-| GET    | `/v1/models/{id}` | `catalog:read`   | -        | Get asset model     |
-| PATCH  | `/v1/models/{id}` | `catalog:manage` | If-Match | Update asset model  |
-| DELETE | `/v1/models/{id}` | `catalog:manage` | If-Match | Archive asset model |
+| Method | Path                    | Permission       | Requires | Purpose                      |
+| ------ | ----------------------- | ---------------- | -------- | ---------------------------- |
+| GET    | `/v1/model-stock`       | `asset:read`     | -        | Units of each model by state |
+| GET    | `/v1/models`            | `catalog:read`   | -        | List models                  |
+| POST   | `/v1/models`            | `catalog:manage` | -        | Create asset model           |
+| GET    | `/v1/models/{id}`       | `catalog:read`   | -        | Get asset model              |
+| PATCH  | `/v1/models/{id}`       | `catalog:manage` | If-Match | Update asset model           |
+| DELETE | `/v1/models/{id}`       | `catalog:manage` | If-Match | Archive asset model          |
+| GET    | `/v1/models/{id}/stock` | `asset:read`     | -        | Units of one model by state  |
 
 ### Custom fields
 

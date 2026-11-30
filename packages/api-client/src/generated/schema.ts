@@ -175,6 +175,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/asset-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive units of a model
+         * @description Creates one asset per serial number, all of the model `model_id`, with the shared details, in ONE transaction: every unit or none (any refused serial, reference or field is a `422` and nothing is written). Each unit gets the next automatic asset tag of its category (the tag sequence) and its own `created` history event; the receipt is audited once (`asset_receipt.created`, with the ids of the units), and every unit publishes the outbox event `asset.created`. A retried request with the same `Idempotency-Key` returns the stored answer and creates nothing (`Idempotent-Replayed: true`). At most 500 serials per receipt. The units' in-stock count changes the model's low-stock state (ED-42). Print their labels with the label batch filter `{ "receipt_id": "<id>" }`.
+         *
+         *     Requires permission `asset:create`.
+         */
+        post: operations["createAssetReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/asset-receipts/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check serial numbers before receiving
+         * @description Writes nothing. Says which of the serial numbers `POST /v1/asset-receipts` would refuse and why: a repeat inside the list (`duplicate`, every entry after the first) or a serial number a live asset already has (`serial-taken`, with that asset's tag when the caller can see it). The receive form calls it as lines are entered.
+         *
+         *     Requires permission `asset:create`.
+         */
+        post: operations["checkAssetReceiptSerials"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/assets": {
         parameters: {
             query?: never;
@@ -2273,6 +2317,28 @@ export interface paths {
         patch: operations["updateManufacturer"];
         trace?: never;
     };
+    "/v1/model-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Units of each model by state
+         * @description The live models (archived models are left out), ordered by name, each with its units by state (`ModelStockCounts`) and its low-stock flag. The counts come from one grouped query over an index (`asset_model_stock_idx`) for the models of the page. `q` matches the model name and model number. `low_stock=true` lists only the models whose `min_in_stock` is set and whose in-stock count is at or below it; `false` the others. For a location-scoped principal (ED-26) every count covers only the assets inside its scope; the models themselves are the tenant-wide catalogue.
+         *
+         *     Requires permission `asset:read`.
+         */
+        get: operations["listModelStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/models": {
         parameters: {
             query?: never;
@@ -2327,6 +2393,28 @@ export interface paths {
          * @description Requires permission `catalog:manage`.
          */
         patch: operations["updateAssetModel"];
+        trace?: never;
+    };
+    "/v1/models/{id}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Units of one model by state
+         * @description The same breakdown as one row of `GET /v1/model-stock`, for one model (an archived model too). `404` for an unknown model. For a location-scoped principal (ED-26) the counts cover the assets inside its scope.
+         *
+         *     Requires permission `asset:read`.
+         */
+        get: operations["getModelStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/notification-deliveries": {
@@ -3638,6 +3726,8 @@ export interface components {
             /** Format: date */
             eol_date?: string | null;
             notes?: string | null;
+            /** @description [M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left. */
+            min_in_stock?: number | null;
             /**
              * Format: uuid
              * @description Primary picture: an image attachment (`entity_type=asset_model`) of this model. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it.
@@ -3658,6 +3748,8 @@ export interface components {
             /** Format: date */
             eol_date?: string | null;
             notes?: string | null;
+            /** @description [M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left. */
+            min_in_stock?: number | null;
         };
         /** @description Partial update (RFC 7396 merge semantics): omitted fields are unchanged, `null` clears a nullable field. */
         AssetModelUpdate: {
@@ -3674,6 +3766,8 @@ export interface components {
             /** Format: date */
             eol_date?: string | null;
             notes?: string | null;
+            /** @description [M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left. */
+            min_in_stock?: number | null;
             /**
              * Format: uuid
              * @description Primary picture: an image attachment (`entity_type=asset_model`) of this model. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it.
@@ -5470,6 +5564,11 @@ export interface components {
              * @description [ED-38] The assets this import created ("Print labels for the new assets").
              */
             import_job_id?: string;
+            /**
+             * Format: uuid
+             * @description [ED-42] The assets received together by this receipt (`POST /v1/asset-receipts`, "Print labels for these assets").
+             */
+            receipt_id?: string;
             /** Format: date */
             warranty_end_before?: string;
             /** Format: date */
@@ -6778,6 +6877,135 @@ export interface components {
             /** Format: uuid */
             template_id: string;
         };
+        /** @description Units of one model by state. For a location-scoped principal (ED-26) only the assets inside its scope are counted. */
+        ModelStockCounts: {
+            /** @description Live units: every asset of the model that is not archived and whose status is not of state type `archived` (`in_stock + assigned + not_deployable + lost`). The asset list: `model_id=<id>`. */
+            total: number;
+            /** @description Status of state type `deployable` ("Ready to deploy"): on the shelf, ready to hand out. `model_id=<id>&state_type=deployable`. */
+            in_stock: number;
+            /** @description State type `deployed`: checked out. `state_type=deployed`. */
+            assigned: number;
+            /** @description State types `undeployable` (in repair, broken), `pending` and, while not archived, `archived` (retired by hand). `state_type=undeployable,pending,archived`. */
+            not_deployable: number;
+            /** @description State type `lost`. `state_type=lost`. */
+            lost: number;
+            /** @description Archived assets (`archived_at` set; disposed assets are archived), whatever their status; not part of `total`. `model_id=<id>&archived=only`. */
+            archived: number;
+        };
+        /** @description [M2-REG-04] A model with the units of it by state (ED-42). */
+        ModelStock: {
+            /** Format: uuid */
+            model_id: string;
+            name: string;
+            model_number: string | null;
+            category: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            manufacturer: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            /**
+             * Format: uuid
+             * @description The model's picture (`AssetModel.image_attachment_id`).
+             */
+            image_attachment_id: string | null;
+            /** @description The model's minimum (`AssetModel.min_in_stock`); null = none. */
+            min_in_stock: number | null;
+            counts: components["schemas"]["ModelStockCounts"];
+            /** @description True while `min_in_stock` is set and `counts.in_stock <= min_in_stock`. For a location-scoped principal this compares the minimum with the units inside its scope. */
+            low_stock: boolean;
+        };
+        ModelStockList: {
+            data: components["schemas"]["ModelStock"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        /** @description [M2-REG-04] One delivery of N units of one model: a serial number per unit and the details they share (ED-42). */
+        AssetReceiptCreate: {
+            /**
+             * Format: uuid
+             * @description The model of every unit (live). The units take its category.
+             */
+            model_id: string;
+            /** @description The serial numbers of the units, one per unit (at most 500 per receipt). Leading and trailing spaces are removed; send no blank entries (the web form drops blank lines). Two equal serials in the list (ignoring case) are refused at both places (`duplicate`), and so is a serial number that a live (not archived) asset already has (`serial-taken`, "Serial number X is already used by LAP00012."; for a location-scoped principal an asset outside its scope is "another asset"), the rule of ED-35. */
+            serials: string[];
+            /**
+             * Format: uuid
+             * @description Status of the new units; default: the default status label ("Ready to deploy"). Not a status of state type `deployed` (nobody holds a unit that was just received).
+             */
+            status_id?: string;
+            /**
+             * Format: uuid
+             * @description Where the units are. Required for a location-scoped principal, and inside its scope (ED-26).
+             */
+            location_id?: string | null;
+            /**
+             * Format: uuid
+             * @description [ED-17] The owning department.
+             */
+            department_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The supplier.
+             */
+            vendor_id?: string | null;
+            /** Format: date */
+            purchase_date?: string | null;
+            purchase_cost?: components["schemas"]["Money"] | null;
+            order_number?: string | null;
+            notes?: string | null;
+            /** @description Optional name of every unit. */
+            name?: string | null;
+        };
+        AssetReceipt: {
+            /**
+             * Format: uuid
+             * @description The receipt. List or print its assets with `receipt_id=<id>` (`GET /v1/assets`, `LabelAssetFilter`).
+             */
+            readonly id: string;
+            /** Format: uuid */
+            model_id: string;
+            /** Format: uuid */
+            location_id: string | null;
+            /** @description Units created. */
+            count: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** @description The new assets, in the order of `serials`. */
+            assets: {
+                /** Format: uuid */
+                id: string;
+                asset_tag: string;
+                serial: string;
+            }[];
+        };
+        ReceiptSerialCheck: {
+            /** @description The serial numbers as entered (blank entries are ignored). */
+            serials: string[];
+        };
+        ReceiptSerialProblem: {
+            /** @description Position in `serials`. */
+            index: number;
+            serial: string;
+            /** @enum {string} */
+            code: "duplicate" | "serial-taken";
+            /** @description "Serial number X appears more than once in the list." or "Serial number X is already used by LAP00012." ("by another asset" for an asset outside the scope of a location-scoped principal). */
+            message: string;
+            /**
+             * Format: uuid
+             * @description The live asset that has the serial (`serial-taken`), when the caller can see it.
+             */
+            asset_id: string | null;
+            /** @description Its tag, when the caller can see it. */
+            asset_tag: string | null;
+        };
+        ReceiptSerialCheckResult: {
+            /** @description The entries that would be refused; empty when every serial can be received. */
+            data: components["schemas"]["ReceiptSerialProblem"][];
+        };
         ScopeLocation: {
             /** Format: uuid */
             id: string;
@@ -7490,6 +7718,117 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    createAssetReceipt: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "model_id": "0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d93",
+                 *       "serials": [
+                 *         "PF3K2A01",
+                 *         "PF3K2A02",
+                 *         "PF3K2A03"
+                 *       ],
+                 *       "purchase_date": "2026-11-30",
+                 *       "purchase_cost": {
+                 *         "amount_minor": 74900,
+                 *         "currency": "USD"
+                 *       },
+                 *       "order_number": "PO-2211",
+                 *       "location_id": "0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d94"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AssetReceiptCreate"];
+            };
+        };
+        responses: {
+            /** @description The receipt with its new assets. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetReceipt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description A request with the same Idempotency-Key is still running. Codes: `idempotency-key-in-flight`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/idempotency-key-in-flight",
+                     *       "title": "idempotency key in flight",
+                     *       "status": 409,
+                     *       "code": "idempotency-key-in-flight",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    checkAssetReceiptSerials: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptSerialCheck"];
+            };
+        };
+        responses: {
+            /** @description The entries that would be refused. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptSerialCheckResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     listAssets: {
         parameters: {
             query?: {
@@ -7541,6 +7880,8 @@ export interface operations {
                 in_loaner_pool?: boolean;
                 /** @description [ED-38] The assets this import created (its rows with result `created`). Matches nothing once the import's rows are purged (ED-25). */
                 import_job_id?: string;
+                /** @description [ED-42] The assets received together by this receipt (`POST /v1/asset-receipts`). */
+                receipt_id?: string;
                 /** @description Warranty ends on or before. */
                 warranty_end_before?: string;
                 /** @description Warranty ends on or after. */
@@ -14133,6 +14474,49 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    listModelStock: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Also return `page.total` (an extra count query; avoid on large lists). */
+                include_total?: components["parameters"]["IncludeTotal"];
+                /** @description Free-text search (trigram / prefix match). */
+                q?: components["parameters"]["Q"];
+                /** @description Models of this category. */
+                category_id?: string;
+                /** @description Models of this manufacturer. */
+                manufacturer_id?: string;
+                /** @description true = only models at or below their minimum; false = all the others. */
+                low_stock?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of models with their counts. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelStockList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     listModels: {
         parameters: {
             query?: {
@@ -14338,6 +14722,37 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getModelStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The model with its counts. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelStock"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
         };
     };

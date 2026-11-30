@@ -721,6 +721,128 @@ paths:
           $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/asset-receipts:
+    post:
+      tags:
+        - Assets
+      operationId: createAssetReceipt
+      summary: Receive units of a model
+      description: |-
+        Creates one asset per serial number, all of the model `model_id`, with the shared details, in ONE transaction: every unit or none (any refused serial, reference or field is a `422` and nothing is written). Each unit gets the next automatic asset tag of its category (the tag sequence) and its own `created` history event; the receipt is audited once (`asset_receipt.created`, with the ids of the units), and every unit publishes the outbox event `asset.created`. A retried request with the same `Idempotency-Key` returns the stored answer and creates nothing (`Idempotent-Replayed: true`). At most 500 serials per receipt. The units' in-stock count changes the model's low-stock state (ED-42). Print their labels with the label batch filter `{ "receipt_id": "<id>" }`.
+
+        Requires permission `asset:create`.
+      x-permission: asset:create
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetReceiptCreate"
+            example:
+              model_id: 0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d93
+              serials:
+                - PF3K2A01
+                - PF3K2A02
+                - PF3K2A03
+              purchase_date: "2026-11-30"
+              purchase_cost:
+                amount_minor: 74900
+                currency: USD
+              order_number: PO-2211
+              location_id: 0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d94
+      responses:
+        "201":
+          description: The receipt with its new assets.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "A request with the same Idempotency-Key is still running. Codes: `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/idempotency-key-in-flight
+                title: idempotency key in flight
+                status: 409
+                code: idempotency-key-in-flight
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - idempotency-key-in-flight
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/asset-receipts/check:
+    post:
+      tags:
+        - Assets
+      operationId: checkAssetReceiptSerials
+      summary: Check serial numbers before receiving
+      description: |-
+        Writes nothing. Says which of the serial numbers `POST /v1/asset-receipts` would refuse and why: a repeat inside the list (`duplicate`, every entry after the first) or a serial number a live asset already has (`serial-taken`, with that asset's tag when the caller can see it). The receive form calls it as lines are entered.
+
+        Requires permission `asset:create`.
+      x-permission: asset:create
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptSerialCheck"
+      responses:
+        "200":
+          description: The entries that would be refused.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptSerialCheckResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/assets:
     get:
       tags:
@@ -868,6 +990,12 @@ paths:
         - name: import_job_id
           in: query
           description: "[ED-38] The assets this import created (its rows with result `created`). Matches nothing once the import's rows are purged (ED-25)."
+          schema:
+            type: string
+            format: uuid
+        - name: receipt_id
+          in: query
+          description: "[ED-42] The assets received together by this receipt (`POST /v1/asset-receipts`)."
           schema:
             type: string
             format: uuid
@@ -8622,6 +8750,63 @@ paths:
           $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/model-stock:
+    get:
+      tags:
+        - Models
+      operationId: listModelStock
+      summary: Units of each model by state
+      description: |-
+        The live models (archived models are left out), ordered by name, each with its units by state (`ModelStockCounts`) and its low-stock flag. The counts come from one grouped query over an index (`asset_model_stock_idx`) for the models of the page. `q` matches the model name and model number. `low_stock=true` lists only the models whose `min_in_stock` is set and whose in-stock count is at or below it; `false` the others. For a location-scoped principal (ED-26) every count covers only the assets inside its scope; the models themselves are the tenant-wide catalogue.
+
+        Requires permission `asset:read`.
+      x-permission: asset:read
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/IncludeTotal"
+        - $ref: "#/components/parameters/Q"
+        - name: category_id
+          in: query
+          description: Models of this category.
+          schema:
+            type: string
+            format: uuid
+        - name: manufacturer_id
+          in: query
+          description: Models of this manufacturer.
+          schema:
+            type: string
+            format: uuid
+        - name: low_stock
+          in: query
+          description: true = only models at or below their minimum; false = all the others.
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: A page of models with their counts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelStockList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/models:
     get:
       tags:
@@ -8874,6 +9059,43 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/models/{id}/stock:
+    get:
+      tags:
+        - Models
+      operationId: getModelStock
+      summary: Units of one model by state
+      description: |-
+        The same breakdown as one row of `GET /v1/model-stock`, for one model (an archived model too). `404` for an unknown model. For a location-scoped principal (ED-26) the counts cover the assets inside its scope.
+
+        Requires permission `asset:read`.
+      x-permission: asset:read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The model with its counts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelStock"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/notification-deliveries:
@@ -13368,6 +13590,13 @@ components:
           type:
             - string
             - "null"
+        min_in_stock:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 100000
+          description: "[M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left."
         image_attachment_id:
           type:
             - string
@@ -13412,6 +13641,13 @@ components:
           type:
             - string
             - "null"
+        min_in_stock:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 100000
+          description: "[M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left."
       required:
         - category_id
         - name
@@ -13450,6 +13686,13 @@ components:
           type:
             - string
             - "null"
+        min_in_stock:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 100000
+          description: "[M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left."
         image_attachment_id:
           type:
             - string
@@ -17400,6 +17643,10 @@ components:
           type: string
           format: uuid
           description: '[ED-38] The assets this import created ("Print labels for the new assets").'
+        receipt_id:
+          type: string
+          format: uuid
+          description: '[ED-42] The assets received together by this receipt (`POST /v1/asset-receipts`, "Print labels for these assets").'
         warranty_end_before:
           type: string
           format: date
@@ -20538,6 +20785,290 @@ components:
       required:
         - template_id
       additionalProperties: false
+    ModelStockCounts:
+      type: object
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: "Live units: every asset of the model that is not archived and whose status is not of state type `archived` (`in_stock + assigned + not_deployable + lost`). The asset list: `model_id=<id>`."
+        in_stock:
+          type: integer
+          minimum: 0
+          description: 'Status of state type `deployable` ("Ready to deploy"): on the shelf, ready to hand out. `model_id=<id>&state_type=deployable`.'
+        assigned:
+          type: integer
+          minimum: 0
+          description: "State type `deployed`: checked out. `state_type=deployed`."
+        not_deployable:
+          type: integer
+          minimum: 0
+          description: State types `undeployable` (in repair, broken), `pending` and, while not archived, `archived` (retired by hand). `state_type=undeployable,pending,archived`.
+        lost:
+          type: integer
+          minimum: 0
+          description: State type `lost`. `state_type=lost`.
+        archived:
+          type: integer
+          minimum: 0
+          description: Archived assets (`archived_at` set; disposed assets are archived), whatever their status; not part of `total`. `model_id=<id>&archived=only`.
+      required:
+        - total
+        - in_stock
+        - assigned
+        - not_deployable
+        - lost
+        - archived
+      description: Units of one model by state. For a location-scoped principal (ED-26) only the assets inside its scope are counted.
+    ModelStock:
+      type: object
+      properties:
+        model_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        model_number:
+          type:
+            - string
+            - "null"
+        category:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+          required:
+            - id
+            - name
+        manufacturer:
+          oneOf:
+            - type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+              required:
+                - id
+                - name
+            - type: "null"
+        image_attachment_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The model's picture (`AssetModel.image_attachment_id`).
+        min_in_stock:
+          type:
+            - integer
+            - "null"
+          description: The model's minimum (`AssetModel.min_in_stock`); null = none.
+        counts:
+          $ref: "#/components/schemas/ModelStockCounts"
+        low_stock:
+          type: boolean
+          description: True while `min_in_stock` is set and `counts.in_stock <= min_in_stock`. For a location-scoped principal this compares the minimum with the units inside its scope.
+      required:
+        - model_id
+        - name
+        - model_number
+        - category
+        - manufacturer
+        - image_attachment_id
+        - min_in_stock
+        - counts
+        - low_stock
+      description: "[M2-REG-04] A model with the units of it by state (ED-42)."
+    ModelStockList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelStock"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
+    AssetReceiptCreate:
+      type: object
+      properties:
+        model_id:
+          type: string
+          format: uuid
+          description: The model of every unit (live). The units take its category.
+        serials:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+            pattern: \S
+          minItems: 1
+          maxItems: 500
+          description: The serial numbers of the units, one per unit (at most 500 per receipt). Leading and trailing spaces are removed; send no blank entries (the web form drops blank lines). Two equal serials in the list (ignoring case) are refused at both places (`duplicate`), and so is a serial number that a live (not archived) asset already has (`serial-taken`, "Serial number X is already used by LAP00012."; for a location-scoped principal an asset outside its scope is "another asset"), the rule of ED-35.
+        status_id:
+          type: string
+          format: uuid
+          description: 'Status of the new units; default: the default status label ("Ready to deploy"). Not a status of state type `deployed` (nobody holds a unit that was just received).'
+        location_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Where the units are. Required for a location-scoped principal, and inside its scope (ED-26).
+        department_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: "[ED-17] The owning department."
+        vendor_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The supplier.
+        purchase_date:
+          type:
+            - string
+            - "null"
+          format: date
+        purchase_cost:
+          oneOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+        order_number:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 10000
+        name:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+          description: Optional name of every unit.
+      required:
+        - model_id
+        - serials
+      additionalProperties: false
+      description: "[M2-REG-04] One delivery of N units of one model: a serial number per unit and the details they share (ED-42)."
+    AssetReceipt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The receipt. List or print its assets with `receipt_id=<id>` (`GET /v1/assets`, `LabelAssetFilter`).
+          readOnly: true
+        model_id:
+          type: string
+          format: uuid
+        location_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        count:
+          type: integer
+          description: Units created.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        assets:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              asset_tag:
+                type: string
+              serial:
+                type: string
+            required:
+              - id
+              - asset_tag
+              - serial
+          description: The new assets, in the order of `serials`.
+      required:
+        - id
+        - model_id
+        - location_id
+        - count
+        - created_at
+        - assets
+    ReceiptSerialCheck:
+      type: object
+      properties:
+        serials:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+          maxItems: 500
+          description: The serial numbers as entered (blank entries are ignored).
+      required:
+        - serials
+      additionalProperties: false
+    ReceiptSerialProblem:
+      type: object
+      properties:
+        index:
+          type: integer
+          minimum: 0
+          description: Position in `serials`.
+        serial:
+          type: string
+        code:
+          type: string
+          enum:
+            - duplicate
+            - serial-taken
+        message:
+          type: string
+          description: '"Serial number X appears more than once in the list." or "Serial number X is already used by LAP00012." ("by another asset" for an asset outside the scope of a location-scoped principal).'
+        asset_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The live asset that has the serial (`serial-taken`), when the caller can see it.
+        asset_tag:
+          type:
+            - string
+            - "null"
+          description: Its tag, when the caller can see it.
+      required:
+        - index
+        - serial
+        - code
+        - message
+        - asset_id
+        - asset_tag
+    ReceiptSerialCheckResult:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReceiptSerialProblem"
+          description: The entries that would be refused; empty when every serial can be received.
+      required:
+        - data
     ScopeLocation:
       type: object
       properties:

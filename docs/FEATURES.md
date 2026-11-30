@@ -8,13 +8,13 @@ stories behind it. Planned work from M2 wave 3 to M6 is included so this page sh
 released; the founder acceptance is deferred until the hardware and real files are there) · M3 mobile app · M4 self-hosted edition (first real users) · M5 Snipe-IT importer, reports, webhooks, licences ·
 M6 Cloud SaaS launch. Stories are in [05_backlog.md](05_backlog.md) (`M<n>-<AREA>-<nn>`; the table shows the short form, for
 example `AUTH-02` is `M1-AUTH-02`). The release each feature arrived in is in [VERSION.md](VERSION.md); the API behind it is in
-[API.md](API.md). Current version: **0.2.11**.
+[API.md](API.md). Current version: **0.2.12**.
 
 This page is maintained by hand: update the status here whenever a story changes state (see
 [`engineering/contributing.md`](engineering/contributing.md)).
 
 **User guides.** Task-based guides for school and office administrators (import, Google Admin, labels, loaner day, repairs,
-location scoping, people and logins, K-12 mapping) are in [guides/](guides/README.md); see section 20.
+location scoping, people and logins, K-12 mapping, receiving stock) are in [guides/](guides/README.md); see section 20.
 
 ## At a glance
 
@@ -28,7 +28,7 @@ location scoping, people and logins, K-12 mapping) are in [guides/](guides/READM
 | Custody                                       | ✅ check-out, check-in, transfer, dispose, lost and found, history              |
 | Files                                         | ✅ uploads with virus scanning and thumbnails                                   |
 | Scanning and labels                           | ✅ labels and USB scanner; 🟡 print calibration needs the founder's hardware    |
-| Stock                                         | ✅ accessories and consumables with low-stock alerts                            |
+| Stock                                         | ✅ accessories and consumables with low-stock alerts; ✅ models: units by state, minimum, receiving (0.2.12) |
 | Repairs                                       | ✅                                                                              |
 | Notifications                                 | ✅ in-app and e-mail                                                            |
 | Views and export                              | ✅ shared saved views, CSV export                                               |
@@ -76,7 +76,7 @@ location scoping, people and logins, K-12 mapping) are in [guides/](guides/READM
 | Feature                              | What it does                                                                                                                           | Status | Milestone | Stories                |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | :----: | :-------: | ---------------------- |
 | Categories and custom fields         | Asset, accessory and consumable categories with typed custom fields (builder in Settings)                                              |   ✅   |    M1     | REG-01, REG-04, WEB-05 |
-| Manufacturers and models             | Make and model catalogue, with a picture                                                                                               |   ✅   |    M1     | REG-02, WEB-06         |
+| Manufacturers and models             | Make and model catalogue, with a picture; since 0.2.12 a **Minimum in stock** per model (section 9, ED-42)                            |   ✅   |    M1     | REG-02, WEB-06, M2-REG-04 |
 | Status labels                        | Your own status names mapped to fixed state types (ready, deployed, pending, not deployable, archived, lost)                           |   ✅   |    M1     | REG-03, WEB-06         |
 | Vendors                              | Suppliers and repair vendors                                                                                                           |   ✅   |    M1     | REG-11, WEB-06         |
 | Assets                               | Create, view, edit with conflict detection (stale edits are refused and refreshed), purchase, warranty and custom data                 |   ✅   |    M1     | REG-05, WEB-08         |
@@ -151,7 +151,7 @@ location scoping, people and logins, K-12 mapping) are in [guides/](guides/READM
 | Camera scanning in the browser     | QR and barcodes with a ZXing fallback for iOS Safari (Should)                                                                                                                    |   ⏳   |    M3     | M3-WEB-01                                              |
 | Camera scanning on the phone       | QR, Code128 and DataMatrix in the Expo app, with a manual-entry fallback                                                                                                         |   ⏳   |    M3     | M3-SCAN-01, M3-SCAN-02                                 |
 
-## 9. Stock (accessories and consumables)
+## 9. Stock (models, accessories and consumables)
 
 | Feature              | What it does                                                                                                            | Status | Milestone | Stories |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------- | :----: | :-------: | ------- |
@@ -159,6 +159,9 @@ location scoping, people and logins, K-12 mapping) are in [guides/](guides/READM
 | Consumables          | Items that are used up: receive, use, return, count (**Receive**, **Use**, **Save count**, with a note) on an append-only ledger with a running balance    |   ✅   |    M2     | ACC-02  |
 | Minimum-stock alerts | Notify the stock managers once when an item crosses its minimum, re-armed on restock                                    |   ✅   |    M2     | ACC-03  |
 | Stock screens        | Stock list with a low-stock filter, detail page, check-out and check-in with quantities, movement history, holders      |   ✅   |    M2     | ACC-04  |
+| Model stock          | **Stock**, tab **Models** (the page is now **Models, accessories and consumables**): every model with its units by state, Total (every live unit), In stock (ready to deploy), Assigned, Not deployable, Lost and Archived, each number opening the asset list with that filter; search, category and manufacturer filters, **Low stock only**; a model page with the counts and the minimum; a site-limited user counts only the units of its site (ED-42) | ✅ 0.2.12 | M2 | M2-REG-04 |
+| Model minimum and alert | **Minimum in stock** per model (Settings > Models or **Edit minimum** on the model page; 0 = when none is left): a **Low stock** badge, the model first in the dashboard's **Low stock** panel, and once per crossing the notification **Low model stock** ("Low stock: Latitude 5440") to the people who add assets for the whole organisation, re-armed when stock rises above the minimum (ED-42) | ✅ 0.2.12 | M2 | M2-REG-04 |
+| Receive a delivery   | **Receive units** (model page, Models tab, Assets): one serial number per line, typed or scanned, up to 500; repeats and serial numbers another asset has are flagged as you type; the shared details once (purchase date, cost per unit, supplier, order number, location, status, department, notes); every unit or none, each with the next tag of its category and its own history entry; then **Print labels for these assets** and **View assets** (ED-42) | ✅ 0.2.12 | M2 | M2-REG-04 |
 
 ## 10. Repairs
 
@@ -177,7 +180,7 @@ location scoping, people and logins, K-12 mapping) are in [guides/](guides/READM
 | In-app notifications   | Bell with unread count, list, mark read and mark all read                                                              |   ✅   |    M2     | NOT-01, NOT-02  |
 | E-mail and digests     | Instant or daily-digest e-mail per user; per-user preferences (user menu > Notification settings)                                |   ✅   |    M2     | NOT-01, NOT-02  |
 | Notification rules     | Administrators choose who is notified for which event (Settings > Notifications)                                       |   ✅   |    M2     | NOT-02          |
-| Events covered         | Infected upload, asset checked out, export ready, import finished, low stock (consumables and accessories), label batch ready or failed |   ✅   |    M2     | NOT-01          |
+| Events covered         | Infected upload, asset checked out, export ready, import finished, low stock (consumables and accessories; models since 0.2.12, **Low model stock**, ED-42), label batch ready or failed |   ✅   |    M2     | NOT-01          |
 | Loan events            | Overdue loans (daily while out, the text escalates after a week and two weeks) and due-soon reminders for loaner loans reach the borrower with a login and the pool owner or managers |   ✅   | M2 wave 3 | LOAN-03         |
 | Import finished        | The person who ran an import is told when it is done, with the counts                                                  |   ✅   | M2 wave 3 | IMP-05          |
 | Delivery log screen    | Available in the API, no screen yet                                                                                    |   🟡   |    M2     | NOT-02          |
@@ -197,7 +200,7 @@ location scoping, people and logins, K-12 mapping) are in [guides/](guides/READM
 
 | Feature        | What it does                                                                                                                                                                     | Status | Milestone | Stories                 |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----: | :-------: | ----------------------- |
-| Dashboard      | Five tiles with real counts: All assets, Ready, Assigned, Not deployable and Overdue check-outs (loans included; each opens the filtered asset list, with its share of all assets); an "Assets by status" chart and a "Utilisation" meter; "Needs attention": the overdue check-outs as a table (with a line saying what it counts and a link "Overdue loans only"), low stock and open repairs. Console-style layout since 0.2.7 (GitHub PR #15) |   ✅   |    M2     | post-review fix (0.2.3) |
+| Dashboard      | Five tiles with real counts: All assets, Ready, Assigned, Not deployable and Overdue check-outs (loans included; each opens the filtered asset list, with its share of all assets); an "Assets by status" chart and a "Utilisation" meter; "Needs attention": the overdue check-outs as a table (with a line saying what it counts and a link "Overdue loans only"), low stock (low models first since 0.2.12, ED-42) and open repairs. Console-style layout since 0.2.7 (GitHub PR #15) |   ✅   |    M2     | post-review fix (0.2.3) |
 | Full dashboard | Counts by status, category and location, expiring items, recent activity, role- and scope-aware widgets                                                                          |   ⏳   |    M5     | M5-RPT-03               |
 
 ## 14. Web app experience
@@ -289,6 +292,7 @@ Plain, task-based guides with screenshots generated from the seeded stack (`docs
 | [Limit a user to a site](guides/06-limit-a-user-to-a-site.md) | Location scoping: what a scoped user sees, site administrators, records without a location, the holder name, adding and removing access, undo | ✅ draft | M2 | DOC-01 |
 | [People and logins](guides/07-people-and-logins.md) | People versus users, linking and unlinking with an example | ✅ draft | M2 | DOC-01 |
 | [Schools (K-12) mapping](guides/08-schools-k12-mapping.md) | Student ID, homeroom, device and cart number mapped onto the tracker | ✅ draft | M2 | DOC-01 |
+| [Receive stock](guides/09-receive-stock.md) | Receiving a delivery by serial number, printing its labels, the counts by state, a minimum, the Low stock badge and bell entry, what a site-limited user sees | ✅ draft (0.2.12) | M2 | DOC-01, M2-REG-04 |
 
 ## Not scheduled
 

@@ -1,10 +1,10 @@
 # Project status
 
-_Last updated: 2026-11-27 (v0.2.11 prepared: the currency a price column's header names, ED-41; tag `v0.2.11` local, not pushed). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
+_Last updated: 2026-11-30 (v0.2.12 prepared: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
 one-screen summary._
 
 Related pages: [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
-[VERSION.md](VERSION.md) (version history, current 0.2.11) · [AUDIT.md](AUDIT.md) (quality and security audit record).
+[VERSION.md](VERSION.md) (version history, current 0.2.12) · [AUDIT.md](AUDIT.md) (quality and security audit record).
 
 Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 needs the founder
 
@@ -16,7 +16,7 @@ Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 ne
 | Validation (desk + hands-on)            | ✅     | [04_validation_report.md](04_validation_report.md); real-customer validation happens in the M4 beta |
 | Sprint 0 (scaffold, data model, design) | ✅     | Monorepo, API contract, design system, backlog                                            |
 | **M1** Tenancy, sign-in, asset registry | ✅     | Accepted by the founder walk-through on 2026-11-19                                        |
-| **M2** Custody, labels, import          | 🟡     | Waves 1 and 2 merged; review fixes, managed departments and location editing done (v0.2.4); wave 3 part 1 released as v0.2.5 (import backend and wizard, loaner pools, desk and dashboard, three deferred stories); location scoping for roles released as v0.2.6; isolation harness extension, performance harness, add and remove access, user guides, the ED-29 fixes and LAN access in development (ED-30) released as v0.2.7, together with the console-style dashboard and teal palette (GitHub PR #15) and the CI fix (PR #16); v0.2.8 closed the gaps found while preparing the founder walk-through (lost, found and dispose screens, bulk move, the Organisation settings page, the unlink duplicates, doc fixes) and added the import test corpus and the walk-through checklist; v0.2.9 fixed what an automated run of that checklist found (saved views, print labels for an import, five import rules, the scan box keeps focus, checklist and guide text); v0.2.10 polished the importer (Unicode text and .tsv files, IMP-10; rupee prices; uniqueness errors that name the record; row counts on Match values; "Nothing to change" on an unchanged re-import; ED-40); v0.2.11 reads the currency a price column's title names ("Price (Rs)", ED-41). **All M2 features are built and released.** The founder acceptance (M2-UX-01) and the real-file import trial (IMP-09) are **deferred until the founder has the hardware (USB scanner, label stock, printer) and real files** 👤: only the founder's five steps remain (17, 19, 28, 37 on a real device, wrap-up) |
+| **M2** Custody, labels, import          | 🟡     | Waves 1 and 2 merged; review fixes, managed departments and location editing done (v0.2.4); wave 3 part 1 released as v0.2.5 (import backend and wizard, loaner pools, desk and dashboard, three deferred stories); location scoping for roles released as v0.2.6; isolation harness extension, performance harness, add and remove access, user guides, the ED-29 fixes and LAN access in development (ED-30) released as v0.2.7, together with the console-style dashboard and teal palette (GitHub PR #15) and the CI fix (PR #16); v0.2.8 closed the gaps found while preparing the founder walk-through (lost, found and dispose screens, bulk move, the Organisation settings page, the unlink duplicates, doc fixes) and added the import test corpus and the walk-through checklist; v0.2.9 fixed what an automated run of that checklist found (saved views, print labels for an import, five import rules, the scan box keeps focus, checklist and guide text); v0.2.10 polished the importer (Unicode text and .tsv files, IMP-10; rupee prices; uniqueness errors that name the record; row counts on Match values; "Nothing to change" on an unchanged re-import; ED-40); v0.2.11 reads the currency a price column's title names ("Price (Rs)", ED-41); v0.2.12 adds model stock and receiving (units of each model by state, a minimum per model with a low-stock alert, a delivery received by serial number; REG-04, ED-42). **All M2 features are built and released.** The founder acceptance (M2-UX-01) and the real-file import trial (IMP-09) are **deferred until the founder has the hardware (USB scanner, label stock, printer) and real files** 👤: only the founder's five steps remain (17, 19, 28, 37 on a real device, wrap-up) |
 | **M3** Expo mobile app                  | ⏳     |                                                                                           |
 | **M4** Self-hosted edition (first real users) | ⏳ |                                                                                         |
 | **M5** Snipe-IT importer, reports, webhooks, licences | ⏳ |                                                                                |
@@ -49,7 +49,7 @@ jobs, encrypted secrets, email), CI and security scanning.
 | Area                                                       | Status | Stories |
 | ---------------------------------------------------------- | ------ | ------- |
 | Label sheets (PDF, QR + Code128, 6 templates, start position) | ✅  | TAG-02, TAG-03 |
-| Accessories and consumables, low-stock alerts              | ✅     | ACC-01…04 |
+| Accessories and consumables, low-stock alerts              | ✅     | ACC-01…04 · models with units by state and receiving came in v0.2.12 (REG-04) |
 | Repair log                                                 | ✅     | MNT-01, MNT-02 |
 | Notifications (in-app + email, preferences)                | ✅     | NOT-01, NOT-02 |
 | Saved views (server-side, shareable), CSV export           | ✅     | REG-01, REG-02 |
@@ -177,10 +177,19 @@ errors; all are fixed.
 | **Match your columns** shows "Currency: INR (from the column name "Price (Rs)")" beside the Purchase cost match, with a picker (another currency, or the organisation's) kept in the mapping and saved mappings ✅ | IMP-03, IMP-08 |
 | The dry run says once when the prices are not in the organisation's currency ("They are stored in INR."); nothing is converted ✅ | IMP-04, IMP-08 |
 
+### Model stock and receiving ✅ (v0.2.12, 2026-11-30)
+
+| Change | Stories |
+| ------ | ------- |
+| **Stock**, tab **Models**: every model with Total, In stock, Assigned, Not deployable, Lost and Archived, each number opening the asset list with that filter; a model page; a site-limited user counts only its site's units (one grouped count over a new index, p95 under 62 ms on 2 x 50,000 assets; ED-42, migration 0190) ✅ | REG-04 |
+| **Minimum in stock** per model (Settings > Models, **Edit minimum**): **Low stock** badge, low models first on the dashboard, the notification **Low model stock** once per crossing to the people who add assets for the whole organisation ✅ | REG-04 |
+| **Receive units**: a delivery of one model by serial number (one per line, scanner-friendly, up to 500), checked as you type, every unit or none, then **Print labels for these assets** and **View assets** ✅ | REG-04 |
+| Guide 9 [Receive stock](guides/09-receive-stock.md) (draft; screenshots to be shot) ✅ | DOC-01 |
+
 ### Next: the founder's part of M2 (deferred until the hardware and real files are there) 👤
 
 **Deferred until the founder has the hardware (USB scanner, label stock, printer) and real files.** All M2 features are
-built and released (0.2.11). What remains is the founder's own part: the real-file import trial of IMP-09 (the anonymised
+built and released (0.2.12). What remains is the founder's own part: the real-file import trial of IMP-09 (the anonymised
 spreadsheet and Google Admin export, F-09) and the founder acceptance walk-through M2-UX-01 with the checklist
 [acceptance/m2-walkthrough.md](acceptance/m2-walkthrough.md), where only five steps are left: **17** (USB scanner), **19**
 (real label stock and printer), **28** (real files and the 30-minute target), **37** on a real second device, and the

@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.2.11** (milestone M2, the currency of a price column in an import). Tag `v0.2.11`; see the entry below for the commit.
+**Current version: 0.2.12** (milestone M2, model stock and receiving). Tag `v0.2.12`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -36,6 +36,54 @@ commit (`git tag -a v0.2.4 -m "0.2.4: …"`) and push the tag.
 **Tags:** `v0.1.0` (`6634c54`), `v0.2.1` (`916b15c`) and `v0.2.2` (`2f7c467`) were added afterwards on their release merges;
 their `package.json` files still say `0.0.0` because versions were only introduced with 0.2.3. `v0.2.3` points at the commit
 that set the versions (the release content itself is `2d9a14b` plus that commit).
+
+---
+
+## 0.2.12 - 2026-11-30 - Model stock and receiving
+
+Stock for serialised items (story M2-REG-04): how many units of each model are on the shelf, handed out, in repair, lost
+or archived, a minimum per model with a low-stock alert, and a delivery of N units of one model received in one go by
+serial number. Branch `model-stock` from `main` (`689fc46`); the release commit is tagged `v0.2.12`. One decision entry
+(ED-42), amendments to ADR 0005 and ADR 0008, one contract change (four operations, `AssetModel.min_in_stock`, the
+`receipt_id` filter), migration 0190, a new notification type and a new user guide. Verification: [AUDIT.md](AUDIT.md) B.36.
+
+### Added
+
+- **Stock, tab Models** (`/stock?kind=model`): every model with **Total**, **In stock**, **Assigned**, **Not deployable**,
+  **Lost** and **Archived**; each number opens the asset list with that filter (model, state, archived). Search, category
+  and manufacturer filters, **Low stock only**. The page is now called **Models, accessories and consumables**, and the
+  sidebar's **Stock** also shows for users who can only read assets.
+- **The model page** (`/stock/model?id=`): the counts, the minimum with **Edit minimum**, "Low stock: 3 in stock (minimum
+  5).", and **Receive units**.
+- **A minimum per model**: **Minimum in stock** on Settings > Models and on the model page (empty = none, 0 = tell me when
+  none is left). At or below it the model shows **Low stock** and comes first in the dashboard's **Low stock** panel.
+- **The notification Low model stock** ("Low stock: Latitude 5440", "Latitude 5440 is at or below its minimum. 3 in stock
+  (minimum 5)."): once per crossing, in the bell and in the daily e-mail summary by default, to the people who add assets
+  for the whole organisation (a site-limited user is never told: the count covers every site); it re-arms when stock rises
+  above the minimum. Eleven notification types now.
+- **Receive units** (`/stock/receive`, from the model page, the Models tab and **Receive units** next to **New asset** on
+  Assets): serial numbers one per line, typed or scanned (a scanner's Enter starts a new line), at most 500; a serial that
+  appears twice or that another asset already has is flagged as you type ("Serial number PF3K2A01 is already used by
+  LAP00012."); the purchase date, cost per unit, supplier, order number, location, status, department and notes once for
+  all units. Every unit or none: each gets the next tag of its category and its own **Created** history entry, and the
+  receipt is one audit entry (`asset_receipt.created`). Then "3 assets created" with **Print labels for these assets**,
+  **View assets** and **Receive more**.
+- **API**: `GET /v1/model-stock`, `GET /v1/models/{id}/stock`, `POST /v1/asset-receipts` (Idempotency-Key required) and
+  `POST /v1/asset-receipts/check`; `AssetModel.min_in_stock`; the asset list and label batch filter `receipt_id`.
+- **Guide 9**, [Receive stock](guides/09-receive-stock.md) (draft; its screenshots are shot separately).
+
+### Changed
+
+- **Migration 0190**: `asset_model.min_in_stock`, the tables `asset_model_stock_alert` (the low-stock latch, a row so the
+  model's version never moves) and `asset_receipt`, `asset.receipt_id`, and the index `asset_model_stock_idx`, which replaces
+  `asset_model_idx` so the counts are one index-only scan (p95 10 to 62 ms on 2 x 50,000 assets). Triggers queue one
+  re-evaluation per model and transaction; the outbox relay counts after the commit under the model's row lock (ED-42).
+- **Location scoping**: a site-limited user counts only the units of its site, must receive into a location of its site,
+  and sees a serial used at another site as "already used by another asset" (no tag).
+- The dashboard's **Low stock** panel and its empty text ("Every model, accessory and consumable is above its minimum.");
+  the asset list reads the model, the "not deployable" group and the receipt from the address, with the chip **Received
+  together**.
+- Walk-through steps 21a (new), 23 (eleven notification types), 45a (new, guide 9) and "Changes in 0.2.12"; guides index.
 
 ---
 

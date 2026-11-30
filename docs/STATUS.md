@@ -1,10 +1,10 @@
 # Project status
 
-_Last updated: 2026-11-30 (v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
+_Last updated: 2026-11-30 (v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
 one-screen summary._
 
 Related pages: [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
-[VERSION.md](VERSION.md) (version history, current 0.2.13) · [AUDIT.md](AUDIT.md) (quality and security audit record).
+[VERSION.md](VERSION.md) (version history, current 0.2.14) · [AUDIT.md](AUDIT.md) (quality and security audit record).
 
 Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 needs the founder
 
@@ -193,10 +193,18 @@ errors; all are fixed.
 | The filters of the asset list are a grid of equal columns that follows the width of the list (1 on a phone, up to 6 on a wide screen), every label and box in line; **Overdue only** and **Include sublocations** on one line under the grid; a chosen custom field's value in its own box; nothing else changed (founder report, AUDIT B.37) ✅ | REG-01 |
 | The four guide 6 pictures that show the asset list re-shot with the new filters ✅ | DOC-01 |
 
+### Categories of accessories and consumables; deleted files leave the storage ✅ (v0.2.14, 2026-11-30)
+
+| Change | Stories |
+| ------ | ------- |
+| **Settings > Categories** shows every kind: Kind on create, a Kind column and filter, archive with the usage of that kind, **Restore** of an archived category (`POST /v1/categories/{id}/restore`); **New category** in the accessory and consumable form; asset pickers stay asset-only (founder report, ED-43) ✅ | ACC-05 |
+| A deleted file's stored object and thumbnail are removed right after the delete by the job `attachment.purge` (idempotent, retried, tenant-safe); the sweep removes files deleted earlier (migration 0200, ED-43, ADR 0006 amended) ✅ | FILE-05 |
+| Walk-through step 21b and a line in step 14; a paragraph in guide 9 ✅ | DOC-01 |
+
 ### Next: the founder's part of M2 (deferred until the hardware and real files are there) 👤
 
 **Deferred until the founder has the hardware (USB scanner, label stock, printer) and real files.** All M2 features are
-built and released (0.2.12; 0.2.13 tidied the asset list filters). What remains is the founder's own part: the real-file import trial of IMP-09 (the anonymised
+built and released (0.2.12; 0.2.13 tidied the asset list filters; 0.2.14 added accessory and consumable categories on screen and removes deleted files from the storage). What remains is the founder's own part: the real-file import trial of IMP-09 (the anonymised
 spreadsheet and Google Admin export, F-09) and the founder acceptance walk-through M2-UX-01 with the checklist
 [acceptance/m2-walkthrough.md](acceptance/m2-walkthrough.md), where only five steps are left: **17** (USB scanner), **19**
 (real label stock and printer), **28** (real files and the 30-minute target), **37** on a real second device, and the

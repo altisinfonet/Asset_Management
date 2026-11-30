@@ -12,7 +12,8 @@ http://localhost:3001, signed in as the demo users, and mark every step **OK** o
   import polish before your real-file trial (steps 25, 28, 38, 39 and exit item 8; see "Changes in 0.2.10" at the end), and
   for **version 0.2.11**, the currency a price column's title names, such as "Price (Rs)" (steps 28, 38 and exit item 8;
   see "Changes in 0.2.11" at the end), and for **version 0.2.12**, model stock and receiving (new steps 21a and 45a, step 23
-  and exit item 7; see "Changes in 0.2.12" at the end).
+  and exit item 7; see "Changes in 0.2.12" at the end), and for **version 0.2.14**, categories of accessories and
+  consumables and deleted files leaving the storage (new step 21b, step 14; see "Changes in 0.2.14" at the end).
 - **Status (2026-11-27): deferred until you have the hardware (USB scanner, label stock, printer) and your real files.**
   All M2 features are built and released (0.2.12), and every step without hardware was run through the UI by the
   automated runs (steps 21a and 45a, new in 0.2.12, by the 0.2.12 verification, AUDIT B.36). Only your five steps remain: **17** (USB scanner), **19** (print on real label stock and scan), **28**
@@ -342,6 +343,9 @@ The laptop for steps 8 to 12 is **LAP00004** (EliteBook 840 G10 (Lab), Ready to 
   - The test file: "A virus was found in this file (Eicar-Test-Signature), so it was rejected." with status **Rejected**.
   - A bell entry **A file you uploaded was blocked** ("File blocked") and an e-mail with the same subject in Mailpit.
   - The text under the upload box: "Images (JPEG, PNG, WebP, GIF), PDF, Office documents and CSV files, up to 10.5 MB each. Other types are refused."
+  - Since 0.2.14: **Delete** a clean file (confirm). It leaves the list, and within seconds its stored file and thumbnail
+    are gone from the storage too (optional check: the MinIO console, http://localhost:9001, bucket
+    `assettracker-files`, folder `tenants/<organisation id>/<year>/`: the object of that file is no longer there).
 
 - [ ] OK - [ ] Not OK — note: ____
 
@@ -473,6 +477,30 @@ The laptop for steps 8 to 12 is **LAP00004** (EliteBook 840 G10 (Lab), Ready to 
   - The repeat is flagged: "Line 3: Serial number WT-5440-01 appears more than once in the list." and **Create 3 assets** is off until it is gone. After **Create**: **3 assets created**, "Latitude 5440: tags LAP000xx to LAP000yy." (the next three Laptops tags) with **Print labels for these assets**, **View assets** and **Receive more**.
   - The label window says "3 assets match the current filter". **View assets** shows the 3 laptops under the chip **Received together**. On the model's page **Total** and **In stock** are 3 higher than in 1.
   - After saving the minimum (N is the number you typed): the amber line "Low stock: N in stock (minimum N)."; the bell has **Low stock: Latitude 5440**, "Latitude 5440 is at or below its minimum. N in stock (minimum N)."; the Dashboard's **Low stock** panel lists **Latitude 5440** (Model) first, "N in stock (minimum N)". After removing the minimum the page says **No minimum**.
+
+- [ ] OK - [ ] Not OK — note: ____
+
+### Step 21b. Categories of accessories and consumables (0.2.14)
+
+- **Sign in as:** `admin@acme.example`
+- **Where:** **Settings**, **Categories**; then **Stock**.
+- **Do:**
+  1. Press **New category**. **Name** `Docking stations`, **Kind** **Accessory**, press **Create category**.
+  2. Set the **Kind** filter to **Accessory**, then back to **All kinds**.
+  3. Go to **Stock**, tab **Accessories**, press **New accessory**. Choose **Category** **Docking stations**, **Name**
+     `USB-C dock`, **Total quantity** `4`, press **Create**.
+  4. Tab **Consumables**, **New consumable**. Next to **Category** press **New category**, **Name** `Labels`, press
+     **Create category**; then **Name** `Label tape 12 mm`, press **Create**.
+  5. Back in **Settings**, **Categories**: archive **Labels** (refused while the label tape uses it: read the dialog),
+     then archive an unused category, tick **Show archived** and press **Restore** on it.
+- **You should see:**
+  - The table has a **Kind** column (Asset, Accessory, Consumable); the new category shows **Accessory** and "-" under
+    **Custom fields** ("Custom fields and tag prefixes apply to asset categories only."). The edit form shows the kind but
+    cannot change it.
+  - **Docking stations** is offered for accessories only, never in the asset form's **Category**.
+  - The small dialog **New consumable category** creates **Labels** and selects it in the consumable form.
+  - The archive dialog of **Labels** says "1 consumable uses this category. Move or archive it first."; **Restore**
+    brings the archived category back ("Category restored.").
 
 - [ ] OK - [ ] Not OK — note: ____
 
@@ -972,3 +1000,15 @@ checklist changed.
   entry **Low stock: <model>**. Step 1 is unchanged: the demo data sets no minimum on any model.
 - **Notification settings** lists eleven types, with **Low model stock** (step 23).
 - **Guide 9**, Receive stock (new step 45a).
+
+## Changes in 0.2.14
+
+Two founder reports (ED-43): one step was added and one got a line more. Nothing else in the checklist changed.
+
+- **Settings, Categories** (new step 21b): a **Kind** for every category (Asset, Accessory, Consumable), chosen when it is
+  created, with a **Kind** column and filter, archive with the usage of that kind and **Restore** under **Show
+  archived**. The accessory and consumable form has **New category** next to **Category**. The demo data's accessory and
+  consumable categories (Cables, Chargers and power, Toner and ink, Labels and paper ...) now show on this screen too.
+- **Deleting a file removes it from the storage** (step 14): the file's row stays in the history, its stored file and
+  thumbnail are deleted right after the delete; files deleted before 0.2.14 are removed by the background sweep within
+  minutes of the update.

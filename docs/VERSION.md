@@ -39,6 +39,43 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## 0.2.14 - 2026-11-30 - Categories of accessories and consumables; deleted files leave the storage
+
+Two founder reports: accessory and consumable categories could not be created (the stock form even pointed at a
+Settings screen that could not do it), and a deleted file stayed in the storage. Branch `stock-categories-files` from
+`main` (`799b380`); the release commit is tagged `v0.2.14`. One decision entry (ED-43), an amendment to ADR 0006, one
+contract change (`restoreCategory`, the text of the attachment delete), migration 0200 and a new worker job.
+Verification: [AUDIT.md](AUDIT.md) B.38.
+
+### Added
+
+- **Settings > Categories shows every kind**: a **Kind** column (Asset, Accessory, Consumable), a **Kind** filter (default
+  **All kinds**), the **Kind** chosen when a category is created (default **Asset**; it cannot be changed later, the edit
+  form shows it), the tag prefix and the custom fields only for asset categories ("Custom fields and tag prefixes apply
+  to asset categories only."). The archive dialog counts what really uses the category ("3 accessories use this
+  category. Move or archive them first.").
+- **Restore** of an archived category (under **Show archived**; "Category restored."). Refused while a live category of the
+  same kind has the name ("A live accessory category already has this name. Rename one of them first.").
+- **New category** next to **Category** in the **New accessory** / **New consumable** form (and when editing one), for
+  people who manage the catalogue: a small dialog creates a category of that kind and selects it. With no category of
+  the kind yet, the hint says how ("No accessory categories yet. Create one with New category, or under Settings >
+  Categories.", linked; others are told to ask an administrator).
+- **API**: `POST /v1/categories/{id}/restore` (`catalog:manage`, `If-Match`).
+
+### Changed
+
+- **A deleted file leaves the storage**: **Delete** on a file (or `DELETE /v1/attachments/{id}`) keeps its row as
+  history and, right after the delete is saved, the worker removes the stored file and its thumbnail (job
+  `attachment.purge`: retried while the storage is down, harmless when repeated, never across organisations). Files
+  deleted before 0.2.14, rejected or abandoned uploads and the files of old imports (ED-25) are removed by the attachment
+  sweep within minutes of the update. Nothing else changes for a deleted file: it was already gone from every list and
+  link.
+- **Migration 0200**: `attachment.purged_at` (only on a deleted row) and the index the sweep uses.
+- Walk-through: new step 21b, a line in step 14, "Changes in 0.2.14"; guide 9 has a paragraph on accessory and
+  consumable categories.
+
+---
+
 ## 0.2.13 - 2026-11-30 - Tidy filters on the asset list
 
 The founder found the filter area at the top of **Assets** messy: a second row of fields of different widths, **Custody**

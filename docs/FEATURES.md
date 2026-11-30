@@ -8,7 +8,7 @@ stories behind it. Planned work from M2 wave 3 to M6 is included so this page sh
 released; the founder acceptance is deferred until the hardware and real files are there) · M3 mobile app · M4 self-hosted edition (first real users) · M5 Snipe-IT importer, reports, webhooks, licences ·
 M6 Cloud SaaS launch. Stories are in [05_backlog.md](05_backlog.md) (`M<n>-<AREA>-<nn>`; the table shows the short form, for
 example `AUTH-02` is `M1-AUTH-02`). The release each feature arrived in is in [VERSION.md](VERSION.md); the API behind it is in
-[API.md](API.md). Current version: **0.2.13**.
+[API.md](API.md). Current version: **0.2.14**.
 
 This page is maintained by hand: update the status here whenever a story changes state (see
 [`engineering/contributing.md`](engineering/contributing.md)).
@@ -75,7 +75,7 @@ location scoping, people and logins, K-12 mapping, receiving stock) are in [guid
 
 | Feature                              | What it does                                                                                                                           | Status | Milestone | Stories                |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | :----: | :-------: | ---------------------- |
-| Categories and custom fields         | Asset, accessory and consumable categories with typed custom fields (builder in Settings)                                              |   ✅   |    M1     | REG-01, REG-04, WEB-05 |
+| Categories and custom fields         | Asset, accessory and consumable categories with typed custom fields (builder in Settings); since 0.2.14 Settings > Categories shows every kind (Kind on create, column and filter, Restore of an archived category) and the accessory and consumable form has **New category** |   ✅   |  M1, M2   | REG-01, REG-04, WEB-05, ACC-05 |
 | Manufacturers and models             | Make and model catalogue, with a picture; since 0.2.12 a **Minimum in stock** per model (section 9, ED-42)                            |   ✅   |    M1     | REG-02, WEB-06, M2-REG-04 |
 | Status labels                        | Your own status names mapped to fixed state types (ready, deployed, pending, not deployable, archived, lost)                           |   ✅   |    M1     | REG-03, WEB-06         |
 | Vendors                              | Suppliers and repair vendors                                                                                                           |   ✅   |    M1     | REG-11, WEB-06         |
@@ -137,6 +137,7 @@ location scoping, people and logins, K-12 mapping, receiving stock) are in [guid
 | Thumbnails and pictures | Thumbnails for images, a primary picture on assets and models, optional EXIF stripping (Settings > Organisation > Files and photos, with the upload cap, since 0.2.8)          |   ✅   |    M2     | FILE-03 |
 | Attachments panel       | Reusable upload and list component with progress, scan state and delete confirmation                                                                                        |   ✅   |    M2     | FILE-04 |
 | Upload security         | File type checked against content, SVG and HTML refused, signed download links                                                                                              |   ✅   |    M2     | SEC-02  |
+| Deleting a file         | A deleted file stays in the history, and its stored file and thumbnail are removed from the storage right after the delete (since 0.2.14; files deleted earlier are removed by the background sweep) |   ✅   |    M2     | FILE-05 |
 
 ## 8. Scanning and labels
 

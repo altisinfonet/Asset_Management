@@ -133,6 +133,16 @@ default it is in the bell and in the **Daily summary** e-mail; each person can c
 **Notification settings** (the type is called **Low model stock**), and an Administrator can change who gets it in
 **Settings**, **Notification rules**.
 
+## Cables, chargers, toner and other items without serial numbers
+
+Items you count instead of tracking one by one are **accessories** (lent out and returned, such as chargers) and
+**consumables** (used up, such as toner). They live on the **Accessories** and **Consumables** tabs of **Stock** and need
+a category of their own kind. Create one in **Settings**, **Categories**: press **New category** and choose the **Kind**
+**Accessory** or **Consumable** (the kind cannot be changed later; custom fields and tag prefixes are for asset
+categories only). Or, in the **New accessory** or **New consumable** form, press **New category** next to **Category**:
+the category is created with the right kind and chosen for you. An archived category comes back with **Restore** (tick
+**Show archived** in **Settings**, **Categories**).
+
 ## What a site-limited user sees
 
 A user whose access is limited to one site (see [Limit a user to a site](06-limit-a-user-to-a-site.md)) sees every

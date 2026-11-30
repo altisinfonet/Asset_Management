@@ -138,6 +138,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.35 | 2026-11-30 | Release 0.2.11: the currency a price column's header names (ED-41) | "Price (Rs)" gives INR to its plain numbers; the school sample through the UI: 93 assets, all INR; API e2e 806/806 direct and pooled, real-stack 72/72, mock 780/780 |
 | B.36 | 2026-11-30 | Release 0.2.12: model stock and receiving (M2-REG-04, ED-42) | Units of each model by state, a minimum with a Low model stock alert, receiving N units in one request; the counts query rewritten after perf-check (p95 297 to 58 ms); API e2e 823/823 direct and pooled, real-stack 77/77, mock 805/805; UI check passed |
 | B.37 | 2026-11-30 | Release 0.2.13: tidy filters on the asset list (founder's screenshot) | The filters as a grid of equal columns, the two checkboxes in one line under it; screenshots before and after at 375 to 1920 px, light and dark; one e2e flake root-caused and fixed; web unit 901, mock 805/805 |
+| B.38 | 2026-11-30 | Release 0.2.14: categories of accessories and consumables; deleted files leave the storage (ED-43) | Settings > Categories for every kind with restore, New category in the stock form; a deleted attachment's object and thumbnail removed after the commit (job `attachment.purge`, sweep backfill, migration 0200); API e2e 842/842 direct and pooled, web unit 915, mock 818/818, real-stack 81/81; object and thumbnail proven gone from MinIO |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1056,6 +1057,64 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Not done:** the guide pictures that show the old filter area, `06-scoped-assets.png`, `06-unplaced-scoped.png`,
   `06-unplaced-owner.png` and `06-holder-asset.png` (guide 6), are outdated; `shoot.mjs` needs a fresh seeded stack, which
   this verification did not start. Guide text is unaffected (it names the fields, not their places).
+- **Open:** as in B.35.
+
+### B.38 Release 0.2.14: categories of accessories and consumables; deleted files leave the storage - 2026-11-30 (version 0.2.14)
+
+- **Scope:** branch `stock-categories-files` from `main` (`799b380`): two founder reports, ED-43, stories M2-ACC-05 and
+  M2-FILE-05 (new, done), migration 0200 (range 0200-0209), ADR 0006 amended. Contract through `gen.mjs` (block
+  `[ED-43]`): `POST /v1/categories/{id}/restore` (`restoreCategory`) and the text of `archiveAttachment` ("Delete an
+  attachment"); api-client and API.md regenerated (210 operations). New worker queue `attachment.purge`, new audit
+  actions `category.restored` and `attachment.purged`.
+- **What changed (item, fix, test):**
+  - **Categories of every kind (founder: accessory and consumable categories could not be created):** Settings >
+    Categories lists every kind (Kind column, Kind filter, kind chosen on create and read-only on edit, tag prefix and
+    custom fields only for asset categories), the archive dialog counts the records of the category's own kind, archived
+    categories have **Restore**; the accessory and consumable form has **New category** (a dialog rendered beside the
+    form's dialog, so its submit cannot submit the form) and a true empty hint linking to Settings > Categories. Asset
+    pickers stay asset-only (`useCategories` unchanged). The API already had kinds; restore was the gap: a generic
+    `CatalogService.restore`, routed for categories only. Tests: API e2e `category-kinds.e2e.test.ts` (kinds kept apart,
+    kind immutable, names unique per kind, the accessory usage guard, restore 200/409 live/409 duplicate at `/name`/412/
+    428/403 viewer/404 other tenant and unknown, audit), the contract walk, route replay (404 for B) and scoped replay
+    (403, org-only); mock parity; web unit (categories screen 7, stock form 4, mock handlers 3); mock e2e
+    `stock-categories.spec.ts` (13, axe light and dark on four views, no sideways scroll at 375, 768, 1440 px); real-stack
+    `stock-categories.spec.ts` (4).
+  - **A deleted file leaves the storage (founder decision: at once, no grace period):** `DELETE /v1/attachments/{id}`
+    keeps the row archived and queues `attachment.purge` in the same transaction; the worker deletes the object, the
+    recorded thumbnail and the derived `<key>.thumb`, stamps `purged_at` and audits once. Only archived rows, only keys of
+    the job tenant's prefix; missing object = success; storage errors roll back and retry; a row younger than the upload
+    URL's lifetime gets one more purge after that URL expires. The attachment sweep queues the purge of archived rows
+    without `purged_at` (backfill, rejected and abandoned uploads); the import retention purge (ED-25) uses the job instead
+    of a best-effort delete inside its transaction. No attachment restore exists and owner archives do not archive
+    attachments, so no reversible path purges (ED-43 lists them). Tests: `test/files/purge.e2e.test.ts` on the local
+    driver and on MinIO (object and thumbnail gone, row kept, URLs issued before stop working, replay makes no storage
+    call and one audit row, missing object, storage error retried, a live row never purged, tenant B cannot delete A's
+    file, a forged job in B's transaction deletes nothing, B's sweep never queues A's rows, keys tenant-prefixed, the late
+    PUT window, the backfill, the CHECK); import retention drains the job; the job payload lint test produces the new
+    queue; files isolation lists it.
+- **Result** on the final code (compose project `atcat`, host ports 32000 to 32175, a fresh stack with `down -v` before
+  the final runs; the founder's `assettracker` stack untouched): `pnpm install --frozen-lockfile` clean; `turbo run lint
+  typecheck test build --force` 21/21, 0 cached (API unit 689, web 915, api-client 14, ui-tokens 15, schemas 3);
+  `format:check` clean; `gen.mjs` reproduces `openapi.yaml`, `gen-api-md --check`, api-client `generate:check` and
+  Redocly (valid) clean; `db:pull` no drift; `schema:lint` 0 violations, role audit OK; API e2e with `ADMIN_DATABASE_URL`,
+  mail, MinIO and clamd: 842/842 in 72 files direct and 842/842 through PgBouncer with the `app_one` negative
+  control, 0 skipped; web mock e2e 818/818 (Chrome); web real-stack e2e 81/81.
+- **UI check through the real screens** (Chrome, production export, owner of Acme, the fresh stack): Settings >
+  Categories showed every kind (Audio, Cables ... Accessory; Chromebook, Desktops ... Asset with their field counts; "-"
+  for the others); **New category** with **Kind** Accessory and Consumable created two categories; the **Kind** filter
+  Accessory listed only accessory categories; a new accessory in the new accessory category and a new consumable in the
+  new consumable category were created; **New category** inside **New accessory** created "Headsets ..." and selected it,
+  and the accessory was created in it. A PNG photo on LAP00004 became **Ready** with a thumbnail; before the delete the S3
+  API (HeadObject on MinIO) answered 200 for `tenants/<acme>/2026/<id>` (2,475 bytes) and `<id>.thumb` (218 bytes); after
+  **Delete** both answered 404 and a ListObjectsV2 of the prefix was empty; the row has `archived_at` 10:54:26.782 and
+  `purged_at` 10:54:26.991 (0.2 s later). Pass. Screenshots (not committed): the categories list before and after, the
+  create dialog with Kind, the Kind filter, the accessory form, the created accessory, the shortcut dialog over the
+  consumable form in light and dark, the photo before and after the delete.
+- **Found and fixed during the verification:** the contract walk (`contract.e2e.test.ts`) failed on the new operation
+  until it was walked (200, 409, 404, 428); the purge e2e's late-window case first moved only `created_at` back in time,
+  not the first `purged_at` with it (a test error, fixed in the test).
+- **Not changed:** no guide picture shows Settings > Categories or the accessory and consumable form, so none was
+  re-shot; guide 9 got a paragraph, the walk-through step 21b and a line in step 14.
 - **Open:** as in B.35.
 
 ---

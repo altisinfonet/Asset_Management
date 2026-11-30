@@ -27,10 +27,13 @@ import { createScopedUser } from '../scoping/support.js';
  * app.asset). Enforced with PERF=1; otherwise recorded with a 10x sanity ceiling. Results:
  * `test-results/model-stock-perf.json`.
  */
-const PER_TENANT = Number(process.env.PERF_ASSETS ?? 50_000);
+const ENFORCE = !['', '0', 'false'].includes((process.env.PERF ?? '').toLowerCase());
+// The ordinary e2e run (PERF unset) seeds 5,000 per tenant: two long 50,000-row seeds next to
+// registry-perf's own kept `app.asset` locked long enough for the partition test's NOWAIT attempts
+// (`ensurePartitions`, AUDIT section C) to run out in pooled mode. The budget run uses 50,000.
+const PER_TENANT = Number(process.env.PERF_ASSETS ?? (ENFORCE ? 50_000 : 5_000));
 const SAMPLES = Number(process.env.PERF_SAMPLES ?? 120);
 const BUDGET = { list: 300, one: 150 } as const;
-const ENFORCE = !['', '0', 'false'].includes((process.env.PERF ?? '').toLowerCase());
 const limit = (budget: number): number => (ENFORCE ? budget : budget * 10);
 const pct = (sorted: number[], p: number) =>
   sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)]!;

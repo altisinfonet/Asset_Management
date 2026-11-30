@@ -133,7 +133,7 @@ test.describe('sidebar', () => {
     // the page keeps its full name
     await nav.getByRole('link', { name: 'Stock' }).click();
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Accessories and consumables' }),
+      page.getByRole('heading', { level: 1, name: 'Models, accessories and consumables' }),
     ).toBeVisible();
   });
 

@@ -4,7 +4,7 @@
  */
 export const stockMessages = {
   stock: {
-    title: 'Stock',
+    title: 'Models, accessories and consumables',
     description:
       'Units of each model by state, and the chargers, cables and supplies tracked by quantity.',
     tabsLabel: 'Kind of item',

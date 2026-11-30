@@ -139,6 +139,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.36 | 2026-11-30 | Release 0.2.12: model stock and receiving (M2-REG-04, ED-42) | Units of each model by state, a minimum with a Low model stock alert, receiving N units in one request; the counts query rewritten after perf-check (p95 297 to 58 ms); API e2e 823/823 direct and pooled, real-stack 77/77, mock 805/805; UI check passed |
 | B.37 | 2026-11-30 | Release 0.2.13: tidy filters on the asset list (founder's screenshot) | The filters as a grid of equal columns, the two checkboxes in one line under it; screenshots before and after at 375 to 1920 px, light and dark; one e2e flake root-caused and fixed; web unit 901, mock 805/805 |
 | B.38 | 2026-11-30 | Release 0.2.14: categories of accessories and consumables; deleted files leave the storage (ED-43) | Settings > Categories for every kind with restore, New category in the stock form; a deleted attachment's object and thumbnail removed after the commit (job `attachment.purge`, sweep backfill, migration 0200); API e2e 842/842 direct and pooled, web unit 915, mock 818/818, real-stack 81/81; object and thumbnail proven gone from MinIO |
+| B.39 | 2026-11-30 | Release 0.2.15: a polished sign-in and two-step verification (founder request) | One centred frame for every pre-sign-in screen (brand, soft teal backdrop, one card width, links in a footer row); the account and Not you? on the two-step card, a code field that sends a complete code once; screenshots before and after at 1280 light and dark and 375; web unit 921, mock 819/819 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1128,6 +1129,62 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   the recovery codes use it. Unit tests (secure page, plain HTTP, both refused); web unit 919/919, typecheck, lint and
   format clean; a Chrome check on the mock build opened at `http://192.168.1.101:30500` (`isSecureContext` false)
   showed "Copied PRJ-00010" and no error.
+- **Open:** as in B.35.
+
+### B.39 Release 0.2.15: a polished sign-in and two-step verification - 2026-11-30 (version 0.2.15)
+
+- **Scope:** branch `auth-screens` from `main` (`18a2646`), web only: no contract, migration, API, sign-in logic or
+  security behaviour change (the same requests, the same error handling, throttling messages and focus rules). Trigger:
+  the founder's screenshots of **Sign in** and **Two-step verification** (a plain card left of centre on a flat grey
+  page; "Two-step verification" in 30 px broken over two lines; **Forgot password?**, **Use a recovery code** and **Back
+  to sign in** indented and far apart, because they were link-styled buttons with button padding).
+- **What changed (item, fix, test):**
+  - **One frame (`AuthLayout`, `AuthCard`, every screen before sign-in and the forced enrolment):** the theme menu in
+    the top-right corner; the mark (48 px) and the product name (`app.name`) centred above the card; the card centred in
+    the viewport with more room below than above (`justify-center`, bottom padding 12vh from 640 px wide), 400 px wide
+    (544 px for the QR code and recovery codes; px, because the root font is 14 px), 32 px padding (24 px on a phone),
+    border and the large shadow token; the heading 24 px, so "Two-step verification" fits on one line at 320 px. The
+    backdrop (`.auth-backdrop` in `globals.css`) is a radial glow of `--color-primary` (14 % light, 12 % dark) and a
+    22 px dot grid of `--color-border-strong` faded out by a mask: tokens only, no image or font; no text sits on it
+    except the product name on the glow (no axe finding). Secondary actions use `authLinkClass` (no button padding,
+    underlined, at least 24 px tall for WCAG 2.5.8) and sit in `AuthCardFooter`, a centred row under a full-width
+    divider (two-step, organisation choice, forgot password). `Field` got `labelAside` (outside the `label`, so the
+    accessible names stay "Password (required)" and so on).
+  - **Sign in:** Email has focus on load (an effect, not `autoFocus`); `autocomplete` `username` and `current-password`
+    kept; **Forgot password?** on the Password label row (before the field in the tab order, the usual pattern); back
+    from the two-step step the focus goes to Email (**Not you?**) or Password (challenge expired, organisation back).
+    The submit button keeps its spinner and `aria-busy`.
+  - **Two-step verification:** "Signing in as" and the email typed on the first step (test id `mfa-account`) with
+    **Not you?** (calls the old **Back to sign in** handler; the old link is gone). The TOTP field: 48 px tall, centred,
+    monospace 24 px with 0.5 em letter spacing, `inputMode="numeric"`, `autocomplete="one-time-code"`, `maxLength` 6,
+    spaces and dashes dropped as typed and from a paste (the paste is cleaned before `maxLength` could cut "123 456" to
+    "123 45"). **Auto-submit:** when the cleaned value is six digits and differs from the last code sent by itself, it
+    is sent through the same `verify` as the Verify button; a ref blocks a second request while one is on its way (Enter
+    and Verify included) and the field is read-only meanwhile; a refused code stays selected. The recovery-code field
+    stays a text field (`maxLength` 32, mono 18 px). Labels, accessible names, `aria-describedby` of the field error and
+    the focus on each switch are unchanged.
+  - **Set up two-step verification:** the code field has the same style (no auto-submit there); the setup key wraps
+    between its groups of four (`overflow-wrap: anywhere` instead of `break-all`).
+  - **Tests:** web unit (login screen): Email focused on load; `maxlength` 6, the account and **Not you?** shown; six
+    typed digits send the code without Verify and Verify sends it again; new "a complete code is sent once, and a
+    pasted "123 456" or "123-456" is cleaned" (one request per code, Enter sends again on request, five digits never
+    sent); new "**Not you?** goes back to the email field". Mock e2e `auth.spec.ts`: the TOTP flow relies on the
+    auto-submit (wrong code, then Verify, then the right code) and new "**Not you?** on the two-step step goes back to the
+    email field". The real-stack sign-in helper (`e2e-real/support.ts`) and the guide tool (`docs/guides/tools/shoot.mjs`)
+    no longer click Verify after filling the code (it would send it twice).
+- **Result** on the final code: `pnpm install --frozen-lockfile` clean; web `lint` and `typecheck` clean, `test` 921/921
+  in 79 files, `build` (production export, static-export check) passed; `format:check` clean; web mock e2e (Chrome, port
+  33417) 819/819, including the axe scans of all 16 sign-in screen states (sign in, field errors, wrong password,
+  session expired, two-step code, recovery code, organisation choice, forgot password and sent, reset password, its
+  field error and invalid link, invitation and expired invitation, enrolment QR code and recovery codes) in light and
+  dark with no violation; no sideways scroll at 320 and 375 px (sign in, two-step code, recovery code, forgot password:
+  `scrollWidth` equals the viewport).
+- **Screenshots** (mock export, Chrome; not committed): sign in, sign in with the wrong-password alert, two-step empty,
+  with a refused code and in recovery-code mode, forgot password and enrolment, each at 1280 x 800 light and dark and at
+  375 px, before and after. Iterated on them: the footer row's bottom padding evened out, the card widths set in px after
+  the first shots came out at 350 px, the enrolment setup key no longer broken inside a group.
+- **Not done:** no guide picture shows a sign-in screen (`docs/guides/img`), so none was re-shot; the real-stack e2e was
+  not run (no stack started; the only real-stack change is the helper above).
 - **Open:** as in B.35.
 
 ---

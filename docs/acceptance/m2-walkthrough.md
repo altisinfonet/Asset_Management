@@ -13,7 +13,9 @@ http://localhost:3001, signed in as the demo users, and mark every step **OK** o
   for **version 0.2.11**, the currency a price column's title names, such as "Price (Rs)" (steps 28, 38 and exit item 8;
   see "Changes in 0.2.11" at the end), and for **version 0.2.12**, model stock and receiving (new steps 21a and 45a, step 23
   and exit item 7; see "Changes in 0.2.12" at the end), and for **version 0.2.14**, categories of accessories and
-  consumables and deleted files leaving the storage (new step 21b, step 14; see "Changes in 0.2.14" at the end).
+  consumables and deleted files leaving the storage (new step 21b, step 14; see "Changes in 0.2.14" at the end), and for
+  **version 0.2.15**, the new look of the sign-in screens (the code of the two-step step is sent by itself; see "Changes in
+  0.2.15" at the end).
 - **Status (2026-11-27): deferred until you have the hardware (USB scanner, label stock, printer) and your real files.**
   All M2 features are built and released (0.2.12), and every step without hardware was run through the UI by the
   automated runs (steps 21a and 45a, new in 0.2.12, by the 0.2.12 verification, AUDIT B.36). Only your five steps remain: **17** (USB scanner), **19** (print on real label stock and scan), **28**
@@ -1012,3 +1014,14 @@ Two founder reports (ED-43): one step was added and one got a line more. Nothing
 - **Deleting a file removes it from the storage** (step 14): the file's row stays in the history, its stored file and
   thumbnail are deleted right after the delete; files deleted before 0.2.14 are removed by the background sweep within
   minutes of the update.
+
+## Changes in 0.2.15
+
+The sign-in screens got a new look (founder request); no step changed, only what you see when you sign in.
+
+- Every screen before sign-in shows the product's mark and name above a card in the middle of the page, on a soft teal
+  background. **Forgot password?** is now on the **Password** line.
+- Signing in as `owner@acme.example`: the two-step card says **Signing in as owner@acme.example** with **Not you?** (back
+  to the email field; it replaces **Back to sign in**). Type or paste the 6-digit code: it is sent as soon as the sixth
+  digit is in, so you do not need to press **Verify** (it still works). A refused code stays selected, so you can type
+  the next one over it. **Use a recovery code** is under the line at the bottom of the card.

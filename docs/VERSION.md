@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.2.13** (milestone M2, tidy filters on the asset list). Tag `v0.2.13`; see the entry below for the commit.
+**Current version: 0.2.15** (milestone M2, a polished sign-in and two-step verification). Tag `v0.2.15`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -36,6 +36,34 @@ commit (`git tag -a v0.2.4 -m "0.2.4: …"`) and push the tag.
 **Tags:** `v0.1.0` (`6634c54`), `v0.2.1` (`916b15c`) and `v0.2.2` (`2f7c467`) were added afterwards on their release merges;
 their `package.json` files still say `0.0.0` because versions were only introduced with 0.2.3. `v0.2.3` points at the commit
 that set the versions (the release content itself is `2d9a14b` plus that commit).
+
+---
+
+## 0.2.15 - 2026-11-30 - A polished sign-in and two-step verification
+
+The founder asked for better **Sign in** and **Two-step verification** pages: a plain card left of centre on a flat grey
+page, a heading that broke over two lines, links indented like buttons and far apart. Branch `auth-screens` from `main`
+(`18a2646`); the release commit is tagged `v0.2.15`. Web only: no contract, migration, API or sign-in logic change.
+Verification: [AUDIT.md](AUDIT.md) B.39.
+
+### Changed
+
+- **One frame for every screen before sign-in** (sign in, two-step verification, organisation choice, forgot and reset
+  password, invitation, two-step set-up): the product's mark and name centred above the card, the card centred on the
+  page (a little higher than the middle), a soft teal glow and a faint dot pattern behind it in light and dark, one card
+  width (400 px; 544 px for the QR code and recovery codes), a heading that fits on one line, and the secondary links
+  ("Back to sign in", "Use a recovery code") as plain links in a centred row under a divider instead of indented
+  buttons. The theme menu stays in the top-right corner.
+- **Sign in**: the cursor is in **Email** when the page opens; **Forgot password?** is on the **Password** label row.
+  Coming back from the two-step step, the cursor is in the field you need next.
+- **Two-step verification**: the card shows the account that is signing in ("Signing in as ...") with **Not you?**,
+  which goes back to the email field (it replaces **Back to sign in**). The code field is large, centred and monospaced,
+  takes six digits (a pasted "123 456" or "123-456" is cleaned) and **sends the code as soon as the sixth digit is in**,
+  once per code; **Verify** is still there. **Use a recovery code** (and back) is under a divider; the recovery-code
+  field is a plain text field for codes like `K7QD-4M2X`.
+- **Set up two-step verification**: the code field has the same large, centred style; the setup key wraps between its
+  groups of four instead of inside one.
+- Walk-through: "Changes in 0.2.15".
 
 ---
 

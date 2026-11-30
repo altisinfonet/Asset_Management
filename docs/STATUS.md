@@ -1,10 +1,10 @@
 # Project status
 
-_Last updated: 2026-11-30 (v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
+_Last updated: 2026-11-30 (v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
 one-screen summary._
 
 Related pages: [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
-[VERSION.md](VERSION.md) (version history, current 0.2.14) · [AUDIT.md](AUDIT.md) (quality and security audit record).
+[VERSION.md](VERSION.md) (version history, current 0.2.15) · [AUDIT.md](AUDIT.md) (quality and security audit record).
 
 Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 needs the founder
 
@@ -201,10 +201,18 @@ errors; all are fixed.
 | A deleted file's stored object and thumbnail are removed right after the delete by the job `attachment.purge` (idempotent, retried, tenant-safe); the sweep removes files deleted earlier (migration 0200, ED-43, ADR 0006 amended) ✅ | FILE-05 |
 | Walk-through step 21b and a line in step 14; a paragraph in guide 9 ✅ | DOC-01 |
 
+### A polished sign-in and two-step verification ✅ (v0.2.15, 2026-11-30)
+
+| Change | Stories |
+| ------ | ------- |
+| Every screen before sign-in in one frame: the product's mark and name above a card centred on a soft teal background (light and dark), one card width, a heading on one line, the secondary links as a centred row under a divider; **Forgot password?** on the Password line and the cursor in **Email** on load (founder request, AUDIT B.39) ✅ | WEB-03 |
+| **Two-step verification** shows the account signing in with **Not you?**; a large centred code field that sends a complete 6-digit code by itself, once (pasted spaces and dashes dropped), **Verify** kept; web only, no sign-in logic changed ✅ | WEB-03 |
+| Walk-through "Changes in 0.2.15" ✅ | DOC-01 |
+
 ### Next: the founder's part of M2 (deferred until the hardware and real files are there) 👤
 
 **Deferred until the founder has the hardware (USB scanner, label stock, printer) and real files.** All M2 features are
-built and released (0.2.12; 0.2.13 tidied the asset list filters; 0.2.14 added accessory and consumable categories on screen and removes deleted files from the storage). What remains is the founder's own part: the real-file import trial of IMP-09 (the anonymised
+built and released (0.2.12; 0.2.13 tidied the asset list filters; 0.2.14 added accessory and consumable categories on screen and removes deleted files from the storage; 0.2.15 polished the sign-in screens). What remains is the founder's own part: the real-file import trial of IMP-09 (the anonymised
 spreadsheet and Google Admin export, F-09) and the founder acceptance walk-through M2-UX-01 with the checklist
 [acceptance/m2-walkthrough.md](acceptance/m2-walkthrough.md), where only five steps are left: **17** (USB scanner), **19**
 (real label stock and printer), **28** (real files and the 30-minute target), **37** on a real second device, and the

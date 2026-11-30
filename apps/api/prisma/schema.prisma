@@ -120,9 +120,11 @@ model asset {
   disposal_note                                          String?
   image_attachment_id                                    String?             @db.Uuid
   department_id                                          String?             @db.Uuid
+  receipt_id                                             String?             @db.Uuid
   department                                             department?         @relation(fields: [tenant_id, department_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "asset_department_fk")
   attachment                                             attachment?         @relation(fields: [tenant_id, image_attachment_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "asset_image_attachment_fk")
   location                                               location?           @relation(fields: [tenant_id, location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "asset_location_fk")
+  asset_receipt                                          asset_receipt?      @relation(fields: [tenant_id, receipt_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "asset_receipt_fk")
   category                                               category            @relation(fields: [tenant_id, category_id, category_kind], references: [tenant_id, id, kind], onDelete: NoAction, onUpdate: NoAction)
   company                                                company             @relation(fields: [tenant_id, company_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   tenant                                                 tenant              @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -148,8 +150,9 @@ model asset {
   @@index([tenant_id, department_id], map: "asset_department_idx", where: raw("(department_id IS NOT NULL)"))
   @@index([tenant_id, image_attachment_id], map: "asset_image_idx", where: raw("(image_attachment_id IS NOT NULL)"))
   @@index([tenant_id, location_id, id(sort: Desc)], map: "asset_location_idx", where: raw("(archived_at IS NULL)"))
-  @@index([tenant_id, model_id], map: "asset_model_idx", where: raw("(model_id IS NOT NULL)"))
+  @@index([tenant_id, model_id, status_id, location_id, archived_at], map: "asset_model_stock_idx", where: raw("(model_id IS NOT NULL)"))
   @@index([tenant_id, parent_asset_id], map: "asset_parent_idx", where: raw("(parent_asset_id IS NOT NULL)"))
+  @@index([tenant_id, receipt_id], map: "asset_receipt_idx", where: raw("(receipt_id IS NOT NULL)"))
   @@index([tenant_id, serial_key], map: "asset_serial_idx")
   @@index([tenant_id, status_id, id(sort: Desc)], map: "asset_status_idx", where: raw("(archived_at IS NULL)"))
   @@index([tenant_id, updated_at(sort: Desc), id(sort: Desc)], map: "asset_updated_idx")
@@ -190,34 +193,70 @@ model asset_history {
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model asset_model {
-  id                          String        @id @db.Uuid
-  tenant_id                   String        @db.Uuid
-  category_id                 String        @db.Uuid
-  category_kind               String        @default("asset")
-  manufacturer_id             String?       @db.Uuid
+  id                          String                   @id @db.Uuid
+  tenant_id                   String                   @db.Uuid
+  category_id                 String                   @db.Uuid
+  category_kind               String                   @default("asset")
+  manufacturer_id             String?                  @db.Uuid
   name                        String
   model_number                String?
   default_depreciation_months Int?
-  eol_date                    DateTime?     @db.Date
+  eol_date                    DateTime?                @db.Date
   notes                       String?
-  created_at                  DateTime      @default(now()) @db.Timestamptz(6)
-  updated_at                  DateTime      @default(now()) @db.Timestamptz(6)
-  created_by                  String?       @db.Uuid
-  updated_by                  String?       @db.Uuid
-  archived_at                 DateTime?     @db.Timestamptz(6)
-  version                     Int           @default(1)
-  image_attachment_id         String?       @db.Uuid
+  created_at                  DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime                 @default(now()) @db.Timestamptz(6)
+  created_by                  String?                  @db.Uuid
+  updated_by                  String?                  @db.Uuid
+  archived_at                 DateTime?                @db.Timestamptz(6)
+  version                     Int                      @default(1)
+  image_attachment_id         String?                  @db.Uuid
+  min_in_stock                Int?
   asset                       asset[]
-  attachment                  attachment?   @relation(fields: [tenant_id, image_attachment_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "asset_model_image_attachment_fk")
-  category                    category      @relation(fields: [tenant_id, category_id, category_kind], references: [tenant_id, id, kind], onDelete: NoAction, onUpdate: NoAction)
-  tenant                      tenant        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  manufacturer                manufacturer? @relation(fields: [tenant_id, manufacturer_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  attachment                  attachment?              @relation(fields: [tenant_id, image_attachment_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "asset_model_image_attachment_fk")
+  category                    category                 @relation(fields: [tenant_id, category_id, category_kind], references: [tenant_id, id, kind], onDelete: NoAction, onUpdate: NoAction)
+  tenant                      tenant                   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  manufacturer                manufacturer?            @relation(fields: [tenant_id, manufacturer_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  asset_model_stock_alert     asset_model_stock_alert?
+  asset_receipt               asset_receipt[]
 
   @@unique([tenant_id, id, category_id])
   @@unique([tenant_id, id])
   @@index([tenant_id, category_id], map: "asset_model_category_idx")
   @@index([tenant_id, image_attachment_id], map: "asset_model_image_idx", where: raw("(image_attachment_id IS NOT NULL)"))
   @@index([tenant_id, manufacturer_id], map: "asset_model_manufacturer_idx")
+  @@schema("app")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model asset_model_stock_alert {
+  tenant_id   String      @db.Uuid
+  model_id    String      @db.Uuid
+  alerted_at  DateTime    @default(now()) @db.Timestamptz(6)
+  tenant      tenant      @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  asset_model asset_model @relation(fields: [tenant_id, model_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([tenant_id, model_id])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model asset_receipt {
+  id          String      @id @db.Uuid
+  tenant_id   String      @db.Uuid
+  model_id    String      @db.Uuid
+  location_id String?     @db.Uuid
+  unit_count  Int
+  created_at  DateTime    @default(now()) @db.Timestamptz(6)
+  created_by  String?     @db.Uuid
+  asset       asset[]
+  tenant      tenant      @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  location    location?   @relation(fields: [tenant_id, location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  asset_model asset_model @relation(fields: [tenant_id, model_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "asset_receipt_created_idx")
+  @@index([tenant_id, model_id], map: "asset_receipt_model_idx")
   @@schema("app")
 }
 
@@ -889,6 +928,7 @@ model location {
   version                                                       Int               @default(1)
   accessory                                                     accessory[]
   asset                                                         asset[]
+  asset_receipt                                                 asset_receipt[]
   assignment_assignment_tenant_id_checkin_location_idTolocation assignment[]      @relation("assignment_tenant_id_checkin_location_idTolocation")
   assignment_assignment_tenant_id_location_idTolocation         assignment[]      @relation("assignment_tenant_id_location_idTolocation")
   consumable                                                    consumable[]
@@ -1327,6 +1367,8 @@ model tenant {
   asset                   asset[]
   asset_history           asset_history[]
   asset_model             asset_model[]
+  asset_model_stock_alert asset_model_stock_alert[]
+  asset_receipt           asset_receipt[]
   asset_tag_counter       asset_tag_counter[]
   assignment              assignment[]
   attachment              attachment[]

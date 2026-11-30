@@ -94,6 +94,33 @@ describe('assets list state', () => {
     expect(hasActiveFilters({ ...defaultViewState(), overdue: true })).toBe(true);
   });
 
+  it('reads the model stock links: a model, several state types, archived only, a receipt (ED-42)', () => {
+    const notDeployable = stateFromLink(
+      new URLSearchParams('model_id=m1&state_type=pending,undeployable,archived'),
+    );
+    expect(notDeployable).toMatchObject({
+      model_id: 'm1',
+      state_type: 'undeployable,pending,archived',
+    });
+    expect(toAssetQuery(notDeployable)).toMatchObject({
+      model_id: ['m1'],
+      state_type: ['undeployable', 'pending', 'archived'],
+    });
+    expect(stateFromLink(new URLSearchParams('model_id=m1&archived=only'))).toMatchObject({
+      model_id: 'm1',
+      archived: 'only',
+    });
+    const receipt = stateFromLink(new URLSearchParams('receipt_id=r1'));
+    expect(toAssetQuery(receipt)).toMatchObject({ receipt_id: 'r1' });
+    expect(hasActiveFilters(receipt)).toBe(true);
+    // a receipt is a one-off link: never kept in a stored view
+    expect(sanitiseState({ ...receipt, model_id: 'm1' })).toMatchObject({
+      receipt_id: '',
+      model_id: 'm1',
+    });
+    expect(stateFromLink(new URLSearchParams('state_type=lost,deployed')).state_type).toBe('');
+  });
+
   it('reads the dashboard deep links and ignores a made-up state type', () => {
     expect(stateFromLink(new URLSearchParams('state_type=deployable'))).toMatchObject({
       state_type: 'deployable',

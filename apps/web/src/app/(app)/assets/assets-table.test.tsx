@@ -172,3 +172,51 @@ describe('AssetsTable against the mock registry', () => {
     );
   });
 });
+
+describe('AssetsTable: the model stock links (M2-REG-04, ED-42)', () => {
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.removeItem(SAVED_VIEWS_KEY);
+    seedSession(MOCK_ACCOUNTS.owner);
+  });
+
+  it('opens with a model and the not-deployable state types from the URL, like the count it came from', async () => {
+    const { modelStockApi } = await import('@/lib/stock/model-stock');
+    const chromebook = uid('model', 1);
+    const counts = (await modelStockApi.get(chromebook)).counts;
+    expect(counts.not_deployable).toBeGreaterThan(0);
+    window.history.pushState(
+      {},
+      '',
+      `/assets?model_id=${chromebook}&state_type=undeployable,pending,archived`,
+    );
+    renderApp(<AssetsTable />, { workflows: true });
+    await waitFor(() =>
+      expect(screen.getByTestId('assets-range')).toHaveTextContent(`of ${counts.not_deployable}`),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent(
+        'Dell Chromebook 3100',
+      ),
+    );
+    expect(screen.getByRole('combobox', { name: 'State' })).toHaveTextContent(
+      'Not deployable (in repair, pending, retired)',
+    );
+  });
+
+  it('lists the assets of one receipt behind a removable chip', async () => {
+    const user = userEvent.setup();
+    const { receiptsApi } = await import('@/lib/stock/model-stock');
+    const receipt = await receiptsApi.create(
+      { model_id: uid('model', 4), serials: ['CHIP-1', 'CHIP-2'] },
+      'chip-receipt',
+    );
+    window.history.pushState({}, '', `/assets?receipt_id=${receipt.id}`);
+    renderApp(<AssetsTable />, { workflows: true });
+    expect(await range()).toHaveTextContent('Showing 1-2 of 2');
+    expect(screen.getByTestId('receipt-filter')).toHaveTextContent('Received together');
+    await user.click(screen.getByRole('button', { name: 'Remove the filter: received together' }));
+    await waitFor(() => expect(screen.getByTestId('assets-range')).toHaveTextContent('of 197'));
+    expect(screen.queryByTestId('receipt-filter')).not.toBeInTheDocument();
+  });
+});

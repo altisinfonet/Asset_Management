@@ -157,6 +157,22 @@ describe('the filter of a batch', () => {
     expect(toLabelFilter({ include_sublocations: true })).toEqual({});
   });
 
+  it('keeps the model, state type, overdue and receipt filters (ED-42)', () => {
+    expect(
+      toLabelFilter({
+        model_id: ['m1'],
+        state_type: ['undeployable', 'pending', 'archived'],
+        overdue: true,
+        receipt_id: 'r1',
+      }),
+    ).toEqual({
+      model_id: ['m1'],
+      state_type: ['undeployable', 'pending', 'archived'],
+      overdue: true,
+      receipt_id: 'r1',
+    });
+  });
+
   it('cannot express a custom field filter, so the dialog sends the ids instead', () => {
     expect(toLabelFilter({ cf: { screen_size: '14' } })).toBeNull();
   });

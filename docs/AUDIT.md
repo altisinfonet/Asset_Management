@@ -135,6 +135,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.32 | 2026-11-26 | Release 0.2.8: M2 close-out before the founder walk-through (ED-32, ED-33), corpus and checklist merged | Lost/found/dispose, bulk move, Organisation page, Open PDF, unlink duplicates fixed; API e2e 791/791 direct and pooled, real-stack 72/72, mock 767/767 |
 | B.33 | 2026-11-26 | Release 0.2.9: fixes from the automated run of the founder walk-through (ED-34 to ED-39) | 8 app bugs and 7 checklist/guide errors fixed; walk-through steps 17, 24, 25-28, 39 re-run through the UI: pass; API e2e 798/798 direct and pooled, real-stack 72/72, mock 768/768 |
 | B.34 | 2026-11-27 | Release 0.2.10: import polish before the founder's real-file trial (M2-IMP-10, ED-40) | IMP-10 and five import fixes; four sample files and a Unicode text file checked through the UI: 11/11; API e2e 803/803 direct and pooled (one relay-race flake, rerun), real-stack 72/72, mock 775/775 |
+| B.35 | 2026-11-30 | Release 0.2.11: the currency a price column's header names (ED-41) | "Price (Rs)" gives INR to its plain numbers; the school sample through the UI: 93 assets, all INR; API e2e 806/806 direct and pooled, real-stack 72/72, mock 780/780 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -902,6 +903,59 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   currency side by side (a candidate: a column-level currency hint).
 - **Open:** the founder's part of M2, deferred until the hardware and real files are there: M2-IMP-09 real-file trial
   (F-09), steps 17, 19, 28, 37 on a real device and the wrap-up of M2-UX-01.
+
+---
+
+### B.35 Release 0.2.11: the currency a price column's header names - 2026-11-30 (version 0.2.11)
+
+- **Scope:** branch `imp-header-currency` from `main` (`c83c157`): the "seen, not changed" item of B.34 (a "Price (Rs)"
+  column did not lend its currency to its plain numbers), ED-41. Contract through `gen.mjs`: `ImportMappingColumn.currency`,
+  `ImportTemplateColumn.currency`, `ImportColumnProfile.currency_hint`, the `summary` and `default_currency` texts;
+  api-client regenerated; the API.md catalogue is unchanged. No migration.
+- **What changed (item, fix, test):**
+  - **Header hint:** `headerCurrency` (`importer/values.ts`) reads the ED-40 symbols and words in a header, whole tokens
+    only, with the Rs rule (the organisation's rupee among INR, PKR, LKR, NPR, MUR, SCR, else INR) and the same rule for `$`;
+    stored per column as `profile[].currency_hint` at analysis. `currencyHint` gives a `$` cell its dollar (`US$`, `A$` ...)
+    and `parseNumber` reads `US$1,200` and `A$ 99`. Unit tests: 16 header notations, the six rupee organisations, `$` on a
+    dollar and a non-dollar organisation, 11 refusals ("Prsice", "Rsvp", "PriceINR", "USD/INR", "ALL", all-capital headers).
+  - **Precedence** (`costCurrency`, `importer/mapper.ts`): cell, Currency column, wizard (column choice, then
+    `constants.currency`, then `default_currency`), header, organisation. Unit tests per level, the mapRow cases ("Price
+    (Rs)" plain, `Rs.44000/-`, `₹ 58,000`, `$1,200`, `EUR 99`; Currency column over header, cell over Currency column;
+    `currency: null`; a PKR organisation; `Rs 10` under "Price (LKR)") and the mapping problem for a currency on another
+    column. Corpus e2e (`price-rs-header.csv`, 19 fixtures): on a USD tenant every plain number and rupee notation is INR,
+    `$1,200` USD, the Currency cell EUR; a Currency column beats the header on every row and a `₹` cell beats the Currency
+    column; the choice is stored in the mapping (null and a code), copied into a saved template and back by apply-template,
+    and a template with a currency on another column is a 422.
+  - **Wizard:** under the Purchase cost match, "Currency: INR (from the column name "Price (Rs)")" and a picker ("From the
+    column name (INR)", "Use the organisation's currency (USD)", every ISO code); the choice is dropped when the column maps
+    elsewhere. Web unit tests (helpers, the screen, axe), mock e2e (change, back, a chosen EUR kept in the mapping) and axe
+    in light and dark (two new screens).
+  - **Dry run:** `summary.currencies` and `base_currency`; one line "Prices in this file are in INR; your organisation uses
+    USD. They are stored in INR." (or the several-currency sentence); nothing is converted. Web unit and mock e2e.
+  - **Docs:** ED-41 and its index row; guide 1 (prices, step 4, step 6); walk-through header, steps 28 and 38, exit item 8
+    (806) and "Changes in 0.2.11"; FEATURES, STATUS, backlog, VERSION 0.2.11.
+- **Result** on the final code (compose project `atcur`, host ports 28000 to 28901, a fresh stack with `down -v`; the
+  founder's `assettracker` stack and folder untouched): `pnpm install --frozen-lockfile` clean; `turbo run lint typecheck
+  test build --force` 21/21, 0 cached (API unit 684, web 861, api-client 14, ui-tokens 15, schemas 3); `format:check` clean;
+  `gen.mjs` reproduces `openapi.yaml` (205 operations), `gen-api-md --check`, api-client `generate:check` and Redocly (valid)
+  clean; `db:pull` no drift, `schema:lint` 0 violations; API e2e with `ADMIN_DATABASE_URL`, mail, MinIO and clamd: 806/806 in
+  68 files direct and 806/806 through PgBouncer with the `app_one` negative control (passed), 0 skipped
+  (`assert-no-skips.mjs`); the relay-race flake of section C did not appear; web mock e2e 780/780 (Chrome); web real-stack
+  e2e 72/72.
+- **Found and fixed during the verification:** the first direct run failed 1 of 806, the new corpus case for the wizard's
+  choice: it re-imports the serials the case before it created, so those rows are skipped and `summary.currencies` is empty
+  (it counts only what would be written). The test now expects that (`129f5b7`); the code was right.
+- **UI check through the real wizard** (an automated Chrome on the fresh demo stack, production build, Asset manager on the
+  USD organisation Acme) with `E:\Sayak\import-samples\2-school-inventory-messy.csv` (read only): Match columns shows
+  **Currency: INR (from the column name "Price (Rs)")** and the picker on **From the column name (INR)**. First pass as
+  matched: 4 create, 1 skipped (the summary line), 116 errors (status not found, ambiguous dates, "Lab 1", two models, the
+  category, "donated"); every one of the 119 rows with a price was INR in the dry run, the only rows without one are
+  "donated" (a `number` error) and the summary line; the review showed once "Prices in this file are in INR; your
+  organisation uses USD. They are stored in INR."; 4 created, all INR. Second pass with Condition not imported and dates
+  day first: 89 create, 7 skipped, 25 errors, `summary.currencies` INR 89, the same single line; 89 created. Read back from
+  the database: the 93 assets the two imports created are all INR (0 USD). Pass.
+- **Seen, not changed:** none.
+- **Open:** as in B.34 (the founder's part of M2, deferred until the hardware and real files are there).
 
 ---
 

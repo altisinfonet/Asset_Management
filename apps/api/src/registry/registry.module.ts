@@ -6,6 +6,7 @@ import { AssetsFacade } from './assets.facade.js';
 import {
   AssetTagTemplateController,
   CategoriesController,
+  CategoryRestoreController,
   CustomFieldsController,
   ManufacturersController,
   ModelsController,
@@ -39,6 +40,7 @@ import { SearchService } from './search.service.js';
   imports: [AuthModule],
   controllers: [
     CategoriesController,
+    CategoryRestoreController,
     ManufacturersController,
     ModelsController,
     StatusLabelsController,

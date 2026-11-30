@@ -162,6 +162,26 @@ export const CategoriesController = crudController({
   updateSchema: categoryUpdateSchema,
   listSchema: categoryListSchema,
 });
+/** `POST /v1/categories/{id}/restore` (ED-43): an archived category of any kind comes back. */
+@Controller('categories')
+export class CategoryRestoreController {
+  constructor(private readonly categories: CategoriesService) {}
+
+  @Post(':id/restore')
+  @RequirePermission('catalog:manage')
+  @HttpCode(200)
+  async restore(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', idParam()) id: string,
+    @RequiredIfMatch() ifMatch: IfMatch,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const { data, version } = await this.categories.restore(auth, id, ifMatch);
+    setEtag(reply, version);
+    return data;
+  }
+}
+
 export const ManufacturersController = crudController({
   path: 'manufacturers',
   name: 'ManufacturersController',

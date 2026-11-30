@@ -210,6 +210,49 @@ export abstract class CatalogService<
     });
   }
 
+  /**
+   * Takes an archived record back (ED-43; only categories expose it). `409` when it is not archived;
+   * a live record with the same unique name answers the resource's own `duplicate` problem.
+   */
+  async restore(
+    auth: AuthContext,
+    id: string,
+    ifMatch: IfMatch,
+  ): Promise<{ data: Record<string, unknown>; version: number }> {
+    let found: R | null = null;
+    try {
+      return await this.tx(auth, async (trx) => {
+        const delegate = this.cfg.delegate(trx);
+        const row = await delegate.findUnique({ where: { id } });
+        if (!row) throw problem.notFound(`${this.cfg.label} not found.`);
+        found = row;
+        assertIfMatch(ifMatch, row.version);
+        if (!row.archived_at) {
+          throw problem.conflict(`The ${this.cfg.label.toLowerCase()} is not archived.`);
+        }
+        const result = await delegate.updateMany({
+          where: { id, version: row.version },
+          data: { archived_at: null, updated_by: auth.userId },
+        });
+        if (result.count === 0) {
+          return stalePrecondition(() => delegate.findUnique({ where: { id } }), this.cfg.label);
+        }
+        const updated = (await delegate.findUnique({ where: { id } }))!;
+        await this.record(trx, {
+          entity: this.cfg.entity,
+          verb: 'restored',
+          id,
+          version: updated.version,
+          before: auditView(this.cfg.dto(row)),
+          after: auditView(this.cfg.dto(updated)),
+        });
+        return { data: this.cfg.dto(updated), version: updated.version };
+      });
+    } catch (err) {
+      throw this.translate(err, (found ?? {}) as object);
+    }
+  }
+
   private translate(err: unknown, body: object): unknown {
     if (isUniqueViolation(err)) return this.cfg.onUnique(body as Partial<C & U>);
     if (isForeignKeyViolation(err)) {

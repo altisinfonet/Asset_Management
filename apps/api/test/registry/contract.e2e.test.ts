@@ -456,6 +456,17 @@ describe.skipIf(!dbEnabled)('registry contract (live)', () => {
     await hit('archiveCategory', 'DELETE', `/v1/categories/${freeCat.body.id}`, 204, {
       ifMatch: etag(freeCat),
     });
+    // ED-43: an archived category comes back; a live one is a 409, a foreign or unknown one a 404
+    await hit('restoreCategory', 'POST', `/v1/categories/${freeCat.body.id}/restore`, 200, {
+      ifMatch: '*',
+    });
+    await hit('restoreCategory', 'POST', `/v1/categories/${freeCat.body.id}/restore`, 409, {
+      ifMatch: '*',
+    });
+    await hit('restoreCategory', 'POST', `/v1/categories/${uuid()}/restore`, 404, {
+      ifMatch: '*',
+    });
+    await hit('restoreCategory', 'POST', `/v1/categories/${freeCat.body.id}/restore`, 428);
   });
 
   it('the walk covered every registry operation of the contract', () => {

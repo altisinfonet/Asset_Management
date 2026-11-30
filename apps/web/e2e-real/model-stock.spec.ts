@@ -65,7 +65,8 @@ test('the Models tab shows the model with its counts, each a link to the asset l
   expect(before).toEqual({ total: 0, inStock: 0 });
   await expect(row.getByTestId('count-in_stock')).toHaveAttribute(
     'href',
-    new RegExp(`/assets\\?model_id=${modelId}&state_type=deployable`),
+    // the production export links with a trailing slash (`/assets/?...`, trailingSlash: true)
+    new RegExp(`/assets/?\\?model_id=${modelId}&state_type=deployable`),
   );
   await expect(row.getByRole('link', { name: `Receive units of ${MODEL}` })).toBeVisible();
 });

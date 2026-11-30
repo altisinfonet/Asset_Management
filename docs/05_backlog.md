@@ -793,6 +793,13 @@ Status: done (M2 wave 1) - reusable attachments panel and upload slot (progress,
 - [ ] Reusable upload/list/preview component (drag-drop, progress, scan-pending state, delete with confirmation) used on asset, repair and check-in dialogs.
 - [ ] Rejected types/sizes show the server's problem message.
 
+#### M2-FILE-05 - A deleted file leaves the storage
+Size: S - Owner: Claude - Deps: M2-FILE-01, M1-PLAT-06
+Status: done (v0.2.14, ED-43, migration 0200; founder decision 2026-11-30: no grace period) - `DELETE /v1/attachments/{id}` keeps the row as history and queues `attachment.purge` in the same transaction; the worker deletes the object and its thumbnail after the commit and stamps `purged_at`; the attachment sweep purges older deletes (backfill), rejected and abandoned uploads and the import retention purge's file. Closes the ADR 0006 follow-up "purging objects of long-archived attachments".
+- [x] The object and thumbnail of a deleted attachment are removed from S3/MinIO and the local driver after the commit; the row stays archived with its audit trail.
+- [x] Idempotent (a missing object is success, a replay does nothing), retried on storage errors, only tenant-prefixed keys of the job's own tenant.
+- [x] Attachments archived before the release are purged by the sweep, per tenant, in batches.
+
 ### E2.4 Accessories and consumables
 
 #### M2-ACC-01 - Accessories
@@ -819,6 +826,13 @@ Size: L - Owner: Both - Deps: M2-ACC-01, M2-ACC-02, M2-USR-02
 Status: done (M2 wave 2) - `/stock` (accessories and consumables, low-stock filter), `/stock/view`, check-out / check-in with quantities, receive / issue / return / adjust (note required), movement history, holders from `Assignment.target_name`; axe in light and dark, mock and real-stack e2e.
 - [ ] List/detail/create/edit for both; quantity-aware checkout/checkin and consume/receive/adjust dialogs; movement history.
 - [ ] Low-stock indicators and filter; usable at 375 px.
+
+#### M2-ACC-05 - Accessory and consumable categories on screen
+Size: S - Owner: Claude - Deps: M2-ACC-04, M1-WEB-08
+Status: done (v0.2.14, ED-43; founder report 2026-11-30: accessory and consumable categories could not be created) - Settings > Categories with a Kind on create, a Kind column and filter, archive with the usage of the category's own kind, **Restore** (`POST /v1/categories/{id}/restore`); **New category** in the accessory and consumable form; asset pickers stay asset-only.
+- [x] A catalogue manager creates, renames, archives and restores categories of every kind; the kind is fixed after creation.
+- [x] The accessory and consumable form can create a category of its kind without leaving the form; its empty hint is true and links to Settings > Categories.
+- [x] Custom fields and tag prefixes are offered for asset categories only.
 
 ### E2.5 Loaner pool
 

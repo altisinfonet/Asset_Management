@@ -114,10 +114,22 @@ The units of a model are its assets; the API counts them by state with one group
 
 | Entity | M | Purpose | Key columns | Notes |
 |---|---|---|---|---|
-| `app.attachment` | M1 | File metadata (bytes live in object storage) | `entity_type`, `entity_id` (polymorphic, no FK), `kind`, `storage_key`, `filename`, `content_type`, `size_bytes`, `sha256`, `scan_status` (pending/clean/infected/error), `uploaded_at`; **M2 (migration 0050):** `etag`, `scanned_at`, `scan_detail`, `thumb_key`, `thumb_content_type`, `width`, `height`, `exif_stripped`; `entity_type` also accepts `asset_model` | `CHECK (storage_key LIKE 'tenants/<tenant_id>/%')` (and the same for `thumb_key`) enforces the tenant-prefixed key; `clean` requires `uploaded_at`; index `(tenant_id, entity_type, entity_id, id DESC)`, plus partial indexes for the orphan sweep (`uploaded_at IS NULL`, `scan_status = 'pending'`); polymorphic link is validated tenant-scoped in the app and, since migration 0170 (ED-28), by the trigger `attachment_owner_guard` (23503 when the owner is not a record of the same tenant); the runtime role cannot DELETE (archive only). Design: ADR 0006 |
+| `app.attachment` | M1 | File metadata (bytes live in object storage) | `entity_type`, `entity_id` (polymorphic, no FK), `kind`, `storage_key`, `filename`, `content_type`, `size_bytes`, `sha256`, `scan_status` (pending/clean/infected/error), `uploaded_at`; **M2 (migration 0050):** `etag`, `scanned_at`, `scan_detail`, `thumb_key`, `thumb_content_type`, `width`, `height`, `exif_stripped`; `entity_type` also accepts `asset_model`; **0.2.14 (migration 0200, ED-43):** `purged_at` (the stored object and thumbnail of a deleted attachment were removed) | `CHECK (storage_key LIKE 'tenants/<tenant_id>/%')` (and the same for `thumb_key`) enforces the tenant-prefixed key; `clean` requires `uploaded_at`; index `(tenant_id, entity_type, entity_id, id DESC)`, plus partial indexes for the orphan sweep (`uploaded_at IS NULL`, `scan_status = 'pending'`); polymorphic link is validated tenant-scoped in the app and, since migration 0170 (ED-28), by the trigger `attachment_owner_guard` (23503 when the owner is not a record of the same tenant); the runtime role cannot DELETE (archive only); `purged_at` only on an archived row (CHECK), partial index `attachment_unpurged_idx (tenant_id, archived_at) WHERE archived_at IS NOT NULL AND purged_at IS NULL` for the purge sweep (ED-43). Design: ADR 0006 |
 | `app.audit_log` | M1 | Immutable event trail, **partitioned by month** | `id`, `at` (PK `(id, at)`), `actor_type`, `actor_user_id`, `actor_ref`, `action`, `entity_type`, `entity_id`, `diff jsonb`, `ip`, `user_agent`, `request_id` | Parent-only grants (SELECT, INSERT); no FKs; indexes `(tenant_id, at DESC, id DESC)`, `(tenant_id, entity_type, entity_id, at DESC)`, `(tenant_id, actor_user_id, at DESC)` |
 | `app.idempotency_key` | M1 | Replay store for `Idempotency-Key` (architecture 5.1) | PK `(tenant_id, principal_id, key)`, `request_hash`, `state`, `response_status/headers/body`, `expires_at` (24 h) | purge job loops tenants |
 | `app.outbox_event` | M1 | Transactional outbox (written with the change) | `event_type`, `aggregate_type`, `aggregate_id`, `payload`, `published_at`, `attempts` | partial index on unpublished |
+
+#### 3.4.1 A deleted file leaves the storage (ED-43, migration 0200; v0.2.14)
+
+- `DELETE /v1/attachments/{id}` archives the row (it stays as history) and queues the worker job `attachment.purge`
+  `{ tenantId, attachmentId }` in the same transaction. The job deletes `storage_key`, `thumb_key` and the derived
+  `<storage_key>.thumb`, then sets `purged_at`. A missing object counts as deleted; a storage error rolls the job back
+  and the queue retries it. A row created less than `FILES_UPLOAD_URL_TTL_SECONDS` ago gets one more purge just after
+  its upload URL expires (a late PUT through that URL is removed too), which moves `purged_at` past that moment.
+- `CHECK (purged_at IS NULL OR archived_at IS NOT NULL)`: only an archived row is purged. The keys stay on the row.
+- `attachment.sweep` (every 5 minutes per tenant) queues the purge of up to 200 archived rows with no `purged_at`,
+  oldest archive first, over `attachment_unpurged_idx`: the backfill of files deleted before 0.2.14 and the safety net
+  of rejected and abandoned uploads, the import retention purge (ED-25) and lost jobs.
 
 ### 3.5 Locations and people (M2)
 

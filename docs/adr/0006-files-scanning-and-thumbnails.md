@@ -60,4 +60,18 @@ Content type comes from the allow-list, never from the bytes or the filename; on
 - A deployment without ClamAV must say so (`SCAN_REQUIRED=false`); the default is the safe one.
 - The attachments API is usable by other modules purely by id (`entity_type`/`entity_id`, `linkToOwner`), which is what check-in photos, repair photos and label sheets use.
 - The scan handler holds the worker's tenant transaction open while it streams (the wrapper's 30 s limit; a 100 MiB object scans in seconds). clamd must accept streams up to the cap: the dev compose sets `StreamMaxLength` / `MaxFileSize` to 105M (the image's default is smaller); the M4 bundle must do the same. A per-queue transaction timeout is the follow-up if a slow store ever needs more.
-- Not done here (follow-ups): purging objects of long-archived attachments, ranged downloads on the local driver, per-type size caps, a malware-quarantine review UI, and the bundle's `scan` profile (M4-BND-01).
+- Not done here (follow-ups): ranged downloads on the local driver, per-type size caps, a malware-quarantine review UI, and the bundle's `scan` profile (M4-BND-01). (Purging the objects of deleted attachments: done in 0.2.14, see the amendment below.)
+
+## Amendment (2026-11-30, v0.2.14, ED-43): a deleted file leaves the storage
+
+The follow-up "purging objects of long-archived attachments" is done, with no grace period (founder decision).
+`DELETE /v1/attachments/{id}` still archives the row (history and audit trail stay) and now queues the worker job
+`attachment.purge` `{ tenantId, attachmentId }` in the same transaction: after the commit the worker deletes the object
+and its thumbnail (the recorded `thumb_key` and the derived `<key>.thumb`) and stamps `attachment.purged_at` (migration
+0200). Only archived rows, only keys with the job tenant's own prefix; a missing object is success; a storage error rolls
+the job back and it is retried (then dead-lettered). A row younger than the upload URL's lifetime gets a second purge
+after that URL expires, so a late PUT through it is removed too. The sweep (section 4) also queues the purge of every
+archived row without `purged_at` (200 per run and tenant): the backfill of earlier deletes and the safety net of rejected
+and abandoned uploads and of the import retention purge (ED-25), which now uses the same job. Serving is unchanged: an
+archived attachment is `404` and has no URLs. No attachment restore exists, and archiving an owner (asset, person, ...)
+does not archive its attachments, so nothing that can come back is ever purged.

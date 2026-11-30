@@ -707,7 +707,10 @@ CREATE TABLE app.attachment (
   UNIQUE (tenant_id, storage_key),
   CHECK (storage_key LIKE 'tenants/' || tenant_id::text || '/%'),   -- tenant-prefixed keys (plan 6.6)
   CHECK (thumb_key IS NULL OR thumb_key LIKE 'tenants/' || tenant_id::text || '/%'),
-  CHECK (scan_status <> 'clean' OR uploaded_at IS NOT NULL)
+  CHECK (scan_status <> 'clean' OR uploaded_at IS NOT NULL),
+  -- [0200, ED-43] when the stored object and thumbnail of a deleted (archived) attachment were removed
+  purged_at     timestamptz,
+  CHECK (purged_at IS NULL OR archived_at IS NOT NULL)
 );
 CREATE INDEX attachment_entity_idx ON app.attachment (tenant_id, entity_type, entity_id, id DESC) WHERE archived_at IS NULL;
 CREATE UNIQUE INDEX attachment_thumb_key_uq ON app.attachment (tenant_id, thumb_key) WHERE thumb_key IS NOT NULL;
@@ -715,6 +718,8 @@ CREATE UNIQUE INDEX attachment_thumb_key_uq ON app.attachment (tenant_id, thumb_
 CREATE INDEX attachment_incomplete_idx ON app.attachment (tenant_id, created_at) WHERE uploaded_at IS NULL AND archived_at IS NULL;
 CREATE INDEX attachment_pending_scan_idx ON app.attachment (tenant_id, uploaded_at)
   WHERE scan_status = 'pending' AND uploaded_at IS NOT NULL AND archived_at IS NULL;
+-- [0200, ED-43] the sweep's backfill and safety net: deleted attachments whose stored file is not removed yet
+CREATE INDEX attachment_unpurged_idx ON app.attachment (tenant_id, archived_at) WHERE archived_at IS NOT NULL AND purged_at IS NULL;
 
 -- [M2 0170, ED-28] the polymorphic owner must be a record of the SAME tenant (no foreign key can say so):
 -- app.attachment_owner_guard() probes (tenant_id, id) of the table named by entity_type and raises

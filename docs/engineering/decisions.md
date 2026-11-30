@@ -46,6 +46,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-40 | Import polish: `.txt` / `.tsv` import files (M2-IMP-10, stored as `text/csv`), rupee prices (`Rs.44000/-`), uniqueness errors that name the field and the record, the value step's failing row count and category, "Nothing to change" on an unchanged re-import | M2 | `openapi.yaml` (`ImportValue.issue.rows` / `.categories`, summary and upload texts), api-client; ADR 0006 amended; no migration |
 | ED-41 | The currency of an import's prices: a currency the price column's header names ("Price (Rs)") counts for its plain numbers; the order cell, Currency column, wizard, header, organisation; the wizard's choice in the mapping; the dry run says it once; never converted | M2 | `openapi.yaml` (`ImportMappingColumn.currency`, `ImportTemplateColumn.currency`, `ImportColumnProfile.currency_hint`, summary and option texts), api-client; no migration |
 | ED-42 | Model stock and receiving: the units of each model by state (one grouped count over `asset_model_stock_idx`, location-scoped), a minimum per model with a low-stock alert queued by triggers and decided by the outbox relay (latch as a row), a delivery of N units in one all-or-nothing request; a **Models** tab under **Stock** (M2-REG-04) | M2 | `openapi.yaml` (4 operations, `AssetModel.min_in_stock`, the `receipt_id` list and label filter), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0190; ADR 0005 and 0008 amended |
+| ED-43 | Categories of every kind on Settings > Categories (kind on create, a Kind column and filter, restore, **New category** in the stock form); a deleted attachment's stored object and thumbnail are removed after the commit by the job `attachment.purge` (idempotent, retried), with a sweep for older deletes (M2-ACC-05, M2-FILE-05) | M2 | `openapi.yaml` (`restoreCategory`, the attachment delete text), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0200; ADR 0006 amended |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -784,3 +785,69 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   web unit tests, the mock e2e (axe in light and dark, three widths) and the real-stack e2e. Not built: a list or page of
   receipts (their assets are reached through `receipt_id`), a minimum per location, units without a serial number.
 - **Milestone.** M2 (M2-REG-04).
+
+## ED-43. Categories of every kind on screen; a deleted file leaves the storage
+
+- **Decision** (v0.2.14; stories M2-ACC-05 and M2-FILE-05; founder decisions of 2026-11-30).
+  - **Categories of every kind.** The API has had category `kind` (`asset`, `accessory`, `consumable`; fixed at
+    creation; the name unique per kind among live categories) since M1, but the web created asset categories only, so an
+    accessory or a consumable could not be given a category and the stock form's hint ("Add one under Settings >
+    Categories") was false. Settings > Categories now lists every kind with a **Kind** column and a **Kind** filter
+    (default **All kinds**), asks for the kind on create (default **Asset**), shows it read-only when editing, and offers
+    the tag prefix and the custom fields only for asset categories (custom fields are refused on the other kinds; the
+    screen says "Custom fields and tag prefixes apply to asset categories only."). The archive dialog counts the records
+    of the category's own kind (assets, accessories or consumables), as the API's archive guard does.
+  - **Restore.** `POST /v1/categories/{id}/restore` (`catalog:manage`, `If-Match` required) takes an archived category
+    back with its kind, prefix, description and custom fields: `409 conflict` when it is not archived, `409` with a
+    `duplicate` error at `/name` when a live category of the same kind has its name, audited `category.restored`. It is
+    a generic `CatalogService.restore`, exposed for categories only. Archived rows show **Restore** under **Show
+    archived**.
+  - **New category from the stock form.** The accessory and consumable form has **New category** next to the category
+    (for holders of `catalog:manage`): a small dialog creates a category of the form's kind and selects it. Without the
+    permission the hint says to ask an administrator; with it, it links to Settings > Categories. The asset pickers
+    (asset form, asset filters, models, custom fields, import) still list asset categories only.
+  - **A deleted file leaves the storage at once.** `DELETE /v1/attachments/{id}` keeps the row as history (archived,
+    the audit row `attachment.archived` with who and when) and queues the job `attachment.purge` `{ tenantId,
+    attachmentId }` in the same transaction, so it runs only after the commit and never for a delete that rolled back.
+    The worker deletes the object, the recorded thumbnail and the derived `<key>.thumb` (a thumbnail whose row update was
+    rolled back has no key on the row), then stamps `attachment.purged_at` (migration 0200) and writes the audit row
+    `attachment.purged` once. Only an archived row is purged (a CHECK says so too); every key must carry the tenant's own
+    prefix (`tenants/<tenant_id>/`) or the job fails without deleting; the job runs in the tenant transaction of its
+    payload, so a job naming another tenant's attachment finds no row under RLS. A missing object is success (S3
+    `DeleteObject`, `rm --force`); a storage error throws, the transaction rolls back and pg-boss retries (10 attempts,
+    30 s doubling to 30 min, then the dead-letter list). A replay finds `purged_at` and does nothing.
+  - **The upload URL window.** A presigned PUT stays valid for `FILES_UPLOAD_URL_TTL_SECONDS` (default 600) after the
+    row was created, so a client holding it could write the object again after a quick delete. A purge inside that window
+    queues one more purge (`purge-late:<id>`) for 30 s after the window; it deletes again and moves `purged_at` past the
+    window, after which nothing runs again.
+  - **Which paths purge.** Every path that archives an attachment makes it permanently unreachable (no restore or
+    undelete of an attachment exists; an archived attachment is never listed, served, linked or read by an import), so
+    every one purges: `DELETE /v1/attachments/{id}` (the job, at once); the import retention purge of ED-25 (the import's
+    file, now through the job instead of a best-effort delete inside its transaction); rejected uploads (size, content),
+    abandoned uploads and scan failures (their object is deleted in place as before; the sweep sets `purged_at`).
+    Archiving, disposing or restoring an asset, a model, a person, a location, an accessory, a consumable, a repair or a
+    loan does NOT archive its attachments (they stay with the record, which can come back), so nothing is purged there.
+    An infected file keeps its row unarchived with the object deleted at scan time; deleting that row purges (a no-op for
+    the store).
+  - **Backfill.** `attachment.sweep` (every 5 minutes per tenant) also queues the purge of up to 200 archived rows with
+    no `purged_at`, oldest archive first (partial index `attachment_unpurged_idx`): the files deleted before 0.2.14, and
+    anything a lost job left behind. No archived row has to keep its object (an import's file is archived only by the
+    retention purge, after which the import no longer reads it).
+  - **Serving.** Unchanged: an archived attachment is `404` on `GET /v1/attachments/{id}` and never has a
+    `download_url` or `thumbnail_url`; a URL issued before the delete stops working when the object is gone (S3 `404`,
+    the local driver's `/v1/files/<token>` `404`).
+- **Rationale.** The founder asked for files to go when they are deleted, with no grace period: files hold photos of
+  people and documents, and an organisation that deletes one expects it gone. The job path makes the delete reliable
+  without a storage call inside the request: the object is removed only after the row change is durable, retried while
+  the store is down, and the sweep repairs anything that slipped. Keeping the row keeps the history (who uploaded and
+  deleted what, when). Restore was added because archiving a category by mistake had no way back; it is limited to
+  categories because no other catalogue screen needs it yet.
+- **Consequences.** Contract (gen.mjs block `[ED-43]`; api-client and API.md regenerated, 210 operations):
+  `restoreCategory`; `archiveAttachment` is summarised "Delete an attachment" and says the stored file is removed.
+  Migration 0200 (range 0200-0209): `attachment.purged_at`, its CHECK and `attachment_unpurged_idx` (`schema.sql`,
+  `data_model.md` 3.4.1). New queue `attachment.purge` (job catalogue, payload lint, files isolation and job payload
+  tests). ADR 0006 has an amendment note. Mock API parity (kinds, the archive guard of accessories and consumables,
+  restore). Tests: API e2e (`test/files/purge.e2e.test.ts` on the local driver and MinIO,
+  `test/registry/category-kinds.e2e.test.ts`, the contract walk, route replay and scoped replay, import retention), web
+  unit tests, the mock e2e (axe in light and dark) and the real-stack e2e (`e2e-real/stock-categories.spec.ts`).
+- **Milestone.** M2 (M2-ACC-05, M2-FILE-05).

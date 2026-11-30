@@ -207,18 +207,20 @@ jobs:
           pnpm --filter @assettracker/api db:pull
           git diff --exit-code -- apps/api/prisma/schema.prisma
 
+      # The github-actions reporter turns each failed test into an annotation on the run, readable without
+      # signing in (the step log and the JSON reports are not).
       - name: Tenant isolation + e2e, DIRECT (app_user -> Postgres)
         env:
           ISOLATION_MODE: direct
           DATABASE_URL: postgres://app_user:dev@localhost:5432/app
-        run: pnpm --filter @assettracker/api test:e2e --reporter=default --reporter=json --outputFile.json=e2e-direct.json
+        run: pnpm --filter @assettracker/api test:e2e --reporter=default --reporter=github-actions --reporter=json --outputFile.json=e2e-direct.json
 
       - name: Tenant isolation + e2e, THROUGH PgBouncer (app_user -> PgBouncer, incl. negative control)
         env:
           ISOLATION_MODE: pooled
           DATABASE_URL: postgres://app_user:dev@localhost:6432/app
           POOLED_ONE_URL: postgres://app_user:dev@localhost:6432/app_one
-        run: pnpm --filter @assettracker/api test:e2e --reporter=default --reporter=json --outputFile.json=e2e-pooled.json
+        run: pnpm --filter @assettracker/api test:e2e --reporter=default --reporter=github-actions --reporter=json --outputFile.json=e2e-pooled.json
 
       # A green run in which suites silently skipped proves nothing: fail on any skipped/todo test.
       - name: No skipped tests (direct and pooled)

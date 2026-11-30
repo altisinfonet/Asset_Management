@@ -240,6 +240,36 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
     dedupe: (event) => `accessory.low_stock:${String(event.payload.assignmentId ?? event.id)}`,
   },
 
+  // Model stock (M2-REG-04, ED-42): the in-stock units of a model (organisation-wide) fell to or below its
+  // minimum. Payload { modelId }; the latch (`asset_model_stock_alert`) makes it one event per crossing.
+  // Recipients: the users who add assets. The count covers the whole organisation, so `keepInScope`
+  // drops every location-scoped recipient (entity `asset_model`): they are never told about units
+  // outside their scope.
+  {
+    event: 'asset_model.low_stock',
+    type: 'asset_model.low_stock',
+    recipients: holdersOf('asset:create'),
+    async describe(event, tx) {
+      const id = idFrom(event, 'modelId');
+      const [row] = await tx.$queryRaw<
+        Array<{ id: string; name: string; min_in_stock: number | null; in_stock: number }>
+      >`
+        select m.id, m.name, m.min_in_stock,
+               (select count(*) from app.asset a
+                  join app.status_label s on s.tenant_id = a.tenant_id and s.id = a.status_id
+                 where a.model_id = m.id and a.archived_at is null and s.state_type = 'deployable')::int as in_stock
+          from app.asset_model m
+         where m.id = ${id}::uuid`;
+      if (!row || row.min_in_stock === null) return null;
+      return {
+        vars: { name: row.name, detail: `${row.in_stock} in stock (minimum ${row.min_in_stock}).` },
+        entity: { type: 'asset_model', id: row.id },
+        link: `/stock/model?id=${encodeURIComponent(row.id)}`,
+      };
+    },
+    dedupe: (event) => `asset_model.low_stock:${event.id}`,
+  },
+
   // Loaner loans (M2-LOAN-03, ED-21): the daily `loan.alerts` job raised an overdue alert. Payload
   // { assignmentId, assetId, personId, poolId, daysOverdue, alertDate }; the job's ledger makes it once
   // per loan and day, and the dedupe key says so again for a redelivered event. The borrower (when they

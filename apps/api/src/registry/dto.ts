@@ -84,6 +84,7 @@ export const modelDto = (
     eol_date: Date | null;
     notes: string | null;
     image_attachment_id: string | null;
+    min_in_stock?: number | null;
   },
 ) => ({
   ...stamps(r),
@@ -95,6 +96,7 @@ export const modelDto = (
   eol_date: isoDate(r.eol_date),
   notes: r.notes,
   image_attachment_id: r.image_attachment_id,
+  min_in_stock: r.min_in_stock ?? null,
 });
 
 export const statusLabelDto = (

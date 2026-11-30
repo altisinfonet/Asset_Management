@@ -20,6 +20,9 @@ import {
   StatusLabelsService,
   VendorsService,
 } from './catalog-services.js';
+import { ModelStockController } from './model-stock.controller.js';
+import { ModelStockService, ModelStockSubscriber } from './model-stock.js';
+import { AssetReceiptsService } from './receipts.js';
 import { ScanResolverRegistry } from './scan-resolvers.js';
 import { ScanResolveThrottle } from './scan-throttle.js';
 import { SearchService } from './search.service.js';
@@ -44,8 +47,12 @@ import { SearchService } from './search.service.js';
     AssetTagTemplateController,
     AssetsController,
     SearchController,
+    ModelStockController,
   ],
   providers: [
+    ModelStockService,
+    ModelStockSubscriber,
+    AssetReceiptsService,
     CategoriesService,
     ManufacturersService,
     ModelsService,

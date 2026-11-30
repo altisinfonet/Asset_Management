@@ -269,6 +269,7 @@ interface ModelRow extends CatalogRow {
   eol_date: Date | null;
   notes: string | null;
   image_attachment_id: string | null;
+  min_in_stock: number | null;
 }
 
 @Injectable()
@@ -348,6 +349,7 @@ export class ModelsService extends CatalogService<ModelRow, ModelCreate, ModelUp
         default_depreciation_months: b.default_depreciation_months ?? null,
         eol_date: b.eol_date ? toDate(b.eol_date) : null,
         notes: b.notes ?? null,
+        min_in_stock: b.min_in_stock ?? null,
       };
     },
     prepareUpdate: async (trx, _auth, row, b) => {

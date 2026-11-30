@@ -20791,7 +20791,7 @@ components:
         total:
           type: integer
           minimum: 0
-          description: "Live units: every asset of the model that is not archived and whose status is not of state type `archived` (`in_stock + assigned + not_deployable + lost`). The asset list: `model_id=<id>`."
+          description: "Live units: every asset of the model that is not archived (`archived_at` not set), whatever its status: `in_stock + assigned + not_deployable + lost`. The asset list: `model_id=<id>`."
         in_stock:
           type: integer
           minimum: 0

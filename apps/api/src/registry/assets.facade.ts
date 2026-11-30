@@ -406,7 +406,13 @@ export class AssetsFacade extends RegistryBase {
     body: AssetCreate,
     meta?: Record<string, unknown>,
     pointerBase = '',
-    options: { dryRun?: boolean } = {},
+    options: {
+      dryRun?: boolean;
+      /** M2-REG-04 (ED-42): the receipt the unit belongs to (`asset.receipt_id`). */
+      receiptId?: string;
+      /** false: no audit row of its own (a receipt audits once for all its units); the outbox event stays. */
+      audit?: boolean;
+    } = {},
   ): Promise<AssetWithVersion> {
     const refs = AssetRefs.for(trx);
     const errors: FieldError[] = [];
@@ -480,6 +486,7 @@ export class AssetsFacade extends RegistryBase {
           custom_data: customData as Prisma.InputJsonObject,
           external_source: body.external_source ?? null,
           external_id: body.external_id ?? null,
+          ...(options.receiptId ? { receipt_id: options.receiptId } : {}),
           created_by: auth.userId,
         },
       });
@@ -502,16 +509,25 @@ export class AssetsFacade extends RegistryBase {
       assignment: null,
     } as unknown as AssetRow;
     const dto = assetDto(row);
-    await this.record(trx, {
-      entity: 'asset',
-      verb: 'created',
-      id,
-      version: row.version,
-      before: null,
-      after: auditView(dto),
-      ...(meta ? { meta } : {}),
-      refs: { categoryId: row.category_id, statusId: row.status_id },
-    });
+    if (options.audit === false) {
+      await this.outbox.publish(trx, {
+        type: 'asset.created',
+        aggregateType: 'asset',
+        aggregateId: id,
+        payload: { version: row.version, categoryId: row.category_id, statusId: row.status_id },
+      });
+    } else {
+      await this.record(trx, {
+        entity: 'asset',
+        verb: 'created',
+        id,
+        version: row.version,
+        before: null,
+        after: auditView(dto),
+        ...(meta ? { meta } : {}),
+        refs: { categoryId: row.category_id, statusId: row.status_id },
+      });
+    }
     await writeAssetHistory(trx, auth, {
       assetId: id,
       eventType: 'created',
@@ -521,6 +537,7 @@ export class AssetsFacade extends RegistryBase {
         location_id: row.location_id,
         ...(meta?.cloned_from ? { cloned_from: meta.cloned_from } : {}),
         ...(meta?.import_job_id ? { import_job_id: meta.import_job_id } : {}),
+        ...(options.receiptId ? { receipt_id: options.receiptId } : {}),
       },
     });
     return { asset: dto, version: row.version };

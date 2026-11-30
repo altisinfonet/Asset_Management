@@ -107,6 +107,8 @@ export const modelCreateSchema = z.strictObject({
   default_depreciation_months: z.number().int().min(0).max(1200).nullable().optional(),
   eol_date: isoDate.nullable().optional(),
   notes: nullableText(10_000).optional(),
+  /** M2-REG-04 (ED-42): minimum units in stock; null = none. */
+  min_in_stock: z.number().int().min(0).max(100_000).nullable().optional(),
 });
 export const modelUpdateSchema = modelCreateSchema.partial().extend({
   /** M2-FILE-03: the model's picture, an image attachment whose owner is this model. */
@@ -385,6 +387,7 @@ export const assetListSchema = listQuerySchema.extend({
   loaner_pool_id: z.uuid().optional(),
   in_loaner_pool: boolParam.optional(),
   import_job_id: z.uuid().optional(),
+  receipt_id: z.uuid().optional(),
   company_id: z.uuid().optional(),
   vendor_id: z.uuid().optional(),
   parent_asset_id: z.uuid().optional(),
@@ -411,3 +414,42 @@ export const searchSchema = z.object({
   types: csv(z.enum(SEARCH_TYPES)).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(5),
 });
+
+// ------------------------------------------------------- model stock and receiving (M2-REG-04, ED-42)
+
+export const modelStockListSchema = listQuerySchema.extend({
+  q: str().min(1).max(200).optional(),
+  category_id: z.uuid().optional(),
+  manufacturer_id: z.uuid().optional(),
+  low_stock: boolParam.optional(),
+});
+export type ModelStockListQuery = z.output<typeof modelStockListSchema>;
+
+/** Units per receipt (stated in the contract and on the form). */
+export const RECEIPT_MAX_UNITS = 500;
+
+const receiptSerial = str()
+  .trim()
+  .min(1, 'must not be blank')
+  .max(200)
+  .refine((v) => !/\p{Cc}/u.test(v), 'must not contain control characters');
+
+export const receiptCreateSchema = z.strictObject({
+  model_id: z.uuid(),
+  serials: z.array(receiptSerial).min(1).max(RECEIPT_MAX_UNITS),
+  status_id: z.uuid().optional(),
+  location_id: z.uuid().nullable().optional(),
+  department_id: z.uuid().nullable().optional(),
+  vendor_id: z.uuid().nullable().optional(),
+  purchase_date: isoDate.nullable().optional(),
+  purchase_cost: money.nullable().optional(),
+  order_number: nullableText(200).optional(),
+  notes: nullableText(10_000).optional(),
+  name: nullableText(200).optional(),
+});
+export type ReceiptCreate = z.output<typeof receiptCreateSchema>;
+
+export const receiptCheckSchema = z.strictObject({
+  serials: z.array(str().max(200)).max(RECEIPT_MAX_UNITS),
+});
+export type ReceiptCheck = z.output<typeof receiptCheckSchema>;

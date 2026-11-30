@@ -183,6 +183,9 @@ create trigger asset_model_minimum_changed after update of min_in_stock, archive
   when (old.min_in_stock is distinct from new.min_in_stock
         or (old.archived_at is null) <> (new.archived_at is null))
   execute function app.asset_model_minimum_changed();
+create trigger asset_model_minimum_set after insert on app.asset_model
+  for each row when (new.min_in_stock is not null)
+  execute function app.asset_model_minimum_changed();
 
 revoke all on function app.new_event_id() from public;
 revoke all on function app.queue_model_stock_check(uuid, uuid[]) from public;

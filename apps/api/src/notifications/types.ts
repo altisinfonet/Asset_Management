@@ -64,6 +64,14 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: true,
     defaults: { inApp: true, email: 'digest' },
   },
+  // M2-REG-04 (ED-42): the in-stock units of a model fell to or below its minimum
+  'asset_model.low_stock': {
+    label: 'Low model stock',
+    description: 'The units of a model in stock fell to or below its minimum.',
+    recipients: 'Users who add assets for the whole organisation.',
+    roleConfigurable: true,
+    defaults: { inApp: true, email: 'digest' },
+  },
   'label.batch.failed': {
     label: 'Labels could not be rendered',
     description: 'A batch of labels you asked for could not be produced.',

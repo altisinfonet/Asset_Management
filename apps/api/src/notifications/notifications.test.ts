@@ -40,6 +40,7 @@ describe('notification types and texts (M2-NOT-01)', () => {
     for (const type of [
       'consumable.low_stock',
       'accessory.low_stock',
+      'asset_model.low_stock',
       'label.batch.ready',
       'label.batch.failed',
       'loan.overdue',
@@ -105,6 +106,7 @@ describe('the subscriber mapping table', () => {
       'export.completed',
       'consumable.low_stock',
       'accessory.low_stock',
+      'asset_model.low_stock',
       'label.batch.ready',
       'label.batch.failed',
       'loan.overdue',

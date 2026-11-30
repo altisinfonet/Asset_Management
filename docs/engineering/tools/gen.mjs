@@ -2829,7 +2829,7 @@ S_.Me.required.push('mfa_policy');
 {
   const count = (description) => int({ minimum: 0, description });
   S_.ModelStockCounts = obj({
-    total: count('Live units: every asset of the model that is not archived and whose status is not of state type `archived` (`in_stock + assigned + not_deployable + lost`). The asset list: `model_id=<id>`.'),
+    total: count('Live units: every asset of the model that is not archived (`archived_at` not set), whatever its status: `in_stock + assigned + not_deployable + lost`. The asset list: `model_id=<id>`.'),
     in_stock: count('Status of state type `deployable` ("Ready to deploy"): on the shelf, ready to hand out. `model_id=<id>&state_type=deployable`.'),
     assigned: count('State type `deployed`: checked out. `state_type=deployed`.'),
     not_deployable: count('State types `undeployable` (in repair, broken), `pending` and, while not archived, `archived` (retired by hand). `state_type=undeployable,pending,archived`.'),

@@ -29,6 +29,9 @@ export const en: Catalogue = {
   'notification.accessory.low_stock.title': 'Low stock: {name}',
   'notification.accessory.low_stock.body': '{name} is at or below its minimum. {detail}',
 
+  'notification.asset_model.low_stock.title': 'Low stock: {name}',
+  'notification.asset_model.low_stock.body': '{name} is at or below its minimum. {detail}',
+
   'notification.label.batch.failed.title': 'Your labels could not be rendered',
   'notification.label.batch.failed.body':
     'The batch of labels failed ({reason}). Nothing was printed; start the batch again.',

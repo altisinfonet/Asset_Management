@@ -6879,7 +6879,7 @@ export interface components {
         };
         /** @description Units of one model by state. For a location-scoped principal (ED-26) only the assets inside its scope are counted. */
         ModelStockCounts: {
-            /** @description Live units: every asset of the model that is not archived and whose status is not of state type `archived` (`in_stock + assigned + not_deployable + lost`). The asset list: `model_id=<id>`. */
+            /** @description Live units: every asset of the model that is not archived (`archived_at` not set), whatever its status: `in_stock + assigned + not_deployable + lost`. The asset list: `model_id=<id>`. */
             total: number;
             /** @description Status of state type `deployable` ("Ready to deploy"): on the shelf, ready to hand out. `model_id=<id>&state_type=deployable`. */
             in_stock: number;

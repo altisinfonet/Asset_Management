@@ -563,6 +563,8 @@ export function assetConditions(q: AssetListQuery, cf: CustomFieldFilter[]): Pri
         where r.job_id = ${q.import_job_id}::uuid and r.result = 'created' and r.created_id is not null)`,
     );
   }
+  // M2-REG-04 (ED-42): the units received together (index asset_receipt_idx)
+  if (q.receipt_id) c.push(Prisma.sql`a.receipt_id = ${q.receipt_id}::uuid`);
   if (q.department_id) c.push(Prisma.sql`a.department_id = ${q.department_id}::uuid`);
   if (q.company_id) c.push(Prisma.sql`a.company_id = ${q.company_id}::uuid`);
   if (q.vendor_id) c.push(Prisma.sql`a.vendor_id = ${q.vendor_id}::uuid`);

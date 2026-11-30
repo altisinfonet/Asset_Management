@@ -151,8 +151,13 @@ export async function keepInScope(
   exempt: ReadonlySet<string>,
 ): Promise<string[]> {
   if (!entity || recipients.length === 0) return [...recipients];
-  let locationId: string | null;
-  if (entity.type === 'asset') {
+  // M2-REG-04 (ED-42): a model's stock is counted over the whole organisation, so only org-wide users
+  // are told (a scoped user would learn about units outside their scope)
+  const orgWideOnly = entity.type === 'asset_model';
+  let locationId: string | null = null;
+  if (orgWideOnly) {
+    // no location: only an org-wide user (roots === null) passes the filter below
+  } else if (entity.type === 'asset') {
     locationId =
       (await tx.asset.findUnique({ where: { id: entity.id }, select: { location_id: true } }))
         ?.location_id ?? null;
@@ -192,8 +197,10 @@ export async function keepInScope(
   return recipients.filter((id) => {
     const held = grants.get(id);
     // the holder the event is about, and a user without any role (only ever addressed personally)
-    if (exempt.has(id) || !held) return true;
+    if (exempt.has(id)) return true;
+    if (!held) return !orgWideOnly;
     const roots = locationScopeFor(held);
+    if (orgWideOnly) return roots === null;
     return roots === null || roots.some((root) => ancestors.includes(root));
   });
 }

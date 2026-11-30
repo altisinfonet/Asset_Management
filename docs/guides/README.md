@@ -5,7 +5,7 @@ office administrators. No technical knowledge is assumed. Each guide has the sam
 **Steps** with screenshots, **If something goes wrong**, and links to related guides.
 
 These are **drafts** (backlog story M2-DOC-01). They describe the web app as of **version 0.2.8** (add and remove access, the ED-29 fixes, the
-console-style dashboard, the teal colours and the top-bar Theme menu) and use the real button and label texts. The screenshots come from the demo data and are made by a script, so they can be remade after the
+console-style dashboard, the teal colours and the top-bar Theme menu), guide 9 as of **version 0.2.12** (model stock and receiving), and use the real button and label texts. The screenshots come from the demo data and are made by a script, so they can be remade after the
 screens change: see [`tools/README.md`](tools/README.md).
 
 ## The guides
@@ -20,9 +20,10 @@ screens change: see [`tools/README.md`](tools/README.md).
 | 6   | [Limit a user to a site](06-limit-a-user-to-a-site.md)                     | give a role for one site only, what that person sees, and how to undo it                                                     |
 | 7   | [People and logins](07-people-and-logins.md)                               | tell People from Users, link and unlink a person and a login                                                                 |
 | 8   | [Schools (K-12): students, homerooms and carts](08-schools-k12-mapping.md) | map student IDs, homerooms and device and cart numbers onto the tracker                                                      |
+| 9   | [Receive stock](09-receive-stock.md)                                       | receive a delivery by serial number, print its labels, read the counts of each model, set a minimum and get the low-stock alert |
 
 A good order for a school that starts from nothing: 8 (decide what goes where), 1 and 2 (bring the data in), 3 (labels),
-4 (carts), then 5, 6 and 7 as they come up.
+4 (carts), then 5, 6, 7 and 9 as they come up (9 when the next delivery arrives).
 
 ## Good to know
 

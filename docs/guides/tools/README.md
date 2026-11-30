@@ -35,7 +35,8 @@ The pictures land in `docs/guides/img/`. The script prints the size of each one 
 | `--only=import,labels` | run only some stages (`--list` prints them)                                  | all, in order           |
 
 The stages, in the order they must run on a fresh stack, and the guide each one feeds: `import` (guide 1), `google` (2),
-`labels` (3), `loaners` (4), `notifications` (4), `repair` (5), `people` (7), `scope` (6), `k12` (8). Later stages use data that earlier ones
+`labels` (3), `loaners` (4), `notifications` (4), `repair` (5), `people` (7), `scope` (6), `k12` (8), `stock` (9; it waits up to a
+minute for the worker to turn the minimum into a notification). Later stages use data that earlier ones
 made (the labels use the tablets of the import, the loaner stage uses the same tablets), so run them together, or run
 single stages on a stack that has had the earlier ones.
 

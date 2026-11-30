@@ -1126,6 +1126,139 @@ stages.k12 = async (ctx, browser) => {
   void pool;
 };
 
+/**
+ * Guide 9: receive a delivery of three Latitude 5440 laptops (M2-REG-04, ED-42), print their labels,
+ * set a minimum at the in-stock count and see the Low stock line and the bell entry. Needs the
+ * worker running (the outbox relay turns the minimum into the notification).
+ */
+stages.stock = async ({ admin }) => {
+  const MODEL = 'Latitude 5440';
+  const SERIALS = ['PF3K2A01', 'PF3K2A02', 'PF3K2A03'];
+  const models = await must(
+    api(admin, 'GET', `/v1/models?q=${encodeURIComponent(MODEL)}&limit=5`),
+    'models',
+  );
+  const model = models.data.find((m) => m.name === MODEL);
+  if (!model) throw new Error(`model ${MODEL} not found in the demo data`);
+  // a serial number one of its seeded units already has, for the "already used by" picture
+  const units = await must(api(admin, 'GET', `/v1/assets?model_id=${model.id}&limit=50`), 'units');
+  const taken = units.data.find((a) => a.serial);
+  if (!taken) throw new Error(`no ${MODEL} with a serial number in the demo data`);
+
+  // 1. the Models tab and the model page
+  await admin.goto(`${BASE_URL}/stock?kind=model`);
+  await admin.getByRole('tab', { name: 'Models' }).waitFor();
+  await settle(admin, 800);
+  await park(admin);
+  await shot(
+    admin,
+    '09-stock-models',
+    [
+      admin.getByRole('heading', { name: 'Models, accessories and consumables', level: 1 }),
+      admin.getByRole('row', { name: new RegExp(MODEL) }).first(),
+    ],
+    { height: 1100, wide: true },
+  );
+  await admin.goto(`${BASE_URL}/stock/model?id=${model.id}`);
+  await admin.getByRole('heading', { name: MODEL, level: 1 }).waitFor();
+  await settle(admin, 800);
+  await park(admin);
+  await shot(
+    admin,
+    '09-model-page',
+    [
+      admin.getByRole('heading', { name: MODEL, level: 1 }),
+      admin.getByRole('region', { name: 'Units of this model' }),
+    ],
+    { height: 1100, wide: true },
+  );
+
+  // 2. the receive form: first with a repeated and a taken serial number, then the three good ones
+  await admin.getByRole('link', { name: 'Receive units' }).first().click();
+  await admin.getByRole('heading', { name: 'Receive units', level: 1 }).waitFor();
+  const serials = admin.getByRole('textbox', { name: /Serial numbers, one per line/ });
+  await serials.fill([SERIALS[0], taken.serial, SERIALS[0]].join('\n'));
+  await admin.getByTestId('serial-problems').waitFor();
+  await settle(admin, 800);
+  await park(admin);
+  await shot(admin, '09-receive-taken', [serials, admin.getByTestId('serial-problems')], {
+    pad: 16,
+  });
+  await serials.fill(SERIALS.join('\n'));
+  await admin.getByTestId('serial-problems').waitFor({ state: 'detached' });
+  await admin.getByLabel(/^Purchase cost per unit/).fill('749.00');
+  await admin.getByLabel('Order number').fill('PO-2211');
+  await settle(admin, 800);
+  await park(admin);
+  await shot(
+    admin,
+    '09-receive-form',
+    [
+      admin.getByRole('heading', { name: 'Receive units', level: 1 }),
+      admin.getByRole('button', { name: 'Create 3 assets' }),
+    ],
+    { height: 1500 },
+  );
+
+  // 3. created: the success panel and the label window of exactly these assets
+  await admin.getByRole('button', { name: 'Create 3 assets' }).click();
+  const done = admin.getByRole('heading', { name: '3 assets created' });
+  await done.waitFor();
+  await settle(admin, 600);
+  await park(admin);
+  await shot(admin, '09-receive-done', [done, admin.getByRole('link', { name: 'View assets' })], {
+    pad: 24,
+  });
+  await admin.getByRole('button', { name: 'Print labels for these assets' }).click();
+  const labels = admin.getByRole('dialog', { name: 'Print labels' });
+  await labels.getByTestId('labels-source').waitFor();
+  await settle(admin, 600);
+  await park(admin);
+  await shot(admin, '09-receive-labels', labels, { pad: 4, height: 1100 });
+  await admin.keyboard.press('Escape');
+  await labels.waitFor({ state: 'hidden' });
+
+  // 4. a minimum at today's in-stock count, so the model is at its minimum at once
+  const stock = await must(api(admin, 'GET', `/v1/models/${model.id}/stock`), 'model stock');
+  await admin.goto(`${BASE_URL}/stock/model?id=${model.id}`);
+  await admin.getByRole('button', { name: 'Edit minimum' }).click();
+  const dialog = admin.getByRole('dialog', { name: `Minimum in stock of ${MODEL}` });
+  await dialog.waitFor();
+  await dialog.getByLabel('Minimum in stock', { exact: true }).fill(String(stock.counts.in_stock));
+  await park(admin);
+  await shot(admin, '09-minimum-dialog', dialog, { pad: 4 });
+  await dialog.getByRole('button', { name: 'Save minimum' }).click();
+  await admin.getByTestId('model-low-banner').waitFor();
+  await settle(admin, 800);
+  await park(admin);
+  await shot(
+    admin,
+    '09-model-low',
+    [
+      admin.getByRole('heading', { name: MODEL, level: 1 }),
+      admin.getByRole('region', { name: 'Units of this model' }),
+    ],
+    { height: 1100, wide: true },
+  );
+
+  // 5. the bell, once the relay has turned the crossing into a notification
+  for (let i = 0; i < 60; i += 1) {
+    const list = await api(admin, 'GET', '/v1/notifications?limit=20');
+    if (list.json?.data?.some((n) => n.type === 'asset_model.low_stock')) break;
+    if (i === 59) throw new Error('no Low model stock notification after 60 s (is the worker running?)');
+    await sleep(1000);
+  }
+  await admin.reload();
+  await settle(admin, 800);
+  await admin
+    .getByRole('button', { name: /Notifications/ })
+    .first()
+    .click();
+  await settle(admin, 600);
+  await shot(admin, '09-bell-low', admin.getByRole('dialog').first(), { pad: 0, height: 800 });
+  await admin.keyboard.press('Escape');
+};
+
 // ---------------------------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------------------------

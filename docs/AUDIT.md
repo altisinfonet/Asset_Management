@@ -139,7 +139,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.36 | 2026-11-30 | Release 0.2.12: model stock and receiving (M2-REG-04, ED-42) | Units of each model by state, a minimum with a Low model stock alert, receiving N units in one request; the counts query rewritten after perf-check (p95 297 to 58 ms); API e2e 823/823 direct and pooled, real-stack 77/77, mock 805/805; UI check passed |
 | B.37 | 2026-11-30 | Release 0.2.13: tidy filters on the asset list (founder's screenshot) | The filters as a grid of equal columns, the two checkboxes in one line under it; screenshots before and after at 375 to 1920 px, light and dark; one e2e flake root-caused and fixed; web unit 901, mock 805/805 |
 | B.38 | 2026-11-30 | Release 0.2.14: categories of accessories and consumables; deleted files leave the storage (ED-43) | Settings > Categories for every kind with restore, New category in the stock form; a deleted attachment's object and thumbnail removed after the commit (job `attachment.purge`, sweep backfill, migration 0200); API e2e 842/842 direct and pooled, web unit 915, mock 818/818, real-stack 81/81; object and thumbnail proven gone from MinIO |
-| B.39 | 2026-11-30 | Release 0.2.15: a polished sign-in and two-step verification (founder request) | One centred frame for every pre-sign-in screen (brand, soft teal backdrop, one card width, links in a footer row); the account and Not you? on the two-step card, a code field that sends a complete code once; screenshots before and after at 1280 light and dark and 375; web unit 921, mock 819/819 |
+| B.39 | 2026-11-30 | Release 0.2.15: a polished sign-in and two-step verification (founder request) | One centred frame for every pre-sign-in screen (brand, soft teal backdrop, one card width, links in a footer row); the account and Not you? on the two-step card, a code field that sends a complete code once; screenshots before and after at 1280 light and dark and 375; web unit 921, mock 819/819, real-stack 81/81; one verify request per typed code proven on the real stack |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1179,12 +1179,20 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   field error and invalid link, invitation and expired invitation, enrolment QR code and recovery codes) in light and
   dark with no violation; no sideways scroll at 320 and 375 px (sign in, two-step code, recovery code, forgot password:
   `scrollWidth` equals the viewport).
+- **Real stack** (compose project `atauth`, a fresh stack on host ports 33400 to 33491 with its own `.env`, kept out of
+  the repository, and the clamd scanner on; the founder's `assettracker` stack untouched): web real-stack e2e 81/81
+  (Chrome, production export served with `/v1` proxied to the API), so the sign-in helper that now relies on the
+  auto-submit signed in every time. A Playwright check through the real screens (production export on port 33482,
+  proxied to the API): as `owner@acme.example`, the two-step card showed the account; **Not you?** went back to **Sign
+  in** with the focus in Email and the password empty; signing in again and typing the six digits of a fresh TOTP step
+  (key presses, no Verify) made exactly one `POST /v1/auth/mfa/verify` (200) and landed on the dashboard, with no 4xx
+  or 5xx on `/v1` after the code was typed (the only one before was the expected `GET /v1/auth/me` 401 while signed
+  out). Pass. The stack was removed afterwards (`down -v --rmi local`, `.env` deleted).
 - **Screenshots** (mock export, Chrome; not committed): sign in, sign in with the wrong-password alert, two-step empty,
   with a refused code and in recovery-code mode, forgot password and enrolment, each at 1280 x 800 light and dark and at
   375 px, before and after. Iterated on them: the footer row's bottom padding evened out, the card widths set in px after
   the first shots came out at 350 px, the enrolment setup key no longer broken inside a group.
-- **Not done:** no guide picture shows a sign-in screen (`docs/guides/img`), so none was re-shot; the real-stack e2e was
-  not run (no stack started; the only real-stack change is the helper above).
+- **Not done:** no guide picture shows a sign-in screen (`docs/guides/img`), so none was re-shot.
 - **Open:** as in B.35.
 
 ---

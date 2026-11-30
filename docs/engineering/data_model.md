@@ -88,11 +88,27 @@ SAML/SCIM tables are out of scope (SAML is a Should at MVP, SCIM is v2).
 | `app.category` | M1 | Type of item; `kind` asset/accessory/consumable/component/license; `tag_prefix` for generated tags | `name`, `kind`, `tag_prefix` | 1-N model, asset, accessory, consumable, custom_field_def | unique `(tenant_id, kind, lower(name))`; `(tenant_id,id,kind)` |
 | `app.manufacturer` | M1 | Brand | `name`, support contact fields | 1-N model | unique `(tenant_id, lower(name))` |
 | `app.vendor` | M1 | Supplier / repair vendor (simple; plan 7.1) | `name`, contact fields | referenced by asset, accessory, consumable, repair | unique `(tenant_id, lower(name))` |
-| `app.asset_model` | M1 | Make/model template | `category_id` (kind pinned to asset), `manufacturer_id`, `name`, `model_number`, `default_depreciation_months`, `eol_date` | category, manufacturer | unique `(tenant_id, manufacturer_id, lower(name), model_number)` NULLS NOT DISTINCT; trigram on name |
+| `app.asset_model` | M1 | Make/model template | `category_id` (kind pinned to asset), `manufacturer_id`, `name`, `model_number`, `default_depreciation_months`, `eol_date`; **0190:** `min_in_stock` (the minimum of units in stock, 0 to 100000, NULL = none; ED-42, section 3.3.1) | category, manufacturer | unique `(tenant_id, manufacturer_id, lower(name), model_number)` NULLS NOT DISTINCT; trigram on name |
 | `app.status_label` | M1 | Configurable label mapped to a fixed `state_type` (`undeployable` accepted, ED-02) | `name`, `state_type` (deployable/deployed/pending/undeployable/archived/lost), `color`, `is_default` | 1-N asset | partial unique one default per tenant |
 | `app.custom_field_def` | M1 | Typed field definition; values live in `asset.custom_data` | `category_id` (NULL = all), `key`, `label`, `data_type`, `required`, `options jsonb`, `validation jsonb` | category | unique `(tenant_id, category_id, key)` NULLS NOT DISTINCT |
 | `app.asset_tag_counter` | M1 | Per-tenant, per-prefix counter behind `app.next_asset_tag(prefix)` | `(tenant_id, prefix)` PK, `last_value` | tenant | PK |
-| `app.asset` | M1 | Individual tracked item | `asset_tag`, `label_code` (opaque QR payload), `name`, `serial`, `category_id`, `model_id`, `status_id`, `location_id`, `company_id`, `vendor_id`, `parent_asset_id`, `purchase_date`, `purchase_cost_minor`, `currency`, `warranty_end`, `custom_data jsonb`, `external_source`/`external_id`; generated (0030): `asset_tag_key` = `lower(asset_tag)`, `serial_key` = `lower(serial)`, `search_text` = `lower(tag || chr(31) || serial || chr(31) || name)` | category, model, status, location, vendor, company, self (parent) | unique `(tenant_id, asset_tag_key)` (ED-12: covers archived assets), `(tenant_id, label_code)`, `(tenant_id, external_source, external_id)`; `(tenant_id, serial_key)`; `(tenant_id, created_at DESC, id DESC)` (partial: not archived, the default list order); `(tenant_id, status_id, id DESC)`, `(tenant_id, location_id, id DESC)`, `(tenant_id, category_id, id DESC)` (partial: not archived); `(tenant_id, warranty_end)`; trigram GIN on tag, serial, name (`(tenant_id, col gin_trgm_ops)` via btree_gin) and GIN `jsonb_path_ops` on `custom_data` (both unusable for their operators through RLS, see section 6) |
+| `app.asset` | M1 | Individual tracked item | `asset_tag`, `label_code` (opaque QR payload), `name`, `serial`, `category_id`, `model_id`, `status_id`, `location_id`, `company_id`, `vendor_id`, `parent_asset_id`, `purchase_date`, `purchase_cost_minor`, `currency`, `warranty_end`, `custom_data jsonb`, `external_source`/`external_id`; **0190:** `receipt_id` (the receipt the unit came in, ED-42); generated (0030): `asset_tag_key` = `lower(asset_tag)`, `serial_key` = `lower(serial)`, `search_text` = `lower(tag || chr(31) || serial || chr(31) || name)` | category, model, status, location, vendor, company, self (parent) | unique `(tenant_id, asset_tag_key)` (ED-12: covers archived assets), `(tenant_id, label_code)`, `(tenant_id, external_source, external_id)`; `(tenant_id, serial_key)`; `(tenant_id, created_at DESC, id DESC)` (partial: not archived, the default list order); `(tenant_id, status_id, id DESC)`, `(tenant_id, location_id, id DESC)`, `(tenant_id, category_id, id DESC)` (partial: not archived); `(tenant_id, warranty_end)`; **0190:** `asset_model_stock_idx` `(tenant_id, model_id, status_id) INCLUDE (location_id, archived_at)` (partial: `model_id` not null; replaces `asset_model_idx (tenant_id, model_id)`) and `(tenant_id, receipt_id)` (partial); trigram GIN on tag, serial, name (`(tenant_id, col gin_trgm_ops)` via btree_gin) and GIN `jsonb_path_ops` on `custom_data` (both unusable for their operators through RLS, see section 6) |
+
+#### 3.3.1 Model stock and receiving (ED-42, migration 0190; M2-REG-04)
+
+The units of a model are its assets; the API counts them by state with one grouped statement (`GET /v1/model-stock`). What the migration adds:
+
+| Entity | M | Purpose | Key columns | Notes |
+|---|---|---|---|---|
+| `app.asset_model.min_in_stock` | M2 | The optional minimum of a model's units **in stock** (live assets of the model in a status of state type `deployable`) | `integer`, `CHECK (min_in_stock IS NULL OR min_in_stock BETWEEN 0 AND 100000)` | NULL = no minimum; 0 = alert when none is left. Low = set, model live, `in_stock <= min_in_stock` |
+| `app.asset_model_stock_alert` | M2 | The per-model **low-stock latch**: one row while the model is alerted | PK `(tenant_id, model_id)`, `alerted_at` | composite FK to `asset_model`; tenant conventions with grants `select, insert, delete`. A row, not a column of `asset_model`, so raising or clearing it never bumps the model's `version` (the model form's `If-Match`). Written only by the outbox relay's re-evaluation |
+| `app.asset_receipt` | M2 | One **delivery** of units of one model received together (`POST /v1/asset-receipts`) | `model_id`, `location_id`, `unit_count` (1 to 500), `created_at`, `created_by` | unique `(tenant_id, id)`; composite FKs to `asset_model` and `location`; indexes `(tenant_id, created_at DESC, id DESC)` and `(tenant_id, model_id)`; grants `select, insert` (a receipt is never changed) |
+| `app.asset.receipt_id` | M2 | The receipt a unit came in | `uuid`, composite FK `asset_receipt_fk` to `asset_receipt` | partial index `asset_receipt_idx (tenant_id, receipt_id) WHERE receipt_id IS NOT NULL`; the asset list and label batch filter `receipt_id` (the ED-38 approach) |
+
+- **The counts index.** `asset_model_stock_idx` on `app.asset (tenant_id, model_id, status_id) INCLUDE (location_id, archived_at) WHERE model_id IS NOT NULL` replaces `asset_model_idx (tenant_id, model_id)`: the grouped count of a page of models (joined to the tenant's status labels for the state type) is an index-only scan, also with the location scope `location_id IN (...)` of ED-26. Its prefix still serves the `model_id` filter and the foreign-key checks.
+- **Queueing the re-evaluation.** Triggers queue ONE outbox event `asset_model.stock_changed` (`{ modelId }`, aggregate `asset_model`) per model and transaction when something changes a model's in-stock count, and only for models that have a minimum or are alerted: `asset_model_stock_ins` / `asset_model_stock_del` (after insert / delete on `asset`, per statement, with transition tables), `asset_model_stock_upd` (after update of `model_id`, `status_id`, `archived_at` on `asset`, per row, when the model, the status or the archived state really changed; both the old and the new model), `status_label_model_stock` (after update of `state_type` on `status_label`: every model with an asset in that status), `asset_model_minimum_changed` (after update of `min_in_stock` or `archived_at` on `asset_model`) and `asset_model_minimum_set` (after insert on `asset_model` with a minimum). They call `app.queue_model_stock_check(tenant, models[])`, which remembers the models already queued in the transaction-local setting `app.model_stock_queued` (a savepoint that rolls back takes its insert and its setting back together).
+- **Event ids made in SQL.** `app.new_event_id()` returns a UUIDv7 (48-bit Unix milliseconds of `clock_timestamp()`, version 7, the random rest of a v4), so the relay's creation order holds for rows the database writes itself. It is a function the trigger calls, not a column default, so ED-08 (no `uuidv7()` defaults; PostgreSQL 16 to 18) and `schema_lint()` rule 7 stand. Both functions are `SET search_path = pg_catalog`, not SECURITY DEFINER, `EXECUTE` revoked from PUBLIC and granted to `app_user`.
+- **The relay decides** (application, `registry/model-stock.ts`): it locks the model row `FOR NO KEY UPDATE` (asset inserts that only check the foreign key are not blocked), counts the in-stock units organisation-wide in a new statement, inserts the latch row and publishes `asset_model.low_stock` on entering low, deletes it on leaving low (re-arm).
 
 ### 3.4 Cross-cutting
 
@@ -208,7 +224,9 @@ The runtime schema is the SQL migrations (ADR 0001); `schema.sql` stays the desi
 | `app.next_asset_tag(prefix)` | Sequential per-tenant asset tags (`LAP-00001`) |
 | `app.ensure_partitions(from, months)` | Creates the monthly partitions of **both** `audit_log` and `asset_history` plus a default partition for each, with FORCE RLS and no grants; idempotent; returns the number created (owner only). Since migration 0180 it takes every lock it needs first, with NOWAIT (referenced tables, then the parents and default partitions), so it never deadlocks with a write; it fails with 55P03 instead and `ensurePartitions` (own transaction, `lock_timeout` 200 ms) retries with a growing pause (ED-28 "Partition DDL yields") |
 | `app.schema_lint()` | Returns violations: missing RLS/FORCE/policy form, no tenant-led index, any grant on a partition, non-invoker view, SECURITY DEFINER, dangerous runtime role, any `uuidv7()` column default (ED-08). Run at install and in CI |
-| trigger functions | `touch_row`, `fill_default_company`, `location_before_write`, `location_after_move`, `stock_movement_apply`, `assignment_check_accessory_stock`, `assignment_guard_update`, `attachment_owner_guard` (0170, ED-28) |
+| `app.new_event_id()` | [0190, ED-42] A UUIDv7 made in SQL for outbox rows the database writes itself (a function, not a column default: ED-08) |
+| `app.queue_model_stock_check(tenant_id, model_ids[])` | [0190, ED-42] Queues one `asset_model.stock_changed` outbox event per model and transaction, for the models among `model_ids` that have a minimum or are alerted (section 3.3.1) |
+| trigger functions | `touch_row`, `fill_default_company`, `location_before_write`, `location_after_move`, `stock_movement_apply`, `assignment_check_accessory_stock`, `assignment_guard_update`, `attachment_owner_guard` (0170, ED-28), `asset_model_stock_inserted`, `asset_model_stock_deleted`, `asset_model_stock_updated`, `status_label_model_stock`, `asset_model_minimum_changed` (0190, ED-42) |
 
 ## 4. ER diagram (M1 + M2)
 
@@ -260,6 +278,9 @@ erDiagram
     CATEGORY ||--o{ CONSUMABLE : classifies
     MANUFACTURER |o--o{ ASSET_MODEL : makes
     ASSET_MODEL |o--o{ ASSET : instance_of
+    ASSET_MODEL ||--o| ASSET_MODEL_STOCK_ALERT : "latched by"
+    ASSET_MODEL ||--o{ ASSET_RECEIPT : "received in"
+    ASSET_RECEIPT |o--o{ ASSET : "brought"
     STATUS_LABEL ||--o{ ASSET : state_of
     VENDOR |o--o{ ASSET : supplied
     LOCATION |o--o{ ASSET : holds
@@ -431,6 +452,19 @@ erDiagram
         uuid manufacturer_id FK
         text name
         text model_number
+        integer min_in_stock
+    }
+    ASSET_MODEL_STOCK_ALERT {
+        uuid tenant_id PK
+        uuid model_id PK
+        timestamptz alerted_at
+    }
+    ASSET_RECEIPT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid model_id FK
+        uuid location_id FK
+        integer unit_count
     }
     STATUS_LABEL {
         uuid id PK
@@ -459,6 +493,7 @@ erDiagram
         uuid department_id FK
         uuid vendor_id FK
         uuid parent_asset_id FK
+        uuid receipt_id FK
         bigint purchase_cost_minor
         date warranty_end
         jsonb custom_data
@@ -689,6 +724,7 @@ Built-in roles (seeded per tenant; custom roles are v2): `tenant_admin` (`*`), `
 - **Location subtree**: `ancestor_ids @> ARRAY[<id>]` for the asset `location_id` filter with `include_sublocations`; under RLS the array operator is not leakproof, so it runs over the tenant's (small) location table and the asset side is a uuid `IN`. Role scopes (ED-26) work the same way: `location_id IN (SELECT id FROM app.location WHERE ancestor_ids && <roots>)` on the scoped table's `(tenant_id, location_id)` index.
 - **Who has what**: open assignments via partial indexes on `checked_in_at IS NULL` (per person, location, target asset, accessory, pool, due date); one open custody per asset is a partial unique index.
 - **Overdue and low stock** are views (`v_overdue_checkouts`, `v_low_stock`) over those indexes.
+- **Model stock** (ED-42): the units of a page of models by state are one `GROUP BY model_id` over `asset_model_stock_idx (tenant_id, model_id, status_id) INCLUDE (location_id, archived_at)`, an index-only scan joined to the tenant's status labels; the location scope is the same uuid `IN` on the included `location_id`. Measured p95 on 2 x 50,000 assets: 10 ms (one model) to 62 ms (with `include_total`).
 - **audit_log** and **asset_history**: per-tenant time index plus entity and actor indexes (history: `(tenant_id, asset_id, at DESC, id DESC)`); retention by tier, offboarding and DSAR deletion go through the retention role planned for M4 (ED-06). Queries should filter on `at` where they can so the planner prunes partitions.
 
 ## 7. Invariants: database versus application
@@ -698,6 +734,8 @@ Built-in roles (seeded per tenant; custom roles are v2): `tenant_admin` (`*`), `
 | Tenant isolation (read, write, reference) | DB: RLS FORCE + composite FKs + `app_user` privileges |
 | Asset has one open custody period; exactly one item and one target per assignment; loan needs a due date | DB: partial unique index + CHECKs |
 | Accessory check-out cannot exceed stock; consumable cannot go negative | DB: triggers + CHECK |
+| Every change of a model's in-stock count is re-evaluated against its minimum, once per model and transaction; one alert per crossing (ED-42) | DB: triggers queue the outbox event; App: the relay counts under the model's row lock and keeps the latch row |
+| A receipt creates every unit or none | App: one transaction (`POST /v1/asset-receipts`) |
 | Category kind matches the owner (asset/accessory/consumable); asset category equals model category | DB: composite FKs |
 | Location hierarchy: no cycles, path and depth correct | DB: triggers |
 | Audit log, asset history and stock ledger are append-only; partitions are not directly readable | DB: grants |
@@ -731,6 +769,7 @@ Built-in roles (seeded per tenant; custom roles are v2): `tenant_admin` (`*`), `
 | Access (15): users, roles, companies, api-keys, invitation resend/revoke, user sessions list/revoke, MFA reset | app.user_account, role, role_assignment, invitation, company, api_key; identity.api_key_lookup, invitation_token, session, mfa_factor, mfa_recovery_code |
 | Search (1): `GET /v1/search` (M1: asset, model, category) | app.asset, asset_model, category (trigram indexes); person and location from M2 |
 | Assets (9) incl. scan resolve, history, assignments | app.asset, asset_history, assignment, attachment |
+| Model stock and receiving (4, ED-42): `GET /v1/model-stock`, `GET /v1/models/{id}/stock`, `POST /v1/asset-receipts`, `POST /v1/asset-receipts/check` | app.asset_model, asset, status_label (counts), asset_model_stock_alert (written by the relay), asset_receipt, asset_history, audit_log, outbox_event |
 | Custody (3): checkout, checkin, transfer | app.assignment, transfer, asset, asset_history, audit_log, outbox_event, idempotency_key. Responses carry the updated asset and the assignment (ED-13) |
 | Categories, Manufacturers, Vendors, Models, Status labels, Custom fields (5 each) | app.category, manufacturer, vendor, asset_model, status_label, custom_field_def |
 | Locations (5), People (6) | app.location, person, assignment |

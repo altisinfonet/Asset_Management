@@ -476,6 +476,9 @@ CREATE TABLE app.asset_model (
   default_depreciation_months integer CHECK (default_depreciation_months IS NULL OR default_depreciation_months >= 0),
   eol_date                    date,
   notes                       text,
+  -- [M2 0190, ED-42] minimum of IN-STOCK units (live assets of the model, status of state type deployable);
+  -- NULL = no minimum, 0 = tell me when none is left. The alert latch is a row of asset_model_stock_alert.
+  min_in_stock                integer CHECK (min_in_stock IS NULL OR min_in_stock BETWEEN 0 AND 100000),
   created_at                  timestamptz NOT NULL DEFAULT now(),
   updated_at                  timestamptz NOT NULL DEFAULT now(),
   created_by                  uuid,
@@ -557,6 +560,34 @@ CREATE TABLE app.asset_tag_counter (
 -- B6. [M1] Asset registry
 -- -----------------------------------------------------------------------------
 
+-- [M2 0190, ED-42] the per-model low-stock latch: one row while the model is alerted. A row, not a column
+-- of asset_model, so setting or clearing it never bumps the model's version (the model form's If-Match).
+-- Written only by the outbox relay's re-evaluation (registry ModelStockSubscriber), see B11a.
+CREATE TABLE app.asset_model_stock_alert (
+  tenant_id  uuid NOT NULL REFERENCES app.tenant (id),
+  model_id   uuid NOT NULL,
+  alerted_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, model_id),
+  FOREIGN KEY (tenant_id, model_id) REFERENCES app.asset_model (tenant_id, id)
+);
+
+-- [M2 0190, ED-42] one delivery of units of one model received together (POST /v1/asset-receipts, all or
+-- nothing, at most 500 units); asset.receipt_id marks its units (the list and label filter receipt_id).
+CREATE TABLE app.asset_receipt (
+  id          uuid PRIMARY KEY,
+  tenant_id   uuid NOT NULL REFERENCES app.tenant (id),
+  model_id    uuid NOT NULL,
+  location_id uuid,
+  unit_count  integer NOT NULL CHECK (unit_count BETWEEN 1 AND 500),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  created_by  uuid,
+  UNIQUE (tenant_id, id),
+  FOREIGN KEY (tenant_id, model_id)    REFERENCES app.asset_model (tenant_id, id),
+  FOREIGN KEY (tenant_id, location_id) REFERENCES app.location (tenant_id, id)
+);
+CREATE INDEX asset_receipt_created_idx ON app.asset_receipt (tenant_id, created_at DESC, id DESC);
+CREATE INDEX asset_receipt_model_idx   ON app.asset_receipt (tenant_id, model_id);
+
 CREATE TABLE app.asset (
   id                  uuid PRIMARY KEY,
   tenant_id           uuid NOT NULL REFERENCES app.tenant (id),
@@ -582,6 +613,7 @@ CREATE TABLE app.asset (
   custom_data         jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(custom_data) = 'object'),
   external_source     text,                                -- e.g. 'snipe_it', 'google_admin'
   external_id         text,
+  receipt_id          uuid,                                -- [M2 0190, ED-42] the receipt the unit came in
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
   created_by          uuid,
@@ -599,6 +631,7 @@ CREATE TABLE app.asset (
   FOREIGN KEY (tenant_id, department_id) REFERENCES app.department (tenant_id, id),
   FOREIGN KEY (tenant_id, vendor_id)   REFERENCES app.vendor (tenant_id, id),
   FOREIGN KEY (tenant_id, parent_asset_id) REFERENCES app.asset (tenant_id, id),
+  CONSTRAINT asset_receipt_fk FOREIGN KEY (tenant_id, receipt_id) REFERENCES app.asset_receipt (tenant_id, id),
   CHECK (parent_asset_id IS DISTINCT FROM id),
   CHECK (purchase_cost_minor IS NULL OR currency IS NOT NULL),
   CHECK ((external_source IS NULL) = (external_id IS NULL))
@@ -608,7 +641,11 @@ CREATE INDEX asset_serial_idx   ON app.asset (tenant_id, lower(serial)) WHERE se
 CREATE INDEX asset_status_idx   ON app.asset (tenant_id, status_id, id DESC) WHERE archived_at IS NULL;
 CREATE INDEX asset_location_idx ON app.asset (tenant_id, location_id, id DESC) WHERE archived_at IS NULL;
 CREATE INDEX asset_category_idx ON app.asset (tenant_id, category_id, id DESC) WHERE archived_at IS NULL;
-CREATE INDEX asset_model_idx    ON app.asset (tenant_id, model_id) WHERE model_id IS NOT NULL;
+-- [M2 0190, ED-42] replaces asset_model_idx (tenant_id, model_id): the grouped count of GET /v1/model-stock is an
+-- index-only scan, also with the location scope of ED-26; the prefix still serves the model_id filter and the FKs
+CREATE INDEX asset_model_stock_idx ON app.asset (tenant_id, model_id, status_id)
+  INCLUDE (location_id, archived_at) WHERE model_id IS NOT NULL;
+CREATE INDEX asset_receipt_idx  ON app.asset (tenant_id, receipt_id) WHERE receipt_id IS NOT NULL;  -- [M2 0190]
 CREATE INDEX asset_company_idx  ON app.asset (tenant_id, company_id);
 CREATE INDEX asset_vendor_idx   ON app.asset (tenant_id, vendor_id) WHERE vendor_id IS NOT NULL;
 CREATE INDEX asset_department_idx ON app.asset (tenant_id, department_id) WHERE department_id IS NOT NULL;
@@ -1495,6 +1532,137 @@ CREATE TABLE app.outbox_event (
 CREATE INDEX outbox_event_pending_idx ON app.outbox_event (tenant_id, id) WHERE published_at IS NULL;
 
 -- -----------------------------------------------------------------------------
+-- B11a. [M2 0190, ED-42] Model stock: queueing the low-stock re-evaluation
+--      When anything that changes a model's in-stock count happens (an asset is created, deleted, gets
+--      another model, status or archive state; a status label changes its state type; a model's minimum
+--      or archive state changes; a model is created with a minimum), triggers queue ONE outbox event
+--      asset_model.stock_changed per model and transaction, only for models that have a minimum or are
+--      alerted. The outbox relay re-evaluates the model after the commit, under its row lock
+--      (FOR NO KEY UPDATE), flips the latch app.asset_model_stock_alert and publishes asset_model.low_stock
+--      on a crossing. Counting after the commit avoids a lock on the model in every asset write.
+-- -----------------------------------------------------------------------------
+
+-- A UUIDv7 (48-bit Unix milliseconds, version 7, the random rest of a v4) for rows the database writes
+-- itself. PostgreSQL 18's uuidv7() is not used: the schema runs on 16, 17 and 18. A function the triggers
+-- call, not a column default, so ED-08 and schema_lint() rule 7 stand.
+CREATE FUNCTION app.new_event_id() RETURNS uuid
+LANGUAGE sql VOLATILE SET search_path = pg_catalog AS $$
+  SELECT encode(
+           set_bit(set_bit(
+             overlay(uuid_send(gen_random_uuid())
+                     placing substring(int8send(floor(extract(epoch from clock_timestamp()) * 1000)::bigint) from 3)
+                     from 1 for 6),
+             52, 1), 53, 1),
+           'hex')::uuid
+$$;
+
+-- Queues asset_model.stock_changed for the models among p_models that have a minimum or are alerted, once
+-- per model and transaction (app.model_stock_queued is a transaction-local setting; a savepoint that rolls
+-- back takes its insert and its setting back together).
+CREATE FUNCTION app.queue_model_stock_check(p_tenant uuid, p_models uuid[]) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE
+  v_done  text := coalesce(current_setting('app.model_stock_queued', true), '');
+  v_model uuid;
+  v_added boolean := false;
+BEGIN
+  IF p_tenant IS NULL OR p_models IS NULL OR cardinality(p_models) = 0 THEN
+    RETURN;
+  END IF;
+  FOR v_model IN
+    SELECT m.id FROM app.asset_model m
+     WHERE m.tenant_id = p_tenant AND m.id = ANY (p_models)
+       AND (m.min_in_stock IS NOT NULL
+            OR EXISTS (SELECT 1 FROM app.asset_model_stock_alert s
+                        WHERE s.tenant_id = m.tenant_id AND s.model_id = m.id))
+     ORDER BY m.id
+  LOOP
+    IF strpos(v_done, v_model::text) = 0 THEN
+      INSERT INTO app.outbox_event (id, tenant_id, event_type, aggregate_type, aggregate_id, payload)
+      VALUES (app.new_event_id(), p_tenant, 'asset_model.stock_changed', 'asset_model', v_model,
+              jsonb_build_object('modelId', v_model));
+      v_done := v_done || v_model::text || ',';
+      v_added := true;
+    END IF;
+  END LOOP;
+  IF v_added THEN
+    PERFORM set_config('app.model_stock_queued', v_done, true);
+  END IF;
+END
+$$;
+
+CREATE FUNCTION app.asset_model_stock_inserted() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM app.queue_model_stock_check(n.tenant_id, array_agg(DISTINCT n.model_id))
+     FROM new_rows n WHERE n.model_id IS NOT NULL GROUP BY n.tenant_id;
+  RETURN NULL;
+END
+$$;
+
+CREATE FUNCTION app.asset_model_stock_deleted() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM app.queue_model_stock_check(o.tenant_id, array_agg(DISTINCT o.model_id))
+     FROM old_rows o WHERE o.model_id IS NOT NULL GROUP BY o.tenant_id;
+  RETURN NULL;
+END
+$$;
+
+CREATE FUNCTION app.asset_model_stock_updated() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM app.queue_model_stock_check(new.tenant_id, ARRAY[old.model_id, new.model_id]);
+  RETURN NULL;
+END
+$$;
+
+CREATE FUNCTION app.status_label_model_stock() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM app.queue_model_stock_check(new.tenant_id, ARRAY(
+    SELECT DISTINCT a.model_id FROM app.asset a
+     WHERE a.tenant_id = new.tenant_id AND a.status_id = new.id AND a.model_id IS NOT NULL));
+  RETURN NULL;
+END
+$$;
+
+CREATE FUNCTION app.asset_model_minimum_changed() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM app.queue_model_stock_check(new.tenant_id, ARRAY[new.id]);
+  RETURN NULL;
+END
+$$;
+
+CREATE TRIGGER asset_model_stock_ins AFTER INSERT ON app.asset
+  REFERENCING NEW TABLE AS new_rows
+  FOR EACH STATEMENT EXECUTE FUNCTION app.asset_model_stock_inserted();
+CREATE TRIGGER asset_model_stock_del AFTER DELETE ON app.asset
+  REFERENCING OLD TABLE AS old_rows
+  FOR EACH STATEMENT EXECUTE FUNCTION app.asset_model_stock_deleted();
+CREATE TRIGGER asset_model_stock_upd AFTER UPDATE OF model_id, status_id, archived_at ON app.asset
+  FOR EACH ROW
+  WHEN (old.model_id IS DISTINCT FROM new.model_id
+        OR old.status_id IS DISTINCT FROM new.status_id
+        OR (old.archived_at IS NULL) <> (new.archived_at IS NULL))
+  EXECUTE FUNCTION app.asset_model_stock_updated();
+CREATE TRIGGER status_label_model_stock AFTER UPDATE OF state_type ON app.status_label
+  FOR EACH ROW WHEN (old.state_type IS DISTINCT FROM new.state_type)
+  EXECUTE FUNCTION app.status_label_model_stock();
+CREATE TRIGGER asset_model_minimum_changed AFTER UPDATE OF min_in_stock, archived_at ON app.asset_model
+  FOR EACH ROW
+  WHEN (old.min_in_stock IS DISTINCT FROM new.min_in_stock
+        OR (old.archived_at IS NULL) <> (new.archived_at IS NULL))
+  EXECUTE FUNCTION app.asset_model_minimum_changed();
+CREATE TRIGGER asset_model_minimum_set AFTER INSERT ON app.asset_model
+  FOR EACH ROW WHEN (new.min_in_stock IS NOT NULL)
+  EXECUTE FUNCTION app.asset_model_minimum_changed();
+
+REVOKE ALL ON FUNCTION app.new_event_id() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.queue_model_stock_check(uuid, uuid[]) FROM PUBLIC;
+
+-- -----------------------------------------------------------------------------
 -- B12. [M1] audit_log: append-only, partitioned by month on "at"
 --      (app.asset_history, defined in B9, follows the same rules and shares the factory below)
 --      * no FKs (the log must outlive the rows it describes)
@@ -1944,6 +2112,10 @@ GRANT SELECT, INSERT ON app.loaner_pool_member TO app_user;                     
 GRANT SELECT, INSERT ON app.audit_log, app.asset_history, app.stock_movement, app.loan_alert TO app_user;   -- partitioned tables: PARENT only
 GRANT SELECT ON app.v_accessory_availability, app.v_overdue_checkouts, app.v_low_stock TO app_user;
 GRANT EXECUTE ON FUNCTION app.provision_tenant(uuid, text, text, text, text), app.next_asset_tag(text) TO app_user;
+-- [M2 0190, ED-42] model stock: the latch (insert and delete by the relay), receipts (never changed), the queue functions
+GRANT SELECT, INSERT, DELETE ON app.asset_model_stock_alert TO app_user;
+GRANT SELECT, INSERT ON app.asset_receipt TO app_user;
+GRANT EXECUTE ON FUNCTION app.new_event_id(), app.queue_model_stock_check(uuid, uuid[]) TO app_user;
 
 -- identity: narrow, per table
 GRANT SELECT, INSERT, UPDATE         ON identity.tenant_directory   TO app_user;

@@ -685,12 +685,16 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   - **One grouped count over one index.** Migration 0190 replaces `asset_model_idx (tenant_id, model_id)` with
     `asset_model_stock_idx (tenant_id, model_id, status_id) INCLUDE (location_id, archived_at) WHERE model_id IS NOT NULL`
     (its prefix still serves the `model_id` filter and the foreign-key checks). The counts of a page are ONE statement: the
-    page of models first, then `GROUP BY model_id` over exactly those models joined to the tenant's handful of status
-    labels, an index-only scan (`registry/model-stock.ts`); a `low_stock` filter counts the candidate models first and pages
-    after. Measured on 2 x 50,000 assets with `PERF=1` (p95): first page 36.9 ms, `include_total` 61.9 ms, `low_stock=true`
-    21.5 ms, `low_stock=false` 33.5 ms, a user scoped to one site 46.6 ms, one model 10.4 ms; budgets 300 ms for the list
-    shapes and 150 ms for one model (`test/perf/model-stock-perf.e2e.test.ts`, entry `model-stock` in
-    `scripts/ci/perf-budgets.json`), and the plan check asserts the index-only scan.
+    page of models first, then, for each of those models, a lateral `GROUP BY status_id` straight off the index (an
+    index-only scan that returns the rows in (model, status) order, so the grouping streams without a sort), and only those
+    few (model, status) groups are joined to the status labels for their state type (`registry/model-stock.ts`); a
+    `low_stock` filter counts the candidate models first and pages after. A first version joined every asset row to its
+    status label: on the demo perf seed (50,000 assets in 19 models) that cost 104 ms per call and `perf-check.mjs` measured
+    p95 297 ms of the 300 ms budget under 10 connections; the lateral form takes 14 ms and p95 58 ms. Measured on 2 x
+    50,000 assets with `PERF=1` (p95): first page 26.9 ms, `include_total` 37.2 ms, `low_stock=true` 25.2 ms,
+    `low_stock=false` 23.2 ms, a user scoped to one site 94.3 ms, one model 9.6 ms; budgets 300 ms for the list shapes and
+    150 ms for one model (`test/perf/model-stock-perf.e2e.test.ts`, entry `model-stock` in `scripts/ci/perf-budgets.json`),
+    and the plan check asserts the index-only scan.
   - **Location scope (ED-26).** A location-scoped principal's counts cover only the assets inside its scope (the usual
     `location_id IN (...)` predicate, which the included `location_id` keeps index-only); the models themselves are the
     tenant-wide catalogue. `low_stock` then compares the minimum with the counts that caller sees.

@@ -181,7 +181,7 @@ errors; all are fixed.
 
 | Change | Stories |
 | ------ | ------- |
-| **Stock**, tab **Models**: every model with Total, In stock, Assigned, Not deployable, Lost and Archived, each number opening the asset list with that filter; a model page; a site-limited user counts only its site's units (one grouped count over a new index, p95 under 62 ms on 2 x 50,000 assets; ED-42, migration 0190) ✅ | REG-04 |
+| **Stock**, tab **Models**: every model with Total, In stock, Assigned, Not deployable, Lost and Archived, each number opening the asset list with that filter; a model page; a site-limited user counts only its site's units (one grouped count over a new index, p95 under 95 ms on 2 x 50,000 assets; ED-42, migration 0190) ✅ | REG-04 |
 | **Minimum in stock** per model (Settings > Models, **Edit minimum**): **Low stock** badge, low models first on the dashboard, the notification **Low model stock** once per crossing to the people who add assets for the whole organisation ✅ | REG-04 |
 | **Receive units**: a delivery of one model by serial number (one per line, scanner-friendly, up to 500), checked as you type, every unit or none, then **Print labels for these assets** and **View assets** ✅ | REG-04 |
 | Guide 9 [Receive stock](guides/09-receive-stock.md) (draft; screenshots to be shot) ✅ | DOC-01 |

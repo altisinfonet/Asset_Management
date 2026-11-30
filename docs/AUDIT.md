@@ -136,6 +136,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.33 | 2026-11-26 | Release 0.2.9: fixes from the automated run of the founder walk-through (ED-34 to ED-39) | 8 app bugs and 7 checklist/guide errors fixed; walk-through steps 17, 24, 25-28, 39 re-run through the UI: pass; API e2e 798/798 direct and pooled, real-stack 72/72, mock 768/768 |
 | B.34 | 2026-11-27 | Release 0.2.10: import polish before the founder's real-file trial (M2-IMP-10, ED-40) | IMP-10 and five import fixes; four sample files and a Unicode text file checked through the UI: 11/11; API e2e 803/803 direct and pooled (one relay-race flake, rerun), real-stack 72/72, mock 775/775 |
 | B.35 | 2026-11-30 | Release 0.2.11: the currency a price column's header names (ED-41) | "Price (Rs)" gives INR to its plain numbers; the school sample through the UI: 93 assets, all INR; API e2e 806/806 direct and pooled, real-stack 72/72, mock 780/780 |
+| B.36 | 2026-11-30 | Release 0.2.12: model stock and receiving (M2-REG-04, ED-42) | Units of each model by state, a minimum with a Low model stock alert, receiving N units in one request; the counts query rewritten after perf-check (p95 297 to 58 ms); API e2e 823/823 direct and pooled, real-stack 77/77, mock 805/805; UI check passed |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -956,6 +957,64 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   the database: the 93 assets the two imports created are all INR (0 USD). Pass.
 - **Seen, not changed:** none.
 - **Open:** as in B.34 (the founder's part of M2, deferred until the hardware and real files are there).
+
+### B.36 Release 0.2.12: model stock and receiving - 2026-11-30 (version 0.2.12)
+
+- **Scope:** branch `model-stock` from `main` (`689fc46`): story M2-REG-04 (new, done), ED-42, migration 0190 (range
+  0190-0199), ADR 0005 and 0008 amended. Contract through `gen.mjs`: `GET /v1/model-stock`, `GET /v1/models/{id}/stock`,
+  `POST /v1/asset-receipts` (Idempotency-Key required), `POST /v1/asset-receipts/check`, `AssetModel.min_in_stock`, the
+  asset list and `LabelAssetFilter` filter `receipt_id`; api-client and API.md regenerated (209 operations). New
+  notification type `asset_model.low_stock` (**Low model stock**), audited action `asset_receipt.created`, guide 9.
+- **What changed (item, fix, test):**
+  - **Counts by model:** Total, In stock, Assigned, Not deployable, Lost and Archived per model, each linked to the asset
+    list with the same filter; a location-scoped user counts only its scope. One statement over the new index
+    `asset_model_stock_idx` (replaces `asset_model_idx`). API e2e (each count equals its list; paging, filters, cursor
+    binding; a scoped user), route replay and scoped replay cases, the registry contract walk, unit tests of the SQL.
+  - **Minimum and alert:** triggers queue `asset_model.stock_changed` once per model and transaction; the relay counts
+    under the model's row lock and keeps a latch row (`asset_model_stock_alert`, never bumps the model's version).
+    API e2e: the crossing at the minimum, still low (no second notice), re-arm above it, the next crossing, a minimum set
+    and cleared, a model created with a minimum, a status edit, one queued event for a 20-unit receipt, a redelivered
+    event notifies once, a scoped `asset:create` holder is never told, viewers are not told.
+  - **Receiving:** all or nothing, automatic tags, one `created` history entry per unit, one audit entry; duplicates and
+    taken serials refused with ED-35's words ("another asset" outside the caller's scope); 500 per receipt; replay by
+    Idempotency-Key; a failure on the third unit (test trigger) leaves no receipt and no unit; a scoped user only into
+    its scope. Web: the Models tab under Stock, the model page with Edit minimum, the receive form (Enter adds a line,
+    live check, key kept for retries), Minimum in stock in Settings, low models on the dashboard, the asset list's model,
+    not-deployable and receipt filters; MSW parity; web unit, mock e2e with axe in light and dark, real-stack spec.
+- **Result** on the final code (compose project `atstk`, host ports 29000 to 29901, fresh stacks with `down -v`; the
+  founder's `assettracker` stack and folder untouched): `pnpm install --frozen-lockfile` clean; `turbo run lint typecheck
+  test build --force` 21/21, 0 cached (API unit 689, web 901, api-client 14, ui-tokens 15, schemas 3); `format:check`
+  clean; `gen.mjs` reproduces `openapi.yaml`, `gen-api-md --check`, api-client `generate:check` and Redocly (valid)
+  clean; `db:pull` no drift, `schema:lint` 0 violations; API e2e with `ADMIN_DATABASE_URL`, mail, MinIO and clamd:
+  823/823 in 70 files direct and 823/823 through PgBouncer with the `app_one` negative control, 0 skipped
+  (`assert-no-skips.mjs`); web mock e2e 805/805 (Chrome); web real-stack e2e 77/77.
+- **Performance:** `model-stock-perf.e2e.test.ts` with `PERF=1` on 2 x 50,000 assets (p95): first page 26.9 ms,
+  `include_total` 37.2 ms, `low_stock=true` 25.2 ms, `low_stock=false` 23.2 ms, scoped to one site 94.3 ms, one model
+  9.6 ms (budgets 300 / 150 ms), index-only scan of `asset_model_stock_idx` asserted. `perf-check.mjs` against the demo
+  perf seed (`perf-seed.sh`, 2 x 50,000, 10 connections): model-stock p95 58.4 ms (budget 300), the other budgets unchanged
+  and passing.
+- **Found and fixed during the verification:**
+  - `perf-check.mjs` on the perf seed first measured model-stock p95 297 ms (p50 249) of its 300 ms budget: the first
+    query joined every asset row to its status label (104 ms for 50,000 assets in 19 models). The counts now group each
+    model's assets by status in a lateral subquery straight off the index (14 ms; `22e34a6`).
+  - Pooled API e2e failed twice in the partition test (`could not obtain lock on relation "app.asset"`, the known
+    `ensurePartitions` item of section C): the new perf file's 50,000-row seeds ran next to registry-perf's. The ordinary
+    run now seeds 5,000 per tenant (50,000 with `PERF=1`; `eccee65`); the vitest results cache, which runs failed files
+    first, was cleared before the final runs.
+  - The real-stack spec expected `/assets?...` links; the production export writes `/assets/?...` (`a3004f0`).
+  - The first full mock e2e run had one failure in an existing spec (`a11y-scope`, the Users "Room 204" option in dark
+    mode, under load); it passed alone and in the full rerun (805/805).
+  - Doc finding not fixed: `docs/engineering/schema.sql` does not define `app.tenant_guard()`, which `ensure_partitions`
+    (0180 section) calls, so the file does not run as is (predates this release; found by the documentation check).
+- **UI check through the real screens** (automated Chrome, production export, owner of Acme, fresh demo stack): Receive
+  units for Catalyst 1000-24T (Total 1, In stock 0) with five pasted serials, the third the serial of NET00004: the form
+  showed "Line 3: Serial number SN-0162 is already used by NET00004." and **Create** stayed disabled; with the line fixed,
+  **Create 5 assets** gave "5 assets created"; **Print labels for these assets** opened the dialog with "5 assets match the
+  current filter", **Generate PDF** made a batch of 5 that became ready; the counts went to Total 6, In stock 5. **Edit
+  minimum** 10 (above 5 in stock): the model page showed "Low stock: 5 in stock (minimum 10).", the Models list the **Low
+  stock** badge (also under **Low stock only**), and the bell "Low stock: Catalyst 1000-24T ... 5 in stock (minimum 10)."
+  linking to the model page. Pass. Guide 9's nine pictures were shot on the same kind of fresh stack.
+- **Open:** as in B.35.
 
 ---
 

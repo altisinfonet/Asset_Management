@@ -76,7 +76,7 @@ serial number. Branch `model-stock` from `main` (`689fc46`); the release commit 
 
 - **Migration 0190**: `asset_model.min_in_stock`, the tables `asset_model_stock_alert` (the low-stock latch, a row so the
   model's version never moves) and `asset_receipt`, `asset.receipt_id`, and the index `asset_model_stock_idx`, which replaces
-  `asset_model_idx` so the counts are one index-only scan (p95 10 to 62 ms on 2 x 50,000 assets). Triggers queue one
+  `asset_model_idx` so the counts are one index-only scan (p95 10 to 94 ms on 2 x 50,000 assets; 58 ms in `perf-check.mjs` on the demo perf seed). Triggers queue one
   re-evaluation per model and transaction; the outbox relay counts after the commit under the model's row lock (ED-42).
 - **Location scoping**: a site-limited user counts only the units of its site, must receive into a location of its site,
   and sees a serial used at another site as "already used by another asset" (no tag).

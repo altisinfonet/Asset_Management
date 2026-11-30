@@ -9,16 +9,16 @@ describe('model stock SQL (M2-REG-04, ED-42)', () => {
   it('pages the models first and counts only the models of the page', () => {
     const sql = sqlOf({ limit: '20' });
     expect(sql).toMatch(/with page as \(.*limit \$\d+ \), c as \(/);
-    expect(sql).toContain('where a.model_id in (select id from page)');
+    expect(sql).toContain('from (select id from page) as p (id) cross join lateral');
     expect(sql).not.toContain('cand');
     // no location scope outside a scoped request
-    expect(sql).toContain('and true group by a.model_id');
+    expect(sql).toContain('and true group by a.tenant_id, a.status_id');
   });
 
   it('a low-stock filter counts the candidate models before paging, and "true" keeps only models with a minimum', () => {
     const low = sqlOf({ low_stock: 'true' });
     expect(low).toContain('m.min_in_stock is not null');
-    expect(low).toContain('where a.model_id in (select id from cand)');
+    expect(low).toContain('from (select id from cand) as p (id) cross join lateral');
     expect(low).toMatch(
       /where \(m\.min_in_stock is not null and coalesce\(c\.in_stock, 0\) <= m\.min_in_stock\)/,
     );
@@ -34,9 +34,9 @@ describe('model stock SQL (M2-REG-04, ED-42)', () => {
 
   it('counts every live unit in total and keeps archived ones apart', () => {
     const sql = sqlOf({});
-    expect(sql).toContain('count(*) filter (where a.archived_at is null)::int as total');
+    expect(sql).toContain('coalesce(sum(g.live), 0)::int as total');
     expect(sql).toContain("s.state_type in ('undeployable', 'pending', 'archived')");
-    expect(sql).toContain('count(*) filter (where a.archived_at is not null)::int as archived');
+    expect(sql).toContain('coalesce(sum(g.gone), 0)::int as archived');
   });
 });
 

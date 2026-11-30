@@ -61,7 +61,8 @@ export function modelCounts(modelId: string, scope: string[] | null): Counts {
       continue;
     }
     const state = stateOf.get(asset.status_id);
-    if (state !== 'archived') counts.total += 1;
+    // every live unit, whatever its status: in_stock + assigned + not_deployable + lost
+    counts.total += 1;
     if (state === 'deployable') counts.in_stock += 1;
     else if (state === 'deployed') counts.assigned += 1;
     else if (state === 'lost') counts.lost += 1;

@@ -44,7 +44,7 @@ function expected(modelId: string, inside?: (locationId?: string | null) => bool
   const live = mine.filter((a) => !a.archived_at);
   const of = (...types: string[]) => live.filter((a) => types.includes(state(a.status_id))).length;
   return {
-    total: live.filter((a) => state(a.status_id) !== 'archived').length,
+    total: live.length,
     in_stock: of('deployable'),
     assigned: of('deployed'),
     not_deployable: of('undeployable', 'pending', 'archived'),
@@ -75,6 +75,11 @@ describe('mock model stock', () => {
       counts: expected(CHROMEBOOK_3100),
       low_stock: false,
     });
+    // total = every live unit = the sum of the states = the asset list of the model
+    const { total, in_stock, assigned, not_deployable, lost } = chromebook.counts;
+    expect(total).toBe(in_stock + assigned + not_deployable + lost);
+    const listed = await assetsApi.list({ model_id: [CHROMEBOOK_3100], include_total: true });
+    expect(listed.page.total).toBe(total);
     const projector = page.data.find((m) => m.model_id === EB_X49)!;
     expect(projector.min_in_stock).toBe(3);
     expect(projector.low_stock).toBe(projector.counts.in_stock <= 3);

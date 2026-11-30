@@ -57,6 +57,16 @@ test.describe('model stock', () => {
     await expect(page.getByTestId('assets-range')).toContainText(`of ${inStock}`);
     await expect(page.getByRole('combobox', { name: 'Model' })).toContainText('Latitude 5440');
 
+    // Total is every live unit: the asset list of the model shows the same number
+    await page.goBack();
+    const total = await countOf(page, 'count-total');
+    await page
+      .getByRole('row', { name: /Latitude 5440/ })
+      .getByTestId('count-total')
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/assets/?\\?model_id=${LATITUDE}$`));
+    await expect(page.getByTestId('assets-range')).toContainText(`of ${total}`);
+
     await page.goBack();
     await page.getByRole('checkbox', { name: 'Low stock only' }).click();
     await expect(page.getByTestId('model-stock-range')).toHaveText('Showing 1-1 of 1');

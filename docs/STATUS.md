@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-11-30 (v0.2.13 prepared: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
+_Last updated: 2026-11-30 (v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
 one-screen summary._
 
 Related pages: [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
@@ -184,12 +184,19 @@ errors; all are fixed.
 | **Stock**, tab **Models**: every model with Total, In stock, Assigned, Not deployable, Lost and Archived, each number opening the asset list with that filter; a model page; a site-limited user counts only its site's units (one grouped count over a new index, p95 under 95 ms on 2 x 50,000 assets; ED-42, migration 0190) ✅ | REG-04 |
 | **Minimum in stock** per model (Settings > Models, **Edit minimum**): **Low stock** badge, low models first on the dashboard, the notification **Low model stock** once per crossing to the people who add assets for the whole organisation ✅ | REG-04 |
 | **Receive units**: a delivery of one model by serial number (one per line, scanner-friendly, up to 500), checked as you type, every unit or none, then **Print labels for these assets** and **View assets** ✅ | REG-04 |
-| Guide 9 [Receive stock](guides/09-receive-stock.md) (draft; screenshots to be shot) ✅ | DOC-01 |
+| Guide 9 [Receive stock](guides/09-receive-stock.md) (draft) with its nine screenshots ✅ | DOC-01 |
+
+### Tidy filters on the asset list ✅ (v0.2.13, 2026-11-30)
+
+| Change | Stories |
+| ------ | ------- |
+| The filters of the asset list are a grid of equal columns that follows the width of the list (1 on a phone, up to 6 on a wide screen), every label and box in line; **Overdue only** and **Include sublocations** on one line under the grid; a chosen custom field's value in its own box; nothing else changed (founder report, AUDIT B.37) ✅ | REG-01 |
+| The four guide 6 pictures that show the asset list re-shot with the new filters ✅ | DOC-01 |
 
 ### Next: the founder's part of M2 (deferred until the hardware and real files are there) 👤
 
 **Deferred until the founder has the hardware (USB scanner, label stock, printer) and real files.** All M2 features are
-built and released (0.2.12). What remains is the founder's own part: the real-file import trial of IMP-09 (the anonymised
+built and released (0.2.12; 0.2.13 tidied the asset list filters). What remains is the founder's own part: the real-file import trial of IMP-09 (the anonymised
 spreadsheet and Google Admin export, F-09) and the founder acceptance walk-through M2-UX-01 with the checklist
 [acceptance/m2-walkthrough.md](acceptance/m2-walkthrough.md), where only five steps are left: **17** (USB scanner), **19**
 (real label stock and printer), **28** (real files and the 30-minute target), **37** on a real second device, and the

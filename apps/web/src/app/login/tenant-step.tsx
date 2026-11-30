@@ -1,7 +1,8 @@
 'use client';
 
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AuthCard } from '@/components/auth/auth-layout';
+import { AuthCard, AuthCardFooter, authLinkClass } from '@/components/auth/auth-layout';
 import { FormError } from '@/components/auth/form-error';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n';
@@ -65,10 +66,13 @@ export function TenantStep({
         <Button type="submit" variant="primary" loading={submitting}>
           {t('login.tenant.continue')}
         </Button>
-        <Button variant="link" className="self-start" onClick={onBack}>
-          {t('login.tenant.back')}
-        </Button>
       </form>
+      <AuthCardFooter>
+        <button type="button" className={authLinkClass} onClick={onBack}>
+          <ArrowLeft aria-hidden className="size-4" />
+          {t('login.tenant.back')}
+        </button>
+      </AuthCardFooter>
     </AuthCard>
   );
 }

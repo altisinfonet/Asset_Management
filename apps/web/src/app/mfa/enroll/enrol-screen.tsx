@@ -165,7 +165,7 @@ export function EnrolScreen() {
                 <span className="sr-only">{t('mfaEnrol.secretLabel')}:</span>
                 <code
                   data-testid="mfa-secret"
-                  className="rounded-md bg-sunken px-2 py-1 font-tag text-base break-all"
+                  className="rounded-md bg-sunken px-2 py-1 font-tag text-base [overflow-wrap:anywhere]"
                 >
                   {groupSecret(phase.enrolment.secret)}
                 </code>
@@ -187,7 +187,7 @@ export function EnrolScreen() {
                   autoComplete="one-time-code"
                   inputMode="numeric"
                   spellCheck={false}
-                  className="font-tag tracking-widest"
+                  className="h-12 pl-[calc(0.75rem+0.5em)] text-center font-tag text-2xl tracking-[0.5em] sm:text-2xl"
                   {...control}
                 />
               )}

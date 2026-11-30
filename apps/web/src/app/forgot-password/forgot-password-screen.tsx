@@ -1,8 +1,9 @@
 'use client';
 
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
-import { AuthCard, AuthLayout } from '@/components/auth/auth-layout';
+import { AuthCard, AuthCardFooter, AuthLayout, authLinkClass } from '@/components/auth/auth-layout';
 import { FormError } from '@/components/auth/form-error';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -62,9 +63,9 @@ export function ForgotPasswordScreen() {
           <Button variant="secondary" onClick={() => setSentTo(null)}>
             {t('forgot.useAnother')}
           </Button>
-          <Button asChild variant="link" className="self-start">
-            <Link href={routes.login}>{t('forgot.back')}</Link>
-          </Button>
+          <AuthCardFooter>
+            <BackToSignIn />
+          </AuthCardFooter>
         </AuthCard>
       ) : (
         <AuthCard title={t('forgot.title')} description={t('forgot.description')}>
@@ -86,12 +87,22 @@ export function ForgotPasswordScreen() {
             <Button type="submit" variant="primary" loading={submitting}>
               {t('forgot.submit')}
             </Button>
-            <Button asChild variant="link" className="self-start">
-              <Link href={routes.login}>{t('forgot.back')}</Link>
-            </Button>
           </form>
+          <AuthCardFooter>
+            <BackToSignIn />
+          </AuthCardFooter>
         </AuthCard>
       )}
     </AuthLayout>
+  );
+}
+
+function BackToSignIn() {
+  const t = useT();
+  return (
+    <Link href={routes.login} className={authLinkClass}>
+      <ArrowLeft aria-hidden className="size-4" />
+      {t('forgot.back')}
+    </Link>
   );
 }

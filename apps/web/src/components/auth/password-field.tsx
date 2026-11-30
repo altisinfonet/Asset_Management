@@ -16,6 +16,8 @@ export interface PasswordFieldProps {
   hint?: ReactNode;
   inputRef?: Ref<HTMLInputElement>;
   name?: string;
+  /** Shown at the end of the label row (the "Forgot password?" link on the sign-in screen). */
+  labelAside?: ReactNode;
 }
 
 /**
@@ -31,11 +33,12 @@ export function PasswordField({
   hint,
   inputRef,
   name,
+  labelAside,
 }: PasswordFieldProps) {
   const t = useT();
   const [visible, setVisible] = useState(false);
   return (
-    <Field label={label} error={error} hint={hint} required>
+    <Field label={label} error={error} hint={hint} required labelAside={labelAside}>
       {(control) => (
         <div className="relative">
           <Input

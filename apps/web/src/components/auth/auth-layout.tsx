@@ -9,26 +9,31 @@ import { cn } from '@/lib/cn';
 
 /**
  * Frame for every screen that is shown before sign-in (and for the forced MFA enrolment):
- * brand and theme toggle on top, one centred card below (wireframe WEB-01). No application
- * navigation here, because these screens work without a session.
+ * the theme toggle in the corner, then the brand and one card, centred in the viewport with a
+ * little more room below than above (wireframe WEB-01). The backdrop is a soft primary glow and
+ * a faint dot grid (`.auth-backdrop` in globals.css). No application navigation here, because
+ * these screens work without a session.
  */
 export function AuthLayout({ children }: { children: ReactNode }) {
   const t = useT();
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between px-6 py-4">
-        <div className="flex items-center gap-2">
-          <span
-            aria-hidden
-            className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-on"
-          >
-            <Package className="size-4" />
-          </span>
-          <span className="text-lg font-semibold">{t('app.name')}</span>
-        </div>
+    <div className="auth-backdrop flex min-h-dvh flex-col">
+      <header className="flex justify-end px-3 py-3 sm:px-6 sm:py-4">
         <ThemeToggle />
       </header>
-      <main id="main" className="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:pt-12">
+      <main
+        id="main"
+        className="flex flex-1 flex-col items-center justify-center gap-6 px-4 pt-2 pb-16 sm:pb-[12vh]"
+      >
+        <div className="flex flex-col items-center gap-3">
+          <span
+            aria-hidden
+            className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-on shadow-md"
+          >
+            <Package className="size-6" />
+          </span>
+          <span className="text-lg font-semibold tracking-tight">{t('app.name')}</span>
+        </div>
         {children}
       </main>
     </div>
@@ -70,24 +75,41 @@ export function AuthCard({
     <section
       aria-labelledby={headingId}
       className={cn(
-        'flex w-full flex-col gap-4 rounded-xl border border-border bg-surface p-6 shadow-md',
-        wide ? 'max-w-lg' : 'max-w-sm',
+        'flex w-full flex-col gap-5 rounded-xl border border-border bg-surface p-6 shadow-lg sm:p-8',
+        wide ? 'max-w-lg' : 'max-w-[25rem]',
         className,
       )}
     >
       <PageTitle title={title} />
-      <div>
+      <div className="flex flex-col gap-1.5">
         <h1
           id={headingId}
           ref={headingRef}
           tabIndex={-1}
-          className="text-3xl font-semibold outline-none"
+          className="text-2xl font-semibold tracking-tight outline-none"
         >
           {title}
         </h1>
-        {description ? <p className="mt-1 text-base text-muted">{description}</p> : null}
+        {description ? <p className="text-base text-muted">{description}</p> : null}
       </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * Text-style link or button for the secondary actions of the auth cards ("Forgot password?",
+ * "Use a recovery code", "Back to sign in"): no button padding, so it lines up with the text
+ * around it, and at least 24px tall (WCAG 2.5.8 target size).
+ */
+export const authLinkClass =
+  'inline-flex min-h-6 items-center gap-1.5 rounded-sm text-sm font-medium text-primary-text underline decoration-primary-text/40 underline-offset-4 transition-colors hover:decoration-primary-text';
+
+/** The secondary actions under a card's form: one centred row below a full-width divider. */
+export function AuthCardFooter({ children }: { children: ReactNode }) {
+  return (
+    <div className="-mx-6 -mb-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-border px-6 pt-4 sm:-mx-8 sm:-mb-4 sm:px-8">
+      {children}
+    </div>
   );
 }

@@ -55,14 +55,21 @@
 /* Modal scrim: the scrim colour at 50% (light) / 60% (dark), per the elevation notes in the design system. */
 :root {
   --scrim-alpha: 50%;
+  /* Strength of the sign-in backdrop glow and dot grid (`.auth-backdrop`). */
+  --auth-glow: 14%;
+  --auth-dots: 30%;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --scrim-alpha: 60%;
+    --auth-glow: 12%;
+    --auth-dots: 35%;
   }
 }
 [data-theme='dark'] {
   --scrim-alpha: 60%;
+  --auth-glow: 12%;
+  --auth-dots: 35%;
 }
 
 @layer components {
@@ -91,6 +98,37 @@
     color-scheme: dark;
     background: var(--color-sidebar);
     color: var(--color-sidebar-text);
+  }
+
+  /*
+   * Backdrop of the sign-in screens (AuthLayout): a soft primary glow from the top and a faint dot
+   * grid that fades out towards the edges, both from theme tokens so they follow light and dark.
+   * Decorative only: text never sits on the dots (the card has its own surface), and forced-colours
+   * mode drops background images.
+   */
+  .auth-backdrop {
+    position: relative;
+    isolation: isolate;
+    background:
+      radial-gradient(
+        ellipse 70% 55% at 50% 0%,
+        color-mix(in srgb, var(--color-primary) var(--auth-glow), transparent),
+        transparent 70%
+      ),
+      var(--color-bg);
+  }
+  .auth-backdrop::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: radial-gradient(
+      color-mix(in srgb, var(--color-border-strong) var(--auth-dots), transparent) 1px,
+      transparent 1.5px
+    );
+    background-size: 22px 22px;
+    mask-image: radial-gradient(ellipse 65% 60% at 50% 35%, #000 10%, transparent 80%);
   }
 
   /* Tags, serials and scan codes use the mono face so 0/O and 1/l/I are distinguishable. */

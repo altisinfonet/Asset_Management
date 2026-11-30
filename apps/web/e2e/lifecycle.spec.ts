@@ -125,7 +125,8 @@ test.describe('bulk actions', () => {
     await dialog.getByRole('textbox', { name: 'Note for the history' }).fill('New term');
     expect(await violations(page)).toEqual([]);
     await dialog.getByRole('button', { name: 'Apply to 2 assets' }).click();
-    await expect(page.getByText('Done: 2 assets updated.')).toBeVisible();
+    // exact: the toast's live region briefly repeats the text as "Notifications Done: ..."
+    await expect(page.getByText('Done: 2 assets updated.', { exact: true })).toBeVisible();
     await expect(page.getByRole('row', { name: /PRJ-00004/ })).toContainText('Room 204');
   });
 

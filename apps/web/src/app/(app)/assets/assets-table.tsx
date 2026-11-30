@@ -78,8 +78,13 @@ import { useDebounced } from '@/lib/use-debounced';
 import { BulkEditDialog, BulkResultsDialog, type BulkEditPatch } from './bulk-dialogs';
 import { ColumnsDialog } from './columns-dialog';
 import { uiErrorText } from '@/lib/error-text';
+import { cn } from '@/lib/cn';
 
 const ALL = '__all__';
+/** One cell of the filter grid: the label on top, the control below, never wider than its column. */
+const FILTER_FIELD = 'flex min-w-0 flex-col gap-1.5 text-sm font-medium';
+/** A long choice ends in an ellipsis instead of pushing its column wider. */
+const FILTER_SELECT = '[&>span]:min-w-0 [&>span]:truncate';
 
 /**
  * Assets list (WEB-04): server-side search, filters (status, category, location, archived and one
@@ -423,87 +428,91 @@ export function AssetsTable() {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Search, filters and view controls */}
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex min-w-60 flex-1 flex-col gap-1.5 text-sm font-medium">
-          {t('assets.search')}
-          <Input
-            type="search"
-            value={searchText}
-            placeholder={t('assets.searchPlaceholder')}
-            onChange={(e) => setSearchText(e.target.value)}
-          />
-        </label>
-        <FilterSelect
-          label={t('assets.filters.status')}
-          value={state.status_id}
-          allLabel={t('assets.filters.allStatuses')}
-          options={lookups.statuses
-            .filter((s) => !s.archived_at)
-            .map((s) => ({ value: s.id, label: s.name }))}
-          onChange={(v) => update({ status_id: v })}
-        />
-        <label className="flex min-w-44 flex-col gap-1.5 text-sm font-medium">
-          {t('assets.filters.stateType')}
-          <Select
-            aria-label={t('assets.filters.stateType')}
-            value={state.state_type || ALL}
-            onValueChange={(v) =>
-              update({ state_type: v === ALL ? '' : (v as AssetViewState['state_type']) })
-            }
-            options={[
-              { value: ALL, label: t('assets.filters.anyStateType') },
-              ...STATE_TYPE_FILTERS.map((type) => ({ value: type, label: t(`status.${type}`) })),
-              { value: NOT_DEPLOYABLE_STATE_TYPES, label: t('assets.filters.notDeployableGroup') },
-            ]}
-          />
-        </label>
-        <FilterSelect
-          label={t('assets.filters.category')}
-          value={state.category_id}
-          allLabel={t('assets.filters.allCategories')}
-          options={catOptions}
-          onChange={(v) => update({ category_id: v })}
-        />
-        <FilterSelect
-          label={t('assets.filters.model')}
-          value={state.model_id}
-          allLabel={t('assets.filters.allModels')}
-          options={modelOptions}
-          onChange={(v) => update({ model_id: v })}
-        />
-        <div className="flex min-w-56 flex-col gap-1.5 text-sm font-medium">
-          <label htmlFor="filter-location">{t('assets.filters.location')}</label>
-          <LocationPicker
-            id="filter-location"
-            clearable
-            value={state.location_id}
-            placeholder={t('assets.filters.allLocations')}
-            onChange={(id) => update({ location_id: id })}
-          />
-          {state.location_id ? (
-            <Checkbox
-              label={t('assets.filters.includeSublocations')}
-              checked={state.include_sublocations}
-              onCheckedChange={(v) => update({ include_sublocations: v === true })}
+      {/*
+        Search and filters: a grid of equal columns sized by the space the list really has (a
+        container query, so the sidebar counts), one label over one control per cell, so every row
+        lines up. With the 14px root font the steps are 406/616/826/1232px of list width: every
+        column keeps about 195px, what "No custom field filter" needs. The checkboxes that refine a
+        filter sit in one line under the grid, so they never make one column taller than the rest.
+      */}
+      <div className="@container flex flex-col gap-2">
+        <div className="grid grid-cols-1 items-end gap-3 @min-[29rem]:grid-cols-2 @min-[44rem]:grid-cols-3 @min-[59rem]:grid-cols-4 @min-[88rem]:grid-cols-6">
+          <label className={cn(FILTER_FIELD, '@min-[29rem]:col-span-2')}>
+            {t('assets.search')}
+            <Input
+              type="search"
+              value={searchText}
+              placeholder={t('assets.searchPlaceholder')}
+              onChange={(e) => setSearchText(e.target.value)}
             />
-          ) : null}
-        </div>
-        <div className="flex min-w-52 flex-col gap-1.5 text-sm font-medium">
-          <label htmlFor="filter-department">{t('assets.filters.department')}</label>
-          <DepartmentPicker
-            id="filter-department"
-            clearable
-            value={state.department_id}
-            placeholder={t('assets.filters.allDepartments')}
-            onChange={(id) => update({ department_id: id })}
+          </label>
+          <FilterSelect
+            label={t('assets.filters.status')}
+            value={state.status_id}
+            allLabel={t('assets.filters.allStatuses')}
+            options={lookups.statuses
+              .filter((s) => !s.archived_at)
+              .map((s) => ({ value: s.id, label: s.name }))}
+            onChange={(v) => update({ status_id: v })}
           />
-        </div>
-        <div className="flex min-w-44 flex-col gap-1.5 text-sm font-medium">
-          <label className="flex flex-col gap-1.5">
+          <label className={FILTER_FIELD}>
+            {t('assets.filters.stateType')}
+            <Select
+              aria-label={t('assets.filters.stateType')}
+              className={FILTER_SELECT}
+              value={state.state_type || ALL}
+              onValueChange={(v) =>
+                update({ state_type: v === ALL ? '' : (v as AssetViewState['state_type']) })
+              }
+              options={[
+                { value: ALL, label: t('assets.filters.anyStateType') },
+                ...STATE_TYPE_FILTERS.map((type) => ({ value: type, label: t(`status.${type}`) })),
+                {
+                  value: NOT_DEPLOYABLE_STATE_TYPES,
+                  label: t('assets.filters.notDeployableGroup'),
+                },
+              ]}
+            />
+          </label>
+          <FilterSelect
+            label={t('assets.filters.category')}
+            value={state.category_id}
+            allLabel={t('assets.filters.allCategories')}
+            options={catOptions}
+            onChange={(v) => update({ category_id: v })}
+          />
+          <FilterSelect
+            label={t('assets.filters.model')}
+            value={state.model_id}
+            allLabel={t('assets.filters.allModels')}
+            options={modelOptions}
+            onChange={(v) => update({ model_id: v })}
+          />
+          <div className={FILTER_FIELD}>
+            <label htmlFor="filter-location">{t('assets.filters.location')}</label>
+            <LocationPicker
+              id="filter-location"
+              clearable
+              value={state.location_id}
+              placeholder={t('assets.filters.allLocations')}
+              onChange={(id) => update({ location_id: id })}
+            />
+          </div>
+          <div className={FILTER_FIELD}>
+            <label htmlFor="filter-department">{t('assets.filters.department')}</label>
+            <DepartmentPicker
+              id="filter-department"
+              clearable
+              value={state.department_id}
+              placeholder={t('assets.filters.allDepartments')}
+              onChange={(id) => update({ department_id: id })}
+            />
+          </div>
+          <label className={FILTER_FIELD}>
             {t('assets.filters.assigned')}
             <Select
               aria-label={t('assets.filters.assigned')}
+              className={FILTER_SELECT}
               value={state.assigned || ALL}
               onValueChange={(v) =>
                 update({
@@ -518,61 +527,51 @@ export function AssetsTable() {
               ]}
             />
           </label>
-          <Checkbox
-            label={t('assets.filters.overdueOnly')}
-            checked={state.overdue}
-            onCheckedChange={(v) =>
-              update({
-                overdue: v === true,
-                ...(v === true && state.assigned === 'no' ? { assigned: '' as const } : {}),
-              })
-            }
-          />
-        </div>
-        <div className="flex min-w-56 flex-col gap-1.5 text-sm font-medium">
-          <label htmlFor="filter-person">{t('assets.filters.heldBy')}</label>
-          <PersonPicker
-            id="filter-person"
-            clearable
-            includeInactive
-            value={
-              state.person_id
-                ? {
-                    id: state.person_id,
-                    display_name:
-                      state.person_name || personFromLink.data?.value.display_name || '',
-                  }
-                : null
-            }
-            placeholder={t('assets.filters.anyPerson')}
-            onChange={(person) =>
-              update({
-                person_id: person?.id ?? '',
-                person_name: person?.display_name ?? '',
-                ...(person && state.assigned === 'no' ? { assigned: '' as const } : {}),
-              })
-            }
-          />
-        </div>
-        <label className="flex min-w-40 flex-col gap-1.5 text-sm font-medium">
-          {t('assets.filters.archived')}
-          <Select
-            aria-label={t('assets.filters.archived')}
-            value={state.archived}
-            onValueChange={(v) => update({ archived: v as AssetViewState['archived'] })}
-            options={[
-              { value: 'exclude', label: t('assets.filters.activeOnly') },
-              { value: 'include', label: t('assets.filters.includeArchived') },
-              { value: 'only', label: t('assets.filters.archivedOnly') },
-            ]}
-          />
-        </label>
-        {filterableFields.length > 0 ? (
-          <div className="flex items-end gap-2">
-            <label className="flex min-w-44 flex-col gap-1.5 text-sm font-medium">
+          <div className={FILTER_FIELD}>
+            <label htmlFor="filter-person">{t('assets.filters.heldBy')}</label>
+            <PersonPicker
+              id="filter-person"
+              clearable
+              includeInactive
+              value={
+                state.person_id
+                  ? {
+                      id: state.person_id,
+                      display_name:
+                        state.person_name || personFromLink.data?.value.display_name || '',
+                    }
+                  : null
+              }
+              placeholder={t('assets.filters.anyPerson')}
+              onChange={(person) =>
+                update({
+                  person_id: person?.id ?? '',
+                  person_name: person?.display_name ?? '',
+                  ...(person && state.assigned === 'no' ? { assigned: '' as const } : {}),
+                })
+              }
+            />
+          </div>
+          <label className={FILTER_FIELD}>
+            {t('assets.filters.archived')}
+            <Select
+              aria-label={t('assets.filters.archived')}
+              className={FILTER_SELECT}
+              value={state.archived}
+              onValueChange={(v) => update({ archived: v as AssetViewState['archived'] })}
+              options={[
+                { value: 'exclude', label: t('assets.filters.activeOnly') },
+                { value: 'include', label: t('assets.filters.includeArchived') },
+                { value: 'only', label: t('assets.filters.archivedOnly') },
+              ]}
+            />
+          </label>
+          {filterableFields.length > 0 ? (
+            <label className={FILTER_FIELD}>
               {t('assets.filters.customField')}
               <Select
                 aria-label={t('assets.filters.customField')}
+                className={FILTER_SELECT}
                 value={state.cf?.key ?? ALL}
                 onValueChange={(key) => update({ cf: key === ALL ? null : { key, value: '' } })}
                 options={[
@@ -581,10 +580,15 @@ export function AssetsTable() {
                 ]}
               />
             </label>
-            {cfDef ? (
-              cfDef.data_type === 'select' || cfDef.data_type === 'boolean' ? (
+          ) : null}
+          {/* The value of the chosen custom field is a cell of its own, labelled with the field. */}
+          {cfDef ? (
+            <label className={FILTER_FIELD}>
+              <span className="truncate">{cfDef.label}</span>
+              {cfDef.data_type === 'select' || cfDef.data_type === 'boolean' ? (
                 <Select
                   aria-label={t('assets.filters.customValue', { field: cfDef.label })}
+                  className={FILTER_SELECT}
                   value={state.cf?.value || ALL}
                   onValueChange={(v) =>
                     update({ cf: { key: cfDef.key, value: v === ALL ? '' : v } })
@@ -608,10 +612,30 @@ export function AssetsTable() {
                   value={state.cf?.value ?? ''}
                   onChange={(e) => update({ cf: { key: cfDef.key, value: e.target.value } })}
                 />
-              )
-            ) : null}
-          </div>
-        ) : null}
+              )}
+            </label>
+          ) : null}
+        </div>
+        {/* Overdue first: it is always there, so it never moves when a location is chosen. */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+          <Checkbox
+            label={t('assets.filters.overdueOnly')}
+            checked={state.overdue}
+            onCheckedChange={(v) =>
+              update({
+                overdue: v === true,
+                ...(v === true && state.assigned === 'no' ? { assigned: '' as const } : {}),
+              })
+            }
+          />
+          {state.location_id ? (
+            <Checkbox
+              label={t('assets.filters.includeSublocations')}
+              checked={state.include_sublocations}
+              onCheckedChange={(v) => update({ include_sublocations: v === true })}
+            />
+          ) : null}
+        </div>
       </div>
 
       {state.receipt_id ? (
@@ -930,10 +954,11 @@ function FilterSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="flex min-w-44 flex-col gap-1.5 text-sm font-medium">
+    <label className={FILTER_FIELD}>
       {label}
       <Select
         aria-label={label}
+        className={FILTER_SELECT}
         value={value || ALL}
         onValueChange={(v) => onChange(v === ALL ? '' : v)}
         options={[{ value: ALL, label: allLabel }, ...options]}

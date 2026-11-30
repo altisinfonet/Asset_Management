@@ -1115,6 +1115,12 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   not the first `purged_at` with it (a test error, fixed in the test).
 - **Not changed:** no guide picture shows Settings > Categories or the accessory and consumable form, so none was
   re-shot; guide 9 got a paragraph, the walk-through step 21b and a line in step 14.
+- **Founder report after the build (fixed in 0.2.14):** a file uploaded on the record's **Attachments** tab and then
+  deleted came back as a row with its name and **Scanning** until the page was reloaded. The upload row of the panel was
+  only hidden while the file was in the list (the panel does not poll per upload, so the row kept its first state);
+  it is now dismissed once the list has the file, never during a transfer. Web unit test "a file uploaded here and then
+  deleted leaves no upload row behind" (failed before the fix); web unit 916/916, typecheck and lint clean, mock e2e of
+  the attachment, custody, import and axe specs 260/260 (Chrome).
 - **Open:** as in B.35.
 
 ---

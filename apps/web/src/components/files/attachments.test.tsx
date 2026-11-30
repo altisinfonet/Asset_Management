@@ -112,6 +112,23 @@ describe('AttachmentsPanel', () => {
     );
   });
 
+  it('a file uploaded here and then deleted leaves no upload row behind', async () => {
+    const user = userEvent.setup();
+    const empty = uid('asset', 6);
+    renderApp(<AttachmentsPanel entityType="asset" entityId={empty} canWrite />);
+    expect(await screen.findByText('No files attached yet.')).toBeVisible();
+    const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+    await user.upload(input, file('receipt.jpg', 'image/jpeg', 2048));
+    const list = await screen.findByRole('list', { name: 'Attached files' }, { timeout: 5000 });
+    await waitFor(() => expect(list).toHaveTextContent('Ready'), { timeout: 5000 });
+    await user.click(screen.getByRole('button', { name: 'Delete receipt.jpg' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete receipt.jpg?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('No files attached yet.')).toBeVisible();
+    expect(screen.queryByText('receipt.jpg')).not.toBeInTheDocument();
+    expect(screen.queryByText('Scanning')).not.toBeInTheDocument();
+  });
+
   it('an empty record says so', async () => {
     renderApp(<AttachmentsPanel entityType="asset" entityId={uid('asset', 5)} canWrite />);
     expect(await screen.findByText('No files attached yet.')).toBeVisible();

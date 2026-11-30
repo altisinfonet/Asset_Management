@@ -74,6 +74,11 @@ Verification: [AUDIT.md](AUDIT.md) B.38.
 - Walk-through: new step 21b, a line in step 14, "Changes in 0.2.14"; guide 9 has a paragraph on accessory and
   consumable categories.
 
+### Fixed
+
+- A file uploaded on a record's **Attachments** tab and then deleted no longer comes back as a row still saying
+  **Scanning** until the page is reloaded (founder report).
+
 ---
 
 ## 0.2.13 - 2026-11-30 - Tidy filters on the asset list

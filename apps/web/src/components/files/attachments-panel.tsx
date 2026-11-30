@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Paperclip, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/registry/confirm-dialog';
 import { Banner } from '@/components/ui/banner';
 import { IconButton } from '@/components/ui/button';
@@ -64,10 +64,25 @@ export function AttachmentsPanel({
       void client.invalidateQueries({ queryKey: listKey(entityType, entityId) }),
   });
   // A file that reached the server list is shown there (with its own scan state), not twice.
-  const known = new Set(files.map((file) => file.id));
+  const known = useMemo(() => new Set(files.map((file) => file.id)), [files]);
   const inFlight = uploads.items.filter(
     (item) => !(item.attachment && known.has(item.attachment.id) && item.status !== 'failed'),
   );
+  // Once the list has it, the upload row is done: dismiss it, or it comes back (still "Scanning",
+  // as this panel does not poll per upload) when the file is deleted. Only after the upload was
+  // confirmed, so a transfer in progress is never cancelled.
+  const { items: uploadItems, remove: dismissUpload } = uploads;
+  useEffect(() => {
+    for (const item of uploadItems) {
+      if (
+        item.attachment &&
+        known.has(item.attachment.id) &&
+        (item.status === 'scanning' || item.status === 'ready' || item.status === 'infected')
+      ) {
+        dismissUpload(item.key);
+      }
+    }
+  }, [uploadItems, known, dismissUpload]);
 
   /** The list items carry their own short-lived `download_url` once clean: no request per file. */
   const download = (attachment: Attachment) => {

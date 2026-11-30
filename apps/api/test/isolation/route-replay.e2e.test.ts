@@ -100,6 +100,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     // M2 wave 3: an import and a saved mapping template of A
     importId: string;
     importTemplateId: string;
+    /** [M2-REG-04] a receipt of A */
+    receiptId: string;
     /** strings that must never show up in a response to tenant B */
     markers: string[];
   }
@@ -185,6 +187,40 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           name: unique('X'),
         }),
       ],
+      // ---- [M2-REG-04] model stock and receiving (ED-42)
+      'get /v1/model-stock': [
+        list(`/v1/model-stock?category_id=${c.categoryId}`),
+        list(`/v1/model-stock?manufacturer_id=${c.manufacturerId}`),
+        list(`/v1/model-stock?q=${c.markers[0]}`),
+        list('/v1/model-stock?limit=200&include_total=true'),
+        list('/v1/model-stock?low_stock=true&limit=200'),
+        list('/v1/model-stock?low_stock=false&limit=200'),
+      ],
+      'get /v1/models/:id/stock': [notFound('GET', `/v1/models/${c.modelId}/stock`)],
+      // (the asset list case `receipt_id` of A's receipt is in the 'get /v1/assets' replays)
+      'post /v1/asset-receipts': [
+        custody('/v1/asset-receipts', { model_id: c.modelId, serials: [unique('B-RR')] }, [422]),
+        custody(
+          '/v1/asset-receipts',
+          {
+            model_id: c.modelId,
+            serials: [unique('B-RR')],
+            location_id: c.locationId,
+            vendor_id: c.vendorId,
+            status_id: c.statusLabelId,
+          },
+          [422],
+        ),
+      ],
+      'post /v1/asset-receipts/check': [
+        // A's serial is not B's: nothing is "taken", and A's tag never shows
+        {
+          method: 'POST',
+          url: '/v1/asset-receipts/check',
+          body: { serials: [c.serial] },
+          expect: [200],
+        },
+      ],
       'get /v1/status-labels': [list('/v1/status-labels')],
       'post /v1/status-labels': [
         {
@@ -224,6 +260,7 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         list(`/v1/assets?tag=${c.assetTag}`),
         list(`/v1/assets?tag=${c.assetTag.toLowerCase()}`),
         list(`/v1/assets?serial=${c.serial}`),
+        list(`/v1/assets?receipt_id=${c.receiptId}`),
         list(`/v1/assets?q=${c.markers[0]}`),
         list(`/v1/assets?category_id=${c.categoryId}`),
         list(`/v1/assets?model_id=${c.modelId}`),
@@ -343,6 +380,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         custody(
           '/v1/labels/batches',
           { template_key: 'letter-30up-qr', filter: { tag: c.assetTag } },
+          [422],
+        ),
+        // [M2-REG-04] A's receipt as a label filter selects nothing of A
+        custody(
+          '/v1/labels/batches',
+          { template_key: 'letter-30up-qr', filter: { receipt_id: c.receiptId } },
           [422],
         ),
         custody(
@@ -1257,7 +1300,21 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     ] as const) {
       await ownerSql(sql, [...params]);
     }
+    // [M2-REG-04] a receipt of A (one unit of A's model at A's location)
+    const aReceipt = await a.post(
+      '/v1/asset-receipts',
+      { model_id: model.id, serials: [`RR-${marker}`], location_id: location.id },
+      { headers: { 'idempotency-key': `rr-${randomUUID()}` } },
+    );
+    expect(aReceipt.status, aReceipt.raw).toBe(201);
+    // the low-stock latch of A's model (written by the outbox relay in production)
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.asset_model_stock_alert (tenant_id, model_id) values ($1, $2)`,
+      [A.tenantId, model.id],
+    );
     fx = {
+      receiptId: aReceipt.body.id,
       repairId: repair.body.id,
       repairAssetId: repairAsset.id,
       notificationId,
@@ -1313,6 +1370,9 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       labelTemplateId: aTemplates[0]!.id,
       labelBatchId: aBatch.id,
       markers: [
+        aReceipt.body.id,
+        aReceipt.body.assets[0].id,
+        aReceipt.body.assets[0].asset_tag,
         aTemplates[0]!.id,
         aBatch.id,
         marker,

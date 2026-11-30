@@ -179,6 +179,31 @@ describe.skipIf(!dbEnabled)(
         'post /v1/models': [
           orgOnly('POST', '/v1/models', { category_id: c.categoryId, name: unique('S') }),
         ],
+        // ---- [M2-REG-04] model stock and receiving (ED-42): the models are the catalogue, the counts
+        // cover the scope only (asserted number by number in registry/model-stock.e2e.test.ts)
+        'get /v1/model-stock': [
+          list('/v1/model-stock?limit=200&include_total=true'),
+          list('/v1/model-stock?low_stock=true&limit=200'),
+          list(`/v1/model-stock?category_id=${c.categoryId}`),
+        ],
+        'get /v1/models/:id/stock': [ok('GET', `/v1/models/${c.modelId}/stock`)],
+        'post /v1/asset-receipts': [
+          keyed('/v1/asset-receipts', { model_id: c.modelId, serials: [unique('S-RR')] }, [422]),
+          keyed(
+            '/v1/asset-receipts',
+            { model_id: c.modelId, serials: [unique('S-RR')], location_id: c.siteOut },
+            [422],
+          ),
+          // a serial an out-of-scope asset has: refused as "another asset", its tag never shown
+          keyed(
+            '/v1/asset-receipts',
+            { model_id: c.modelId, serials: [c.assetOutSerial], location_id: c.siteIn },
+            [422],
+          ),
+        ],
+        'post /v1/asset-receipts/check': [
+          ok('POST', '/v1/asset-receipts/check', { serials: [c.assetOutSerial] }),
+        ],
         'get /v1/status-labels': [list('/v1/status-labels')],
         'post /v1/status-labels': [
           orgOnly('POST', '/v1/status-labels', { name: unique('S'), state_type: 'pending' }),

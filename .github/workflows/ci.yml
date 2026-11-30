@@ -270,6 +270,9 @@ jobs:
           outputs: type=docker,dest=${{ runner.temp }}/api-image.tar
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # The runtime stage applies the Debian security updates of the day (apps/api/Dockerfile): never
+          # reuse a cached copy of it, or the weekly re-run of an unchanged commit would scan stale packages.
+          no-cache-filters: runtime
       - name: Record image size
         run: |
           size="$(stat -c %s "$RUNNER_TEMP/api-image.tar")"

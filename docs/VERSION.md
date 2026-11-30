@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.2.12** (milestone M2, model stock and receiving). Tag `v0.2.12`; see the entry below for the commit.
+**Current version: 0.2.13** (milestone M2, tidy filters on the asset list). Tag `v0.2.13`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -36,6 +36,28 @@ commit (`git tag -a v0.2.4 -m "0.2.4: …"`) and push the tag.
 **Tags:** `v0.1.0` (`6634c54`), `v0.2.1` (`916b15c`) and `v0.2.2` (`2f7c467`) were added afterwards on their release merges;
 their `package.json` files still say `0.0.0` because versions were only introduced with 0.2.3. `v0.2.3` points at the commit
 that set the versions (the release content itself is `2d9a14b` plus that commit).
+
+---
+
+## 0.2.13 - 2026-11-30 - Tidy filters on the asset list
+
+The founder found the filter area at the top of **Assets** messy: a second row of fields of different widths, **Custody**
+taller than its neighbours because **Overdue only** hung under its select (the same for **Include sublocations** under
+**Location**), and a gap on the right. Branch `assets-filters` from `main` (`77efc69`); the release commit is tagged
+`v0.2.13`. Web only: no contract, migration or API change. Verification: [AUDIT.md](AUDIT.md) B.37.
+
+### Changed
+
+- **The filters of the asset list are a grid of equal columns**: every cell has its label on top and its control below,
+  so the labels and the controls of a row are on one line. The number of columns follows the width the list really has
+  (the sidebar counts): six on a wide screen (Search over two, then Status, State, Category, Model; Location, Department,
+  Custody, Held by, Show, Custom field), four at 1280 px, three, two, and one on a phone, with no sideways scrolling.
+- **Overdue only** and **Include sublocations** (the latter only while a location is chosen) are in one line under the
+  grid instead of under their fields. Same names, same behaviour (**Overdue only** still clears Custody **In stock**).
+- The value of the chosen **Custom field** is a cell of its own, labelled with the field's name (for example
+  **Screen size (in)**); a long choice in any select ends in an ellipsis instead of widening its column.
+- The **View** row (Save view, Clear all filters, Export CSV, Print labels for this filter, Columns, density) and the
+  chip **Received together** are unchanged.
 
 ---
 

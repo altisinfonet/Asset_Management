@@ -4,7 +4,7 @@
 # Targets: dev (compose, dev deps + watch) and runtime (final, the only image that is shipped).
 
 # Node 24 LTS slim, pinned by digest (bump with Renovate/Dependabot).
-ARG NODE_IMAGE=node:24-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+ARG NODE_IMAGE=node:24-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
 
 # ---------------------------------------------------------------- base
 FROM ${NODE_IMAGE} AS base
@@ -56,6 +56,16 @@ ENV NODE_ENV=production \
     GIT_SHA=${GIT_SHA} \
     APP_VERSION=${APP_VERSION}
 WORKDIR /app
+# Debian security updates on top of the pinned base. The official node image is rebuilt only every few
+# days to weeks, and the Trivy gate fails on fixable HIGH/CRITICAL OS packages in between (2026-11-30:
+# libpam CVE-2025-6020, zlib1g CVE-2026-85091 and libzstd1 CVE-2026-124851, fixed in bookworm-security
+# but not yet in node:24-slim). Upgrades only, no new packages; the apt lists are removed again. CI
+# rebuilds this stage without the layer cache (no-cache-filters: runtime), so the weekly run sees the
+# security updates of that day.
+RUN apt-get update \
+    && apt-get -y --no-install-recommends upgrade \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log
 COPY --from=build --chown=node:node /out/ ./
 # The image never runs npm/npx (ENTRYPOINT is node); the CLI bundled in the base image only adds CVEs
 # (brace-expansion, undici inside /usr/local/lib/node_modules/npm) and attack surface. Removed.

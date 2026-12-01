@@ -1,10 +1,10 @@
 # Project status
 
-_Last updated: 2026-11-30 (v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
+_Last updated: 2026-12-01 (v0.3.1: the first M3 release: the Expo app in Expo Go, connect by address or setup QR, mobile sign-in with PKCE and rotating refresh tokens, a role-aware home, ED-44; v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
 one-screen summary._
 
 Related pages: [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
-[VERSION.md](VERSION.md) (version history, current 0.2.15) · [AUDIT.md](AUDIT.md) (quality and security audit record).
+[VERSION.md](VERSION.md) (version history, current 0.3.1) · [AUDIT.md](AUDIT.md) (quality and security audit record).
 
 Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 needs the founder
 
@@ -17,7 +17,7 @@ Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 ne
 | Sprint 0 (scaffold, data model, design) | ✅     | Monorepo, API contract, design system, backlog                                            |
 | **M1** Tenancy, sign-in, asset registry | ✅     | Accepted by the founder walk-through on 2026-11-19                                        |
 | **M2** Custody, labels, import          | 🟡     | Waves 1 and 2 merged; review fixes, managed departments and location editing done (v0.2.4); wave 3 part 1 released as v0.2.5 (import backend and wizard, loaner pools, desk and dashboard, three deferred stories); location scoping for roles released as v0.2.6; isolation harness extension, performance harness, add and remove access, user guides, the ED-29 fixes and LAN access in development (ED-30) released as v0.2.7, together with the console-style dashboard and teal palette (GitHub PR #15) and the CI fix (PR #16); v0.2.8 closed the gaps found while preparing the founder walk-through (lost, found and dispose screens, bulk move, the Organisation settings page, the unlink duplicates, doc fixes) and added the import test corpus and the walk-through checklist; v0.2.9 fixed what an automated run of that checklist found (saved views, print labels for an import, five import rules, the scan box keeps focus, checklist and guide text); v0.2.10 polished the importer (Unicode text and .tsv files, IMP-10; rupee prices; uniqueness errors that name the record; row counts on Match values; "Nothing to change" on an unchanged re-import; ED-40); v0.2.11 reads the currency a price column's title names ("Price (Rs)", ED-41); v0.2.12 adds model stock and receiving (units of each model by state, a minimum per model with a low-stock alert, a delivery received by serial number; REG-04, ED-42); v0.2.13 to v0.2.15 followed founder reports (tidy asset list filters; accessory and consumable categories on screen and deleted files removed from the storage, ED-43; copy on a LAN address; a polished sign-in and two-step verification). **All M2 features are built and released.** The founder acceptance (M2-UX-01) and the real-file import trial (IMP-09) are **deferred until the founder has the hardware (USB scanner, label stock, printer) and real files** 👤: only the founder's five steps remain (17, 19, 28, 37 on a real device, wrap-up) |
-| **M3** Expo mobile app                  | 🟡     | Started 2026-11-30. In progress: **0.3.1** (app foundation in `apps/mobile`, mobile sign-in with PKCE and rotating refresh tokens, connect to a server by address or setup QR, sign-in on the phone, home screen; MOB-01, AUTH-01, MOB-03, MOB-04, MOB-05) and getting the GitHub CI green again. Founder decisions: testing on physical phones through **Expo Go** (QR code, same Wi-Fi), no emulator; live deployment after M6 |
+| **M3** Expo mobile app                  | 🟡     | Started 2026-11-30. **0.3.1 released** (2026-12-01): the app foundation in `apps/mobile` (Expo SDK 58, runs in Expo Go), mobile sign-in with PKCE and rotating refresh tokens (phones listed and signed out with the browsers), connect to a server by address or by the setup QR of Settings > Organisation, sign-in on the phone with the 6-digit code, a role-aware home (MOB-01, AUTH-01, MOB-03, MOB-04, MOB-05; ED-44, ADR 0012). The founder's phone check is [m3-checklist.md](acceptance/m3-checklist.md) 👤. Next: label scanning (0.3.2). Also in progress: getting the GitHub CI green again. Founder decisions: testing on physical phones through **Expo Go** (QR code, same Wi-Fi), no emulator; live deployment after M6 |
 | **M4** Self-hosted edition (first real users) | ⏳ |                                                                                         |
 | **M5** Snipe-IT importer, reports, webhooks, licences | ⏳ |                                                                                |
 | **M6** Cloud SaaS launch                | ⏳     |                                                                                           |
@@ -218,13 +218,33 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
 (real label stock and printer), **28** (real files and the 30-minute target), **37** on a real second device, and the
 **wrap-up**. Every other step was run through the UI by the automated runs (AUDIT B.33, B.34, B.35).
 
+## 3a. M3 — Expo mobile app 🟡
+
+### v0.3.1 — the app on the phone, the mobile sign-in ✅ (2026-12-01)
+
+- **App** (`apps/mobile`, Expo SDK 58, React Native 0.88, expo-router): runs in **Expo Go** (only libraries Expo Go
+  bundles; checked in CI); light and dark from the web's design tokens; a small component kit; tabs Home, Scan
+  (placeholder for 0.3.2) and Me. Guide: [10. Try the mobile app on your phone](guides/10-mobile-app-testing.md).
+- **Connect**: a server address (HTTPS, or `http://` in Expo Go for the LAN stack) or the **setup QR** of Settings >
+  Organisation > **Connect the mobile app**; the app checks `/v1/health` and the new `/v1/capabilities` first.
+- **Sign in on the phone**: email and password, the organisation when there are several, the 6-digit code (sent by
+  itself) or a recovery code; tokens only in the phone's secure storage; automatic refresh; sign-out and a sign-out from
+  the web wipe the phone's sign-in.
+- **API** (M3-AUTH-01): authorization code + PKCE (S256 only), 15-minute bearer tokens, rotating refresh tokens whose
+  reuse signs the phone out, phones in the **Signed-in devices** lists (user and administrator), every route works with
+  the bearer token exactly as with the cookie (route replay and scoped replay run with both); migration 0210.
+- **CI**: new job **Mobile app (Expo)** in the CI gate (typecheck, lint, unit tests, one React, Expo Go check, export).
+- Deferred: MDM pre-set server address and biometric unlock (need a development build), EAS store builds (M3-MOB-02,
+  founder accounts F-06 to F-08).
+- 👤 Founder: run the [0.3.1 phone checklist](acceptance/m3-checklist.md) on an iPhone and an Android phone with Expo Go.
+
 ## 4. Waiting on the founder 👤
 
 **Decisions / sign-offs**
 
 - [ ] ADRs still marked PROPOSED: 0003 (module boundaries & API conventions), 0004 (platform services),
       0005 (asset registry), 0006 (files & scanning), 0007 (labels), 0008 (accessories & consumables),
-      0009 (repairs, notifications, views, export), 0011 (loaner pools). ADR 0001 and 0002 are accepted.
+      0009 (repairs, notifications, views, export), 0011 (loaner pools), 0012 (mobile authentication). ADR 0001 and 0002 are accepted.
 - [ ] Product name and primary colour (placeholders "Asset Tracker", teal since v0.2.7) — before M3 store testing (F-30).
 
 **Hardware / data for M2 acceptance**

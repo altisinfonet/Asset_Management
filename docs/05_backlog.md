@@ -1140,27 +1140,27 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E3.1 App foundation and distribution
 
 - **M3-MOB-01** - Expo SDK 58 app scaffold in the monorepo. Size: L - Owner: Claude - Deps: M1-REPO-01, M1-PLAT-03
-  - [ ] `apps/mobile` builds and runs in a development build; uses `packages/api-client`, `packages/schemas` and `packages/ui-tokens`; React Native navigation, theming (light/dark) and an RN component kit consistent with the web tokens.
-  - [ ] CI job `mobile`: typecheck, unit tests and the duplicate-React check (`pnpm why --depth=10 react-native` and `react` must each resolve to exactly one version); documented `nodeLinker: hoisted` fallback tried and recorded if isolated installs break a library.
-  - [ ] Minimum OS targets recorded (iOS 16.4+, Xcode 26.4 requirement noted); Node 22.13+ satisfied.
+  - [x] `apps/mobile` builds and runs (in Expo Go, founder decision 2026-11-30; a development build comes with M3-MOB-02); uses `packages/api-client`, `packages/schemas` and `packages/ui-tokens`; React Native navigation, theming (light/dark) and an RN component kit consistent with the web tokens. (0.3.1, ED-44: expo-router, StyleSheet kit from `ui-tokens`)
+  - [x] CI job `mobile`: typecheck, unit tests and the duplicate-React check (`pnpm why --depth=10 react-native` and `react` must each resolve to exactly one version); documented `nodeLinker: hoisted` fallback tried and recorded if isolated installs break a library. (0.3.1: job `mobile` in the CI gate, `check-single-react.mjs`; isolated install works, `hoisted` not needed)
+  - [x] Minimum OS targets recorded (iOS 16.4+, Xcode 26.4 requirement noted); Node 22.13+ satisfied. (0.3.1, ED-44: iOS 16.4, Android 7 / API 24)
 - **M3-MOB-02** - EAS build profiles and first internal builds. Size: M - Owner: Both - Deps: M3-MOB-01, F-06, F-07, F-08
   - [ ] EAS profiles `development`, `staging`, `production` with per-profile API base URL; signing credentials managed by EAS; builds triggered from CI on mobile-path changes.
   - [ ] First TestFlight (internal testers only; no Beta App Review needed) and Play internal-testing builds installed on the founder's phones.
   - [ ] Release checklist doc started (accounts, signing, listings, privacy forms) for M6.
 - **M3-MOB-03** - Server URL onboarding, setup QR and MDM config. Size: M - Owner: Claude - Deps: M3-MOB-01, M1-PLAT-03
-  - [ ] First launch asks for a server URL or scans a setup QR (generated in the web admin); the app validates `/v1/health` and a version/capability endpoint and stores the URL.
-  - [ ] MDM managed app configuration key (iOS AppConfig, Android managed configurations) pre-fills the URL; documented for Intune.
-  - [ ] Works for one store app serving both Cloud and Self-hosted servers; HTTPS required (HTTP only in development builds).
+  - [x] First launch asks for a server URL or scans a setup QR (generated in the web admin); the app validates `/v1/health` and a version/capability endpoint and stores the URL. (0.3.1: `GET /v1/capabilities`; setup QR on Settings > Organisation)
+  - [ ] MDM managed app configuration key (iOS AppConfig, Android managed configurations) pre-fills the URL; documented for Intune. (deferred: needs a development build, ED-44)
+  - [x] Works for one store app serving both Cloud and Self-hosted servers; HTTPS required (HTTP only in development builds). (0.3.1: HTTP accepted only when `__DEV__`, i.e. Expo Go and development builds)
 - **M3-AUTH-01** - Mobile authentication API. Size: L - Owner: Claude - Deps: M1-AUTH-03, M1-AUTH-04
-  - [ ] Authorization-code + PKCE flow against first-party auth (password + MFA) returning a short-lived access token (about 15 min) and a rotating refresh token stored hashed; reuse of a rotated token revokes the whole family.
-  - [ ] Mobile devices appear in the same device/session list as browsers and can be revoked by user or admin; revoked or expired tokens are rejected with a distinguishable error.
-  - [ ] Auth security tests extended (refresh replay, PKCE downgrade, token binding to device id).
+  - [x] Authorization-code + PKCE flow against first-party auth (password + MFA) returning a short-lived access token (about 15 min) and a rotating refresh token stored hashed; reuse of a rotated token revokes the whole family. (0.3.1, ED-44, ADR 0012, migration 0210)
+  - [x] Mobile devices appear in the same device/session list as browsers and can be revoked by user or admin; revoked or expired tokens are rejected with a distinguishable error. (0.3.1: `access-token-expired`, `device-signed-out`, `refresh-token-reused`)
+  - [x] Auth security tests extended (refresh replay, PKCE downgrade, token binding to device id). (0.3.1: `test/auth/mobile-auth.e2e.test.ts`; route and scope replay with bearer tokens)
 - **M3-MOB-04** - Login and token handling in the app. Size: M - Owner: Both - Deps: M3-AUTH-01, M3-MOB-03
-  - [ ] Login (password, TOTP) in the app; tokens only in `expo-secure-store`; automatic refresh; logout and revocation wipe tokens and every on-device cache.
-  - [ ] Biometric unlock on resume is optional and off by default.
+  - [x] Login (password, TOTP) in the app; tokens only in `expo-secure-store`; automatic refresh; logout and revocation wipe tokens and every on-device cache. (0.3.1; plus recovery code and organisation choice)
+  - [ ] Biometric unlock on resume is optional and off by default. (deferred to a later 0.3.x: Face ID needs a development build, ED-44)
 - **M3-MOB-05** - App navigation, UI kit and role-aware home. Size: M - Owner: Both - Deps: M3-MOB-01, S0-DES-03
-  - [ ] Home with Scan, Check out, Check in, Stocktake, Repairs, Recent; items hidden per role (Technician/Auditor, Asset Manager, Viewer).
-  - [ ] Accessible labels, dynamic type, 44 pt touch targets, safe-area handling; founder accepts look and feel in M3-QA-04.
+  - [x] Home with Scan, Check out, Check in, Stocktake, Repairs, Recent; items hidden per role (Technician/Auditor, Asset Manager, Viewer). (0.3.1: entries for the later flows say when they arrive; recent assets)
+  - [ ] Accessible labels, dynamic type, 44 pt touch targets, safe-area handling; founder accepts look and feel in M3-QA-04. (0.3.1: labels, font scaling, 44/52 pt, safe areas done; founder acceptance pending)
 
 ### E3.2 Scanning and lookup
 

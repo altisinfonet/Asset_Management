@@ -8,7 +8,7 @@ stories behind it. Planned work from M2 wave 3 to M6 is included so this page sh
 released; the founder acceptance is deferred until the hardware and real files are there) · M3 mobile app · M4 self-hosted edition (first real users) · M5 Snipe-IT importer, reports, webhooks, licences ·
 M6 Cloud SaaS launch. Stories are in [05_backlog.md](05_backlog.md) (`M<n>-<AREA>-<nn>`; the table shows the short form, for
 example `AUTH-02` is `M1-AUTH-02`). The release each feature arrived in is in [VERSION.md](VERSION.md); the API behind it is in
-[API.md](API.md). Current version: **0.2.15**.
+[API.md](API.md). Current version: **0.3.1**.
 
 This page is maintained by hand: update the status here whenever a story changes state (see
 [`engineering/contributing.md`](engineering/contributing.md)).
@@ -35,7 +35,7 @@ location scoping, people and logins, K-12 mapping, receiving stock) are in [guid
 | Dashboard                                     | ✅ five tiles, status and utilisation charts, needs-attention panels (0.2.7); fuller dashboard planned (M5) |
 | Import                                        | ✅ wizard, engine and API (M2 wave 3)                                           |
 | Loaner pool                                   | ✅ pools, desk, dashboard, alerts (M2 wave 3)                                   |
-| Mobile app                                    | ⏳ M3                                                                           |
+| Mobile app                                    | 🟡 0.3.1: the app in Expo Go, connect, sign-in, home; field flows next (M3)     |
 | Self-hosted edition                           | ⏳ M4 (a development Compose stack exists today)                                |
 | Reports, webhooks, licences, audit log screen | ⏳ M5                                                                           |
 | Cloud SaaS                                    | ⏳ M6                                                                           |
@@ -56,7 +56,7 @@ location scoping, people and logins, K-12 mapping, receiving stock) are in [guid
 | Passkeys / WebAuthn                 | Passwordless second factor                                                                                                                                                                                                                                                      |   ⏳   |   v1.1    | parked                |
 | Built-in OIDC login (self-hosted)   | Sign in with Google, Microsoft or a generic OIDC provider                                                                                                                                                                                                                       |   ⏳   |    M4     | M4-SHA-01             |
 | SAML single sign-on and SCIM        | Paid add-on for the Cloud edition through an SSO vendor                                                                                                                                                                                                                         |   ⏳   |    M6     | M6-SSO-01..03         |
-| Mobile sign-in (OIDC + PKCE tokens) | Short-lived access token and rotating refresh token for the phone app                                                                                                                                                                                                           |   ⏳   |    M3     | M3-AUTH-01, M3-MOB-04 |
+| Mobile sign-in (code + PKCE tokens) | Since 0.3.1 (ED-44): authorization code + PKCE against the password and two-step sign-in, 15-minute bearer access token, refresh token rotated on every use (reuse signs the phone out); phones listed and signed out on the Security page and by administrators; every route works with the token as with the cookie | ✅ | M3 | M3-AUTH-01, M3-MOB-04 |
 
 ## 2. Users and roles
 
@@ -261,8 +261,11 @@ location scoping, people and logins, K-12 mapping, receiving stock) are in [guid
 
 | Feature                                      | What it does                                                                                                                                                       | Status | Milestone | Stories                                       |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----: | :-------: | --------------------------------------------- |
-| Expo app (iOS and Android)                   | Scan a label, see the asset, check out, check in or transfer, photograph, log a repair; online-first with a retry queue that replays with the same Idempotency-Key |   ⏳   |    M3     | M3-MOB-01..05, M3-SCAN-01..02, M3-FLOW-01..06 |
-| Server setup by QR code                      | Point the app at a self-hosted server by scanning a setup QR                                                                                                       |   ⏳   |    M3     | M3-MOB-03                                     |
+| Expo app foundation (iOS and Android)        | Since 0.3.1: runs in Expo Go (guide 10); light and dark from the web tokens; tabs Home, Scan, Me; a role-aware home with the user, organisation, the actions of the role and the assets changed last | 🟡 (foundation ✅) | M3 | M3-MOB-01, M3-MOB-05 |
+| Field flows on the phone                     | Scan a label, see the asset, check out, check in or transfer, photograph, log a repair; online-first with a retry queue that replays with the same Idempotency-Key |   ⏳   |    M3     | M3-SCAN-01..02, M3-FLOW-01..06                |
+| Server setup by address or QR code           | Since 0.3.1: type the server address (HTTPS; http only in Expo Go / development) or scan the setup QR of Settings > Organisation > Connect the mobile app; the app checks `/v1/health` and `/v1/capabilities`. MDM pre-set address later (development build) | 🟡 | M3 | M3-MOB-03 |
+| Sign-in on the phone                         | Since 0.3.1: email and password, organisation choice, 6-digit code sent by itself or a recovery code; tokens only in the phone's secure storage; automatic refresh; signed out from the web at once. Biometric unlock later (optional) | 🟡 (biometric ⏳) | M3 | M3-MOB-04 |
+| EAS builds, TestFlight, Play testing         | Development, staging and production builds, internal testers                                                                                                       |   ⏳   |    M3     | M3-MOB-02                                     |
 | Stocktake on the phone and web               | Count sessions with found, missing and unexpected results                                                                                                          |   ⏳   |    M3     | M3-STK-01..03                                 |
 | Device test matrix, store readiness, updates | Real-device tests, store review readiness, over-the-air updates                                                                                                    |   ⏳   |    M3     | M3-QA-01..04                                  |
 | Store submission                             | App Store and Google Play release                                                                                                                                  |   ⏳   |    M6     | M6-MOBL-01, M6-MOBL-02                        |
@@ -294,6 +297,7 @@ Plain, task-based guides with screenshots generated from the seeded stack (`docs
 | [People and logins](guides/07-people-and-logins.md) | People versus users, linking and unlinking with an example | ✅ draft | M2 | DOC-01 |
 | [Schools (K-12) mapping](guides/08-schools-k12-mapping.md) | Student ID, homeroom, device and cart number mapped onto the tracker | ✅ draft | M2 | DOC-01 |
 | [Receive stock](guides/09-receive-stock.md) | Receiving a delivery by serial number, printing its labels, the counts by state, a minimum, the Low stock badge and bell entry, what a site-limited user sees | ✅ draft (0.2.12) | M2 | DOC-01, M2-REG-04 |
+| [Try the mobile app on your phone](guides/10-mobile-app-testing.md) | Expo Go on an iPhone or Android phone, Metro in LAN mode on this PC, the setup QR, signing in, signing a phone out from the web, troubleshooting (firewall, Wi-Fi, Expo Go SDK) | ✅ draft (0.3.1) | M3 | M3-MOB-01..05 |
 
 ## Not scheduled
 

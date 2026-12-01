@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.2.15** (milestone M2, a polished sign-in and two-step verification). Tag `v0.2.15`; see the entry below for the commit.
+**Current version: 0.3.1** (milestone M3, the first mobile release: the Expo app in Expo Go and the mobile sign-in). Tag `v0.3.1`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -30,12 +30,75 @@ environment variable is set and otherwise the `version` of `apps/api/package.jso
 contract has its own version, `info.version` in `engineering/tools/gen.mjs` (`1.0.0-m2`), which tracks the API contract, not
 releases.
 
-**Releasing a version:** bump all six `package.json` versions together, add the entry below, merge to `main`, then tag that
+Since 0.3.1 the mobile app joins the rule (ED-44): `apps/mobile/package.json` and `expo.version` in `apps/mobile/app.json`
+carry the same version, so seven `package.json` files and one `app.json`. The store build numbers (iOS `buildNumber`,
+Android `versionCode`) are separate and arrive with the EAS builds (M3-MOB-02).
+
+**Releasing a version:** bump all `package.json` versions (and `apps/mobile/app.json`) together, add the entry below, merge to `main`, then tag that
 commit (`git tag -a v0.2.4 -m "0.2.4: …"`) and push the tag.
 
 **Tags:** `v0.1.0` (`6634c54`), `v0.2.1` (`916b15c`) and `v0.2.2` (`2f7c467`) were added afterwards on their release merges;
 their `package.json` files still say `0.0.0` because versions were only introduced with 0.2.3. `v0.2.3` points at the commit
 that set the versions (the release content itself is `2d9a14b` plus that commit).
+
+---
+
+## 0.3.1 - 2026-12-01 - The mobile app in Expo Go; the mobile sign-in
+
+The first M3 release (stories M3-MOB-01, M3-MOB-03, M3-MOB-04, M3-MOB-05, M3-AUTH-01). Branch `mobile-foundation` from
+`main` (`cbe0b21`, rebased onto `1be43a0`); the release commit is tagged `v0.3.1`. One decision entry (ED-44), ADR 0012,
+contract changes (5 operations, 5 problem codes), migration 0210, a new app and a new CI job. The founder tests on physical
+phones through **Expo Go** only (founder decision of 2026-11-30). Verification: [AUDIT.md](AUDIT.md) B.41.
+
+### Added
+
+- **The mobile app** (`apps/mobile`, Expo SDK 58, React Native 0.88, expo-router), runnable in **Expo Go** on an iPhone
+  or an Android phone: [guide 10](guides/10-mobile-app-testing.md) and the [0.3.1 phone checklist](acceptance/m3-checklist.md).
+  Light and dark from the web's design tokens; a small component kit (button, text field, card, banner, list item); tabs
+  **Home**, **Scan** (a placeholder until 0.3.2) and **Me**.
+- **Connect to a server**: type its address (HTTPS; plain `http://` only in Expo Go and development builds, for the LAN
+  stack) or scan the **setup QR**. The app checks `GET /v1/health` and the new `GET /v1/capabilities` before it keeps the
+  address, and says plainly what is wrong ("Could not reach the server…", "not an Asset Tracker server", "needs a newer
+  version of the app").
+- **Settings > Organisation > Connect the mobile app** (web): a QR code with the server address the phones use (starts as
+  the page's own address, can be changed) and, optionally, the organisation. No password or key is in it.
+- **Sign in on the phone**: email and password, the organisation when the email belongs to several, then the 6-digit code
+  (sent by itself after the sixth digit, as on the web) or a recovery code. The phone stays signed in (it refreshes by
+  itself) until it signs out, is signed out from the web, or 30 days pass without use (90 days at most).
+- **A role-aware home**: who is signed in, the organisation and role, the actions the role can use (scan; check-out,
+  check-in, loaners, repairs and stocktake are listed with the release that brings them), the five assets changed last.
+- **Mobile sign-in API** (ED-44, ADR 0012): `POST /v1/auth/mobile/authorize`, `/authorize/mfa`, `/token`, `/revoke`:
+  authorization code with PKCE (S256 only), 15-minute bearer access tokens, refresh tokens that rotate on every use; a
+  refresh token or a code used twice signs the phone out. Same throttling, organisation choice and two-step rules as the
+  browser. New configuration `MOBILE_ACCESS_TOKEN_MINUTES`, `MOBILE_REFRESH_IDLE_DAYS`, `MOBILE_SESSION_ABSOLUTE_DAYS`,
+  `MOBILE_CLIENT_ID`, `MOBILE_REDIRECT_URIS`, `MOBILE_MIN_APP_VERSION`.
+- **`GET /v1/capabilities`** (public): the product, API version, server version, the oldest app version served and how the
+  mobile sign-in works. `GET /v1/auth/me` returns `tenant.slug`.
+- **CI job "Mobile app (Expo)"** in the CI gate: typecheck, lint, unit tests, one React and React Native in the app's
+  graph, every dependency bundled in Expo Go, `expo install --check`, the Android and iOS bundle export.
+
+### Changed
+
+- **Signed-in devices** (Security page and an administrator's **Sessions** of a user) list phones of the mobile app by name
+  and platform ("Sam's iPhone · Mobile app (iPhone or iPad)") and sign them out like browsers. `SessionInfo` gained
+  `client`, `device_name` and `device_platform`.
+- Every API route accepts the mobile access token exactly like the session cookie (same tenant, permissions, location
+  scope, two-step policy); the self-service routes accept a person (browser or phone), still not an API key. A
+  cookie-authenticated change still needs `X-CSRF-Token`; a bearer token does not.
+- Versions: all `package.json` files and `apps/mobile/app.json` are 0.3.1 (the mobile app joins the "all equal" rule).
+
+### Security
+
+- Tokens and codes are 256-bit random and stored only as SHA-256; on the phone only in the Keychain / Keystore
+  (`expo-secure-store`). Problem codes tell an expired access token (`access-token-expired`) from an ended sign-in
+  (`device-signed-out`, `refresh-token-reused`). New security log events `mobile_grant_invalid`, `refresh_token_reused`,
+  `access_token_invalid`. The tenant isolation route replay and the location-scope replay now run every route with a
+  mobile bearer token too.
+
+### Not in this release
+
+- Label scanning (0.3.2), custody flows, photos, stocktake (later 0.3.x); MDM pre-set server address and biometric unlock
+  (need a development build); EAS builds, TestFlight and Play testing (M3-MOB-02, founder accounts).
 
 ---
 

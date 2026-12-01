@@ -18,6 +18,10 @@ overrides:
   # GHSA-7589-6fvf-x4pw (ReDoS in Schema.TemplateLiteral), fixed in effect 3.22.1. prisma 7.10.1, the latest
   # stable release, still pins effect 3.20.0 through @prisma/config.
   '@prisma/config>effect': 3.22.4
+  # GHSA-ghv9-86vm-4v8m (critical: command injection on Windows when spawning batch files), fixed in cross-spawn
+  # 7.1.0. Expo SDK 58 (@expo/spawn-async, @expo/cli, ...) and React Native 0.88 (@react-native/debugger-shell)
+  # still resolve ^7.0.x to 7.0.6; the patch release keeps the same API and dependencies.
+  'cross-spawn@>=7.0.0 <7.1.0': 7.1.2
 
 minimumReleaseAgeExclude:
   - '@nestjs/common@12.5.1'

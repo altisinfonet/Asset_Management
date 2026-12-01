@@ -1,10 +1,10 @@
 # Project status
 
-_Last updated: 2026-12-01 (v0.3.2: scan a label with the phone's camera and see the asset card, not found without a leak, scan timings, ED-45; the asset's photo in the web form and page, ED-46; v0.3.1: the first M3 release: the Expo app in Expo Go, connect by address or setup QR, mobile sign-in with PKCE and rotating refresh tokens, a role-aware home, ED-44; v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
+_Last updated: 2026-12-01 (v0.3.3: check out, check in and transfer from the phone with photos, Undo and a retry queue that sends an action exactly once after a dropped connection, ED-47; v0.3.2: scan a label with the phone's camera and see the asset card, not found without a leak, scan timings, ED-45; the asset's photo in the web form and page, ED-46; v0.3.1: the first M3 release: the Expo app in Expo Go, connect by address or setup QR, mobile sign-in with PKCE and rotating refresh tokens, a role-aware home, ED-44; v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
 one-screen summary._
 
 Related pages: [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
-[VERSION.md](VERSION.md) (version history, current 0.3.2) · [AUDIT.md](AUDIT.md) (quality and security audit record).
+[VERSION.md](VERSION.md) (version history, current 0.3.3) · [AUDIT.md](AUDIT.md) (quality and security audit record).
 
 Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 needs the founder
 
@@ -17,7 +17,7 @@ Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 ne
 | Sprint 0 (scaffold, data model, design) | ✅     | Monorepo, API contract, design system, backlog                                            |
 | **M1** Tenancy, sign-in, asset registry | ✅     | Accepted by the founder walk-through on 2026-11-19                                        |
 | **M2** Custody, labels, import          | 🟡     | Waves 1 and 2 merged; review fixes, managed departments and location editing done (v0.2.4); wave 3 part 1 released as v0.2.5 (import backend and wizard, loaner pools, desk and dashboard, three deferred stories); location scoping for roles released as v0.2.6; isolation harness extension, performance harness, add and remove access, user guides, the ED-29 fixes and LAN access in development (ED-30) released as v0.2.7, together with the console-style dashboard and teal palette (GitHub PR #15) and the CI fix (PR #16); v0.2.8 closed the gaps found while preparing the founder walk-through (lost, found and dispose screens, bulk move, the Organisation settings page, the unlink duplicates, doc fixes) and added the import test corpus and the walk-through checklist; v0.2.9 fixed what an automated run of that checklist found (saved views, print labels for an import, five import rules, the scan box keeps focus, checklist and guide text); v0.2.10 polished the importer (Unicode text and .tsv files, IMP-10; rupee prices; uniqueness errors that name the record; row counts on Match values; "Nothing to change" on an unchanged re-import; ED-40); v0.2.11 reads the currency a price column's title names ("Price (Rs)", ED-41); v0.2.12 adds model stock and receiving (units of each model by state, a minimum per model with a low-stock alert, a delivery received by serial number; REG-04, ED-42); v0.2.13 to v0.2.15 followed founder reports (tidy asset list filters; accessory and consumable categories on screen and deleted files removed from the storage, ED-43; copy on a LAN address; a polished sign-in and two-step verification). **All M2 features are built and released.** The founder acceptance (M2-UX-01) and the real-file import trial (IMP-09) are **deferred until the founder has the hardware (USB scanner, label stock, printer) and real files** 👤: only the founder's five steps remain (17, 19, 28, 37 on a real device, wrap-up) |
-| **M3** Expo mobile app                  | 🟡     | Started 2026-11-30. **0.3.1 released** (2026-12-01): the app foundation in `apps/mobile` (Expo SDK 58, runs in Expo Go), mobile sign-in with PKCE and rotating refresh tokens (phones listed and signed out with the browsers), connect to a server by address or by the setup QR of Settings > Organisation, sign-in on the phone with the 6-digit code, a role-aware home (MOB-01, AUTH-01, MOB-03, MOB-04, MOB-05; ED-44, ADR 0012); the founder's Android run of its checklist passed. **0.3.2 released** (2026-12-01): scan a label (QR, Code128, DataMatrix) with the phone's camera and see the asset card with the actions of the role, unknown, foreign and out-of-scope labels read "No asset with that label", scan timings on the Me tab (SCAN-01, SCAN-02; ED-45; no API change); with it the two fixes of the automated checklist run and CI green part 2 (B.42). The founder's phone check is the [0.3.2 section of m3-checklist.md](acceptance/m3-checklist.md#032-checklist-scan-a-label) 👤. Next: check-out, check-in and transfer from the card (0.3.3). Founder decisions: testing on physical phones through **Expo Go** (QR code, same Wi-Fi), no emulator; live deployment after M6 |
+| **M3** Expo mobile app                  | 🟡     | Started 2026-11-30. **0.3.1 released** (2026-12-01): the app foundation in `apps/mobile` (Expo SDK 58, runs in Expo Go), mobile sign-in with PKCE and rotating refresh tokens (phones listed and signed out with the browsers), connect to a server by address or by the setup QR of Settings > Organisation, sign-in on the phone with the 6-digit code, a role-aware home (MOB-01, AUTH-01, MOB-03, MOB-04, MOB-05; ED-44, ADR 0012); the founder's Android run of its checklist passed. **0.3.2 released** (2026-12-01): scan a label (QR, Code128, DataMatrix) with the phone's camera and see the asset card with the actions of the role, unknown, foreign and out-of-scope labels read "No asset with that label", scan timings on the Me tab (SCAN-01, SCAN-02; ED-45; no API change); with it the two fixes of the automated checklist run and CI green part 2 (B.42). The founder's phone run of its checklist passed (steps 1-17). **0.3.3 released** (2026-12-01): check-out, check-in and transfer from the card with the web's rules, photos taken or chosen on the phone, a done screen with Undo, conflicts explained, and a retry queue that keeps an action when no answer came back and sends it exactly once when the connection returns (FLOW-01, FLOW-02, FLOW-03; ED-47; no API change). The founder's phone check is the [0.3.3 section of m3-checklist.md](acceptance/m3-checklist.md#033-checklist-check-out-check-in-transfer) 👤. Next: loaner quick flows and the repair log on the phone (0.3.4). Founder decisions: testing on physical phones through **Expo Go** (QR code, same Wi-Fi), no emulator; live deployment after M6 |
 | **M4** Self-hosted edition (first real users) | ⏳ |                                                                                         |
 | **M5** Snipe-IT importer, reports, webhooks, licences | ⏳ |                                                                                |
 | **M6** Cloud SaaS launch                | ⏳     |                                                                                           |
@@ -261,7 +261,29 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
 - Also released here: the Viewer's home without Stocktake, an open app noticing a sign-in ended on the web, CI green
   part 2 (B.42).
 - 👤 Founder: run the [0.3.2 phone checklist](acceptance/m3-checklist.md#032-checklist-scan-a-label) with printed labels
-  (plain paper is fine) or a label on the PC screen.
+  (plain paper is fine) or a label on the PC screen. Done 2026-12-01: steps 1-17 OK.
+
+### v0.3.3 — check out, check in, transfer from the phone ✅ (2026-12-01)
+
+- **Card actions** (M3-FLOW-01): the card's **Check in**, **Check out** and **Transfer** (the server's allowed actions;
+  none for a Viewer) open a sheet; Home's **Check out**, **Check in** and **Transfer** open the scanner first.
+- **Check out** (MOB-04): to a person (search, **Recent** people), a location or another asset; expected return
+  pre-filled from Settings > Organisation with **Tomorrow / In a week / In a month / No date**; notes; photos.
+  **Check in** (MOB-05): condition (Good, Fair, Poor, Damaged; Poor and Damaged point to the repair log, on the phone in
+  0.3.4), status after, location now, notes, photos. **Transfer**: one step to a new holder.
+- **Done screen**: the result, **Undo** for 10 seconds (as on the web), **Scan next**, **Done**.
+- **Conflicts**: "already checked out to …" (409) and "this asset was changed" (412) reload the asset and say what
+  changed; refusals (403, 404, 422) are shown, never queued.
+- **Photos** (M3-FLOW-02): camera or gallery, downscaled on the phone (1600 px, JPEG), uploaded with progress, the virus
+  scan shown; a photo that cannot be sent never blocks the action.
+- **Retry queue** (M3-FLOW-03, MOB-10): an action with no answer (no connection, dropped, timed out) is kept on the phone
+  and sent again with the same key when the connection returns, when the app comes back, or on **Retry now**; banner
+  "1 action waiting to send", a queue list with **Discard**; wiped on sign-out. Proven live: the connection killed after
+  the API applied a check-out, and the app killed during the replay, each end with exactly one check-out.
+- **No API change**; Expo Go only (new modules expo-file-system, expo-image-picker, expo-image-manipulator, expo-network,
+  all bundled in Expo Go).
+- 👤 Founder: run the [0.3.3 phone checklist](acceptance/m3-checklist.md#033-checklist-check-out-check-in-transfer),
+  including airplane mode during a check-out.
 
 ## 4. Waiting on the founder 👤
 

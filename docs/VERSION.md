@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.3.2** (milestone M3: scan a label with the phone's camera and see the asset card). Tag `v0.3.2`; see the entry below for the commit.
+**Current version: 0.3.3** (milestone M3: check out, check in and transfer from the phone, with photos and a retry queue). Tag `v0.3.3`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -40,6 +40,72 @@ commit (`git tag -a v0.2.4 -m "0.2.4: …"`) and push the tag.
 **Tags:** `v0.1.0` (`6634c54`), `v0.2.1` (`916b15c`) and `v0.2.2` (`2f7c467`) were added afterwards on their release merges;
 their `package.json` files still say `0.0.0` because versions were only introduced with 0.2.3. `v0.2.3` points at the commit
 that set the versions (the release content itself is `2d9a14b` plus that commit).
+
+---
+
+## 0.3.3 - 2026-12-01 - Check out, check in and transfer from the phone
+
+The third M3 release (stories M3-FLOW-01, M3-FLOW-02, M3-FLOW-03). Branch `mobile-custody` from `main` (`bcb1aee`); the
+release commit is tagged `v0.3.3`. One decision entry (ED-47). **No API contract, schema, migration or API code change**:
+the phone uses the custody, undo, attachment, people, location, status and settings endpoints the web already uses. The
+web is unchanged. The app still runs in **Expo Go** only: the new modules (`expo-file-system`, `expo-image-picker`,
+`expo-image-manipulator`, `expo-network`) are all bundled in Expo Go SDK 58. Verification: [AUDIT.md](AUDIT.md) B.44.
+
+### Added
+
+- **Check out, check in and transfer on the asset card** (wireframes MOB-03, MOB-04, MOB-05): the card's actions are
+  buttons now (the ones the server allows this user for this asset; none for a Viewer). Each opens a sheet with the
+  web dialog's fields and rules:
+  - **Check out** to a **Person** (search by name or email; the last people this phone checked something out to under
+    **Recent**), a **Location** or another **Asset**; **Expected return** filled in with the organisation's default
+    (Settings > Organisation) and the chips **Tomorrow**, **In a week**, **In a month**, **No date**; **Status after
+    check-out** when there is more than one deployed status; **Notes**; **Photos**.
+  - **Check in**: from whom, **Condition** (Not recorded, Good, Fair, Poor, Damaged; for Poor and Damaged a note that a
+    repair is logged in the web app for now, on the phone from 0.3.4), **Status after check-in** (for example In
+    repair), **Location now** (where it is; sent only when changed), **Notes**, **Photos**.
+  - **Transfer** in one step to a new holder, with an optional physical destination, return date, reason, notes, photos.
+  - The **done** screen: "Checked out", "AT-00123 → A. Chen", the due date, **Undo (10s)** (the web's window, the same
+    guarded undo, ED-23), **Scan next** and **Done** (back to the card, read again).
+- **Home's Check out, Check in and Transfer** are active: they open the scanner ("Scan the asset to check out"), and the
+  scanned asset's card opens that sheet at once.
+- **Photos** (design system M7): **Take photo** (the camera full screen) or **Choose from gallery**; the picture is made
+  smaller on the phone (at most 1600 px, JPEG; the camera's location data is dropped) and uploaded with its progress
+  ("Uploading 45%", "Uploaded, being checked for viruses", "Ready"). Up to three per action. Without a connection the
+  photo waits and is sent with the action; a photo that cannot be sent never stops the action (it is left out with a
+  note).
+- **The retry queue** (wireframe MOB-10): when the server could not be reached (no connection, a dropped connection, no
+  answer in 20 s) the sheet says "Could not reach the server. Saved, will retry" and the action is kept on the phone. It
+  is sent again by itself when the connection returns, when the app comes back to the front, after a short wait, or on
+  **Retry now**, with the same retry key, so the server applies it exactly once even if the first attempt did get
+  through. A banner on Home and on the card says "1 action waiting to send" (**Retry now**, **View**), "Sending…",
+  "All sent." or "1 action failed: … Already checked out" (**View**). **View** lists the waiting actions with
+  **Discard**. The card does not offer a new action for an asset while one of its actions waits.
+
+### Changed
+
+- **Conflicts are explained**: an asset already checked out to someone else ("This asset is already checked out to J.
+  Okafor") or changed since the sheet opened ("This asset was changed") is read again and the sheet says what changed;
+  if the action is no longer possible it offers **Back to the card**. A refusal (no permission, outside your locations,
+  a field to fix) is shown in the sheet and never kept in the queue.
+- The camera's permission text also mentions photographing assets; a photo library text is added for later store
+  builds (`app.json`).
+- `test:live` runs its files one after the other (three of them now sign the demo owner in with two-step codes).
+- Versions: all `package.json` files and `apps/mobile/app.json` are 0.3.3. The server still accepts the 0.3.1 app
+  (`MOBILE_MIN_APP_VERSION` stays 0.3.1).
+
+### Security
+
+- The queue holds no token or secret (asset ids, the request, the note, photo files) and belongs to one server and one
+  sign-in; signing out, a sign-in ended on the web (Security page) and **Use another server** delete it and its photos
+  with the tokens. Every action runs under the phone's bearer token, so permissions, location scope and RLS apply as on
+  the web.
+
+### Not in this release
+
+- Loaner quick flows and the repair log on the phone, with repair photos (0.3.4); stocktake (0.3.5); bulk check-out by
+  scanning several assets; signatures. A device e2e (Maestro or Detox) needs a development build (M3-MOB-02); the
+  founder's 0.3.3 phone checklist covers the phone. Nothing runs the queue while the app is closed (Expo Go has no
+  background task); full offline-first stays v2.
 
 ---
 

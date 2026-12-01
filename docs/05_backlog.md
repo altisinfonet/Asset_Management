@@ -1175,16 +1175,16 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E3.3 Custody flows and retry queue
 
 - **M3-FLOW-01** - Check-out, check-in and transfer. Size: L - Owner: Both - Deps: M3-SCAN-02, M2-LIFE-04
-  - [ ] Assignee picker with search (people API), expected return default, notes; check-in with target status, location and condition notes; transfer in one step.
-  - [ ] 409/412 conflicts (asset changed or already checked out) refresh the card and explain what happened.
-  - [ ] Server calls use `Idempotency-Key` and `If-Match`; verified against a staging API in an e2e (Maestro or Detox) script.
+  - [x] Assignee picker with search (people API), expected return default, notes; check-in with target status, location and condition notes; transfer in one step. (0.3.3, ED-47: person with search and Recent, location or asset; return date from Settings > Organisation with chips; condition as the API models it, Poor and Damaged point to the repair log of 0.3.4)
+  - [x] 409/412 conflicts (asset changed or already checked out) refresh the card and explain what happened. (0.3.3: the sheet reads the asset again and names the current holder; the card is read again when the sheet closes)
+  - [ ] Server calls use `Idempotency-Key` and `If-Match`; verified against a staging API in an e2e (Maestro or Detox) script. (0.3.3: the calls use both, `Idempotency-Key` made when the sheet opens. No Maestro or Detox: both need a development build or a simulator, and the app is tested in Expo Go on the founder's phones only (ED-44). Instead: live tests of the app's own code against a fresh stack with both fetch variants (`live-custody.test.ts`, chaos proxy) and the real expo-router app walking Home > Check out > scan > sheet > Undo (`live-app.test.tsx`), plus the founder's 0.3.3 phone checklist. Left open until a device e2e runs, with the development build of M3-MOB-02)
 - **M3-FLOW-02** - Photo capture and upload. Size: M - Owner: Claude - Deps: M3-FLOW-01, M2-FILE-01
-  - [ ] Camera/gallery capture, client-side downscale, presigned PUT upload with progress and retry, attached to check-out/in and repairs; scan-pending state handled.
-  - [ ] Uploads survive app backgrounding; failures do not block the custody action when the photo is optional.
+  - [ ] Camera/gallery capture, client-side downscale, presigned PUT upload with progress and retry, attached to check-out/in and repairs; scan-pending state handled. (0.3.3: done for check-out, check-in and transfer (1600 px JPEG 0.8, expo-file-system's native PUT, progress, retry, "being checked for viruses"); repairs come with M3-FLOW-05 in 0.3.4, so left open)
+  - [x] Uploads survive app backgrounding; failures do not block the custody action when the photo is optional. (0.3.3: iOS background URL session; a killed app sends the photo again from the queue; a refused photo is left out with a note)
 - **M3-FLOW-03** - Retry queue (online-first). Size: L - Owner: Claude - Deps: M3-FLOW-01
-  - [ ] Failed mutations (network error/timeout only, never 4xx) are persisted and replayed with the same `Idempotency-Key`, in order per asset, with a visible "pending" indicator and manual retry/discard.
-  - [ ] Chaos tests: drop the connection after request send and before response, replay, assert exactly one assignment exists; app kill during queue drain resumes safely.
-  - [ ] Queue holds only the minimum payload and is wiped on logout/revocation.
+  - [x] Failed mutations (network error/timeout only, never 4xx) are persisted and replayed with the same `Idempotency-Key`, in order per asset, with a visible "pending" indicator and manual retry/discard. (0.3.3, ED-47: written before sending, body frozen, banner and queue list)
+  - [x] Chaos tests: drop the connection after request send and before response, replay, assert exactly one assignment exists; app kill during queue drain resumes safely. (0.3.3: `live-custody.test.ts`, a proxy that forwards the check-out and kills the connection, or holds the answer while the app is killed; exactly one custody period and one check-out event, both fetch variants)
+  - [x] Queue holds only the minimum payload and is wiped on logout/revocation. (0.3.3: ids, dates, the note, no token; wiped on sign-out, revocation on the web and "Use another server", live-tested)
 - **M3-FLOW-04** - Loaner quick flows on mobile. Size: M - Owner: Both - Deps: M3-FLOW-03, M2-LOAN-02
   - [ ] Scan person then scan devices to check out; scan devices to bulk check-in; due date defaults and overdue badge.
 - **M3-FLOW-05** - Repair log on mobile. Size: M - Owner: Claude - Deps: M3-FLOW-02, M2-MNT-01

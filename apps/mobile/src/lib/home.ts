@@ -1,7 +1,8 @@
 /**
  * The role-aware home (M3-MOB-05, wireframe MOB-02 / navigation map): which actions a signed-in person
  * sees. An action is hidden when the person's permissions can never use it (design system section 8:
- * hide what a role can never do). In 0.3.1 only the entries are there; the flows arrive in 0.3.2+.
+ * hide what a role can never do). Scan a label works since 0.3.2; the other entries are shown, disabled,
+ * with the release that brings their flow.
  */
 export interface HomeAction {
   key: 'scan' | 'checkout' | 'checkin' | 'stocktake' | 'repairs' | 'loaners';

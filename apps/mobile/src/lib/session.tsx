@@ -12,7 +12,9 @@ import {
   useState,
 } from 'react';
 import { AppState, Platform } from 'react-native';
+import { clearHandoffs } from './asset-card';
 import { AuthClient, AuthError, type SignOutReason } from './auth-client';
+import { scanTimings } from './scan-timings';
 import { createPkcePair } from './pkce';
 import {
   deviceId as loadDeviceId,
@@ -66,7 +68,8 @@ function platform(): 'ios' | 'android' | 'other' {
 /**
  * The app-wide session (M3-MOB-04): which server, whether signed in, who the user is. Holds the only
  * AuthClient. Signing out (by the user or because the server ended the sign-in) wipes the tokens and
- * every in-memory cache (the user, the API client and its ETags); the server address stays.
+ * every in-memory cache (the user, the API client and its ETags, a scan waiting for its card, the scan
+ * timings); the server address stays.
  */
 export function SessionProvider({
   children,
@@ -105,6 +108,8 @@ export function SessionProvider({
       unsubscribe.current = client.onSignedOut((reason) => {
         setMe(null);
         setApi(null);
+        clearHandoffs();
+        scanTimings.clear();
         setNotice(reason === 'user' ? null : NOTICES[reason]);
         setPhase('sign-in');
       });

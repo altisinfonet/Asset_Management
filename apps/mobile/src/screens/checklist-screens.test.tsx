@@ -1,7 +1,8 @@
 /**
  * What the phone checklist (docs/acceptance/m3-checklist.md) looks at on the screens, as far as it can be
  * checked without a phone: the texts (steps 1, 7, 10), the dark scheme (11), font scaling (12) and the
- * screen-reader labels (13). The look on a real phone stays with the checklist.
+ * screen-reader labels (13), for the screens of 0.3.1 and of 0.3.2 (the scanner and the asset card).
+ * The look on a real phone stays with the checklist.
  */
 import { tokens } from '@assettracker/ui-tokens';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -12,20 +13,16 @@ import { AuthClient } from '@/lib/auth-client';
 import type { Me } from '@/lib/session';
 import { ConnectScreen } from './ConnectScreen';
 import { HomeScreen } from './HomeScreen';
+import { AssetCardScreen } from './AssetCardScreen';
 import { MeScreen } from './MeScreen';
-import { ScanPlaceholderScreen } from './ScanPlaceholderScreen';
+import { ScanScreen } from './ScanScreen';
 import { SetupQrScreen } from './SetupQrScreen';
 import { SignInScreen } from './SignInScreen';
 
-// The camera of Expo Go: a stand-in that lets the test "show" a code to the scanner.
-let scan: ((event: { data: string }) => void) | null = null;
-jest.mock('expo-camera', () => ({
-  CameraView: (props: { onBarcodeScanned: (event: { data: string }) => void }) => {
-    scan = props.onBarcodeScanned;
-    return null;
-  },
-  useCameraPermissions: () => [{ granted: true, canAskAgain: true }, jest.fn()],
-}));
+// The camera of Expo Go: the stand-in of jest.setup.js lets the test "show" a code to the scanner.
+const scan = (event: { data: string }) => {
+  camera.scan(event.data);
+};
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -58,6 +55,58 @@ const server = {
   redirectUri: 'assettracker://auth/callback',
 };
 const api = { GET: jest.fn(async () => ({ data: { data: [] } })) };
+const camera = (
+  jest.requireMock('expo-camera') as {
+    __camera: { permission: unknown; scan: (data: string) => boolean };
+  }
+).__camera;
+const GRANTED = { granted: true, canAskAgain: true, status: 'granted', expires: 'never' };
+afterEach(() => {
+  camera.permission = GRANTED;
+});
+
+const resolved = {
+  match_type: 'label_code',
+  entity_type: 'asset',
+  allowed_actions: ['checkin', 'transfer'],
+  asset: {
+    id: 'a1',
+    asset_tag: 'AT-00124',
+    label_code: 'AB12CD34',
+    name: 'Chromebook 3100',
+    serial: '5CG1234XYZ',
+    category_id: 'c1',
+    status_id: 's1',
+    custom_data: {},
+    status: { id: 's1', name: 'Deployed', state_type: 'deployed' },
+    current_assignment: {
+      assignment_id: 'as1',
+      target_type: 'person',
+      target_id: 'p1',
+      target_name: 'J. Okafor',
+      checked_out_at: '2026-11-10T09:00:00Z',
+      expected_return: '2026-11-20',
+      overdue: true,
+    },
+  },
+} as const;
+const cardApi = {
+  GET: jest.fn(async (path: string) =>
+    path === '/v1/assets/{id}'
+      ? {
+          data: {
+            ...resolved.asset,
+            expanded: {
+              model: { id: 'm1', name: 'Chromebook 3100' },
+              category: { id: 'c1', name: 'Laptops' },
+              location: { id: 'l2', name: 'Room 204', ancestor_ids: ['l2'] },
+            },
+          },
+        }
+      : { data: null },
+  ),
+};
+const handoff = { result: resolved as never, startedAt: 0, source: 'camera' as const };
 
 /** Every screen of 0.3.1, for the checks that apply to all of them. */
 const SCREENS: Array<[string, () => ReactElement]> = [
@@ -75,7 +124,30 @@ const SCREENS: Array<[string, () => ReactElement]> = [
     ),
   ],
   ['home', () => <HomeScreen me={me} api={api as never} onScan={jest.fn()} />],
-  ['scan', () => <ScanPlaceholderScreen />],
+  ['scan', () => <ScanScreen api={api as never} active onOpenAsset={jest.fn()} />],
+  [
+    'scan-permission',
+    () => {
+      camera.permission = {
+        granted: false,
+        canAskAgain: false,
+        status: 'denied',
+        expires: 'never',
+      };
+      return <ScanScreen api={api as never} active onOpenAsset={jest.fn()} />;
+    },
+  ],
+  [
+    'asset-card',
+    () => (
+      <AssetCardScreen
+        api={cardApi as never}
+        code="AB12CD34"
+        handoff={handoff}
+        onBack={jest.fn()}
+      />
+    ),
+  ],
   [
     'me',
     () => <MeScreen me={me} server={server} onSignOut={jest.fn()} onChangeServer={jest.fn()} />,
@@ -114,13 +186,13 @@ describe('step 7: the setup QR scanner', () => {
     const onCancel = jest.fn();
     await wrap(<SetupQrScreen onScanned={onScanned} onCancel={onCancel} />);
     expect(screen.getByText('Point the camera at the setup QR in the web app.')).toBeTruthy();
-    await act(async () => scan!({ data: 'http://192.168.1.101:3000/s/AB12CD34' }));
+    await act(async () => scan({ data: 'http://192.168.1.101:3000/s/AB12CD34' }));
     expect(screen.getByText(/^That is not a setup code\./)).toBeTruthy();
-    await act(async () => scan!({ data: 'random text' }));
+    await act(async () => scan({ data: 'random text' }));
     expect(onScanned).not.toHaveBeenCalled();
     // Still scanning: the next, right code is taken.
     await act(async () =>
-      scan!({ data: 'assettracker://setup?server=http%3A%2F%2F192.168.1.101%3A3000&tenant=acme' }),
+      scan({ data: 'assettracker://setup?server=http%3A%2F%2F192.168.1.101%3A3000&tenant=acme' }),
     );
     expect(onScanned).toHaveBeenCalledWith({ server: 'http://192.168.1.101:3000', tenant: 'acme' });
     await fireEvent.press(screen.getByTestId('qr-cancel'));
@@ -129,9 +201,13 @@ describe('step 7: the setup QR scanner', () => {
 });
 
 describe('step 10: Scan and Me', () => {
-  it('the Scan tab says Coming in 0.3.2', async () => {
-    await wrap(<ScanPlaceholderScreen />);
-    expect(screen.getByText('Coming in 0.3.2')).toBeTruthy();
+  it('the Scan tab is the camera with the torch, continuous scan and Enter tag manually (0.3.2)', async () => {
+    await wrap(<ScanScreen api={api as never} active onOpenAsset={jest.fn()} />);
+    expect(screen.getByTestId('scan-screen')).toBeTruthy();
+    expect(screen.getByText('Point at a QR code or barcode')).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Torch' })).toBeTruthy();
+    expect(screen.getByLabelText('Continuous scan')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Enter tag manually' })).toBeTruthy();
   });
 
   it('Me shows the name, email, organisation, server with its version and two-step sign-in off', async () => {
@@ -156,7 +232,8 @@ describe('step 11: dark mode', () => {
     async (scheme) => {
       jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
       const c = tokens.color[scheme];
-      for (const [, ui] of SCREENS.filter(([name]) => name !== 'setup-qr')) {
+      // The camera views are black with white text in both schemes (like the phone's camera app).
+      for (const [, ui] of SCREENS.filter(([name]) => name !== 'setup-qr' && name !== 'scan')) {
         const { unmount, toJSON } = await wrap(ui());
         const all = nodes(toJSON());
         const backgrounds = all.map((n) => flat(n.props.style).backgroundColor).filter(Boolean);
@@ -201,6 +278,32 @@ describe('step 12: larger text', () => {
       }
     },
   );
+});
+
+describe('0.3.2 step: the screen reader on the scanner and the card', () => {
+  it('the torch is a switch with its state, the chip and the card read their content', async () => {
+    await wrap(<ScanScreen api={api as never} active onOpenAsset={jest.fn()} />);
+    const torch = screen.getByRole('switch', { name: 'Torch' });
+    expect(torch.props.accessibilityState).toEqual({ checked: false });
+    await fireEvent.press(torch);
+    expect(screen.getByRole('switch', { name: 'Torch' }).props.accessibilityState).toEqual({
+      checked: true,
+    });
+    await screen.unmount();
+
+    await wrap(
+      <AssetCardScreen
+        api={cardApi as never}
+        code="AB12CD34"
+        handoff={handoff}
+        onBack={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Back to the scanner' })).toBeTruthy();
+    expect(await screen.findByLabelText('Location, Room 204')).toBeTruthy();
+    expect(screen.getByLabelText('Check in, Coming in 0.3.3')).toBeTruthy();
+    expect(screen.getByLabelText('No photo')).toBeTruthy();
+  });
 });
 
 describe('step 13: the screen reader on the sign-in screen', () => {

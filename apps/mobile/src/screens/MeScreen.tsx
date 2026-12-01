@@ -1,17 +1,23 @@
 import { useState } from 'react';
+import { type ScanTiming, summarizeTimings } from '@/lib/scan-timings';
 import type { Me } from '@/lib/session';
 import type { StoredServer } from '@/lib/storage';
 import { Banner, Button, Card, ListItem, Screen, Text } from '@/ui/kit';
 
-/** "Me" (navigation map): who, which organisation and server, sign out, change server. */
+/**
+ * "Me" (navigation map): who, which organisation and server, sign out, change server, and the
+ * scan-to-result times of this sign-in (M3-SCAN-01, for the beta comparison).
+ */
 export function MeScreen({
   me,
   server,
+  scanTimings = [],
   onSignOut,
   onChangeServer,
 }: {
   me: Me | null;
   server: StoredServer | null;
+  scanTimings?: readonly ScanTiming[];
   onSignOut: () => Promise<void>;
   onChangeServer: () => Promise<void>;
 }) {
@@ -33,6 +39,11 @@ export function MeScreen({
         <ListItem
           title="Two-step sign-in"
           subtitle={me?.user.mfa_enabled ? 'On' : 'Off (turn it on in the web app)'}
+        />
+        <ListItem
+          title="Scan timings"
+          subtitle={summarizeTimings(scanTimings) ?? 'No scans yet'}
+          testID="scan-timings"
         />
       </Card>
       <Banner tone="info">

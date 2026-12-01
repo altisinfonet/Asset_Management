@@ -8,17 +8,21 @@ import { Banner, Card, ListItem, Screen, Text } from '@/ui/kit';
 type Asset = components['schemas']['Asset'];
 
 /**
- * M3-MOB-05: the role-aware home. Who is signed in and where, the actions this role can use (entries
- * only in 0.3.1; the flows arrive in later 0.3.x releases), and the assets changed most recently.
+ * M3-MOB-05: the role-aware home. Who is signed in and where, the actions this role can use (Scan a
+ * label opens the scanner since 0.3.2; the other flows arrive in later 0.3.x releases), and the assets
+ * changed most recently (a tap opens the asset card).
  */
 export function HomeScreen({
   me,
   api,
   onScan,
+  onOpenAsset,
 }: {
   me: Me | null;
   api: TypedClient | null;
   onScan: () => void;
+  /** Opens the asset card of a recent asset (by its label code). */
+  onOpenAsset?: (code: string) => void;
 }) {
   const [recent, setRecent] = useState<Asset[] | null>(null);
   const [recentError, setRecentError] = useState(false);
@@ -101,6 +105,13 @@ export function HomeScreen({
               key={a.id}
               title={a.name ?? a.asset_tag}
               subtitle={a.asset_tag}
+              {...(onOpenAsset && a.label_code
+                ? {
+                    onPress: () => onOpenAsset(a.label_code!),
+                    trailing: 'Open',
+                    accessibilityHint: 'Opens the asset card',
+                  }
+                : {})}
               testID={`recent-${a.asset_tag}`}
             />
           ))}

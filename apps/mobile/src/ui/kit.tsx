@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text as RNText,
@@ -25,10 +26,15 @@ import { type Tone, useTheme } from './theme';
 export function Screen({
   children,
   scroll = true,
+  refreshing,
+  onRefresh,
   testID,
 }: {
   children: ReactNode;
   scroll?: boolean;
+  /** Pull to refresh (scrolling screens only). */
+  refreshing?: boolean;
+  onRefresh?: () => void;
   testID?: string;
 }) {
   const t = useTheme();
@@ -38,7 +44,20 @@ export function Screen({
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.bg }} testID={testID}>
       {scroll ? (
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            onRefresh ? (
+              <RefreshControl
+                refreshing={!!refreshing}
+                onRefresh={onRefresh}
+                tintColor={t.colors.primary.solid}
+                colors={[t.colors.primary.solid]}
+              />
+            ) : undefined
+          }
+        >
           {content}
         </ScrollView>
       ) : (
@@ -335,6 +354,43 @@ export function ListItem({
     >
       {body}
     </Pressable>
+  );
+}
+
+// ------------------------------------------------------------------------------------- Badge
+
+export type BadgeTone = Tone | 'primary' | 'neutral';
+
+/** A small pill (status, overdue). Colour is never the only signal: the label always says it. */
+export function Badge({
+  label,
+  tone,
+  testID,
+}: {
+  label: string;
+  tone: BadgeTone;
+  testID?: string;
+}) {
+  const t = useTheme();
+  const c =
+    tone === 'neutral'
+      ? { subtle: t.colors.sunken, text: t.colors.muted }
+      : { subtle: t.colors[tone].subtle, text: t.colors[tone].text };
+  return (
+    <View
+      testID={testID}
+      style={{
+        alignSelf: 'flex-start',
+        backgroundColor: c.subtle,
+        borderRadius: t.radius.sm,
+        paddingHorizontal: t.space[2],
+        paddingVertical: 2,
+      }}
+    >
+      <RNText style={[t.text.caption, { color: c.text, fontWeight: t.weight.medium }]}>
+        {label}
+      </RNText>
+    </View>
   );
 }
 

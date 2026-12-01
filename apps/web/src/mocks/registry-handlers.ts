@@ -2239,6 +2239,9 @@ const userHandlers: HttpHandler[] = [
               ip: '198.51.100.24',
               user_agent: 'Safari on iPhone',
               current: false,
+              client: 'browser',
+              device_name: null,
+              device_platform: null,
             },
             {
               id: `${user.id.slice(0, -2)}s2`,
@@ -2247,6 +2250,21 @@ const userHandlers: HttpHandler[] = [
               ip: '192.0.2.77',
               user_agent: 'Firefox on Linux',
               current: false,
+              client: 'browser',
+              device_name: null,
+              device_platform: null,
+            },
+            {
+              // ED-44: a phone signed in to the mobile app
+              id: `${user.id.slice(0, -2)}s3`,
+              created_at: new Date(now - 2 * 86_400_000).toISOString(),
+              last_seen_at: new Date(now - 600_000).toISOString(),
+              ip: '198.51.100.40',
+              user_agent: 'okhttp/4.12.0',
+              current: false,
+              client: 'mobile',
+              device_name: 'Pixel 8',
+              device_platform: 'android',
             },
           ];
     return HttpResponse.json({ data: sessions.filter((s) => !revokedUserSessions.has(s.id)) });

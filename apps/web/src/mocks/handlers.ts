@@ -88,6 +88,8 @@ function buildMe(account: MockUser): Me {
     user: toUser(user),
     tenant: {
       id: '0190a6b2-0000-7000-8000-0000000000aa',
+      // the organisation's slug (the real API reads it from the tenant directory; ED-44)
+      slug: 'acme',
       name: user.tenantName,
       base_currency: 'USD',
       branding: { logo_url: null, accent_color: null },
@@ -526,7 +528,7 @@ export const handlers: HttpHandler[] = [
       if (!state.mfaDisabled.includes(email)) state.mfaDisabled.push(email);
       state.recoveryCodes = [];
       // Every OTHER session of the user is revoked; this one stays (no rotation, no new CSRF token).
-      for (const id of ['sess-phone', 'sess-laptop']) {
+      for (const id of ['sess-phone', 'sess-app', 'sess-laptop']) {
         if (!state.revokedSessions.includes(id)) state.revokedSessions.push(id);
       }
     });
@@ -539,7 +541,7 @@ export const handlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const state = loadState();
     const now = Date.now();
-    const sessions: SessionInfo[] = [
+    const all: SessionInfo[] = [
       {
         id: state.session?.id ?? 'current',
         created_at: state.session?.createdAt ?? new Date(now).toISOString(),
@@ -547,6 +549,9 @@ export const handlers: HttpHandler[] = [
         ip: '203.0.113.10',
         user_agent: 'Chrome on Windows',
         current: true,
+        client: 'browser',
+        device_name: null,
+        device_platform: null,
       },
       {
         id: 'sess-phone',
@@ -555,6 +560,21 @@ export const handlers: HttpHandler[] = [
         ip: '198.51.100.24',
         user_agent: 'Safari on iPhone',
         current: false,
+        client: 'browser',
+        device_name: null,
+        device_platform: null,
+      },
+      {
+        // ED-44: a phone signed in to the mobile app
+        id: 'sess-app',
+        created_at: new Date(now - 2 * 86_400_000).toISOString(),
+        last_seen_at: new Date(now - 600_000).toISOString(),
+        ip: '198.51.100.40',
+        user_agent: 'Expo/58 CFNetwork Darwin',
+        current: false,
+        client: 'mobile',
+        device_name: "Sam's iPhone",
+        device_platform: 'ios',
       },
       {
         id: 'sess-laptop',
@@ -563,8 +583,12 @@ export const handlers: HttpHandler[] = [
         ip: '192.0.2.77',
         user_agent: 'Firefox on Linux',
         current: false,
+        client: 'browser',
+        device_name: null,
+        device_platform: null,
       },
-    ].filter((s) => s.current || !state.revokedSessions.includes(s.id));
+    ];
+    const sessions = all.filter((s) => s.current || !state.revokedSessions.includes(s.id));
     return HttpResponse.json({ data: sessions });
   }),
 

@@ -27,8 +27,13 @@ describe('SecurityScreen', () => {
     const { container } = renderApp(<SecurityScreen />);
     const table = await screen.findByRole('table', { name: 'Signed-in devices' });
     const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
     expect(within(rows[0]!).getByText('This device')).toBeVisible();
+    // ED-44: a phone signed in to the mobile app is listed by its name and platform
+    expect(within(table).getByText("Sam's iPhone · Mobile app (iPhone or iPad)")).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: "Sign out Sam's iPhone · Mobile app (iPhone or iPad)" }),
+    ).toBeEnabled();
     // nothing to revoke on the current device: that is "Sign out"
     expect(within(rows[0]!).queryByRole('button')).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
@@ -41,7 +46,7 @@ describe('SecurityScreen', () => {
       ).not.toBeInTheDocument(),
     );
     expect(await screen.findByText('Device signed out.')).toBeVisible();
-    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getAllByRole('row')).toHaveLength(4);
   });
 
   it('offers MFA set-up when it is off and the two actions when it is on', async () => {

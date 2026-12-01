@@ -344,10 +344,10 @@ test.describe('security page', () => {
   test('lists signed-in devices and revokes another one', async ({ page }) => {
     await page.goto('/account/security');
     const table = page.getByRole('table', { name: 'Signed-in devices' });
-    await expect(table.getByRole('row')).toHaveCount(4); // header + 3 devices
+    await expect(table.getByRole('row')).toHaveCount(5); // header + 3 browsers + 1 phone (ED-44)
     await expect(table.getByText('This device')).toBeVisible();
     await page.getByRole('button', { name: 'Sign out Safari on iPhone' }).click();
-    await expect(table.getByRole('row')).toHaveCount(3);
+    await expect(table.getByRole('row')).toHaveCount(4);
     await expect(page.getByText('Device signed out.', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Set up' })).toBeVisible();
   });

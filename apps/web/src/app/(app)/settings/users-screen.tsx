@@ -35,6 +35,7 @@ import { useI18n } from '@/i18n';
 import { getApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { fetchAll, peopleApi, usersApi } from '@/lib/registry/api';
+import { sessionDeviceLabel } from '@/lib/auth/session-label';
 import { useRoles } from '@/lib/registry/queries';
 import type { Person, RegistryUser, Role, SessionInfo } from '@/lib/registry/types';
 import { routes } from '@/lib/routes';
@@ -517,14 +518,16 @@ function SessionsDialog({ user, onClose }: { user: RegistryUser | null; onClose:
             {(sessions.data ?? []).map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="flex flex-col">
-                  <span>{s.user_agent ?? t('users.unknownDevice')}</span>
+                  <span>{sessionDeviceLabel(s, t, t('users.unknownDevice'))}</span>
                   <span className="text-sm text-muted">
                     {s.ip ?? ''} · {t('users.lastSeen', { when: formatDateTime(s.last_seen_at) })}
                   </span>
                 </span>
                 <Button
                   size="sm"
-                  aria-label={t('users.revokeSessionLabel', { device: s.user_agent ?? s.id })}
+                  aria-label={t('users.revokeSessionLabel', {
+                    device: sessionDeviceLabel(s, t, s.id),
+                  })}
                   onClick={() => void revoke(s)}
                 >
                   {t('users.revokeSession')}

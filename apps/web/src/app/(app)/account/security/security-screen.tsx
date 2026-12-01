@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
 import { toUiError, type UiError } from '@/lib/api';
 import { authApi } from '@/lib/auth/auth-api';
+import { sessionDeviceLabel } from '@/lib/auth/session-label';
 import { useAuth } from '@/lib/auth/auth-context';
 import type { ReauthRequest, SessionInfo } from '@/lib/auth/types';
 import { routes } from '@/lib/routes';
@@ -204,7 +205,9 @@ export function SecurityScreen() {
                   {load.sessions.map((session) => (
                     <tr key={session.id} className="border-b border-border last:border-b-0">
                       <th scope="row" className="py-2 pr-4 font-normal">
-                        <span className="mr-2">{session.user_agent}</span>
+                        <span className="mr-2" data-testid="session-device">
+                          {sessionDeviceLabel(session, t, '')}
+                        </span>
                         {session.current ? (
                           <Badge tone="primary">{t('security.current')}</Badge>
                         ) : null}
@@ -219,7 +222,7 @@ export function SecurityScreen() {
                             size="sm"
                             loading={revoking === session.id}
                             aria-label={t('security.revokeLabel', {
-                              device: session.user_agent ?? session.ip ?? '',
+                              device: sessionDeviceLabel(session, t, session.ip ?? ''),
                             })}
                             onClick={() => void revoke(session)}
                           >

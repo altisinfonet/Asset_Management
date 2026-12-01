@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { SectionHeader } from '@/components/registry/section-header';
 import { CustodyDefaults } from '@/components/settings/custody-defaults';
+import { MobileAppConnect } from '@/components/settings/mobile-app-connect';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -66,6 +67,7 @@ export function OrganisationScreen() {
         </dl>
         <p className="text-sm text-muted">{t('organisation.about.readOnly')}</p>
       </section>
+      <MobileAppConnect slug={tenant?.slug} />
       {can('catalog:read') ? (
         <>
           <CustodyDefaults

@@ -67,18 +67,26 @@ phone.
 | 19  | **Auto**   | Phone clock 20 minutes ahead: the next request refreshes first (`/v1/auth/mobile/token`, then `/v1/auth/me`), once, and succeeds. Real time (`MOBILE_IT_REAL_EXPIRY=1`, about 15 minutes): after a real 15-minute wait, a phone with a correct clock refreshed before its request (`token`, `me`) and a phone whose clock fell 10 minutes behind sent the dead token, got `access-token-expired`, refreshed once and repeated the request (`me`, `token`, `me`); neither was signed out; both fetches, through the web proxy. A replayed refresh token signs the phone out (`refresh-token-reused`, notice "For your safety …"). After the fix a tab switch makes that request                                                                                                                  | Expo Go suspended in the background for 20 minutes                                                       |
 | 20  | **Auto**   | Walk: **Me**, **Use another server**: the connect screen; server and tokens gone from the secure store; the viewer's session list no longer has the phone. Playwright: after the iPhone used another server the technician's Security page lists no phone. Screenshot `20-security-no-phones.png`                                                                                                                                                                                  | -                                                                                                        |
 
+## Founder's phone run, 2026-12-01
+
+The founder ran the phone-only parts on an Android phone in Expo Go (SDK 58) against the founder's stack on this PC and
+reported steps **1, 4, 6, 7, 11, 12 and 13: OK** (Expo Go loads the app; the server is remembered after Expo Go is fully
+closed; the camera reads the setup QR and refuses a label; dark mode, large text and TalkBack). Earlier the same day the
+founder's first owner sign-in on the phone found the Response-class bug fixed in 0.3.1 (AUDIT B.41). With the automated
+run above, every step of the 0.3.1 checklist is covered on Android.
+
 ## Wrap-up
 
-- [ ] Steps 1-20 done on an iPhone: not possible here. Steps 2, 3, 5, 8-10 and 14-20 are fully covered by the automated
-      run; 1, 4, 6, 7, 11, 12 and 13 need the phone for the parts named above.
-- [ ] Steps 1-20 done on an Android phone: as above.
+- [ ] Steps 1-20 done on an iPhone: not yet (no iPhone run so far).
+- [x] Steps 1-20 done on an Android phone: 2, 3, 5, 8-10 and 14-20 by the automated run; 1, 4, 6, 7, 11, 12 and 13 by
+      the founder on the phone (2026-12-01).
 - [ ] The look and feel (M3-MOB-05): the founder's call on the phone.
 - [x] Anything Not OK is written down: bugs 1 and 2 above, both fixed on this branch.
 
 **Notes for the phone run**
 
-- The browser sign-in on a plain `http://<LAN address>:3001` (not `localhost`) does not keep the session: the session
-  cookie is `Secure` (`SESSION_COOKIE_SECURE=true` by default) and Chrome keeps such a cookie on `http://localhost` only.
-  Open the web on the PC as `http://localhost:3001` for steps 5 and 14; the phones still use the LAN address.
+- The browser sign-in on a plain `http://<LAN address>:3001` keeps the session only with `SESSION_COOKIE_SECURE=false` in
+  the stack's `.env` (ED-30, development only; the founder's stack has it). With the default (`true`) the session cookie
+  is `Secure` and Chrome keeps it on `http://localhost` only: then open the web on the PC as `http://localhost:3001`.
 - The Security page shows the phones' address as the Docker bridge (`172.19.0.1`) on a local stack.
 - Screenshots of the web steps were taken in the run's scratch folder and are not part of the repository.

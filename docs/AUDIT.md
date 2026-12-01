@@ -1375,6 +1375,10 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   and 14-20 are covered; 1, 4, 6, 7, 11, 12 and 13 still need the phone for Expo Go, the camera, the secure store across
   a real close, and how dark mode, large text and the screen reader look and sound. The stack was removed afterwards.
 
+- **Founder's phone run (Android, Expo Go, 2026-12-01):** steps 1, 4, 6, 7, 11, 12 and 13 of the 0.3.1 checklist OK, the
+  parts the automated run could not reach (Expo Go loading the app, the server remembered after a full close, the camera
+  on the setup QR, dark mode, large text, TalkBack). With the automated run every step is covered on Android; an iPhone
+  run is still open ([run file](acceptance/m3-checklist-run-2026-12-01.md)).
 ---
 
 ### B.42 CI green, part 2 - 2026-12-01 (no version)

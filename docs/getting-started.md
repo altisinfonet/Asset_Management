@@ -199,6 +199,17 @@ until it is `healthy`. The signatures live in the `clamdata` volume, so later st
 Departments that existed as free text on people before this change were turned into departments by migration `0100`
 (one per distinct spelling, ignoring case and spaces) and the people were linked to them.
 
+### The asset's photo (0.3.2)
+
+**Assets** > open an asset > **Edit**: under **Photo**, **Add photo** and pick a picture (JPEG, PNG, WebP or GIF, up to
+the organisation's upload size). It is uploaded and checked for viruses at once and says **Ready**; **Save** makes it the
+asset's photo. On **New asset** the picture waits in the form and goes up right after the asset is created. **Replace
+photo** and **Remove photo** act on **Save**; the earlier file stays under the asset's **Attachments** tab, where the
+current photo is marked **Asset photo** (delete it there only after removing it as the photo). The asset page shows the
+photo at the top, next to the title; click it for the full picture. The phone's asset card shows the same photo when
+`S3_PUBLIC_ENDPOINT` is the PC's LAN address (see "Open the app from another device on your network" above and
+[guide 10](guides/10-mobile-app-testing.md)).
+
 ### Loaner pools in a school (M2 wave 3; Loaners menu)
 
 A loaner pool is a cart of spare devices. Nothing in the schema is school-specific: map what you have like this.

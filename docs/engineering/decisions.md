@@ -49,6 +49,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-43 | Categories of every kind on Settings > Categories (kind on create, a Kind column and filter, restore, **New category** in the stock form); a deleted attachment's stored object and thumbnail are removed after the commit by the job `attachment.purge` (idempotent, retried), with a sweep for older deletes (M2-ACC-05, M2-FILE-05) | M2 | `openapi.yaml` (`restoreCategory`, the attachment delete text), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0200; ADR 0006 amended |
 | ED-44 | The mobile app foundation (0.3.1): Expo SDK 58 in Expo Go only, expo-router, isolated pnpm install with one React per app; mobile sign-in as authorization code + PKCE (S256) against the first-party sign-in, 15-minute bearer access token, rotating refresh token whose replay revokes the family, a phone as an `identity.session`; `GET /v1/capabilities`; the setup QR; MDM pre-fill and biometric unlock deferred (M3-MOB-01, -03, -04, -05, M3-AUTH-01) | M3 | `openapi.yaml` (4 mobile auth operations, `getCapabilities`, `SessionInfo.client`/`device_*`, `Me.tenant.slug`, `Me.auth.method` `mobile`, 5 problem codes, `bearerMobile`), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0210; ADR 0012 |
 | ED-45 | Scanning on the phone (0.3.2): one scan-code parser shared by the web and the app (`packages/schemas`); the asset card composed from existing endpoints (`scan/resolve`, then the asset with `expand`, the location's ancestors, the manufacturer, the picture's signed thumbnail), no new API; expo-camera with QR, Code128, DataMatrix, Code39, EAN-13, a 2 s repeat window, haptics only; scan-to-result times kept in memory on the phone (M3-SCAN-01, M3-SCAN-02) | M3 | no contract, schema or migration change; `extractScanCode` / `isScannable` moved from `apps/web` to `packages/schemas`; app dependency `expo-haptics` |
+| ED-46 | The asset's main photo in the web (0.3.2): a **Photo** field in the asset form (new: the file waits in the browser and is uploaded once the asset exists, then set; edit: uploaded and scanned at once, set on Save; Replace, Remove) and the photo at the top of the asset page; `image_attachment_id` only takes a **clean** image attachment of that very asset or model (no longer one still being scanned), read `FOR SHARE` against a concurrent delete; `attachment.purge` and its sweep never touch a file still used as a picture | M3 | no contract, schema or migration change (the 422 `/image_attachment_id` gains the code `not-ready`); API rule in `registry/picture.ts`; web Photo field, asset page photo, mock parity |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -1011,4 +1012,54 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   unknown code, another organisation's label, a location-scoped technician's in- and out-of-scope labels, the viewer's
   empty actions, the card against `GET /v1/assets/{id}` and the signed thumbnail), and the real app walked through a
   scan in `live-app.test.tsx`, each with Node's fetch and an Expo-like fetch.
+- **Milestone.** M3 (0.3.2).
+
+## ED-46. The asset's main photo in the web; only a clean file becomes a picture
+
+- **Decision** (v0.3.2; founder request of 2026-12-01: the phone's asset card shows `image_attachment_id`, but the web
+  could neither set nor show it).
+  - **The rule of `image_attachment_id`** (assets and models, one helper `apps/api/src/registry/picture.ts`): a live
+    (not deleted) attachment whose owner is this very record (`entity_type` `asset` / `asset_model` and `entity_id`);
+    read in the caller's tenant transaction, so another organisation's id does not exist (RLS), backed by the composite
+    foreign key `(tenant_id, image_attachment_id)`; an image (`content_type` `image/*`; the attachment's `kind` is not
+    checked); and, **new**, scanned **clean**. Before, a file still `pending` (even one whose upload was never
+    completed) was accepted; a later rejection (size or checksum mismatch, abandoned upload) archives the row and the
+    sweep then purged the object, leaving a picture that pointed at nothing. A `pending` file now answers `422` on
+    `/image_attachment_id` with the code `not-ready`; infected, errored or non-image files keep `invalid`, another
+    record's or an unknown id keeps `not-found`. Setting the same id again is a no-op. `null` clears it. Not accepted on
+    create (unchanged): a picture is an attachment OF the record, so it exists only after the record does.
+  - **Deleting a picture's file** stays refused (`409` with `usage: {assets, models}`, "clear it there first"). The
+    check and the delete cannot both pass concurrently: the PATCH reads the attachment `FOR SHARE`, the delete locks it
+    `FOR UPDATE` before counting its users. The web words that 409 in the Attachments tab as "This file is the photo of
+    the asset. Remove it as the photo first (Edit, then Remove photo), then delete it" and marks the file **Asset
+    photo** in the list.
+  - **Purge**: with the rule above a picture is never archived, so never purged. As a guard for rows from before the
+    rule, the `attachment.purge` job skips (and logs) a file that an asset or model still uses as its picture, and the
+    sweep does not queue it; once nothing uses it, the sweep purges it like any deleted file.
+  - **The web form** (new, clone and edit; bulk edit has none): a **Photo** group under the serial number. Editing, a
+    picked picture (JPEG, PNG, WebP, GIF, within the organisation's upload cap) goes through the attachments pipeline
+    against the asset at once (stored, virus-scanned, **Ready**) and the Save buttons wait for it; Save sends
+    `image_attachment_id`. For a new asset (and a clone) the file waits in the browser with a preview ("Uploaded and
+    checked for viruses when you save"); after `POST /v1/assets` succeeds, the form uploads it against the new asset,
+    waits for the clean scan and PATCHes the photo with the new asset's ETag. If that step fails, the asset is still
+    created and a warning says why and to add the photo with Edit. **Replace** and **Remove** act on Save; a replaced or
+    removed photo stays under Attachments (nothing is deleted behind the user's back); a picked file dropped again
+    before Save is deleted.
+  - **The asset page** shows the photo at the top, left of the title (96 px thumbnail from `thumbnail_url`, else the
+    `download_url`), a button that opens the full picture in a dialog with "Open the original in a new tab"; nothing at
+    all (no placeholder) without a photo. One `GET /v1/attachments/{id}` per page, refreshed after a minute (the URLs are
+    short-lived).
+  - **No thumbnail column in the asset list**: the list returns `image_attachment_id` only, and a signed URL per row
+    would be one request per asset; not worth it for a list of 50.
+- **Rationale.** "Clean only" is the one rule under which a picture can never point at a purged object, and the web
+  waits for **Ready** anyway (as the check-in photos do), so it costs a user nothing. Uploading the new asset's photo
+  after the create keeps the API's ownership model (an attachment always has a live owner) instead of a temporary owner
+  or a new endpoint.
+- **Consequences.** No contract, schema or migration change (the `422` gains a code; the contract's text "upload it,
+  then set its id here" still holds). API: `registry/picture.ts`, the asset and model PATCH use it, the attachment
+  delete locks the row, the purge and sweep skip pictures; e2e: a pending picture refused, a picture's file never
+  purged (`purge.e2e.test.ts`). Web: `PhotoField`, `AssetPhoto`, `uploadOne` (one file start to finish), the
+  Attachments badge and 409 text, the mock API's same rule, a 409 on deleting a picture, and a refusal of the field on
+  create; unit, mock e2e (with axe light and dark) and real-stack e2e (`e2e-real/asset-photo.spec.ts`). The phone's
+  card needs no change (`S3_PUBLIC_ENDPOINT` must be the PC's LAN address for a phone to load the picture).
 - **Milestone.** M3 (0.3.2).

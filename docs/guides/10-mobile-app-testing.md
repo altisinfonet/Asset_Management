@@ -17,10 +17,13 @@ emulator is needed.
   repository folder; 0.3.2 has no new migration, the rebuild only updates the version the server reports). Check it
   from the phone's browser: `http://192.168.1.101:3000/v1/capabilities` shows a short text starting with
   `{"product":"assettracker"`.
-- **Pictures on the asset card** (optional): the phone loads an asset's picture straight from the file storage
-  (MinIO), so `.env` needs `S3_PUBLIC_ENDPOINT=http://192.168.1.101:9000` and port 9000 allowed in the firewall (as
-  for the web from another device, see [getting started](../getting-started.md)); without it the card shows "No photo" for assets that have one. Restart the
-  stack after changing `.env`.
+- **Pictures on the asset card** (optional): give an asset a photo in the web app: open the asset, **Edit**, under
+  **Photo** click **Add photo** and pick a picture (JPEG, PNG, WebP or GIF), wait until it says **Ready** (the file is
+  checked for viruses), then **Save**; the asset page shows the photo at the top. The phone loads it straight from the
+  file storage (MinIO), not through the API, so `.env` needs `S3_PUBLIC_ENDPOINT=http://<PC LAN IP>:9000` (here
+  `http://192.168.1.101:9000`) and port 9000 allowed in the Windows firewall for the private network (as for the web
+  from another device, see [getting started](../getting-started.md)); without it the card shows "No photo" for assets
+  that have one. Restart the stack after changing `.env` (`docker compose up -d`).
 - **The repository** on this PC with its dependencies installed (`pnpm install` in the repository folder).
 
 ## Steps
@@ -78,6 +81,7 @@ emulator is needed.
      open the card.
    - A Globex label, a made-up code or an asset outside your locations all say **No asset with that label**.
    - **Me**, **Scan timings** shows how long each scan took from the camera reading the label to the card on screen.
+   - The label of an asset with a photo (see "Before you start") shows that photo at the top of the card.
 
 8. **See the phone in the web app.** On the PC, sign in to the web app as `technician@acme.example` and open your
    account's **Security** page: **Signed-in devices** lists the phone as "<phone name> · Mobile app (iPhone or iPad)" or
@@ -130,7 +134,11 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
 - **"No asset with that label" for a label you just printed**: you are signed in to another organisation (Acme vs
   Globex) or as a user limited to other locations; or the label belongs to an asset that was deleted. The tag typed by
   hand behaves the same.
-- **The card shows "No photo" for an asset that has a picture**: see `S3_PUBLIC_ENDPOINT` under "Before you start".
+- **The card shows "No photo" for an asset that has a picture**: see `S3_PUBLIC_ENDPOINT` under "Before you start":
+  it must be the PC's LAN address with port 9000 (not `localhost`), port 9000 must be open in the firewall, and the
+  stack restarted after the change. A photo added before the change shows too (the address is chosen when the link is
+  made, every time the card opens). Opening `http://192.168.1.101:9000` in the phone's browser must answer (an "Access
+  Denied" XML page is fine).
 
 ## Good to know
 

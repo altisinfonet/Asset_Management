@@ -68,6 +68,11 @@ the technician). Follow [guide 10](../guides/10-mobile-app-testing.md), steps 6 
   **Code 128 barcode**, **Generate PDF**, **Open PDF**; print it on plain paper at 100 %, or leave it open on the PC
   screen (zoom so a label is 3 to 5 cm wide). Make one Globex label the same way as `admin@globex.example`. Write down
   the tag of one Acme asset (for typing it by hand).
+- **A photo** (step 17): in the web app open one of the printed Acme assets, **Edit**, under **Photo** click **Add
+  photo**, pick a picture (JPEG, PNG, WebP or GIF), wait for **Ready** (the virus check), **Save**: the asset page
+  shows the photo at the top. For the phone to load it, `.env` needs `S3_PUBLIC_ENDPOINT=http://<PC LAN IP>:9000`
+  (for example `http://192.168.1.101:9000`), port 9000 allowed in the firewall, and the stack restarted
+  ([guide 10](../guides/10-mobile-app-testing.md), "Before you start").
 - **A user limited to a location** (step 9): invite one in **Settings**, **Users** with **Access: Limited to a
   location** ([guide 6](../guides/06-limit-a-user-to-a-site.md)), or use one from the M2 walk-through. Note one of the printed
   assets that is **outside** that location.
@@ -94,10 +99,11 @@ the technician). Follow [guide 10](../guides/10-mobile-app-testing.md), steps 6 
 | 14  | Dark mode on; open the card of a scanned asset (and the Scan tab)                                                                         | The card follows the dark theme and is readable; the camera screen stays dark with white text                                                                                                                                          |                   |
 | 15  | Larger text (Settings, Display / Accessibility); look at the scanner and the card                                                         | Text grows; nothing is cut off or overlapping; the buttons stay easy to tap                                                                                                                                                             |                   |
 | 16  | VoiceOver / TalkBack on: move through the scanner and the card                                                                            | **Torch** is read as a switch with its state, **Continuous scan**, **Enter tag manually**, the **Last:** line; on the card **Back to the scanner**, the tag, each line (for example "Location, Room 204") and each action with "Coming in …" |                   |
+| 17  | Scan the label of the asset you gave a photo (see "A photo" above)                                                                        | The card shows that photo at the top. "No photo" instead: `S3_PUBLIC_ENDPOINT` is not the PC's LAN address with port 9000, port 9000 is blocked by the firewall, or the stack was not restarted                                           |                   |
 
 ### Wrap-up 0.3.2
 
-- [ ] Steps 1-16 done on an iPhone
-- [ ] Steps 1-16 done on an Android phone
+- [ ] Steps 1-17 done on an iPhone
+- [ ] Steps 1-17 done on an Android phone
 - [ ] The scanner reads the printed (or on-screen) labels without fuss; the median scan time is written down
 - [ ] Anything Not OK is written down for Claude

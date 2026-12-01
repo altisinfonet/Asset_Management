@@ -46,8 +46,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 ## 0.3.2 - 2026-12-01 - Scan a label with the phone and see the asset
 
 The second M3 release (stories M3-SCAN-01, M3-SCAN-02). Branch `mobile-scan` from `main` (`41b67a1`); the release commit
-is tagged `v0.3.2`. One decision entry (ED-45). **No API contract, schema or migration change**: the card is built from
-endpoints that already exist. The app still runs in **Expo Go** only (no new native module: `expo-haptics` is bundled
+is tagged `v0.3.2`. Two decision entries (ED-45, ED-46). **No API contract, schema or migration change**: the card is
+built from endpoints that already exist; the asset's main photo in the web uses the existing `image_attachment_id`, whose
+rule only gets stricter (a clean picture, ED-46). The app still runs in **Expo Go** only (no new native module: `expo-haptics` is bundled
 in Expo Go). Verification: [AUDIT.md](AUDIT.md) B.43. Also in this version: the fixes of "CI green, part 2"
 ([AUDIT.md](AUDIT.md) B.42), released here.
 
@@ -73,6 +74,15 @@ in Expo Go). Verification: [AUDIT.md](AUDIT.md) B.43. Also in this version: the 
   shared by several assets, too many misses in a row, no connection, and accessory or consumable labels each say what
   happened.
 - **Recently changed** on Home: tapping an asset opens its card.
+- **The asset's photo in the web** (ED-46; founder request: the phone card showed a picture the web could not set): a
+  **Photo** field in the asset form, new and edit. Pick a picture (JPEG, PNG, WebP or GIF); editing, it is uploaded and
+  checked for viruses at once and shows **Ready**, and Save makes it the asset's photo; for a new asset it waits with a
+  preview and is uploaded right after the asset is created. **Replace photo** and **Remove photo** act on Save; the
+  old file stays under **Attachments**, where the current photo is marked **Asset photo** and cannot be deleted while it
+  is the photo (the message says to remove it as the photo first). The asset page shows the photo at the top, next to
+  the title; clicking it opens the full picture. No photo, no picture and no placeholder. The phone's card shows the same
+  photo (with `S3_PUBLIC_ENDPOINT` on the PC's LAN address). The asset list has no thumbnail column (it would cost one
+  signed-URL request per row).
 - **Scan timings** on the **Me** tab: the time from the camera reading a label to the card (or the answer) on screen for
   the last scans and their median (kept on the phone only, until sign-out; also printed in the Metro terminal), for the
   comparison with web scanning in the beta (M3-QA-04).
@@ -82,6 +92,10 @@ in Expo Go). Verification: [AUDIT.md](AUDIT.md) B.43. Also in this version: the 
 - The web's scan field and the phone read scanned text with the same code (`packages/schemas`: a label URL on any host
   gives its last path segment; a tag or label code is kept); the web behaves exactly as before.
 - The app's signed-in screens are a stack: the tabs and, above them, the asset card.
+- **An asset's or model's picture must be a clean file** (ED-46): `image_attachment_id` no longer accepts an attachment
+  still being uploaded or scanned (`422` with the code `not-ready`), so a picture can never point at a file the
+  scanner rejects and the storage clean-up removes; deleting a picture's file and making it a picture cannot both pass
+  at once, and the `attachment.purge` job never removes a file that is still a picture.
 - Versions: all `package.json` files and `apps/mobile/app.json` are 0.3.2. The server still accepts the 0.3.1 app
   (`MOBILE_MIN_APP_VERSION` stays 0.3.1).
 

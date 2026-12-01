@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-01 (v0.3.2: scan a label with the phone's camera and see the asset card, not found without a leak, scan timings, ED-45; v0.3.1: the first M3 release: the Expo app in Expo Go, connect by address or setup QR, mobile sign-in with PKCE and rotating refresh tokens, a role-aware home, ED-44; v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
+_Last updated: 2026-12-01 (v0.3.2: scan a label with the phone's camera and see the asset card, not found without a leak, scan timings, ED-45; the asset's photo in the web form and page, ED-46; v0.3.1: the first M3 release: the Expo app in Expo Go, connect by address or setup QR, mobile sign-in with PKCE and rotating refresh tokens, a role-aware home, ED-44; v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
 one-screen summary._
 
 Related pages: [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
@@ -255,6 +255,9 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   (ED-45), for the beta comparison (M3-QA-04).
 - **No API change**: the card is built from `scan/resolve`, the asset with `expand`, locations, the maker and the
   picture's signed thumbnail; the scan-code parser is shared by the web and the app (`packages/schemas`).
+- **The asset's photo in the web** (ED-46): a **Photo** field in the asset form (new and edit: add, replace, remove; the
+  file is virus-scanned before it is used) and the photo at the top of the asset page (click for the full picture);
+  the API takes only a clean picture of that asset, and the purge job never removes a file that is still a picture.
 - Also released here: the Viewer's home without Stocktake, an open app noticing a sign-in ended on the web, CI green
   part 2 (B.42).
 - 👤 Founder: run the [0.3.2 phone checklist](acceptance/m3-checklist.md#032-checklist-scan-a-label) with printed labels

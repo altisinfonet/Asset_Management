@@ -32,6 +32,13 @@ const MFA_CHALLENGE_MAX_ATTEMPTS = 5;
 const TOKEN_ENDPOINT_MAX_PER_IP = 60;
 const FORGOT_MAX_PER_IP = 10;
 const FORGOT_MAX_PER_EMAIL = 3;
+/**
+ * Pool wait of the background reset-link transactions. Nobody waits for them (the request has answered
+ * 202), so they wait for a connection instead of giving up after the interactive 5 s: through PgBouncer
+ * with every server connection busy, a link was otherwise dropped silently ("Unable to start a
+ * transaction in the given time"; AUDIT B.42).
+ */
+const RESET_LINK_TX_MAX_WAIT_MS = 30_000;
 
 export interface AuthResult<T> {
   body: T;
@@ -631,39 +638,45 @@ export class AuthService {
       const expiresAt = new Date(Date.now() + this.config.PASSWORD_RESET_TTL_MINUTES * 60_000);
       // One account failing must not stop the others (and the caller's response never depends on it).
       await this.tenancy
-        .withTenantTx({ tenantId: c.tenantId, actorId: c.userId }, async (trx) => {
-          const user = await trx.user_account.findUnique({ where: { id: c.userId } });
-          if (!user || user.archived_at || user.status !== 'active') return;
-          // Only the newest link works.
-          await trx.password_reset_token.deleteMany({ where: { user_id: user.id, used_at: null } });
-          await trx.password_reset_token.create({
-            data: {
-              token_hash: asBytes(hashToken(token)),
-              tenant_id: c.tenantId,
-              user_id: user.id,
-              expires_at: expiresAt,
-            },
-          });
-          await this.audit.write(trx, {
-            action: 'auth.password.reset_requested',
-            entityType: 'user',
-            entityId: user.id,
-          });
-          const tenant = await trx.tenant.findUniqueOrThrow({
-            where: { id: c.tenantId },
-            select: { name: true },
-          });
-          // The tenant is resolved from the login candidate before this point; the mail is sent
-          // INSIDE its tenant transaction (ADR 0004) so it exists iff the token row commits.
-          await this.mailer.passwordReset({
-            to: user.email,
-            displayName: user.display_name,
-            tenantName: tenant.name,
-            token,
-            expiresAt,
-            locale: user.locale,
-          });
-        })
+        .withTenantTx(
+          { tenantId: c.tenantId, actorId: c.userId },
+          async (trx) => {
+            const user = await trx.user_account.findUnique({ where: { id: c.userId } });
+            if (!user || user.archived_at || user.status !== 'active') return;
+            // Only the newest link works.
+            await trx.password_reset_token.deleteMany({
+              where: { user_id: user.id, used_at: null },
+            });
+            await trx.password_reset_token.create({
+              data: {
+                token_hash: asBytes(hashToken(token)),
+                tenant_id: c.tenantId,
+                user_id: user.id,
+                expires_at: expiresAt,
+              },
+            });
+            await this.audit.write(trx, {
+              action: 'auth.password.reset_requested',
+              entityType: 'user',
+              entityId: user.id,
+            });
+            const tenant = await trx.tenant.findUniqueOrThrow({
+              where: { id: c.tenantId },
+              select: { name: true },
+            });
+            // The tenant is resolved from the login candidate before this point; the mail is sent
+            // INSIDE its tenant transaction (ADR 0004) so it exists iff the token row commits.
+            await this.mailer.passwordReset({
+              to: user.email,
+              displayName: user.display_name,
+              tenantName: tenant.name,
+              token,
+              expiresAt,
+              locale: user.locale,
+            });
+          },
+          { maxWaitMs: RESET_LINK_TX_MAX_WAIT_MS },
+        )
         .catch((err: unknown) =>
           this.logger.error(`password reset for one account failed: ${String(err)}`),
         );

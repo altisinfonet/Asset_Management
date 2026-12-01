@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractScanCode, isScannable } from './parse';
+import { extractScanCode, isScannable } from '@assettracker/schemas';
 import { WedgeDetector, type WedgeResult } from './wedge';
 
 /** Feed a code the way a scanner types it (`gap` ms between keys), then Enter `enterGap` ms later. */

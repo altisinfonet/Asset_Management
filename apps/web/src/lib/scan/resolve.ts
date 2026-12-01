@@ -1,8 +1,8 @@
 import { ApiError } from '@assettracker/api-client';
+import { extractScanCode, isScannable } from '@assettracker/schemas';
 import { assetsApi } from '@/lib/registry/api';
 import type { Asset, ScanAction } from '@/lib/registry/types';
 import type { CustodyAction } from '@/lib/custody/helpers';
-import { extractScanCode, isScannable } from './parse';
 
 export type ScanOutcome =
   | {

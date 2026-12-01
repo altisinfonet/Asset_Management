@@ -2,7 +2,7 @@
   "expo": {
     "name": "Asset Tracker",
     "slug": "assettracker",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "orientation": "portrait",
     "scheme": "assettracker",
     "userInterfaceStyle": "automatic",
@@ -18,9 +18,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Asset Tracker uses the camera to scan the setup QR code and asset labels.",
+          "cameraPermission": "Asset Tracker uses the camera to scan the setup QR code and asset labels, and to photograph assets when you check them out or in.",
           "microphonePermission": false,
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Asset Tracker lets you choose a photo of an asset to attach to a check-out or check-in.",
+          "cameraPermission": "Asset Tracker uses the camera to photograph assets when you check them out or in.",
+          "microphonePermission": false
         }
       ],
       "expo-secure-store"

@@ -32,6 +32,11 @@ describe('auth problem codes', () => {
       authProblem.invitationExpired(),
       authProblem.cannotRevokeCurrent(),
       authProblem.mfaAlreadyEnrolled(),
+      authProblem.invalidGrant(),
+      authProblem.invalidClient(),
+      authProblem.accessTokenExpired(),
+      authProblem.deviceSignedOut(),
+      authProblem.refreshTokenReused(),
     ];
     expect(new Set(problems.map((p) => p.code))).toEqual(new Set(AUTH_PROBLEM_CODES));
     for (const p of problems) expect(p).toBeInstanceOf(ApiProblem);

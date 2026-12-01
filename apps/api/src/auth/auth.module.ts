@@ -9,6 +9,8 @@ import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { AuthenticationService } from './authentication.service.js';
 import { MfaService } from './mfa.service.js';
+import { MobileAuthController } from './mobile-auth.controller.js';
+import { MobileTokenService } from './mobile-token.service.js';
 import { PasswordService } from './password.service.js';
 import { PolicyService } from './policy.service.js';
 import { SecurityLogService } from './security-log.service.js';
@@ -26,7 +28,7 @@ import { UsersService } from './users.service.js';
  * TenancyService, IdentityLookupService, ControlPlaneService.
  */
 @Module({
-  controllers: [AuthController, AccessController],
+  controllers: [AuthController, AccessController, MobileAuthController],
   providers: [
     PolicyService,
     PasswordService,
@@ -34,6 +36,7 @@ import { UsersService } from './users.service.js';
     SecurityLogService,
     SessionService,
     MfaService,
+    MobileTokenService,
     AuthMailer,
     AuthService,
     AccountSecurityService,
@@ -42,6 +45,6 @@ import { UsersService } from './users.service.js';
     AuthenticationService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [PolicyService, AuthService, ThrottleService],
+  exports: [PolicyService, AuthService, ThrottleService, MobileTokenService],
 })
 export class AuthModule {}

@@ -55,11 +55,16 @@ describe('contract coverage', () => {
         'acceptInvitation',
         'downloadLocalFile',
         'forgotPassword',
+        'getCapabilities',
         'getHealth',
         'getInvitation',
         'getPasswordPolicy',
         'getVersion',
         'login',
+        'mobileAuthorize',
+        'mobileAuthorizeMfa',
+        'mobileRevoke',
+        'mobileToken',
         'resetPassword',
         'uploadLocalFile',
         'verifyMfa',
@@ -116,6 +121,17 @@ describe('role x operation matrix', () => {
           decideAccess(ruleOf(op), subjectOf(roleKey, 'api_key')),
           `key ${op.operationId}`,
         ).toBe('forbidden');
+      }
+    }
+  });
+
+  it('a mobile access token is decided exactly like a browser session, for every role and operation (ED-44)', () => {
+    for (const roleKey of roles) {
+      for (const op of operations) {
+        expect(
+          decideAccess(ruleOf(op), subjectOf(roleKey, 'mobile')),
+          `${roleKey} ${op.operationId}`,
+        ).toBe(decideAccess(ruleOf(op), subjectOf(roleKey, 'session')));
       }
     }
   });

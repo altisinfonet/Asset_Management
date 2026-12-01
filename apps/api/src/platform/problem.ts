@@ -34,6 +34,9 @@ export interface ProblemBody {
 export const PROBLEM_CATALOG = {
   'bad-request': { status: 400, title: 'Bad request' },
   'invalid-cursor': { status: 400, title: 'Invalid cursor' },
+  // Mobile sign-in (M3-AUTH-01, ED-44; OAuth 2.0 token endpoint semantics)
+  'invalid-grant': { status: 400, title: 'Invalid grant' },
+  'invalid-client': { status: 400, title: 'Invalid client' },
   'idempotency-key-invalid': { status: 400, title: 'Invalid Idempotency-Key' },
   'idempotency-key-required': { status: 400, title: 'Idempotency-Key required' },
   unauthorized: { status: 401, title: 'Authentication required' },
@@ -43,6 +46,10 @@ export const PROBLEM_CATALOG = {
   'mfa-invalid-code': { status: 401, title: 'Invalid verification code' },
   'mfa-challenge-expired': { status: 401, title: 'MFA challenge expired' },
   'session-expired': { status: 401, title: 'Session expired' },
+  // Mobile bearer tokens (M3-AUTH-01, ED-44)
+  'access-token-expired': { status: 401, title: 'Access token expired' },
+  'device-signed-out': { status: 401, title: 'Device signed out' },
+  'refresh-token-reused': { status: 401, title: 'Refresh token reused' },
   forbidden: { status: 403, title: 'Forbidden' },
   'csrf-invalid': { status: 403, title: 'CSRF token invalid' },
   'mfa-enrolment-required': { status: 403, title: 'MFA enrolment required' },

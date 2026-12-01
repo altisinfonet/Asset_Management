@@ -13,6 +13,12 @@ import { authProblem } from './problems.js';
 import { PolicyService } from './policy.service.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
+import {
+  ACCESS_TOKEN_PREFIX,
+  AUTH_CODE_PREFIX,
+  MobileTokenService,
+  REFRESH_TOKEN_PREFIX,
+} from './mobile-token.service.js';
 
 const API_KEY_PATTERN = /^([A-Za-z0-9]{8,16})\.([A-Za-z0-9_-]{20,128})$/;
 /** Same cost for a key prefix that does not exist as for one that does. */
@@ -34,6 +40,7 @@ export class AuthenticationService {
     private readonly sessions: SessionService,
     private readonly policy: PolicyService,
     private readonly securityLog: SecurityLogService,
+    private readonly mobileTokens: MobileTokenService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -42,9 +49,20 @@ export class AuthenticationService {
     const authorization = request.headers.authorization;
     if (authorization !== undefined) {
       const match = /^Bearer\s+(\S+)$/i.exec(authorization);
-      if (!match)
-        throw problem.unauthorized('The Authorization header must be "Bearer <api key>".');
-      return this.authenticateApiKey(request, match[1]!);
+      if (!match) throw problem.unauthorized('The Authorization header must be "Bearer <token>".');
+      const bearer = match[1]!;
+      // M3-AUTH-01 (ED-44): the mobile app's access token. A refresh token or an authorization code is
+      // never a bearer credential (it goes to POST /v1/auth/mobile/token only).
+      if (bearer.startsWith(ACCESS_TOKEN_PREFIX)) return this.authenticateMobile(request, bearer);
+      if (bearer.startsWith(REFRESH_TOKEN_PREFIX) || bearer.startsWith(AUTH_CODE_PREFIX)) {
+        await this.securityLog.record({
+          eventType: 'access_token_invalid',
+          client: clientInfo(request),
+          detail: { reason: 'not-an-access-token' },
+        });
+        throw problem.unauthorized('Only an access token is accepted as a bearer token.');
+      }
+      return this.authenticateApiKey(request, bearer);
     }
     const token = this.sessions.tokenFromCookieHeader(request.headers.cookie);
     if (!token) return null;
@@ -99,40 +117,111 @@ export class AuthenticationService {
       });
       throw authProblem.sessionExpired();
     }
-    await this.assertTenantUsable(request, row.tenantId);
-
-    const loaded = await this.tenancy.withTenantTx(
-      { tenantId: row.tenantId, actorId: row.userId },
-      async (trx) => {
-        const user = await trx.user_account.findUnique({ where: { id: row.userId } });
-        if (!user || user.archived_at || user.status !== 'active') return null;
-        return {
-          user,
-          grants: await loadGrants(trx, user.id),
-          mfaPolicy: await loadMfaPolicy(trx, row.tenantId),
-        };
-      },
-    );
+    const tenantSlug = await this.assertTenantUsable(request, row.tenantId);
+    const loaded = await this.loadPerson(row.tenantId, row.userId);
     if (!loaded) throw authProblem.sessionExpired();
-    const { user, grants, mfaPolicy } = loaded;
-
-    const subject = { grants };
-    const permissions = this.policy.effectivePermissions(subject);
-    const info = clientInfo(request);
     const idleExpiresAt = await this.sessions.touch(
       { id: row.sessionId, lastSeenAt: row.lastSeenAt, absoluteExpiresAt: row.expiresAt },
-      info,
+      clientInfo(request),
     );
-
-    return {
+    return this.personContext(loaded, {
       method: 'session',
       tenantId: row.tenantId,
+      tenantSlug,
+      sessionId: row.sessionId,
+      sessionToken: token,
+      mfaVerified: row.mfaVerifiedAt !== null,
+      session: { idleExpiresAt, absoluteExpiresAt: row.expiresAt },
+      csrfToken: this.sessions.csrfFor(token),
+    });
+  }
+
+  /**
+   * M3-AUTH-01 (ED-44): the Expo app's bearer access token. It resolves to its mobile session, and from
+   * there exactly as a cookie does (same tenant check, user, grants, MFA policy and location scope),
+   * except that there is no CSRF token: a bearer header is never sent by a browser on its own.
+   */
+  private async authenticateMobile(request: FastifyRequest, token: string): Promise<AuthContext> {
+    const info = clientInfo(request);
+    const found = await this.mobileTokens.lookup(token);
+    if (!found || found.kind !== 'access') {
+      await this.securityLog.record({
+        eventType: 'access_token_invalid',
+        client: info,
+        detail: { reason: 'unknown' },
+      });
+      throw problem.unauthorized('The access token is not valid.');
+    }
+    const now = Date.now();
+    const { session } = found;
+    if (
+      session.revokedAt ||
+      session.expiresAt.getTime() <= now ||
+      session.idleExpiresAt.getTime() <= now
+    ) {
+      await this.securityLog.record({
+        eventType: 'session_invalid',
+        tenantId: found.tenantId,
+        client: info,
+        detail: { reason: session.revokedAt ? 'revoked' : 'expired', client: 'mobile' },
+      });
+      throw authProblem.deviceSignedOut();
+    }
+    if (found.expiresAt.getTime() <= now) throw authProblem.accessTokenExpired();
+    const tenantSlug = await this.assertTenantUsable(request, found.tenantId);
+    const loaded = await this.loadPerson(found.tenantId, found.userId);
+    if (!loaded) throw authProblem.deviceSignedOut();
+    await this.sessions.touchMobile({ id: found.sessionId, lastSeenAt: session.lastSeenAt }, info);
+    return this.personContext(loaded, {
+      method: 'mobile',
+      tenantId: found.tenantId,
+      tenantSlug,
+      sessionId: found.sessionId,
+      sessionToken: null,
+      mfaVerified: session.mfaVerifiedAt !== null,
+      session: { idleExpiresAt: session.idleExpiresAt, absoluteExpiresAt: session.expiresAt },
+      csrfToken: null,
+    });
+  }
+
+  private loadPerson(tenantId: string, userId: string) {
+    return this.tenancy.withTenantTx({ tenantId, actorId: userId }, async (trx) => {
+      const user = await trx.user_account.findUnique({ where: { id: userId } });
+      if (!user || user.archived_at || user.status !== 'active') return null;
+      return {
+        user,
+        grants: await loadGrants(trx, user.id),
+        mfaPolicy: await loadMfaPolicy(trx, tenantId),
+      };
+    });
+  }
+
+  /** The context of a signed-in person, for a browser session or a phone: one code path for both. */
+  private personContext(
+    loaded: NonNullable<Awaited<ReturnType<AuthenticationService['loadPerson']>>>,
+    s: {
+      method: 'session' | 'mobile';
+      tenantSlug: string;
+      tenantId: string;
+      sessionId: string;
+      sessionToken: string | null;
+      mfaVerified: boolean;
+      session: { idleExpiresAt: Date; absoluteExpiresAt: Date };
+      csrfToken: string | null;
+    },
+  ): AuthContext {
+    const { user, grants, mfaPolicy } = loaded;
+    const permissions = this.policy.effectivePermissions({ grants });
+    return {
+      method: s.method,
+      tenantId: s.tenantId,
+      tenantSlug: s.tenantSlug,
       userId: user.id,
       principalId: user.id,
-      sessionId: row.sessionId,
+      sessionId: s.sessionId,
       apiKeyId: null,
       apiKeyScopes: null,
-      sessionToken: token,
+      sessionToken: s.sessionToken,
       user: {
         id: user.id,
         email: user.email,
@@ -148,10 +237,10 @@ export class AuthenticationService {
       },
       grants,
       permissions,
-      mfaVerified: row.mfaVerifiedAt !== null,
+      mfaVerified: s.mfaVerified,
       mfaEnrolmentRequired: mfaRequired(mfaPolicy, permissions) && !user.mfa_enabled,
-      session: { idleExpiresAt, absoluteExpiresAt: row.expiresAt },
-      csrfToken: this.sessions.csrfFor(token),
+      session: s.session,
+      csrfToken: s.csrfToken,
     };
   }
 
@@ -174,7 +263,7 @@ export class AuthenticationService {
       });
       throw problem.unauthorized('The API key is not valid.');
     }
-    await this.assertTenantUsable(request, lookup.tenantId);
+    const tenantSlug = await this.assertTenantUsable(request, lookup.tenantId);
 
     const loaded = await this.tenancy.withTenantTx(
       { tenantId: lookup.tenantId, actorId: lookup.apiKeyId },
@@ -210,6 +299,7 @@ export class AuthenticationService {
     return {
       method: 'api_key',
       tenantId: lookup.tenantId,
+      tenantSlug,
       userId: user.id,
       principalId: key.id,
       sessionId: null,

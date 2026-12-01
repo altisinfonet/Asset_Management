@@ -10,7 +10,7 @@ import { PolicyService, type PolicySubject } from './policy.service.js';
  *
  *  - public:        no credential (login, invitation lookup, password policy...)
  *  - authenticated: any signed-in principal, session or API key (`/auth/me`, `/auth/logout`)
- *  - self-service:  any signed-in BROWSER session, no permission needed (`x-self-service: true`)
+ *  - self-service:  a signed-in PERSON (browser session or mobile app token, not an API key), no permission needed (`x-self-service: true`)
  *  - permission:    a `resource:action` permission (`x-permission`)
  */
 export type AccessRule =
@@ -44,7 +44,7 @@ export function accessRuleOf(
 }
 
 export interface AccessSubject extends PolicySubject {
-  method: 'session' | 'api_key';
+  method: 'session' | 'mobile' | 'api_key';
 }
 
 export type AccessDecision = 'allow' | 'unauthorized' | 'forbidden';
@@ -62,7 +62,8 @@ export function decideAccess(rule: AccessRule, subject: AccessSubject | null): A
     case 'authenticated':
       return 'allow';
     case 'self-service':
-      return subject.method === 'session' ? 'allow' : 'forbidden';
+      // A signed-in person: a browser session or the mobile app's bearer token (ED-44), never an API key.
+      return subject.method === 'api_key' ? 'forbidden' : 'allow';
     case 'permission':
       return policy.can(subject, rule.permission) ? 'allow' : 'forbidden';
   }

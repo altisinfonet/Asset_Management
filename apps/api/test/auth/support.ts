@@ -80,11 +80,15 @@ export class Client {
     readonly ip: string = freshIp(),
   ) {}
 
+  /** A mobile access token (ED-44): when set, requests carry `Authorization: Bearer` instead of the cookie. */
+  bearer: string | undefined;
+
   clone(): Client {
     const c = new Client(this.app, this.ip);
     c.cookie = this.cookie;
     c.cookieName = this.cookieName;
     c.csrf = this.csrf;
+    c.bearer = this.bearer;
     return c;
   }
 
@@ -101,6 +105,11 @@ export class Client {
     } = {},
   ): Promise<Resp> {
     const headers: Record<string, string> = { 'x-forwarded-for': this.ip, ...opts.headers };
+    // M3-AUTH-01: a bearer client (the mobile app) sends its access token and no cookie, no CSRF header.
+    if (this.bearer && opts.cookie !== true) {
+      headers.authorization ??= `Bearer ${this.bearer}`;
+      opts = { ...opts, cookie: false, csrf: false };
+    }
     const cookie =
       opts.cookie === false
         ? undefined

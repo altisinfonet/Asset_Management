@@ -62,9 +62,15 @@ export interface SessionInfoDto {
   ip: string | null;
   user_agent: string | null;
   current: boolean;
+  /** M3-AUTH-01 (ED-44): a browser cookie session or a signed-in phone. */
+  client: 'browser' | 'mobile';
+  device_name: string | null;
+  device_platform: 'ios' | 'android' | 'other' | null;
 }
 
 export type LoginResponseDto =
   | { status: 'authenticated'; csrf_token: string; user: UserDto }
   | { status: 'mfa_required'; mfa: { challenge_id: string; methods: string[] } }
-  | { status: 'tenant_selection_required'; tenants: Array<{ slug: string; name: string }> };
+  | { status: 'tenant_selection_required'; tenants: Array<{ slug: string; name: string }> }
+  /** Mobile sign-in only (M3-AUTH-01): redeem at `POST /v1/auth/mobile/token` with the PKCE verifier. */
+  | { status: 'authorization_code'; code: string; expires_in: number };

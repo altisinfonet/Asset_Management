@@ -5,8 +5,11 @@ import type { GrantedRole } from './policy.service.js';
 
 /** Everything the guard established about the caller; set on `request.auth` next to `request.principal`. */
 export interface AuthContext {
-  method: 'session' | 'api_key';
+  /** `session`: browser cookie; `mobile`: the Expo app's bearer access token (M3-AUTH-01, ED-44); `api_key`. */
+  method: 'session' | 'mobile' | 'api_key';
   tenantId: string;
+  /** The tenant's slug (identity.tenant_directory), set by authentication; absent in job contexts. */
+  tenantSlug?: string;
   /** The user (also for an API key: the user that created it). */
   userId: string;
   /** user id for sessions, api key id for keys: the idempotency scope and `app.actor_id`. */
@@ -14,7 +17,7 @@ export interface AuthContext {
   sessionId: string | null;
   apiKeyId: string | null;
   apiKeyScopes: readonly string[] | null;
-  /** The raw cookie token of the current session (never logged, never returned). */
+  /** The raw cookie token of the current browser session (never logged, never returned); null for mobile and keys. */
   sessionToken: string | null;
   user: {
     id: string;

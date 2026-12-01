@@ -198,6 +198,24 @@ const envSchema = z
     BREACHED_PASSWORD_API_URL: z.url().default('https://api.pwnedpasswords.com/range'),
     INVITATION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
+    /**
+     * Mobile app sign-in (M3-AUTH-01, ED-44): lifetime of a bearer access token, of an unused refresh token (the
+     * phone stays signed in while it refreshes at least this often) and the hard end of a phone's sign-in.
+     */
+    MOBILE_ACCESS_TOKEN_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
+    MOBILE_REFRESH_IDLE_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    MOBILE_SESSION_ABSOLUTE_DAYS: z.coerce.number().int().min(1).max(730).default(90),
+    /** The first-party mobile client and the redirect URIs it may name (comma list); others are `invalid-client`. */
+    MOBILE_CLIENT_ID: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9._-]{2,63}$/)
+      .default('assettracker-mobile'),
+    MOBILE_REDIRECT_URIS: z.string().min(1).default('assettracker://auth/callback'),
+    /** Oldest app version this server works with (`GET /v1/capabilities`); older apps are told to update. */
+    MOBILE_MIN_APP_VERSION: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/)
+      .default('0.3.1'),
     /** Issuer shown in authenticator apps. */
     TOTP_ISSUER: z.string().min(1).max(60).default('Asset Tracker'),
 

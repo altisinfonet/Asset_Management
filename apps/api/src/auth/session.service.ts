@@ -31,6 +31,31 @@ export interface SessionRow {
   lastSeenAt: Date;
   ip: string | null;
   userAgent: string | null;
+  /** `browser` (cookie) or `mobile` (the Expo app's token family, ED-44). */
+  clientKind: 'browser' | 'mobile';
+  deviceName: string | null;
+  devicePlatform: 'ios' | 'android' | 'other' | null;
+}
+
+/** `SessionInfo` of the contract (self-service list and the admin list of a user's sessions). */
+export function sessionInfoDto(r: SessionRow, currentId: string | null) {
+  return {
+    id: r.id,
+    created_at: r.createdAt.toISOString(),
+    last_seen_at: r.lastSeenAt.toISOString(),
+    ip: r.ip,
+    user_agent: r.userAgent,
+    current: r.id === currentId,
+    client: r.clientKind,
+    device_name: r.deviceName,
+    device_platform: r.devicePlatform,
+  };
+}
+
+export interface MobileDevice {
+  id: string;
+  name: string | null;
+  platform: 'ios' | 'android' | 'other';
 }
 
 /** Writes at most this often per session when refreshing the idle timeout (one UPDATE a minute, not per request). */
@@ -173,6 +198,9 @@ export class SessionService {
       lastSeenAt: r.last_seen_at,
       ip: r.ip,
       userAgent: r.user_agent,
+      clientKind: r.client_kind === 'mobile' ? 'mobile' : 'browser',
+      deviceName: r.device_name,
+      devicePlatform: (r.device_platform as SessionRow['devicePlatform']) ?? null,
     }));
   }
 
@@ -202,6 +230,75 @@ export class SessionService {
       data: { revoked_at: new Date() },
     });
     return result.count;
+  }
+
+  /**
+   * A mobile sign-in (M3-AUTH-01, ED-44): a session row with no cookie token, holding the device. Its idle
+   * window is the refresh-token idle lifetime (pushed forward by each refresh), its absolute end the
+   * longest a phone stays signed in. A new sign-in on the same device ends the previous one.
+   */
+  async createMobile(
+    trx: Tx,
+    input: {
+      tenantId: string;
+      userId: string;
+      mfaVerified: boolean;
+      clientId: string;
+      device: MobileDevice;
+      ip: string | null;
+      userAgent: string | null;
+      idleMs: number;
+      absoluteMs: number;
+    },
+  ): Promise<{ id: string; idleExpiresAt: Date; absoluteExpiresAt: Date; replaced: number }> {
+    const now = Date.now();
+    const replaced = await trx.session.updateMany({
+      where: {
+        tenant_id: input.tenantId,
+        user_id: input.userId,
+        client_kind: 'mobile',
+        device_id: input.device.id,
+        revoked_at: null,
+      },
+      data: { revoked_at: new Date(now) },
+    });
+    const absoluteExpiresAt = new Date(now + input.absoluteMs);
+    const idleExpiresAt = new Date(Math.min(now + input.idleMs, absoluteExpiresAt.getTime()));
+    const id = uuidv7();
+    await trx.session.create({
+      data: {
+        id,
+        token_hash: null,
+        tenant_id: input.tenantId,
+        user_id: input.userId,
+        auth_method: 'password',
+        mfa_verified_at: input.mfaVerified ? new Date(now) : null,
+        idle_expires_at: idleExpiresAt,
+        expires_at: absoluteExpiresAt,
+        ip: input.ip,
+        user_agent: input.userAgent,
+        client_kind: 'mobile',
+        client_id: input.clientId,
+        device_id: input.device.id,
+        device_name: input.device.name,
+        device_platform: input.device.platform,
+      },
+    });
+    return { id, idleExpiresAt, absoluteExpiresAt, replaced: replaced.count };
+  }
+
+  /** Records activity of a mobile session (last seen, address); its idle window moves only on refresh. */
+  async touchMobile(
+    session: { id: string; lastSeenAt: Date },
+    info: { ip: string | null; userAgent: string | null },
+  ): Promise<void> {
+    if (Date.now() - session.lastSeenAt.getTime() < TOUCH_INTERVAL_MS) return;
+    await this.tenancy.withPreTenantTx((trx) =>
+      trx.session.updateMany({
+        where: { id: session.id, revoked_at: null },
+        data: { last_seen_at: new Date(), ip: info.ip, user_agent: info.userAgent },
+      }),
+    );
   }
 
   /** Pushes the idle timeout forward on activity (never past the absolute limit); throttled to one write a minute. */

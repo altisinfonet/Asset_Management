@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { ModulesContainer } from '@nestjs/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Client, dbEnabled, ownerSql } from '../auth/support.js';
+import { mobileSignIn } from '../auth/mobile-support.js';
 import { env, mode } from '../support/db.js';
 import { discoverRoutes } from '../support/routes.js';
 import { foreignKeyProbe, foreignKeyProbeControl, visibilityProbe } from './catalogue-probes.js';
@@ -937,6 +938,14 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     'get /readyz': 'probe: no tenant data',
     'get /v1/health': 'probe: no tenant data',
     'get /v1/version': 'probe: no tenant data',
+    'get /v1/capabilities': 'probe: server capabilities, no tenant data (M3-MOB-03)',
+    'post /v1/auth/mobile/authorize':
+      'pre-tenant: the credential in the body selects the tenant (mobile sign-in, ED-44)',
+    'post /v1/auth/mobile/authorize/mfa': 'pre-tenant: bound to the mobile login challenge',
+    'post /v1/auth/mobile/token':
+      'pre-tenant: the single-use code or the refresh token is the credential (test/auth/mobile-auth)',
+    'post /v1/auth/mobile/revoke':
+      'pre-tenant: the token is the credential; ends only its own sign-in',
     'get /v1/openapi.json': 'public contract document: no tenant data',
     'post /v1/auth/login': 'pre-tenant: the credential in the body selects the tenant',
     'post /v1/auth/mfa/verify': 'pre-tenant: bound to the login challenge of the caller',
@@ -1579,7 +1588,26 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     }
   });
 
+  // M3-AUTH-01: A's administrator signed in on a phone too (rows in identity.mobile_auth_code, mobile_token)
+  beforeAll(async () => {
+    await mobileSignIn(app, A.adminEmail, A.adminPassword);
+  });
+
   it("replays every route as tenant B: 404 / refused / empty, never A's data, never a cross-tenant write", async () => {
+    await replayAs(b());
+    // hundreds of sequential requests: more than vitest's 30 s default on a heavily loaded machine
+  }, 120_000);
+
+  // M3-AUTH-01 (ED-44): the same replay with the mobile app's bearer access token of B's administrator
+  // (no cookie, no CSRF header): the bearer token goes through the same tenant context and the same
+  // permission and scope checks, so every answer is the same isolation outcome.
+  it("replays every route as tenant B with a MOBILE BEARER token: the same outcomes, never A's data", async () => {
+    const phone = await mobileSignIn(app, B.adminEmail, B.adminPassword);
+    expect((await phone.client.get('/v1/auth/me')).body.auth.method).toBe('mobile');
+    await replayAs(phone.client);
+  }, 120_000);
+
+  async function replayAs(client: Client): Promise<void> {
     const before = await snapshotA();
     const results: string[] = [];
     for (const [route, replays] of Object.entries(cases())) {
@@ -1593,7 +1621,7 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         ) {
           headers['if-match'] = '*';
         }
-        const res = await b().request(r.method, r.url, { body: r.body, headers });
+        const res = await client.request(r.method, r.url, { body: r.body, headers });
         const where = `${route} <- ${r.method} ${r.url}`;
         expect(r.expect, `${where}: got ${res.status} ${res.raw.slice(0, 200)}`).toContain(
           res.status,
@@ -1614,8 +1642,7 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
 
     // A is exactly as it was: no version moved, nothing archived, nothing created, nothing revoked
     expect(await snapshotA()).toEqual({ ...before });
-    // hundreds of sequential requests: more than vitest's 30 s default on a heavily loaded machine
-  }, 120_000);
+  }
 
   it("the answers for B's own data are B's: B sees only its own asset after creating one with A's tag", async () => {
     const own = await b().post('/v1/categories', { name: unique('B-cat'), tag_prefix: 'ISA-' });

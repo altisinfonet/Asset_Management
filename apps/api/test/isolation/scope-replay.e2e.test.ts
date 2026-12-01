@@ -15,6 +15,7 @@ import {
   unique,
 } from '../registry/support.js';
 import { createScopedUser } from '../scoping/support.js';
+import { mobileSignIn } from '../auth/mobile-support.js';
 
 /** A JSON body as the test client returns it (untyped on purpose). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -42,6 +43,7 @@ describe.skipIf(!dbEnabled)(
     let app: App;
     let t: TenantFixture;
     let scoped: Client;
+    let scopedUser: { email: string; password: string; client: Client };
     let fx: Fx;
 
     interface Fx {
@@ -801,6 +803,11 @@ describe.skipIf(!dbEnabled)(
       'get /readyz': 'probe: no tenant data',
       'get /v1/health': 'probe: no tenant data',
       'get /v1/version': 'probe: no tenant data',
+      'get /v1/capabilities': 'probe: server capabilities, no tenant data',
+      'post /v1/auth/mobile/authorize': 'pre-tenant: the credential selects the tenant (ED-44)',
+      'post /v1/auth/mobile/authorize/mfa': 'pre-tenant: bound to the mobile login challenge',
+      'post /v1/auth/mobile/token': 'pre-tenant: the code or refresh token is the credential',
+      'post /v1/auth/mobile/revoke': 'pre-tenant: ends only the sign-in of its own token',
       'get /v1/openapi.json': 'public contract document',
       'post /v1/auth/login': 'pre-tenant: the credential selects the tenant',
       'post /v1/auth/mfa/verify': 'pre-tenant: bound to the login challenge',
@@ -1046,7 +1053,8 @@ describe.skipIf(!dbEnabled)(
         a.post('/v1/api-keys', { name: `key ${m}`, scopes: ['asset:read'] }),
       );
 
-      scoped = (await createScopedUser(app, t, 'tenant_admin', [siteIn.id], 'scr')).client;
+      scopedUser = await createScopedUser(app, t, 'tenant_admin', [siteIn.id], 'scr');
+      scoped = scopedUser.client;
 
       fx = {
         categoryId: category.id,
@@ -1235,6 +1243,20 @@ describe.skipIf(!dbEnabled)(
     });
 
     it('replays every route as a scoped principal: 404 / refused / 403 / in-scope only, never out-of-scope data, never a write outside', async () => {
+      await replayAs(scoped);
+      // 200+ sequential requests: vitest's 30 s default was exceeded once on a machine running two other
+      // e2e suites (M2-SEC-01 verification), with nothing wrong in the replay itself
+    }, 120_000);
+
+    // M3-AUTH-01 (ED-44): the same scoped principal signed in on a phone: its bearer token carries the
+    // same location scope, so every route answers as it does for the cookie.
+    it('replays every route as the scoped principal with a MOBILE BEARER token: the same scope', async () => {
+      const phone = await mobileSignIn(app, scopedUser.email, scopedUser.password);
+      expect((await phone.client.get('/v1/auth/me')).body.location_scope).not.toBeNull();
+      await replayAs(phone.client);
+    }, 120_000);
+
+    async function replayAs(scoped: Client): Promise<void> {
       const before = await snapshot();
       const results: string[] = [];
       for (const [route, replays] of Object.entries(cases())) {
@@ -1269,9 +1291,7 @@ describe.skipIf(!dbEnabled)(
       }
       expect(results.length).toBeGreaterThanOrEqual(200);
       expect(await snapshot()).toEqual(before);
-      // 200+ sequential requests: vitest's 30 s default was exceeded once on a machine running two other
-      // e2e suites (M2-SEC-01 verification), with nothing wrong in the replay itself
-    }, 120_000);
+    }
 
     it('the accepted holder boundary (ED-26): the in-scope asset names its holder, the person stays 404', async () => {
       const asset = await scoped.get(`/v1/assets/${fx.lentIn}`);

@@ -21,6 +21,12 @@ export const AUTH_PROBLEM_CODES = [
   'token-expired',
   'invitation-expired',
   'account-locked',
+  // M3-AUTH-01 (ED-44): mobile sign-in and bearer tokens
+  'invalid-grant',
+  'invalid-client',
+  'access-token-expired',
+  'device-signed-out',
+  'refresh-token-reused',
 ] as const;
 
 const retryAfter = (seconds: number) => ({
@@ -110,5 +116,30 @@ export const authProblem = {
     new ApiProblem({
       code: 'mfa-already-enrolled',
       detail: 'A TOTP factor is already active. Disable it first.',
+    }),
+  // ---- M3-AUTH-01 (ED-44): mobile sign-in
+  invalidGrant: (detail = 'The authorization code or refresh token is not valid. Sign in again.') =>
+    new ApiProblem({ code: 'invalid-grant', detail }),
+  invalidClient: (detail = 'Unknown client or redirect URI.') =>
+    new ApiProblem({ code: 'invalid-client', detail }),
+  accessTokenExpired: () =>
+    new ApiProblem({
+      code: 'access-token-expired',
+      detail: 'The access token has expired. Refresh it with the refresh token.',
+      headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' },
+    }),
+  deviceSignedOut: () =>
+    new ApiProblem({
+      code: 'device-signed-out',
+      detail:
+        'This device was signed out (revoked, expired or the account changed). Sign in again.',
+      headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' },
+    }),
+  refreshTokenReused: () =>
+    new ApiProblem({
+      code: 'refresh-token-reused',
+      detail:
+        'This refresh token was already used. The device was signed out for safety. Sign in again.',
+      headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' },
     }),
 };

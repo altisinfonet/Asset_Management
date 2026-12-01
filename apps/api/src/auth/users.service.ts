@@ -34,7 +34,7 @@ import {
   permits,
 } from './policy.service.js';
 import { MfaService } from './mfa.service.js';
-import { SessionService } from './session.service.js';
+import { SessionService, sessionInfoDto } from './session.service.js';
 
 export const userListSpec: ListSpec = {
   sortable: {
@@ -963,16 +963,7 @@ export class UsersService {
     return this.tx(auth, async (trx) => {
       await this.loadManageable(trx, auth, id);
       const rows = await this.sessions.listActive(trx, auth.tenantId, id);
-      return {
-        data: rows.map((r) => ({
-          id: r.id,
-          created_at: r.createdAt.toISOString(),
-          last_seen_at: r.lastSeenAt.toISOString(),
-          ip: r.ip,
-          user_agent: r.userAgent,
-          current: false,
-        })),
-      };
+      return { data: rows.map((r) => sessionInfoDto(r, null)) };
     });
   }
 

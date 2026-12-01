@@ -13,7 +13,7 @@ import { MfaService } from './mfa.service.js';
 import { PasswordService } from './password.service.js';
 import { authProblem } from './problems.js';
 import { SecurityLogService } from './security-log.service.js';
-import { SessionService } from './session.service.js';
+import { SessionService, sessionInfoDto } from './session.service.js';
 import { bucketKey, ThrottleService } from './throttle.service.js';
 
 /**
@@ -68,6 +68,21 @@ export class AccountSecurityService {
       if (!(await this.mfa.verifyTotp(trx, user, code, 'pending'))) return { ok: false as const };
 
       const recoveryCodes = await this.mfa.activate(trx, user);
+      if (auth.method === 'mobile') {
+        // A phone (ED-44) has no cookie to rotate: its sign-in is marked MFA-verified in place.
+        await trx.session.updateMany({
+          where: { id: auth.sessionId!, revoked_at: null },
+          data: { mfa_verified_at: new Date() },
+        });
+        await this.audit.write(trx, {
+          action: 'auth.mfa.enabled',
+          entityType: 'user',
+          entityId: user.id,
+          meta: { method: 'totp', session_rotated: false, client: 'mobile' },
+        });
+        await this.mfaEnabledMail(trx, auth);
+        return { ok: true as const, recoveryCodes, session: null };
+      }
       // Becoming MFA-verified is a privilege change: new session id, old one dead.
       const session = await this.sessions.rotate(
         trx,
@@ -85,17 +100,7 @@ export class AccountSecurityService {
         entityId: user.id,
         meta: { method: 'totp', session_rotated: true },
       });
-      const tenant = await trx.tenant.findUniqueOrThrow({
-        where: { id: auth.tenantId },
-        select: { name: true },
-      });
-      // Inside the tenant transaction (ADR 0004): the mail exists iff MFA was actually enabled.
-      await this.mailer.mfaEnabled({
-        to: auth.user.email,
-        displayName: auth.user.displayName,
-        tenantName: tenant.name,
-        locale: auth.user.locale,
-      });
+      await this.mfaEnabledMail(trx, auth);
       return { ok: true as const, recoveryCodes, session };
     });
 
@@ -111,10 +116,25 @@ export class AccountSecurityService {
       throw authProblem.mfaInvalidCode(422);
     }
     await this.throttle.reset(bucket);
+    if (!result.session) return { body: { recovery_codes: result.recoveryCodes } };
     return {
       body: { recovery_codes: result.recoveryCodes, csrf_token: result.session.csrfToken },
       cookie: this.sessions.cookieFor(result.session.token, result.session.absoluteExpiresAt),
     };
+  }
+
+  /** Inside the tenant transaction (ADR 0004): the mail exists iff MFA was actually enabled. */
+  private async mfaEnabledMail(trx: Tx, auth: AuthContext): Promise<void> {
+    const tenant = await trx.tenant.findUniqueOrThrow({
+      where: { id: auth.tenantId },
+      select: { name: true },
+    });
+    await this.mailer.mfaEnabled({
+      to: auth.user.email,
+      displayName: auth.user.displayName,
+      tenantName: tenant.name,
+      locale: auth.user.locale,
+    });
   }
 
   /** Verifies the password or TOTP code of the signed-in user; throws 403 `reauth-failed` / 429 on lockout. */
@@ -196,16 +216,7 @@ export class AccountSecurityService {
     const rows = await this.tx(auth, (trx) =>
       this.sessions.listActive(trx, auth.tenantId, auth.userId),
     );
-    return {
-      data: rows.map((r) => ({
-        id: r.id,
-        created_at: r.createdAt.toISOString(),
-        last_seen_at: r.lastSeenAt.toISOString(),
-        ip: r.ip,
-        user_agent: r.userAgent,
-        current: r.id === auth.sessionId,
-      })),
-    };
+    return { data: rows.map((r) => sessionInfoDto(r, auth.sessionId)) };
   }
 
   async revokeMySession(auth: AuthContext, sessionId: string): Promise<void> {

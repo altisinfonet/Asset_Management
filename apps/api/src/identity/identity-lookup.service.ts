@@ -48,7 +48,11 @@ export interface SecurityEventInput {
     | 'password_reset_failed'
     | 'invitation_token_invalid'
     | 'csrf_rejected'
-    | 'throttled';
+    | 'throttled'
+    // added by migration 0210 (M3-AUTH-01)
+    | 'mobile_grant_invalid'
+    | 'refresh_token_reused'
+    | 'access_token_invalid';
   tenantId?: string;
   /** email (lower-cased), key prefix, ...: never a secret. */
   subject?: string;

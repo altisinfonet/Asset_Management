@@ -17,6 +17,8 @@ import { type LoginResponseDto, userDto } from './auth.dto.js';
 import { AuthMailer } from './auth-mailer.service.js';
 import type { LoginBody, MfaVerifyBody } from './auth.schemas.js';
 import { MfaService } from './mfa.service.js';
+import { type MobileAuthRequest, mobileAuthRequestSchema } from './mobile-auth.schemas.js';
+import { MobileTokenService } from './mobile-token.service.js';
 import { PasswordService } from './password.service.js';
 import { locationScopeFor } from './policy.service.js';
 import { authProblem } from './problems.js';
@@ -62,6 +64,7 @@ export class AuthService {
     private readonly securityLog: SecurityLogService,
     private readonly mfa: MfaService,
     private readonly mailer: AuthMailer,
+    private readonly mobileTokens: MobileTokenService,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -120,7 +123,16 @@ export class AuthService {
 
   // ------------------------------------------------------------------------------------------ login
 
-  async login(body: LoginBody, client: ClientInfo): Promise<AuthResult<LoginResponseDto>> {
+  /**
+   * Browser sign-in (sets the session cookie) or, with `mobile`, the Expo app's sign-in (M3-AUTH-01,
+   * ED-44): the same candidates, password check, throttling, tenant choice and MFA challenge, ending
+   * in a single-use authorization code bound to the PKCE challenge and the device instead of a cookie.
+   */
+  async login(
+    body: LoginBody,
+    client: ClientInfo,
+    mobile?: MobileAuthRequest,
+  ): Promise<AuthResult<LoginResponseDto>> {
     const email = lowerEmail(body.email);
     const acctBucket = `login:acct:${bucketKey(email)}`;
     const ipBucket = `login:ip:${client.ip ?? 'unknown'}`;
@@ -210,21 +222,40 @@ export class AuthService {
               expires_at: new Date(Date.now() + MFA_CHALLENGE_TTL_MS),
               ip: client.ip,
               user_agent: client.userAgent,
+              // M3-AUTH-01: the authorization request rides on the challenge, so the code issued
+              // after the second factor is bound to the same client, PKCE challenge and device.
+              ...(mobile ? { mobile_request: { ...mobile } } : {}),
             },
           });
           return { kind: 'mfa' as const, challenge };
         }
 
+        const updated = await trx.user_account.update({
+          where: { id: user.id },
+          data: { last_login_at: new Date() },
+        });
+        if (mobile) {
+          const issued = await this.mobileTokens.issueCode(trx, {
+            tenantId: chosen.tenantId,
+            userId: user.id,
+            request: mobile,
+            mfaVerified: false,
+            client,
+          });
+          await this.audit.write(trx, {
+            action: 'auth.login.succeeded',
+            entityType: 'user',
+            entityId: user.id,
+            meta: { method: 'password', client: 'mobile', device_platform: mobile.device.platform },
+          });
+          return { kind: 'code' as const, ...issued };
+        }
         const session = await this.sessions.create(trx, {
           tenantId: chosen.tenantId,
           userId: user.id,
           mfaVerified: false,
           ip: client.ip,
           userAgent: client.userAgent,
-        });
-        const updated = await trx.user_account.update({
-          where: { id: user.id },
-          data: { last_login_at: new Date() },
         });
         const grants = await loadGrants(trx, user.id);
         await this.audit.write(trx, {
@@ -254,6 +285,11 @@ export class AuthService {
         },
       };
     }
+    if (outcome.kind === 'code') {
+      return {
+        body: { status: 'authorization_code', code: outcome.code, expires_in: outcome.expiresIn },
+      };
+    }
     return {
       body: {
         status: 'authenticated',
@@ -266,7 +302,15 @@ export class AuthService {
 
   // ------------------------------------------------------------------------------ MFA challenge
 
-  async verifyMfa(body: MfaVerifyBody, client: ClientInfo): Promise<AuthResult<LoginResponseDto>> {
+  /**
+   * Second step of a sign-in. `kind` is the endpoint: a browser challenge never yields an authorization
+   * code and a mobile challenge never yields a cookie (the other endpoint answers `mfa-challenge-expired`).
+   */
+  async verifyMfa(
+    body: MfaVerifyBody,
+    client: ClientInfo,
+    kind: 'browser' | 'mobile' = 'browser',
+  ): Promise<AuthResult<LoginResponseDto>> {
     const ipBucket = `mfa:ip:${client.ip ?? 'unknown'}`;
     const ipWait = await this.throttle.blockedFor(ipBucket, this.config.LOGIN_MAX_FAILURES_PER_IP);
     if (ipWait > 0) {
@@ -286,6 +330,14 @@ export class AuthService {
       challenge.expires_at.getTime() <= Date.now() ||
       challenge.attempts >= MFA_CHALLENGE_MAX_ATTEMPTS
     ) {
+      throw authProblem.mfaChallengeExpired();
+    }
+    let mobile: MobileAuthRequest | undefined;
+    if (challenge.mobile_request !== null) {
+      const parsed = mobileAuthRequestSchema.safeParse(challenge.mobile_request);
+      if (kind !== 'mobile' || !parsed.success) throw authProblem.mfaChallengeExpired();
+      mobile = parsed.data;
+    } else if (kind === 'mobile') {
       throw authProblem.mfaChallengeExpired();
     }
     const acctBucket = `mfa:acct:${challenge.user_id}`;
@@ -328,16 +380,37 @@ export class AuthService {
         });
         if (consumed.count === 0) return { kind: 'expired' as const };
 
+        const updated = await trx.user_account.update({
+          where: { id: user.id },
+          data: { last_login_at: new Date() },
+        });
+        if (mobile) {
+          const issued = await this.mobileTokens.issueCode(trx, {
+            tenantId: user.tenantId,
+            userId: user.id,
+            request: mobile,
+            mfaVerified: true,
+            client,
+          });
+          await this.audit.write(trx, {
+            action: 'auth.login.succeeded',
+            entityType: 'user',
+            entityId: user.id,
+            meta: {
+              method: 'password+mfa',
+              mfa_method: body.method,
+              client: 'mobile',
+              device_platform: mobile.device.platform,
+            },
+          });
+          return { kind: 'code' as const, ...issued };
+        }
         const session = await this.sessions.create(trx, {
           tenantId: user.tenantId,
           userId: user.id,
           mfaVerified: true,
           ip: client.ip,
           userAgent: client.userAgent,
-        });
-        const updated = await trx.user_account.update({
-          where: { id: user.id },
-          data: { last_login_at: new Date() },
         });
         const grants = await loadGrants(trx, user.id);
         await this.audit.write(trx, {
@@ -361,6 +434,11 @@ export class AuthService {
       throw authProblem.mfaInvalidCode(401);
     }
     await this.throttle.reset(acctBucket);
+    if (outcome.kind === 'code') {
+      return {
+        body: { status: 'authorization_code', code: outcome.code, expires_in: outcome.expiresIn },
+      };
+    }
     return {
       body: {
         status: 'authenticated',
@@ -374,7 +452,8 @@ export class AuthService {
   // -------------------------------------------------------------------------------------- logout
 
   async logout(auth: AuthContext): Promise<{ cookie?: string }> {
-    if (auth.method !== 'session' || !auth.sessionId) return {};
+    // A browser session or a signed-in phone (ED-44: the mobile session is the token family). Keys: no-op.
+    if (auth.method === 'api_key' || !auth.sessionId) return {};
     await this.tenancy.withTenantTx(
       { tenantId: auth.tenantId, actorId: auth.userId },
       async (trx) => {
@@ -383,11 +462,14 @@ export class AuthService {
           action: 'auth.logout',
           entityType: 'user',
           entityId: auth.userId,
-          meta: { session_id: auth.sessionId },
+          meta: {
+            session_id: auth.sessionId,
+            ...(auth.method === 'mobile' ? { client: 'mobile' } : {}),
+          },
         });
       },
     );
-    return { cookie: this.sessions.clearCookie() };
+    return auth.method === 'session' ? { cookie: this.sessions.clearCookie() } : {};
   }
 
   // ------------------------------------------------------------------------------------------- me
@@ -456,6 +538,8 @@ export class AuthService {
       ),
       tenant: {
         id: tenant.id,
+        // M3-MOB-03: the setup QR of Settings > Organisation names the organisation by its slug.
+        slug: auth.tenantSlug ?? '',
         name: tenant.name,
         plan: tenant.plan,
         base_currency: tenant.base_currency,
@@ -481,7 +565,7 @@ export class AuthService {
       mfa_enrolment_required: auth.mfaEnrolmentRequired,
       // M2-AUTH-01: whether the organisation enforces MFA, and whether that applies to this caller (never to an API key).
       mfa_policy: {
-        required: auth.method === 'session' && mfaRequired(mfaPolicy, auth.permissions),
+        required: auth.method !== 'api_key' && mfaRequired(mfaPolicy, auth.permissions),
         scope: mfaPolicy,
       },
       session: auth.session

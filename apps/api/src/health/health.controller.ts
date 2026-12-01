@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, Res } from '@nestjs/common';
-import type { HealthResponse, VersionResponse } from '@assettracker/schemas';
+import type { CapabilitiesResponse, HealthResponse, VersionResponse } from '@assettracker/schemas';
 import type { FastifyReply } from 'fastify';
 import { Public } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
@@ -96,6 +96,31 @@ export class HealthController {
   @Get('version')
   version(): VersionResponse {
     return getVersionInfo(this.config);
+  }
+
+  /**
+   * What a client needs before it stores this server (M3-MOB-03, ED-44): the product, the API version,
+   * the oldest app version served and how the mobile sign-in works. No credential, no tenant data.
+   */
+  @Get('capabilities')
+  capabilities(): CapabilitiesResponse {
+    return {
+      product: 'assettracker',
+      api_version: 'v1',
+      server_version: getVersionInfo(this.config).version,
+      mobile: {
+        min_app_version: this.config.MOBILE_MIN_APP_VERSION,
+        client_id: this.config.MOBILE_CLIENT_ID,
+        redirect_uris: this.config.MOBILE_REDIRECT_URIS.split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        pkce_methods: ['S256'],
+        grant_types: ['authorization_code', 'refresh_token'],
+        sign_in_methods: ['password'],
+        mfa_methods: ['totp', 'recovery_code'],
+        access_token_ttl_seconds: this.config.MOBILE_ACCESS_TOKEN_MINUTES * 60,
+      },
+    };
   }
 
   private expected(): Promise<string[]> {

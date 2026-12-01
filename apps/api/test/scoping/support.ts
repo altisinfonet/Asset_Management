@@ -19,7 +19,7 @@ export function createScopedUser(
   roleKey: string,
   locationIds: string[],
   label = `${roleKey}-scoped`,
-): Promise<{ id: string; email: string; client: Client }> {
+): Promise<{ id: string; email: string; password: string; client: Client }> {
   return createUserWith(
     app,
     tenant,

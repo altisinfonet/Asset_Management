@@ -7,7 +7,7 @@ a required check on `main`, it stays one (`docs/05_backlog.md` 9.3).
 
 | File                              | Triggers                                              | Jobs                                                                                                   |
 | --------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `.github/workflows/ci.yml`        | PR, push to `main`, weekly (Mon 04:17 UTC), manual    | `check`, `web-e2e` (mock API, optional), `api-e2e` (Postgres 16 and 18), `image`, `compose-smoke`, `web-e2e-real`, `image-scan`, `publish` (main only), `ci-gate` |
+| `.github/workflows/ci.yml`        | PR, push to `main`, weekly (Mon 04:17 UTC), manual    | `check`, `web-e2e` (mock API, optional), `api-e2e` (Postgres 16 and 18), `mobile`, `image`, `compose-smoke`, `web-e2e-real`, `image-scan`, `publish` (main only), `ci-gate` |
 | `.github/workflows/security.yml`  | PR, push to `main`, daily (03:41 UTC), manual         | `dependency-audit`, `secret-scan`                                                                      |
 | `.github/workflows/codeql.yml`    | PR, push to `main`, weekly (Wed), manual              | CodeQL for `javascript-typescript` and `actions`                                                       |
 | `.github/workflows/perf.yml`      | nightly (01:30 UTC), manual                           | `perf` (performance budgets)                                                                           |
@@ -24,6 +24,7 @@ runs are never cancelled. Caching: the pnpm store (key = lockfile hash), the Tur
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Lint, typecheck, test, build`                         | Prettier, ESLint (including the module-boundary and database-client import rules), typecheck, unit tests, build of every package, web static export without forbidden features (ADR 0002) |
 | `API e2e + tenant isolation (Postgres 16)` and `(... 18)` | Migrations apply twice (second is a no-op), schema lint and role audit, Prisma `schema.prisma` has not drifted (Postgres 18), the isolation and e2e suites pass DIRECT and THROUGH PgBouncer 1.26.1 (with the negative control), with every environment variable set so that **no test is skipped** (`scripts/ci/assert-no-skips.mjs`), against Mailpit for the mail path; the bootstrap CLI and seed are idempotent |
+| `Mobile app (Expo)`                                    | The Expo app (`apps/mobile`): its workspace packages build, typecheck, ESLint, unit tests (jest-expo), one React / React Native in the graph, every native dependency bundled in Expo Go of the SDK (`check:expo-go`), `expo install --check`, and the Android and iOS bundles export |
 | `Image build (api runtime)`                            | The runtime image builds from the monorepo root, once; the same image is used by the next three jobs                                                                                   |
 | `Compose smoke`                                        | `docker compose up` with the image, `/readyz` becomes ready (database reachable, every migration applied), `GET /v1/health` is ok, unauthenticated `/v1/auth/me` is 401, the seeded demo Viewer signs in and reads `/v1/assets` (one authenticated call), `/metrics` is not served publicly and ops port 9464 is not published, worker and scheduler become healthy, `down -v` |
 | `Web e2e (real stack)`                                 | The production static export against the compose stack of the same image (`/v1` proxied to the API): sign in with password and TOTP, category + custom field + model, asset with a generated tag, edit and a 412, list filter, bulk edit / archive / restore, palette search, tag numbering template, 409 with usage counts, the other tenant gets 404, invitation mail in Mailpit, sign out. Playwright project `real`, `apps/web/e2e-real/`; traces are uploaded on failure |
@@ -41,6 +42,11 @@ artifacts need a GitHub login). The runners are UTC: anything that writes a loca
 formatted without a zone) must not depend on the developer's time zone (B.40). The optional mock web e2e job has
 30 minutes (the suite takes about 15 on the runner); its "Open PDF" test (`e2e/open-pdf.spec.ts`) runs in the full
 Chromium build (`channel: 'chromium'`), because Playwright's default headless shell has no PDF viewer.
+The app's unit tests (`apps/mobile`, jest-expo) run twice: in the root `turbo run` of `Lint, typecheck, test, build`
+next to the web build, `tsc` and ESLint, and on their own in `Mobile app (Expo)`. Their test timeout is 30 s, because the
+first component test of a file renders React Native cold (about 3 s on an idle runner, over jest's default 5 s under
+the turbo run's load; B.42). The background transactions that issue password-reset links wait up to 30 s for a pool
+connection, so a busy PgBouncer pool in the pooled e2e step delays a link instead of dropping it (B.42).
 
 ## 2. Required status checks (branch protection on `main`)
 
@@ -102,7 +108,11 @@ docker run --rm -v "$PWD:/work:ro" -v "$PWD/.github/security:/sec:ro" -v trivy-c
   image --input /work/api-image.tar --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /sec/trivy-ignore.yaml --exit-code 1
 ```
 
-Dependency audit locally: `node scripts/ci/audit.mjs` (exit 0 clean, 1 findings, 2 registry not reachable).
+Dependency audit locally: `pnpm audit --prod --audit-level high` (the no-exceptions step) and
+`node scripts/ci/audit.mjs` (exit 0 clean, 1 findings, 2 registry not reachable). The audit runs daily, so an advisory
+published against an unchanged lockfile fails it: fix it by upgrading or with a `pnpm-workspace.yaml` override to the
+patched version (each override says why and when to remove it), never with an exception for a production dependency
+(B.42: `cross-spawn` 7.1.2 for GHSA-ghv9-86vm-4v8m under Expo and React Native).
 
 CodeQL on a **private** repository needs GitHub Advanced Security. If it is not available, set the
 repository variable `CODEQL_DISABLED=true` (the job is skipped instead of failing) and drop the two

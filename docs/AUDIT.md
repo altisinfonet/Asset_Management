@@ -142,6 +142,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.39 | 2026-11-30 | Release 0.2.15: a polished sign-in and two-step verification (founder request) | One centred frame for every pre-sign-in screen (brand, soft teal backdrop, one card width, links in a footer row); the account and Not you? on the two-step card, a code field that sends a complete code once; screenshots before and after at 1280 light and dark and 375; web unit 921, mock 819/819, real-stack 81/81; one verify request per typed code proven on the real stack |
 | B.40 | 2026-11-30 | CI green again: the hosted `CI` workflow, red on every push since 0.2.8 | Root causes: a fixture whose zip timestamp depended on the time zone (API e2e), Debian fixes not yet in `node:24-slim` (Trivy), a PDF test on a browser without a PDF viewer and a 15-minute limit (mock web e2e), Node 20 actions; API e2e 842/842 direct and pooled on Postgres 16 and 18 in a UTC Linux replica of the job, Trivy 0 HIGH/CRITICAL without exceptions, mock 819/819 |
 | B.41 | 2026-12-01 | Release 0.3.1: the mobile app in Expo Go; the mobile sign-in (ED-44, ADR 0012) | Expo SDK 58 app (Expo Go only, checked), PKCE sign-in with rotating refresh tokens and replay revocation, phones in the device lists, bearer tokens through the cookie's tenancy path, capabilities endpoint, setup QR; API e2e 861/861 direct and pooled (route and scope replay also with bearer tokens), web unit 924, mock 826/826, real-stack 81/81 on a fresh stack from the built API image, app unit 36, the app's JavaScript against a live API 2/2, Metro served the app over the LAN |
+| B.42 | 2026-12-01 | CI green, part 2: the three failures of the first hosted run after B.40 | Root causes: the app's first component test over jest's 5 s inside the root turbo run, a password-reset link dropped while PgBouncer's pool stayed busy past Prisma's 5 s wait (and a test relying on mail order), a new critical `cross-spawn` advisory under Expo; turbo 24/24 in a clean Linux replica, API e2e 861/861 direct and pooled on Postgres 16 and 18, production audit clean without exceptions |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1376,6 +1377,82 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 
 ---
 
+### B.42 CI green, part 2 - 2026-12-01 (no version)
+
+- **Scope:** branch `ci-green-2` from `main` (`6f79abc`, 0.3.1). The first hosted run after B.40 (run 46588395418)
+  passed Trivy, the image build, the compose smoke test, API e2e on Postgres 18 and the new `Mobile app (Expo)` job, but
+  three steps failed: **Lint, typecheck, test, build** (`pnpm turbo run lint typecheck test build`: `apps/mobile`
+  `pnpm run test` exited 1); **API e2e + tenant isolation (Postgres 16)**, step "THROUGH PgBouncer":
+  `auth-flow.e2e.test.ts:201` "returns a tenant chooser when the email exists in several tenants, then signs in with
+  tenant_slug", expected 204, got 404; **Security / Dependency audit**, step "Audit production dependencies (no
+  exceptions)", exit 1. Step logs need a GitHub login, so each was reproduced locally. No contract, migration, package
+  version or job of the gate changed; no test skipped, no exception added.
+- **Method:** as in B.40, Linux replicas of the jobs in Docker: a clean export of the commit (`git archive`) in a
+  `node:24` container (4 CPUs, `CI=true`, `TZ=UTC`, no `node_modules`, no `dist`, no `.turbo`), `corepack enable`,
+  `pnpm install --frozen-lockfile`, then the job's own commands. The `api-e2e` replica shares one network namespace with
+  `postgres:16` or `postgres:18`, `axllent/mailpit:v1.34.0`, `chainguard/minio`, `clamav/clamav:stable` and
+  `edoburu/pgbouncer:v1.26.1-p0` with the repo's config (every service on `localhost` with the job's ports, nothing
+  published on the host); containers `atci2-*`; the founder's `assettracker` stack and Metro untouched.
+- **Root causes and fixes:**
+  - **Lint, typecheck, test, build: the app's first component test ran out of jest's default 5 s.** Reproduced on the
+    first run of the root turbo command in the clean replica: 16 of 23 tasks successful, `@assettracker/mobile#test`
+    failed 35/36, the one failure `screens.test.tsx` "ConnectScreen > checks the server and hands back what to store",
+    "Exceeded timeout of 5000 ms" (the file took 38 s; alone it takes 6 s). Not task ordering: `test` already depends
+    on `^build` and the workspace packages were built before it. Whichever test runs first in that file pays for
+    rendering React Native cold (its lazily required modules are transformed and evaluated inside the test): 2.8 to
+    3.5 s alone in the replica, whichever test it is (run first, "shows the person ..." took 2.8 s and "checks the
+    server" then 1.1 s; every later test takes milliseconds). In the turbo run that test shares the 4 CPUs with the web
+    build, `tsc` and ESLint and passes 5 s; the separate `Mobile app (Expo)` job runs it alone and passes. Fix:
+    `testTimeout: 30_000` in `apps/mobile/jest.config.js` (the API e2e suites use the same 30 s), the reason in a comment.
+  - **API e2e through PgBouncer (Postgres 16): a reset link dropped while the pool was busy, and a test that relied on
+    mail order.** "Forgot password" is per email: one request issues a link for every tenant of the address in a
+    background job (one tenant transaction each, the mail sent inside it), and a newer link replaces the older one.
+    The test sent two requests (one per tenant), so four links were issued, and took the last two mails as "one per
+    tenant". Through PgBouncer, a background transaction that gets no server connection within Prisma's 5 s `maxWait`
+    fails with "Transaction API error: Unable to start a transaction in the given time"; the job logs it and that link
+    is silently not issued. When it hits the second request's first tenant, the mails are T2 (replaced), T3 (replaced),
+    T3, and the test uses the replaced T3 link: 404 `token-invalid`, the failure seen. Reproduced in the Postgres 16
+    replica with a probe test (not committed) that repeats the old sequence and keeps PgBouncer's 16 server connections
+    busy for 5.5 or 6 s right after the second request: in 10 of 10 passes one of the second request's links was
+    missing (that error in the log), in 1 of 10 the last two mails were "replaced, T3", i.e. the 404. With the pool busy
+    for 0.2 to 4 s (36 passes) or not at all (60 passes) every link was issued, one request after the other. The test
+    file alone passed 20 of 20 before the fix: it takes a pool that stays busy for over 5 s, which the six parallel files
+    of the pooled step can cause on a 4-vCPU runner and which the direct step (no PgBouncer queue) does not. The
+    behaviour dates from `66d40ca` (mail inside the tenant transaction), not from 0.3.1. Fixes: (1)
+    `AuthService.issueResetTokens` gives its per-tenant transactions `maxWaitMs: 30_000` (nobody waits for the
+    background job; it now waits for a connection instead of dropping a user's link); the same probe then issued every
+    link in 10 of 10 passes. (2) The test sends one request and expects exactly one new link per tenant (two mails), so
+    it no longer depends on how two overlapping jobs order their mails.
+  - **Dependency audit: a new critical advisory in the Expo / React Native tree.** `pnpm audit --prod --audit-level
+    high` reported GHSA-ghv9-86vm-4v8m (critical; `cross-spawn` >=7.0.0 <7.1.0, command injection on Windows when
+    spawning batch files), published with the fixed 7.1.0 on 2026-11-28, after 0.3.1 was prepared. Every production path
+    runs through `apps/mobile` (`@expo/spawn-async`, `@expo/cli`, `@react-native/debugger-shell`, ...), which resolve
+    `^7.0.x` to 7.0.6; Expo SDK 58 has no release with the fix yet. Fix: the override
+    `'cross-spawn@>=7.0.0 <7.1.0': 7.1.2` in `pnpm-workspace.yaml` (same API and dependencies; in the lockfile only
+    `cross-spawn` changes); remove it when Expo and React Native resolve 7.1 themselves. What remains is moderate
+    (`minimatch` via `@expo/fingerprint`, two `glob` in dev tooling), below the gate.
+- **Result:** before the fixes (`6f79abc` plus the audit fix): the root turbo command failed in the clean replica as on
+  GitHub (above); `pnpm audit --prod --audit-level high` exit 1 (1 critical, 1 moderate). After the fixes (`94825ee`,
+  each replica from a clean export): `pnpm install --frozen-lockfile` clean; `pnpm format:check` clean; `pnpm turbo run
+  lint typecheck test build --cache-dir=.turbo` **24/24 tasks** (unit: api 690, web 924, mobile 36, api-client 15,
+  ui-tokens 15, schemas 12; `screens.test.tsx` passed in 41 s under that load) and the static-export step passed;
+  the `mobile` job's steps: typecheck, lint, unit 36/36, one React / React Native / React DOM, `check:expo-go`,
+  `expo install --check` "Dependencies are up to date", Android and iOS export; `expo-doctor` 20/20 checks.
+  **Postgres 16** job: install, build, unit 690/690, roles, migrate twice (second "no pending migrations"), schema
+  lint, e2e **861/861 DIRECT and 861/861 through PgBouncer**, no-skips 0 skipped / 0 todo / 0 failed, `pgboss_e2e`
+  present, CLI `tenant:create` twice and seed twice; then the full pooled suite 3 more times (3 of 3 passed),
+  `auth-flow.e2e.test.ts` 30 times pooled (30/30) and 10 times direct (10/10). **Postgres 18** job: the same steps plus
+  `db:pull` with no drift, unit 690/690, e2e **861/861 DIRECT and 861/861 through PgBouncer**, no-skips clean, CLI and
+  seed idempotent; then the full pooled suite 2 more times (2 of 2 passed). `pnpm audit --prod --audit-level high` exit 0
+  (1 moderate left) and `node scripts/ci/audit.mjs` "audit OK" (3 moderate, below the gate, allow-list still empty).
+  Workflows unchanged (no `actionlint` run needed).
+- **Not verifiable locally:** the hosted runner itself (its CPU and load, the `services:` wiring, the advisory database
+  on the day of the run). The 30 s pool wait covers a pool that frees a connection within 30 s; a longer saturation would
+  fail interactive requests first. An advisory published after this run can fail the daily audit again.
+- **Open:** as in B.41.
+
+---
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -1384,7 +1461,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 | Real USB scanner not yet tested                                                                          | Scanner input timing is only simulated                                | Founder 👤, LIFE-08, F-02                                                                                |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | Isolation re-verification on the real cloud stack, RDS Proxy test                                        | The spike covered PgBouncer only                                      | M6-SEC-01                                                                                                |
-| Hosted CI red on every push from 0.2.8 to 0.2.15 (B.40: fixed on branch `ci-green`, not yet run on GitHub); CodeQL availability unknown; branch protection and CODEOWNERS inactive | Gates exist but are not enforced on the hosted repository             | Founder 👤, F-01; STATUS.md section 4; the first hosted run of `ci-green` confirms B.40                   |
+| Hosted CI: run 46588395418 confirmed B.40 but for three failures, fixed in B.42 on branch `ci-green-2` (not yet run on GitHub); CodeQL availability unknown; branch protection and CODEOWNERS inactive | Gates exist but are not enforced on the hosted repository             | Founder 👤, F-01; STATUS.md section 4; the first hosted run of `ci-green-2` confirms B.42                 |
 | ADRs 0003 to 0009 still `PROPOSED`                                                                       | Decisions are built but not signed off                                | Founder 👤                                                                                               |
 | No audit-log read endpoint, screen or export; no retention enforcement                                   | The record cannot be inspected in the product; it grows without bound | M5-AUD-01, M5-AUD-02, M4-DB-02                                                                           |
 | No general per-tenant rate limiting                                                                      | Only sign-in and scan-resolve throttling exist                        | M5-API-02                                                                                                |

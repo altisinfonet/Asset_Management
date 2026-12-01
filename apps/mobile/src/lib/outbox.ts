@@ -160,8 +160,10 @@ export class Outbox {
   static async open(deps: OutboxDeps): Promise<Outbox> {
     const box = new Outbox(deps);
     let file: OutboxFile | null = null;
+    let found = false;
     try {
       const raw = await deps.storage.read();
+      found = !!raw;
       file = raw ? (JSON.parse(raw) as OutboxFile) : null;
     } catch {
       file = null;
@@ -171,7 +173,7 @@ export class Outbox {
         e.state === 'sending' ? { ...e, state: 'waiting' } : e,
       );
       box.recent = Array.isArray(file.recent) ? file.recent.slice(0, MAX_RECENT) : [];
-    } else if (file) {
+    } else if (found) {
       await deps.storage.clear();
       await deps.removeAllFiles();
     }

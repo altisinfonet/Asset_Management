@@ -162,6 +162,7 @@ export function CustodyScreen({
   const [failure, setFailure] = useState<Explained | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const live = useRef(true);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   // The retry key of this action: made when the sheet opens, reused by every retry of the same
   // request (the queue keeps it), replaced only after the server refused the request.
   const key = useRef(Crypto.randomUUID());
@@ -188,6 +189,7 @@ export function CustodyScreen({
     live.current = true;
     return () => {
       live.current = false;
+      for (const timer of timers.current) clearTimeout(timer);
       // Photos this sheet made and no queued action holds are deleted with the sheet.
       for (const p of photosRef.current) {
         if (p.upload && !outbox.ownsFile(p.upload.uri)) void removeFile(p.upload.uri);
@@ -269,7 +271,14 @@ export function CustodyScreen({
       updatePhoto(id, { status: 'scanning', attachmentId: attachment.id });
       // The scan runs in the background; the action does not wait for it.
       for (let i = 0; i < 40 && live.current; i++) {
-        await new Promise((r) => setTimeout(r, 1500));
+        await new Promise<void>((r) => {
+          const timer = setTimeout(() => {
+            timers.current.delete(timer);
+            r();
+          }, 1500);
+          timers.current.add(timer);
+        });
+        if (!live.current) return;
         const status = await scanStatus(api, attachment.id);
         if (status === 'clean') {
           updatePhoto(id, { status: 'ready' });

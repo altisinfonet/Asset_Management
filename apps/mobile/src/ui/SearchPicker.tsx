@@ -45,6 +45,12 @@ export function SearchPicker({
   const searchRef = useRef(search);
   searchRef.current = search;
 
+  // A value set from outside (a default that arrived later) is shown as chosen.
+  const valueId = value?.id ?? null;
+  useEffect(() => {
+    if (valueId) setEditing(false);
+  }, [valueId]);
+
   useEffect(() => {
     if (!editing) return;
     const q = query.trim();

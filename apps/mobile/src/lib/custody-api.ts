@@ -39,22 +39,30 @@ const PATHS = {
  * {@link NetworkError} (the authorized fetch turns any transport failure into one; this covers a
  * plain fetch too).
  */
-export async function withTimeout<T>(
-  ms: number,
-  call: (signal: AbortSignal) => Promise<T>,
-): Promise<T> {
+export function withTimeout<T>(ms: number, call: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ms);
-  try {
-    return await call(controller.signal);
-  } catch (err) {
-    if (controller.signal.aborted && !(err instanceof ApiError)) {
-      throw new NetworkError('The server did not answer in time.');
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
+  return new Promise<T>((resolve, reject) => {
+    // Rejected at the deadline even if the platform's fetch ignores the abort signal; a late answer
+    // is dropped (a retry with the same key replays it).
+    const timer = setTimeout(() => {
+      controller.abort();
+      reject(new NetworkError('The server did not answer in time.'));
+    }, ms);
+    call(controller.signal).then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(
+          controller.signal.aborted && !(err instanceof ApiError)
+            ? new NetworkError('The server did not answer in time.')
+            : err,
+        );
+      },
+    );
+  });
 }
 
 type Poster = (

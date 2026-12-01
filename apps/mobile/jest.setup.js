@@ -78,7 +78,7 @@ jest.mock('expo-file-system', () => {
     parts
       .map((p) => (typeof p === 'string' ? p : p.uri))
       .join('/')
-      .replace(/([^:])\/+/g, '$1/');
+      .replace(/([^:/])\/{2,}/g, '$1/');
   class Directory {
     constructor(...parts) {
       this.uri = join(parts);

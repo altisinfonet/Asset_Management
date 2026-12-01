@@ -141,6 +141,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.38 | 2026-11-30 | Release 0.2.14: categories of accessories and consumables; deleted files leave the storage (ED-43) | Settings > Categories for every kind with restore, New category in the stock form; a deleted attachment's object and thumbnail removed after the commit (job `attachment.purge`, sweep backfill, migration 0200); API e2e 842/842 direct and pooled, web unit 915, mock 818/818, real-stack 81/81; object and thumbnail proven gone from MinIO |
 | B.39 | 2026-11-30 | Release 0.2.15: a polished sign-in and two-step verification (founder request) | One centred frame for every pre-sign-in screen (brand, soft teal backdrop, one card width, links in a footer row); the account and Not you? on the two-step card, a code field that sends a complete code once; screenshots before and after at 1280 light and dark and 375; web unit 921, mock 819/819, real-stack 81/81; one verify request per typed code proven on the real stack |
 | B.40 | 2026-11-30 | CI green again: the hosted `CI` workflow, red on every push since 0.2.8 | Root causes: a fixture whose zip timestamp depended on the time zone (API e2e), Debian fixes not yet in `node:24-slim` (Trivy), a PDF test on a browser without a PDF viewer and a 15-minute limit (mock web e2e), Node 20 actions; API e2e 842/842 direct and pooled on Postgres 16 and 18 in a UTC Linux replica of the job, Trivy 0 HIGH/CRITICAL without exceptions, mock 819/819 |
+| B.41 | 2026-12-01 | Release 0.3.1: the mobile app in Expo Go; the mobile sign-in (ED-44, ADR 0012) | Expo SDK 58 app (Expo Go only, checked), PKCE sign-in with rotating refresh tokens and replay revocation, phones in the device lists, bearer tokens through the cookie's tenancy path, capabilities endpoint, setup QR; API e2e 861/861 direct and pooled (route and scope replay also with bearer tokens), web unit 924, mock 826/826, app unit 36, the app's JavaScript against a live API 2/2, Metro served the app over the LAN |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1264,6 +1265,77 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Open:** the B.30 timing test `auth-security.e2e.test.ts` "spends the same time on an unknown email as on a wrong
   password" failed once (ratio 1.6005 against a limit of 1.6) while two API e2e suites ran at once on one machine; it
   passed in every run with one suite per machine, as on the hosted runners (not changed). Otherwise as in B.35.
+
+---
+
+### B.41 Release 0.3.1: the mobile app in Expo Go; the mobile sign-in - 2026-12-01 (version 0.3.1)
+
+
+- **Scope:** branch `mobile-foundation` from `main` (`cbe0b21`, rebased onto `1be43a0`): stories M3-MOB-01, M3-MOB-03,
+  M3-MOB-04, M3-MOB-05 and M3-AUTH-01; ED-44, ADR 0012; migration 0210; contract block `[ED-44]` (215 operations); new
+  workspace app `apps/mobile`; CI job `mobile` in the gate. Founder decision of 2026-11-30: tested on physical phones
+  through Expo Go only, so only Expo Go libraries.
+- **Security design checked by tests** (`apps/api/test/auth/mobile-auth.e2e.test.ts`, 17 cases): capability document;
+  password sign-in to a bearer token that works like the cookie (`auth.method` `mobile`, a category created without a CSRF
+  header, the same 403 for a technician with either credential, a cookie mutation without CSRF still `403 csrf-invalid`);
+  the phone in the user's and the administrator's session lists with name and platform, revoked by either and refused at
+  once (`401 device-signed-out` on the API and on refresh); a disabled user signed out; refresh rotation (the old access
+  token dies, the new pair works) and a replayed refresh token revoking the family (`401 refresh-token-reused`, security
+  event written); two parallel refreshes with one token give one 200 and one 401; a refresh token from another device
+  refused and the family revoked; PKCE: missing challenge, `plain` and a missing method `422`, a wrong verifier
+  `invalid-grant` and the code spent by it, a missing verifier `422`; a code redeemed twice revoking what it issued;
+  unknown client and unregistered redirect `invalid-client` before the password is checked, a different registered
+  redirect, another device and an expired code `invalid-grant`; an expired access token `access-token-expired` and a
+  refresh bringing the phone back; a refresh token, a code and an unknown token are never bearer credentials; logout with
+  the bearer, revoke with the refresh token (and an unknown token still 204), a second sign-in on the same device ending
+  the first; TOTP and recovery code on the mobile MFA step; a mobile challenge refused by the browser verify endpoint (no
+  cookie set) and a browser challenge refused by the mobile one; organisation choice for an email in two tenants;
+  throttling (six wrong passwords lock the account for the app and the browser alike; failed grants per IP give 429);
+  tenant A's phone gets 404 for tenant B's category. Role matrix unit test: a mobile token is decided exactly like a
+  browser session for every role and every operation.
+- **Isolation harness:** the route replay replays every route of the application a second time as tenant B's
+  administrator with a mobile bearer token (no cookie, no CSRF), same expectations, no marker of A in any answer, A's rows
+  unchanged; the scoped replay does the same for the location-scoped principal's phone (its `location_scope` checked
+  first). A's administrator also signs in on a phone so the catalogue probe sees rows of the new identity tables.
+  Pass in both modes, including the `app_one` negative control.
+- **Result** on the final code (atmob stack: compose project `atmob`, ports 35000-35999, git-ignored `.env`; the
+  founder's `assettracker` stack, its ports and :3001 untouched):
+  - `pnpm install --frozen-lockfile` clean; `format:check` clean; migrations applied, a second run "no pending
+    migrations"; `schema:lint` 0 violations, role audit OK; `db:pull` no drift; contract: `gen.mjs` regenerates
+    `openapi.yaml` unchanged, `gen-api-md --check` up to date, api-client `generate:check` up to date, Redocly valid
+    with no warnings. `schema.sql` applied to a scratch database on the atmob Postgres: the identity part, with the new
+    tables, created (11 identity tables); the file then stops at `app.ensure_partitions` in a cluster that is not fresh,
+    exactly as the unchanged file of `main` does there (`tests/run_one.sh` needs a throwaway container, not run).
+  - API unit 690/690 (57 files). API e2e **861/861 direct and 861/861 through PgBouncer** (73 files, no skips, with
+    `ADMIN_DATABASE_URL`, Mailpit, MinIO and clamd). A first run of each mode, made while the Expo export and Metro were
+    bundling on the same machine, had one timing failure each (direct: the Mailpit delivery test hit its 10 s timeout;
+    pooled: one of the 100 parallel asset creates answered 500 while the pool queued); both files passed when rerun
+    alone, and both full suites passed on a quiet rerun.
+  - Web: lint, typecheck clean; unit **924/924** (80 files; new `mobile-app-connect.test.tsx`, the Security page with a
+    phone); production `build` and the static-export check passed; mock e2e **826/826** (Chrome; with the bundled Chromium the "Open PDF" test timed out on the new tab, the browser case B.40 fixed on `main` (moved to `open-pdf.spec.ts`), and passed with Chrome; new
+    `mobile-connect.spec.ts`: the setup QR follows the address field and the organisation checkbox, the http warning,
+    the phone on the Security page signed out, axe light and dark on both screens, no sideways scroll at 375 px).
+  - Mobile: typecheck and lint clean; unit **36/36** (6 suites, jest-expo + React Native Testing Library: PKCE including
+    the RFC 7636 example, base64url, server URL validation and the server check, the token store and device id, the
+    AuthClient against an in-memory server: sign-in, organisation choice, TOTP, recovery code, refresh and retry after
+    `access-token-expired`, one shared refresh for parallel callers, revoked device and replay wiping the tokens,
+    sign-out online and offline; screens: connect, setup-QR auto-connect, sign-in with the six digits sent once and not
+    resent after a refusal, organisation choice, the signed-out notice, the role-aware home); `check:react` one copy each
+    of react 19.3.0, react-native 0.88.1, react-dom 19.3.0; `check:expo-go` all 18 dependencies bundled in Expo Go SDK 58
+    or plain JavaScript; `npx expo install --check` up to date; `expo-doctor` 20/20; `expo export` for Android and iOS
+    (3.3 MB Hermes bundles each).
+  - **The app's JavaScript against the live API** (`test:live`, the API built from this branch on port 35000 with the
+    demo data): server check, technician sign-in, `GET /v1/auth/me` as `mobile`, assets listed through the generated
+    client, refresh and sign-out; owner sign-in with a real TOTP code; a replayed refresh token signs the phone out. 2/2.
+  - **Metro in LAN mode** on port 35081 (`expo start --lan`): `packager-status:running`, the Expo manifest served at
+    `http://192.168.1.101:35081` with `runtimeVersion` `exposdk:58.0.0` and the LAN address in the bundle URL, the iOS
+    development bundle (7.0 MB) built and served. Stopped afterwards.
+- **Not run:** the app on a real phone (no device here; that is the founder's [phone checklist](acceptance/m3-checklist.md)),
+  the real-stack web e2e (no change to the screens it drives beyond the device label) and the compose image build of the
+  API (the image's Dockerfile is unchanged; the migration runs with it like every earlier one).
+- **Deferred (ED-44):** MDM managed configuration and biometric unlock (need a development build), EAS profiles and
+  store builds (M3-MOB-02).
+- **Open:** as in B.35; ADR 0012 needs the founder's sign-off.
 
 ---
 

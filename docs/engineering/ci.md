@@ -35,6 +35,13 @@ runs are never cancelled. Caching: the pnpm store (key = lockfile hash), the Tur
 | `CodeQL (javascript-typescript)` / `CodeQL (actions)`  | CodeQL `security-extended` queries find nothing new on the code and on the workflow files                                                                                               |
 | `Performance budgets` (nightly, not a PR check)        | `/v1/health` p95 within budget; asset list, search and tag lookup over HTTP; in process (PERF=1): list, search, lookup, scan, check-out, scoped access, the 500-label PDF, import throughput and dry run (section 4) |
 
+Reading a hosted failure without signing in: the API e2e steps add vitest's `github-actions` reporter, so every
+failed test is an annotation on the run (the public `check-runs/<id>/annotations` API shows it; step logs and
+artifacts need a GitHub login). The runners are UTC: anything that writes a local time (zip timestamps, dates
+formatted without a zone) must not depend on the developer's time zone (B.40). The optional mock web e2e job has
+30 minutes (the suite takes about 15 on the runner); its "Open PDF" test (`e2e/open-pdf.spec.ts`) runs in the full
+Chromium build (`channel: 'chromium'`), because Playwright's default headless shell has no PDF viewer.
+
 ## 2. Required status checks (branch protection on `main`)
 
 Branch protection is the founder's one-time action (backlog F-01). Settings, Branches, rule for `main`:
@@ -101,9 +108,18 @@ CodeQL on a **private** repository needs GitHub Advanced Security. If it is not 
 repository variable `CODEQL_DISABLED=true` (the job is skipped instead of failing) and drop the two
 CodeQL names from the required checks until it is.
 
-Pins: the workflow actions use major tags (`actions/checkout@v4`, ...) and Dependabot bumps them. Pinning
-every action to a commit SHA is the stricter option and a good follow-up once the repository exists
-(Dependabot can maintain SHA pins with the version in a comment).
+Pins: the workflow actions use major tags and Dependabot bumps them. Since 2026-11-30 (AUDIT B.40) every
+action runs on Node 24: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/cache@v6`,
+`actions/upload-artifact@v7`, `actions/download-artifact@v8`, `docker/setup-buildx-action@v4`,
+`docker/build-push-action@v7`, `docker/login-action@v4`, `github/codeql-action@v4`. Pinning every action to a
+commit SHA is the stricter option and a good follow-up (Dependabot can maintain SHA pins with the version in a
+comment).
+
+Base image updates: the runtime stage of `apps/api/Dockerfile` runs `apt-get upgrade` on top of the pinned
+`node:24-slim` digest, because the official image is rebuilt only every few days to weeks and the gate fails on
+a fixable Debian finding in between (B.40: libpam, zlib and libzstd). The `image` job builds that stage with
+`no-cache-filters: runtime`, so the weekly run of an unchanged commit scans that day's security updates rather
+than a cached layer. Still bump the digest when a new `node:24-slim` appears.
 
 ## 4. Performance budgets (M1-CI-05)
 

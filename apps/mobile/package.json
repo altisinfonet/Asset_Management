@@ -1,6 +1,6 @@
 {
   "name": "@assettracker/mobile",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "description": "Expo (React Native) technician app: server connect, sign-in, home (M3). Runs in Expo Go.",
   "main": "expo-router/entry",
@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "jest",
-    "test:live": "jest --config jest.integration.config.js",
+    "test:live": "jest --config jest.integration.config.js --runInBand",
     "check:expo-go": "node scripts/check-expo-go.mjs",
     "check:react": "node scripts/check-single-react.mjs",
     "doctor": "npx -y expo-doctor@1.21.9",

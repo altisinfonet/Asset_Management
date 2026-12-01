@@ -21,6 +21,7 @@ screens change: see [`tools/README.md`](tools/README.md).
 | 7   | [People and logins](07-people-and-logins.md)                               | tell People from Users, link and unlink a person and a login                                                                 |
 | 8   | [Schools (K-12): students, homerooms and carts](08-schools-k12-mapping.md) | map student IDs, homerooms and device and cart numbers onto the tracker                                                      |
 | 9   | [Receive stock](09-receive-stock.md)                                       | receive a delivery by serial number, print its labels, read the counts of each model, set a minimum and get the low-stock alert |
+| 10  | [Try the mobile app on your phone (Expo Go)](10-mobile-app-testing.md)     | run the mobile app on an iPhone or Android phone with Expo Go, connect it with the setup QR, sign in, sign a phone out (0.3.1) |
 
 A good order for a school that starts from nothing: 8 (decide what goes where), 1 and 2 (bring the data in), 3 (labels),
 4 (carts), then 5, 6, 7 and 9 as they come up (9 when the next delivery arrives).

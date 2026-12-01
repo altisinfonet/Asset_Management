@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { AuthClient, AuthError, type SignOutReason } from './auth-client';
 import { createPkcePair } from './pkce';
 import {
@@ -40,6 +40,13 @@ interface SessionValue {
   signedIn(): Promise<void>;
   signOut(): Promise<void>;
   reloadMe(): Promise<void>;
+  /**
+   * Asks the server whether the sign-in still holds (`GET /v1/auth/me`): on a tab switch and when the
+   * app comes back to the front. A sign-in ended elsewhere (the Security page) then shows the sign-in
+   * screen with the notice at once, and an access token that ran out while the app was in the
+   * background is refreshed. Never throws; offline keeps what is shown.
+   */
+  check(): Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -115,6 +122,28 @@ export function SessionProvider({
     setPhase('signed-in');
   }, []);
 
+  const check = useCallback(async () => {
+    if (phase !== 'signed-in' || !auth || !server) return;
+    try {
+      const typed = api ?? createTypedClient({ baseUrl: server.url, fetch: auth.authorizedFetch });
+      const { data } = await typed.GET('/v1/auth/me');
+      if (data) setMe(data);
+    } catch {
+      // Offline: keep what is shown. An ended sign-in has already gone to the sign-in screen
+      // (onSignedOut).
+    }
+  }, [phase, auth, server, api]);
+
+  // Back to the front (the phone unlocked, the app reopened from the background): check the sign-in.
+  const latestCheck = useRef(check);
+  latestCheck.current = check;
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void latestCheck.current();
+    });
+    return () => subscription.remove();
+  }, []);
+
   // Start: stored server and tokens decide the first screen.
   useEffect(() => {
     let cancelled = false;
@@ -179,6 +208,7 @@ export function SessionProvider({
     async reloadMe() {
       if (auth && server) await loadMe(auth, server);
     },
+    check,
   };
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

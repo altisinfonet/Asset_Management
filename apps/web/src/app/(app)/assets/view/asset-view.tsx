@@ -30,6 +30,7 @@ import {
 import { AssetRepairs } from '@/components/repairs/asset-repairs';
 import { NoRepairNotice } from '@/components/repairs/no-repair-notice';
 import { AssetDetails, AssetStatusBadge } from '@/components/registry/asset-details';
+import { AssetPhoto } from '@/components/registry/asset-photo';
 import {
   HISTORY_FILTERS,
   HistoryTimeline,
@@ -263,134 +264,144 @@ function AssetById({ id }: { id: string }) {
       <p className="sr-only">
         <span data-testid="asset-id">{id}</span>
       </p>
-      <PageHeader
-        title={title}
-        description={
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-tag" data-testid="asset-tag">
-              {value.asset_tag}
+      <div className="flex items-start gap-4">
+        <AssetPhoto
+          attachmentId={value.image_attachment_id}
+          name={`${value.asset_tag} ${title}`}
+          className="mb-4 shrink-0"
+        />
+        <PageHeader
+          className="min-w-0 flex-1"
+          title={title}
+          description={
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-tag" data-testid="asset-tag">
+                {value.asset_tag}
+              </span>
+              {value.serial ? (
+                <span>
+                  {t('assets.columns.serial')} <span className="font-tag">{value.serial}</span>
+                </span>
+              ) : null}
+              <AssetStatusBadge asset={value} lookups={lookups} />
+              {holder ? (
+                <span data-testid="asset-holder">
+                  {holder.target_type === 'person' ? (
+                    <Link
+                      href={routes.personView(holder.target_id)}
+                      className="rounded-sm text-primary-text underline underline-offset-2"
+                    >
+                      {t('custody.assignedTo', { name: holder.target_name ?? '' })}
+                    </Link>
+                  ) : (
+                    t('custody.assignedTo', { name: holder.target_name ?? '' })
+                  )}
+                </span>
+              ) : null}
+              {archived ? (
+                <span className="font-medium text-warning-text">
+                  {t('assetView.archivedBadge')}
+                </span>
+              ) : null}
             </span>
-            {value.serial ? (
-              <span>
-                {t('assets.columns.serial')} <span className="font-tag">{value.serial}</span>
-              </span>
-            ) : null}
-            <AssetStatusBadge asset={value} lookups={lookups} />
-            {holder ? (
-              <span data-testid="asset-holder">
-                {holder.target_type === 'person' ? (
-                  <Link
-                    href={routes.personView(holder.target_id)}
-                    className="rounded-sm text-primary-text underline underline-offset-2"
+          }
+          actions={
+            <>
+              {actions.map((action, index) => {
+                const Icon = ACTION_ICON[action];
+                return (
+                  <Button
+                    key={action}
+                    variant={index === 0 ? 'primary' : 'secondary'}
+                    onClick={() => custody.open({ assets: [value], action, onDone: refresh })}
                   >
-                    {t('custody.assignedTo', { name: holder.target_name ?? '' })}
-                  </Link>
-                ) : (
-                  t('custody.assignedTo', { name: holder.target_name ?? '' })
-                )}
-              </span>
-            ) : null}
-            {archived ? (
-              <span className="font-medium text-warning-text">{t('assetView.archivedBadge')}</span>
-            ) : null}
-          </span>
-        }
-        actions={
-          <>
-            {actions.map((action, index) => {
-              const Icon = ACTION_ICON[action];
-              return (
-                <Button
-                  key={action}
-                  variant={index === 0 ? 'primary' : 'secondary'}
-                  onClick={() => custody.open({ assets: [value], action, onDone: refresh })}
-                >
-                  <Icon aria-hidden className="size-4" />
-                  {t(`custody.tabs.${action}`)}
-                </Button>
-              );
-            })}
-            <Button
-              onClick={() => {
-                void copyText(value.asset_tag).then((copied) =>
-                  toast(
-                    copied
-                      ? {
-                          variant: 'success',
-                          title: t('assets.tagCopied', { tag: value.asset_tag }),
-                        }
-                      : { variant: 'danger', title: t('assets.tagCopyFailed') },
-                  ),
+                    <Icon aria-hidden className="size-4" />
+                    {t(`custody.tabs.${action}`)}
+                  </Button>
                 );
-              }}
-            >
-              <Copy aria-hidden className="size-4" />
-              {t('assetView.copyTag')}
-            </Button>
-            {lifecycleOffered.map((action) => {
-              const Icon = LIFECYCLE_ICON[action];
-              const leads = action === 'mark_found' && actions.length === 0;
-              return (
-                <Button
-                  key={action}
-                  variant={leads ? 'primary' : 'secondary'}
-                  onClick={() => setLifecycle(action)}
-                >
-                  <Icon aria-hidden className="size-4" />
-                  {t(`lifecycle.actions.${action}`)}
-                </Button>
-              );
-            })}
-            {can('asset:label') && !archived ? (
-              <Button onClick={() => labels.open({ kind: 'assets', assets: [value] })}>
-                <Printer aria-hidden className="size-4" />
-                {t('labels.print')}
+              })}
+              <Button
+                onClick={() => {
+                  void copyText(value.asset_tag).then((copied) =>
+                    toast(
+                      copied
+                        ? {
+                            variant: 'success',
+                            title: t('assets.tagCopied', { tag: value.asset_tag }),
+                          }
+                        : { variant: 'danger', title: t('assets.tagCopyFailed') },
+                    ),
+                  );
+                }}
+              >
+                <Copy aria-hidden className="size-4" />
+                {t('assetView.copyTag')}
               </Button>
-            ) : null}
-            {can('asset:update') && !archived ? (
-              <Button asChild>
-                <Link href={routes.assetEdit(id)}>
-                  <Pencil aria-hidden className="size-4" />
-                  {t('common.edit')}
-                </Link>
-              </Button>
-            ) : null}
-            {can('asset:create') ? (
-              <Button asChild>
-                <Link href={routes.assetClone(id)}>{t('assetView.clone')}</Link>
-              </Button>
-            ) : null}
-            {can('asset:delete') ? (
-              archived ? (
-                <Button
-                  onClick={async () => {
-                    try {
-                      await assetsApi.restore(id, etag);
-                      await refresh();
-                      toast({ variant: 'success', title: t('assetView.restored') });
-                    } catch (err) {
-                      const ui = getApi().toUiError(err);
-                      toast({
-                        variant: 'danger',
-                        title: uiErrorText(t, ui),
-                        requestId: ui.requestId,
-                      });
-                    }
-                  }}
-                >
-                  <RotateCcw aria-hidden className="size-4" />
-                  {t('assetView.restore')}
+              {lifecycleOffered.map((action) => {
+                const Icon = LIFECYCLE_ICON[action];
+                const leads = action === 'mark_found' && actions.length === 0;
+                return (
+                  <Button
+                    key={action}
+                    variant={leads ? 'primary' : 'secondary'}
+                    onClick={() => setLifecycle(action)}
+                  >
+                    <Icon aria-hidden className="size-4" />
+                    {t(`lifecycle.actions.${action}`)}
+                  </Button>
+                );
+              })}
+              {can('asset:label') && !archived ? (
+                <Button onClick={() => labels.open({ kind: 'assets', assets: [value] })}>
+                  <Printer aria-hidden className="size-4" />
+                  {t('labels.print')}
                 </Button>
-              ) : (
-                <Button onClick={() => setArchiveOpen(true)}>
-                  <Archive aria-hidden className="size-4" />
-                  {t('common.archive')}
+              ) : null}
+              {can('asset:update') && !archived ? (
+                <Button asChild>
+                  <Link href={routes.assetEdit(id)}>
+                    <Pencil aria-hidden className="size-4" />
+                    {t('common.edit')}
+                  </Link>
                 </Button>
-              )
-            ) : null}
-          </>
-        }
-      />
+              ) : null}
+              {can('asset:create') ? (
+                <Button asChild>
+                  <Link href={routes.assetClone(id)}>{t('assetView.clone')}</Link>
+                </Button>
+              ) : null}
+              {can('asset:delete') ? (
+                archived ? (
+                  <Button
+                    onClick={async () => {
+                      try {
+                        await assetsApi.restore(id, etag);
+                        await refresh();
+                        toast({ variant: 'success', title: t('assetView.restored') });
+                      } catch (err) {
+                        const ui = getApi().toUiError(err);
+                        toast({
+                          variant: 'danger',
+                          title: uiErrorText(t, ui),
+                          requestId: ui.requestId,
+                        });
+                      }
+                    }}
+                  >
+                    <RotateCcw aria-hidden className="size-4" />
+                    {t('assetView.restore')}
+                  </Button>
+                ) : (
+                  <Button onClick={() => setArchiveOpen(true)}>
+                    <Archive aria-hidden className="size-4" />
+                    {t('common.archive')}
+                  </Button>
+                )
+              ) : null}
+            </>
+          }
+        />
+      </div>
       {archived && disposal ? (
         <Banner tone="info" className="mb-4 max-w-3xl">
           <span data-testid="disposal-banner">
@@ -454,6 +465,7 @@ function AssetById({ id }: { id: string }) {
               entityType="asset"
               entityId={id}
               canWrite={can('attachment:write') && !archived}
+              pictureId={value.image_attachment_id}
             />
           ) : (
             <p className="text-base text-muted">{t('files.noAccess')}</p>

@@ -236,6 +236,7 @@ export const registryMessages = {
       order_number: 'Order number',
       warranty_end: 'Warranty ends',
       notes: 'Notes',
+      image_attachment_id: 'Photo',
     },
     stale: {
       title: 'This asset changed',

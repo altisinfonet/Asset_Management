@@ -3,6 +3,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import { checkIfMatch, etagOf, problem, problemBody, requireSession } from './http';
 import {
   MOCK_ROLES,
+  advanceMockScan,
   newResourceId,
   roleAssignmentView,
   roleIdFor,
@@ -1079,6 +1080,35 @@ export function nextAutoTag(data: RegistryData, category: MockCategory): string 
 
 // ---- asset writes shared by the single and the bulk endpoints ----------------------------------
 
+/**
+ * The API's rule for `image_attachment_id` (registry/picture.ts, ED-46): a live attachment of this
+ * very asset, an image, scanned clean. The field error, or null when it can be the photo.
+ */
+export function assetPictureProblem(
+  data: RegistryData,
+  assetId: string,
+  attachmentId: unknown,
+): FieldError | null {
+  const pointer = '/image_attachment_id';
+  const att = data.attachments.find((a) => a.id === attachmentId && !a.archived_at);
+  if (!att || att.entity_type !== 'asset' || att.entity_id !== assetId) {
+    return { pointer, message: 'No such image attachment of this asset.', code: 'not-found' };
+  }
+  advanceMockScan(att);
+  if (!att.content_type.startsWith('image/') || ['infected', 'error'].includes(att.scan_status)) {
+    return { pointer, message: 'The attachment is not a usable image.', code: 'invalid' };
+  }
+  if (att.scan_status !== 'clean') {
+    return {
+      pointer,
+      message:
+        'The picture is still being uploaded or checked for viruses; set it once it is ready.',
+      code: 'not-ready',
+    };
+  }
+  return null;
+}
+
 /** Applies a validated PATCH body to an asset (inside `mutateRegistry`) and writes its history. */
 function applyAssetPatch(data: RegistryData, id: string, body: Body, actorId: string): MockAsset {
   const target = data.assets.find((a) => a.id === id)!;
@@ -1109,6 +1139,8 @@ function applyAssetPatch(data: RegistryData, id: string, body: Body, actorId: st
   if (body.vendor_id !== undefined) assign('vendor_id', body.vendor_id);
   if (body.department_id !== undefined) assign('department_id', body.department_id);
   if (body.purchase_cost !== undefined) assign('purchase_cost', body.purchase_cost);
+  if (body.image_attachment_id !== undefined)
+    assign('image_attachment_id', body.image_attachment_id);
   if (body.custom_data !== undefined) {
     const merged = { ...target.custom_data } as Record<string, unknown>;
     for (const [k, v] of Object.entries(body.custom_data as Record<string, unknown>)) {
@@ -1473,6 +1505,16 @@ const assetHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const body = await readBody(request);
     if (!body) return problem(400, 'bad-request', 'Malformed JSON body');
+    // a photo is an attachment OF the asset, so it is set once the asset exists (PATCH)
+    if (body.image_attachment_id !== undefined) {
+      return validation([
+        {
+          pointer: '/',
+          message: 'Unrecognized key: "image_attachment_id"',
+          code: 'unrecognized_keys',
+        },
+      ]);
+    }
     const outcome = validateAssetBody(body, registry());
     if (Array.isArray(outcome) && outcome.length > 0) return validation(outcome);
     // M2-LOC-03: a scoped principal creates inside its scope, never without a location
@@ -1549,6 +1591,14 @@ const assetHandlers: HttpHandler[] = [
     const body = await readBody(request);
     if (!body) return problem(400, 'bad-request', 'Malformed JSON body');
     const outcome = validateAssetBody(body, registry(), existing);
+    if (
+      Array.isArray(outcome) &&
+      typeof body.image_attachment_id === 'string' &&
+      body.image_attachment_id !== existing.image_attachment_id
+    ) {
+      const picture = assetPictureProblem(registry(), existing.id, body.image_attachment_id);
+      if (picture) outcome.push(picture);
+    }
     if (Array.isArray(outcome) && outcome.length > 0) return validation(outcome);
     const outside = scopedLocationErrors(
       guard.user.locationScope,

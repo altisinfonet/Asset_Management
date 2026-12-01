@@ -2,6 +2,7 @@ import type { components } from '@assettracker/api-client';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { checkIfMatch, etagOf, problem, requireSession, type ProblemExtra } from './http';
 import {
+  advanceMockScan,
   newResourceId,
   type MockAsset,
   type MockAssignment,
@@ -2293,23 +2294,6 @@ function declaredTypeProblem(
   return null;
 }
 
-/** A pending scan answers once its due time has passed (reads advance the simulated scanner). */
-function advanceScan(attachment: MockAttachment) {
-  if (
-    attachment.scan_status === 'pending' &&
-    attachment.scan_due_at != null &&
-    Date.now() >= attachment.scan_due_at
-  ) {
-    const infected = attachment.scan_result === 'infected';
-    attachment.scan_status = infected ? 'infected' : 'clean';
-    attachment.scan_detail = infected ? 'Eicar-Test-Signature' : null;
-    if (!infected && attachment.content_type.startsWith('image/')) {
-      attachment.width = 640;
-      attachment.height = 480;
-    }
-  }
-}
-
 const PLACEHOLDER = `data:image/svg+xml;utf8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#cbd5e1"/><circle cx="48" cy="40" r="14" fill="#64748b"/><rect x="22" y="62" width="52" height="16" rx="8" fill="#64748b"/></svg>',
 )}`;
@@ -2319,7 +2303,7 @@ const PLACEHOLDER = `data:image/svg+xml;utf8,${encodeURIComponent(
  * the file is clean); the answers of create and complete carry none.
  */
 function attachmentView(attachment: MockAttachment, withUrls: boolean) {
-  advanceScan(attachment);
+  advanceMockScan(attachment);
   const clean = attachment.scan_status === 'clean' && !!attachment.uploaded_at;
   return {
     id: attachment.id,
@@ -2612,6 +2596,17 @@ const attachmentHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const target = registry().attachments.find((a) => a.id === params.id && !a.archived_at);
     if (!target) return notFound('Attachment');
+    // still the photo of an asset or model: refused with the counts (ED-46)
+    const usage = {
+      assets: registry().assets.filter((a) => a.image_attachment_id === target.id).length,
+      models: registry().models.filter((m) => m.image_attachment_id === target.id).length,
+    };
+    if (usage.assets + usage.models > 0) {
+      return fail('conflict', {
+        detail: `The attachment is the picture of ${usage.assets} asset(s) and ${usage.models} model(s); clear it there first.`,
+        usage,
+      });
+    }
     mutateRegistry(() => {
       target.archived_at = nowIso();
       target._v += 1;

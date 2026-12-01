@@ -26,6 +26,8 @@ export interface ConfirmDialogProps {
   destructive?: boolean;
   /** Throw to keep the dialog open and show why (for example a 409 "in use" with counts). */
   onConfirm: () => Promise<void>;
+  /** Words for a refusal this dialog knows better than the generic text; undefined keeps the generic one. */
+  errorText?: (error: UiError) => string | undefined;
 }
 
 /**
@@ -41,6 +43,7 @@ export function ConfirmDialog({
   confirmLabel,
   destructive = false,
   onConfirm,
+  errorText,
 }: ConfirmDialogProps) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -79,7 +82,12 @@ export function ConfirmDialog({
           )}
         </DialogHeader>
         {children}
-        {error ? <FormError message={uiErrorText(t, error)} requestId={error.requestId} /> : null}
+        {error ? (
+          <FormError
+            message={errorText?.(error) ?? uiErrorText(t, error)}
+            requestId={error.requestId}
+          />
+        ) : null}
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
           <Button

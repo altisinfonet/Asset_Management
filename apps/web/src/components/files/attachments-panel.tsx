@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Paperclip, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/registry/confirm-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { IconButton } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -23,6 +24,8 @@ export interface AttachmentsPanelProps {
   canWrite: boolean;
   /** What new files are filed as (`document` by default; `photo` for pictures). */
   kind?: AttachmentKind;
+  /** The record's main photo (`image_attachment_id`): marked in the list; it cannot be deleted while it is the photo. */
+  pictureId?: string | null;
 }
 
 const listKey = (type: AttachmentEntity, id: string) => ['attachments', type, id] as const;
@@ -39,6 +42,7 @@ export function AttachmentsPanel({
   entityId,
   canWrite,
   kind = 'document',
+  pictureId,
 }: AttachmentsPanelProps) {
   const { t, formatDateTime } = useI18n();
   const { toast } = useToast();
@@ -136,7 +140,12 @@ export function AttachmentsPanel({
             <li key={file.id} className="flex flex-wrap items-center gap-3 p-3">
               <Thumb attachment={file} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-base font-medium">{file.filename}</p>
+                <p className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-base font-medium">{file.filename}</span>
+                  {pictureId && file.id === pictureId ? (
+                    <Badge tone="info">{t('assetPhoto.badge')}</Badge>
+                  ) : null}
+                </p>
                 <p className="text-sm text-muted">
                   {formatBytes(file.size_bytes)}
                   {' - '}
@@ -179,6 +188,12 @@ export function AttachmentsPanel({
         description={t('files.deleteDescription')}
         confirmLabel={t('common.delete')}
         destructive
+        // the 409 of a file that is still the record's photo, in words that say what to do
+        errorText={(error) =>
+          error.kind === 'conflict' && (error.usage?.assets || error.usage?.models)
+            ? t('assetPhoto.isPicture')
+            : undefined
+        }
         onConfirm={async () => {
           if (!removing) return;
           await attachmentsApi.archive(removing.id);

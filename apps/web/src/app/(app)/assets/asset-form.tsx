@@ -9,6 +9,7 @@ import { DepartmentPicker } from '@/components/registry/department-picker';
 import { LocationPicker } from '@/components/registry/location-picker';
 import { LifecycleStatusHint } from '@/components/lifecycle/status-hint';
 import { NoRepairNotice } from '@/components/repairs/no-repair-notice';
+import { PhotoField } from '@/components/registry/photo-field';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -18,18 +19,22 @@ import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
 import { getApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
+import { scanProblemText, uploadErrorText } from '@/lib/files/messages';
+import { uploadOne, UploadOneError } from '@/lib/files/upload-one';
 import { assetsApi } from '@/lib/registry/api';
 import {
   discardedCustom,
   emptyAssetForm,
   formFromAsset,
   mergeEdits,
+  photoUpdate,
   pointerToKey,
   toCreateBody,
   toUpdateBody,
   validateAssetForm,
   type AssetFormState,
   type FormProblem,
+  type PhotoChoice,
 } from '@/lib/registry/asset-form';
 import { describeProblem, emptyRaw, type RawValue } from '@/lib/registry/custom-fields';
 import type { Lookups } from '@/lib/registry/queries';
@@ -84,6 +89,10 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
     null,
   );
   const [duplicates, setDuplicates] = useState<Record<string, Asset | undefined>>({});
+  /** The Photo field (ED-46): applied on save; a new asset's file is uploaded once it exists. */
+  const [photo, setPhoto] = useState<PhotoChoice>({ kind: 'keep' });
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   // Reveal the status default once the lookups have loaded (create only).
   useEffect(() => {
@@ -180,6 +189,8 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
   };
 
   const save = async (another: boolean) => {
+    // a photo still uploading or being scanned: the Save buttons wait for it (Ctrl+Enter too)
+    if (photoBusy) return;
     setFormError(null);
     setStale(false);
     const problems = validateAssetForm(state, fields);
@@ -196,7 +207,10 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
     setSaving(another ? 'another' : 'save');
     try {
       if (mode === 'edit' && base.asset) {
-        const body = toUpdateBody(state, fields, base.asset.value, { currency });
+        const body = {
+          ...toUpdateBody(state, fields, base.asset.value, { currency }),
+          ...photoUpdate(photo),
+        };
         const updated = await assetsApi.update(base.asset.value.id, body, base.asset.etag);
         toast({
           variant: 'success',
@@ -211,15 +225,23 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
         modelName: lookups.modelById.get(state.model_id)?.name,
       });
       const created = await assetsApi.create(body);
+      // The photo is an attachment OF the asset, so it goes up once the asset exists (ED-46).
+      const photoProblem = photo.kind === 'file' ? await addPhoto(created, photo.file) : null;
       await invalidateAssets();
       toast({
-        variant: 'success',
-        title: t('assetForm.created', { tag: created.value.asset_tag }),
+        variant: photoProblem ? 'warning' : 'success',
+        title: photoProblem
+          ? t('assetPhoto.createdWithoutPhoto', {
+              tag: created.value.asset_tag,
+              reason: photoProblem,
+            })
+          : t('assetForm.created', { tag: created.value.asset_tag }),
         action: {
           label: t('assetForm.open'),
           onClick: () => router.push(routes.assetView(created.value.id)),
         },
       });
+      setPhoto({ kind: 'keep' });
       if (another) {
         // Bulk entry: keep what repeats (category, model, location, purchase info), clear what is unique.
         setState((s) => ({
@@ -248,6 +270,30 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
       }
     } finally {
       setSaving(null);
+    }
+  };
+
+  /** Uploads the photo of a just-created asset and sets it; the reason it failed, or null. */
+  const addPhoto = async (created: Versioned<Asset>, file: File): Promise<string | null> => {
+    setUploadingPhoto(true);
+    try {
+      const attachment = await uploadOne(file, { entityType: 'asset', entityId: created.value.id });
+      await assetsApi.update(
+        created.value.id,
+        { image_attachment_id: attachment.id },
+        created.etag,
+      );
+      return null;
+    } catch (err) {
+      if (err instanceof UploadOneError) {
+        if (err.reason === 'storage') return t('files.uploadFailed');
+        if (err.reason === 'timeout') return t('assetPhoto.timedOut');
+        if (err.reason === 'rejected' && err.attachment) return scanProblemText(t, err.attachment);
+        if (err.ui) return uploadErrorText(t, err.ui);
+      }
+      return uiErrorText(t, getApi().toUiError(err));
+    } finally {
+      setUploadingPhoto(false);
     }
   };
 
@@ -460,6 +506,23 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
             />
           )}
         </Field>
+        <PhotoField
+          assetId={mode === 'edit' ? base.asset?.value.id : undefined}
+          currentId={mode === 'edit' ? (base.asset?.value.image_attachment_id ?? null) : null}
+          assetName={
+            [base.asset?.value.asset_tag, state.name || base.asset?.value.name]
+              .filter(Boolean)
+              .join(' ') || t('assetForm.newTitle')
+          }
+          value={photo}
+          onChange={(next) => {
+            setPhoto(next);
+            setErrors((e) => (e.image_attachment_id ? { ...e, image_attachment_id: '' } : e));
+          }}
+          onBusyChange={setPhotoBusy}
+          error={errors.image_attachment_id || undefined}
+          disabled={saving !== null}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('assetForm.status')} error={errors.status_id || undefined}>
             {(c) => (
@@ -639,14 +702,14 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
           type="submit"
           variant="primary"
           loading={saving === 'save'}
-          disabled={saving !== null}
+          disabled={saving !== null || photoBusy}
         >
           {t('common.save')}
         </Button>
         {mode !== 'edit' ? (
           <Button
             loading={saving === 'another'}
-            disabled={saving !== null}
+            disabled={saving !== null || photoBusy}
             onClick={() => void save(true)}
           >
             {t('assetForm.saveAndAdd')}
@@ -659,6 +722,11 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
             {t('common.cancel')}
           </Link>
         </Button>
+        {uploadingPhoto ? (
+          <span role="status" className="text-sm text-muted">
+            {t('assetPhoto.uploading')}
+          </span>
+        ) : null}
         <span className="ml-auto text-sm text-muted">{t('assetForm.saveShortcut')}</span>
       </div>
     </form>

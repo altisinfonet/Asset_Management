@@ -7,7 +7,7 @@ import {
   type FieldProblem,
   type RawValue,
 } from './custom-fields';
-import type { Asset, AssetCreate, AssetUpdate, CustomFieldDef } from './types';
+import type { Asset, AssetCreate, AssetUpdate, Attachment, CustomFieldDef } from './types';
 
 /**
  * Form state of the asset create / edit screen, and its conversion to the API bodies. Pure
@@ -270,4 +270,24 @@ export function pointerToKey(pointer: string): string {
   if (pointer.startsWith('/custom_data/')) return `cf:${pointer.slice('/custom_data/'.length)}`;
   if (pointer === '/purchase_cost') return 'cost';
   return pointer.replace(/^\//, '');
+}
+
+/**
+ * What the form does with the asset's photo when it saves (ED-46):
+ *  - `keep`: nothing (the saved photo, or none, stays);
+ *  - `remove`: `image_attachment_id: null`;
+ *  - `file`: a picked file of a NEW asset, uploaded against the asset once it exists, then set;
+ *  - `uploaded`: a file already uploaded against this asset and scanned clean (edit), then set.
+ */
+export type PhotoChoice =
+  | { kind: 'keep' }
+  | { kind: 'remove' }
+  | { kind: 'file'; file: File }
+  | { kind: 'uploaded'; attachment: Attachment; file: File };
+
+/** The `image_attachment_id` part of a PATCH for the photo choice (nothing when it stays). */
+export function photoUpdate(choice: PhotoChoice): Pick<AssetUpdate, 'image_attachment_id'> {
+  if (choice.kind === 'remove') return { image_attachment_id: null };
+  if (choice.kind === 'uploaded') return { image_attachment_id: choice.attachment.id };
+  return {};
 }

@@ -37,6 +37,23 @@ export type MockAttachment = Rec<S['Attachment']> & {
   archived_at?: string | null;
 };
 
+/** A pending scan answers once its due time has passed (reads advance the simulated scanner). */
+export function advanceMockScan(attachment: MockAttachment) {
+  if (
+    attachment.scan_status === 'pending' &&
+    attachment.scan_due_at != null &&
+    Date.now() >= attachment.scan_due_at
+  ) {
+    const infected = attachment.scan_result === 'infected';
+    attachment.scan_status = infected ? 'infected' : 'clean';
+    attachment.scan_detail = infected ? 'Eicar-Test-Signature' : null;
+    if (!infected && attachment.content_type.startsWith('image/')) {
+      attachment.width = 640;
+      attachment.height = 480;
+    }
+  }
+}
+
 /** The stored files settings; the effective cap is derived on read (`tier_max_upload_bytes` is the plan's). */
 export interface MockFilesSettings {
   strip_exif_original: boolean;

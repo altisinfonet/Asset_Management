@@ -52,6 +52,7 @@ export function ScanScreen({
   api,
   active,
   onOpenAsset,
+  subtitle = 'Look up an asset',
   now = clock,
   timings = scanTimings,
   feedback = haptics,
@@ -61,6 +62,8 @@ export function ScanScreen({
   active: boolean;
   /** Opens the asset card for a label code (the scan was handed over with `handOff`). */
   onOpenAsset: (code: string) => void;
+  /** What a scan does now ("Look up an asset", or "Scan the asset to check out" from Home). */
+  subtitle?: string;
   now?: () => number;
   timings?: ScanTimings;
   feedback?: ScanFeedback;
@@ -333,7 +336,9 @@ export function ScanScreen({
             >
               Scan
             </RNText>
-            <RNText style={[t.text.caption, overlayText]}>Look up an asset</RNText>
+            <RNText style={[t.text.caption, overlayText]} testID="scan-subtitle">
+              {subtitle}
+            </RNText>
           </View>
           <Pressable
             accessibilityRole="switch"

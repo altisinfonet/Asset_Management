@@ -491,30 +491,34 @@ describe('AssetCardScreen', () => {
     expect(screen.getByLabelText('Photo of Chromebook 3100')).toBeTruthy();
   });
 
-  it('a technician sees the allowed actions as coming in 0.3.3 / 0.3.4, none of them active', async () => {
+  it('a technician gets the allowed custody actions as buttons (0.3.3); a repair still comes in 0.3.4', async () => {
     const a = asset();
     const allowed = ['checkout', 'transfer', 'open_repair', 'update'];
+    const onAction = jest.fn();
     await wrap(
       <AssetCardScreen
         api={fakeApi(() => found(a, allowed), routesFor(a))}
         code="AB12CD34"
         handoff={{ result: found(a, allowed) as never, startedAt: 0, source: 'camera' }}
         onBack={jest.fn()}
+        onAction={onAction}
       />,
     );
-    expect(screen.getByTestId('card-action-checkout')).toHaveTextContent(
-      /Check out.*Coming in 0\.3\.3/,
-    );
-    expect(screen.getByTestId('card-action-transfer')).toHaveTextContent(/Coming in 0\.3\.3/);
+    expect(screen.getByTestId('card-action-checkout')).toHaveTextContent('Check out');
+    expect(screen.getByTestId('card-action-transfer')).toHaveTextContent('Transfer');
     expect(screen.getByTestId('card-action-open_repair')).toHaveTextContent(
       /Log a repair.*Coming in 0\.3\.4/,
     );
     expect(screen.queryByTestId('card-action-checkin')).toBeNull();
-    // nothing on the card is a button except Back and Scan next
+    // the buttons: Back, the server's custody actions in the wireframe's order, Scan next
     expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
       'Back to the scanner',
+      'Check out',
+      'Transfer',
       'Scan next',
     ]);
+    await fireEvent.press(screen.getByTestId('card-action-transfer'));
+    expect(onAction).toHaveBeenCalledWith('transfer', expect.objectContaining({ id: a.id }));
     await screen.findByText('Main building / Room 204');
   });
 

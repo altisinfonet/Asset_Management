@@ -1,26 +1,37 @@
 import type { components, TypedClient } from '@assettracker/api-client';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { can, homeActions, roleLabel } from '@/lib/home';
+import type { CustodyKind } from '@/lib/custody';
+import { ACTIVE_ACTIONS, can, homeActions, roleLabel } from '@/lib/home';
+import type { OutboxSnapshot } from '@/lib/outbox';
 import type { Me } from '@/lib/session';
 import { Banner, Card, ListItem, Screen, Text } from '@/ui/kit';
+import { OutboxBanner } from '@/ui/OutboxBanner';
 
 type Asset = components['schemas']['Asset'];
 
 /**
- * M3-MOB-05: the role-aware home. Who is signed in and where, the actions this role can use (Scan a
- * label opens the scanner since 0.3.2; the other flows arrive in later 0.3.x releases), and the assets
- * changed most recently (a tap opens the asset card).
+ * M3-MOB-05: the role-aware home. Who is signed in and where, the retry queue's banner (MOB-10), the
+ * actions this role can use (Scan a label since 0.3.2; Check out, Check in and Transfer since 0.3.3
+ * open the scanner, then the card's sheet; the other flows arrive in later 0.3.x releases), and the
+ * assets changed most recently (a tap opens the asset card).
  */
 export function HomeScreen({
   me,
   api,
   onScan,
+  onStart,
   onOpenAsset,
+  outbox,
+  onViewQueue,
 }: {
   me: Me | null;
   api: TypedClient | null;
   onScan: () => void;
+  /** Check out / Check in / Transfer: the scanner, then that action's sheet. */
+  onStart?: (kind: CustodyKind) => void;
+  outbox?: { snapshot: OutboxSnapshot; drain: () => Promise<void> };
+  onViewQueue?: () => void;
   /** Opens the asset card of a recent asset (by its label code). */
   onOpenAsset?: (code: string) => void;
 }) {
@@ -69,6 +80,14 @@ export function HomeScreen({
         {scope ? <Text muted variant="caption">{`Scoped to: ${scope}`}</Text> : null}
       </View>
 
+      {outbox ? (
+        <OutboxBanner
+          snapshot={outbox.snapshot}
+          onRetry={() => void outbox.drain()}
+          onView={() => onViewQueue?.()}
+        />
+      ) : null}
+
       {me.mfa_enrolment_required ? (
         <Banner tone="warning" title="Two-step sign-in required">
           Your organisation requires two-step sign-in. Turn it on in the web app (Account,
@@ -81,16 +100,33 @@ export function HomeScreen({
         {actions.length === 0 ? (
           <Text muted>Your role has no field actions. Ask an administrator if you need them.</Text>
         ) : (
-          actions.map((a) => (
-            <ListItem
-              key={a.key}
-              title={a.title}
-              subtitle={a.key === 'scan' ? a.subtitle : `${a.subtitle} (coming in ${a.arrives})`}
-              trailing={a.key === 'scan' ? 'Open' : null}
-              {...(a.key === 'scan' ? { onPress: onScan } : {})}
-              testID={`action-${a.key}`}
-            />
-          ))
+          actions.map((a) => {
+            const active = ACTIVE_ACTIONS.includes(a.key);
+            const press =
+              a.key === 'scan'
+                ? onScan
+                : active && onStart
+                  ? () => onStart(a.key as CustodyKind)
+                  : undefined;
+            return (
+              <ListItem
+                key={a.key}
+                title={a.title}
+                subtitle={active ? a.subtitle : `${a.subtitle} (coming in ${a.arrives})`}
+                trailing={press ? 'Open' : null}
+                {...(press
+                  ? {
+                      onPress: press,
+                      accessibilityHint:
+                        a.key === 'scan'
+                          ? 'Opens the scanner'
+                          : 'Opens the scanner; scan the asset next',
+                    }
+                  : {})}
+                testID={`action-${a.key}`}
+              />
+            );
+          })
         )}
       </Card>
 

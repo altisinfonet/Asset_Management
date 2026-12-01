@@ -21,7 +21,15 @@ const READ = [
 
 describe('role-aware home', () => {
   it('an administrator sees every action', () => {
-    expect(keys(['*'])).toEqual(['scan', 'checkout', 'checkin', 'loaners', 'repairs', 'stocktake']);
+    expect(keys(['*'])).toEqual([
+      'scan',
+      'checkout',
+      'checkin',
+      'transfer',
+      'loaners',
+      'repairs',
+      'stocktake',
+    ]);
     expect(roleLabel(['*'])).toBe('Administrator');
   });
 

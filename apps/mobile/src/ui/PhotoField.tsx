@@ -1,0 +1,247 @@
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Linking,
+  Modal,
+  Pressable,
+  Text as RNText,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import type { Picture } from '@/lib/photos';
+import { Button, Text } from './kit';
+import { Chip } from './controls';
+import { useTheme } from './theme';
+
+/**
+ * Photos of a custody action (design system M7, wireframes MOB-04 / MOB-05 "[Photo +]"): take one with
+ * the camera or choose one from the gallery, see each upload's progress and its virus scan, retry or
+ * remove it. Optional: a photo that cannot be sent never blocks the action.
+ */
+export type PhotoStatus =
+  'preparing' | 'uploading' | 'scanning' | 'ready' | 'later' | 'failed' | 'rejected';
+
+export interface SheetPhoto {
+  /** Local id of the row. */
+  id: string;
+  uri: string;
+  status: PhotoStatus;
+  progress: number;
+  attachmentId: string | null;
+  error?: string;
+}
+
+export function photoStatusText(p: SheetPhoto): string {
+  switch (p.status) {
+    case 'preparing':
+      return 'Preparing…';
+    case 'uploading':
+      return `Uploading ${Math.round(p.progress * 100)}%`;
+    case 'scanning':
+      return 'Uploaded, being checked for viruses';
+    case 'ready':
+      return 'Ready';
+    case 'later':
+      return 'No connection: sent with the action when the connection is back';
+    case 'rejected':
+      return 'Rejected by the file check: it will be left out';
+    case 'failed':
+      return p.error ? `Could not upload: ${p.error}` : 'Could not upload';
+  }
+}
+
+export function PhotoField({
+  photos,
+  max,
+  onTake,
+  onPick,
+  onRemove,
+  onRetry,
+  takePicture,
+}: {
+  photos: SheetPhoto[];
+  max: number;
+  onTake: (picture: Picture) => void;
+  onPick: () => void;
+  onRemove: (id: string) => void;
+  onRetry: (id: string) => void;
+  /** Tests replace the camera's capture. */
+  takePicture?: () => Promise<Picture | null>;
+}) {
+  const t = useTheme();
+  const [camera, setCamera] = useState(false);
+  return (
+    <View style={{ gap: t.space[2] }}>
+      <RNText style={[t.text.caption, { color: t.colors.text, fontWeight: t.weight.medium }]}>
+        Photos (optional)
+      </RNText>
+      {photos.map((p, i) => (
+        <View
+          key={p.id}
+          testID={`photo-${i}`}
+          style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'center' }}
+        >
+          <Image
+            source={{ uri: p.uri }}
+            accessibilityLabel={`Photo ${i + 1}`}
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: t.radius.md,
+              backgroundColor: t.colors.sunken,
+            }}
+          />
+          <View style={{ flex: 1, gap: t.space[1] }}>
+            <View
+              accessible
+              accessibilityLiveRegion="polite"
+              accessibilityLabel={`Photo ${i + 1}: ${photoStatusText(p)}`}
+            >
+              <Text
+                variant="caption"
+                testID={`photo-${i}-status`}
+                style={{
+                  color:
+                    p.status === 'failed' || p.status === 'rejected'
+                      ? t.colors.danger.text
+                      : p.status === 'later'
+                        ? t.colors.warning.text
+                        : t.colors.muted,
+                }}
+              >
+                {photoStatusText(p)}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
+              {p.status === 'failed' ? (
+                <Chip label="Try again" onPress={() => onRetry(p.id)} testID={`photo-${i}-retry`} />
+              ) : null}
+              <Chip label="Remove" onPress={() => onRemove(p.id)} testID={`photo-${i}-remove`} />
+            </View>
+          </View>
+        </View>
+      ))}
+      {photos.length < max ? (
+        <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
+          <Chip label="Take photo" onPress={() => setCamera(true)} testID="photo-take" />
+          <Chip label="Choose from gallery" onPress={onPick} testID="photo-pick" />
+        </View>
+      ) : null}
+      <CameraModal
+        visible={camera}
+        onClose={() => setCamera(false)}
+        onPicture={(picture) => {
+          setCamera(false);
+          onTake(picture);
+        }}
+        {...(takePicture ? { takePicture } : {})}
+      />
+    </View>
+  );
+}
+
+/** The camera full screen for one picture (expo-camera `takePictureAsync`), with its permission states. */
+function CameraModal({
+  visible,
+  onClose,
+  onPicture,
+  takePicture,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onPicture: (picture: Picture) => void;
+  takePicture?: () => Promise<Picture | null>;
+}) {
+  const t = useTheme();
+  const [permission, requestPermission] = useCameraPermissions();
+  const ref = useRef<CameraView>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const shoot = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const picture = takePicture
+        ? await takePicture()
+        : ((await ref.current?.takePictureAsync({ quality: 0.9, exif: false })) ?? null);
+      if (picture) onPicture({ uri: picture.uri, width: picture.width, height: picture.height });
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+      presentationStyle="fullScreen"
+    >
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }} testID="photo-camera">
+        {!permission?.granted ? (
+          <View
+            style={{
+              flex: 1,
+              padding: t.space[4],
+              gap: t.space[4],
+              justifyContent: 'center',
+              backgroundColor: t.colors.bg,
+            }}
+          >
+            <Text variant="title">Camera access needed</Text>
+            <Text>To photograph the asset, allow Asset Tracker to use the camera.</Text>
+            {permission && !permission.canAskAgain ? (
+              <Button label="Open settings" onPress={() => void Linking.openSettings()} />
+            ) : (
+              <Button
+                label="Allow camera"
+                onPress={() => void requestPermission()}
+                testID="photo-allow"
+              />
+            )}
+            <Button label="Cancel" variant="secondary" onPress={onClose} />
+          </View>
+        ) : (
+          <View style={{ flex: 1 }}>
+            <CameraView ref={ref} style={{ flex: 1 }} facing="back" mode="picture" />
+            <View style={{ padding: t.space[4], gap: t.space[3], backgroundColor: '#000' }}>
+              {failed ? (
+                <RNText style={[t.text.body, { color: '#fff' }]} accessibilityRole="alert">
+                  The picture could not be taken. Try again.
+                </RNText>
+              ) : null}
+              <View style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'center' }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancel"
+                  onPress={onClose}
+                  style={{
+                    minHeight: t.size.touch,
+                    minWidth: t.size.touch,
+                    justifyContent: 'center',
+                  }}
+                >
+                  <RNText style={[t.text.body, { color: '#fff' }]}>Cancel</RNText>
+                </Pressable>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label="Take photo"
+                    onPress={() => void shoot()}
+                    loading={busy}
+                    testID="photo-shutter"
+                  />
+                </View>
+              </View>
+              {busy ? <ActivityIndicator color="#fff" /> : null}
+            </View>
+          </View>
+        )}
+      </SafeAreaView>
+    </Modal>
+  );
+}

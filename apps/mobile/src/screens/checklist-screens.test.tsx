@@ -301,7 +301,7 @@ describe('0.3.2 step: the screen reader on the scanner and the card', () => {
     );
     expect(screen.getByRole('button', { name: 'Back to the scanner' })).toBeTruthy();
     expect(await screen.findByLabelText('Location, Room 204')).toBeTruthy();
-    expect(screen.getByLabelText('Check in, Coming in 0.3.3')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Check in' })).toBeTruthy();
     expect(screen.getByLabelText('No photo')).toBeTruthy();
   });
 });

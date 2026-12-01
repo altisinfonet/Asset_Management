@@ -141,7 +141,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.38 | 2026-11-30 | Release 0.2.14: categories of accessories and consumables; deleted files leave the storage (ED-43) | Settings > Categories for every kind with restore, New category in the stock form; a deleted attachment's object and thumbnail removed after the commit (job `attachment.purge`, sweep backfill, migration 0200); API e2e 842/842 direct and pooled, web unit 915, mock 818/818, real-stack 81/81; object and thumbnail proven gone from MinIO |
 | B.39 | 2026-11-30 | Release 0.2.15: a polished sign-in and two-step verification (founder request) | One centred frame for every pre-sign-in screen (brand, soft teal backdrop, one card width, links in a footer row); the account and Not you? on the two-step card, a code field that sends a complete code once; screenshots before and after at 1280 light and dark and 375; web unit 921, mock 819/819, real-stack 81/81; one verify request per typed code proven on the real stack |
 | B.40 | 2026-11-30 | CI green again: the hosted `CI` workflow, red on every push since 0.2.8 | Root causes: a fixture whose zip timestamp depended on the time zone (API e2e), Debian fixes not yet in `node:24-slim` (Trivy), a PDF test on a browser without a PDF viewer and a 15-minute limit (mock web e2e), Node 20 actions; API e2e 842/842 direct and pooled on Postgres 16 and 18 in a UTC Linux replica of the job, Trivy 0 HIGH/CRITICAL without exceptions, mock 819/819 |
-| B.41 | 2026-12-01 | Release 0.3.1: the mobile app in Expo Go; the mobile sign-in (ED-44, ADR 0012) | Expo SDK 58 app (Expo Go only, checked), PKCE sign-in with rotating refresh tokens and replay revocation, phones in the device lists, bearer tokens through the cookie's tenancy path, capabilities endpoint, setup QR; API e2e 861/861 direct and pooled (route and scope replay also with bearer tokens), web unit 924, mock 826/826, app unit 36, the app's JavaScript against a live API 2/2, Metro served the app over the LAN |
+| B.41 | 2026-12-01 | Release 0.3.1: the mobile app in Expo Go; the mobile sign-in (ED-44, ADR 0012) | Expo SDK 58 app (Expo Go only, checked), PKCE sign-in with rotating refresh tokens and replay revocation, phones in the device lists, bearer tokens through the cookie's tenancy path, capabilities endpoint, setup QR; API e2e 861/861 direct and pooled (route and scope replay also with bearer tokens), web unit 924, mock 826/826, real-stack 81/81 on a fresh stack from the built API image, app unit 36, the app's JavaScript against a live API 2/2, Metro served the app over the LAN |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1330,9 +1330,22 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   - **Metro in LAN mode** on port 35081 (`expo start --lan`): `packager-status:running`, the Expo manifest served at
     `http://192.168.1.101:35081` with `runtimeVersion` `exposdk:58.0.0` and the LAN address in the bundle URL, the iOS
     development bundle (7.0 MB) built and served. Stopped afterwards.
-- **Not run:** the app on a real phone (no device here; that is the founder's [phone checklist](acceptance/m3-checklist.md)),
-  the real-stack web e2e (no change to the screens it drives beyond the device label) and the compose image build of the
-  API (the image's Dockerfile is unchanged; the migration runs with it like every earlier one).
+- **Final verification on the rebased commit `1b834a5`** (2026-12-01, after the rebase onto `32e801e`; a quiet machine,
+  no Metro or Expo export running), because the browser sign-in path changed (`auth.service`, `session.service`,
+  `authentication.service`):
+  - **API image**: `docker build -f apps/api/Dockerfile --target runtime` built (`atmob-api:0.3.1`, 673 MB).
+  - **Fresh `atmob` stack from that image** (`docker-compose.yml` + `docker/compose.ci.yml`, empty volumes, ports
+    35000-35999): `migrate` exited 0 with the demo seed, api, worker and scheduler healthy, clamd healthy;
+    `GET /v1/version` = 0.3.1, commit `1b834a5`.
+  - **Web real-stack e2e** (`scripts/e2e-real.mjs`, Chrome, production export served on port 35174 with `/v1` proxied
+    to the stack's API, Mailpit on 35825): **81/81**, so password and TOTP sign-in, sessions, invitations and sign-out in
+    the browser are unchanged.
+  - **API e2e** again on that commit: **861/861 direct** and **861/861 through PgBouncer** (with the `app_one` negative
+    control), 73 files each, no skips.
+  - **Web mock e2e** (mock export rebuilt, Chrome): **826/826** (includes `open-pdf.spec.ts` from B.40 and the new
+    `mobile-connect.spec.ts`).
+  - The stack was removed afterwards (`down -v`, the image and `.env` deleted).
+- **Not run:** the app on a real phone (no device here; that is the founder's [phone checklist](acceptance/m3-checklist.md)).
 - **Deferred (ED-44):** MDM managed configuration and biometric unlock (need a development build), EAS profiles and
   store builds (M3-MOB-02).
 - **Open:** as in B.35; ADR 0012 needs the founder's sign-off.

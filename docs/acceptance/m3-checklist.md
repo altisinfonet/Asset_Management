@@ -1,4 +1,4 @@
-# M3 phone checklist: 0.3.1 and 0.3.2
+# M3 phone checklist: 0.3.1, 0.3.2 and 0.3.3
 
 The first mobile release (stories M3-MOB-01, M3-MOB-03, M3-MOB-04, M3-MOB-05, M3-AUTH-01). You run it on your own
 phone(s) through **Expo Go**, following [guide 10](../guides/10-mobile-app-testing.md), and mark every step **OK** or
@@ -6,7 +6,8 @@ phone(s) through **Expo Go**, following [guide 10](../guides/10-mobile-app-testi
 
 Automated run without a phone, with what is left for the phone per step: [m3-checklist-run-2026-12-01.md](m3-checklist-run-2026-12-01.md).
 
-**0.3.2** (scan a label, see the asset) adds [its own checklist](#032-checklist-scan-a-label) at the end of this page.
+**0.3.2** (scan a label, see the asset) adds [its own checklist](#032-checklist-scan-a-label), and **0.3.3** (check out,
+check in, transfer, photos, the retry queue) [another](#033-checklist-check-out-check-in-transfer), at the end of this page.
 With 0.3.2 installed, step 10 below shows the camera on the **Scan** tab instead of "Coming in 0.3.2".
 
 - Written for **version 0.3.1**. Every step was run before release against the app's code and a fresh stack (AUDIT B.41):
@@ -106,4 +107,57 @@ the technician). Follow [guide 10](../guides/10-mobile-app-testing.md), steps 6 
 - [ ] Steps 1-17 done on an iPhone
 - [ ] Steps 1-17 done on an Android phone
 - [ ] The scanner reads the printed (or on-screen) labels without fuss; the median scan time is written down
+- [ ] Anything Not OK is written down for Claude
+
+---
+
+## 0.3.3 checklist: check out, check in, transfer
+
+Stories M3-FLOW-01, M3-FLOW-02 and M3-FLOW-03 (ED-47). About 30 minutes per phone, after signing in as the technician.
+Follow [guide 10](../guides/10-mobile-app-testing.md), step 8.
+
+- Written for **version 0.3.3**. Before release (AUDIT B.44) the app's own custody, photo and queue code ran against a
+  fresh stack with both fetch variants: check-out, transfer, check-in and Undo; a viewer and a location-limited user
+  refused; 409 and 412; **the connection killed after the server applied a check-out, then the replay: exactly one
+  check-out**; the app "killed" during the replay and started again from its saved queue: still exactly one; a photo
+  taken offline uploaded to MinIO, scanned clean and linked to the check-in. The real app was walked through Home >
+  Check out > scan > sheet > Undo. **The phone's camera and gallery, airplane mode, the real upload from the phone, and
+  how it looks** need the phone: that is this checklist.
+- **Before you start**: photos from the phone need `S3_PUBLIC_ENDPOINT=http://<PC LAN IP>:9000` in `.env`, port 9000
+  open in the firewall and the stack restarted (as for step 17 of 0.3.2). Have two or three Acme labels from 0.3.2, one
+  of an asset that is **in stock** (status Ready to deploy) and one of an asset that is **checked out**. Keep the web
+  app open on the PC as `admin@acme.example` (an asset's **History** tab shows what the phone did).
+- Words in **bold** are labels on the screen, exactly as written there.
+
+| Phone (model, iOS / Android version) | Expo Go version | Date | Tester |
+| ------------------------------------ | --------------- | ---- | ------ |
+|                                      |                 |      |        |
+
+| #   | Do                                                                                                                                                                                      | You should see                                                                                                                                                                                                                                                       | OK / Not OK, note |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| 1   | As `technician@acme.example` on Home, look at **What you can do**; tap **Check out**                                                                                                     | **Check out**, **Check in** and **Transfer** say **Open** (no "coming in"); the scanner opens with "Scan the asset to check out"                                                                                                                                    |                   |
+| 2   | Scan the label of the asset **in stock**                                                                                                                                                | The card, then at once the sheet **Check out AT-…**: **Person** selected, a search field, **Expected return** already filled in (today + the organisation's default, if Settings > Organisation has one), the chips **Tomorrow**, **In a week**, **In a month**, **No date** |                   |
+| 3   | Tap **Check out** without choosing anyone                                                                                                                                               | "Choose who or where it goes." under the field; nothing is sent                                                                                                                                                                                                      |                   |
+| 4   | Type two letters of a person's name, pick the person; tap **In a week**; type a note; **Take photo**, allow the camera, take a picture of the asset                                     | The person is shown with **Change**; the date and "Due …" change; the photo row shows **Uploading …%**, then **Uploaded, being checked for viruses** (then **Ready**)                                                                                                    |                   |
+| 5   | Tap **Check out**                                                                                                                                                                      | A check mark, **Checked out**, "AT-… → <the person>", "Due …", **Undo (10s)** counting down, **Scan next**, **Done**. In the web: the asset is checked out to that person and the History shows the check-out with the photo                                            |                   |
+| 6   | Tap **Done**                                                                                                                                                                            | Back on the card, read again: the person as holder, the due date; the actions now **Check in** and **Transfer**                                                                                                                                                      |                   |
+| 7   | Check out another in-stock asset to a person, then tap **Undo** within 10 seconds                                                                                                       | "Undone", "AT-… is back as it was."; in the web the asset is in stock again and the History shows the check-out and "Custody undone"                                                                                                                                 |                   |
+| 8   | Open the checked-out asset's card (scan its label), tap **Check in**; choose **Damaged**                                                                                               | "From <holder>"; under **Condition** the choice is marked; a box **Needs a repair?** says repairs from the phone arrive in 0.3.4 and how to log one in the web app                                                                                                     |                   |
+| 9   | Choose a **Status after check-in** (for example In repair, if it exists), keep **Location now**, add a note and a photo (**Choose from gallery** this time), tap **Check in**           | **Checked in**; in the web the asset's status, the condition "Damaged" and the photo on the check-in in the History                                                                                                                                                   |                   |
+| 10  | Check out an asset to a person (any way), then on its card tap **Transfer**, pick another person, type a reason, **Transfer**                                                           | **Transferred**, "AT-… → <the new person>"; in the web one transfer in the History, the new holder                                                                                                                                                                    |                   |
+| 11  | **Conflict**: open an in-stock asset's card on the phone and leave it. In the web check that asset out to someone. On the phone tap **Check out**, pick a person, **Check out**          | A banner **Already checked out** (or **This asset was changed**) naming the person it is now with; the sheet offers **Back to the card**; nothing is saved for later                                                                                                  |                   |
+| 12  | **Airplane mode** (or Wi-Fi off): open an in-stock asset's card before turning it on (or open it from **Recently changed** with Wi-Fi on, then turn on airplane mode), **Check out** to a person, **Check out** | After a few seconds "Could not reach the server", "Saved, will retry: Check out AT-… to …"; **Done**: the card and Home show the banner "No connection" "1 action waiting to send" with **Retry now** and **View**                                     |                   |
+| 13  | Turn airplane mode off (Wi-Fi back) and wait, or tap **Retry now**                                                                                                                      | "Sending 1 action…", then the banner goes ("All sent." on Home). **In the web exactly one check-out** of that asset in its History (not two)                                                                                                                         |                   |
+| 14  | **Discard**: airplane mode on, check out another asset, then on Home **View**, **Discard**, **Discard** again; airplane mode off                                                         | The queue list shows the action with "Waiting to send"; after the second **Discard** it is gone and the list says **Nothing waiting**; in the web that asset was never checked out                                                                                     |                   |
+| 15  | Sign out, sign in as `viewer@acme.example`, scan an Acme label                                                                                                                         | The card with "No actions you can take on this asset now"; Home shows no **Check out** / **Check in** / **Transfer**                                                                                                                                                  |                   |
+| 16  | Sign in as the **location-limited** user (0.3.2 step 9); check out an asset **inside** the location to a person of that location                                                        | It works. An asset outside the location is "No asset with that label" when scanned (nothing to check out)                                                                                                                                                             |                   |
+| 17  | Dark mode on; open a check-out sheet and a check-in sheet, and the done screen                                                                                                          | Everything follows the dark theme and is readable; the selected choices are marked with ✓ and a border, not by colour alone                                                                                                                                           |                   |
+| 18  | Larger text; open the check-out sheet                                                                                                                                                  | Text grows; nothing is cut off; the chips and buttons stay easy to tap                                                                                                                                                                                               |                   |
+| 19  | TalkBack / VoiceOver on: move through the check-out sheet                                                                                                                              | **Cancel**, the title, **Check out to** with **Person**, **Location**, **Asset** read as choices with "selected" / "checked", the search field, **Expected return**, the chips, **Notes**, **Take photo**, **Choose from gallery**, **Check out**                       |                   |
+
+### Wrap-up 0.3.3
+
+- [ ] Steps 1-19 done on an iPhone
+- [ ] Steps 1-19 done on an Android phone
+- [ ] Step 13: exactly one check-out in the web after airplane mode (write down the asset tag)
 - [ ] Anything Not OK is written down for Claude

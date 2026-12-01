@@ -1,7 +1,8 @@
 # 10. Try the mobile app on your phone (Expo Go)
 
-For: the founder and anybody testing the mobile app before it is in the App Store or Google Play. Version **0.3.2**
-(connect to a server, sign in, the home screen since 0.3.1; **scan a label and see the asset** since 0.3.2). You run the
+For: the founder and anybody testing the mobile app before it is in the App Store or Google Play. Version **0.3.3**
+(connect to a server, sign in, the home screen since 0.3.1; **scan a label and see the asset** since 0.3.2; **check out,
+check in and transfer with photos**, and actions kept and sent later when there is no connection, since 0.3.3). You run the
 app's code on this PC and open it on your phone with **Expo Go**, Expo's free test app. No developer account, cable or
 emulator is needed.
 
@@ -12,9 +13,9 @@ emulator is needed.
 - **Expo Go for SDK 58** on the phone: install or update **Expo Go** from the App Store (iPhone) or Google Play (Android).
   Expo Go always runs the newest Expo SDK only; this app is built on SDK 58, so an older Expo Go says the project is
   incompatible (see "If something goes wrong"). Open Expo Go once and allow what it asks (local network on iPhone).
-- **The server with 0.3.2 running** on this PC (docker compose, as for the web app), so the API answers at
+- **The server with 0.3.3 running** on this PC (docker compose, as for the web app), so the API answers at
   `http://192.168.1.101:3000`. After pulling a new version, rebuild it once: `docker compose up -d --build` (in the
-  repository folder; 0.3.2 has no new migration, the rebuild only updates the version the server reports). Check it
+  repository folder; 0.3.3 has no new migration, the rebuild only updates the version the server reports). Check it
   from the phone's browser: `http://192.168.1.101:3000/v1/capabilities` shows a short text starting with
   `{"product":"assettracker"`.
 - **Pictures on the asset card** (optional): give an asset a photo in the web app: open the asset, **Edit**, under
@@ -23,7 +24,8 @@ emulator is needed.
   file storage (MinIO), not through the API, so `.env` needs `S3_PUBLIC_ENDPOINT=http://<PC LAN IP>:9000` (here
   `http://192.168.1.101:9000`) and port 9000 allowed in the Windows firewall for the private network (as for the web
   from another device, see [getting started](../getting-started.md)); without it the card shows "No photo" for assets
-  that have one. Restart the stack after changing `.env` (`docker compose up -d`).
+  that have one. Restart the stack after changing `.env` (`docker compose up -d`). **The same setting is needed for
+  photos taken on the phone (0.3.3)**: the phone uploads them straight to MinIO.
 - **The repository** on this PC with its dependencies installed (`pnpm install` in the repository folder).
 
 ## Steps
@@ -55,8 +57,8 @@ emulator is needed.
    Plain `http://` works here because Expo Go runs the app in development mode; the store app will need `https://`.
 
 4. **Sign in as the technician**: `technician@acme.example`, password `Demo-Passw0rd-2026`, **Sign in**. The home screen
-   says **Hello, …**, **Acme … · Technician**, lists **What you can do** (Scan a label, Check out, Check in, …; only Scan
-   opens something, the others say when they arrive) and **Recently changed** assets.
+   says **Hello, …**, **Acme … · Technician**, lists **What you can do** (Scan a label, Check out, Check in, Transfer, …;
+   the later ones say when they arrive) and **Recently changed** assets.
 
 5. **Look around.** The tabs at the bottom are **Home**, **Scan** (the label scanner, below) and **Me** (who you are,
    the organisation, the server, **Scan timings**, **Sign out**, **Use another server**).
@@ -72,8 +74,7 @@ emulator is needed.
 7. **Scan a label.** Tap **Scan a label** on Home (or the **Scan** tab). The first time the phone asks for the camera:
    allow it. Hold the phone 10 to 20 cm from a label so the **QR code** is inside the white frame: the phone vibrates
    and the **asset card** opens: the tag, name, status, who has it and until when, **Location**, **Model**,
-   **Category**, **Serial**, and **Actions** (what your role may do with this asset; these arrive in 0.3.3 and 0.3.4,
-   so they are listed but do nothing yet). Pull down to refresh; **‹ Scan** or **Scan next** goes back to the camera.
+   **Category**, **Serial**, and **Actions** (what your role may do with this asset now; step 8). Pull down to refresh; **‹ Scan** or **Scan next** goes back to the camera.
    Then cover the QR code with a finger and scan the **barcode** (Code 128) of the same label: the same asset opens.
    - **Light** (top right) turns the torch on for a dark corner.
    - **Enter tag manually** looks up a tag you type (the text under the barcode, for example `AT-00124`).
@@ -83,21 +84,42 @@ emulator is needed.
    - **Me**, **Scan timings** shows how long each scan took from the camera reading the label to the card on screen.
    - The label of an asset with a photo (see "Before you start") shows that photo at the top of the card.
 
-8. **See the phone in the web app.** On the PC, sign in to the web app as `technician@acme.example` and open your
+8. **Check out, check in and transfer** (0.3.3). On an asset's card the actions are buttons now (only the ones your
+   role may do with this asset at this moment).
+   - **Check out**: pick **Person** (type two letters of a name, then tap the person; people you checked something out
+     to before are under **Recent**), **Location** or **Asset**. **Expected return** is filled in with the
+     organisation's default (Settings > Organisation in the web app); the chips **Tomorrow**, **In a week**, **In a
+     month**, **No date** change it. Add **Notes** and, if you like, a photo: **Take photo** (the camera) or **Choose
+     from gallery**. The photo uploads at once and shows its progress, then "being checked for viruses". Tap **Check
+     out**: the done screen shows the result, **Undo** for 10 seconds, **Scan next** and **Done**.
+   - **Check in**: choose the **Condition** (for **Poor** or **Damaged** a box explains that a repair is logged in the
+     web app until 0.3.4), the **Status after check-in**, where it is now (**Location now**, **Change** to pick another
+     place), a note and photos, then **Check in**.
+   - **Transfer**: hand a checked-out asset straight to someone else in one step.
+   - Home's **Check out**, **Check in** and **Transfer** open the scanner: the next label you scan opens that sheet.
+   - If someone changed the asset in the meantime (for example checked it out on the web), the sheet says so, names the
+     current holder and offers **Back to the card**.
+   - **No connection?** Try it: turn on airplane mode and check an asset out. After a few seconds the sheet says "Could
+     not reach the server. Saved, will retry"; Home and the card show "1 action waiting to send" with **Retry now** and
+     **View**. Turn airplane mode off: the action is sent by itself (or tap **Retry now**), once, even if the first try
+     had reached the server. **View** lists what waits; **Discard** removes an action you no longer want.
+
+9. **See the phone in the web app.** On the PC, sign in to the web app as `technician@acme.example` and open your
    account's **Security** page: **Signed-in devices** lists the phone as "<phone name> · Mobile app (iPhone or iPad)" or
    "(Android)". Tap **Sign out** next to it. On the phone, pull the app back to the front and change tab: the next request
    signs the phone out and the sign-in screen says why.
 
-9. **Sign in as the owner (two-step).** `owner@acme.example`, same password. The app asks for the **6-digit code**:
+10. **Sign in as the owner (two-step).** `owner@acme.example`, same password. The app asks for the **6-digit code**:
    enter the current code from your authenticator app (setup key `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP`, as in the web
    walk-through). The code is sent by itself after the sixth digit. **Use a recovery code** is there too.
 
-10. **Sign out** on the **Me** tab. The app goes back to **Sign in**; the web app's Security page no longer lists the phone.
+11. **Sign out** on the **Me** tab. The app goes back to **Sign in**; the web app's Security page no longer lists the phone.
 
-11. When you are done, stop Metro with **Ctrl+C** in the terminal.
+12. When you are done, stop Metro with **Ctrl+C** in the terminal.
 
 Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.1 steps and the
-[0.3.2 checklist](../acceptance/m3-checklist.md#032-checklist-scan-a-label).
+[0.3.2 checklist](../acceptance/m3-checklist.md#032-checklist-scan-a-label) and the
+[0.3.3 checklist](../acceptance/m3-checklist.md#033-checklist-check-out-check-in-transfer).
 
 ## If something goes wrong
 
@@ -140,6 +162,14 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
   made, every time the card opens). Opening `http://192.168.1.101:9000` in the phone's browser must answer (an "Access
   Denied" XML page is fine).
 
+- **A photo stays at "Uploading 0%" or says "Could not upload"**: the phone cannot reach MinIO: the same fix as for
+  "No photo" above (`S3_PUBLIC_ENDPOINT` on the PC's LAN address with port 9000, the firewall, a restart). The check-out
+  itself still works without the photo.
+- **"1 action waiting to send" does not go away** with the connection back: the server is not reachable from the phone
+  (check `http://192.168.1.101:3000/v1/health` in the phone's browser); tap **Retry now** after fixing it. An action
+  that says **failed** was refused by the server (for example the asset was checked out on the web meanwhile): open the
+  asset, then **Discard** it in **View**.
+
 ## Good to know
 
 - Nothing secret is kept outside the phone's secure storage (iOS Keychain, Android Keystore). Signing out, or being
@@ -147,8 +177,12 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
 - A phone stays signed in while it is used at least once a month (90 days at most), and it can always be signed out from
   the web app's **Security** page (or by an administrator, under **Users**, **Sessions**).
 - The scan timings stay on the phone (until sign-out) and contain no codes or asset names.
-- Not in 0.3.2: check-out, check-in and transfer from the card (0.3.3), photos and repairs (0.3.4), stocktake (0.3.5),
-  loaners (later 0.3.x), a beep on a scan (the phone vibrates instead), unlocking with Face ID or a fingerprint (later,
+- Actions waiting to be sent and their photos are kept in the app's own storage on the phone (no password or sign-in
+  token in them) and are deleted when you sign out or are signed out. An action is sent again only with the same retry
+  key, so the server never applies it twice. The queue is not sent while the app is closed: it goes when you open the
+  app again. On an iPhone a photo upload continues for a while in the background; if the app is closed it is sent again
+  on the next start.
+- Not in 0.3.3: repairs and loaner quick flows on the phone (0.3.4), stocktake (0.3.5), a beep on a scan (the phone vibrates instead), unlocking with Face ID or a fingerprint (later,
   optional), store builds and MDM pre-set server addresses (with the first store build).
 
 Related: [the phone checklist](../acceptance/m3-checklist.md) · [Print and apply labels](03-print-and-apply-labels.md) · [Getting started](../getting-started.md)

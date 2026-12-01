@@ -303,8 +303,11 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
 
 - [ ] Verify `milan@altisinfonet.in` on the GitHub account so commits are credited.
 - [ ] Replace `@OWNER` in `.github/CODEOWNERS`; set branch protection + required checks (see `docs/engineering/ci.md`).
-- [ ] Check the first GitHub Actions runs; disable CodeQL if the repo has no GitHub Advanced Security.
-- [ ] Review the two open Dependabot PRs (GitHub Actions: likely fine; OpenTelemetry exporter: check, it was pinned on purpose).
+- [x] GitHub Actions runs checked (2026-12-01): CI fixed in B.40 and B.42 (CodeQL and the Security workflow pass); the last
+      hosted failures were one login timing test, made stable in B.43. The repository is **public**, so Actions minutes are
+      free; making it private needs a plan for the Free plan's monthly minutes first.
+- [ ] Review the open Dependabot pull requests (nine branches on 2026-12-01; the OpenTelemetry exporter was pinned on
+      purpose). They were made before the 2026-12-01 history rewrite, so Dependabot recreates them on the new history.
 
 **Long lead-time accounts (start early)**
 

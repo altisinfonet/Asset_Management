@@ -143,6 +143,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.40 | 2026-11-30 | CI green again: the hosted `CI` workflow, red on every push since 0.2.8 | Root causes: a fixture whose zip timestamp depended on the time zone (API e2e), Debian fixes not yet in `node:24-slim` (Trivy), a PDF test on a browser without a PDF viewer and a 15-minute limit (mock web e2e), Node 20 actions; API e2e 842/842 direct and pooled on Postgres 16 and 18 in a UTC Linux replica of the job, Trivy 0 HIGH/CRITICAL without exceptions, mock 819/819 |
 | B.41 | 2026-12-01 | Release 0.3.1: the mobile app in Expo Go; the mobile sign-in (ED-44, ADR 0012) | Expo SDK 58 app (Expo Go only, checked), PKCE sign-in with rotating refresh tokens and replay revocation, phones in the device lists, bearer tokens through the cookie's tenancy path, capabilities endpoint, setup QR; API e2e 861/861 direct and pooled (route and scope replay also with bearer tokens), web unit 924, mock 826/826, real-stack 81/81 on a fresh stack from the built API image, app unit 36, the app's JavaScript against a live API 2/2, Metro served the app over the LAN |
 | B.42 | 2026-12-01 | CI green, part 2: the three failures of the first hosted run after B.40 | Root causes: the app's first component test over jest's 5 s inside the root turbo run, a password-reset link dropped while PgBouncer's pool stayed busy past Prisma's 5 s wait (and a test relying on mail order), a new critical `cross-spawn` advisory under Expo; turbo 24/24 in a clean Linux replica, API e2e 861/861 direct and pooled on Postgres 16 and 18, production audit clean without exceptions |
+| B.43 | 2026-12-01 | Release 0.3.2: scan a label with the phone and see the asset card (ED-45) | Scan tab (QR, Code128, DataMatrix, torch, haptics, 2 s repeat window, continuous scan, manual entry, permission recovery) and asset card from existing endpoints, no API change; unknown, foreign and out-of-scope labels read not found (live, with a location-scoped technician and a Globex label); mobile unit 124, live 33/33 (+2 skipped), turbo 24/24, real-stack 81/81, mock 826/826 (one flaky a11y case passed on rerun) |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1461,6 +1462,86 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   between the enrolment and the replay it sent the next step's valid code. `enrolMfa` now returns the step it confirmed
   with (`enrolStep`) and the replay uses exactly that step. Test-only change; API typecheck and lint clean, the e2e
   confirmed by the next hosted run.
+---
+
+### B.43 Release 0.3.2: scan a label with the phone and see the asset card - 2026-12-01 (version 0.3.2)
+
+- **Scope:** branch `mobile-scan` from `main` (`41b67a1`, 0.3.1 plus the automated checklist fixes and B.42): stories
+  M3-SCAN-01 and M3-SCAN-02; ED-45. **No contract, schema, migration or API code change** (the API's `package.json`
+  version only); the web only imports the scan-code parser from `packages/schemas` (`extractScanCode`, `isScannable`,
+  moved unchanged from `apps/web/src/lib/scan/parse.ts`). App: the Scan tab (MOB-02), the asset card (MOB-03) as a stack
+  route above the tabs, Home's recent assets open the card, scan timings on Me; new dependency `expo-haptics` 58.0.8
+  (bundled in Expo Go SDK 58). Founder constraint unchanged: physical phones through Expo Go only.
+- **Security and privacy checked by tests:**
+  - **No leak on a miss**: unknown codes, another organisation's label and a record outside a location-scoped user's
+    scope all read "No asset with that label" (the API answers `404` for each; the app also maps `403` to it). Live:
+    a Globex label scanned by an Acme technician; a technician invited with **Limited to a location** (one site) gets
+    the card for an asset in a room of that site and "not found" for an asset at another site, by its QR URL and by its
+    tag; the demo tags repeat across organisations, and a Globex tag scanned in Acme finds Acme's own asset, never the
+    Globex one.
+  - **Every card read under the phone's bearer token**: `scan/resolve`, `GET /v1/assets/{id}?expand=`, the location
+    ancestors (an ancestor above the user's scope is `404` and is left out of the path), the manufacturer, the picture's
+    attachment; no new route, so the route replay and scoped replay of B.41 (which already run every route with a
+    mobile bearer token) cover them unchanged.
+  - **Nothing editable**: the card's actions are the server's `allowed_actions`, listed as "Coming in 0.3.3 / 0.3.4"
+    without a press handler (a screen test asserts the only buttons are **‹ Scan** and **Scan next**); a viewer's
+    `allowed_actions` is empty (live).
+  - **On the phone**: the scan timings hold milliseconds, outcome and source only (no code, no asset), in memory; a
+    scan's result waits for its card in memory and is taken once; both are wiped on sign-out with the rest of the
+    session (ED-44).
+- **Result** on the final code (stack `atscan`: compose project `atscan`, API image `atscan-api:0.3.2` built from the
+  branch, `docker-compose.yml` + `docker/compose.ci.yml`, empty volumes, demo seed, ports 38000-38999, git-ignored `.env`
+  with `S3_PUBLIC_ENDPOINT` and `WEB_BASE_URL` on the LAN address and `SESSION_COOKIE_SECURE=false`; the founder's
+  `assettracker` stack, its ports and Metro on 8081 untouched; Metro not started):
+  - `pnpm install --frozen-lockfile` clean (lockfile: `expo-haptics` only); `pnpm format:check` clean; `pnpm turbo run
+    lint typecheck test build --force` **24/24 tasks** (unit: api 690, web 924, mobile 124, api-client 15, ui-tokens 15,
+    schemas 19); the web's production build and static-export check passed; api-client `generate:check` up to date
+    (contract unchanged).
+  - **Mobile**: typecheck and lint clean; unit **124/124** (12 suites; new: `scan.test.ts` (the repeat window, the busy
+    gate, typed codes, back on the scanner; resolve outcomes through the real typed client: label URL on any host,
+    Code128 tag, 404/403 as not found, 409, 429 with Retry-After, offline, accessory, nothing to send; the card's
+    actions), `asset-card.test.ts` (in stock, checked out to a person and overdue, to a location, archived; the
+    expanded model with maker, category, the location path with an ancestor out of scope, thumbnail or full picture, no
+    picture, a picture that cannot be read, the asset read failing; the handoff taken once), `scan-timings.test.ts`,
+    `scan-screens.test.tsx` (24 cases with a stand-in camera: a read opens the card with the result handed over,
+    the same label in view opens it once and is read again after a return, reads dropped during a lookup, not found
+    with **Try again**, 409/429/offline/accessory answers, continuous scan with the **Last:** line, torch, no camera
+    while the tab is hidden, typed tags, the three permission states with **Open settings**, the card's statuses,
+    holders, due dates, photo, technician and viewer actions, pull to refresh, not found, archived) and the 0.3.2
+    screens in the checklist tests (dark tokens, font scaling, touch targets, screen-reader labels)); `check:react` one
+    copy each of react 19.3.0, react-native 0.88.1, react-dom 19.3.0; `check:expo-go` all 19 dependencies bundled in
+    Expo Go SDK 58 or plain JavaScript (`expo-haptics@58.0.8` bundled as `~58.0.8`); `npx expo install --check`
+    "Dependencies are up to date"; `expo-doctor` 20/20; `expo export` for Android and iOS (3.3 MB Hermes bundles each).
+  - **The app against the live API** (`test:live`, `MOBILE_IT_SERVER=http://192.168.1.101:38000`, Mailpit for the
+    invitation): **33 passed, 2 skipped** (the two real 15-minute expiry cases,
+    `MOBILE_IT_REAL_EXPIRY`, by design): `live-scan.test.ts` **12/12** (6 cases x Node's fetch and the Expo-like fetch:
+    a label's QR URL on three different hosts and the card against `GET /v1/assets/{id}` (tag, name, serial, status,
+    holder, `Maker Model`, category, `Site / Room` path) and its signed thumbnail fetched (200, `image/*`, after a real
+    upload, clamd scan and worker thumbnail); the Code128 tag; unknown codes; a Globex label; the viewer's empty actions;
+    the location-scoped technician invited through Mailpit), `live-api.test.ts` 20/20 (the 0.3.1 cases), and
+    `live-app.test.tsx` 1/1 walking the real expo-router app twice (both fetches): Home's **Scan a label** opens the
+    scanner, a label URL shown to the stand-in camera opens the card from the live API, **‹ Scan** returns, an unknown
+    code reads "No asset with that label", **Me** shows "Scan timings, Last 2: …", the viewer's card shows no actions.
+    A first full run had the 12 scan cases fail: the fixture's owner sign-in competed with the other live files for
+    TOTP steps (a step is accepted once) and gave up after 5 tries without saying so; the helper now waits for a fresh
+    step up to 10 times and fails loudly; every later run passed..
+  - **Web real-stack e2e** (`scripts/e2e-real.mjs`, Chrome, production export served on 38174 with `/v1` proxied to the
+    stack's API, Mailpit on 38825): **81/81** (6.1 min).
+  - **Web mock e2e** (mock export rebuilt, Chrome): **825/826**, then the one failure passed on a rerun of its file (120/120):
+    `a11y-w3.spec.ts` "axe: imports: match the columns (dark)" reported `color-contrast: .hover:bg-primary-hover` (a
+    button's hover colour caught under the pointer while the live tests ran on the same machine); the import wizard is
+    untouched by this release.
+  - **Not run, because nothing they cover changed:** API e2e direct and through PgBouncer (no API code, route or
+    migration change; B.42 ran 861/861 both ways on this API code), the contract generators (`gen.mjs`, `gen-api-md`;
+    `openapi.yaml` untouched).
+  - The stack was removed afterwards (`down -v`, the image and `.env` deleted).
+- **Not run:** the camera on a real phone (no device here): reading printed or on-screen labels, the vibration, the
+  torch, the phone's camera-permission dialog and its settings screen, how the scanner and card look in dark mode, with
+  large text and with VoiceOver / TalkBack, and real scan-to-card times. That is the founder's
+  [0.3.2 checklist](acceptance/m3-checklist.md#032-checklist-scan-a-label); read rates across devices and label stock
+  are M3-QA-01.
+- **Open:** as in B.41.
+
 ---
 
 ## C. Open items

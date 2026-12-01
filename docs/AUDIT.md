@@ -1271,7 +1271,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 ### B.41 Release 0.3.1: the mobile app in Expo Go; the mobile sign-in - 2026-12-01 (version 0.3.1)
 
 
-- **Scope:** branch `mobile-foundation` from `main` (`cbe0b21`, rebased onto `1be43a0`): stories M3-MOB-01, M3-MOB-03,
+- **Scope:** branch `mobile-foundation` from `main` (`cbe0b21`, rebased onto `32e801e`): stories M3-MOB-01, M3-MOB-03,
   M3-MOB-04, M3-MOB-05 and M3-AUTH-01; ED-44, ADR 0012; migration 0210; contract block `[ED-44]` (215 operations); new
   workspace app `apps/mobile`; CI job `mobile` in the gate. Founder decision of 2026-11-30: tested on physical phones
   through Expo Go only, so only Expo Go libraries.

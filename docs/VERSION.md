@@ -46,7 +46,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 ## 0.3.1 - 2026-12-01 - The mobile app in Expo Go; the mobile sign-in
 
 The first M3 release (stories M3-MOB-01, M3-MOB-03, M3-MOB-04, M3-MOB-05, M3-AUTH-01). Branch `mobile-foundation` from
-`main` (`cbe0b21`, rebased onto `1be43a0`); the release commit is tagged `v0.3.1`. One decision entry (ED-44), ADR 0012,
+`main` (`cbe0b21`, rebased onto `32e801e`); the release commit is tagged `v0.3.1`. One decision entry (ED-44), ADR 0012,
 contract changes (5 operations, 5 problem codes), migration 0210, a new app and a new CI job. The founder tests on physical
 phones through **Expo Go** only (founder decision of 2026-11-30). Verification: [AUDIT.md](AUDIT.md) B.41.
 

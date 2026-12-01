@@ -47,6 +47,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-41 | The currency of an import's prices: a currency the price column's header names ("Price (Rs)") counts for its plain numbers; the order cell, Currency column, wizard, header, organisation; the wizard's choice in the mapping; the dry run says it once; never converted | M2 | `openapi.yaml` (`ImportMappingColumn.currency`, `ImportTemplateColumn.currency`, `ImportColumnProfile.currency_hint`, summary and option texts), api-client; no migration |
 | ED-42 | Model stock and receiving: the units of each model by state (one grouped count over `asset_model_stock_idx`, location-scoped), a minimum per model with a low-stock alert queued by triggers and decided by the outbox relay (latch as a row), a delivery of N units in one all-or-nothing request; a **Models** tab under **Stock** (M2-REG-04) | M2 | `openapi.yaml` (4 operations, `AssetModel.min_in_stock`, the `receipt_id` list and label filter), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0190; ADR 0005 and 0008 amended |
 | ED-43 | Categories of every kind on Settings > Categories (kind on create, a Kind column and filter, restore, **New category** in the stock form); a deleted attachment's stored object and thumbnail are removed after the commit by the job `attachment.purge` (idempotent, retried), with a sweep for older deletes (M2-ACC-05, M2-FILE-05) | M2 | `openapi.yaml` (`restoreCategory`, the attachment delete text), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0200; ADR 0006 amended |
+| ED-44 | The mobile app foundation (0.3.1): Expo SDK 58 in Expo Go only, expo-router, isolated pnpm install with one React per app; mobile sign-in as authorization code + PKCE (S256) against the first-party sign-in, 15-minute bearer access token, rotating refresh token whose replay revokes the family, a phone as an `identity.session`; `GET /v1/capabilities`; the setup QR; MDM pre-fill and biometric unlock deferred (M3-MOB-01, -03, -04, -05, M3-AUTH-01) | M3 | `openapi.yaml` (4 mobile auth operations, `getCapabilities`, `SessionInfo.client`/`device_*`, `Me.tenant.slug`, `Me.auth.method` `mobile`, 5 problem codes, `bearerMobile`), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0210; ADR 0012 |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -851,3 +852,97 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   `test/registry/category-kinds.e2e.test.ts`, the contract walk, route replay and scoped replay, import retention), web
   unit tests, the mock e2e (axe in light and dark) and the real-stack e2e (`e2e-real/stock-categories.spec.ts`).
 - **Milestone.** M2 (M2-ACC-05, M2-FILE-05).
+
+## ED-44. The mobile app foundation: Expo Go, the mobile sign-in, the setup QR
+
+- **Decision** (v0.3.1; stories M3-MOB-01, M3-MOB-03, M3-MOB-04, M3-MOB-05, M3-AUTH-01; founder decision of 2026-11-30
+  that the app is tested only on physical phones through Expo Go).
+  - **Expo SDK 58 (58.1.0, React Native 0.88.1, React 19.3.0), the latest stable SDK on npm on 2026-11-30**, which the
+    plan pinned too. Expo Go runs only the latest SDK, so the founder's phones need the current Expo Go from the App Store
+    or Google Play (Expo Go for SDK 58). **Only libraries bundled in Expo Go** are used (`expo-router`, `expo-camera`,
+    `expo-secure-store`, `expo-crypto`, `expo-device`, `expo-constants`, `expo-linking`, `expo-status-bar`,
+    `react-native-screens`, `react-native-safe-area-context`, `@expo/metro-runtime`); no custom native module and no
+    config plugin that needs a development build. `scripts/check-expo-go.mjs` fails when a runtime dependency has native
+    code Expo Go does not bundle, or a bundled one at a version the SDK does not accept; `npx expo install --check` and
+    `expo-doctor` (20 checks) are clean. Minimum OS: iOS 16.4 (Xcode 26.4 for store builds, M3-MOB-02) and Android 7
+    (API 24), the SDK 58 floors; Node 22.13+.
+  - **expo-router** (file-based routes under `apps/mobile/src/app`) rather than React Navigation directly: it is Expo's
+    default, ships in Expo Go, wraps React Navigation, and gives deep links for free (label QR URLs in 0.3.2). Bottom
+    tabs from `expo-router/js-tabs` (Home, Scan, Me).
+  - **The pnpm workspace stays isolated** (no `nodeLinker: hoisted`): Expo's Metro config detects the monorepo and
+    follows pnpm's symlinks; `metro.config.js` resolves `react`, `react-dom` and `react-native` from the app wherever
+    they are imported. The web app keeps React 19.3.1 while React Native 0.88.1 ships a renderer built for exactly React
+    19.3.0, so **each app has its own React version and exactly one copy in its graph**: `scripts/check-single-react.mjs`
+    (CI job `mobile`) checks that `react`, `react-native` and `react-dom` each resolve to one version in the app's graph.
+    The `hoisted` fallback was not needed; web and API build and test unchanged. The workspace packages are consumed
+    from their built `dist/` (`api-client`, `schemas`, `ui-tokens`).
+  - **Theme and component kit**: one theme per scheme built from `packages/ui-tokens` (the web's colours, spacing, radii;
+    body 16, controls 44 pt, primary 52 pt), following the phone's light/dark setting; `Screen`, `Text`, `Button`,
+    `TextField`, `Card`, `Banner`, `ListItem` (design system section 7, M11), plain StyleSheet (no NativeWind).
+  - **Mobile sign-in = authorization code + PKCE against the first-party sign-in, in the app's own screens** (ED-04 named
+    OIDC in the system browser; there is no OIDC provider yet, so the password and the second factor are entered in the
+    app with the same PKCE binding; the system-browser path arrives with Google/Microsoft sign-in).
+    `POST /v1/auth/mobile/authorize` runs exactly the browser login (`AuthService.login`: account lookup, argon2id,
+    throttling per hashed email and per IP shared with the web, organisation choice, MFA challenge) and ends in a
+    **single-use code** (60 s, SHA-256 at rest) bound to `client_id`, `redirect_uri`, the S256 `code_challenge` and the
+    device; `POST /v1/auth/mobile/authorize/mfa` completes a TOTP or recovery code (a mobile challenge carries the
+    authorization request in `mfa_challenge.mobile_request`; the browser verify endpoint refuses it and vice versa).
+    `POST /v1/auth/mobile/token` redeems the code with the verifier: the code is spent by the first attempt, right or
+    wrong; a second redemption revokes what the first created (RFC 6749 4.1.2). Only `S256` exists: `plain` or a missing
+    challenge is `422` (no downgrade). The client is first-party and fixed (`MOBILE_CLIENT_ID`, default
+    `assettracker-mobile`; `MOBILE_REDIRECT_URIS`, default `assettracker://auth/callback`); others are `400 invalid-client`.
+  - **Tokens**: an access token `atm_…` (15 min, `MOBILE_ACCESS_TOKEN_MINUTES`) and a refresh token `atr_…` (lapses after
+    30 days unused, `MOBILE_REFRESH_IDLE_DAYS`; the sign-in ends after 90 days, `MOBILE_SESSION_ABSOLUTE_DAYS`); 256-bit
+    random, SHA-256 at rest (`identity.mobile_token`). **A phone is an `identity.session` row** (`client_kind='mobile'`,
+    no cookie token, `device_id`, `device_name`, `device_platform`): the refresh-token family. Each refresh spends the
+    presented token (`rotated_at`, an atomic update) and issues a new pair; **a spent refresh token presented again
+    revokes the session** (`401 refresh-token-reused`, security event `refresh_token_reused`, audit `session.revoked`),
+    so does a refresh token presented with another device id or client (`400 invalid-grant`). A new sign-in on the same
+    device ends the previous one. The device binding is the id the app generates once and keeps in secure storage (not
+    proof of possession; DPoP is later).
+  - **Revocation and distinguishable problems**: every request checks the session, so revoking takes effect at once: the
+    Security page (`GET/DELETE /v1/auth/sessions`), an administrator (`GET/DELETE /v1/users/{id}/sessions`), sign out
+    everywhere, a password change, an MFA reset, a disabled user. `SessionInfo` gained `client`, `device_name`,
+    `device_platform`. Codes: `access-token-expired` (refresh and retry), `device-signed-out` (the sign-in ended: wipe
+    and sign in), `refresh-token-reused`, `invalid-grant`, `invalid-client`. `POST /v1/auth/logout` with a bearer token
+    ends the phone's sign-in; `POST /v1/auth/mobile/revoke` (RFC 7009 style, always `204`) does with either token.
+  - **Bearer tokens go through the cookie's path**: `AuthenticationService` turns `atm_…` into the same `AuthContext` as
+    a cookie (`method: 'mobile'`): tenant from the stored session only (never a header), the tenant-active and host
+    checks, the user's grants, the MFA policy (a limited session stays limited), the location scope of ED-26,
+    `withTenantTx` under FORCE RLS. Self-service routes accept a person (`session` or `mobile`), never an API key; CSRF
+    stays required for cookie mutations and is not asked of bearer tokens (no ambient credential). A refresh token or a
+    code is never a bearer credential. Confirming an MFA enrolment with a bearer token marks the phone's session
+    MFA-verified in place (no cookie to rotate; `MfaEnrolmentConfirmed.csrf_token` is then absent). The route replay and
+    the scoped replay run every route a second time with a mobile bearer token.
+  - **Server onboarding**: `GET /v1/capabilities` (public, no tenant data: product, `api_version`, server version, the
+    mobile client, redirect URIs, PKCE and MFA methods, token lifetime, `min_app_version` = `MOBILE_MIN_APP_VERSION`,
+    default 0.3.1) instead of the architecture's `/.well-known/asset-tracker`, because only `/v1` reaches the API in
+    every deployment (Caddy, CloudFront). The app normalises the address (`https://` added, path dropped), requires
+    HTTPS unless `__DEV__` (Expo Go and development builds accept `http://` for a LAN stack such as
+    `http://192.168.1.101:3000`), checks `/v1/health` and `/v1/capabilities`, then stores it. **Setup QR**: Settings >
+    Organisation > **Connect the mobile app** shows `assettracker://setup?server=<address>&tenant=<slug>` (the address
+    defaults to the page's origin and can be edited; the organisation is optional); no secret is in it. `Me.tenant.slug`
+    added for it.
+  - **On the phone**: tokens, the device id and the server only in `expo-secure-store` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`);
+    a refresh 30 s before expiry, one at a time (a parallel second refresh would look like a replay); sign-out and a
+    server-ended sign-in wipe the tokens and every in-memory cache (the user, the API client and its ETags); the server
+    address stays until "Use another server".
+  - **Deferred**: MDM managed app configuration (reading iOS AppConfig / Android managed configurations needs a native
+    module Expo Go does not bundle: with the first development build, M3-MOB-02); biometric unlock on resume (optional
+    and off by default; Face ID needs a usage string only a development build carries: a later 0.3.x); EAS profiles and
+    store builds (M3-MOB-02, founder accounts F-06 to F-08).
+  - **Versions**: `apps/mobile` joins the "all versions equal" rule (its `package.json` and `app.json` `expo.version`
+    are 0.3.1, bumped with the six others). Store build numbers (iOS `buildNumber`, Android `versionCode`) are separate
+    and arrive with EAS (M3-MOB-02).
+- **Rationale.** The founder tests with Expo Go only, so anything outside Expo Go would block the walk-through. Reusing
+  the browser login keeps one throttle, one tenant choice and one MFA path; a session row per phone makes the existing
+  device lists, revocations and their tests apply to phones without new code paths. Short access tokens plus checking the
+  session on every request give immediate revocation without a deny-list.
+- **Consequences.** Contract (gen.mjs block `[ED-44]`, 215 operations): `mobileAuthorize`, `mobileAuthorizeMfa`,
+  `mobileToken`, `mobileRevoke`, `getCapabilities`, the `Mobile*` schemas and `CapabilitiesResponse`, security scheme
+  `bearerMobile`. Migration 0210 (range 0210-0219): `identity.session` columns and checks, `identity.mobile_auth_code`,
+  `identity.mobile_token`, `mfa_challenge.mobile_request`, three security event types. Configuration: the six `MOBILE_*`
+  variables. ADR 0012 records the mobile auth design. Tests: `test/auth/mobile-auth.e2e.test.ts`, the role matrix
+  (mobile = session for every operation), route replay and scoped replay with bearer tokens, the app's unit tests
+  (jest-expo, React Native Testing Library) and the app's JavaScript against a live API (`test:live`).
+- **Milestone.** M3 (0.3.1).

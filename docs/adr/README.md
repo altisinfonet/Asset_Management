@@ -19,6 +19,7 @@ numbered `ED-nn` in [`../engineering/decisions.md`](../engineering/decisions.md)
 | [0009](0009-repairs-notifications-views-exports.md)          | Repairs, notifications (NOTIFIER port, subscriber table, digest), saved views, CSV export | PROPOSED, needs founder sign-off | 2026-11-19 | M2-MNT-01, M2-NOT-01, M2-REG-01/02, M2-AUTH-01 |
 | [0010](0010-csv-xlsx-import.md)                              | CSV / XLSX import with a mandatory dry run (streaming parsers, stored rows, one job per batch, Google Admin preset) | PROPOSED, needs founder sign-off | 2026-11-24 | M2-IMP-01..07, M2-OPS-01 |
 | [0011](0011-loaner-pools.md)                                 | Loaner pools: a loan is an assignment with a pool, quick flows by scanning, once-per-state alerts | PROPOSED, needs founder sign-off | 2026-11-24 | M2-LOAN-01..04, M2-LIFE-09 |
+| [0012](0012-mobile-authentication.md)                        | Mobile authentication: authorization code + PKCE against the first-party sign-in, rotating refresh tokens, a phone is a session | PROPOSED, needs founder sign-off | 2026-12-01 | M3-AUTH-01, M3-MOB-04 |
 
 Status values: `PROPOSED` (written by Claude, waiting for the founder), `ACCEPTED`, `SUPERSEDED by
 ADR nnnn`, `REJECTED`. An accepted ADR is not edited except to fix mistakes or to mark it superseded;

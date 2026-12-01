@@ -74,7 +74,9 @@ Tags: **M1** / **M2**. All `app.*` tables are tenant-scoped with RLS; all `ident
 | `identity.credential` | M1 | Password hash and lockout state | `password_hash` (argon2id PHC), `failed_attempts`, `locked_until`, `must_change` | 1:1 user_account |
 | `identity.mfa_factor` | M1 | **MFA-ready**: TOTP and WebAuthn/passkey factors | `type`, `secret_encrypted bytea` (envelope), `credential_id`, `public_key`, `sign_count`, `confirmed_at` | N:1 user_account; unique `credential_id` |
 | `identity.mfa_recovery_code` | M1 | One-time recovery codes (hashed) | `code_hash`, `used_at` | N:1 user_account |
-| `identity.session` | M1 | Server-side sessions; cookie holds a random token, only its SHA-256 is stored | `token_hash` unique, `auth_method`, `mfa_verified_at`, `idle_expires_at`, `expires_at`, `revoked_at`, `ip`, `user_agent` | N:1 user_account; partial index on live sessions per user |
+| `identity.session` | M1 (M3) | Server-side sessions; cookie holds a random token, only its SHA-256 is stored. [0210, ED-44] A phone signed in to the mobile app is a session too: `client_kind='mobile'`, no cookie token, the device; it is the refresh-token family | `token_hash` unique (null for mobile), `auth_method`, `mfa_verified_at`, `idle_expires_at` (mobile: refresh lapses unused), `expires_at`, `revoked_at`, `ip`, `user_agent`, `client_kind`, `client_id`, `device_id`, `device_name`, `device_platform` | N:1 user_account; partial index on live sessions per user and on live mobile sessions per device |
+| `identity.mobile_auth_code` | M3 | [0210, ED-44] Mobile authorization codes: 60 s, single use, bound to client, redirect URI, PKCE S256 challenge and device | `code_hash` PK, `code_challenge`, `client_id`, `redirect_uri`, `device_*`, `mfa_verified`, `expires_at`, `consumed_at`, `session_id` (what the redemption created; a replay revokes it) | composite FK user_account; FK session ON DELETE SET NULL |
+| `identity.mobile_token` | M3 | [0210, ED-44] Bearer access tokens (15 min) and refresh tokens of a mobile session (SHA-256 only); a refresh token is spent once | `token_hash` PK, `kind` (`access`/`refresh`), `expires_at`, `rotated_at` | N:1 session ON DELETE CASCADE |
 | `identity.api_key_lookup` | M1 | **API keys hashed**: prefix -> hash + ids | `key_prefix` PK, `key_hash bytea`, `tenant_id`, `api_key_id` | composite FK app.api_key, ON DELETE CASCADE |
 | `identity.invitation_token` | M1 | Invitation token hash -> invitation | `token_hash` PK, `expires_at` | composite FK app.invitation, CASCADE |
 | `identity.external_identity` | M1 | OIDC login (Google/Microsoft): (provider, subject) -> account | PK `(provider, subject, tenant_id)` | composite FK user_account |
@@ -900,7 +902,7 @@ Full text, rationale and consequences are in `decisions.md`.
 | 6. Location scoping outside RLS | `ancestor_ids` in the repository layer; no `ltree` | ED-07 |
 | 7. PostgreSQL version floor | `uuidv7()` defaults removed; 16, 17 and 18 supported (done in `schema.sql`) | ED-08 |
 | 8. `asset_history` partitioning | Monthly partitions from day one (done in `schema.sql`) | ED-09 |
-| 9. Mobile auth | OIDC + PKCE, short-lived access token, rotating refresh token; endpoints in M3 | ED-04 |
+| 9. Mobile auth | OIDC + PKCE, short-lived access token, rotating refresh token; built in M3 (0.3.1, migration 0210) | ED-04, ED-44 |
 | 11. Import credentials | Encrypted `integration_connection` table, M5 | ED-10 |
 | 12. Accessory partial returns | `quantity_returned` column (done in `schema.sql` and `openapi.yaml`) | ED-11 |
 | 13. Asset tag reuse | Never reused | ED-12 |
@@ -914,12 +916,7 @@ Full text, rationale and consequences are in `decisions.md`.
 - `stocktake_item`: one row per expected asset (a snapshot taken at start) or per unexpected scan, with the outcome (found, missing, unexpected, found in another location), who scanned it and when, and the location where it was found. Completing a stocktake may apply location changes and mark missing assets through the normal asset services, so history and audit are written.
 - New permissions (`stocktake:read`, `stocktake:manage`) and endpoints under `/v1/stocktakes`. Same tenancy rules as every table (`tenant_id`, composite FKs, FORCE RLS).
 
-**Planned M3 endpoints (mobile auth, ED-04).** The Expo app signs in with the OIDC authorization-code flow with PKCE and keeps a short-lived access token and a rotating refresh token:
-
-- `POST /v1/auth/token`: exchanges an authorization code plus `code_verifier`, or a refresh token, for a new access token and a new refresh token.
-- `POST /v1/auth/token/revoke`: revokes one refresh-token family (per device sign-out).
-- A new `identity` table for hashed refresh tokens (token hash, family id, tenant, user, device label, expires, rotated and revoked timestamps); reuse of an already rotated token revokes the family.
-- Names and shapes are provisional until M3; the contract today has only the session cookie and API-key bearer auth.
+**M3 mobile auth: built in 0.3.1 (ED-04 as decided, ED-44 as built; migration 0210).** The Expo app signs in with the authorization code flow and PKCE (S256 only) against the first-party sign-in: `POST /v1/auth/mobile/authorize` (and `/authorize/mfa`) returns a single-use code, `POST /v1/auth/mobile/token` redeems it (or rotates a refresh token), `POST /v1/auth/mobile/revoke` ends a phone's sign-in. The refresh-token family is an `identity.session` row with `client_kind='mobile'`, so phones are listed and revoked with the browsers; the tokens are rows of `identity.mobile_token`, the codes of `identity.mobile_auth_code` (section 3.2). A replayed refresh token or code revokes the family.
 
 **Planned for M4 (first real users).** The narrow `identity` role and pool, and the retention role (section 2, item 12). **Planned for M5.** The `integration_connection` table (section 2, item 12).
 

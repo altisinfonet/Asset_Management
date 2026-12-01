@@ -1870,10 +1870,12 @@ CREATE TABLE identity.mfa_recovery_code (
 );
 CREATE INDEX mfa_recovery_code_user_idx ON identity.mfa_recovery_code (tenant_id, user_id) WHERE used_at IS NULL;
 
--- Server-side browser sessions; the cookie holds a random token, only its SHA-256 is stored.
+-- Server-side sessions; the cookie holds a random token, only its SHA-256 is stored.
+-- [0210, ED-44] A phone signed in to the mobile app is a session too (client_kind 'mobile', no cookie
+-- token, its device): the refresh-token family; its tokens are rows of identity.mobile_token.
 CREATE TABLE identity.session (
   id               uuid PRIMARY KEY,
-  token_hash       bytea NOT NULL UNIQUE,
+  token_hash       bytea UNIQUE,
   tenant_id        uuid NOT NULL,
   user_id          uuid NOT NULL,
   auth_method      text NOT NULL CHECK (auth_method IN ('password','oidc','saml')),
@@ -1885,11 +1887,62 @@ CREATE TABLE identity.session (
   revoked_at       timestamptz,
   ip               inet,
   user_agent       text,
+  client_kind      text NOT NULL DEFAULT 'browser' CHECK (client_kind IN ('browser','mobile')),
+  client_id        text CHECK (client_id IS NULL OR client_id ~ '^[a-z0-9][a-z0-9._-]{2,63}$'),
+  device_id        text CHECK (device_id IS NULL OR device_id ~ '^[A-Za-z0-9._:-]{8,128}$'),
+  device_name      text CHECK (device_name IS NULL OR length(device_name) BETWEEN 1 AND 100),
+  device_platform  text CHECK (device_platform IS NULL OR device_platform IN ('ios','android','other')),
   FOREIGN KEY (tenant_id, user_id) REFERENCES app.user_account (tenant_id, id),
-  CHECK (idle_expires_at <= expires_at)
+  CHECK (idle_expires_at <= expires_at),
+  CONSTRAINT session_client_shape_check CHECK (
+    (client_kind = 'browser' AND token_hash IS NOT NULL AND client_id IS NULL AND device_id IS NULL
+       AND device_name IS NULL AND device_platform IS NULL)
+    OR
+    (client_kind = 'mobile' AND token_hash IS NULL AND client_id IS NOT NULL AND device_id IS NOT NULL
+       AND device_platform IS NOT NULL))
 );
 CREATE INDEX session_user_idx ON identity.session (tenant_id, user_id) WHERE revoked_at IS NULL;
 CREATE INDEX session_expiry_idx ON identity.session (expires_at);
+CREATE INDEX session_device_idx ON identity.session (tenant_id, user_id, device_id)
+  WHERE client_kind = 'mobile' AND revoked_at IS NULL;
+
+-- [0210, ED-44] Mobile authorization codes (60 s, single use, bound to client, redirect URI, PKCE S256
+-- challenge and device). A second redemption revokes the session the first one created.
+CREATE TABLE identity.mobile_auth_code (
+  code_hash       bytea PRIMARY KEY,
+  tenant_id       uuid NOT NULL,
+  user_id         uuid NOT NULL,
+  client_id       text NOT NULL CHECK (client_id ~ '^[a-z0-9][a-z0-9._-]{2,63}$'),
+  redirect_uri    text NOT NULL CHECK (length(redirect_uri) BETWEEN 1 AND 300),
+  code_challenge  text NOT NULL CHECK (code_challenge ~ '^[A-Za-z0-9_-]{43}$'),
+  device_id       text NOT NULL CHECK (device_id ~ '^[A-Za-z0-9._:-]{8,128}$'),
+  device_name     text CHECK (device_name IS NULL OR length(device_name) BETWEEN 1 AND 100),
+  device_platform text NOT NULL CHECK (device_platform IN ('ios','android','other')),
+  mfa_verified    boolean NOT NULL,
+  expires_at      timestamptz NOT NULL,
+  consumed_at     timestamptz,
+  session_id      uuid REFERENCES identity.session (id) ON DELETE SET NULL,
+  CHECK (session_id IS NULL OR consumed_at IS NOT NULL),
+  ip              inet,
+  user_agent      text,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (tenant_id, user_id) REFERENCES app.user_account (tenant_id, id)
+);
+CREATE INDEX mobile_auth_code_expiry_idx ON identity.mobile_auth_code (expires_at);
+
+-- [0210, ED-44] Bearer access tokens (15 min) and refresh tokens of mobile sessions (SHA-256 only).
+-- A refresh token is spent once (rotated_at); presenting a spent one revokes the session.
+CREATE TABLE identity.mobile_token (
+  token_hash bytea PRIMARY KEY,
+  session_id uuid NOT NULL REFERENCES identity.session (id) ON DELETE CASCADE,
+  kind       text NOT NULL CHECK (kind IN ('access','refresh')),
+  expires_at timestamptz NOT NULL,
+  rotated_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (kind = 'refresh' OR rotated_at IS NULL)
+);
+CREATE INDEX mobile_token_session_idx ON identity.mobile_token (session_id);
+CREATE INDEX mobile_token_expiry_idx ON identity.mobile_token (expires_at);
 
 -- API keys: Bearer secret = <prefix>.<secret>; lookup by prefix, compare SHA-256 of the secret.
 -- Scopes / expiry / revocation live in app.api_key (RLS); revoking also deletes this row.
@@ -2132,6 +2185,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON identity.session            TO app_user;
 GRANT SELECT, INSERT, DELETE         ON identity.api_key_lookup     TO app_user;
 GRANT SELECT, INSERT, DELETE         ON identity.invitation_token   TO app_user;
 GRANT SELECT, INSERT, DELETE         ON identity.external_identity  TO app_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mobile_auth_code   TO app_user;  -- [0210, ED-44]
+GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mobile_token       TO app_user;  -- [0210, ED-44]
 
 -- -----------------------------------------------------------------------------
 -- B18. Schema lint (also usable in CI: SELECT * FROM app.schema_lint();). Returns violations.

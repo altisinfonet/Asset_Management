@@ -22,4 +22,9 @@ module.exports = {
     `node_modules/(?!(?:\\.pnpm/[^/]+/node_modules/)?(?:${transformed})(?:/|$))`,
   ],
   clearMocks: true,
+  // The first component test of a file renders React Native for the first time: its lazily required
+  // modules are transformed and evaluated INSIDE that test, about 3 s on an idle 4-vCPU Linux runner.
+  // In the root `turbo run lint typecheck test build` the same test runs next to the web build, tsc and
+  // ESLint and took over jest's default 5 s (AUDIT B.42); later tests of the file take milliseconds.
+  testTimeout: 30_000,
 };

@@ -100,10 +100,11 @@ describe.skipIf(!dbEnabled)('auth security', () => {
         };
         const samples = { known: [] as number[], unknown: [] as number[] };
         await new Client(slow.app).login(email, 'warm-up-warm-up-1'); // dummy hash + pools warm
-        for (let i = 0; i < 6; i++) {
+        const knownOnce = async () =>
           samples.known.push(
             await time(() => new Client(slow.app).login(email, 'wrong-password-1234')),
           );
+        const unknownOnce = async (i: number) =>
           samples.unknown.push(
             await time(() =>
               new Client(slow.app).login(
@@ -112,14 +113,27 @@ describe.skipIf(!dbEnabled)('auth security', () => {
               ),
             ),
           );
+        // Interleaved, alternating which path goes first, so a burst of load on a shared CI runner
+        // lands on both paths instead of on one.
+        for (let i = 0; i < 10; i++) {
+          if (i % 2 === 0) {
+            await knownOnce();
+            await unknownOnce(i);
+          } else {
+            await unknownOnce(i);
+            await knownOnce();
+          }
         }
         const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
         const known = median(samples.known);
         const unknown = median(samples.unknown);
-        // Both paths run exactly one argon2 verification (tens of ms); the rest is noise.
+        // Both paths run exactly one argon2 verification (tens of ms); the rest is noise. The leak this
+        // guards against is an order of magnitude (no verification for an unknown email: ratio near
+        // 0.1; two of them: near 2+), so the band is 0.5-2.0. A 0.6-1.6 band with six samples failed
+        // on hosted runners at 1.64 with no code change (AUDIT B.30, B.40, B.42).
         expect(known).toBeGreaterThan(10);
-        expect(unknown / known).toBeGreaterThan(0.6);
-        expect(unknown / known).toBeLessThan(1.6);
+        expect(unknown / known).toBeGreaterThan(0.5);
+        expect(unknown / known).toBeLessThan(2.0);
       } finally {
         await slow.app.close();
       }

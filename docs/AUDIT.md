@@ -1584,6 +1584,12 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   reads of QR and Code128 labels, not found for unknown and other-organisation labels, torch, permission and manual
   entry, continuous scan, the asset card (incl. the asset photo, step 17), dark mode, large text, TalkBack and the scan
   timings on Me.
+- **Hosted run on 0.3.2 (`aa3210a`):** the Postgres 18 direct step failed only on the known timing test
+  (`auth-security.e2e.test.ts` "spends the same time on an unknown email as on a wrong password", ratio 1.64 against
+  1.6; borderline before in B.30, B.40, B.42) with no code change behind it. The test now takes ten samples per path,
+  interleaved with alternating order so a burst of runner load lands on both paths, and accepts a 0.5-2.0 band instead
+  of 0.6-1.6. The leak it guards against is an order of magnitude (no argon2 verification for an unknown email, ratio
+  near 0.1; or two, near 2+), which the band still catches. Test-only change; typecheck and lint clean.
 ---
 
 ## C. Open items

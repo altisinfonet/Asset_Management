@@ -1165,12 +1165,12 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E3.2 Scanning and lookup
 
 - **M3-SCAN-01** - Camera scanner component. Size: M - Owner: Claude - Deps: M3-MOB-01
-  - [ ] `expo-camera` scanning for QR, Code128 and DataMatrix with continuous mode, torch toggle, haptic/sound feedback, debounce of repeated reads and a manual-entry fallback.
-  - [ ] Permission denied/blocked flows have clear recovery UX.
-  - [ ] Scan-to-result time measured and logged for the beta comparison (M3-QA-04).
+  - [x] `expo-camera` scanning for QR, Code128 and DataMatrix with continuous mode, torch toggle, haptic/sound feedback, debounce of repeated reads and a manual-entry fallback. (0.3.2, ED-45: also Code39 and EAN-13; haptics only, no sound; a 2 s repeat window; continuous scan in Lookup mode, the other modes arrive with their flows)
+  - [x] Permission denied/blocked flows have clear recovery UX. (0.3.2: explain and ask, ask again after a refusal, **Open settings** when blocked or restricted, **Enter tag manually** in every state)
+  - [x] Scan-to-result time measured and logged for the beta comparison (M3-QA-04). (0.3.2: read to card on screen, the last 20 in memory, the Me tab and the Metro console)
 - **M3-SCAN-02** - Scan resolve and asset card. Size: M - Owner: Claude - Deps: M3-SCAN-01, M2-TAG-01
-  - [ ] `scan/resolve` result shows asset summary, status, holder, location and the actions allowed for the caller's role; out-of-scope or unknown codes show "not found" without leaking existence.
-  - [ ] Both label forms work (QR URL and Code128 tag); scanning a label from another tenant shows not found.
+  - [x] `scan/resolve` result shows asset summary, status, holder, location and the actions allowed for the caller's role; out-of-scope or unknown codes show "not found" without leaking existence. (0.3.2: the asset card, actions listed as coming in 0.3.3/0.3.4; no API change, ED-45)
+  - [x] Both label forms work (QR URL and Code128 tag); scanning a label from another tenant shows not found. (0.3.2: live tests, both fetch variants; the founder's phone run is the 0.3.2 checklist)
 
 ### E3.3 Custody flows and retry queue
 

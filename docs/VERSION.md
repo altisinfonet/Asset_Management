@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.3.1** (milestone M3, the first mobile release: the Expo app in Expo Go and the mobile sign-in). Tag `v0.3.1`; see the entry below for the commit.
+**Current version: 0.3.2** (milestone M3: scan a label with the phone's camera and see the asset card). Tag `v0.3.2`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -40,6 +40,68 @@ commit (`git tag -a v0.2.4 -m "0.2.4: …"`) and push the tag.
 **Tags:** `v0.1.0` (`6634c54`), `v0.2.1` (`916b15c`) and `v0.2.2` (`2f7c467`) were added afterwards on their release merges;
 their `package.json` files still say `0.0.0` because versions were only introduced with 0.2.3. `v0.2.3` points at the commit
 that set the versions (the release content itself is `2d9a14b` plus that commit).
+
+---
+
+## 0.3.2 - 2026-12-01 - Scan a label with the phone and see the asset
+
+The second M3 release (stories M3-SCAN-01, M3-SCAN-02). Branch `mobile-scan` from `main` (`41b67a1`); the release commit
+is tagged `v0.3.2`. One decision entry (ED-45). **No API contract, schema or migration change**: the card is built from
+endpoints that already exist. The app still runs in **Expo Go** only (no new native module: `expo-haptics` is bundled
+in Expo Go). Verification: [AUDIT.md](AUDIT.md) B.43. Also in this version: the fixes of "CI green, part 2"
+([AUDIT.md](AUDIT.md) B.42), released here.
+
+### Added
+
+- **Scan tab** (wireframe MOB-02): the camera full screen with a frame to aim, **Light** (torch), a short vibration when
+  a label is read (a different one when nothing matches), the **Last:** line with the latest result, and **Enter tag
+  manually** for a label the camera cannot read. Reads the labels' **QR code** (the label URL, whatever server address
+  it was printed with), the **Code128** barcode (the asset tag) and **DataMatrix**, plus Code39 and EAN-13. The same
+  label held in front of the camera opens the card once, not again and again. **Continuous scan** keeps the camera open
+  and shows each asset in the **Last:** line (tap it to open the card). **Scan a label** on Home opens this tab.
+- **Camera permission**: the app explains why it wants the camera and asks; if it was refused, it asks again; if it is
+  turned off for the app (or restricted on the phone), **Open settings** goes to the phone's settings, and **Enter tag
+  manually** always works.
+- **Asset card** (wireframe MOB-03): the picture (when the asset has one), tag, name, status, who has it ("With J.
+  Okafor", "Checked out to Library") and until when, with **Overdue** when late, then **Location** (the full path,
+  "Main building / Block B / Room 204"), **Model** (with the maker), **Category** and **Serial**. **Actions** lists what
+  this user may do with this asset now (from the server): **Check out**, **Check in**, **Transfer** ("Coming in
+  0.3.3"), **Log a repair** ("Coming in 0.3.4"); none of them is active yet, and a Viewer sees none. Pull down to read
+  it again; **‹ Scan** or **Scan next** goes back to the camera, ready for the next label.
+- **Not found without a leak**: a code that is unknown, a label of another organisation and an asset outside the user's
+  locations all read the same: **No asset with that label**, with **Try again** and **Enter manually**. A serial number
+  shared by several assets, too many misses in a row, no connection, and accessory or consumable labels each say what
+  happened.
+- **Recently changed** on Home: tapping an asset opens its card.
+- **Scan timings** on the **Me** tab: the time from the camera reading a label to the card (or the answer) on screen for
+  the last scans and their median (kept on the phone only, until sign-out; also printed in the Metro terminal), for the
+  comparison with web scanning in the beta (M3-QA-04).
+
+### Changed
+
+- The web's scan field and the phone read scanned text with the same code (`packages/schemas`: a label URL on any host
+  gives its last path segment; a tag or label code is kept); the web behaves exactly as before.
+- The app's signed-in screens are a stack: the tabs and, above them, the asset card.
+- Versions: all `package.json` files and `apps/mobile/app.json` are 0.3.2. The server still accepts the 0.3.1 app
+  (`MOBILE_MIN_APP_VERSION` stays 0.3.1).
+
+### Fixed
+
+- **The Viewer's home offered Stocktake** (phone checklist step 18): the entry also needs asset update or audit access
+  (founder decision of 2026-12-01: technicians, asset managers, administrators and auditors run a stocktake, never a
+  Viewer). Found by the automated run of the 0.3.1 checklist; on `main` since then, released here.
+- **An open app did not notice a sign-in ended from the web** until it was started again (step 15): a tab switch and the
+  app coming back to the front now ask the server, so the sign-in screen with the notice appears at once, and an access
+  token that ran out in the background is refreshed (step 19).
+- **CI green, part 2** (AUDIT B.42): the app's first component test no longer times out inside the root build; a
+  password-reset link is no longer dropped while the connection pool is busy (background reset transactions wait up to
+  30 s for a connection); the critical `cross-spawn` advisory under Expo is fixed with an override to 7.1.2.
+
+### Not in this release
+
+- Check-out, check-in and transfer from the card (0.3.3), photos and repairs (0.3.4), stocktake (0.3.5); a scan mode
+  picker (arrives with those flows); a beep on a read (haptics only); creating an asset from an unknown label
+  (M3-FLOW-06). The device test matrix with printed labels on several phones is M3-QA-01.
 
 ---
 

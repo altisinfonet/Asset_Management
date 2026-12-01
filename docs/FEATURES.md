@@ -8,7 +8,7 @@ stories behind it. Planned work from M2 wave 3 to M6 is included so this page sh
 released; the founder acceptance is deferred until the hardware and real files are there) · M3 mobile app · M4 self-hosted edition (first real users) · M5 Snipe-IT importer, reports, webhooks, licences ·
 M6 Cloud SaaS launch. Stories are in [05_backlog.md](05_backlog.md) (`M<n>-<AREA>-<nn>`; the table shows the short form, for
 example `AUTH-02` is `M1-AUTH-02`). The release each feature arrived in is in [VERSION.md](VERSION.md); the API behind it is in
-[API.md](API.md). Current version: **0.3.1**.
+[API.md](API.md). Current version: **0.3.2**.
 
 This page is maintained by hand: update the status here whenever a story changes state (see
 [`engineering/contributing.md`](engineering/contributing.md)).
@@ -35,7 +35,7 @@ location scoping, people and logins, K-12 mapping, receiving stock) are in [guid
 | Dashboard                                     | ✅ five tiles, status and utilisation charts, needs-attention panels (0.2.7); fuller dashboard planned (M5) |
 | Import                                        | ✅ wizard, engine and API (M2 wave 3)                                           |
 | Loaner pool                                   | ✅ pools, desk, dashboard, alerts (M2 wave 3)                                   |
-| Mobile app                                    | 🟡 0.3.1: the app in Expo Go, connect, sign-in, home; field flows next (M3)     |
+| Mobile app                                    | 🟡 0.3.2: the app in Expo Go, connect, sign-in, home, scan a label and see the asset card; custody flows next (M3) |
 | Self-hosted edition                           | ⏳ M4 (a development Compose stack exists today)                                |
 | Reports, webhooks, licences, audit log screen | ⏳ M5                                                                           |
 | Cloud SaaS                                    | ⏳ M6                                                                           |
@@ -143,14 +143,14 @@ location scoping, people and logins, K-12 mapping, receiving stock) are in [guid
 
 | Feature                            | What it does                                                                                                                                                                     | Status | Milestone | Stories                                                |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----: | :-------: | ------------------------------------------------------ |
-| QR and scan-code lookup            | Each asset has an opaque public code; a scanned QR (`/s/<code>`), label code, asset tag or exact serial opens the asset; unknown codes reveal nothing                            |   ✅   |    M2     | TAG-01                                                 |
+| QR and scan-code lookup            | Each asset has an opaque public code; a scanned QR (`/s/<code>`), label code, asset tag or exact serial opens the asset; unknown codes reveal nothing. Since 0.3.2 the web and the phone read scanned text with one shared parser (a label URL on any host) |   ✅   |    M2     | TAG-01                                                 |
 | USB barcode scanner and scan panel | Keyboard-wedge scanner or manual entry resolves a code anywhere in the app, with a batch mode; after a scan opens an asset the cursor stays in the scan box for the next label, and the asset is announced (0.2.9, ED-39)                                                                                    |   🟡   |    M2     | LIFE-08 (needs a test with the founder's real scanner) |
 | Label sheets (PDF)                 | Choose assets (selection or the current filter), a template, a start position, QR and/or Code128 and fields; generated in the background with a download link and a notification; **Open PDF** shows the sheet in a new tab (0.2.8), **Download PDF** saves it |   ✅   |    M2     | TAG-02, TAG-03                                         |
 | Six label templates                | Fixed templates including Avery 5163 and A4 24-up, with calibration offsets                                                                                                      |   ✅   |    M2     | TAG-02                                                 |
 | Print and scan calibration         | Verify the templates against real label stock and scanners (die-line geometry is unverified until then)                                                                          | ⏳ 👤  |    M2     | M2-TAG-04                                              |
 | Label copies, outlines and logo    | Available in the API, no screen yet                                                                                                                                              |   🟡   |    M2     | TAG-03                                                 |
 | Camera scanning in the browser     | QR and barcodes with a ZXing fallback for iOS Safari (Should)                                                                                                                    |   ⏳   |    M3     | M3-WEB-01                                              |
-| Camera scanning on the phone       | QR, Code128 and DataMatrix in the Expo app, with a manual-entry fallback                                                                                                         |   ⏳   |    M3     | M3-SCAN-01, M3-SCAN-02                                 |
+| Camera scanning on the phone       | Since 0.3.2: the Scan tab reads QR, Code128 and DataMatrix (plus Code39, EAN-13) with the torch, a vibration per result, a 2 s repeat window, continuous scan, **Enter tag manually** and clear camera-permission recovery (**Open settings**); a match opens the asset card, every miss (unknown, other organisation, outside the user's locations) reads "No asset with that label"; scan-to-card times on the Me tab. Read rates on several real phones and printed labels: M3-QA-01 |   ✅   |    M3     | M3-SCAN-01, M3-SCAN-02                                 |
 
 ## 9. Stock (models, accessories and consumables)
 
@@ -261,8 +261,9 @@ location scoping, people and logins, K-12 mapping, receiving stock) are in [guid
 
 | Feature                                      | What it does                                                                                                                                                       | Status | Milestone | Stories                                       |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----: | :-------: | --------------------------------------------- |
-| Expo app foundation (iOS and Android)        | Since 0.3.1: runs in Expo Go (guide 10); light and dark from the web tokens; tabs Home, Scan, Me; a role-aware home with the user, organisation, the actions of the role and the assets changed last | 🟡 (foundation ✅) | M3 | M3-MOB-01, M3-MOB-05 |
-| Field flows on the phone                     | Scan a label, see the asset, check out, check in or transfer, photograph, log a repair; online-first with a retry queue that replays with the same Idempotency-Key |   ⏳   |    M3     | M3-SCAN-01..02, M3-FLOW-01..06                |
+| Expo app foundation (iOS and Android)        | Since 0.3.1: runs in Expo Go (guide 10); light and dark from the web tokens; tabs Home, Scan, Me; a role-aware home with the user, organisation, the actions of the role and the assets changed last (a tap opens the asset card since 0.3.2) | 🟡 (foundation ✅) | M3 | M3-MOB-01, M3-MOB-05 |
+| Asset card on the phone                      | Since 0.3.2: picture, tag, name, status, holder and due date with Overdue, location path, model with maker, category, serial, and the actions the server allows this user now (listed with the release that brings them; none for a Viewer); pull to refresh; built from existing endpoints (ED-45) |   ✅   |    M3     | M3-SCAN-02                                    |
+| Field flows on the phone                     | Check out, check in or transfer from the card (0.3.3), photograph, log a repair; online-first with a retry queue that replays with the same Idempotency-Key |   ⏳   |    M3     | M3-FLOW-01..06                                |
 | Server setup by address or QR code           | Since 0.3.1: type the server address (HTTPS; http only in Expo Go / development) or scan the setup QR of Settings > Organisation > Connect the mobile app; the app checks `/v1/health` and `/v1/capabilities`. MDM pre-set address later (development build) | 🟡 | M3 | M3-MOB-03 |
 | Sign-in on the phone                         | Since 0.3.1: email and password, organisation choice, 6-digit code sent by itself or a recovery code; tokens only in the phone's secure storage; automatic refresh; signed out from the web at once. Biometric unlock later (optional) | 🟡 (biometric ⏳) | M3 | M3-MOB-04 |
 | EAS builds, TestFlight, Play testing         | Development, staging and production builds, internal testers                                                                                                       |   ⏳   |    M3     | M3-MOB-02                                     |
@@ -297,7 +298,7 @@ Plain, task-based guides with screenshots generated from the seeded stack (`docs
 | [People and logins](guides/07-people-and-logins.md) | People versus users, linking and unlinking with an example | ✅ draft | M2 | DOC-01 |
 | [Schools (K-12) mapping](guides/08-schools-k12-mapping.md) | Student ID, homeroom, device and cart number mapped onto the tracker | ✅ draft | M2 | DOC-01 |
 | [Receive stock](guides/09-receive-stock.md) | Receiving a delivery by serial number, printing its labels, the counts by state, a minimum, the Low stock badge and bell entry, what a site-limited user sees | ✅ draft (0.2.12) | M2 | DOC-01, M2-REG-04 |
-| [Try the mobile app on your phone](guides/10-mobile-app-testing.md) | Expo Go on an iPhone or Android phone, Metro in LAN mode on this PC, the setup QR, signing in, signing a phone out from the web, troubleshooting (firewall, Wi-Fi, Expo Go SDK) | ✅ draft (0.3.1) | M3 | M3-MOB-01..05 |
+| [Try the mobile app on your phone](guides/10-mobile-app-testing.md) | Expo Go on an iPhone or Android phone, Metro in LAN mode on this PC, the setup QR, signing in, signing a phone out from the web, printing a few labels and scanning them (0.3.2), troubleshooting (firewall, Wi-Fi, Expo Go SDK, the camera) | ✅ draft (0.3.2) | M3 | M3-MOB-01..05, M3-SCAN-01..02 |
 
 ## Not scheduled
 

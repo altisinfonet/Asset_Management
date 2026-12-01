@@ -48,6 +48,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-42 | Model stock and receiving: the units of each model by state (one grouped count over `asset_model_stock_idx`, location-scoped), a minimum per model with a low-stock alert queued by triggers and decided by the outbox relay (latch as a row), a delivery of N units in one all-or-nothing request; a **Models** tab under **Stock** (M2-REG-04) | M2 | `openapi.yaml` (4 operations, `AssetModel.min_in_stock`, the `receipt_id` list and label filter), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0190; ADR 0005 and 0008 amended |
 | ED-43 | Categories of every kind on Settings > Categories (kind on create, a Kind column and filter, restore, **New category** in the stock form); a deleted attachment's stored object and thumbnail are removed after the commit by the job `attachment.purge` (idempotent, retried), with a sweep for older deletes (M2-ACC-05, M2-FILE-05) | M2 | `openapi.yaml` (`restoreCategory`, the attachment delete text), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0200; ADR 0006 amended |
 | ED-44 | The mobile app foundation (0.3.1): Expo SDK 58 in Expo Go only, expo-router, isolated pnpm install with one React per app; mobile sign-in as authorization code + PKCE (S256) against the first-party sign-in, 15-minute bearer access token, rotating refresh token whose replay revokes the family, a phone as an `identity.session`; `GET /v1/capabilities`; the setup QR; MDM pre-fill and biometric unlock deferred (M3-MOB-01, -03, -04, -05, M3-AUTH-01) | M3 | `openapi.yaml` (4 mobile auth operations, `getCapabilities`, `SessionInfo.client`/`device_*`, `Me.tenant.slug`, `Me.auth.method` `mobile`, 5 problem codes, `bearerMobile`), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0210; ADR 0012 |
+| ED-45 | Scanning on the phone (0.3.2): one scan-code parser shared by the web and the app (`packages/schemas`); the asset card composed from existing endpoints (`scan/resolve`, then the asset with `expand`, the location's ancestors, the manufacturer, the picture's signed thumbnail), no new API; expo-camera with QR, Code128, DataMatrix, Code39, EAN-13, a 2 s repeat window, haptics only; scan-to-result times kept in memory on the phone (M3-SCAN-01, M3-SCAN-02) | M3 | no contract, schema or migration change; `extractScanCode` / `isScannable` moved from `apps/web` to `packages/schemas`; app dependency `expo-haptics` |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -946,3 +947,68 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   (mobile = session for every operation), route replay and scoped replay with bearer tokens, the app's unit tests
   (jest-expo, React Native Testing Library) and the app's JavaScript against a live API (`test:live`).
 - **Milestone.** M3 (0.3.1).
+
+## ED-45. Scanning on the phone: one scan-code parser, a card from existing endpoints, scan timings
+
+- **Decision** (v0.3.2; stories M3-SCAN-01, M3-SCAN-02; the app still runs in Expo Go only, ED-44).
+  - **One parser for what was scanned**, shared by the web's scan field and the phone: `extractScanCode` and
+    `isScannable` moved unchanged from `apps/web/src/lib/scan/parse.ts` to `packages/schemas` (`scan.ts`). A bare tag or
+    label code is kept (trimmed); an `http(s)://` URL gives its last path segment, percent-decoded, on **any host** (a
+    label printed while the server had another address, or with `WEB_BASE_URL` still `localhost`, still scans); query
+    and fragment are ignored; text that only looks like a URL, or a broken `%`-escape, is kept as read. Tests on both
+    sides (`packages/schemas/src/scan.test.ts`, the web's `wedge.test.ts`).
+  - **The asset card is composed from existing endpoints; no API change.** `GET /v1/scan/resolve` already answers the
+    asset, `match_type` and the `allowed_actions` for this asset now and this user, so the card is shown from it at
+    once; then it is filled in from `GET /v1/assets/{id}?expand=model,category,location`, `GET /v1/locations/{id}` for
+    each ancestor of the location (the path, as `Me.location_scope` writes it, `Site / Building / Room`), `GET
+    /v1/manufacturers/{id}` (the model's maker) and `GET /v1/attachments/{id}` for the picture's short-lived
+    `thumbnail_url` (else `download_url`). Every call carries the phone's bearer token, so the location scope (ED-26),
+    RLS and the permissions apply exactly as on the web (every built-in role has `catalog:read`, `location:read` and
+    `attachment:read`); a call that fails (offline, an ancestor above the user's scope answering `404`, a picture still
+    being scanned) only leaves its line out ("–"). Nothing new reaches the route or scope replay. Pull to refresh repeats
+    the whole lookup; Home's **Recently changed** opens the same card by label code.
+  - **Not found never leaks**: unknown codes, another organisation's labels and records outside the user's locations
+    are all `404` from the API; the app also reads `403` as not found, and shows one sentence for every miss: "No asset
+    with that label". A Code128 tag is matched in the caller's organisation only (the demo tags repeat across
+    organisations on purpose, so another organisation's tag finds this organisation's own asset with that tag, never the
+    other one). `409` (a serial shared by several assets), `429` (too many misses), no connection and accessory or
+    consumable labels have their own sentences.
+  - **Actions** are the server's `allowed_actions` (architecture 6.a) in the wireframe's order: **Check in**, **Check
+    out**, **Transfer** ("Coming in 0.3.3") and **Log a repair** ("Coming in 0.3.4"), listed and not active, like the
+    home's entries; `update` stays in the web app; a Viewer's list is empty ("No actions you can take on this asset
+    now"). Nothing on the card changes the asset.
+  - **The scanner**: `expo-camera` (`CameraView`) full screen, mounted only while the Scan tab is in front; symbologies
+    `qr`, `code128`, `datamatrix` (the labels), `code39` and `ean13` (manufacturer and older stickers; cheap, the same
+    decoder), nothing else, so Android's decoder stays fast. Torch toggle; **haptics only** (`expo-haptics`, bundled in
+    Expo Go: success on a match, warning on a miss), no sound (a beep needs a bundled audio file and changes the phone's
+    audio session; the design system's "haptic feedback on scan result" is met). **Repeat window 2 s**: the same code
+    again within 2 s of its latest sighting is the label still in view and is ignored (the window restarts with every
+    sighting); every read is dropped while a lookup runs or an answer is on screen; back on the scanner (from the card or
+    another tab) any code is read at once, except the one just looked up, which waits one window. A tag typed by hand
+    is always looked up. Lookup is the only mode in 0.3.2 (no mode picker); **Continuous scan** keeps the camera open and
+    shows each result in the **Last** line (tap it to open the card), the stocktake's way of scanning, which M3-STK-02
+    builds on. Camera permission: not asked yet (explain, **Allow camera**), refused once (**Allow camera** again),
+    blocked or restricted (**Open settings** through `Linking.openSettings()`, read again when the app returns to the
+    front), and **Enter tag manually** in every state; a camera that fails to start says so and offers manual entry.
+  - **Routes**: the signed-in area `(app)` is a stack holding the tabs `(tabs)` and the card `asset/[code]` (by label
+    code); Back returns to the scanner. The scanner hands its result to the card in memory (taken once), so a scan costs
+    one lookup.
+  - **Scan-to-result time** (M3-SCAN-01, for the M3-QA-04 comparison with the web's camera scanning, M3-WEB-01): from the
+    camera's callback (or **Look up** for a typed tag) to the commit of the card or the scanner's answer (an effect after
+    render), on `performance.now()`. The last 20 are kept **in memory only**, without codes (milliseconds, outcome,
+    camera or typed), logged to the Metro console in development (`[scan] camera -> card in 412 ms`) and summarised on
+    the **Me** tab (**Scan timings**: the last five and the median); wiped on sign-out with the other in-memory state.
+- **Rationale.** The resolve endpoint already decides found / not found under the scope and returns the allowed
+  actions; a mobile-only card endpoint would duplicate the asset read and need its own contract, tests and replay entries
+  for a screen whose extra fields are ordinary reads the role already has. Showing the card from the resolve answer keeps
+  the scan-to-result time to one request. One parser in `packages/schemas` keeps the browser and the phone from drifting
+  on what a label URL is.
+- **Consequences.** No contract, schema or migration change; the web only imports the parser from `packages/schemas`
+  (behaviour unchanged). App: dependency `expo-haptics` 58.0.8 (bundled in Expo Go SDK 58, so `check:expo-go` and
+  `expo install --check` stay clean); new `src/lib/scan.ts`, `asset-card.ts`, `scan-timings.ts`, the screens
+  `ScanScreen` and `AssetCardScreen`, the stack route. Tests: unit and screen tests with a stand-in camera
+  (`jest.setup.js`), live tests against a real API (`src/integration/live-scan.test.ts`: QR URL on any host, Code128 tag,
+  unknown code, another organisation's label, a location-scoped technician's in- and out-of-scope labels, the viewer's
+  empty actions, the card against `GET /v1/assets/{id}` and the signed thumbnail), and the real app walked through a
+  scan in `live-app.test.tsx`, each with Node's fetch and an Expo-like fetch.
+- **Milestone.** M3 (0.3.2).

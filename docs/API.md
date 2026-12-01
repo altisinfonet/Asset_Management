@@ -129,17 +129,22 @@ The catalogue of codes (generated from the contract):
 
 <!-- problem-codes:start -->
 
-Generated from the root `x-problem-codes` of the contract: **51 codes**. Branch on `code`, not on the title; the set grows over time.
+Generated from the root `x-problem-codes` of the contract: **56 codes**. Branch on `code`, not on the title; the set grows over time.
 
 | Status    | Code                        | Meaning                                                                                                                                                                                                           |
 | --------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400       | `bad-request`               | Malformed request: bad JSON, bad query parameter.                                                                                                                                                                 |
 | 400       | `idempotency-key-invalid`   | The Idempotency-Key header is not 8-255 visible ASCII characters.                                                                                                                                                 |
 | 400       | `idempotency-key-required`  | The operation needs an Idempotency-Key header and none was sent.                                                                                                                                                  |
+| 400       | `invalid-client`            | Mobile sign-in: unknown `client_id`, or a `redirect_uri` the client did not register.                                                                                                                             |
 | 400       | `invalid-cursor`            | The cursor is not valid for this list: it is garbled, or it was issued for a different sort or filter. Start again without a cursor.                                                                              |
+| 400       | `invalid-grant`             | Mobile token endpoint: the authorization code or refresh token is unknown, expired or already used, or the PKCE verifier, client, redirect URI or device does not match. Sign in again.                           |
+| 401       | `access-token-expired`      | The mobile access token has expired; refresh it with `POST /v1/auth/mobile/token` (`grant_type=refresh_token`) and retry.                                                                                         |
+| 401       | `device-signed-out`         | The mobile sign-in behind the token ended: signed out, revoked (Security page or an administrator), expired, or the account was disabled. Delete the stored tokens and sign in again.                             |
 | 401       | `invalid-credentials`       | Wrong email or password. Never reveals which one, or whether the account exists.                                                                                                                                  |
 | 401       | `mfa-challenge-expired`     | The MFA challenge from login is expired or already consumed; sign in again.                                                                                                                                       |
 | 401 / 422 | `mfa-invalid-code`          | The TOTP or recovery code is wrong, already used, or outside its window. 401 on the login challenge, 422 when confirming an enrolment.                                                                            |
+| 401       | `refresh-token-reused`      | A refresh token was presented again after it had been used (replay). The whole sign-in of that device was revoked; sign in again.                                                                                 |
 | 401       | `session-expired`           | The session hit its idle or absolute timeout, or was revoked; sign in again.                                                                                                                                      |
 | 401       | `unauthorized`              | No credential, or the credential is not valid (generic).                                                                                                                                                          |
 | 403       | `csrf-invalid`              | A cookie-authenticated mutation is missing a valid X-CSRF-Token.                                                                                                                                                  |
@@ -344,7 +349,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m2`): **210 operations on 143 paths in 26 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **215 operations on 148 paths in 26 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -364,6 +369,10 @@ Login, MFA enrolment and verification, password reset, invitation acceptance, br
 | POST   | `/v1/auth/mfa/enrol/confirm`             | signed in (browser session) | -        | Confirm TOTP enrolment                  |
 | POST   | `/v1/auth/mfa/recovery-codes/regenerate` | signed in (browser session) | -        | Regenerate recovery codes               |
 | POST   | `/v1/auth/mfa/verify`                    | public                      | -        | Complete an MFA challenge               |
+| POST   | `/v1/auth/mobile/authorize`              | public                      | -        | Mobile sign-in: email and password      |
+| POST   | `/v1/auth/mobile/authorize/mfa`          | public                      | -        | Mobile sign-in: second factor           |
+| POST   | `/v1/auth/mobile/revoke`                 | public                      | -        | Mobile sign-out with a token            |
+| POST   | `/v1/auth/mobile/token`                  | public                      | -        | Mobile tokens: redeem a code or refresh |
 | GET    | `/v1/auth/password-policy`               | public                      | -        | Password policy                         |
 | POST   | `/v1/auth/password/forgot`               | public                      | -        | Request a password-reset email          |
 | POST   | `/v1/auth/password/reset`                | public                      | -        | Set a new password with a reset token   |
@@ -375,10 +384,11 @@ Login, MFA enrolment and verification, password reset, invitation acceptance, br
 
 Liveness/health and build version; no credential needed.
 
-| Method | Path          | Permission | Requires | Purpose                           |
-| ------ | ------------- | ---------- | -------- | --------------------------------- |
-| GET    | `/v1/health`  | public     | -        | Health with a database round trip |
-| GET    | `/v1/version` | public     | -        | Build version                     |
+| Method | Path               | Permission | Requires | Purpose                                |
+| ------ | ------------------ | ---------- | -------- | -------------------------------------- |
+| GET    | `/v1/capabilities` | public     | -        | Server capabilities for the mobile app |
+| GET    | `/v1/health`       | public     | -        | Health with a database round trip      |
+| GET    | `/v1/version`      | public     | -        | Build version                          |
 
 ### Search
 

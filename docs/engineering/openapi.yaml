@@ -1,14 +1,15 @@
 openapi: 3.1.0
 info:
   title: Asset Tracker API
-  version: 1.0.0-m2
-  summary: REST API for the Asset Tracker (milestones M1 and M2).
+  version: 1.0.0-m3
+  summary: REST API for the Asset Tracker (milestones M1 and M2, and the M3 mobile sign-in).
   description: |-
     Asset Tracker REST API, milestones **M1** (tenancy, users, auth, asset registry, audit log, attachments) and **M2** (locations, people, check-out/in, transfers, accessories, consumables, loaner pools, repairs, labels, imports).
 
     ## Authentication
     - **Browser / web app:** server-side session in the `__Host-at_session` cookie (HttpOnly, Secure, SameSite=Lax). Mutating requests made with the cookie must send the `X-CSRF-Token` header (value returned by login and `GET /v1/auth/me`).
-    - **Integrations / scripts / mobile:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.
+    - **Mobile app (ED-44):** `Authorization: Bearer atm_<token>`, a short-lived access token (15 minutes by default) obtained with the authorization code flow and PKCE (S256 only): `POST /v1/auth/mobile/authorize` (email and password, the same throttling and organisation choice as the browser login; `mfa_required` continues at `POST /v1/auth/mobile/authorize/mfa`) returns a single-use code (60 s) bound to the client, the redirect URI, the PKCE challenge and the device; `POST /v1/auth/mobile/token` redeems it with the verifier for an access token and a refresh token. A refresh (`grant_type=refresh_token`, same device) rotates the refresh token; presenting a spent one again revokes the whole sign-in (`401 refresh-token-reused`). A signed-in phone is a session: it is listed by `GET /v1/auth/sessions` (and an administrator's `GET /v1/users/{id}/sessions`) with `client: mobile`, its device name and platform, and every revocation that ends a browser session ends it, at once. A bearer token reaches every route exactly as the cookie does (same tenant, permissions, location scope and MFA policy) and needs no `X-CSRF-Token`. Expired token: `401 access-token-expired` (refresh and retry); ended sign-in: `401 device-signed-out` (sign in again). Tokens are stored hashed.
+    - **Integrations / scripts:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.
     - The tenant is derived **only** from the credential, never from a header or body field. A resource id that belongs to another tenant returns `404`, exactly like a missing id.
     - **Session lifetime:** every cookie session has an idle timeout and an absolute timeout (`GET /v1/auth/me` returns `session.idle_expires_at` and `session.absolute_expires_at`). A request on an expired or revoked session returns `401` with code `session-expired`.
     - **Unauthenticated endpoints** (login, MFA verify, password forgot/reset, password policy, invitation lookup/accept) take no cookie and no CSRF header, and are throttled per IP and per account (`429`, `Retry-After`). Invitation accept and password reset tokens are single-use and stored hashed.
@@ -17,7 +18,7 @@ info:
     - **Password policy:** minimum 12 and maximum 128 characters, no composition rules, Unicode NFKC-normalised, and a breached-password check (bundled offline list always on; an optional online k-anonymity provider can be enabled). A rejected password returns `422` with an `errors[]` entry at pointer `/password` (code `too-short`, `too-long` or `breached`). Clients read the live limits from `GET /v1/auth/password-policy` instead of hardcoding them (schema `PasswordPolicy`).
     - **MFA enrolment enforcement:** when the tenant requires MFA for the user's role and the user has not enrolled, the session is *limited*: `GET /v1/auth/me` returns `mfa_enrolment_required: true` and every other endpoint except `/v1/auth/logout` and `/v1/auth/mfa/enrol*` answers `403` with code `mfa-enrolment-required`. Completing `POST /v1/auth/mfa/enrol/confirm` lifts the limit.
     - **Re-authentication:** regenerating recovery codes and disabling MFA need the current password or a current TOTP code in the body (`ReauthRequest`); a wrong value returns `403` `reauth-failed` (never `401`, which clients treat as "session gone").
-    - **Self-service endpoints** (`/v1/auth/sessions`, `/v1/auth/mfa/*`) need a browser session, not an API key, and no permission beyond being signed in (marked `x-self-service: true`).
+    - **Self-service endpoints** (`/v1/auth/sessions`, `/v1/auth/mfa/*`) need a signed-in person (a browser session or the mobile app's access token), not an API key, and no permission beyond being signed in (marked `x-self-service: true`).
 
     ## Permissions
     Each operation lists the permission it needs in `x-permission` (`resource:action`). Built-in roles: `tenant_admin` (`*`), `asset_manager`, `technician`, `auditor`, `viewer`. Role assignments can be scoped to the tenant, a company or a location subtree (ED-26). A **location-scoped** assignment limits the principal, for the permissions of that role, to records inside the subtree: assets, accessories and consumables by their location, people by their home location, loaner pools by their home location, repairs, loans, custody records and attachments through their asset or item, locations themselves. A record outside the scope behaves exactly like one that does not exist: `404` on a path id, an empty list, and `422` (`not-found` at the field) when a request names it as a target (a check-out to a person or a location outside the scope, a move there). A record with no location is outside every scope. Writes by a scoped principal must keep the record inside its scope (`422` code `required` at `/location_id`, `/home_location_id` or `/parent_id`). An org-wide assignment that grants the same permission lifts the limit for that permission. A location-scoped assignment never grants the org-only permissions `user:read`, `user:manage`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage` and `notification:manage` (`403`). Exports, imports and label batches of a scoped principal are its own only. `GET /v1/auth/me` returns the scope in `location_scope`.
@@ -54,6 +55,7 @@ servers:
 security:
   - sessionCookie: []
   - bearerApiKey: []
+  - bearerMobile: []
 tags:
   - name: Auth
     description: Login, MFA enrolment and verification, password reset, invitation acceptance, browser sessions, password policy and the current principal.
@@ -3127,7 +3129,7 @@ paths:
         - Auth
       operationId: logout
       summary: Sign out
-      description: Revokes the current session and clears the cookie. For API keys this is a no-op `204`.
+      description: Revokes the current session and clears the cookie. With a mobile access token it ends the phone's sign-in (every token of it). For API keys this is a no-op `204`.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       responses:
@@ -3686,6 +3688,347 @@ paths:
           x-problem-codes:
             - account-locked
             - too-many-requests
+  /v1/auth/mobile/authorize:
+    post:
+      tags:
+        - Auth
+      operationId: mobileAuthorize
+      summary: "Mobile sign-in: email and password"
+      description: "First step of the mobile app's sign-in (ED-44). The same account lookup, password check, throttling (per email and per IP), organisation choice and MFA challenge as `POST /v1/auth/login`, but it never sets a cookie: it returns a single-use authorization code bound to the client, the redirect URI, the PKCE challenge and the device, or `mfa_required` / `tenant_selection_required`. `400 invalid-client` for an unknown client or redirect URI (checked before the password)."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileAuthorizeRequest"
+      responses:
+        "200":
+          description: The result of the step.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileAuthorizeResponse"
+        "400":
+          description: "Unknown client or redirect URI, or a malformed body. Codes: `invalid-client`, `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/invalid-client
+                title: invalid client
+                status: 400
+                code: invalid-client
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - invalid-client
+            - bad-request
+        "401":
+          description: "Wrong email or password (same answer for an unknown account). Codes: `invalid-credentials`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/invalid-credentials
+                title: invalid credentials
+                status: 401
+                code: invalid-credentials
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - invalid-credentials
+        "422":
+          description: "A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "429":
+          description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+  /v1/auth/mobile/authorize/mfa:
+    post:
+      tags:
+        - Auth
+      operationId: mobileAuthorizeMfa
+      summary: "Mobile sign-in: second factor"
+      description: Completes the MFA challenge of a mobile sign-in with a TOTP code or a recovery code and returns the authorization code (bound to what the first step sent). A challenge from the browser login is refused here, and a mobile challenge is refused by `POST /v1/auth/mfa/verify` (`mfa-challenge-expired`).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileAuthorizeMfaRequest"
+      responses:
+        "200":
+          description: The result of the step.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileAuthorizeResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "The code is wrong or the challenge is gone. Codes: `mfa-invalid-code`, `mfa-challenge-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/mfa-invalid-code
+                title: mfa invalid code
+                status: 401
+                code: mfa-invalid-code
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - mfa-invalid-code
+            - mfa-challenge-expired
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+  /v1/auth/mobile/revoke:
+    post:
+      tags:
+        - Auth
+      operationId: mobileRevoke
+      summary: Mobile sign-out with a token
+      description: Ends the phone's sign-in named by its access token or refresh token (every token of it), for example when the app signs out while its access token has expired. Always `204`, also for an unknown token (RFC 7009).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileRevokeRequest"
+      responses:
+        "204":
+          description: Signed out (or there was nothing to sign out).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+        "400":
+          description: "Unknown client, or a malformed body. Codes: `invalid-client`, `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/invalid-client
+                title: invalid client
+                status: 400
+                code: invalid-client
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - invalid-client
+            - bad-request
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          description: "Throttled; see `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+  /v1/auth/mobile/token:
+    post:
+      tags:
+        - Auth
+      operationId: mobileToken
+      summary: "Mobile tokens: redeem a code or refresh"
+      description: "`grant_type=authorization_code`: redeems the code with the PKCE verifier, the same client, redirect URI and device; the code is spent by the first attempt, right or wrong, and a second redemption revokes the sign-in the first one created. A new sign-in on a device ends the previous sign-in of that device. `grant_type=refresh_token`: rotates the refresh token (the presented one is spent) and returns a new access token; a spent refresh token presented again revokes the whole sign-in (`401 refresh-token-reused`), and a refresh token from another device does too (`400 invalid-grant`). Failed attempts are throttled per IP."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileTokenRequest"
+      responses:
+        "200":
+          description: A new access token and refresh token.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileTokenResponse"
+        "400":
+          description: "The code or refresh token is not valid for this request (OAuth `invalid_grant`), or the client is unknown. Codes: `invalid-grant`, `invalid-client`, `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/invalid-grant
+                title: invalid grant
+                status: 400
+                code: invalid-grant
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - invalid-grant
+            - invalid-client
+            - bad-request
+        "401":
+          description: "The refresh token was replayed (the sign-in is now revoked), or the sign-in ended. Codes: `refresh-token-reused`, `device-signed-out`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/refresh-token-reused
+                title: refresh token reused
+                status: 401
+                code: refresh-token-reused
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - refresh-token-reused
+            - device-signed-out
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          description: "Too many failed attempts from this address; see `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
   /v1/auth/password-policy:
     get:
       tags:
@@ -3950,7 +4293,7 @@ paths:
         - Auth
       operationId: listMySessions
       summary: List my active sessions
-      description: The caller's unrevoked, unexpired browser sessions (devices), newest activity first, with the current one flagged. Not paginated (a user has few live sessions).
+      description: "The caller's unrevoked, unexpired sessions: browsers and phones (devices), newest activity first, with the current one flagged. Not paginated (a user has few live sessions). Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once."
       x-self-service: true
       responses:
         "200":
@@ -3994,7 +4337,7 @@ paths:
         - Auth
       operationId: revokeOtherSessions
       summary: Sign out everywhere else
-      description: Revokes every session of the caller except the current one. Revoked sessions fail on their next request with `401 session-expired`.
+      description: "Revokes every session of the caller except the current one. Revoked sessions fail on their next request with `401 session-expired`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once."
       x-self-service: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -4043,7 +4386,7 @@ paths:
         - Auth
       operationId: revokeMySession
       summary: Revoke one of my sessions
-      description: Revokes one of the caller's own sessions. The current session cannot be revoked here (use `POST /v1/auth/logout`). An unknown id, or one that belongs to another user, is `404`.
+      description: "Revokes one of the caller's own sessions. The current session cannot be revoked here (use `POST /v1/auth/logout`). An unknown id, or one that belongs to another user, is `404`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once."
       x-self-service: true
       parameters:
         - $ref: "#/components/parameters/Id"
@@ -4117,6 +4460,26 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - cannot-revoke-current
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/capabilities:
+    get:
+      tags:
+        - System
+      operationId: getCapabilities
+      summary: Server capabilities for the mobile app
+      security: []
+      description: "What the mobile app checks before it stores a server URL (M3-MOB-03): that this is an Asset Tracker API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data."
+      responses:
+        "200":
+          description: The capabilities.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilitiesResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/categories:
@@ -12165,7 +12528,7 @@ paths:
       description: |-
         Administrator view of the same device list as `GET /v1/auth/sessions` (`current` is always false). Not paginated.
 
-        Requires permission `user:manage`.
+        Requires permission `user:manage`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
       x-permission: user:manage
       parameters:
         - $ref: "#/components/parameters/Id"
@@ -12202,7 +12565,7 @@ paths:
       description: |-
         Revokes a single session of another user (the user's whole set is also revoked by role change, deactivation and password reset). Audited.
 
-        Requires permission `user:manage`.
+        Requires permission `user:manage`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
       x-permission: user:manage
       parameters:
         - $ref: "#/components/parameters/Id"
@@ -12512,7 +12875,12 @@ components:
       type: http
       scheme: bearer
       bearerFormat: at_<prefix>.<secret>
-      description: "Scoped API key (also used by the mobile app after login). Send as `Authorization: Bearer <key>`."
+      description: "Scoped API key for integrations and scripts. Send as `Authorization: Bearer <key>`."
+    bearerMobile:
+      type: http
+      scheme: bearer
+      bearerFormat: atm_<token>
+      description: Access token of the mobile app (`POST /v1/auth/mobile/token`, ED-44). Lives 15 minutes by default; refresh it with the refresh token. Never needs `X-CSRF-Token`.
   parameters:
     Id:
       name: id
@@ -12612,7 +12980,7 @@ components:
       name: X-CSRF-Token
       in: header
       required: false
-      description: Required for mutating requests authenticated with the session cookie; ignored for API keys.
+      description: Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens.
       schema:
         type: string
   headers:
@@ -12677,7 +13045,7 @@ components:
         - idempotency-key-required
         - idempotency-key-invalid
     Unauthorized:
-      description: "Missing, invalid or expired credentials. Codes: `unauthorized`, `session-expired`."
+      description: "Missing, invalid or expired credentials. Codes: `unauthorized`, `session-expired`, `access-token-expired`, `device-signed-out`."
       headers:
         X-Request-Id:
           $ref: "#/components/headers/RequestId"
@@ -12692,6 +13060,8 @@ components:
       x-problem-codes:
         - unauthorized
         - session-expired
+        - access-token-expired
+        - device-signed-out
     Forbidden:
       description: "Authenticated, but the principal lacks the required permission (or MFA enrolment is required). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`."
       headers:
@@ -13062,6 +13432,11 @@ components:
         - mfa-invalid-code
         - mfa-challenge-expired
         - session-expired
+        - invalid-grant
+        - invalid-client
+        - access-token-expired
+        - device-signed-out
+        - refresh-token-reused
         - forbidden
         - csrf-invalid
         - mfa-enrolment-required
@@ -18357,11 +18732,15 @@ components:
                 - logo_url
                 - accent_color
               description: Tenant branding for the web shell. Always present; both fields are null in M1-M3 (clients use the default theme).
+            slug:
+              type: string
+              description: "[ED-44] The organisation's short name (as in `tenant_slug` of the sign-in): the setup QR of Settings > Organisation carries it so the mobile app preselects the organisation."
           required:
             - id
             - name
             - base_currency
             - branding
+            - slug
         default_company_id:
           type: string
           format: uuid
@@ -18381,7 +18760,9 @@ components:
               type: string
               enum:
                 - session
+                - mobile
                 - api_key
+              description: "`session`: browser cookie; `mobile`: the mobile app's access token (ED-44); `api_key`."
             mfa_verified:
               type: boolean
             api_key_id:
@@ -18402,7 +18783,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/SessionExpiry"
             - type: "null"
-          description: Lifetime of the current browser session; null when authenticated with an API key.
+          description: Lifetime of the current browser session or phone sign-in (for a phone `idle_expires_at` is when the refresh token lapses unused); null when authenticated with an API key.
         csrf_token:
           type: string
           description: Only for cookie sessions.
@@ -18624,10 +19005,9 @@ components:
           description: Ten single-use recovery codes. Shown **once**; only their hashes are stored. Any earlier set is invalidated.
         csrf_token:
           type: string
-          description: "The session is rotated on activation, so the CSRF token changes: store this one and send it as `X-CSRF-Token` on the next cookie-authenticated mutation."
+          description: "The session is rotated on activation, so the CSRF token changes: store this one and send it as `X-CSRF-Token` on the next cookie-authenticated mutation. Absent when the enrolment was confirmed with a mobile access token (a phone has no cookie and no CSRF token; its sign-in is marked MFA-verified in place)."
       required:
         - recovery_codes
-        - csrf_token
     ReauthRequest:
       type: object
       description: Proof of a recent sign-in for a sensitive action. Send the current password **or** a current TOTP code. A wrong value returns 403 `reauth-failed` and counts toward the account lockout.
@@ -18651,7 +19031,7 @@ components:
         id:
           type: string
           format: uuid
-          description: Session id (not the cookie token).
+          description: "Session id (not the cookie token). For a phone: its sign-in, which all its tokens belong to."
         created_at:
           type: string
           format: date-time
@@ -18671,6 +19051,27 @@ components:
         current:
           type: boolean
           description: True for the session making this request.
+        client:
+          type: string
+          enum:
+            - browser
+            - mobile
+          description: "[ED-44] `browser`: a cookie session. `mobile`: a phone signed in to the mobile app."
+        device_name:
+          type:
+            - string
+            - "null"
+          description: "[ED-44] The name the phone gave at sign-in (for example \"Sam's iPhone\"); null for browsers."
+        device_platform:
+          type:
+            - string
+            - "null"
+          enum:
+            - ios
+            - android
+            - other
+            - null
+          description: "[ED-44] The phone's platform; null for browsers."
       required:
         - id
         - created_at
@@ -18678,6 +19079,9 @@ components:
         - ip
         - user_agent
         - current
+        - client
+        - device_name
+        - device_platform
     SessionInfoList:
       type: object
       properties:
@@ -21134,6 +21538,317 @@ components:
         - id
         - name
         - path
+    MobileDevice:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{8,128}$
+          description: A random id the app generates once per installation and keeps in secure storage. Refresh tokens work only with the device id they were issued to.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Shown in the session list (for example "Sam's iPhone").
+        platform:
+          type: string
+          enum:
+            - ios
+            - android
+            - other
+      required:
+        - id
+        - platform
+      additionalProperties: false
+    MobileAuthorizeRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 1024
+        tenant_slug:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$
+          description: Needed when the email exists in several tenants (or when using a tenant vanity host).
+        client_id:
+          type: string
+          description: "The mobile client: `client_id` of `GET /v1/capabilities` (default `assettracker-mobile`)."
+        redirect_uri:
+          type: string
+          maxLength: 300
+          description: One of the client's `redirect_uris` (`GET /v1/capabilities`); it must be sent again, unchanged, with the code.
+        code_challenge:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+          description: BASE64URL(SHA-256(code_verifier)) without padding.
+        code_challenge_method:
+          type: string
+          enum:
+            - S256
+          description: "Only `S256`. `plain` or a missing challenge is refused (`422`): no PKCE downgrade."
+        device:
+          $ref: "#/components/schemas/MobileDevice"
+      required:
+        - email
+        - password
+        - client_id
+        - redirect_uri
+        - code_challenge
+        - code_challenge_method
+        - device
+      additionalProperties: false
+    MobileAuthorizeResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - authorization_code
+            - mfa_required
+            - tenant_selection_required
+        code:
+          type: string
+          description: "For `authorization_code`: redeem it within `expires_in` seconds at `POST /v1/auth/mobile/token` with the PKCE verifier. Single use."
+        expires_in:
+          type: integer
+          description: "For `authorization_code`: seconds the code stays valid (60)."
+        mfa:
+          type: object
+          properties:
+            challenge_id:
+              type: string
+            methods:
+              type: array
+              items:
+                type: string
+                enum:
+                  - totp
+                  - recovery_code
+          required:
+            - challenge_id
+            - methods
+          description: "For `mfa_required`: continue at `POST /v1/auth/mobile/authorize/mfa`."
+        tenants:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantChoice"
+          description: "For `tenant_selection_required`: send the request again with `tenant_slug`."
+      required:
+        - status
+    MobileAuthorizeMfaRequest:
+      type: object
+      properties:
+        challenge_id:
+          type: string
+        method:
+          type: string
+          enum:
+            - totp
+            - recovery_code
+        code:
+          type: string
+          description: The 6-digit TOTP code or a recovery code.
+      required:
+        - challenge_id
+        - method
+        - code
+      additionalProperties: false
+    MobileTokenCodeGrant:
+      type: object
+      properties:
+        grant_type:
+          type: string
+          enum:
+            - authorization_code
+        code:
+          type: string
+        code_verifier:
+          type: string
+          pattern: ^[A-Za-z0-9._~-]{43,128}$
+          description: The PKCE verifier whose S256 challenge was sent to authorize.
+        client_id:
+          type: string
+        redirect_uri:
+          type: string
+          maxLength: 300
+        device_id:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{8,128}$
+      required:
+        - grant_type
+        - code
+        - code_verifier
+        - client_id
+        - redirect_uri
+        - device_id
+      additionalProperties: false
+      description: Redeem an authorization code.
+    MobileTokenRefreshGrant:
+      type: object
+      properties:
+        grant_type:
+          type: string
+          enum:
+            - refresh_token
+        refresh_token:
+          type: string
+        client_id:
+          type: string
+        device_id:
+          type: string
+          pattern: ^[A-Za-z0-9._:-]{8,128}$
+          description: Must be the device the sign-in was made on; another device revokes the sign-in.
+      required:
+        - grant_type
+        - refresh_token
+        - client_id
+        - device_id
+      additionalProperties: false
+      description: Rotate the refresh token.
+    MobileTokenRequest:
+      oneOf:
+        - $ref: "#/components/schemas/MobileTokenCodeGrant"
+        - $ref: "#/components/schemas/MobileTokenRefreshGrant"
+      discriminator:
+        propertyName: grant_type
+        mapping:
+          authorization_code: "#/components/schemas/MobileTokenCodeGrant"
+          refresh_token: "#/components/schemas/MobileTokenRefreshGrant"
+    MobileTokenResponse:
+      type: object
+      properties:
+        token_type:
+          type: string
+          enum:
+            - Bearer
+        access_token:
+          type: string
+          description: "Send as `Authorization: Bearer <access_token>`. Keep it in secure storage only."
+        expires_in:
+          type: integer
+          description: Seconds until the access token expires (900 by default).
+        refresh_token:
+          type: string
+          description: "Single use: each refresh returns a new one. Presenting a used one again signs the device out (`refresh-token-reused`)."
+        refresh_expires_in:
+          type: integer
+          description: Seconds until the refresh token lapses if it is not used (30 days by default, never past the sign-in's absolute end of 90 days).
+        session_id:
+          type: string
+          format: uuid
+          description: The phone's sign-in, as listed by `GET /v1/auth/sessions`.
+        user:
+          $ref: "#/components/schemas/User"
+        tenant:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            slug:
+              type: string
+            name:
+              type: string
+          required:
+            - id
+            - slug
+            - name
+      required:
+        - token_type
+        - access_token
+        - expires_in
+        - refresh_token
+        - refresh_expires_in
+        - session_id
+        - user
+        - tenant
+    MobileRevokeRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          description: The access token or the refresh token of the sign-in to end.
+        client_id:
+          type: string
+      required:
+        - token
+        - client_id
+      additionalProperties: false
+    CapabilitiesResponse:
+      type: object
+      properties:
+        product:
+          type: string
+          enum:
+            - assettracker
+        api_version:
+          type: string
+          enum:
+            - v1
+        server_version:
+          type: string
+          description: Version of the running build (as `GET /v1/version`).
+        mobile:
+          type: object
+          properties:
+            min_app_version:
+              type: string
+              pattern: ^\d+\.\d+\.\d+$
+              description: Oldest mobile app version this server works with; an older app asks the user to update.
+            client_id:
+              type: string
+            redirect_uris:
+              type: array
+              items:
+                type: string
+            pkce_methods:
+              type: array
+              items:
+                type: string
+                enum:
+                  - S256
+            grant_types:
+              type: array
+              items:
+                type: string
+                enum:
+                  - authorization_code
+                  - refresh_token
+            sign_in_methods:
+              type: array
+              items:
+                type: string
+                enum:
+                  - password
+            mfa_methods:
+              type: array
+              items:
+                type: string
+                enum:
+                  - totp
+                  - recovery_code
+            access_token_ttl_seconds:
+              type: integer
+          required:
+            - min_app_version
+            - client_id
+            - redirect_uris
+            - pkce_methods
+            - grant_types
+            - sign_in_methods
+            - mfa_methods
+            - access_token_ttl_seconds
+      required:
+        - product
+        - api_version
+        - server_version
+        - mobile
+      description: What a client checks before it stores this server (M3-MOB-03). Contains no secret and no tenant data.
 x-problem-codes:
   bad-request:
     status:
@@ -21172,6 +21887,26 @@ x-problem-codes:
     status:
       - 401
     description: The session hit its idle or absolute timeout, or was revoked; sign in again.
+  invalid-grant:
+    status:
+      - 400
+    description: "Mobile token endpoint: the authorization code or refresh token is unknown, expired or already used, or the PKCE verifier, client, redirect URI or device does not match. Sign in again."
+  invalid-client:
+    status:
+      - 400
+    description: "Mobile sign-in: unknown `client_id`, or a `redirect_uri` the client did not register."
+  access-token-expired:
+    status:
+      - 401
+    description: The mobile access token has expired; refresh it with `POST /v1/auth/mobile/token` (`grant_type=refresh_token`) and retry.
+  device-signed-out:
+    status:
+      - 401
+    description: "The mobile sign-in behind the token ended: signed out, revoked (Security page or an administrator), expired, or the account was disabled. Delete the stored tokens and sign in again."
+  refresh-token-reused:
+    status:
+      - 401
+    description: A refresh token was presented again after it had been used (replay). The whole sign-in of that device was revoked; sign in again.
   forbidden:
     status:
       - 403

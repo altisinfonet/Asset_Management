@@ -844,7 +844,7 @@ export interface paths {
         put?: never;
         /**
          * Sign out
-         * @description Revokes the current session and clears the cookie. For API keys this is a no-op `204`.
+         * @description Revokes the current session and clears the cookie. With a mobile access token it ends the phone's sign-in (every token of it). For API keys this is a no-op `204`.
          */
         post: operations["logout"];
         delete?: never;
@@ -973,6 +973,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/mobile/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mobile sign-in: email and password
+         * @description First step of the mobile app's sign-in (ED-44). The same account lookup, password check, throttling (per email and per IP), organisation choice and MFA challenge as `POST /v1/auth/login`, but it never sets a cookie: it returns a single-use authorization code bound to the client, the redirect URI, the PKCE challenge and the device, or `mfa_required` / `tenant_selection_required`. `400 invalid-client` for an unknown client or redirect URI (checked before the password).
+         */
+        post: operations["mobileAuthorize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mobile/authorize/mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mobile sign-in: second factor
+         * @description Completes the MFA challenge of a mobile sign-in with a TOTP code or a recovery code and returns the authorization code (bound to what the first step sent). A challenge from the browser login is refused here, and a mobile challenge is refused by `POST /v1/auth/mfa/verify` (`mfa-challenge-expired`).
+         */
+        post: operations["mobileAuthorizeMfa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mobile/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mobile sign-out with a token
+         * @description Ends the phone's sign-in named by its access token or refresh token (every token of it), for example when the app signs out while its access token has expired. Always `204`, also for an unknown token (RFC 7009).
+         */
+        post: operations["mobileRevoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mobile/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mobile tokens: redeem a code or refresh
+         * @description `grant_type=authorization_code`: redeems the code with the PKCE verifier, the same client, redirect URI and device; the code is spent by the first attempt, right or wrong, and a second redemption revokes the sign-in the first one created. A new sign-in on a device ends the previous sign-in of that device. `grant_type=refresh_token`: rotates the refresh token (the presented one is spent) and returns a new access token; a spent refresh token presented again revokes the whole sign-in (`401 refresh-token-reused`), and a refresh token from another device does too (`400 invalid-grant`). Failed attempts are throttled per IP.
+         */
+        post: operations["mobileToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/password-policy": {
         parameters: {
             query?: never;
@@ -1042,14 +1122,14 @@ export interface paths {
         };
         /**
          * List my active sessions
-         * @description The caller's unrevoked, unexpired browser sessions (devices), newest activity first, with the current one flagged. Not paginated (a user has few live sessions).
+         * @description The caller's unrevoked, unexpired sessions: browsers and phones (devices), newest activity first, with the current one flagged. Not paginated (a user has few live sessions). Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
          */
         get: operations["listMySessions"];
         put?: never;
         post?: never;
         /**
          * Sign out everywhere else
-         * @description Revokes every session of the caller except the current one. Revoked sessions fail on their next request with `401 session-expired`.
+         * @description Revokes every session of the caller except the current one. Revoked sessions fail on their next request with `401 session-expired`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
          */
         delete: operations["revokeOtherSessions"];
         options?: never;
@@ -1069,9 +1149,29 @@ export interface paths {
         post?: never;
         /**
          * Revoke one of my sessions
-         * @description Revokes one of the caller's own sessions. The current session cannot be revoked here (use `POST /v1/auth/logout`). An unknown id, or one that belongs to another user, is `404`.
+         * @description Revokes one of the caller's own sessions. The current session cannot be revoked here (use `POST /v1/auth/logout`). An unknown id, or one that belongs to another user, is `404`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
          */
         delete: operations["revokeMySession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server capabilities for the mobile app
+         * @description What the mobile app checks before it stores a server URL (M3-MOB-03): that this is an Asset Tracker API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.
+         */
+        get: operations["getCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3312,7 +3412,7 @@ export interface paths {
          * List a user's active sessions
          * @description Administrator view of the same device list as `GET /v1/auth/sessions` (`current` is always false). Not paginated.
          *
-         *     Requires permission `user:manage`.
+         *     Requires permission `user:manage`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
          */
         get: operations["listUserSessions"];
         put?: never;
@@ -3337,7 +3437,7 @@ export interface paths {
          * Revoke one session of a user
          * @description Revokes a single session of another user (the user's whole set is also revoked by role change, deactivation and password reset). Audited.
          *
-         *     Requires permission `user:manage`.
+         *     Requires permission `user:manage`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
          */
         delete: operations["revokeUserSession"];
         options?: never;
@@ -5860,6 +5960,8 @@ export interface components {
                     /** @description Accent colour as `#rrggbb`. Always null until tenant branding ships (M4+). */
                     accent_color: string | null;
                 };
+                /** @description [ED-44] The organisation's short name (as in `tenant_slug` of the sign-in): the setup QR of Settings > Organisation carries it so the mobile app preselects the organisation. */
+                slug: string;
             };
             /** Format: uuid */
             default_company_id?: string;
@@ -5867,8 +5969,11 @@ export interface components {
             permissions: string[];
             role_assignments?: components["schemas"]["RoleAssignment"][];
             auth: {
-                /** @enum {string} */
-                method: "session" | "api_key";
+                /**
+                 * @description `session`: browser cookie; `mobile`: the mobile app's access token (ED-44); `api_key`.
+                 * @enum {string}
+                 */
+                method: "session" | "mobile" | "api_key";
                 mfa_verified?: boolean;
                 /** Format: uuid */
                 api_key_id?: string | null;
@@ -5876,7 +5981,7 @@ export interface components {
             };
             /** @description True when tenant policy requires MFA for this user and the user has not enrolled yet. The session is then *limited*: every endpoint except `/v1/auth/me`, `/v1/auth/logout` and `/v1/auth/mfa/enrol*` returns 403 `mfa-enrolment-required`. Always false for API keys. */
             mfa_enrolment_required: boolean;
-            /** @description Lifetime of the current browser session; null when authenticated with an API key. */
+            /** @description Lifetime of the current browser session or phone sign-in (for a phone `idle_expires_at` is when the refresh token lapses unused); null when authenticated with an API key. */
             session: components["schemas"]["SessionExpiry"] | null;
             /** @description Only for cookie sessions. */
             csrf_token?: string;
@@ -5982,8 +6087,8 @@ export interface components {
         MfaEnrolmentConfirmed: {
             /** @description Ten single-use recovery codes. Shown **once**; only their hashes are stored. Any earlier set is invalidated. */
             recovery_codes: string[];
-            /** @description The session is rotated on activation, so the CSRF token changes: store this one and send it as `X-CSRF-Token` on the next cookie-authenticated mutation. */
-            csrf_token: string;
+            /** @description The session is rotated on activation, so the CSRF token changes: store this one and send it as `X-CSRF-Token` on the next cookie-authenticated mutation. Absent when the enrolment was confirmed with a mobile access token (a phone has no cookie and no CSRF token; its sign-in is marked MFA-verified in place). */
+            csrf_token?: string;
         };
         /** @description Proof of a recent sign-in for a sensitive action. Send the current password **or** a current TOTP code. A wrong value returns 403 `reauth-failed` and counts toward the account lockout. */
         ReauthRequest: {
@@ -5994,7 +6099,7 @@ export interface components {
         SessionInfo: {
             /**
              * Format: uuid
-             * @description Session id (not the cookie token).
+             * @description Session id (not the cookie token). For a phone: its sign-in, which all its tokens belong to.
              */
             id: string;
             /** Format: date-time */
@@ -6007,6 +6112,18 @@ export interface components {
             user_agent: string | null;
             /** @description True for the session making this request. */
             current: boolean;
+            /**
+             * @description [ED-44] `browser`: a cookie session. `mobile`: a phone signed in to the mobile app.
+             * @enum {string}
+             */
+            client: "browser" | "mobile";
+            /** @description [ED-44] The name the phone gave at sign-in (for example "Sam's iPhone"); null for browsers. */
+            device_name: string | null;
+            /**
+             * @description [ED-44] The phone's platform; null for browsers.
+             * @enum {string|null}
+             */
+            device_platform: "ios" | "android" | "other" | null;
         };
         SessionInfoList: {
             data: components["schemas"]["SessionInfo"][];
@@ -7035,6 +7152,132 @@ export interface components {
             /** @description The names from the top of the tree down to this location, joined with " / ". */
             path: string;
         };
+        MobileDevice: {
+            /** @description A random id the app generates once per installation and keeps in secure storage. Refresh tokens work only with the device id they were issued to. */
+            id: string;
+            /** @description Shown in the session list (for example "Sam's iPhone"). */
+            name?: string;
+            /** @enum {string} */
+            platform: "ios" | "android" | "other";
+        };
+        MobileAuthorizeRequest: {
+            /** Format: email */
+            email: string;
+            /** Format: password */
+            password: string;
+            /** @description Needed when the email exists in several tenants (or when using a tenant vanity host). */
+            tenant_slug?: string;
+            /** @description The mobile client: `client_id` of `GET /v1/capabilities` (default `assettracker-mobile`). */
+            client_id: string;
+            /** @description One of the client's `redirect_uris` (`GET /v1/capabilities`); it must be sent again, unchanged, with the code. */
+            redirect_uri: string;
+            /** @description BASE64URL(SHA-256(code_verifier)) without padding. */
+            code_challenge: string;
+            /**
+             * @description Only `S256`. `plain` or a missing challenge is refused (`422`): no PKCE downgrade.
+             * @enum {string}
+             */
+            code_challenge_method: "S256";
+            device: components["schemas"]["MobileDevice"];
+        };
+        MobileAuthorizeResponse: {
+            /** @enum {string} */
+            status: "authorization_code" | "mfa_required" | "tenant_selection_required";
+            /** @description For `authorization_code`: redeem it within `expires_in` seconds at `POST /v1/auth/mobile/token` with the PKCE verifier. Single use. */
+            code?: string;
+            /** @description For `authorization_code`: seconds the code stays valid (60). */
+            expires_in?: number;
+            /** @description For `mfa_required`: continue at `POST /v1/auth/mobile/authorize/mfa`. */
+            mfa?: {
+                challenge_id: string;
+                methods: ("totp" | "recovery_code")[];
+            };
+            /** @description For `tenant_selection_required`: send the request again with `tenant_slug`. */
+            tenants?: components["schemas"]["TenantChoice"][];
+        };
+        MobileAuthorizeMfaRequest: {
+            challenge_id: string;
+            /** @enum {string} */
+            method: "totp" | "recovery_code";
+            /** @description The 6-digit TOTP code or a recovery code. */
+            code: string;
+        };
+        /** @description Redeem an authorization code. */
+        MobileTokenCodeGrant: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            grant_type: "authorization_code";
+            code: string;
+            /** @description The PKCE verifier whose S256 challenge was sent to authorize. */
+            code_verifier: string;
+            client_id: string;
+            redirect_uri: string;
+            device_id: string;
+        };
+        /** @description Rotate the refresh token. */
+        MobileTokenRefreshGrant: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            grant_type: "refresh_token";
+            refresh_token: string;
+            client_id: string;
+            /** @description Must be the device the sign-in was made on; another device revokes the sign-in. */
+            device_id: string;
+        };
+        MobileTokenRequest: components["schemas"]["MobileTokenCodeGrant"] | components["schemas"]["MobileTokenRefreshGrant"];
+        MobileTokenResponse: {
+            /** @enum {string} */
+            token_type: "Bearer";
+            /** @description Send as `Authorization: Bearer <access_token>`. Keep it in secure storage only. */
+            access_token: string;
+            /** @description Seconds until the access token expires (900 by default). */
+            expires_in: number;
+            /** @description Single use: each refresh returns a new one. Presenting a used one again signs the device out (`refresh-token-reused`). */
+            refresh_token: string;
+            /** @description Seconds until the refresh token lapses if it is not used (30 days by default, never past the sign-in's absolute end of 90 days). */
+            refresh_expires_in: number;
+            /**
+             * Format: uuid
+             * @description The phone's sign-in, as listed by `GET /v1/auth/sessions`.
+             */
+            session_id: string;
+            user: components["schemas"]["User"];
+            tenant: {
+                /** Format: uuid */
+                id: string;
+                slug: string;
+                name: string;
+            };
+        };
+        MobileRevokeRequest: {
+            /** @description The access token or the refresh token of the sign-in to end. */
+            token: string;
+            client_id: string;
+        };
+        /** @description What a client checks before it stores this server (M3-MOB-03). Contains no secret and no tenant data. */
+        CapabilitiesResponse: {
+            /** @enum {string} */
+            product: "assettracker";
+            /** @enum {string} */
+            api_version: "v1";
+            /** @description Version of the running build (as `GET /v1/version`). */
+            server_version: string;
+            mobile: {
+                /** @description Oldest mobile app version this server works with; an older app asks the user to update. */
+                min_app_version: string;
+                client_id: string;
+                redirect_uris: string[];
+                pkce_methods: "S256"[];
+                grant_types: ("authorization_code" | "refresh_token")[];
+                sign_in_methods: "password"[];
+                mfa_methods: ("totp" | "recovery_code")[];
+                access_token_ttl_seconds: number;
+            };
+        };
     };
     responses: {
         /** @description Malformed request (bad JSON, bad query parameter, invalid cursor). Codes: `bad-request`, `idempotency-key-required`, `idempotency-key-invalid`. */
@@ -7057,7 +7300,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Missing, invalid or expired credentials. Codes: `unauthorized`, `session-expired`. */
+        /** @description Missing, invalid or expired credentials. Codes: `unauthorized`, `session-expired`, `access-token-expired`, `device-signed-out`. */
         Unauthorized: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -7183,7 +7426,7 @@ export interface components {
         IfMatch: string;
         /** @description ETag of the asset the client acted on; if it changed, the request fails with `412` and the client should refresh. */
         IfMatchOptional: string;
-        /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+        /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
         CsrfToken: string;
     };
     requestBodies: never;
@@ -7262,7 +7505,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -7336,7 +7579,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -7394,7 +7637,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -7500,7 +7743,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -7562,7 +7805,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -7667,7 +7910,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -7708,7 +7951,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -7744,7 +7987,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -7819,7 +8062,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
             };
             path?: never;
@@ -7954,7 +8197,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8044,7 +8287,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8084,7 +8327,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8170,7 +8413,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -8236,7 +8479,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -8310,7 +8553,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8354,7 +8597,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8469,7 +8712,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8535,7 +8778,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8601,7 +8844,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8704,7 +8947,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8747,7 +8990,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -8814,7 +9057,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -8886,7 +9129,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8925,7 +9168,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -8964,7 +9207,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9003,7 +9246,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9079,7 +9322,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9189,7 +9432,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9225,7 +9468,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9674,7 +9917,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
             };
             path?: never;
@@ -9749,7 +9992,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -9863,7 +10106,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
             };
             path?: never;
@@ -9930,7 +10173,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
             };
             path?: never;
@@ -10043,7 +10286,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
             };
             path?: never;
@@ -10216,6 +10459,340 @@ export interface operations {
                      *       "title": "account locked",
                      *       "status": 429,
                      *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mobileAuthorize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MobileAuthorizeRequest"];
+            };
+        };
+        responses: {
+            /** @description The result of the step. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobileAuthorizeResponse"];
+                };
+            };
+            /** @description Unknown client or redirect URI, or a malformed body. Codes: `invalid-client`, `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/invalid-client",
+                     *       "title": "invalid client",
+                     *       "status": 400,
+                     *       "code": "invalid-client",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Wrong email or password (same answer for an unknown account). Codes: `invalid-credentials`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/invalid-credentials",
+                     *       "title": "invalid credentials",
+                     *       "status": 401,
+                     *       "code": "invalid-credentials",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mobileAuthorizeMfa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MobileAuthorizeMfaRequest"];
+            };
+        };
+        responses: {
+            /** @description The result of the step. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobileAuthorizeResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description The code is wrong or the challenge is gone. Codes: `mfa-invalid-code`, `mfa-challenge-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/mfa-invalid-code",
+                     *       "title": "mfa invalid code",
+                     *       "status": 401,
+                     *       "code": "mfa-invalid-code",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            /** @description Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mobileRevoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MobileRevokeRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed out (or there was nothing to sign out). */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown client, or a malformed body. Codes: `invalid-client`, `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/invalid-client",
+                     *       "title": "invalid client",
+                     *       "status": 400,
+                     *       "code": "invalid-client",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+            /** @description Throttled; see `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mobileToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MobileTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description A new access token and refresh token. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobileTokenResponse"];
+                };
+            };
+            /** @description The code or refresh token is not valid for this request (OAuth `invalid_grant`), or the client is unknown. Codes: `invalid-grant`, `invalid-client`, `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/invalid-grant",
+                     *       "title": "invalid grant",
+                     *       "status": 400,
+                     *       "code": "invalid-grant",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The refresh token was replayed (the sign-in is now revoked), or the sign-in ended. Codes: `refresh-token-reused`, `device-signed-out`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/refresh-token-reused",
+                     *       "title": "refresh token reused",
+                     *       "status": 401,
+                     *       "code": "refresh-token-reused",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            /** @description Too many failed attempts from this address; see `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */
@@ -10537,7 +11114,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10587,7 +11164,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10673,6 +11250,28 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    getCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The capabilities. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilitiesResponse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     listCategories: {
         parameters: {
             query?: {
@@ -10720,7 +11319,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10794,7 +11393,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10834,7 +11433,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -10883,7 +11482,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -11000,7 +11599,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -11074,7 +11673,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -11132,7 +11731,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -11222,7 +11821,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -11336,7 +11935,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -11410,7 +12009,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -11450,7 +12049,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -11540,7 +12139,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -11617,7 +12216,7 @@ export interface operations {
                 reassign_to?: string;
             };
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -11659,7 +12258,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -11743,7 +12342,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -12109,7 +12708,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -12182,7 +12781,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -12221,7 +12820,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -12307,7 +12906,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -12380,7 +12979,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -12447,7 +13046,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
             };
             path: {
@@ -12527,7 +13126,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
             };
             path: {
@@ -12588,7 +13187,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
             };
             path: {
@@ -12641,7 +13240,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -12742,7 +13341,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
             };
             path: {
@@ -13049,7 +13648,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -13198,7 +13797,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -13292,7 +13891,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -13366,7 +13965,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -13406,7 +14005,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -13455,7 +14054,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -13558,7 +14157,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -13637,7 +14236,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -13675,7 +14274,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -13718,7 +14317,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -13761,7 +14360,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -13966,7 +14565,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -14049,7 +14648,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
@@ -14176,7 +14775,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -14250,7 +14849,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -14290,7 +14889,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -14380,7 +14979,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -14454,7 +15053,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -14494,7 +15093,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -14631,7 +15230,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -14705,7 +15304,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -14745,7 +15344,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -14915,7 +15514,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15003,7 +15602,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15099,7 +15698,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15154,7 +15753,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15303,7 +15902,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15377,7 +15976,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15417,7 +16016,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15542,7 +16141,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15613,7 +16212,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15763,7 +16362,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15855,7 +16454,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15895,7 +16494,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -15944,7 +16543,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16075,7 +16674,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16185,7 +16784,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16242,7 +16841,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16309,7 +16908,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16472,7 +17071,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16544,7 +17143,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16616,7 +17215,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16701,7 +17300,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16775,7 +17374,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16815,7 +17414,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16909,7 +17508,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -16983,7 +17582,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -17023,7 +17622,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -17072,7 +17671,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -17108,7 +17707,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -17144,7 +17743,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -17180,7 +17779,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -17229,7 +17828,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -17305,7 +17904,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -17384,7 +17983,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -17458,7 +18057,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
@@ -17498,7 +18097,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys. */
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
                 /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];

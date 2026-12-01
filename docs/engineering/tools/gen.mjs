@@ -160,6 +160,12 @@ const PROBLEM_CODES = {
   'mfa-invalid-code': [[401, 422], 'The TOTP or recovery code is wrong, already used, or outside its window. 401 on the login challenge, 422 when confirming an enrolment.'],
   'mfa-challenge-expired': [[401], 'The MFA challenge from login is expired or already consumed; sign in again.'],
   'session-expired': [[401], 'The session hit its idle or absolute timeout, or was revoked; sign in again.'],
+  // [M3-AUTH-01, ED-44] mobile sign-in and bearer tokens
+  'invalid-grant': [[400], 'Mobile token endpoint: the authorization code or refresh token is unknown, expired or already used, or the PKCE verifier, client, redirect URI or device does not match. Sign in again.'],
+  'invalid-client': [[400], 'Mobile sign-in: unknown `client_id`, or a `redirect_uri` the client did not register.'],
+  'access-token-expired': [[401], 'The mobile access token has expired; refresh it with `POST /v1/auth/mobile/token` (`grant_type=refresh_token`) and retry.'],
+  'device-signed-out': [[401], 'The mobile sign-in behind the token ended: signed out, revoked (Security page or an administrator), expired, or the account was disabled. Delete the stored tokens and sign in again.'],
+  'refresh-token-reused': [[401], 'A refresh token was presented again after it had been used (replay). The whole sign-in of that device was revoked; sign in again.'],
   forbidden: [[403], 'Authenticated, but the principal lacks the required permission (or the request needs a browser session).'],
   'csrf-invalid': [[403], 'A cookie-authenticated mutation is missing a valid X-CSRF-Token.'],
   'mfa-enrolment-required': [[403], 'The tenant requires MFA and the user has not enrolled; only enrolment endpoints and logout work until then.'],
@@ -2978,6 +2984,167 @@ S_.Me.required.push('mfa_policy');
   note('/v1/users', 'post', 'A role assignment can be limited to a location subtree with `scope_type=location` and `location_id` (ED-26).');
 }
 // ================================================================ [M2-LOC-03] END
+
+// ================================================================ [ED-44] BEGIN
+// The Expo app's sign-in (M3-AUTH-01, M3-MOB-03; ED-44, v0.3.1): authorization code + PKCE against the
+// first-party sign-in, a short-lived bearer access token and a rotating refresh token; signed-in phones in
+// the session list; the server capability document the app checks before it stores a server URL.
+{
+  doc.info.version = '1.0.0-m3';
+  doc.info.summary = 'REST API for the Asset Tracker (milestones M1 and M2, and the M3 mobile sign-in).';
+  doc.info.description = doc.info.description.replace(
+    '- **Integrations / scripts / mobile:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.',
+    [
+      '- **Mobile app (ED-44):** `Authorization: Bearer atm_<token>`, a short-lived access token (15 minutes by default) obtained with the authorization code flow and PKCE (S256 only): `POST /v1/auth/mobile/authorize` (email and password, the same throttling and organisation choice as the browser login; `mfa_required` continues at `POST /v1/auth/mobile/authorize/mfa`) returns a single-use code (60 s) bound to the client, the redirect URI, the PKCE challenge and the device; `POST /v1/auth/mobile/token` redeems it with the verifier for an access token and a refresh token. A refresh (`grant_type=refresh_token`, same device) rotates the refresh token; presenting a spent one again revokes the whole sign-in (`401 refresh-token-reused`). A signed-in phone is a session: it is listed by `GET /v1/auth/sessions` (and an administrator\'s `GET /v1/users/{id}/sessions`) with `client: mobile`, its device name and platform, and every revocation that ends a browser session ends it, at once. A bearer token reaches every route exactly as the cookie does (same tenant, permissions, location scope and MFA policy) and needs no `X-CSRF-Token`. Expired token: `401 access-token-expired` (refresh and retry); ended sign-in: `401 device-signed-out` (sign in again). Tokens are stored hashed.',
+      '- **Integrations / scripts:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.',
+    ].join('\n'),
+  );
+  doc.info.description = doc.info.description.replace(
+    '- **Self-service endpoints** (`/v1/auth/sessions`, `/v1/auth/mfa/*`) need a browser session, not an API key, and no permission beyond being signed in (marked `x-self-service: true`).',
+    '- **Self-service endpoints** (`/v1/auth/sessions`, `/v1/auth/mfa/*`) need a signed-in person (a browser session or the mobile app\'s access token), not an API key, and no permission beyond being signed in (marked `x-self-service: true`).',
+  );
+  C.securitySchemes.bearerApiKey.description = 'Scoped API key for integrations and scripts. Send as `Authorization: Bearer <key>`.';
+  C.securitySchemes.bearerMobile = { type: 'http', scheme: 'bearer', bearerFormat: 'atm_<token>', description: 'Access token of the mobile app (`POST /v1/auth/mobile/token`, ED-44). Lives 15 minutes by default; refresh it with the refresh token. Never needs `X-CSRF-Token`.' };
+  doc.security.push({ bearerMobile: [] });
+  C.parameters.CsrfToken.description = 'Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens.';
+  C.responses.Unauthorized = {
+    ...problemResponse('Missing, invalid or expired credentials.', undefined, ['unauthorized', 'session-expired', 'access-token-expired', 'device-signed-out']),
+    headers: C.responses.Unauthorized.headers,
+  };
+
+  // signed-in phones in the session list
+  S_.SessionInfo.properties.id = uuid('Session id (not the cookie token). For a phone: its sign-in, which all its tokens belong to.');
+  S_.SessionInfo.properties.client = en(['browser', 'mobile'], { description: '[ED-44] `browser`: a cookie session. `mobile`: a phone signed in to the mobile app.' });
+  S_.SessionInfo.properties.device_name = nstr({ description: '[ED-44] The name the phone gave at sign-in (for example "Sam\'s iPhone"); null for browsers.' });
+  S_.SessionInfo.properties.device_platform = { type: ['string', 'null'], enum: ['ios', 'android', 'other', null], description: '[ED-44] The phone\'s platform; null for browsers.' };
+  S_.SessionInfo.required.push('client', 'device_name', 'device_platform');
+  S_.Me.properties.auth.properties.method = en(['session', 'mobile', 'api_key'], { description: '`session`: browser cookie; `mobile`: the mobile app\'s access token (ED-44); `api_key`.' });
+  S_.Me.properties.tenant.properties.slug = str({ description: '[ED-44] The organisation\'s short name (as in `tenant_slug` of the sign-in): the setup QR of Settings > Organisation carries it so the mobile app preselects the organisation.' });
+  S_.Me.properties.tenant.required.push('slug');
+  S_.Me.properties.session.description ='Lifetime of the current browser session or phone sign-in (for a phone `idle_expires_at` is when the refresh token lapses unused); null when authenticated with an API key.';
+  S_.MfaEnrolmentConfirmed.properties.csrf_token.description += ' Absent when the enrolment was confirmed with a mobile access token (a phone has no cookie and no CSRF token; its sign-in is marked MFA-verified in place).';
+  S_.MfaEnrolmentConfirmed.required = ['recovery_codes'];
+  for (const [path, method] of [['/v1/auth/sessions', 'get'], ['/v1/auth/sessions', 'delete'], ['/v1/auth/sessions/{id}', 'delete'], ['/v1/users/{id}/sessions', 'get'], ['/v1/users/{id}/sessions/{session_id}', 'delete']]) {
+    const op = doc.paths[path]?.[method];
+    if (!op) throw new Error(`[ED-44] missing ${method} ${path}`);
+    op.description = `${op.description} Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.`;
+  }
+  doc.paths['/v1/auth/sessions'].get.description = doc.paths['/v1/auth/sessions'].get.description.replace("The caller's unrevoked, unexpired browser sessions (devices)", "The caller's unrevoked, unexpired sessions: browsers and phones (devices)");
+  doc.paths['/v1/auth/logout'].post.description = 'Revokes the current session and clears the cookie. With a mobile access token it ends the phone\'s sign-in (every token of it). For API keys this is a no-op `204`.';
+
+  // schemas of the mobile sign-in
+  S_.MobileDevice = obj({
+    id: str({ pattern: '^[A-Za-z0-9._:-]{8,128}$', description: 'A random id the app generates once per installation and keeps in secure storage. Refresh tokens work only with the device id they were issued to.' }),
+    name: str({ minLength: 1, maxLength: 100, description: 'Shown in the session list (for example "Sam\'s iPhone").' }),
+    platform: en(['ios', 'android', 'other']),
+  }, ['id', 'platform'], { additionalProperties: false });
+  S_.MobileAuthorizeRequest = obj({
+    ...S_.LoginRequest.properties,
+    client_id: str({ description: 'The mobile client: `client_id` of `GET /v1/capabilities` (default `assettracker-mobile`).' }),
+    redirect_uri: str({ maxLength: 300, description: 'One of the client\'s `redirect_uris` (`GET /v1/capabilities`); it must be sent again, unchanged, with the code.' }),
+    code_challenge: str({ pattern: '^[A-Za-z0-9_-]{43}$', description: 'BASE64URL(SHA-256(code_verifier)) without padding.' }),
+    code_challenge_method: en(['S256'], { description: 'Only `S256`. `plain` or a missing challenge is refused (`422`): no PKCE downgrade.' }),
+    device: S('MobileDevice'),
+  }, ['email', 'password', 'client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'device'], { additionalProperties: false });
+  S_.MobileAuthorizeResponse = obj({
+    status: en(['authorization_code', 'mfa_required', 'tenant_selection_required']),
+    code: str({ description: 'For `authorization_code`: redeem it within `expires_in` seconds at `POST /v1/auth/mobile/token` with the PKCE verifier. Single use.' }),
+    expires_in: int({ description: 'For `authorization_code`: seconds the code stays valid (60).' }),
+    mfa: obj({ challenge_id: str(), methods: arr(en(['totp', 'recovery_code'])) }, ['challenge_id', 'methods'], { description: 'For `mfa_required`: continue at `POST /v1/auth/mobile/authorize/mfa`.' }),
+    tenants: arr(S('TenantChoice'), { description: 'For `tenant_selection_required`: send the request again with `tenant_slug`.' }),
+  }, ['status']);
+  S_.MobileAuthorizeMfaRequest = obj({
+    challenge_id: str(),
+    method: en(['totp', 'recovery_code']),
+    code: str({ description: 'The 6-digit TOTP code or a recovery code.' }),
+  }, ['challenge_id', 'method', 'code'], { additionalProperties: false });
+  S_.MobileTokenCodeGrant = obj({
+        grant_type: en(['authorization_code']),
+        code: str(),
+        code_verifier: str({ pattern: '^[A-Za-z0-9._~-]{43,128}$', description: 'The PKCE verifier whose S256 challenge was sent to authorize.' }),
+        client_id: str(),
+        redirect_uri: str({ maxLength: 300 }),
+        device_id: str({ pattern: '^[A-Za-z0-9._:-]{8,128}$' }),
+      }, ['grant_type', 'code', 'code_verifier', 'client_id', 'redirect_uri', 'device_id'], { additionalProperties: false, description: 'Redeem an authorization code.' });
+  S_.MobileTokenRefreshGrant = obj({
+        grant_type: en(['refresh_token']),
+        refresh_token: str(),
+        client_id: str(),
+        device_id: str({ pattern: '^[A-Za-z0-9._:-]{8,128}$', description: 'Must be the device the sign-in was made on; another device revokes the sign-in.' }),
+      }, ['grant_type', 'refresh_token', 'client_id', 'device_id'], { additionalProperties: false, description: 'Rotate the refresh token.' });
+  S_.MobileTokenRequest = {
+    oneOf: [S('MobileTokenCodeGrant'), S('MobileTokenRefreshGrant')],
+    discriminator: {
+      propertyName: 'grant_type',
+      mapping: { authorization_code: '#/components/schemas/MobileTokenCodeGrant', refresh_token: '#/components/schemas/MobileTokenRefreshGrant' },
+    },
+  };
+  S_.MobileTokenResponse = obj({
+    token_type: en(['Bearer']),
+    access_token: str({ description: 'Send as `Authorization: Bearer <access_token>`. Keep it in secure storage only.' }),
+    expires_in: int({ description: 'Seconds until the access token expires (900 by default).' }),
+    refresh_token: str({ description: 'Single use: each refresh returns a new one. Presenting a used one again signs the device out (`refresh-token-reused`).' }),
+    refresh_expires_in: int({ description: 'Seconds until the refresh token lapses if it is not used (30 days by default, never past the sign-in\'s absolute end of 90 days).' }),
+    session_id: uuid('The phone\'s sign-in, as listed by `GET /v1/auth/sessions`.'),
+    user: S('User'),
+    tenant: obj({ id: uuid(), slug: str(), name: str() }, ['id', 'slug', 'name']),
+  }, ['token_type', 'access_token', 'expires_in', 'refresh_token', 'refresh_expires_in', 'session_id', 'user', 'tenant']);
+  S_.MobileRevokeRequest = obj({
+    token: str({ description: 'The access token or the refresh token of the sign-in to end.' }),
+    client_id: str(),
+  }, ['token', 'client_id'], { additionalProperties: false });
+  S_.CapabilitiesResponse = obj({
+    product: en(['assettracker']),
+    api_version: en(['v1']),
+    server_version: str({ description: 'Version of the running build (as `GET /v1/version`).' }),
+    mobile: obj({
+      min_app_version: str({ pattern: '^\\d+\\.\\d+\\.\\d+$', description: 'Oldest mobile app version this server works with; an older app asks the user to update.' }),
+      client_id: str(),
+      redirect_uris: arr(str()),
+      pkce_methods: arr(en(['S256'])),
+      grant_types: arr(en(['authorization_code', 'refresh_token'])),
+      sign_in_methods: arr(en(['password'])),
+      mfa_methods: arr(en(['totp', 'recovery_code'])),
+      access_token_ttl_seconds: int(),
+    }, ['min_app_version', 'client_id', 'redirect_uris', 'pkce_methods', 'grant_types', 'sign_in_methods', 'mfa_methods', 'access_token_ttl_seconds']),
+  }, ['product', 'api_version', 'server_version', 'mobile'], { description: 'What a client checks before it stores this server (M3-MOB-03). Contains no secret and no tenant data.' });
+
+  const noCookie = { description: 'The result of the step.', headers: { 'X-Request-Id': H('RequestId') } };
+  addOp('/v1/auth/mobile/authorize', 'post', {
+    tag: 'Auth', id: 'mobileAuthorize', summary: 'Mobile sign-in: email and password', anon: true, mutate: true, idem: 'none', conflict: false,
+    description: 'First step of the mobile app\'s sign-in (ED-44). The same account lookup, password check, throttling (per email and per IP), organisation choice and MFA challenge as `POST /v1/auth/login`, but it never sets a cookie: it returns a single-use authorization code bound to the client, the redirect URI, the PKCE challenge and the device, or `mfa_required` / `tenant_selection_required`. `400 invalid-client` for an unknown client or redirect URI (checked before the password).',
+    problems: { 400: { codes: ['invalid-client', 'bad-request'], text: 'Unknown client or redirect URI, or a malformed body.' }, 401: { codes: ['invalid-credentials'], text: 'Wrong email or password (same answer for an unknown account).' }, 422: { codes: ['validation'], text: 'A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`.' }, 429: THROTTLED },
+    body: jsonBody(S('MobileAuthorizeRequest')),
+    success: { 200: { ...noCookie, content: { 'application/json': { schema: S('MobileAuthorizeResponse') } } } },
+  });
+  addOp('/v1/auth/mobile/authorize/mfa', 'post', {
+    tag: 'Auth', id: 'mobileAuthorizeMfa', summary: 'Mobile sign-in: second factor', anon: true, mutate: true, idem: 'none', conflict: false,
+    description: 'Completes the MFA challenge of a mobile sign-in with a TOTP code or a recovery code and returns the authorization code (bound to what the first step sent). A challenge from the browser login is refused here, and a mobile challenge is refused by `POST /v1/auth/mfa/verify` (`mfa-challenge-expired`).',
+    problems: { 401: { codes: ['mfa-invalid-code', 'mfa-challenge-expired'], text: 'The code is wrong or the challenge is gone.' }, 429: THROTTLED },
+    body: jsonBody(S('MobileAuthorizeMfaRequest')),
+    success: { 200: { ...noCookie, content: { 'application/json': { schema: S('MobileAuthorizeResponse') } } } },
+  });
+  addOp('/v1/auth/mobile/token', 'post', {
+    tag: 'Auth', id: 'mobileToken', summary: 'Mobile tokens: redeem a code or refresh', anon: true, mutate: true, idem: 'none', conflict: false,
+    description: '`grant_type=authorization_code`: redeems the code with the PKCE verifier, the same client, redirect URI and device; the code is spent by the first attempt, right or wrong, and a second redemption revokes the sign-in the first one created. A new sign-in on a device ends the previous sign-in of that device. `grant_type=refresh_token`: rotates the refresh token (the presented one is spent) and returns a new access token; a spent refresh token presented again revokes the whole sign-in (`401 refresh-token-reused`), and a refresh token from another device does too (`400 invalid-grant`). Failed attempts are throttled per IP.',
+    problems: { 400: { codes: ['invalid-grant', 'invalid-client', 'bad-request'], text: 'The code or refresh token is not valid for this request (OAuth `invalid_grant`), or the client is unknown.' }, 401: { codes: ['refresh-token-reused', 'device-signed-out'], text: 'The refresh token was replayed (the sign-in is now revoked), or the sign-in ended.' }, 429: { codes: ['too-many-requests'], text: 'Too many failed attempts from this address; see `Retry-After`.' } },
+    body: jsonBody(S('MobileTokenRequest')),
+    success: { 200: { ...noCookie, description: 'A new access token and refresh token.', content: { 'application/json': { schema: S('MobileTokenResponse') } } } },
+  });
+  addOp('/v1/auth/mobile/revoke', 'post', {
+    tag: 'Auth', id: 'mobileRevoke', summary: 'Mobile sign-out with a token', anon: true, mutate: true, idem: 'none', conflict: false,
+    description: 'Ends the phone\'s sign-in named by its access token or refresh token (every token of it), for example when the app signs out while its access token has expired. Always `204`, also for an unknown token (RFC 7009).',
+    problems: { 400: { codes: ['invalid-client', 'bad-request'], text: 'Unknown client, or a malformed body.' }, 429: { codes: ['too-many-requests'], text: 'Throttled; see `Retry-After`.' } },
+    body: jsonBody(S('MobileRevokeRequest')),
+    success: { 204: { description: 'Signed out (or there was nothing to sign out).', headers: { 'X-Request-Id': H('RequestId') } } },
+  });
+  doc.paths['/v1/capabilities'] = { get: {
+    tags: ['System'], operationId: 'getCapabilities', summary: 'Server capabilities for the mobile app', security: [],
+    description: 'What the mobile app checks before it stores a server URL (M3-MOB-03): that this is an Asset Tracker API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.',
+    responses: { 200: probeOk('The capabilities.', 'CapabilitiesResponse'), 429: R('TooManyRequests') },
+  } };
+}
+// ================================================================ [ED-44] END
 
 // ---------------------------------------------------------------- prune unused components, order, emit
 const text =() => JSON.stringify({ paths: doc.paths, security: doc.security });

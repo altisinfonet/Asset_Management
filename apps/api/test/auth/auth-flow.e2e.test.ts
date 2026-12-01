@@ -187,13 +187,18 @@ describe.skipIf(!dbEnabled)('auth flows', () => {
       });
 
       // Same password in both tenants: the chooser appears, listing both.
+      // ONE request: "forgot password" is per email, not per tenant, and issues a link for every tenant
+      // the email has (one after the other, in one background job). Two requests used to run two such
+      // jobs at once; their mails could interleave (T2, T2, T3, T3), so the last two were both T3's and
+      // the older one had already been replaced by the newer link (404 token-invalid, AUDIT B.42).
       const pw = newPassword();
-      for (const t of [T2, T3]) {
-        const reset = await t.admin.post('/v1/auth/password/forgot', { email });
-        expect(reset.status).toBe(202);
-      }
+      const before = mailsTo(email, 'auth.password-reset').length;
+      const reset = await new Client(app).post('/v1/auth/password/forgot', { email });
+      expect(reset.status).toBe(202);
       await app.get(AuthService).drain();
-      for (const mail of mailsTo(email, 'auth.password-reset').slice(-2)) {
+      const resetMails = mailsTo(email, 'auth.password-reset').slice(before);
+      expect(resetMails).toHaveLength(2);
+      for (const mail of resetMails) {
         const r = await new Client(app).post('/v1/auth/password/reset', {
           token: mailToken(mail),
           password: pw,

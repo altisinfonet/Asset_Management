@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 
 /** The app's own version (app.json `expo.version`), compared with the server's `min_app_version`. */
-export const APP_VERSION: string = Constants.expoConfig?.version ?? '0.3.1';
+export const APP_VERSION: string = Constants.expoConfig?.version ?? '0.3.2';
 
 /**
  * Plain `http://` servers are accepted only in development: Expo Go and development builds run with

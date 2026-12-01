@@ -126,6 +126,15 @@ export async function webSignIn(server: string, email: string, password = PASSWO
       const res = await call(path);
       return { status: res.status, body: (await res.json()) as T };
     },
+    /** A JSON POST in the browser session (what the web's forms send). */
+    async post<T>(path: string, body: unknown): Promise<{ status: number; body: T }> {
+      const res = await call(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+        body: JSON.stringify(body),
+      });
+      return { status: res.status, body: (await res.json()) as T };
+    },
     async sessions(): Promise<
       Array<{
         id: string;

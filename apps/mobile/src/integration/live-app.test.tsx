@@ -75,6 +75,19 @@ async function someLabel(email: string) {
   return body.data[0]!;
 }
 
+/** A new asset in stock (deployable), made by the asset manager in the browser. */
+async function newAssetInStock() {
+  const web = await webSignIn(SERVER!, 'admin@acme.example');
+  const models = await web.get<{ data: Array<{ category_id: string }> }>('/v1/models?limit=1');
+  const made = await web.post<{ label_code: string; asset_tag: string }>('/v1/assets', {
+    category_id: models.body.data[0]!.category_id,
+    name: `Walk check-out ${Date.now().toString(36)}`,
+  });
+  await web.signOut();
+  if (made.status !== 201) throw new Error(`asset create ${made.status}`);
+  return made.body;
+}
+
 /** Sign out the phone named PHONE from the user's Security page (the web's session API). */
 async function signOutFromSecurityPage(email: string) {
   const web = await webSignIn(SERVER!, email);
@@ -152,9 +165,37 @@ async function walk() {
   expect(await screen.findByText('No asset with that label', {}, { timeout: 5000 })).toBeTruthy();
   await fireEvent.press(screen.getByTestId('try-again'));
 
+  // 0.3.3: Home's Check out opens the scanner; the scanned asset's card opens the check-out sheet;
+  // a person found by search; Check out; the done screen; Undo; Done returns to the card, read again.
+  const fresh = await newAssetInStock();
+  await tab('Home');
+  await fireEvent.press(await screen.findByTestId('action-checkout', {}, { timeout: 5000 }));
+  expect(
+    await screen.findByText('Scan the asset to check out', {}, { timeout: 5000 }),
+  ).toBeTruthy();
+  await showToCamera(`http://192.168.1.101:3001/s/${fresh.label_code}`);
+  expect(await screen.findByTestId('custody-screen', {}, { timeout: 8000 })).toBeTruthy();
+  expect(
+    await screen.findByText(`Check out ${fresh.asset_tag}`, {}, { timeout: 5000 }),
+  ).toBeTruthy();
+  await type('custody-target-search', 'a');
+  const options = await screen.findAllByTestId(/^custody-target-option-/, {}, { timeout: 8000 });
+  await fireEvent.press(options[0]!);
+  await fireEvent.press(screen.getByTestId('custody-submit'));
+  expect(await screen.findByTestId('custody-done', {}, { timeout: 10_000 })).toBeTruthy();
+  expect(screen.getByTestId('custody-done-title')).toHaveTextContent('Checked out');
+  await fireEvent.press(screen.getByTestId('custody-undo'));
+  expect(
+    await screen.findByText(`${fresh.asset_tag} is back as it was.`, {}, { timeout: 8000 }),
+  ).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('custody-close'));
+  expect(await screen.findByTestId('asset-card', {}, { timeout: 5000 })).toBeTruthy();
+  expect(await screen.findByTestId('card-action-checkout', {}, { timeout: 8000 })).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('card-back'));
+
   await tab('Me');
   expect(await screen.findByTestId('me-screen')).toBeTruthy();
-  expect(screen.getByLabelText(/^Scan timings, Last 2: \d+, \d+ ms/)).toBeTruthy();
+  expect(screen.getByLabelText(/^Scan timings, Last 3: \d+, \d+, \d+ ms/)).toBeTruthy();
   expect(screen.getByLabelText(/^Demo Technician.*, technician@acme\.example$/)).toBeTruthy();
   expect(screen.getByLabelText(/^Organisation, Acme/)).toBeTruthy();
   expect(screen.getByLabelText(/^Server, .+ \(v\d+\.\d+\.\d+\)$/)).toBeTruthy();

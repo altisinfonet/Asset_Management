@@ -175,7 +175,15 @@ live.each(FETCH_VARIANTS)(
       expect(me.tenant.name).toMatch(/^Acme/);
       expect(roleLabel(me.permissions)).toBe('Technician');
       const keys = homeActions(me.permissions).map((a) => a.key);
-      expect(keys).toEqual(['scan', 'checkout', 'checkin', 'loaners', 'repairs', 'stocktake']);
+      expect(keys).toEqual([
+        'scan',
+        'checkout',
+        'checkin',
+        'transfer',
+        'loaners',
+        'repairs',
+        'stocktake',
+      ]);
 
       // The home's "Recently changed": the exact query HomeScreen sends.
       const recent = await api.GET('/v1/assets', {
@@ -226,6 +234,7 @@ live.each(FETCH_VARIANTS)(
         'scan',
         'checkout',
         'checkin',
+        'transfer',
         'loaners',
         'repairs',
         'stocktake',

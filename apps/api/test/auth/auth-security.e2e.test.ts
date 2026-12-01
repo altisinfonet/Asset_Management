@@ -89,7 +89,14 @@ describe.skipIf(!dbEnabled)('auth security', () => {
     });
 
     it('spends the same time on an unknown email as on a wrong password (production argon2 cost)', async () => {
-      const slow = await startApp({ ARGON2_MEMORY_KIB: '19456', ARGON2_TIME_COST: '2' });
+      // Lockout off for this app: the account locks after LOGIN_MAX_FAILURES_PER_ACCOUNT (5) failures and
+      // then answers 429 without verifying anything, which would make the "known" samples meaningless.
+      const slow = await startApp({
+        ARGON2_MEMORY_KIB: '19456',
+        ARGON2_TIME_COST: '2',
+        LOGIN_MAX_FAILURES_PER_ACCOUNT: '1000',
+        LOGIN_MAX_FAILURES_PER_IP: '10000',
+      });
       try {
         const T = await createTenant(slow.app, tenancy, 'Timing');
         const email = T.adminEmail;

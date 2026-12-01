@@ -1590,6 +1590,12 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   interleaved with alternating order so a burst of runner load lands on both paths, and accepts a 0.5-2.0 band instead
   of 0.6-1.6. The leak it guards against is an order of magnitude (no argon2 verification for an unknown email, ratio
   near 0.1; or two, near 2+), which the band still catches. Test-only change; typecheck and lint clean.
+- **Next hosted run (`1c20f4b`):** that change failed on both Postgres versions with a "known" median of 4 ms: the
+  account locks after `LOGIN_MAX_FAILURES_PER_ACCOUNT` (5) failures and then answers 429 without verifying the password,
+  so ten samples on one account were mostly lockout answers. The original six-sample test had the same flaw hidden (only
+  four real samples), which explains its instability. The test's own app now runs with the per-account and per-IP
+  limits raised (1000 / 10000), so every sample is a real argon2 verification; the lockout itself is covered by its own
+  tests.
 ---
 
 ## C. Open items

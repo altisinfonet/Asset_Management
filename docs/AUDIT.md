@@ -1455,6 +1455,12 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   fail interactive requests first. An advisory published after this run can fail the daily audit again.
 - **Open:** as in B.41.
 
+- **First hosted run after B.42 (run 46610545093, main `41b67a1`):** every job green except one test on Postgres 18 through
+  PgBouncer: `auth-security.e2e.test.ts` "rejects a replayed or wrong TOTP code…" got 200 for the replayed code. The
+  server was right: the test re-derived "the code used at enrolment" from the clock, so when a 30 s TOTP boundary passed
+  between the enrolment and the replay it sent the next step's valid code. `enrolMfa` now returns the step it confirmed
+  with (`enrolStep`) and the replay uses exactly that step. Test-only change; API typecheck and lint clean, the e2e
+  confirmed by the next hosted run.
 ---
 
 ## C. Open items

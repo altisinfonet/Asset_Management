@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuthService } from '../../src/auth/auth.service.js';
+import { hotp } from '../../src/auth/totp.js';
 import {
   Client,
   codeAt,
@@ -581,10 +582,17 @@ describe.skipIf(!dbEnabled)('auth security', () => {
   describe('MFA bypass attempts', () => {
     const mfaUser = async () => {
       const u = await createUser(app, A, 'viewer', 'bypass');
-      const { secret, recoveryCodes } = await enrolMfa(u.client);
+      const { secret, recoveryCodes, enrolStep } = await enrolMfa(u.client);
       const c = new Client(app);
       const step1 = await c.login(u.email, u.password);
-      return { u, secret, recoveryCodes, c, challenge: step1.body.mfa.challenge_id as string };
+      return {
+        u,
+        secret,
+        recoveryCodes,
+        enrolStep,
+        c,
+        challenge: step1.body.mfa.challenge_id as string,
+      };
     };
 
     it('gives no session before the second factor, and the challenge id is not a credential', async () => {
@@ -604,12 +612,13 @@ describe.skipIf(!dbEnabled)('auth security', () => {
     });
 
     it('rejects a replayed or wrong TOTP code, spent challenges, expired challenges and exhausted attempts', async () => {
-      const { u, secret, c, challenge } = await mfaUser();
+      const { u, secret, enrolStep, c, challenge } = await mfaUser();
       const verify = (id: string, code: string, method = 'totp') =>
         c.post('/v1/auth/mfa/verify', { challenge_id: id, method, code });
 
-      // A code from the step already used (at enrolment) is a replay.
-      const replay = await verify(challenge, codeAt(secret, 0));
+      // The code of the step already used at enrolment is a replay (that step, not "now": a 30 s boundary can pass
+      // between the enrolment and this request, and the next step's code is rightly accepted).
+      const replay = await verify(challenge, hotp(secret, enrolStep));
       expect(replay.status).toBe(401);
       expect(replay.body.code).toBe('mfa-invalid-code');
       const good = await verify(challenge, codeAt(secret, 1));

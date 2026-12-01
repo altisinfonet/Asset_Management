@@ -258,17 +258,24 @@ export async function createUser(
   return { id: created.body.id, email, password, client };
 }
 
-/** Enrols TOTP for the client's user; returns the secret and recovery codes. Leaves the session rotated. */
+/**
+ * Enrols TOTP for the client's user; returns the secret, the recovery codes and the time step whose code confirmed
+ * the enrolment (a later replay must reuse that step, not "now": a 30 s boundary can pass in between). Leaves the
+ * session rotated.
+ */
 export async function enrolMfa(
   client: Client,
-): Promise<{ secret: Uint8Array; recoveryCodes: string[] }> {
+): Promise<{ secret: Uint8Array; recoveryCodes: string[]; enrolStep: number }> {
   const enrol = await client.post('/v1/auth/mfa/enrol', {});
   if (enrol.status !== 200) throw new Error(`enrol failed ${enrol.status} ${enrol.raw}`);
   const secret = base32Decode(enrol.body.secret);
-  const confirm = await client.post('/v1/auth/mfa/enrol/confirm', { code: codeAt(secret, 0) });
+  const enrolStep = totpStep(Date.now());
+  const confirm = await client.post('/v1/auth/mfa/enrol/confirm', {
+    code: hotp(secret, enrolStep),
+  });
   if (confirm.status !== 200) throw new Error(`confirm failed ${confirm.status} ${confirm.raw}`);
   client.csrf = confirm.body.csrf_token;
-  return { secret, recoveryCodes: confirm.body.recovery_codes };
+  return { secret, recoveryCodes: confirm.body.recovery_codes, enrolStep };
 }
 
 /** The TOTP code for the current step plus `offset` steps. */

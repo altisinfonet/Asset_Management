@@ -1,7 +1,7 @@
 'use client';
 
 import { ImagePlus, Trash2, Undo2 } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { FileDropzone, ScanBadge, UploadList } from '@/components/files/file-parts';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n';
@@ -83,19 +83,18 @@ export function PhotoField({
   }, [busy, onBusyChange]);
 
   const chosenFile = value.kind === 'file' || value.kind === 'uploaded' ? value.file : null;
-  const preview = useMemo(
-    () =>
-      chosenFile && typeof URL.createObjectURL === 'function'
-        ? URL.createObjectURL(chosenFile)
-        : null,
-    [chosenFile],
-  );
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
+  // The local preview of a picked file; made and revoked by the same effect (safe under Strict Mode).
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!chosenFile || typeof URL.createObjectURL !== 'function') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the picked file
+      setPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(chosenFile);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [chosenFile]);
 
   /** Drops every picked upload (archiving the clean ones) so a new pick replaces it. */
   const clearPicked = () => {

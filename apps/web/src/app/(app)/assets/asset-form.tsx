@@ -62,7 +62,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const router = useRouter();
-  const { me, locationScope } = useAuth();
+  const { me, locationScope, can } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
@@ -506,23 +506,26 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
             />
           )}
         </Field>
-        <PhotoField
-          assetId={mode === 'edit' ? base.asset?.value.id : undefined}
-          currentId={mode === 'edit' ? (base.asset?.value.image_attachment_id ?? null) : null}
-          assetName={
-            [base.asset?.value.asset_tag, state.name || base.asset?.value.name]
-              .filter(Boolean)
-              .join(' ') || t('assetForm.newTitle')
-          }
-          value={photo}
-          onChange={(next) => {
-            setPhoto(next);
-            setErrors((e) => (e.image_attachment_id ? { ...e, image_attachment_id: '' } : e));
-          }}
-          onBusyChange={setPhotoBusy}
-          error={errors.image_attachment_id || undefined}
-          disabled={saving !== null}
-        />
+        {/* the photo is an attachment: without `attachment:write` the field is left out */}
+        {can('attachment:write') ? (
+          <PhotoField
+            assetId={mode === 'edit' ? base.asset?.value.id : undefined}
+            currentId={mode === 'edit' ? (base.asset?.value.image_attachment_id ?? null) : null}
+            assetName={
+              [base.asset?.value.asset_tag, state.name || base.asset?.value.name]
+                .filter(Boolean)
+                .join(' ') || t('assetForm.newTitle')
+            }
+            value={photo}
+            onChange={(next) => {
+              setPhoto(next);
+              setErrors((e) => (e.image_attachment_id ? { ...e, image_attachment_id: '' } : e));
+            }}
+            onBusyChange={setPhotoBusy}
+            error={errors.image_attachment_id || undefined}
+            disabled={saving !== null}
+          />
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('assetForm.status')} error={errors.status_id || undefined}>
             {(c) => (

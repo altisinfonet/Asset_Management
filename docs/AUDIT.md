@@ -1358,6 +1358,21 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Deferred (ED-44):** MDM managed configuration and biometric unlock (need a development build), EAS profiles and
   store builds (M3-MOB-02).
 - **Open:** as in B.35; ADR 0012 needs the founder's sign-off.
+- **Automated run of the phone checklist (2026-12-01, branch `m3-checklist-run` from `6f79abc`, no version change;
+  [run file](acceptance/m3-checklist-run-2026-12-01.md)):** fresh stack `atm3` (ports 37000-37999, demo seed), the
+  production web export served with `--proxy` on 37080. `test:live` now has two projects: `live-js` (the app's modules
+  against the API) and `live-screens` (the real expo-router app rendered with React Native Testing Library and walked
+  through steps 1-4, 8-10 and 15-20), each case with Node's fetch and with a fetch whose `Response` is another class (as
+  Expo's on a phone); both pass directly and through the web proxy (21 passed; the real 15-minute expiry
+  (`MOBILE_IT_REAL_EXPIRY=1`) also passed for both fetches through the proxy: a correct clock refreshes first, a clock that fell behind gets `access-token-expired`, refreshes once and repeats). Playwright with Chrome: the setup QR decoded with jsqr equals the link
+  shown, the http:// note, both phones on the Security page by name and platform, Sign out there refusing the app's next
+  request (`device-signed-out`), Use another server removing the phone. Metro on 37081 served the Expo manifest and the
+  Android and iOS bundles. Mobile unit 57/57 (8 suites; new screen tests for the first screen, the setup QR scanner,
+  Scan, Me, dark tokens, font scaling and screen-reader labels). **Two bugs found and fixed:** the Viewer's home also
+  offered Stocktake (step 18; `6f133cd`), and an open app noticed a sign-in ended from the Security page only after a
+  cold start (step 15; a tab switch and the app coming back to the front now check it; `ad74d1a`). Steps 2, 3, 5, 8-10
+  and 14-20 are covered; 1, 4, 6, 7, 11, 12 and 13 still need the phone for Expo Go, the camera, the secure store across
+  a real close, and how dark mode, large text and the screen reader look and sound. The stack was removed afterwards.
 
 ---
 

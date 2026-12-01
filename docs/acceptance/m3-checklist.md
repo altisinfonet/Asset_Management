@@ -4,6 +4,8 @@ The first mobile release (stories M3-MOB-01, M3-MOB-03, M3-MOB-04, M3-MOB-05, M3
 phone(s) through **Expo Go**, following [guide 10](../guides/10-mobile-app-testing.md), and mark every step **OK** or
 **Not OK** with a note. About 30 minutes; do it on an iPhone and on an Android phone if you have both.
 
+Automated run without a phone, with what is left for the phone per step: [m3-checklist-run-2026-12-01.md](m3-checklist-run-2026-12-01.md).
+
 - Written for **version 0.3.1**. Every step was run before release against the app's code and a fresh stack (AUDIT B.41):
   the sign-in, the TOTP step, the refresh, the replay protection and sign-out by the app's own JavaScript against the
   API; the screens by unit tests; Metro started in LAN mode and served the app. **Not yet run on a real phone**: that is

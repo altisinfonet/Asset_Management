@@ -187,6 +187,14 @@ export class AuthClient {
     return (await this.deps.tokens.load()) !== null;
   }
 
+  /**
+   * The server's id of this phone's sign-in (the refresh-token family): the same across refreshes, new
+   * with every sign-in. The retry queue is bound to it (ED-47). Null when signed out.
+   */
+  async sessionId(): Promise<string | null> {
+    return (await this.deps.tokens.load())?.sessionId ?? null;
+  }
+
   /** A valid access token, refreshed first when it is about to run out. */
   async accessToken(): Promise<string> {
     const tokens = await this.deps.tokens.load();

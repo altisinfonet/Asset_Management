@@ -68,6 +68,132 @@ jest.mock('expo-camera', () => {
   };
 });
 
+// expo-file-system (the retry queue and its photos): an in-memory file tree. `__fs.files` maps a uri to
+// its text; `__fs.uploads` records each native upload (url, method, headers, file); `__fs.upload` is
+// what the next upload answers (a status, or an Error to throw).
+jest.mock('expo-file-system', () => {
+  const files = new Map();
+  const state = { files, uploads: [], upload: { status: 200 } };
+  const join = (parts) =>
+    parts
+      .map((p) => (typeof p === 'string' ? p : p.uri))
+      .join('/')
+      .replace(/([^:])\/+/g, '$1/');
+  class Directory {
+    constructor(...parts) {
+      this.uri = join(parts);
+    }
+    get exists() {
+      return (
+        [...files.keys()].some((k) => k.startsWith(`${this.uri}/`)) || state.dirs?.has(this.uri)
+      );
+    }
+    create() {
+      state.dirs = state.dirs ?? new Set();
+      state.dirs.add(this.uri);
+    }
+    delete() {
+      for (const k of [...files.keys()]) if (k.startsWith(`${this.uri}/`)) files.delete(k);
+      state.dirs?.delete(this.uri);
+    }
+  }
+  class File {
+    constructor(...parts) {
+      this.uri = join(parts);
+    }
+    get exists() {
+      return files.has(this.uri);
+    }
+    get size() {
+      return files.has(this.uri) ? String(files.get(this.uri)).length : 0;
+    }
+    create() {
+      files.set(this.uri, '');
+    }
+    delete() {
+      files.delete(this.uri);
+    }
+    async text() {
+      return String(files.get(this.uri) ?? '');
+    }
+    async write(text) {
+      files.set(this.uri, text);
+    }
+    async move(target) {
+      files.set(target.uri, files.get(this.uri));
+      files.delete(this.uri);
+      this.uri = target.uri;
+    }
+    moveSync(target) {
+      files.set(target.uri, files.get(this.uri) ?? 'jpeg-bytes');
+      files.delete(this.uri);
+      this.uri = target.uri;
+    }
+    async upload(url, options) {
+      state.uploads.push({ url, file: this.uri, ...options });
+      const next = state.upload;
+      if (next instanceof Error) throw next;
+      options?.onProgress?.({ bytesSent: 1, totalBytes: 2 });
+      options?.onProgress?.({ bytesSent: 2, totalBytes: 2 });
+      return { status: next.status, body: '', headers: {} };
+    }
+  }
+  return { __fs: state, File, Directory, Paths: { document: new Directory('file:///doc') } };
+});
+
+jest.mock('expo-network', () => {
+  const listeners = new Set();
+  return {
+    __network: {
+      emit(state) {
+        for (const l of listeners) l(state);
+      },
+    },
+    addNetworkStateListener: (l) => {
+      listeners.add(l);
+      return { remove: () => listeners.delete(l) };
+    },
+    getNetworkStateAsync: async () => ({ isConnected: true, isInternetReachable: true }),
+  };
+});
+
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: { JPEG: 'jpeg', PNG: 'png' },
+  ImageManipulator: {
+    manipulate: (uri) => {
+      const ctx = {
+        resized: null,
+        resize(size) {
+          ctx.resized = size;
+          return ctx;
+        },
+        async renderAsync() {
+          return {
+            width: ctx.resized?.width ?? 1200,
+            height: ctx.resized?.height ?? 900,
+            async saveAsync(opts) {
+              const require_ = jest.requireMock('expo-file-system');
+              const out = `file:///cache/manipulated-${Math.random().toString(36).slice(2)}.jpg`;
+              require_.__fs.files.set(out, 'x'.repeat(300));
+              return { uri: out, width: ctx.resized?.width ?? 1200, height: 900, opts, from: uri };
+            },
+          };
+        },
+      };
+      return ctx;
+    },
+  },
+}));
+
+jest.mock('expo-image-picker', () => ({
+  __picker: { result: { canceled: true, assets: null } },
+  launchImageLibraryAsync: jest.fn(
+    async () => jest.requireMock('expo-image-picker').__picker.result,
+  ),
+  launchCameraAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true })),
+}));
+
 jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },

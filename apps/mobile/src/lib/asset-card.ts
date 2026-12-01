@@ -30,7 +30,9 @@ export interface AssetCard {
   name: string | null;
   serial: string | null;
   status: { name: string; stateType: string } | null;
-  holder: { type: 'person' | 'location' | 'asset'; name: string } | null;
+  holder: { type: 'person' | 'location' | 'asset'; id: string; name: string } | null;
+  /** The asset's location id (the check-in's "Location now" default). */
+  locationId: string | null;
   /** `YYYY-MM-DD` of the expected return, when checked out with one. */
   due: string | null;
   overdue: boolean;
@@ -42,6 +44,8 @@ export interface AssetCard {
   category?: string | null;
   location?: string | null;
   photoUrl?: string | null;
+  /** The asset's ETag from `GET /v1/assets/{id}` (the custody actions' `If-Match`). */
+  etag?: string | null;
 }
 
 /** The card as far as `scan/resolve` tells it: shown at once, the rest follows. */
@@ -60,8 +64,13 @@ function basics(asset: Asset): Omit<AssetCard, 'allowed'> {
     serial: asset.serial ?? null,
     status: asset.status ? { name: asset.status.name, stateType: asset.status.state_type } : null,
     holder: holder
-      ? { type: holder.target_type, name: holder.target_name ?? 'Someone outside your view' }
+      ? {
+          type: holder.target_type,
+          id: holder.target_id,
+          name: holder.target_name ?? 'Someone outside your view',
+        }
       : null,
+    locationId: asset.location_id ?? null,
     due: holder?.expected_return ?? null,
     overdue: holder?.overdue === true,
     archived: !!asset.archived_at,
@@ -76,13 +85,13 @@ interface Named {
 /** The rest of the card: model, category, location path, picture. Never throws. */
 export async function enrichCard(api: TypedClient, card: AssetCard): Promise<AssetCard> {
   let asset: Asset | null = null;
+  let etag: string | null = null;
   try {
-    asset =
-      (
-        await api.GET('/v1/assets/{id}', {
-          params: { path: { id: card.id }, query: { expand: ['model', 'category', 'location'] } },
-        })
-      ).data ?? null;
+    const { data, response } = await api.GET('/v1/assets/{id}', {
+      params: { path: { id: card.id }, query: { expand: ['model', 'category', 'location'] } },
+    });
+    asset = data ?? null;
+    etag = (response as Response | undefined)?.headers?.get('etag') ?? null;
   } catch {
     asset = null;
   }
@@ -116,6 +125,7 @@ export async function enrichCard(api: TypedClient, card: AssetCard): Promise<Ass
     category: expanded.category?.name ?? null,
     location: path,
     photoUrl,
+    etag,
   };
 }
 
@@ -178,6 +188,22 @@ export function takeHandoff(code: string): Handoff | undefined {
 
 export function clearHandoffs(): void {
   handoffs.clear();
+  cards.clear();
+}
+
+/**
+ * The card as shown when a custody sheet opens from it (by label code): the sheet starts from it at
+ * once, and keeps it as the fallback when the phone cannot read the asset again (offline).
+ */
+const cards = new Map<string, AssetCard>();
+
+export function rememberCard(code: string, card: AssetCard): void {
+  cards.clear();
+  cards.set(code, card);
+}
+
+export function cardFor(code: string): AssetCard | undefined {
+  return cards.get(code);
 }
 
 /** `2026-12-18` as the phone shows dates ("18 Dec 2026"), without time-zone shifts. */

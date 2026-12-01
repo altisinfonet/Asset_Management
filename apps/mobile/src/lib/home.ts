@@ -1,11 +1,12 @@
 /**
  * The role-aware home (M3-MOB-05, wireframe MOB-02 / navigation map): which actions a signed-in person
  * sees. An action is hidden when the person's permissions can never use it (design system section 8:
- * hide what a role can never do). Scan a label works since 0.3.2; the other entries are shown, disabled,
- * with the release that brings their flow.
+ * hide what a role can never do). Scan a label works since 0.3.2; Check out, Check in and Transfer since
+ * 0.3.3 (they open the scanner, then the card's sheet); the other entries are shown, disabled, with the
+ * release that brings their flow.
  */
 export interface HomeAction {
-  key: 'scan' | 'checkout' | 'checkin' | 'stocktake' | 'repairs' | 'loaners';
+  key: 'scan' | 'checkout' | 'checkin' | 'transfer' | 'stocktake' | 'repairs' | 'loaners';
   title: string;
   /** What it will do, or when it arrives. */
   subtitle: string;
@@ -42,6 +43,13 @@ const ACTIONS: Array<HomeAction & { needs: string[]; needsAny?: string[] }> = [
     needs: ['asset:checkin'],
   },
   {
+    key: 'transfer',
+    title: 'Transfer',
+    subtitle: 'Hand a device straight to someone else',
+    arrives: '0.3.3',
+    needs: ['asset:transfer'],
+  },
+  {
     key: 'loaners',
     title: 'Loaner pool',
     subtitle: 'Quick loans and returns',
@@ -71,6 +79,14 @@ export function can(permissions: readonly string[], needed: string): boolean {
   const [resource] = needed.split(':');
   return permissions.includes(`${resource}:*`);
 }
+
+/** The entries that work now (the rest say which release brings them). */
+export const ACTIVE_ACTIONS: ReadonlyArray<HomeAction['key']> = [
+  'scan',
+  'checkout',
+  'checkin',
+  'transfer',
+];
 
 export function homeActions(permissions: readonly string[]): HomeAction[] {
   return ACTIONS.filter(

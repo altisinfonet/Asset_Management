@@ -50,6 +50,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-44 | The mobile app foundation (0.3.1): Expo SDK 58 in Expo Go only, expo-router, isolated pnpm install with one React per app; mobile sign-in as authorization code + PKCE (S256) against the first-party sign-in, 15-minute bearer access token, rotating refresh token whose replay revokes the family, a phone as an `identity.session`; `GET /v1/capabilities`; the setup QR; MDM pre-fill and biometric unlock deferred (M3-MOB-01, -03, -04, -05, M3-AUTH-01) | M3 | `openapi.yaml` (4 mobile auth operations, `getCapabilities`, `SessionInfo.client`/`device_*`, `Me.tenant.slug`, `Me.auth.method` `mobile`, 5 problem codes, `bearerMobile`), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0210; ADR 0012 |
 | ED-45 | Scanning on the phone (0.3.2): one scan-code parser shared by the web and the app (`packages/schemas`); the asset card composed from existing endpoints (`scan/resolve`, then the asset with `expand`, the location's ancestors, the manufacturer, the picture's signed thumbnail), no new API; expo-camera with QR, Code128, DataMatrix, Code39, EAN-13, a 2 s repeat window, haptics only; scan-to-result times kept in memory on the phone (M3-SCAN-01, M3-SCAN-02) | M3 | no contract, schema or migration change; `extractScanCode` / `isScannable` moved from `apps/web` to `packages/schemas`; app dependency `expo-haptics` |
 | ED-46 | The asset's main photo in the web (0.3.2): a **Photo** field in the asset form (new: the file waits in the browser and is uploaded once the asset exists, then set; edit: uploaded and scanned at once, set on Save; Replace, Remove) and the photo at the top of the asset page; `image_attachment_id` only takes a **clean** image attachment of that very asset or model (no longer one still being scanned), read `FOR SHARE` against a concurrent delete; `attachment.purge` and its sweep never touch a file still used as a picture | M3 | no contract, schema or migration change (the 422 `/image_attachment_id` gains the code `not-ready`); API rule in `registry/picture.ts`; web Photo field, asset page photo, mock parity |
+| ED-47 | Custody on the phone (0.3.3): check-out, check-in and transfer sheets with the web dialog's rules over the existing custody endpoints (`Idempotency-Key` made when the sheet opens, `If-Match` with the asset's ETag, a conflict reloads and explains); a persisted retry queue in the app's document folder (expo-file-system) that keeps only "no answer" failures and replays them with the same key and frozen body, in order per asset, wiped with the tokens; photos downscaled on the phone (1600 px, JPEG 0.8) and uploaded by expo-file-system's native PUT before the action that links them; Undo for 10 s (M3-FLOW-01, -02, -03) | M3 | no contract, schema or migration change; app dependencies `expo-file-system`, `expo-image-picker`, `expo-image-manipulator`, `expo-network` (all bundled in Expo Go SDK 58) |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -1063,3 +1064,104 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   create; unit, mock e2e (with axe light and dark) and real-stack e2e (`e2e-real/asset-photo.spec.ts`). The phone's
   card needs no change (`S3_PUBLIC_ENDPOINT` must be the PC's LAN address for a phone to load the picture).
 - **Milestone.** M3 (0.3.2).
+
+## ED-47. Custody on the phone: the sheets, the retry queue, the photos
+
+- **Decision** (v0.3.3; stories M3-FLOW-01, M3-FLOW-02, M3-FLOW-03; Expo Go only, ED-44).
+  - **The sheets follow the web dialog** (`custody-dialog.tsx`): the same fields, defaults, validation and words, over
+    the same endpoints; nothing new on the server. **Check out**: to a **Person** (type-ahead `GET /v1/people?q=`,
+    active people by name; the last five people this phone handed something to under **Recent**), a **Location** or
+    another **Asset**; **Expected return** pre-filled with today + `default_expected_return_days` (Settings >
+    Organisation, `GET /v1/settings/custody`; only a pre-fill, as on the web) with the chips **Tomorrow**, **In a week**,
+    **In a month**, **No date** (typed as `YYYY-MM-DD`: no date-picker module is added, and chips are faster on a phone
+    than a calendar); **Status after check-out** when the organisation has more than one deployed status; **Notes**;
+    **Photos**. **Check in**: "From <holder>", **Condition** as the API models it (Not recorded, Good, Fair, Poor,
+    Damaged; the wireframe's "Needs repair" is not a condition of the contract, so Poor and Damaged show **Needs a
+    repair?**: repairs from the phone arrive in 0.3.4, log it in the web app meanwhile), **Status after check-in**
+    (Default (ready) and the deployable, pending and undeployable statuses, so an "In repair" status can be chosen),
+    **Location now** (the asset's location, sent only when changed), **Notes**, **Photos**. **Transfer** (one step):
+    "From", the new holder (not the current one), an optional physical destination, expected return, reason, notes,
+    photos. The sheet opens from the card's buttons, which are the server's `allowed_actions` (a Viewer has none), and
+    reads the asset again first (`scan/resolve` and `GET /v1/assets/{id}`) for its holder and ETag. Home's **Check out**,
+    **Check in** and **Transfer** open the scanner ("Scan the asset to check out"); the scanned card then opens that
+    sheet at once when the action is allowed.
+  - **Keys and versions.** The `Idempotency-Key` is made when the sheet opens and reused by every retry of that request
+    (the queue keeps it); it is replaced only after the server refused the request (nothing was applied, and the
+    corrected request is a different body: the API answers `422 idempotency-key-reuse` to a changed body under a used
+    key). `If-Match` carries the asset's ETag from the sheet's fresh read (the card's when the phone is offline).
+  - **Conflicts**: `409` (`asset-already-checked-out`, `asset-not-checked-out`, `asset-not-deployable`) and `412` reload
+    the asset in the sheet and explain with its current state ("This asset is already checked out to J. Okafor...",
+    "Someone changed this asset after you opened it (it is now with Ana)..."); if the reloaded asset no longer allows
+    the action the sheet says so and offers **Back to the card**. `403`, `404` (outside the user's locations, worded like
+    a missing asset) and `422` (messages under the fields) are shown in the sheet. **None of these is ever queued.**
+  - **Done screen** (MOB-04 step C): "Checked out / Checked in / Transferred", "<tag> → <holder>", the due date, notes
+    such as a photo left out, **Undo (10s)** (the web's window; `POST /v1/assets/{id}/undo-custody` with the assignment
+    and the ETag the action answered with, ED-23; not offered for an answer the server replayed), **Scan next**,
+    **Done** (back to the card, read again).
+  - **The retry queue (online-first, M3-FLOW-03).** `apps/mobile/src/lib/outbox.ts`, plain TypeScript with injected
+    storage and senders. Every action is written to the queue file **before** its request leaves (state `sending`) and
+    removed when the server answered (done or refused). Only **no answer** keeps it: no connection, a dropped
+    connection, a timeout (20 s; past the deadline counts as no answer even if the platform's `fetch` ignores the abort),
+    and two answers that clear by themselves: `409 idempotency-key-in-flight` (the first request with that key is still
+    running on the server) and `429` / `502`-`504`. The body is **frozen** (photos resolved to attachment ids) and written
+    before the first custody request, so every retry is byte-for-byte the same request under the same key and
+    `If-Match`. The server then either applies it (it never arrived) or replays its stored answer
+    (`Idempotent-Replayed: true`; the handler and its `If-Match` check do not run again, so our own first request cannot
+    make the replay fail with `412`). On start an entry the app was sending is simply sent again. One drain at a time,
+    oldest first; a later action of an asset waits behind an earlier one of the same asset that is waiting or failed; a
+    drain stops at the first "no answer". It drains when the queue opens (start, sign-in), when the phone's connection
+    comes back (expo-network), when the app comes to the front, on **Retry now**, and on a timer while something waits
+    (20 s, 40 s, then every 60 s: a LAN server that was down sends no network event). A refusal during a replay marks the
+    action **failed** with the reason (MOB-10: "1 action failed: Check out AT-00123 to Ana: Already checked out"); it is
+    never retried by itself, only **Discard**ed. The card blocks new actions on an asset while one of its actions waits
+    ("Send or discard it first").
+  - **Where the queue lives**: one JSON file in the app's document folder (`outbox/queue.json`, written to
+    `queue.json.new` and moved over it, so a kill mid-write leaves the old file or the new one) and the photos beside it
+    (`outbox/photos/*.jpg`), through expo-file-system. Not expo-secure-store (about 2 KB per value, meant for secrets);
+    not expo-sqlite (a database for one short list is more moving parts; offline-first in v2 brings SQLite with the
+    synced working set, plan 6.5). The file holds **no token or secret**: the asset id and tag, the request body (ids,
+    dates, condition, the note), the key, the ETag, photo paths and attachment ids, and the last five people (id and
+    name). It is bound to `<server> <sign-in session id>`: a queue of another server or an earlier sign-in is wiped,
+    never sent. **Sign-out, a sign-in ended by the server (revoked on the Security page, a refresh token reused or
+    expired) and "Use another server" wipe the file and every photo** with the tokens.
+  - **Keys expire after 24 hours on the server** (`app.idempotency_key.expires_at`). An action that waited longer is
+    still safe: its `If-Match` names the asset's version before the first attempt, so if that attempt had applied it,
+    the replay is refused with `412` (shown as failed) instead of applied twice. Without an ETag (opened offline from a
+    card that never got one) the check-out's own rule (`409 asset-already-checked-out`) still refuses a second one.
+  - **Photos (M3-FLOW-02).** **Take photo** opens the camera full screen (expo-camera `CameraView.takePictureAsync`, the
+    module the scanner already uses) and **Choose from gallery** the system photo picker (expo-image-picker; no library
+    permission on Android 13+ and iOS 14+). Each picture is downscaled on the phone (expo-image-manipulator) to at most
+    **1600 px** on its longer side and re-encoded as **JPEG 0.8** (about 2 MP, design system M7; typically a few hundred
+    KB; the re-encode drops the camera's EXIF, GPS included), then kept in the queue's photo folder. Up to three per
+    action. The sheet uploads it at once against the asset: `POST /v1/attachments` (`kind=photo`, a retry key of its
+    own), the presigned **PUT** by **expo-file-system's native upload** (`File.upload`, `BINARY_CONTENT`, exactly the
+    headers the API listed; React Native's `fetch` cannot send a local file as a raw body), `POST .../complete` (a
+    derived key); it shows **Uploading 45%**, **Uploaded, being checked for viruses**, **Ready** or **Rejected by the
+    file check**. The action links it by `attachment_ids` (the contract accepts a `pending` photo: the action never waits
+    for ClamAV). Without a connection the photo reads "sent with the action when the connection is back" and the action
+    is queued with the local file: the queue uploads the photo first and only then sends the action (photos before the
+    mutation that references them, architecture 6.a). **An optional photo never blocks the action**: one the server
+    refuses (too large, wrong type), one the storage refuses three times (an expired upload URL starts over with a new
+    create), or one the custody request refuses (`422` at `/attachment_ids/<i>`, for example rejected by the scan
+    meanwhile) is left out with a note and the action goes on (after a `422` under a new key: nothing was applied).
+  - **Background and Expo Go limits.** On iOS the native upload runs in a background URL session, so a transfer in
+    progress continues while the app is in the background; on Android it continues while the process lives. If the app
+    is killed the transfer is lost (Expo Go cannot restore a JavaScript upload task) and the queue sends the photo again
+    on the next start. Nothing runs the queue while the app is closed (background tasks need a development build); it
+    drains on the next start or return to the front.
+- **Rationale.** The server already makes a retried custody request safe (idempotency keys, ETags, one open custody per
+  asset); the phone's job is to keep the same request until it has an answer. Writing it before sending and freezing
+  the body make "the app died somewhere in between" the same case as "the answer was lost". A plain file is enough for
+  a short list and is what Expo Go offers without a native module.
+- **Consequences.** No contract, schema, migration or API code change (the API's `package.json` version only); the web
+  is unchanged. App: `custody.ts`, `custody-api.ts`, `outbox.ts`, `outbox-files.ts`, `outbox-context.tsx`, `photos.ts`;
+  the screens `CustodyScreen` (route `custody/[code]`, a modal above the card) and `QueueScreen` (route `queue`); the
+  queue's banner on Home and the card; `AuthClient.sessionId()`; dependencies `expo-file-system` 58.0.15,
+  `expo-image-picker` 58.0.10, `expo-image-manipulator` 58.0.16, `expo-network` 58.0.6 (all bundled in Expo Go SDK 58,
+  so `check:expo-go`, `expo install --check` and expo-doctor stay clean); `app.json` photo permission texts.
+  `test:live` now runs its files one after the other (three files sign the MFA owner in; parallel TOTP steps can lock
+  the account). Tests: unit and screen tests (the queue's persistence, order, replay, kill and resume, wipe; the sheets;
+  the photo pipeline with stand-ins for the camera, the manipulator and the file system) and live chaos tests
+  (`src/integration/live-custody.test.ts`, both fetch variants) with a proxy that forwards a check-out to the API and
+  kills the connection before the answer reaches the phone, or holds it while the "app" is killed.
+- **Milestone.** M3 (0.3.3).

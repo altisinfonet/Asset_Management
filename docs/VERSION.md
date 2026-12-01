@@ -95,6 +95,14 @@ phones through **Expo Go** only (founder decision of 2026-11-30). Verification: 
   `access_token_invalid`. The tenant isolation route replay and the location-scope replay now run every route with a
   mobile bearer token too.
 
+### Fixed
+
+- **Signing in on a phone** ended with "Something went wrong. Try again." right after the code was accepted (founder's
+  first test on Android, Expo Go): the shared API client handed every response back from its middleware, and
+  openapi-fetch refuses one that is not an instance of the global `Response`, which Expo's fetch on React Native does not
+  give. The middleware now changes the request in place and returns nothing, so the response is kept as it is; a unit
+  test with a Response of another class reproduces the phone's error. Browsers were not affected.
+
 ### Not in this release
 
 - Label scanning (0.3.2), custody flows, photos, stocktake (later 0.3.x); MDM pre-set server address and biometric unlock

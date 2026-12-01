@@ -56,7 +56,8 @@ export function createTypedClient(options: TypedClientOptions = {}): TypedClient
   const middleware: Middleware = {
     onRequest({ request }) {
       request.headers.set('accept', 'application/json, application/problem+json');
-      if (SAFE_METHODS.has(request.method)) return request;
+      // The request is changed in place and nothing is returned: openapi-fetch then keeps it as it is.
+      if (SAFE_METHODS.has(request.method)) return;
       const csrf = options.getCsrfToken?.();
       if (csrf && !request.headers.has('x-csrf-token')) request.headers.set('x-csrf-token', csrf);
       // Auth endpoints (secrets in the response, throttled sign-in) take no Idempotency-Key.
@@ -69,7 +70,6 @@ export function createTypedClient(options: TypedClientOptions = {}): TypedClient
       // needs (the asset's version the user saw) is passed explicitly by the caller.
       const etag = request.method === 'POST' ? undefined : etags.etagFor(path);
       if (etag && !request.headers.has('if-match')) request.headers.set('if-match', etag);
-      return request;
     },
 
     async onResponse({ request, response }) {
@@ -100,7 +100,9 @@ export function createTypedClient(options: TypedClientOptions = {}): TypedClient
             throw new ApiError(`${request.method} ${pathname} returned a non-JSON body`, 502);
           }
         }
-        return response;
+        // Nothing is returned, so openapi-fetch keeps the response: handing it back would fail its
+        // `instanceof Response` check on React Native, whose fetch answers with another class.
+        return;
       }
 
       const requestId = response.headers.get('x-request-id') ?? undefined;

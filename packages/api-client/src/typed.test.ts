@@ -182,3 +182,51 @@ describe('typed client', () => {
     expect(etags.etagFor('/v1/assets/a1')).toBeUndefined();
   });
 });
+
+describe('typed client with a fetch whose Response is another class (Expo on a phone)', () => {
+  it('reads the answer instead of refusing it, on success and on a problem', async () => {
+    // React Native / Expo's fetch answers with a Response-compatible object that is not an instance
+    // of the global Response, so a middleware that hands the response back fails openapi-fetch's check.
+    class ForeignResponse {
+      readonly #inner: Response;
+      constructor(inner: Response) {
+        this.#inner = inner;
+      }
+      get ok() {
+        return this.#inner.ok;
+      }
+      get status() {
+        return this.#inner.status;
+      }
+      get headers() {
+        return this.#inner.headers;
+      }
+      get body() {
+        return this.#inner.body;
+      }
+      json() {
+        return this.#inner.json();
+      }
+      text() {
+        return this.#inner.text();
+      }
+      clone() {
+        return new ForeignResponse(this.#inner.clone());
+      }
+    }
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const path = new URL((input as Request).url).pathname;
+      const inner =
+        path === '/v1/auth/me'
+          ? json({ user: { id: 'u1' } }, { headers: { etag: 'W/"1"' } })
+          : json({ code: 'not-found' }, { status: 404 });
+      return new ForeignResponse(inner) as unknown as Response;
+    }) as typeof fetch;
+    const client = createTypedClient({ baseUrl: 'http://api.test', fetch: fetchImpl });
+    const { data } = await client.GET('/v1/auth/me');
+    expect(data).toEqual({ user: { id: 'u1' } });
+    await expect(
+      client.GET('/v1/assets/{id}', { params: { path: { id: 'gone' } } }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});

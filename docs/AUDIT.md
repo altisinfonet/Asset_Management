@@ -1345,6 +1345,15 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   - **Web mock e2e** (mock export rebuilt, Chrome): **826/826** (includes `open-pdf.spec.ts` from B.40 and the new
     `mobile-connect.spec.ts`).
   - The stack was removed afterwards (`down -v`, the image and `.env` deleted).
+- **Founder's first phone test (Android, Expo Go), fixed in 0.3.1:** the password and code steps, the token exchange and
+  `GET /v1/auth/me` all answered 200 (API log), yet the app said "Something went wrong. Try again.". A temporary
+  detail line on the phone showed `onResponse: must return new Response() when modifying the response`: the typed
+  client's middleware (`packages/api-client/src/typed.ts`) returned the response it was given, and openapi-fetch 0.17
+  checks `instanceof Response`, which fails for the Response class of Expo's fetch on React Native. The middleware now
+  mutates the request in place and returns nothing in both hooks. New api-client unit test with a Response of another
+  class (failed with the phone's message before the fix); api-client 15/15, web unit 924/924, mobile 36/36. The
+  founder then signed in as the owner with the 6-digit code on the phone. The jsdom and Node tests could not show this:
+  there `fetch` answers with the global `Response`.
 - **Not run:** the app on a real phone (no device here; that is the founder's [phone checklist](acceptance/m3-checklist.md)).
 - **Deferred (ED-44):** MDM managed configuration and biometric unlock (need a development build), EAS profiles and
   store builds (M3-MOB-02).

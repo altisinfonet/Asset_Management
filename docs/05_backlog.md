@@ -1202,6 +1202,7 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 - **M3-STK-02** - Mobile stocktake. Size: L - Owner: Both - Deps: M3-STK-01, M3-SCAN-01, M3-FLOW-03
   - [ ] Pick a session, continuous scanning with running counts (found/remaining/unexpected), tap to inspect, sound/haptic feedback, resume after interruption.
   - [ ] Scans queue through the retry queue; 200 scans in a session remain responsive.
+  - [ ] Who may run a stocktake (founder decision 2026-12-01): technicians, asset managers, administrators and auditors, never a Viewer (a stocktake records found / missing / misplaced, a change to the records). Until stocktake has its own permission (M3-STK-01), the app offers it to holders of `asset:update` or `audit:read`; the server enforces the same rule.
 - **M3-STK-03** - Web stocktake screens. Size: M - Owner: Both - Deps: M3-STK-01, M1-WEB-02
   - [ ] Create/close sessions, live progress, variance list with resolutions, CSV export of the variance.
 

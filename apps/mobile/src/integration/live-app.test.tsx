@@ -57,6 +57,24 @@ async function tab(name: 'Home' | 'Scan' | 'Me') {
   await fireEvent.press(screen.getByLabelText(name));
 }
 
+// The camera of Expo Go (jest.setup.js stand-in): "show" a code to the scanner on screen.
+const camera = (
+  jest.requireMock('expo-camera') as { __camera: { scan: (data: string) => boolean } }
+).__camera;
+async function showToCamera(data: string) {
+  await waitFor(() => expect(camera.scan(data)).toBe(true), { timeout: 5000 });
+}
+
+/** An Acme asset with its label code and tag, read in the browser session of `email`. */
+async function someLabel(email: string) {
+  const web = await webSignIn(SERVER!, email);
+  const { body } = await web.get<{ data: Array<{ label_code: string; asset_tag: string }> }>(
+    '/v1/assets?limit=1',
+  );
+  await web.signOut();
+  return body.data[0]!;
+}
+
 /** Sign out the phone named PHONE from the user's Security page (the web's session API). */
 async function signOutFromSecurityPage(email: string) {
   const web = await webSignIn(SERVER!, email);
@@ -113,14 +131,36 @@ async function walk() {
   await waitFor(() => expect(screen.queryAllByTestId(/^recent-/).length).toBeGreaterThan(0));
   expect(screen.queryAllByTestId(/^recent-/).length).toBeLessThanOrEqual(5);
 
-  // Step 10: Scan a label, then the Me tab.
+  // Step 10: Scan a label opens the scanner (0.3.2), then the Me tab.
   await fireEvent.press(screen.getByTestId('action-scan'));
-  expect(await screen.findByText('Coming in 0.3.2')).toBeTruthy();
+  expect(await screen.findByTestId('scan-screen')).toBeTruthy();
+  expect(screen.getByRole('switch', { name: 'Torch' })).toBeTruthy();
+
+  // 0.3.2: a label's QR (any host) opens the card from the live API; Back returns to the scanner,
+  // which reads the next label; an unknown code is "No asset with that label".
+  const label = await someLabel('technician@acme.example');
+  await showToCamera(`http://192.168.1.101:3001/s/${label.label_code}`);
+  expect(await screen.findByTestId('asset-card', {}, { timeout: 5000 })).toBeTruthy();
+  expect(screen.getByTestId('card-tag')).toHaveTextContent(label.asset_tag);
+  expect(
+    await screen.findByLabelText(/^Category, (?!Loading)/, {}, { timeout: 5000 }),
+  ).toBeTruthy();
+  expect(screen.getByText('Actions')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('card-back'));
+  expect(await screen.findByTestId('scan-screen', {}, { timeout: 5000 })).toBeTruthy();
+  await showToCamera('NOT-A-LABEL-0000');
+  expect(await screen.findByText('No asset with that label', {}, { timeout: 5000 })).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('try-again'));
+
   await tab('Me');
   expect(await screen.findByTestId('me-screen')).toBeTruthy();
+  expect(screen.getByLabelText(/^Scan timings, Last 2: \d+, \d+ ms/)).toBeTruthy();
   expect(screen.getByLabelText(/^Demo Technician.*, technician@acme\.example$/)).toBeTruthy();
   expect(screen.getByLabelText(/^Organisation, Acme/)).toBeTruthy();
-  expect(screen.getByLabelText(`Server, ${server} (v0.3.1)`)).toBeTruthy();
+  expect(screen.getByLabelText(/^Server, .+ \(v\d+\.\d+\.\d+\)$/)).toBeTruthy();
+  expect(
+    screen.getByLabelText(new RegExp(`^Server, ${server.replace(/[.]/g, '\\.')} `)),
+  ).toBeTruthy();
   expect(screen.getByLabelText('Two-step sign-in, Off (turn it on in the web app)')).toBeTruthy();
 
   // Step 15 (switch tabs): signed out from the Security page while the app is open.
@@ -184,6 +224,14 @@ async function walk() {
   expect(screen.getByText(/ · Viewer$/)).toBeTruthy();
   expect(screen.getByTestId('action-scan')).toBeTruthy();
   expect(screen.queryAllByTestId(/^action-/)).toHaveLength(1);
+  // 0.3.2: the viewer's card lists no actions.
+  await tab('Scan');
+  expect(await screen.findByTestId('scan-screen', {}, { timeout: 5000 })).toBeTruthy();
+  await showToCamera(label.asset_tag);
+  expect(await screen.findByTestId('card-no-actions', {}, { timeout: 5000 })).toBeTruthy();
+  expect(screen.getByTestId('card-tag')).toHaveTextContent(label.asset_tag);
+  await fireEvent.press(screen.getByTestId('card-back'));
+  expect(await screen.findByTestId('scan-screen', {}, { timeout: 5000 })).toBeTruthy();
 
   // Step 20: Me, Use another server: the connect screen; the web no longer lists the phone.
   const ours = [...(await phoneIds())].filter((id) => !earlier.has(id));

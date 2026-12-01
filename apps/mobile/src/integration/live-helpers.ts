@@ -121,6 +121,11 @@ export async function webSignIn(server: string, email: string, password = PASSWO
       headers: { accept: 'application/json', cookie, 'x-csrf-token': csrf, ...init.headers },
     });
   return {
+    /** A JSON GET in the browser session (what the web's pages read). */
+    async get<T>(path: string): Promise<{ status: number; body: T }> {
+      const res = await call(path);
+      return { status: res.status, body: (await res.json()) as T };
+    },
     async sessions(): Promise<
       Array<{
         id: string;

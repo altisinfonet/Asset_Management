@@ -1579,6 +1579,11 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
     change. Screenshots of the form and page with a photo, light and dark, were taken for the founder. The stack was
     removed afterwards (`down -v`, the image and `.env` deleted).
 
+- **Founder's phone run of the 0.3.2 checklist (2026-12-01):** steps 1-17 of the 0.3.2 section of
+  [m3-checklist.md](acceptance/m3-checklist.md) OK on the founder's phone in Expo Go against the founder's stack: camera
+  reads of QR and Code128 labels, not found for unknown and other-organisation labels, torch, permission and manual
+  entry, continuous scan, the asset card (incl. the asset photo, step 17), dark mode, large text, TalkBack and the scan
+  timings on Me.
 ---
 
 ## C. Open items

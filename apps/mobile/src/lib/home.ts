@@ -12,7 +12,13 @@ export interface HomeAction {
   arrives: string;
 }
 
-const ACTIONS: Array<HomeAction & { needs: string[] }> = [
+/**
+ * `needs`: every one of these; `needsAny`: at least one of these as well. A stocktake records counts, so
+ * besides reading assets and locations it needs a role that changes assets or audits them (technician,
+ * asset manager, auditor); the read-only Viewer (who also has `location:read`) does not see it. The
+ * stocktake's own permission arrives with the flow (M3-STK).
+ */
+const ACTIONS: Array<HomeAction & { needs: string[]; needsAny?: string[] }> = [
   {
     key: 'scan',
     title: 'Scan a label',
@@ -54,6 +60,7 @@ const ACTIONS: Array<HomeAction & { needs: string[] }> = [
     subtitle: 'Audit a room by scanning',
     arrives: '0.3.5',
     needs: ['asset:read', 'location:read'],
+    needsAny: ['asset:update', 'audit:read'],
   },
 ];
 
@@ -65,9 +72,11 @@ export function can(permissions: readonly string[], needed: string): boolean {
 }
 
 export function homeActions(permissions: readonly string[]): HomeAction[] {
-  return ACTIONS.filter((a) => a.needs.every((p) => can(permissions, p))).map(
-    ({ needs: _needs, ...action }) => action,
-  );
+  return ACTIONS.filter(
+    (a) =>
+      a.needs.every((p) => can(permissions, p)) &&
+      (!a.needsAny || a.needsAny.some((p) => can(permissions, p))),
+  ).map(({ needs: _needs, needsAny: _needsAny, ...action }) => action);
 }
 
 /** A friendly role line for the home header ("Technician", "Asset Manager"...). */

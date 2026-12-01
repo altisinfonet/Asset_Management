@@ -2,6 +2,23 @@ import { can, homeActions, roleLabel } from './home';
 
 const keys = (perms: string[]) => homeActions(perms).map((a) => a.key);
 
+/** The read permissions every built-in role has (apps/api/src/auth/permissions.ts, READ). */
+const READ = [
+  'asset:read',
+  'catalog:read',
+  'location:read',
+  'person:read',
+  'accessory:read',
+  'consumable:read',
+  'loaner:read',
+  'repair:read',
+  'import:read',
+  'attachment:read',
+  'company:read',
+  'search:read',
+  'department:read',
+];
+
 describe('role-aware home', () => {
   it('an administrator sees every action', () => {
     expect(keys(['*'])).toEqual(['scan', 'checkout', 'checkin', 'loaners', 'repairs', 'stocktake']);
@@ -16,6 +33,7 @@ describe('role-aware home', () => {
       'loaner:checkout',
       'repair:manage',
       'location:read',
+      'asset:update',
     ];
     expect(keys(technician)).toEqual([
       'scan',
@@ -28,10 +46,26 @@ describe('role-aware home', () => {
     expect(roleLabel(technician)).toBe('Technician');
   });
 
-  it('a viewer sees only scanning (and a stocktake needs location access)', () => {
-    expect(keys(['asset:read'])).toEqual(['scan']);
-    expect(keys(['asset:read', 'location:read'])).toEqual(['scan', 'stocktake']);
-    expect(roleLabel(['asset:read'])).toBe('Viewer');
+  it('a technician with the real role sees asset update and therefore the stocktake', () => {
+    expect(keys([...READ, 'asset:update', 'asset:checkout', 'asset:checkin'])).toEqual([
+      'scan',
+      'checkout',
+      'checkin',
+      'stocktake',
+    ]);
+  });
+
+  it('the built-in Viewer (all read permissions, location:read included) sees only scanning', () => {
+    expect(keys(READ)).toEqual(['scan']);
+    expect(roleLabel(READ)).toBe('Viewer');
+  });
+
+  it('the built-in Auditor sees scanning and the stocktake', () => {
+    expect(keys([...READ, 'audit:read', 'user:read', 'role:read'])).toEqual(['scan', 'stocktake']);
+  });
+
+  it('a stocktake still needs location access', () => {
+    expect(keys(['asset:read', 'asset:update'])).toEqual(['scan']);
   });
 
   it('nothing for a principal without asset access', () => {

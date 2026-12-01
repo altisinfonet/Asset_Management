@@ -253,6 +253,37 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # ------------------------------------------------------------------ M3-MOB-01 (ED-44)
+  # The Expo app (apps/mobile): typecheck, lint, unit tests (jest-expo + React Native Testing Library),
+  # one React / React Native in its graph, every native dependency bundled in Expo Go of the SDK
+  # (the founder tests through Expo Go only), and the Android and iOS bundles export.
+  mobile:
+    name: Mobile app (Expo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+        with:
+          filter: '@assettracker/mobile...'
+
+      - name: Build the workspace packages the app imports
+        run: pnpm --filter "@assettracker/mobile^..." run build
+      - run: pnpm --filter @assettracker/mobile typecheck
+      - run: pnpm --filter @assettracker/mobile lint
+      - run: pnpm --filter @assettracker/mobile test --ci
+      - name: Duplicate-React check (react, react-native, react-dom resolve to one version each)
+        run: pnpm --filter @assettracker/mobile check:react
+      - name: Every dependency runs in Expo Go of this SDK
+        run: pnpm --filter @assettracker/mobile check:expo-go
+      - name: expo install --check (versions match the SDK)
+        working-directory: apps/mobile
+        run: npx expo install --check
+      - name: Export the Android and iOS bundles
+        working-directory: apps/mobile
+        run: npx expo export --platform android --platform ios --output-dir dist-export
+
   # ------------------------------------------------------------------ M1-CI-04
   # The api image is built ONCE here; the smoke test, the image scan and the registry push all use this
   # exact image (passed between jobs as an artifact).
@@ -451,7 +482,7 @@ jobs:
     name: CI gate
     runs-on: ubuntu-latest
     if: always()
-    needs: [check, api-e2e, image, compose-smoke, web-e2e-real, image-scan]
+    needs: [check, api-e2e, mobile, image, compose-smoke, web-e2e-real, image-scan]
     timeout-minutes: 5
     permissions:
       contents: read

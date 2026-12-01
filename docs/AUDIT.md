@@ -144,6 +144,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.41 | 2026-12-01 | Release 0.3.1: the mobile app in Expo Go; the mobile sign-in (ED-44, ADR 0012) | Expo SDK 58 app (Expo Go only, checked), PKCE sign-in with rotating refresh tokens and replay revocation, phones in the device lists, bearer tokens through the cookie's tenancy path, capabilities endpoint, setup QR; API e2e 861/861 direct and pooled (route and scope replay also with bearer tokens), web unit 924, mock 826/826, real-stack 81/81 on a fresh stack from the built API image, app unit 36, the app's JavaScript against a live API 2/2, Metro served the app over the LAN |
 | B.42 | 2026-12-01 | CI green, part 2: the three failures of the first hosted run after B.40 | Root causes: the app's first component test over jest's 5 s inside the root turbo run, a password-reset link dropped while PgBouncer's pool stayed busy past Prisma's 5 s wait (and a test relying on mail order), a new critical `cross-spawn` advisory under Expo; turbo 24/24 in a clean Linux replica, API e2e 861/861 direct and pooled on Postgres 16 and 18, production audit clean without exceptions |
 | B.43 | 2026-12-01 | Release 0.3.2: scan a label with the phone and see the asset card (ED-45) | Scan tab (QR, Code128, DataMatrix, torch, haptics, 2 s repeat window, continuous scan, manual entry, permission recovery) and asset card from existing endpoints, no API change; unknown, foreign and out-of-scope labels read not found (live, with a location-scoped technician and a Globex label); mobile unit 124, live 33/33 (+2 skipped), turbo 24/24, real-stack 81/81, mock 826/826 (one flaky a11y case passed on rerun); then the asset's photo in the web (ED-46): picture rule tightened to clean files, purge never removes a picture; API e2e 863/863 direct and pooled, real-stack 86/86, mock 841/841, live 33/33 |
+| B.44 | 2026-12-01 | Release 0.3.3: check out, check in and transfer from the phone; the retry queue (ED-47) | Sheets with the web dialog's rules over the existing custody endpoints, photos (1600 px JPEG, native presigned PUT), done screen with Undo, conflicts reloaded and explained, a persisted retry queue (written before sending, frozen body, same key, order per asset, wiped with the tokens); no API change. Proven live with a chaos proxy: the connection killed after the API applied a check-out, and the app killed mid-drain, each end with exactly one custody period; mobile unit 194, live 51/51 (+2 skipped) with both fetch variants, turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1596,6 +1597,93 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   four real samples), which explains its instability. The test's own app now runs with the per-account and per-IP
   limits raised (1000 / 10000), so every sample is a real argon2 verification; the lockout itself is covered by its own
   tests.
+
+---
+
+### B.44 Release 0.3.3: check out, check in and transfer from the phone; the retry queue - 2026-12-01 (version 0.3.3)
+
+- **Scope:** branch `mobile-custody` from `main` (`bcb1aee`, 0.3.2 plus its notes): stories M3-FLOW-01, M3-FLOW-02 and
+  M3-FLOW-03; ED-47. **No contract, schema, migration or API code change** (the API's `package.json` version only); the
+  web is unchanged. App: the card's custody actions are real (the server's `allowed_actions`), the check-out, check-in
+  and transfer sheet (MOB-04, MOB-05) with a done screen and Undo, photos (camera, gallery, downscale, native presigned
+  PUT), the persisted retry queue with its banner and list (MOB-10), Home's Check out / Check in / Transfer through the
+  scanner. New dependencies `expo-file-system` 58.0.15, `expo-image-picker` 58.0.10, `expo-image-manipulator` 58.0.16,
+  `expo-network` 58.0.6 (all bundled in Expo Go SDK 58). Founder constraint unchanged: physical phones, Expo Go only.
+- **"Exactly once", how it is built and how it was proven:**
+  - Built: the action is written to the queue file before its request leaves; its body (photos resolved to attachment
+    ids) is frozen and written before the first custody request; every retry sends the same body under the same
+    `Idempotency-Key` and `If-Match`; only "no answer" (network failure, timeout, `409 idempotency-key-in-flight`,
+    `429`/`502`-`504`) keeps it; one drain at a time, in order per asset. The API's idempotency interceptor replays a
+    stored answer before the handler (and its `If-Match` check) runs, which is what lets the replay of an applied
+    check-out answer `201` instead of `412` (read in `platform/idempotency.ts`, then proven live below).
+  - Proven live (`src/integration/live-custody.test.ts`, both fetch variants, a chaos proxy between the "phone" and the
+    API on port 40180): (1) the proxy forwards the check-out, the API answers `201`, the proxy kills the phone's
+    connection: the phone queues it; on the drain the API answers `201` with `Idempotent-Replayed: true`; **one custody
+    period, one `checked_out` event**; (2) the drain's request reaches the API and is committed, the proxy holds the
+    answer, the "app" is killed (its storage drops every later write), a new queue opened from the saved file finds the
+    action, sends it again, gets the replayed answer: **still one period, one event**; (3) the access token runs out
+    while an action waits: the drain refreshes it (the refresh token rotates, same session) and sends once; (4) the
+    phone is signed out on the web's Security page while an action waits: the drain's `401 device-signed-out` signs the
+    phone out and the queue file is deleted, nothing reaches the API. Unit tests cover the same rules without a server
+    (written before sending, same key and body on every retry, kill and resume from storage, order per asset with a
+    failed earlier action blocking only its asset, a drain stopping at the first "no answer", 4xx never queued, wipe,
+    another sign-in's queue never sent).
+- **Security and privacy checked by tests:** every call under the phone's bearer token (no new route, so the route and
+  scope replay of B.41 cover them unchanged); a **viewer** is refused (`403`) and nothing is queued; a technician
+  **limited to one site** gets `404` for an asset outside it (indistinguishable from missing, not queued) and checks out
+  one inside it; `412` (a stale ETag after the asset was checked out on the web) and `409 asset-already-checked-out`
+  are refused, explained, never queued. The queue file holds no token or secret (unit test on its text), belongs to
+  `<server> <sign-in session id>` and is wiped on sign-out, on a sign-in ended by the server, and with "Use another
+  server" (provider test with the session over the fake sign-in server; live revocation case).
+- **Result** on the final code (stack `atcust`: compose project `atcust`, API image `atcust-api:0.3.3` built from the
+  branch, `docker-compose.yml` + `docker/compose.ci.yml`, empty volumes, demo seed, ports 40000-40999 (API 40000,
+  Postgres 40433, PgBouncer 40632, MinIO 40900/40901, Mailpit 40025/40825, ClamAV 40310), git-ignored `.env` with
+  `S3_PUBLIC_ENDPOINT=http://127.0.0.1:40900` and `SESSION_COOKIE_SECURE=false`; the founder's `assettracker` stack, its
+  ports and Metro on 8081 untouched; Metro not started):
+  - `pnpm install --frozen-lockfile` clean (lockfile: the four Expo modules only); `pnpm format:check` clean; `pnpm turbo
+    run lint typecheck test build --force` **24/24 tasks** (unit: api 690, web 933, mobile 194, api-client 15, ui-tokens
+    15, schemas 19); the contract is untouched (`openapi.yaml`, `gen.mjs`, API.md not changed).
+  - **Mobile**: typecheck and lint clean; unit **194/194** (17 suites; new: `custody.test.ts` (dates and the
+    organisation's default, chips, validation, request bodies, every refusal's words, photo refusals, transient
+    answers, Undo's words), `custody-api.test.ts` (key and `If-Match` headers, ETag and replay, the timeout as a network
+    failure even when `fetch` ignores the abort, the photo pipeline's create key, PUT, complete key, each failure kind,
+    the people search), `outbox.test.ts` (26 cases), `outbox-context.test.tsx` (drain on reconnect, wipe on revocation
+    and sign-out), `photos.test.ts` (1600 px, JPEG 0.8, kept in the queue folder), `custody-screens.test.tsx` (17: the
+    check-out with the default date, validation, person search, key and `If-Match`, done, Undo with the new ETag, Recent;
+    409 reloaded with the holder and not queued; 412 reloaded and resent with a new key and the new ETag; no answer:
+    "Saved, will retry" and the same key on Retry now; a photo taken, downscaled, uploaded and linked; a photo offline
+    waiting with the action; check-in Damaged with the repair hint, status and kept location; check-in elsewhere;
+    transfer; a viewer; the banner's states; the queue list with Discard; Home's active actions; light and dark tokens;
+    labels, 44 pt and font scaling); the 0.3.2 card and home tests updated for active actions); `check:react` one copy
+    each of react 19.3.0, react-native 0.88.1, react-dom 19.3.0; `check:expo-go` all 23 dependencies bundled in Expo Go
+    SDK 58 or plain JavaScript; `npx expo install --check` "Dependencies are up to date"; `expo-doctor` 20/20; `expo
+    export` for Android and iOS (3.5 MB Hermes bundles each).
+  - **The app against the live API** (`test:live`, `MOBILE_IT_SERVER=http://127.0.0.1:40000`, Mailpit for the
+    invitations; the files now run one after the other): **51 passed, 2 skipped** (the two real 15-minute expiry cases,
+    by design): `live-custody.test.ts` **18/18** (9 cases x Node's fetch and the Expo-like fetch: check-out, transfer,
+    check-in with condition and location, Undo of the check-in; viewer; location-limited technician; 412 and 409; the
+    four chaos cases above; a check-in with a photo taken offline: on reconnect the photo is created, PUT to MinIO by
+    its presigned URL with exactly the API's headers and the file's bytes, completed, linked as
+    `checkin_attachment_ids`, and ClamAV answers clean), then 3 more runs of that file 18/18 each;
+    `live-app.test.tsx` 1/1 (the real expo-router app, both fetches, now also Home > **Check out** > scan > the sheet
+    opens > a person found by search > **Check out** > **Checked out** > **Undo** > "is back as it was" > **Done** >
+    the card read again with **Check out**); `live-scan.test.ts` 12/12; `live-api.test.ts` 20/20 (home actions now
+    include Transfer). A first full run in parallel locked the demo owner (three files competing for its TOTP steps:
+    five failures, `account-locked`), hence `--runInBand`; a first run of the new file had two assertion mistakes of
+    the test itself (a category of another kind; the saved state of an entry being replayed) and the case list of the
+    other variant was entered with the proxy still down (reset added).
+  - **Not run, because nothing they cover changed:** API e2e direct and through PgBouncer and the isolation route replay
+    (no API code, route or migration change; B.43 ran 863/863 both ways on this API code), web unit beyond the turbo
+    run, web mock and real-stack e2e (the web is unchanged except its `package.json` version).
+  - The stack was removed afterwards (`down -v`, the image and `.env` deleted).
+- **What the off-device tests cannot show (the founder's [0.3.3 checklist](acceptance/m3-checklist.md#033-checklist-check-out-check-in-transfer)):**
+  the native upload of a photo from the phone (NSURLSession / OkHttp streaming the file; here Node's fetch sends the
+  same method, headers and bytes), the iOS background session while the app is in the background, the phone's camera
+  and gallery and the manipulator's real output, airplane mode and the expo-network events, how the sheets look in
+  light and dark, with large text and with TalkBack / VoiceOver.
+- **Open:** the device e2e of M3-FLOW-01 (Maestro or Detox) needs a development build (M3-MOB-02); repair photos with
+  M3-FLOW-05 (0.3.4).
+
 ---
 
 ## C. Open items

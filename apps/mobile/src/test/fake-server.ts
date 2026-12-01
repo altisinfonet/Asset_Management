@@ -1,0 +1,130 @@
+import { createHash } from 'node:crypto';
+
+/**
+ * A small in-memory stand-in for the mobile sign-in of the API (M3-AUTH-01), close enough to test the
+ * app's client logic: PKCE is really checked, refresh tokens rotate and a replay is refused.
+ */
+export class FakeServer {
+  readonly base = 'https://assets.example.test';
+  calls: Array<{ method: string; path: string; body?: Record<string, unknown>; auth?: string }> =
+    [];
+  password = 'correct horse';
+  mfa = false;
+  organisations: Array<{ slug: string; name: string }> | null = null;
+  /** The token the server considers current for each kind. */
+  access = new Set<string>();
+  expiredAccess = new Set<string>();
+  refresh = new Map<string, 'live' | 'spent'>();
+  revoked = false;
+  private codes = new Map<string, string>();
+  private n = 0;
+
+  private json(status: number, body: unknown): Response {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
+  }
+
+  private issue() {
+    const access = `atm_${++this.n}`;
+    const refresh = `atr_${this.n}`;
+    this.access.add(access);
+    this.refresh.set(refresh, 'live');
+    return {
+      token_type: 'Bearer',
+      access_token: access,
+      expires_in: 900,
+      refresh_token: refresh,
+      refresh_expires_in: 2_592_000,
+      session_id: '00000000-0000-7000-8000-000000000001',
+      user: { email: 'tech@example.org' },
+      tenant: { id: 't', slug: 'acme', name: 'Acme' },
+    };
+  }
+
+  /** Expire every access token issued so far. */
+  expireAccess() {
+    for (const a of this.access) this.expiredAccess.add(a);
+  }
+
+  readonly fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(String(input), init);
+    const url = new URL(request.url);
+    const text = await request.text();
+    const body = text ? (JSON.parse(text) as Record<string, unknown>) : undefined;
+    const auth = request.headers.get('authorization') ?? undefined;
+    this.calls.push({
+      method: request.method,
+      path: url.pathname,
+      ...(body ? { body } : {}),
+      ...(auth ? { auth } : {}),
+    });
+
+    switch (url.pathname) {
+      case '/v1/auth/mobile/authorize': {
+        if (body!.password !== this.password) {
+          return this.json(401, {
+            code: 'invalid-credentials',
+            detail: 'The email or password is incorrect.',
+          });
+        }
+        if (this.organisations && !body!.tenant_slug) {
+          return this.json(200, {
+            status: 'tenant_selection_required',
+            tenants: this.organisations,
+          });
+        }
+        if (this.mfa) {
+          this.codes.set('challenge', String(body!.code_challenge));
+          return this.json(200, {
+            status: 'mfa_required',
+            mfa: { challenge_id: 'ch1', methods: ['totp', 'recovery_code'] },
+          });
+        }
+        const code = `atc_${++this.n}`;
+        this.codes.set(code, String(body!.code_challenge));
+        return this.json(200, { status: 'authorization_code', code, expires_in: 60 });
+      }
+      case '/v1/auth/mobile/authorize/mfa': {
+        if (body!.code !== '123456' && body!.code !== 'recovery-1') {
+          return this.json(401, { code: 'mfa-invalid-code', detail: 'wrong' });
+        }
+        const code = `atc_${++this.n}`;
+        this.codes.set(code, this.codes.get('challenge')!);
+        return this.json(200, { status: 'authorization_code', code, expires_in: 60 });
+      }
+      case '/v1/auth/mobile/token': {
+        if (body!.grant_type === 'authorization_code') {
+          const challenge = this.codes.get(String(body!.code));
+          this.codes.delete(String(body!.code));
+          const expected = createHash('sha256')
+            .update(String(body!.code_verifier))
+            .digest('base64url');
+          if (!challenge || challenge !== expected)
+            return this.json(400, { code: 'invalid-grant' });
+          return this.json(200, this.issue());
+        }
+        if (this.revoked) return this.json(401, { code: 'device-signed-out' });
+        const state = this.refresh.get(String(body!.refresh_token));
+        if (state === 'spent') {
+          this.revoked = true;
+          return this.json(401, { code: 'refresh-token-reused' });
+        }
+        if (!state) return this.json(400, { code: 'invalid-grant' });
+        this.refresh.set(String(body!.refresh_token), 'spent');
+        return this.json(200, this.issue());
+      }
+      case '/v1/auth/mobile/revoke':
+        this.revoked = true;
+        return new Response(null, { status: 204 });
+      default: {
+        const token = auth?.replace(/^Bearer /, '') ?? '';
+        if (this.revoked) return this.json(401, { code: 'device-signed-out' });
+        if (this.expiredAccess.has(token)) return this.json(401, { code: 'access-token-expired' });
+        if (!this.access.has(token)) return this.json(401, { code: 'unauthorized' });
+        return this.json(200, { ok: true, path: url.pathname });
+      }
+    }
+  }) as typeof fetch;
+}

@@ -1,0 +1,105 @@
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { ALLOW_HTTP, APP_VERSION } from '@/lib/config';
+import { checkServer, SERVER_MESSAGES } from '@/lib/server';
+import type { StoredServer } from '@/lib/storage';
+import { Banner, Button, Screen, Text, TextField } from '@/ui/kit';
+
+/**
+ * MOB-01 (first half), M3-MOB-03: the server address, typed or from the setup QR of the web app
+ * (Settings > Organisation > Connect the mobile app). The app checks `/v1/health` and
+ * `/v1/capabilities` before it stores anything.
+ */
+export function ConnectScreen({
+  initialUrl,
+  initialTenant,
+  onConnected,
+  onScanQr,
+  fetchFn,
+}: {
+  initialUrl?: string;
+  initialTenant?: string;
+  onConnected: (server: StoredServer) => Promise<void> | void;
+  onScanQr: () => void;
+  fetchFn?: typeof fetch;
+}) {
+  const [url, setUrl] = useState(initialUrl ?? '');
+  const [tenant, setTenant] = useState(initialTenant);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (initialUrl) setUrl(initialUrl);
+    setTenant(initialTenant);
+  }, [initialUrl, initialTenant]);
+
+  async function connect(value = url) {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await checkServer(value, {
+        allowHttp: ALLOW_HTTP,
+        appVersion: APP_VERSION,
+        ...(fetchFn ? { fetch: fetchFn } : {}),
+      });
+      if (!result.ok) {
+        setError(SERVER_MESSAGES[result.reason]);
+        return;
+      }
+      await onConnected({
+        url: result.url,
+        ...(tenant ? { tenant } : {}),
+        serverVersion: result.capabilities.server_version,
+        clientId: result.capabilities.mobile.client_id,
+        redirectUri: result.capabilities.mobile.redirect_uris[0]!,
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // A scanned setup QR connects at once.
+  useEffect(() => {
+    if (initialUrl) void connect(initialUrl);
+  }, [initialUrl]);
+
+  return (
+    <Screen testID="connect-screen">
+      <View style={{ gap: 4, marginTop: 24 }}>
+        <Text variant="heading">Asset Tracker</Text>
+        <Text muted>Connect to your organisation&apos;s server.</Text>
+      </View>
+      <TextField
+        label="Server address"
+        hint={
+          ALLOW_HTTP
+            ? 'For example https://assets.example.org (development: http://192.168.1.101:3000 also works)'
+            : 'For example https://assets.example.org'
+        }
+        value={url}
+        onChangeText={setUrl}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        textContentType="URL"
+        returnKeyType="go"
+        onSubmitEditing={() => void connect()}
+        error={error}
+        testID="server-url"
+      />
+      {tenant ? <Banner tone="info">{`Organisation from the setup code: ${tenant}`}</Banner> : null}
+      <Button label="Continue" onPress={() => void connect()} loading={busy} testID="connect" />
+      <Button
+        label="Scan setup QR"
+        variant="secondary"
+        onPress={onScanQr}
+        accessibilityHint="Opens the camera to scan the code shown in the web app under Settings, Organisation"
+        testID="scan-setup"
+      />
+      <Text variant="caption" muted>
+        An administrator finds the setup QR in the web app: Settings, Organisation, Connect the
+        mobile app.
+      </Text>
+    </Screen>
+  );
+}

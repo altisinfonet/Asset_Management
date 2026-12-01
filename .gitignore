@@ -11,6 +11,7 @@ out-mock/
 .next/
 .turbo/
 .expo/
+dist-export/
 coverage/
 
 # env and secrets

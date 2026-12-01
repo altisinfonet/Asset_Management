@@ -1,0 +1,354 @@
+import type { PkcePair } from './pkce';
+import type { StoredTokens, TokenStore } from './storage';
+
+/**
+ * The app's side of the mobile sign-in (M3-AUTH-01, M3-MOB-04; ED-44): authorization code with PKCE,
+ * tokens only in the token store, an automatic refresh (one at a time: a refresh token is single use and
+ * a second, parallel refresh would look like a replay and sign the phone out), and a local sign-out
+ * whenever the server says the sign-in has ended. Plain TypeScript so it is unit tested without a phone.
+ */
+
+export interface Device {
+  id: string;
+  name?: string;
+  platform: 'ios' | 'android' | 'other';
+}
+
+export interface AuthServer {
+  url: string;
+  clientId: string;
+  redirectUri: string;
+}
+
+export type AuthorizeResult =
+  | { status: 'signed-in' }
+  | { status: 'mfa'; challengeId: string }
+  | { status: 'choose-organisation'; organisations: Array<{ slug: string; name: string }> };
+
+export type SignOutReason = 'user' | 'revoked' | 'expired' | 'reused';
+
+/** A problem the server answered with (`code` from the problem document). */
+export class AuthError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | undefined,
+    message: string,
+    readonly retryAfterSeconds?: number,
+  ) {
+    super(message);
+    this.name = 'AuthError';
+  }
+}
+
+/** Thrown when there was no answer at all (offline, wrong network, server down). */
+export class NetworkError extends Error {
+  constructor(message = 'No connection to the server.') {
+    super(message);
+    this.name = 'NetworkError';
+  }
+}
+
+/** Codes after which the stored tokens are worthless: wipe and sign in again. */
+const ENDED = new Set([
+  'device-signed-out',
+  'refresh-token-reused',
+  'invalid-grant',
+  'session-expired',
+]);
+
+/** Refresh this long before the access token runs out, so a request never starts with a dying token. */
+const REFRESH_MARGIN_MS = 30_000;
+
+interface TokenResponse {
+  access_token: string;
+  expires_in: number;
+  refresh_token: string;
+  session_id: string;
+}
+
+export interface AuthClientDeps {
+  server: AuthServer;
+  tokens: TokenStore;
+  device: Device;
+  createPkce: () => Promise<PkcePair>;
+  fetch?: typeof fetch;
+  now?: () => number;
+}
+
+export class AuthClient {
+  private readonly fetchFn: typeof fetch;
+  private readonly now: () => number;
+  private pending: { pkce: PkcePair; email: string; password: string } | null = null;
+  private refreshing: Promise<StoredTokens> | null = null;
+  private readonly listeners = new Set<(reason: SignOutReason) => void>();
+
+  constructor(private readonly deps: AuthClientDeps) {
+    this.fetchFn = deps.fetch ?? ((input, init) => fetch(input, init));
+    this.now = deps.now ?? Date.now;
+  }
+
+  /** Called once whenever the phone is signed out (by the user, or because the server ended the sign-in). */
+  onSignedOut(listener: (reason: SignOutReason) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  // ------------------------------------------------------------------------------- sign-in
+
+  /** Email and password (step 1). `organisation` answers a `choose-organisation` result. */
+  async signIn(email: string, password: string, organisation?: string): Promise<AuthorizeResult> {
+    const pkce = await this.deps.createPkce();
+    const body = await this.post('/v1/auth/mobile/authorize', {
+      email,
+      password,
+      ...(organisation ? { tenant_slug: organisation } : {}),
+      client_id: this.deps.server.clientId,
+      redirect_uri: this.deps.server.redirectUri,
+      code_challenge: pkce.challenge,
+      code_challenge_method: 'S256',
+      device: {
+        id: this.deps.device.id,
+        platform: this.deps.device.platform,
+        ...(this.deps.device.name ? { name: this.deps.device.name.slice(0, 100) } : {}),
+      },
+    });
+    this.pending = { pkce, email, password };
+    return this.next(body);
+  }
+
+  /** The 6-digit TOTP code or a recovery code (step 2). */
+  async verifySecondFactor(
+    challengeId: string,
+    method: 'totp' | 'recovery_code',
+    code: string,
+  ): Promise<AuthorizeResult> {
+    if (!this.pending) throw new AuthError(0, 'no-sign-in', 'Start the sign-in again.');
+    const body = await this.post('/v1/auth/mobile/authorize/mfa', {
+      challenge_id: challengeId,
+      method,
+      code: code.replace(/\s+/g, ''),
+    });
+    return this.next(body);
+  }
+
+  private async next(body: Record<string, unknown>): Promise<AuthorizeResult> {
+    switch (body.status) {
+      case 'authorization_code':
+        await this.redeem(String(body.code));
+        return { status: 'signed-in' };
+      case 'mfa_required':
+        return {
+          status: 'mfa',
+          challengeId: String((body.mfa as { challenge_id: string }).challenge_id),
+        };
+      case 'tenant_selection_required':
+        return {
+          status: 'choose-organisation',
+          organisations: body.tenants as Array<{ slug: string; name: string }>,
+        };
+      default:
+        throw new AuthError(
+          0,
+          'unexpected',
+          'The server answered in a way this app does not know.',
+        );
+    }
+  }
+
+  private async redeem(code: string): Promise<void> {
+    const pending = this.pending;
+    this.pending = null;
+    if (!pending) throw new AuthError(0, 'no-sign-in', 'Start the sign-in again.');
+    const body = (await this.post('/v1/auth/mobile/token', {
+      grant_type: 'authorization_code',
+      code,
+      code_verifier: pending.pkce.verifier,
+      client_id: this.deps.server.clientId,
+      redirect_uri: this.deps.server.redirectUri,
+      device_id: this.deps.device.id,
+    })) as unknown as TokenResponse;
+    await this.store(body);
+  }
+
+  private async store(body: TokenResponse): Promise<StoredTokens> {
+    const tokens: StoredTokens = {
+      access: body.access_token,
+      accessExpiresAt: this.now() + body.expires_in * 1000,
+      refresh: body.refresh_token,
+      sessionId: body.session_id,
+    };
+    await this.deps.tokens.save(tokens);
+    return tokens;
+  }
+
+  // ------------------------------------------------------------------------------- tokens
+
+  async isSignedIn(): Promise<boolean> {
+    return (await this.deps.tokens.load()) !== null;
+  }
+
+  /** A valid access token, refreshed first when it is about to run out. */
+  async accessToken(): Promise<string> {
+    const tokens = await this.deps.tokens.load();
+    if (!tokens) throw new AuthError(401, 'signed-out', 'Not signed in.');
+    if (tokens.accessExpiresAt - REFRESH_MARGIN_MS > this.now()) return tokens.access;
+    return (await this.refresh()).access;
+  }
+
+  /** One refresh at a time: concurrent callers share the same request. */
+  refresh(): Promise<StoredTokens> {
+    this.refreshing ??= this.doRefresh().finally(() => {
+      this.refreshing = null;
+    });
+    return this.refreshing;
+  }
+
+  private async doRefresh(): Promise<StoredTokens> {
+    const tokens = await this.deps.tokens.load();
+    if (!tokens) throw new AuthError(401, 'signed-out', 'Not signed in.');
+    try {
+      const body = (await this.post('/v1/auth/mobile/token', {
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refresh,
+        client_id: this.deps.server.clientId,
+        device_id: this.deps.device.id,
+      })) as unknown as TokenResponse;
+      return await this.store(body);
+    } catch (err) {
+      if (err instanceof AuthError && err.code && ENDED.has(err.code)) {
+        await this.endLocally(err.code === 'refresh-token-reused' ? 'reused' : 'revoked');
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * `fetch` for API calls: the bearer token on every request, one refresh and retry after
+   * `access-token-expired`, and a local sign-out when the server says the sign-in is over.
+   */
+  readonly authorizedFetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    const attempt = async (token: string) => {
+      const headers = new Headers(
+        init?.headers ?? (input instanceof Request ? input.headers : undefined),
+      );
+      headers.set('authorization', `Bearer ${token}`);
+      // A Request's body can be read once: each attempt sends its own copy.
+      const request = input instanceof Request ? new Request(input.clone(), { headers }) : input;
+      try {
+        return await this.fetchFn(
+          request,
+          input instanceof Request ? undefined : { ...init, headers },
+        );
+      } catch {
+        throw new NetworkError();
+      }
+    };
+    let res = await attempt(await this.accessToken());
+    if (res.status !== 401) return res;
+    const code = await problemCode(res.clone());
+    if (code === 'access-token-expired') {
+      res = await attempt((await this.refresh()).access);
+      if (res.status !== 401) return res;
+    }
+    const final = code === 'access-token-expired' ? await problemCode(res.clone()) : code;
+    if (final && ENDED.has(final)) await this.endLocally('revoked');
+    return res;
+  };
+
+  // ------------------------------------------------------------------------------- sign-out
+
+  /** Sign out on the server (best effort) and wipe everything local. */
+  async signOut(): Promise<void> {
+    const tokens = await this.deps.tokens.load();
+    if (tokens) {
+      try {
+        const res = await this.fetchFn(`${this.deps.server.url}/v1/auth/mobile/revoke`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ token: tokens.refresh, client_id: this.deps.server.clientId }),
+        });
+        void res;
+      } catch {
+        // Offline: the tokens are wiped anyway; the sign-in lapses on the server or can be revoked
+        // from the Security page in the web app.
+      }
+    }
+    await this.endLocally('user');
+  }
+
+  private async endLocally(reason: SignOutReason): Promise<void> {
+    this.pending = null;
+    await this.deps.tokens.clear();
+    for (const listener of this.listeners) listener(reason);
+  }
+
+  // ------------------------------------------------------------------------------- http
+
+  private async post(path: string, body: unknown): Promise<Record<string, unknown>> {
+    let res: Response;
+    try {
+      res = await this.fetchFn(`${this.deps.server.url}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new NetworkError();
+    }
+    const text = await res.text();
+    let json: Record<string, unknown> = {};
+    try {
+      json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    } catch {
+      json = {};
+    }
+    if (!res.ok) {
+      const retry = Number(res.headers.get('retry-after'));
+      throw new AuthError(
+        res.status,
+        typeof json.code === 'string' ? json.code : undefined,
+        typeof json.detail === 'string' ? json.detail : `The server answered ${res.status}.`,
+        Number.isFinite(retry) && retry > 0 ? retry : undefined,
+      );
+    }
+    return json;
+  }
+}
+
+async function problemCode(res: Response): Promise<string | undefined> {
+  try {
+    const body = (await res.json()) as { code?: unknown };
+    return typeof body.code === 'string' ? body.code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The sentence the sign-in screen shows for a failed step. */
+export function signInMessage(err: unknown): string {
+  if (err instanceof NetworkError)
+    return 'No connection to the server. Check the network and try again.';
+  if (!(err instanceof AuthError)) return 'Something went wrong. Try again.';
+  switch (err.code) {
+    case 'invalid-credentials':
+      return 'The email or password is incorrect.';
+    case 'account-locked':
+    case 'too-many-requests':
+      return `Too many attempts. Try again${err.retryAfterSeconds ? ` in ${Math.ceil(err.retryAfterSeconds / 60)} min` : ' later'}.`;
+    case 'mfa-invalid-code':
+      return 'That code is not right, or it was already used. Enter the current code.';
+    case 'mfa-challenge-expired':
+    case 'invalid-grant':
+    case 'no-sign-in':
+      return 'The sign-in took too long. Start again.';
+    case 'invalid-client':
+      return 'This server does not accept this app. Check the server address.';
+    case 'forbidden':
+      return err.message;
+    default:
+      return err.message || 'Sign-in failed. Try again.';
+  }
+}

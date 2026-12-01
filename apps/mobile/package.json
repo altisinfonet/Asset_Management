@@ -1,0 +1,53 @@
+{
+  "name": "@assettracker/mobile",
+  "version": "0.3.1",
+  "private": true,
+  "description": "Expo (React Native) technician app: server connect, sign-in, home (M3). Runs in Expo Go.",
+  "main": "expo-router/entry",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "expo start --lan --port 8081",
+    "start:tunnel": "expo start --tunnel",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "jest",
+    "test:live": "jest --config jest.integration.config.js",
+    "check:expo-go": "node scripts/check-expo-go.mjs",
+    "check:react": "node scripts/check-single-react.mjs",
+    "doctor": "npx -y expo-doctor@1.21.9",
+    "export": "expo export --platform android --platform ios --output-dir dist-export"
+  },
+  "dependencies": {
+    "@assettracker/api-client": "workspace:*",
+    "@assettracker/schemas": "workspace:*",
+    "@assettracker/ui-tokens": "workspace:*",
+    "@expo/metro-runtime": "58.0.17",
+    "expo": "58.1.0",
+    "expo-camera": "58.0.14",
+    "expo-constants": "58.0.16",
+    "expo-crypto": "58.0.9",
+    "expo-device": "58.0.5",
+    "expo-linking": "58.0.17",
+    "expo-router": "58.0.33",
+    "expo-secure-store": "58.0.3",
+    "expo-status-bar": "58.0.5",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-screens": "4.30.1"
+  },
+  "devDependencies": {
+    "@react-native/jest-preset": "0.88.1",
+    "@testing-library/react-native": "14.1.0",
+    "@types/jest": "30.0.0",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.3",
+    "eslint": "9.39.5",
+    "jest": "30.5.2",
+    "jest-expo": "58.0.16",
+    "typescript": "6.0.3"
+  }
+}

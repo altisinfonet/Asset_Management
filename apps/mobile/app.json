@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Asset Tracker",
+    "slug": "assettracker",
+    "version": "0.3.1",
+    "orientation": "portrait",
+    "scheme": "assettracker",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "app.assettracker.mobile",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "app.assettracker.mobile"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Asset Tracker uses the camera to scan the setup QR code and asset labels.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

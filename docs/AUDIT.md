@@ -143,7 +143,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.40 | 2026-11-30 | CI green again: the hosted `CI` workflow, red on every push since 0.2.8 | Root causes: a fixture whose zip timestamp depended on the time zone (API e2e), Debian fixes not yet in `node:24-slim` (Trivy), a PDF test on a browser without a PDF viewer and a 15-minute limit (mock web e2e), Node 20 actions; API e2e 842/842 direct and pooled on Postgres 16 and 18 in a UTC Linux replica of the job, Trivy 0 HIGH/CRITICAL without exceptions, mock 819/819 |
 | B.41 | 2026-12-01 | Release 0.3.1: the mobile app in Expo Go; the mobile sign-in (ED-44, ADR 0012) | Expo SDK 58 app (Expo Go only, checked), PKCE sign-in with rotating refresh tokens and replay revocation, phones in the device lists, bearer tokens through the cookie's tenancy path, capabilities endpoint, setup QR; API e2e 861/861 direct and pooled (route and scope replay also with bearer tokens), web unit 924, mock 826/826, real-stack 81/81 on a fresh stack from the built API image, app unit 36, the app's JavaScript against a live API 2/2, Metro served the app over the LAN |
 | B.42 | 2026-12-01 | CI green, part 2: the three failures of the first hosted run after B.40 | Root causes: the app's first component test over jest's 5 s inside the root turbo run, a password-reset link dropped while PgBouncer's pool stayed busy past Prisma's 5 s wait (and a test relying on mail order), a new critical `cross-spawn` advisory under Expo; turbo 24/24 in a clean Linux replica, API e2e 861/861 direct and pooled on Postgres 16 and 18, production audit clean without exceptions |
-| B.43 | 2026-12-01 | Release 0.3.2: scan a label with the phone and see the asset card (ED-45) | Scan tab (QR, Code128, DataMatrix, torch, haptics, 2 s repeat window, continuous scan, manual entry, permission recovery) and asset card from existing endpoints, no API change; unknown, foreign and out-of-scope labels read not found (live, with a location-scoped technician and a Globex label); mobile unit 124, live 33/33 (+2 skipped), turbo 24/24, real-stack 81/81, mock 826/826 (one flaky a11y case passed on rerun) |
+| B.43 | 2026-12-01 | Release 0.3.2: scan a label with the phone and see the asset card (ED-45) | Scan tab (QR, Code128, DataMatrix, torch, haptics, 2 s repeat window, continuous scan, manual entry, permission recovery) and asset card from existing endpoints, no API change; unknown, foreign and out-of-scope labels read not found (live, with a location-scoped technician and a Globex label); mobile unit 124, live 33/33 (+2 skipped), turbo 24/24, real-stack 81/81, mock 826/826 (one flaky a11y case passed on rerun); then the asset's photo in the web (ED-46): picture rule tightened to clean files, purge never removes a picture; API e2e 863/863 direct and pooled, real-stack 86/86, mock 841/841, live 33/33 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1541,6 +1541,43 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   [0.3.2 checklist](acceptance/m3-checklist.md#032-checklist-scan-a-label); read rates across devices and label stock
   are M3-QA-01.
 - **Open:** as in B.41.
+
+- **Added to 0.3.2: the asset's photo in the web (ED-46)**, branch `asset-photo` from `16bf099`. Founder report: the
+  phone's card shows `image_attachment_id`, but the web could neither set nor show it. Web: a **Photo** field in the
+  asset form (new and clone: the file waits in the browser and is uploaded once the asset exists, then set; edit:
+  uploaded and scanned at once, **Ready**, set on Save; Replace, Remove; left out without `attachment:write`), the photo
+  at the top of the asset page with the full picture in a dialog, the photo marked under Attachments with the 409 of
+  its delete worded; no thumbnail column in the asset list (the list returns no URLs: one signed-URL request per row).
+  **API rule found and changed** (`registry/picture.ts`, assets and models): an attachment of this very record, live,
+  same tenant (RLS + the composite FK), `image/*` (kind not checked), and now **clean**: before, a `pending` file was
+  accepted, and a later rejection (size or checksum mismatch, an abandoned upload) archived it and the sweep purged the
+  object under a picture still pointing at it; `pending` is now `422` `not-ready`. The check reads the row `FOR SHARE`
+  and the attachment delete locks it `FOR UPDATE` before counting its users (they could both pass under READ
+  COMMITTED). `attachment.purge` skips, and the sweep does not queue, a file still used as a picture (guard for rows
+  from before the rule). No contract, schema or migration change; mock API parity (rule, create refusal, 409 on
+  delete).
+  - **Result** (stack `atphoto`: compose project `atphoto`, API image `atphoto-api:0.3.2` from the branch, demo seed,
+    ports 39000-39999, an ignored `.env` with `S3_PUBLIC_ENDPOINT` and `WEB_BASE_URL` on the LAN address,
+    `SESSION_COOKIE_SECURE=false`; the founder's `assettracker` stack and Metro untouched): `pnpm install
+    --frozen-lockfile` clean; `pnpm format:check` clean; `turbo run lint typecheck test build --force` **24/24** (unit:
+    api 690, web 933 (+9: `asset-photo.test.tsx`), mobile 124, api-client 15, ui-tokens 15, schemas 19); api-client
+    `generate:check` up to date (contract unchanged, so `gen.mjs`, `gen-api-md` and Redocly not needed). **API e2e
+    863/863 DIRECT** and **863/863 through PgBouncer** (including the `app_one` negative control, route and scope
+    replay; 0 skipped), +2 cases: a pending picture refused with `not-ready` and accepted once clean; a picture's file
+    refused on delete, skipped by the purge job and the sweep while used, purged once cleared. The first pooled run had
+    1 failure in `model-stock.e2e.test.ts` (a low-stock alert not seen after the relay; no picture involved): it passed
+    3 of 3 alone, and the full pooled rerun with the stack's own worker and scheduler stopped (their outbox relay shares
+    the database) passed 863/863. **Web real-stack e2e 86/86** (new `e2e-real/asset-photo.spec.ts` 5/5: a photo chosen
+    in the new-asset form is uploaded to MinIO, scanned by ClamAV and set; the page's thumbnail and the full picture
+    load from their signed URLs; Replace is **Ready** before Save; the photo file's delete refused with the worded
+    message; Remove clears it). **Web mock e2e** (Chrome) **841/841** (new `e2e/asset-photo.spec.ts` 15/15: new, edit,
+    replace, remove, the delete refusal, axe light and dark for the form without and with a photo, the edit form with a
+    photo, the page without and with a photo and with the photo open, no horizontal scroll at 375 px). **Mobile**
+    `test:live` (`MOBILE_IT_SERVER` on the LAN address, Mailpit) **33 passed, 2 skipped** (by design):
+    `live-scan.test.ts` sets a photo through the API after the clean scan and the card's signed thumbnail answers 200
+    `image/*` with both fetch variants (the asset row checked afterwards: picture set, clean, thumbnail made). No app
+    change. Screenshots of the form and page with a photo, light and dark, were taken for the founder. The stack was
+    removed afterwards (`down -v`, the image and `.env` deleted).
 
 ---
 

@@ -140,6 +140,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.37 | 2026-11-30 | Release 0.2.13: tidy filters on the asset list (founder's screenshot) | The filters as a grid of equal columns, the two checkboxes in one line under it; screenshots before and after at 375 to 1920 px, light and dark; one e2e flake root-caused and fixed; web unit 901, mock 805/805 |
 | B.38 | 2026-11-30 | Release 0.2.14: categories of accessories and consumables; deleted files leave the storage (ED-43) | Settings > Categories for every kind with restore, New category in the stock form; a deleted attachment's object and thumbnail removed after the commit (job `attachment.purge`, sweep backfill, migration 0200); API e2e 842/842 direct and pooled, web unit 915, mock 818/818, real-stack 81/81; object and thumbnail proven gone from MinIO |
 | B.39 | 2026-11-30 | Release 0.2.15: a polished sign-in and two-step verification (founder request) | One centred frame for every pre-sign-in screen (brand, soft teal backdrop, one card width, links in a footer row); the account and Not you? on the two-step card, a code field that sends a complete code once; screenshots before and after at 1280 light and dark and 375; web unit 921, mock 819/819, real-stack 81/81; one verify request per typed code proven on the real stack |
+| B.40 | 2026-11-30 | CI green again: the hosted `CI` workflow, red on every push since 0.2.8 | Root causes: a fixture whose zip timestamp depended on the time zone (API e2e), Debian fixes not yet in `node:24-slim` (Trivy), a PDF test on a browser without a PDF viewer and a 15-minute limit (mock web e2e), Node 20 actions; API e2e 842/842 direct and pooled on Postgres 16 and 18 in a UTC Linux replica of the job, Trivy 0 HIGH/CRITICAL without exceptions, mock 819/819 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1195,6 +1196,75 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Not done:** no guide picture shows a sign-in screen (`docs/guides/img`), so none was re-shot.
 - **Open:** as in B.35.
 
+### B.40 CI green again - 2026-11-30 (no version)
+
+- **Scope:** branch `ci-green` from `main` (`cbe0b21`, 0.2.15). The hosted `CI` workflow had failed on every push to
+  `main` since 0.2.8: **API e2e + tenant isolation (Postgres 16) and (Postgres 18)**, step "Tenant isolation + e2e,
+  DIRECT", exit code 1; **Image scan (Trivy) and SBOM**, step "Trivy gate"; the optional **Web routing e2e (mock API)**
+  failed or was cancelled at its time limit; GitHub warned that five `actions/*` v4 actions target the deprecated Node 20.
+  Step logs and artifacts need a GitHub login, so each failure was reproduced locally from the job's own steps. No
+  product behaviour, contract, migration or package version changed.
+- **Method:** the `api-e2e` job rebuilt in Docker as the runner has it: a `node:24` Linux container (4 CPUs, `TZ=UTC`,
+  `CI=true`) owning one network namespace that `postgres:16` or `postgres:18`, `axllent/mailpit:v1.34.0`,
+  `chainguard/minio`, `clamav/clamav:stable` and `edoburu/pgbouncer:v1.26.1-p0` (the repo's config) share, so every
+  service is on `localhost` with the job's ports and environment; a clean `git archive` of the commit, then the job's
+  steps in order (install, build, unit, roles, migrate twice, schema lint, `db:pull` drift on 18, e2e DIRECT, e2e
+  through PgBouncer, no-skips, CLI and seed twice). Containers `atci-*`, no host port published; the founder's
+  `assettracker` stack untouched. Trivy `aquasec/trivy:0.76.2` with the gate's exact flags on the runtime image saved
+  as a tar. Public run data (jobs, steps, durations, annotations) from the GitHub REST API.
+- **Root causes and fixes:**
+  - **API e2e (both Postgres versions, direct and pooled): a time-zone-dependent fixture.** Reproduced on the first
+    run: 841/842 on Postgres 18 and 16, the one failure `corpus.e2e.test.ts` "the checked-in fixtures are exactly what
+    corpus.ts builds" (`merged-header.xlsx` and `cell-types.xlsx` differ). The zip format stores a local date and time
+    and `fflate` fills it with the Date's local-time getters; `corpus.ts` passed the instant `2025-01-01T00:00:00Z`,
+    which is 05:30 on the developer machine (Asia/Calcutta) that generated the fixtures and 00:00 on the UTC runner.
+    Windows runs passed, every Linux UTC run failed. The corpus arrived with 0.2.8 (`a621cd9`), which is when the job
+    started failing. Fix: `mtime: new Date(2025, 0, 1)` (local midnight, the same fields in every zone) and the two
+    workbooks regenerated; the whole corpus built under UTC in Linux is byte-identical to the one built under
+    Asia/Calcutta on Windows (19 of 19 files).
+  - **Trivy gate: Debian security fixes not yet in the base image.** Six fixable HIGH findings in the pinned
+    `node:24-slim` (Debian 12.15): `libpam-modules`, `libpam-modules-bin`, `libpam-runtime`, `libpam0g` (CVE-2025-6020),
+    `zlib1g` (CVE-2026-85091), `libzstd1` (CVE-2026-124851), all fixed in bookworm-security; the newest `node:24-slim`
+    (2026-11-24) still ships the old packages (and the trixie variant has pending security updates too). Fix: the runtime
+    stage of `apps/api/Dockerfile` runs `apt-get upgrade` (no new packages, apt lists and logs removed) before the app is
+    copied; the base digest is bumped to the current `node:24-slim` (Node 24.22.3) in both Dockerfiles; the `image` job
+    builds with `no-cache-filters: runtime`, so the weekly run of an unchanged commit gets that day's updates instead of a
+    cached layer. No Trivy exception added (`.github/security/trivy-ignore.yaml` stays empty).
+  - **Mock web e2e, "Open PDF shows the sheet in a new tab": not flaky, always failing.** It failed 5 of 5 locally with
+    Playwright's default browser, as on CI (both attempts): `chromium-headless-shell` has no PDF viewer and turns a PDF
+    navigation into a download, so the new tab never leaves `about:blank` whatever the app does. With the full Chromium
+    build in new headless mode (`channel: 'chromium'`, installed by the same `playwright install chromium`) it passes.
+    The test moves to its own file `apps/web/e2e/open-pdf.spec.ts` (a browser channel can only be set per file) and is
+    stricter: a download in the new tab now fails it too (before, only the opener was watched), and it waits for the tab
+    to load; the URL poll allows 15 s for a busy runner. Negative control: forced onto the headless shell
+    (`PW_CHANNEL=chromium-headless-shell`) it fails with `about:blank`. `readyAt` moved to `e2e/m2-helpers.ts`.
+  - **Mock web e2e job time limit.** The suite ran 13.5 to over 15 minutes on the hosted runner (durations from the
+    public API) and the job was cancelled at its 15-minute limit: now 30 minutes. It stays optional.
+  - **Node 20 deprecation:** `actions/checkout@v7`, `actions/setup-node@v7`, `actions/cache@v6`,
+    `actions/upload-artifact@v7`, `actions/download-artifact@v8`, `docker/setup-buildx-action@v4`,
+    `docker/build-push-action@v7`, `docker/login-action@v4` (every one `runs.using: node24`; release notes checked:
+    artifacts are downloaded by name, setup-node's automatic caching applies to npm only) in all four workflows and the
+    setup action. Tags, not SHA pins, as before.
+  - **Visibility:** the API e2e steps add vitest's `github-actions` reporter, so a failed test becomes an annotation that
+    the run page and the public API show without a login (this time only "exit code 1" was visible).
+- **Result:** before the fixes (`cbe0b21`, the replica of the job): Postgres 18 and 16 each 841/842 DIRECT and through
+  PgBouncer, the one failure the corpus fixture test, so the DIRECT step exits 1 as on GitHub; Trivy 6 HIGH. After the
+  fixes, each Postgres version on its own fresh replica (one suite per machine, as on the hosted runners): **Postgres
+  18** install, build, unit 689/689, roles, migrate twice (second a no-op), schema lint, `db:pull` with no drift, e2e
+  **842/842 DIRECT and 842/842 through PgBouncer**, no-skips 0 skipped / 0 todo / 0 failed, `pgboss_e2e` schema present,
+  CLI `tenant:create` twice and seed twice; **Postgres 16** the same steps, unit 689/689, e2e **842/842 DIRECT and
+  842/842 through PgBouncer**, no-skips clean, CLI and seed idempotent (job exit 0 on both). Runtime image rebuilt from
+  the branch: SBOM written, Trivy gate exit 0 (Debian 12.15, 0 HIGH/CRITICAL, no exception). Mock web e2e, CI mode with
+  two workers as on the runner: **819/819** in 10.8 minutes; `open-pdf.spec.ts` and `lifecycle.spec.ts` repeated 20
+  times with six workers while an API e2e suite ran on the same machine: 160/160 (Open PDF 20/20). `actionlint` 1.7.12:
+  no finding. `pnpm install --frozen-lockfile` clean; `turbo run lint typecheck test build` 21/21 tasks (unit: api 689, web 921, api-client 14, ui-tokens 15, schemas 3); `pnpm format:check` clean.
+- **Not verifiable locally:** the hosted runner itself (its CPU, the `services:` wiring, artifact hand-over, the GitHub
+  cache, the Trivy database on the day of the run). A Debian or npm advisory published after this run can fail the gate
+  again; the weekly run shows it.
+- **Open:** the B.30 timing test `auth-security.e2e.test.ts` "spends the same time on an unknown email as on a wrong
+  password" failed once (ratio 1.6005 against a limit of 1.6) while two API e2e suites ran at once on one machine; it
+  passed in every run with one suite per machine, as on the hosted runners (not changed). Otherwise as in B.35.
+
 ---
 
 ## C. Open items
@@ -1205,7 +1275,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 | Real USB scanner not yet tested                                                                          | Scanner input timing is only simulated                                | Founder 👤, LIFE-08, F-02                                                                                |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | Isolation re-verification on the real cloud stack, RDS Proxy test                                        | The spike covered PgBouncer only                                      | M6-SEC-01                                                                                                |
-| Hosted CI never observed; CodeQL availability unknown; branch protection and CODEOWNERS inactive         | Gates exist but are not enforced on the hosted repository             | Founder 👤, F-01; STATUS.md section 4                                                                    |
+| Hosted CI red on every push from 0.2.8 to 0.2.15 (B.40: fixed on branch `ci-green`, not yet run on GitHub); CodeQL availability unknown; branch protection and CODEOWNERS inactive | Gates exist but are not enforced on the hosted repository             | Founder 👤, F-01; STATUS.md section 4; the first hosted run of `ci-green` confirms B.40                   |
 | ADRs 0003 to 0009 still `PROPOSED`                                                                       | Decisions are built but not signed off                                | Founder 👤                                                                                               |
 | No audit-log read endpoint, screen or export; no retention enforcement                                   | The record cannot be inspected in the product; it grows without bound | M5-AUD-01, M5-AUD-02, M4-DB-02                                                                           |
 | No general per-tenant rate limiting                                                                      | Only sign-in and scan-resolve throttling exist                        | M5-API-02                                                                                                |

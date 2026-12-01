@@ -425,6 +425,20 @@ export class AttachmentPipeline {
       ctx.logger.info({ attachment_id: id }, 'purge skipped: not a deleted attachment');
       return;
     }
+    // ED-46: never the file an asset or model still shows as its picture. A picture must be clean and
+    // cannot be deleted while in use, so this only guards rows from before that rule (a picture set
+    // while its scan was pending, rejected later); the sweep leaves those alone too.
+    const pictureOf = {
+      assets: await tx.asset.count({ where: { image_attachment_id: row.id } }),
+      models: await tx.asset_model.count({ where: { image_attachment_id: row.id } }),
+    };
+    if (pictureOf.assets + pictureOf.models > 0) {
+      ctx.logger.warn(
+        { attachment_id: id, ...pictureOf },
+        'purge skipped: the attachment is still a picture',
+      );
+      return;
+    }
     const now = Date.now();
     const urlExpiry = row.created_at.getTime() + this.config.FILES_UPLOAD_URL_TTL_SECONDS * 1000;
     if (row.purged_at && (row.purged_at.getTime() >= urlExpiry || now < urlExpiry)) {
@@ -536,7 +550,13 @@ export class AttachmentPipeline {
     // the backfill of the files deleted before 0.2.14 and the safety net of every path that archives a
     // row without queuing the purge itself (rejected and abandoned uploads, a lost or dead-lettered job).
     const unpurged = (await tx.attachment.findMany({
-      where: { archived_at: { not: null }, purged_at: null },
+      // not a file still used as a picture (ED-46; see `purge`)
+      where: {
+        archived_at: { not: null },
+        purged_at: null,
+        asset: { none: {} },
+        asset_model: { none: {} },
+      },
       orderBy: { archived_at: 'asc' },
       select: { id: true },
       take: SWEEP_BATCH,

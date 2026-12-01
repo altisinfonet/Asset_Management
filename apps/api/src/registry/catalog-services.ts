@@ -14,6 +14,7 @@ import {
   type Delegate,
 } from './catalog-service.js';
 import { validateDefinition } from './custom-fields.js';
+import { pictureProblem } from './picture.js';
 import {
   categoryDto,
   customFieldDto,
@@ -305,26 +306,10 @@ export class ModelsService extends CatalogService<ModelRow, ModelCreate, ModelUp
     if (errors.length > 0) throw problem.validation(errors);
   }
 
-  /** The picture must be a live, non-rejected image attachment whose owner is this model (M2-FILE-03). */
+  /** The picture: a clean image attachment whose owner is this model (M2-FILE-03, ED-46). */
   private async checkImage(trx: Tx, modelId: string, attachmentId: string): Promise<void> {
-    const att = await trx.attachment.findFirst({
-      where: { id: attachmentId, archived_at: null },
-      select: { entity_type: true, entity_id: true, content_type: true, scan_status: true },
-    });
-    if (!att || att.entity_type !== 'asset_model' || att.entity_id !== modelId) {
-      throw problem.validation([
-        invalidRef('/image_attachment_id', 'No such image attachment of this model.'),
-      ]);
-    }
-    if (!att.content_type.startsWith('image/') || ['infected', 'error'].includes(att.scan_status)) {
-      throw problem.validation([
-        {
-          pointer: '/image_attachment_id',
-          message: 'The attachment is not a usable image.',
-          code: 'invalid',
-        },
-      ]);
-    }
+    const picture = await pictureProblem(trx, { type: 'asset_model', id: modelId }, attachmentId);
+    if (picture) throw problem.validation([picture]);
   }
 
   protected readonly cfg: CatalogConfig<ModelRow, ModelCreate, ModelUpdate> = {

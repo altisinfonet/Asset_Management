@@ -62,6 +62,7 @@ import {
   stalePrecondition,
   takenBy,
 } from './registry-base.js';
+import { pictureProblem } from './picture.js';
 import { inSavepoint } from './savepoint.js';
 import {
   type AssetCreate,
@@ -605,23 +606,13 @@ export class AssetsFacade extends RegistryBase {
       if (!status || status.archived_at)
         errors.push(invalidRef('/status_id', 'No such status label.'));
     }
-    if (body.image_attachment_id) {
-      const att = await trx.attachment.findFirst({
-        where: { id: body.image_attachment_id, archived_at: null },
-        select: { entity_type: true, entity_id: true, content_type: true, scan_status: true },
-      });
-      if (!att || att.entity_type !== 'asset' || att.entity_id !== current.id) {
-        errors.push(invalidRef('/image_attachment_id', 'No such image attachment of this asset.'));
-      } else if (
-        !att.content_type.startsWith('image/') ||
-        ['infected', 'error'].includes(att.scan_status)
-      ) {
-        errors.push({
-          pointer: '/image_attachment_id',
-          message: 'The attachment is not a usable image.',
-          code: 'invalid',
-        });
-      }
+    if (body.image_attachment_id && body.image_attachment_id !== current.image_attachment_id) {
+      const picture = await pictureProblem(
+        trx,
+        { type: 'asset', id: current.id },
+        body.image_attachment_id,
+      );
+      if (picture) errors.push(picture);
     }
     await this.checkOthers(
       refs,

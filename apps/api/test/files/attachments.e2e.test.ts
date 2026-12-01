@@ -850,6 +850,16 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
           { headers: { 'if-match': '*' } },
         );
       expect(get.body.image_attachment_id).toBeNull();
+      // ED-46: only a clean file becomes a picture; one still being scanned is refused
+      expect((await rowOf(A.tenantId, imageId))?.scan_status).toBe('pending');
+      const early = await patch(imageId);
+      expect(early.status).toBe(422);
+      expect(early.body.errors[0]).toMatchObject({
+        pointer: '/image_attachment_id',
+        code: 'not-ready',
+      });
+      await drainJobs(h);
+      expect((await rowOf(A.tenantId, imageId))?.scan_status).toBe('clean');
       for (const bad of [pdfId, foreignId, otherImage, randomUUID()]) {
         const res = await patch(bad);
         expect(res.status, bad).toBe(422);
@@ -894,6 +904,7 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
         body: await png(),
         kind: 'photo',
       });
+      await drainJobs(h);
       const model = await A.admin.get(`/v1/models/${modelId}`);
       expect(model.body.image_attachment_id).toBeNull();
       const bad = await A.admin.patch(

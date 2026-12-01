@@ -289,6 +289,50 @@ describe.skipIf(!dbEnabled).each(variants)(
       expect(purgeJobs().map((j) => j.payload.attachmentId)).not.toContain(doc.id);
     });
 
+    it('a file still used as a picture is never purged (ED-46): DELETE is refused, and a row archived another way is skipped by the job and the sweep', async () => {
+      const pic = await cleanPhoto('picture.png');
+      const etag = (await A.admin.get(`/v1/assets/${assetA}`)).headers.etag as string;
+      const set = await A.admin.patch(
+        `/v1/assets/${assetA}`,
+        { image_attachment_id: pic.id },
+        { headers: { 'if-match': etag } },
+      );
+      expect(set.status).toBe(200);
+      h.jobs.jobs.length = 0;
+      const refused = await A.admin.del(`/v1/attachments/${pic.id}`);
+      expect(refused.status).toBe(409);
+      expect(refused.body.usage).toEqual({ assets: 1, models: 0 });
+      expect(purgeJobs()).toEqual([]);
+
+      // a picture archived outside the API (a rule from before ED-46 let a pending file become the
+      // picture, and a rejected scan archives the row): the job and the sweep leave its file alone
+      await ownerTenantSql(
+        A.tenantId,
+        `update app.attachment set archived_at = now() - interval '1 day' where id = $1`,
+        [pic.id],
+      );
+      await age(pic.id);
+      await runJob(h, 'attachment.purge', { tenantId: A.tenantId, attachmentId: pic.id });
+      expect(await h.storage.head(pic.key)).not.toBeNull();
+      expect(await h.storage.head(pic.thumb)).not.toBeNull();
+      expect((await rowOf(A.tenantId, pic.id))?.purged_at).toBeNull();
+      h.jobs.jobs.length = 0;
+      await runJob(h, 'attachment.sweep', { tenantId: A.tenantId });
+      expect(purgeJobs().map((j) => j.payload.attachmentId)).not.toContain(pic.id);
+
+      // once the asset no longer shows it, the sweep purges it like any deleted file
+      await ownerTenantSql(
+        A.tenantId,
+        `update app.asset set image_attachment_id = null where id = $1`,
+        [assetA],
+      );
+      await runJob(h, 'attachment.sweep', { tenantId: A.tenantId });
+      expect(purgeJobs().map((j) => j.payload.attachmentId)).toContain(pic.id);
+      await drainJobs(h, ['attachment.purge']);
+      expect(await h.storage.head(pic.key)).toBeNull();
+      expect((await rowOf(A.tenantId, pic.id))?.purged_at).not.toBeNull();
+    });
+
     it('only an archived row can carry purged_at (the database says so)', async () => {
       const { id } = await cleanPhoto('check.png');
       await expect(

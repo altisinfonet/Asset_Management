@@ -530,6 +530,9 @@ export class AttachmentsService {
       if (!row || !(await ownerInScope(trx, row.entity_type, row.entity_id))) {
         throw problem.notFound('Attachment not found.');
       }
+      // Locked before counting: a PATCH that is making this file a picture reads it `FOR SHARE`
+      // (registry/picture.ts), so the two cannot both pass their check (ED-46).
+      await trx.$queryRaw`select id from app.attachment where id = ${id}::uuid for update`;
       const usage = {
         assets: await trx.asset.count({ where: { image_attachment_id: id } }),
         models: await trx.asset_model.count({ where: { image_attachment_id: id } }),

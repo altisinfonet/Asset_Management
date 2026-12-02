@@ -14,6 +14,7 @@ import {
 } from '../ports/index.js';
 import { AssetsFacade, type TxScope, inSavepoint } from '../registry/index.js';
 import { newObjectKey } from '../storage/index.js';
+import { StocktakesService, itemListSchema } from '../stocktakes/index.js';
 import type { Tx } from '../tenancy/index.js';
 import { type Cell, CsvWriter, decimalOf } from './csv.js';
 import type { ExportResource } from './schemas.js';
@@ -64,6 +65,7 @@ export class ExportRunner {
     private readonly assets: AssetsFacade,
     private readonly people: PeopleService,
     private readonly locations: LocationsService,
+    private readonly stocktakes: StocktakesService,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) private readonly outbox: OutboxPublisher,
@@ -193,6 +195,8 @@ export class ExportRunner {
         return this.buildPeople(tx, scope, filters);
       case 'locations':
         return this.buildLocations(tx, scope, filters);
+      case 'stocktake_items':
+        return this.buildStocktakeItems(scope, filters);
     }
   }
 
@@ -388,6 +392,68 @@ export class ExportRunner {
           l.longitude === null || l.longitude === undefined ? null : Number(l.longitude),
           l.notes as string | null,
           l.archived_at ? 'yes' : 'no',
+        ]);
+      }
+      cursor = page.page.next_cursor ?? undefined;
+    } while (cursor);
+    return csv;
+  }
+
+  /**
+   * M3-STK-03: one stocktake's items (the variance with `variance=true`), in the item list's order,
+   * through the same reader as `GET /v1/stocktakes/{id}/items`, so the requester's scope applies the
+   * same way.
+   */
+  private async buildStocktakeItems(
+    scope: TxScope,
+    filters: Record<string, string>,
+  ): Promise<CsvWriter> {
+    const { stocktake_id: stocktakeId, ...rest } = filters;
+    const parsed = itemListSchema.safeParse({ ...rest, limit: String(PAGE) });
+    if (!parsed.success) throw new ExportFailure(filterMessage(parsed.error.issues[0]));
+    if (!stocktakeId || !uuid.safeParse(stocktakeId).success) {
+      throw new ExportFailure('The export does not name a stocktake.');
+    }
+    const csv = new CsvWriter([
+      'asset_tag',
+      'asset_name',
+      'code',
+      'expected',
+      'result',
+      'method',
+      'registered_location',
+      'counted_location',
+      'misplaced',
+      'counted_at',
+      'counted_by',
+      'status',
+      'resolution',
+      'resolution_status',
+      'resolution_error',
+    ]);
+    let cursor: string | undefined;
+    do {
+      const page = await this.stocktakes.listItems(scope, stocktakeId, {
+        ...parsed.data,
+        ...(cursor ? { cursor } : {}),
+      });
+      for (const i of page.data) {
+        this.add(csv, [
+          i.asset_tag,
+          i.asset_name,
+          i.asset_id ? null : i.code,
+          i.expected ? 'yes' : 'no',
+          i.result,
+          i.method,
+          i.expected_location_name,
+          i.scanned_location_name,
+          i.misplaced ? 'yes' : 'no',
+          i.counted_at,
+          i.counted_by_name,
+          i.asset_status_name,
+          i.resolution,
+          i.resolution_status,
+          i.resolution_error,
         ]);
       }
       cursor = page.page.next_cursor ?? undefined;

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
-import { TenancyService } from '../tenancy/index.js';
+import { TenancyService, type Tx } from '../tenancy/index.js';
 
 /** Hash used in bucket names, so the throttle table never holds an email address. */
 export const bucketKey = (value: string): string =>
@@ -59,6 +59,28 @@ export class ThrottleService {
       }
       return result;
     });
+    return rows[0]?.hits ?? 1;
+  }
+
+  /**
+   * {@link blockedFor} and {@link hit} inside a transaction the caller already holds (the counters
+   * are plain `identity` rows without RLS). A request that runs in a keyed transaction (Idempotency-Key)
+   * must not open a second connection per scan: under many parallel scans the pool would run dry
+   * with every request holding one connection and waiting for another (M3-STK-01).
+   */
+  async blockedForIn(trx: Tx, bucket: string, max: number): Promise<number> {
+    const { start, endsInSeconds } = this.window();
+    const rows = await trx.$queryRaw<Array<{ hits: number }>>`
+      select hits from identity.auth_throttle where bucket = ${bucket} and window_start = ${start}`;
+    return (rows[0]?.hits ?? 0) >= max ? endsInSeconds : 0;
+  }
+
+  async hitIn(trx: Tx, bucket: string): Promise<number> {
+    const { start } = this.window();
+    const rows = await trx.$queryRaw<Array<{ hits: number }>>`
+      insert into identity.auth_throttle (bucket, window_start, hits) values (${bucket}, ${start}, 1)
+      on conflict (bucket, window_start) do update set hits = identity.auth_throttle.hits + 1
+      returning hits`;
     return rows[0]?.hits ?? 1;
   }
 

@@ -22,6 +22,7 @@ import { PlatformModule } from './platform/index.js';
 import { FilesModule } from './files/index.js';
 import { RegistryModule } from './registry/index.js';
 import { StockModule } from './stock/index.js';
+import { StocktakesModule } from './stocktakes/index.js';
 import { TaggingModule } from './tagging/index.js';
 import { TenancyModule } from './tenancy/index.js';
 
@@ -70,6 +71,8 @@ export class AppModule {
               ExportsModule,
               // M2 wave 3
               ImportModule,
+              // M3: stocktake
+              StocktakesModule,
             ]
           : []),
         HealthModule,

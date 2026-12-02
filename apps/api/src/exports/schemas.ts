@@ -4,7 +4,7 @@ import { listQuerySchema } from '../platform/index.js';
 /** Request schemas of the export endpoints (openapi `ExportCreate`, `Export`). */
 
 export const uuidParam = z.uuid();
-export const EXPORT_RESOURCES = ['assets', 'people', 'locations'] as const;
+export const EXPORT_RESOURCES = ['assets', 'people', 'locations', 'stocktake_items'] as const;
 export type ExportResource = (typeof EXPORT_RESOURCES)[number];
 export const EXPORT_STATUSES = ['queued', 'running', 'succeeded', 'failed', 'expired'] as const;
 

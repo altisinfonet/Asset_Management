@@ -24,6 +24,7 @@ import {
   type StorageAdapter,
 } from '../ports/index.js';
 import { AssetsFacade, RegistryBase } from '../registry/index.js';
+import { StocktakesService, itemListSchema } from '../stocktakes/index.js';
 import {
   TenancyService,
   currentLocationScope,
@@ -51,7 +52,10 @@ const READ_PERMISSION: Record<ExportResource, string> = {
   assets: 'asset:read',
   people: 'person:read',
   locations: 'location:read',
+  stocktake_items: 'stocktake:read',
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** At most this many of a user's exports may wait or run at once. */
 export const MAX_PENDING_EXPORTS = 5;
@@ -100,6 +104,7 @@ export class ExportsService extends RegistryBase {
     private readonly assets: AssetsFacade,
     private readonly people: PeopleService,
     private readonly locations: LocationsService,
+    private readonly stocktakes: StocktakesService,
   ) {
     super(tenancy, audit, outbox);
   }
@@ -249,6 +254,36 @@ export class ExportsService extends RegistryBase {
           const parsed = locationListSchema.safeParse({ ...filters, limit: '1' });
           if (!parsed.success) throw invalid(parsed.error.issues);
           await this.locations.list(auth, parsed.data);
+          return;
+        }
+        case 'stocktake_items': {
+          // M3-STK-03: one stocktake's items (`stocktake_id`), with the item list's own filters
+          const { stocktake_id: stocktakeId, ...rest } = filters;
+          if (!stocktakeId || !UUID.test(stocktakeId)) {
+            throw problem.validation([
+              {
+                pointer: '/filters/stocktake_id',
+                message: 'is required (a stocktake id)',
+                code: 'required',
+              },
+            ]);
+          }
+          const parsed = itemListSchema.safeParse({ ...rest, limit: '1' });
+          if (!parsed.success) throw invalid(parsed.error.issues);
+          try {
+            await this.stocktakes.listItems(auth, stocktakeId, parsed.data);
+          } catch (err) {
+            if (err instanceof ApiProblem && err.code === 'not-found') {
+              throw problem.validation([
+                {
+                  pointer: '/filters/stocktake_id',
+                  message: 'No such stocktake.',
+                  code: 'not-found',
+                },
+              ]);
+            }
+            throw err;
+          }
           return;
         }
       }

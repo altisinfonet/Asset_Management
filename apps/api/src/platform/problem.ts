@@ -72,6 +72,8 @@ export const PROBLEM_CATALOG = {
   'no-loaner-available': { status: 409, title: 'No loaner available' },
   'loan-limit-reached': { status: 409, title: 'Loan limit reached' },
   'loaner-pool-inactive': { status: 409, title: 'Loaner pool is switched off' },
+  // Stocktakes (M3-STK-01, ED-51)
+  'stocktake-closed': { status: 409, title: 'Stocktake is closed' },
   // Login link and custody undo (M2-USR-03, M2-UX-02; ED-22, ED-23)
   'person-already-linked': { status: 409, title: 'Person already has a login account' },
   'login-already-linked': { status: 409, title: 'Login account already has a person' },

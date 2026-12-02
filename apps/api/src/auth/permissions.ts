@@ -46,6 +46,8 @@ export const PERMISSIONS = [
   'repair:read',
   'role:read',
   'search:read',
+  'stocktake:manage',
+  'stocktake:read',
   'user:manage',
   'user:read',
   'view:share',
@@ -111,6 +113,8 @@ export const BUILTIN_ROLES: readonly BuiltinRole[] = [
       'view:share',
       'export:run',
       'department:manage',
+      'stocktake:read',
+      'stocktake:manage',
     ],
   },
   {
@@ -128,12 +132,22 @@ export const BUILTIN_ROLES: readonly BuiltinRole[] = [
       'loaner:checkout',
       'repair:manage',
       'attachment:write',
+      'stocktake:read',
+      'stocktake:manage',
     ],
   },
   {
     key: 'auditor',
     name: 'Auditor',
-    permissions: [...READ, 'audit:read', 'user:read', 'role:read'],
+    permissions: [
+      ...READ,
+      'audit:read',
+      'user:read',
+      'role:read',
+      // founder decision 2026-12-01 (ED-51): auditors run stocktakes; never a Viewer
+      'stocktake:read',
+      'stocktake:manage',
+    ],
   },
   { key: 'viewer', name: 'Viewer', permissions: [...READ] },
 ];

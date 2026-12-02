@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.3.4** (milestone M3: loans and returns by scanning, the repair log and quick-create from a scan on the phone; check-out and check-in photos on the web). Tag `v0.3.4`; see the entry below for the commit.
+**Current version: 0.3.5** (milestone M3: stocktake on the phone and the web; a picture picked but never saved no longer stays behind). Tag `v0.3.5`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,12 +44,80 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.3.5)
+## 0.3.5 - 2026-12-02 - Stocktake
 
-Merged to `main` after 0.3.4 and listed under 0.3.5 when that releases; no version bump and no tag of its own. Branch
-`photo-orphans` from `main` (`8ed09cf`), rebased on `main` (`c44ec3a`, 0.3.4). **Migration 0220**
-(`attachment.pending_picture`); contract: optional `purpose` on `POST /v1/attachments`; new setting
-`FILES_PENDING_PICTURE_MAX_AGE_SECONDS` (default 24 h). Decision ED-48. Verification: [AUDIT.md](AUDIT.md) B.47.
+The fifth M3 release (stories M3-STK-01, M3-STK-02, M3-STK-03), together with the picture clean-up merged to `main`
+before it (founder report; previously listed as "Unreleased (in 0.3.5)"). Branch `stocktake` from `main` (`c21ef59`); the
+release commit is tagged `v0.3.5`. Four decision entries (ED-48, ED-51, ED-52, ED-53). **Migrations 0220**
+(`attachment.pending_picture`) **and 0230** (`stocktake`, `stocktake_item`, the export resource `stocktake_items`, two
+new permissions). Contract: tag **Stocktakes** (9 operations), problem code `stocktake-closed`, export resource
+`stocktake_items`, optional `purpose` on `POST /v1/attachments`; new setting `FILES_PENDING_PICTURE_MAX_AGE_SECONDS`
+(default 24 h). The app still runs in **Expo Go** only (no new module). Verification: [AUDIT.md](AUDIT.md) B.47 (the
+picture clean-up) and B.48 (stocktake).
+
+### Added
+
+- **Stocktake** (ED-51; [guide 11](guides/11-stocktake.md)): count what is really there and settle the differences.
+  - **Start** a stocktake of a **place** (with everything inside it, or that place only), of a **saved filter** of the
+    asset list, of a **category**, or of a combination. The assets there at that moment are the **expected** list;
+    archived assets, assets marked lost and assets checked out to a person or to another asset are left out (they are
+    not on the shelf); an asset checked out to a place is expected. Up to 10,000 assets. The name defaults to the place,
+    filter or category and today's date.
+  - **Scan**: an expected asset is **Found**; an asset registered somewhere else is **Unexpected** (and says where it is
+    registered); a code of no asset you can see is **Unknown** (the same answer for a code that does not exist, one of
+    another organisation and one outside your locations). Scanning the same label again, by you or anybody else, says
+    "already counted" and changes nothing, so several people can count one stocktake at once. **Found** and **Missing**
+    can also be set by hand, and taken back.
+  - **Misplaced**: found, but at a place that is neither where the asset is registered nor above it.
+  - **Finish**: everything not counted becomes missing; then the missing can be **marked lost**, the unexpected
+    **moved** to the place where they were counted (an asset marked lost is marked found there), or either left as they
+    are (**Ignore**), as a default and per item. Each change is written to the asset's history and the audit log with
+    the stocktake's name. A change that cannot be made (the asset changed meanwhile) is reported and the others still
+    apply. **Cancel** ends a stocktake without changing any asset.
+- **Stocktake on the phone** (wireframe MOB-06, ED-52): Home's **Stocktake** opens the stocktakes in progress and
+  completed, and **+ New** (a place with or without the rooms below it, or a saved filter; an optional name). The
+  counting screen shows the progress ("34 of 55 found"), counters, the scanner strip that keeps reading (a vibration
+  per answer: success for a new find, a warning for a repeat or an unexpected asset, an error for an unknown code), the
+  **Last:** line (tap it to open the asset card) and the list of what is not counted yet with **Found** and **Missing**.
+  An unexpected asset opens a sheet: **Move to <place>**, **Ignore**, **Flag for review**, **Open the asset**, **Decide
+  later**. **Finish**: the summary, **Mark the N missing as lost**, a note, **Submit**, **Keep open** or **Cancel the
+  stocktake**. Home shows **Continue the stocktake**, and a stocktake that was open when the app was killed opens again
+  at the next start.
+- **Stocktake on the web** (wireframe WEB-18, ED-53): **Stocktakes** in the sidebar with the tabs **In progress**,
+  **Completed** and **Cancelled**, progress bars and counts; **New stocktake** (Place with **Include everything inside
+  it**, Saved filter, Category, Name, Note). One stocktake: live counts (every 5 seconds while it is open), **Scan or
+  type tag to confirm** (a USB scanner works anywhere on the page), the tabs **Expected**, **Not counted**, **Found**,
+  **Missing**, **Unexpected**, **Unknown**, **Misplaced**, **Needs attention** and a search; **Found** / **Missing** /
+  **Undo** per row; a **When finishing** choice per item and for the selected rows; **Finish stocktake...** with the
+  variance, the defaults, your choices and what could not be done; **Cancel stocktake** with a reason; **Export
+  variance (CSV)**. A completed stocktake shows what was done to each item.
+- **Every stocktake write on the phone goes through the retry queue** with its own retry key, strictly in order for one
+  stocktake: a scan made without a connection is sent once later, before the completion.
+- API: `GET/POST /v1/stocktakes`, `GET /v1/stocktakes/{id}`, `/variance`, `/items` (filters `result`, `variance`,
+  `misplaced`, `q`), `POST .../scans`, `.../items/{item_id}/mark`, `.../complete`, `.../cancel`; the CSV export resource
+  `stocktake_items`; the problem code `stocktake-closed` (409).
+
+### Changed
+
+- **Roles**: the Asset manager, the Technician and the Auditor may now read and run stocktakes (new permissions
+  `stocktake:read` and `stocktake:manage`; the Administrator has every permission). The **Viewer does not**, not even to
+  read them (founder decision 2026-12-01). The Auditor's description is now "Read-only including the audit log; runs
+  stocktakes". Marking assets lost or moving them when finishing also needs permission to edit assets, so an Auditor
+  finishes with **Ignore** only. A role limited to a site runs stocktakes of places inside that site.
+- The phone's Home offers **Stocktake** to holders of the new permission (until now: asset editing or audit access, the
+  stand-in of 0.3.2).
+- **Scans that match no asset** count towards the same limit as the scanner's lookups (60 per 15 minutes per user, then
+  "Too many unknown codes" for the rest of the window). For stocktake scans the count is kept inside the scan's own
+  database transaction: the old way used a second connection per scan and, with many people scanning at once, ran the
+  connection pool dry (found by the test with two auditors scanning one stocktake).
+- The phone's retry queue can keep a group of actions strictly in order (used by stocktake); it tells the screen when a
+  queued action is answered.
+- API: `POST /v1/attachments` takes an optional `purpose: "picture"` (only for a `photo` of an asset or a model), and
+  the attachment sweep deletes such uploads that were not set as the picture within
+  `FILES_PENDING_PICTURE_MAX_AGE_SECONDS` (86400). Model pictures follow the same rule in the API; the web has no
+  model picture field yet.
+- Versions: all `package.json` files and `apps/mobile/app.json` are 0.3.5. The server still accepts the 0.3.1 app
+  (`MOBILE_MIN_APP_VERSION` stays 0.3.1). **No new app module**: the app still runs in Expo Go.
 
 ### Fixed
 
@@ -70,12 +138,22 @@ Merged to `main` after 0.3.4 and listed under 0.3.5 when that releases; no versi
   - Pictures left behind **before** this change are not deleted automatically: delete them on the asset's
     **Attachments** tab (the founder's two copies of `batman-profile.jpg`).
 
-### Changed
+### Security
 
-- API: `POST /v1/attachments` takes an optional `purpose: "picture"` (only for a `photo` of an asset or a model), and
-  the attachment sweep deletes such uploads that were not set as the picture within
-  `FILES_PENDING_PICTURE_MAX_AGE_SECONDS` (86400). Model pictures follow the same rule in the API; the web has no
-  model picture field yet.
+- Stocktake follows the isolation rules of every table (composite keys, row-level security), and the route and
+  site-limited replays cover every stocktake route: another organisation's or another site's stocktakes, items and
+  assets answer "not found" or "unknown" and are never changed. A scan never reveals whether a code exists in another
+  organisation or outside your locations.
+
+### Not in this release
+
+- **Flag for review** on the phone is kept on that phone only; the web does not see the flag (decide such items on the
+  web from the Unexpected tab, or keep the stocktake open).
+- The web has no audit-log page yet; what a stocktake changed is on each asset's History tab.
+- On a real phone still to confirm (the founder's [0.3.5 checklist](acceptance/m3-checklist.md#035-checklist-stocktake)):
+  the camera's read rate while scanning continuously, the vibrations, the sheet over the camera with TalkBack and
+  VoiceOver, long lists at large text, reopening after Expo Go is killed. Store builds (M3-MOB-02) and the device test
+  matrix (M3-QA-01) come next.
 
 ---
 

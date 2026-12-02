@@ -1921,6 +1921,17 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   **Asset photo**. The two old copies of `batman-profile.jpg` stay until deleted by hand on the Attachments tab.
 - **Open:** Settings > Models has no picture field (the API rule is in place for when it does).
 
+- **Hosted run on `c21ef59` (0.3.4 push):** the Security workflow's gitleaks history scan flagged the fake
+  `Idempotency-Key` value `key-12345678` in `apps/mobile/src/lib/actions.test.ts` (four lines) and in an earlier version
+  of `apps/mobile/src/screens/custody-screens.test.tsx` (generic-api-key rule, a false positive). A narrow
+  `.gitleaks.toml` entry (both paths, that value only) was added; the full history scan (672 commits) and a clean
+  checkout's working tree then report no leaks. The same run's "Lint, typecheck, test, build" job failed in the mobile
+  unit tests with only "exited (1)" visible without a login; the 252 tests pass locally in UTC with `CI=true`, in the
+  full `turbo run lint typecheck test build --force` (24/24), and in a clean Linux `node:24` container with 4 CPUs.
+  The mobile jest config now adds the `github-actions` reporter on GitHub so the next failure names the test.
+- **Founder report, tabs:** a keyboard focus ring on a tab showed as two vertical lines (the tab list's sideways
+  overflow clipped the outside ring). The ring is now drawn inside the tab (`-outline-offset-2`); checked in Chrome
+  with a keyboard-focused tab (complete ring); UI unit tests 20/20.
 ---
 
 ## C. Open items

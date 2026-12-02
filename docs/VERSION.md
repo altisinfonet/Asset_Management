@@ -79,6 +79,12 @@ Merged to `main` after 0.3.4 and listed under 0.3.5 when that releases; no versi
 
 ---
 
+- **Tabs (asset page and every other tabbed page):** the keyboard focus ring is drawn inside the tab. The tab row
+  scrolls sideways on narrow screens and clipped a ring drawn outside the tab to two stray vertical lines, seen when a
+  tab was clicked right after a keyboard action such as reloading the page (founder report).
+- **CI:** the secret scan's allow-list names the fake `Idempotency-Key` value of two mobile unit tests (a false positive
+  of the generic API-key rule on the 0.3.4 push); the mobile unit tests write failures as GitHub annotations.
+
 ## 0.3.4 - 2026-12-02 - Loans, repairs and quick-create on the phone
 
 The fourth M3 release (stories M3-FLOW-04, M3-FLOW-05, M3-FLOW-06, and the repair photos of M3-FLOW-02), together with the

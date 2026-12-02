@@ -18,7 +18,8 @@ self-hosted edition in M4).
 | `<release>`   | Counts releases inside the milestone: one number per merged wave or per batch of fixes. M1 shipped as a single release, `0.1.0`. M2 started at `.1` (wave 1), so `0.2.0` is not used. |
 
 Examples: `0.1.0` = M1; `0.2.1` = M2 wave 1; `0.2.2` = M2 wave 2; `0.2.3` = fixes after the founder review. Planned: `0.2.4` =
-M2 wave 3 (import, loaners, location scoping), `0.3.x` = M3 mobile app, `0.4.x` = M4 self-hosted edition (first real users).
+M2 wave 3 (import, loaners, location scoping), `0.3.x` = M3 mobile app, `0.4.x` = M4 Cloud beta (first real users; plan decision 29, Cloud first since 2026-12-02; the self-hosted edition
+is postponed and gets its own version line when it is built).
 A release is a merge to `main` that passed the verification in [`engineering/contributing.md`](engineering/contributing.md);
 its entry here names that commit, and the commit is tagged `v<version>` (annotated tag).
 

@@ -76,7 +76,7 @@ and abandoned uploads and of the import retention purge (ED-25), which now uses 
 archived attachment is `404` and has no URLs. No attachment restore exists, and archiving an owner (asset, person, ...)
 does not archive its attachments, so nothing that can come back is ever purged.
 
-## Amendment (2026-12-02, 0.3.4, ED-48): a picture picked in a form but never saved
+## Amendment (2026-12-02, 0.3.5, ED-48): a picture picked in a form but never saved
 
 The Photo field of the asset form uploads a pick at once and sets it on Save (ED-46); a pick that was never saved stayed
 behind as an ordinary photo attachment. `POST /v1/attachments` now takes an optional `purpose: "picture"` (a `photo` of
@@ -85,5 +85,5 @@ other file). Setting the file as `image_attachment_id` clears it in the same tra
 to another record. The web form deletes its own unsaved uploads (a replaced pick at once; Cancel, leaving or closing the
 tab with a `keepalive` DELETE), and the sweep (section 4) archives and purges marked rows older than
 `FILES_PENDING_PICTURE_MAX_AGE_SECONDS` (24 h) that are no record's picture. Files of the Attachments tab, custody photos,
-import files and rows from before 0.3.4 are never marked, so never touched. A replaced saved picture still stays an
+import files and rows from before 0.3.5 are never marked, so never touched. A replaced saved picture still stays an
 attachment.

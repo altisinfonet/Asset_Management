@@ -673,6 +673,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assets/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset counts and the weekly trend (Home)
+         * @description The counts the Home screen shows, in one call, over the assets the caller may read (same tenant, permission and location scope as `GET /v1/assets`; archived assets are left out as the list does by default). Each count equals the `page.total` of `GET /v1/assets?include_total=true` with: `total` no filter, `available` `state_type=deployable`, `on_loan` `assigned=true`, `overdue` `overdue=true`, `in_repair` `state_type=undeployable`.
+         *
+         *     `trend`: the number of assets at the end of each of the last 12 weeks (UTC), from `created_at` and `archived_at`: an asset counts from its creation until it is archived. An archived asset that was restored counts as if it had never been archived (the archive period is not kept), and the location scope applies by where the asset is now, not where it was then.
+         *
+         *     Requires permission `asset:read`.
+         */
+        get: operations["getAssetSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/attachments": {
         parameters: {
             query?: never;
@@ -6496,6 +6520,39 @@ export interface components {
              */
             user_id: string;
         };
+        AssetSummaryPoint: {
+            /**
+             * Format: date
+             * @description The last day (UTC) of the week; the point counts the assets at the end of that day (23:59:59.999999 UTC).
+             */
+            end: string;
+            /** @description Assets that existed then and were not archived then: `created_at` before the end of the day and `archived_at` empty or after it. */
+            total: number;
+        };
+        /** @description The asset counts of the Home screen. Each count is the `page.total` of an asset list query (named on the field), so a tap can open exactly that list. */
+        AssetSummary: {
+            /**
+             * Format: date-time
+             * @description When the counts were taken (the transaction time). "Today" below is its UTC date.
+             */
+            as_of: string;
+            /** @description Assets that are not archived: the `page.total` of `GET /v1/assets?include_total=true` with no filters. */
+            total: number;
+            /** @description Ready to hand out: status of state type `deployable` (`GET /v1/assets?state_type=deployable`). A check-out moves the asset to a `deployed` status, so these are normally not checked out. */
+            available: number;
+            /** @description Checked out (an open custody period to a person, a place or another asset, loaner loans included): `GET /v1/assets?assigned=true`. */
+            on_loan: number;
+            /** @description Checked out with an expected return before today (UTC): `GET /v1/assets?overdue=true`. Included in `on_loan`. */
+            overdue: number;
+            /** @description Not deployable: status of state type `undeployable` (`GET /v1/assets?state_type=undeployable`). Opening a repair moves the asset to such a status; other undeployable statuses ("Broken") count too. */
+            in_repair: number;
+            trend: {
+                /** @enum {string} */
+                interval: "week";
+                /** @description 12 weeks, oldest first. The last point ends today and equals `total`; each earlier point ends 7 days before the next. */
+                points: components["schemas"]["AssetSummaryPoint"][];
+            };
+        };
         UndoCustodyRequest: {
             /**
              * Format: uuid
@@ -9780,6 +9837,33 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getAssetSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts and the trend. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
         };
     };

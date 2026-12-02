@@ -350,7 +350,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **225 operations on 157 paths in 27 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **226 operations on 158 paths in 27 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -448,6 +448,7 @@ The asset registry: CRUD, search, scan resolution and history.
 | POST   | `/v1/assets/bulk-move`            | `asset:update`   | -               | Move many assets to a location           |
 | POST   | `/v1/assets/bulk-restore`         | `asset:delete`   | -               | Restore many assets                      |
 | POST   | `/v1/assets/bulk-update`          | `asset:update`   | -               | Edit many assets                         |
+| GET    | `/v1/assets/summary`              | `asset:read`     | -               | Asset counts and the weekly trend (Home) |
 | GET    | `/v1/scan/resolve`                | `asset:read`     | -               | Resolve a scanned code                   |
 | GET    | `/v1/settings/asset-tag-template` | `catalog:read`   | -               | Get the asset tag numbering template     |
 | PUT    | `/v1/settings/asset-tag-template` | `catalog:manage` | If-Match        | Replace the asset tag numbering template |

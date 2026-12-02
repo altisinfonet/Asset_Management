@@ -1742,6 +1742,32 @@ addOp('/v1/assets', 'post', {
   body: jsonBody(S('AssetCreate'), true, { asset_tag: 'LAP-00042', name: 'Dana\'s laptop', serial: 'C02XK1ABCD', category_id: '0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d90', model_id: null, custom_data: { warranty_tier: 'gold' } }),
   success: { 201: okResp(201, 'Asset created.', S('Asset'), { etag: true, location: true }) },
 });
+// [ASSET-SUMMARY] BEGIN - Home counts and the weekly trend of the asset total (the redesigned mobile Home)
+S_.AssetSummaryPoint = obj({
+  end: date({ description: 'The last day (UTC) of the week; the point counts the assets at the end of that day (23:59:59.999999 UTC).' }),
+  total: int({ minimum: 0, description: 'Assets that existed then and were not archived then: `created_at` before the end of the day and `archived_at` empty or after it.' }),
+}, ['end', 'total']);
+S_.AssetSummary = obj({
+  as_of: dt({ description: 'When the counts were taken (the transaction time). "Today" below is its UTC date.' }),
+  total: int({ minimum: 0, description: 'Assets that are not archived: the `page.total` of `GET /v1/assets?include_total=true` with no filters.' }),
+  available: int({ minimum: 0, description: 'Ready to hand out: status of state type `deployable` (`GET /v1/assets?state_type=deployable`). A check-out moves the asset to a `deployed` status, so these are normally not checked out.' }),
+  on_loan: int({ minimum: 0, description: 'Checked out (an open custody period to a person, a place or another asset, loaner loans included): `GET /v1/assets?assigned=true`.' }),
+  overdue: int({ minimum: 0, description: 'Checked out with an expected return before today (UTC): `GET /v1/assets?overdue=true`. Included in `on_loan`.' }),
+  in_repair: int({ minimum: 0, description: 'Not deployable: status of state type `undeployable` (`GET /v1/assets?state_type=undeployable`). Opening a repair moves the asset to such a status; other undeployable statuses ("Broken") count too.' }),
+  trend: obj({
+    interval: en(['week']),
+    points: arr(S('AssetSummaryPoint'), { minItems: 12, maxItems: 12, description: '12 weeks, oldest first. The last point ends today and equals `total`; each earlier point ends 7 days before the next.' }),
+  }, ['interval', 'points']),
+}, ['as_of', 'total', 'available', 'on_loan', 'overdue', 'in_repair', 'trend'], { description: 'The asset counts of the Home screen. Each count is the `page.total` of an asset list query (named on the field), so a tap can open exactly that list.' });
+addOp('/v1/assets/summary', 'get', {
+  tag: 'Assets', id: 'getAssetSummary', summary: 'Asset counts and the weekly trend (Home)', perm: 'asset:read', hasId: false,
+  description: [
+    'The counts the Home screen shows, in one call, over the assets the caller may read (same tenant, permission and location scope as `GET /v1/assets`; archived assets are left out as the list does by default). Each count equals the `page.total` of `GET /v1/assets?include_total=true` with: `total` no filter, `available` `state_type=deployable`, `on_loan` `assigned=true`, `overdue` `overdue=true`, `in_repair` `state_type=undeployable`.',
+    '`trend`: the number of assets at the end of each of the last 12 weeks (UTC), from `created_at` and `archived_at`: an asset counts from its creation until it is archived. An archived asset that was restored counts as if it had never been archived (the archive period is not kept), and the location scope applies by where the asset is now, not where it was then.',
+  ].join('\n\n'),
+  success: { 200: okResp(200, 'The counts and the trend.', S('AssetSummary'), { replay: false }) },
+});
+// [ASSET-SUMMARY] END
 addOp('/v1/assets/{id}', 'get', {
   tag: 'Assets', id: 'getAsset', summary: 'Get an asset', perm: 'asset:read',
   params: [ID, arrQ('expand', en(['model', 'category', 'location', 'vendor', 'department']), 'Embed related objects under `expanded`.')],

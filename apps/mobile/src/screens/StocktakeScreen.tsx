@@ -19,18 +19,22 @@ import { problemOf } from '@/lib/problem';
 import {
   canChangeAssets,
   canMove,
+  checkInState,
   type CompleteResult,
   completeBody,
   completedText,
   type Decided,
   type Decision,
+  decisionAllowed,
   decisionCounts,
+  decisionsFor,
   EMPTY_COUNTS,
   explainStocktakeFailure,
   type Feedback,
   foundLine,
   isOpen,
   itemLabel,
+  lastDetail,
   type ListKey,
   type MarkResult,
   missingAtFinish,
@@ -43,12 +47,14 @@ import {
   type Stocktake,
   type StocktakeCounts,
   type StocktakeItem,
+  type UnexpectedReason,
   unexpectedQuestion,
 } from '@/lib/stocktake';
 import type { StocktakeMemoryValue } from '@/lib/stocktake-context';
 import {
   cancelDraft,
   completeDraft,
+  flagDraft,
   getStocktake,
   getVariance,
   listItems,
@@ -77,7 +83,11 @@ import { type Theme, useTheme } from '@/ui/theme';
  *   **Found** / **Missing** buttons, Missing rows **Found** / **Not counted**. Rows are memoized and a
  *   scan answer only removes or adds its own row: no refetch per scan.
  * - **Unexpected**: the sheet "AT-00911 is registered in Gym. [Move to Library] [Ignore] [Flag]"; the
- *   choice is kept on the phone (it survives the app being killed) and sent with Submit.
+ *   choice is kept on the phone (it survives the app being killed) and sent with Submit. A checked-out
+ *   asset found here (ED-54): "MOB00019 is checked out to Julie Dahl, but it was found here." with its
+ *   due date or Overdue, [Check in here] (needs asset:checkin and a place) instead of Move; one
+ *   registered inside the counted place is never moved to it. **Flag for review** is sent to the server
+ *   at once through the queue (and cleared the same way when another choice replaces it).
  * - **Finish…**: the variance (found, missing, unexpected, unknown), "mark the N missing as lost" (only
  *   for a role that changes assets), the flagged items' warning, **Submit** (complete) or **Keep open**;
  *   **Cancel the stocktake** (asked twice).
@@ -111,6 +121,8 @@ interface Last {
   code: string | null;
   /** The sentence announced with it. */
   text: string;
+  /** After the label: "checked out to Julie Dahl, found here". */
+  detail?: string | null;
 }
 
 const COUNTERS: Array<{ key: ListKey; label: string }> = [
@@ -303,6 +315,7 @@ export function StocktakeScreen({
         tone,
         code: result.item.asset_id ? (result.item.asset_tag ?? result.item.code) : null,
         text: scanText(result),
+        detail: lastDetail(result),
       });
       const kind: Feedback = scanFeedback(result);
       feedbackRef.current[kind]();
@@ -337,14 +350,17 @@ export function StocktakeScreen({
         if (outcome.status === 'done' && isOtherDone(outcome.done)) {
           onScanAnswer(outcome.done.data as ScanResult, true);
         } else if (outcome.status === 'refused') refused(outcome.error);
-      } else if (entry.kind === 'stocktake-mark') {
+      } else if (entry.kind === 'stocktake-mark' || entry.kind === 'stocktake-flag') {
         if (outcome.status === 'done' && isOtherDone(outcome.done) && live.current) {
           const r = outcome.done.data as MarkResult;
           setCounts(r.counts);
+          if (entry.kind === 'stocktake-flag') placeRow(r.item);
+        } else if (outcome.status === 'refused' && entry.kind === 'stocktake-flag') {
+          refused(outcome.error);
         }
       }
     });
-  }, [onSettled, stocktakeId, onScanAnswer, refused]);
+  }, [onSettled, stocktakeId, onScanAnswer, refused, placeRow]);
 
   const kickDrain = useCallback(() => {
     const now = Date.now();
@@ -480,9 +496,57 @@ export function StocktakeScreen({
 
   const openSheet = useCallback((item: StocktakeItem) => setSheet(item), []);
 
+  /** Flag for review (or clear it) on the server, through the queue in order with the scans. */
+  const sendFlag = useCallback(
+    (item: StocktakeItem, flagged: boolean) => {
+      const s = stocktakeRef.current;
+      placeRow({ ...item, flagged });
+      void (async () => {
+        let outcome: SubmitOutcome;
+        try {
+          outcome = await outboxRef.current.submit(
+            flagDraft({
+              stocktakeId,
+              stocktakeName: s?.name ?? 'the stocktake',
+              item,
+              flagged,
+              key: Crypto.randomUUID(),
+            }),
+          );
+        } catch (err) {
+          refused(err);
+          return;
+        }
+        if (!live.current) return;
+        if (outcome.status === 'done') {
+          if (isOtherDone(outcome.done)) {
+            const r = outcome.done.data as MarkResult;
+            setCounts(r.counts);
+            placeRow(r.item);
+          }
+        } else if (outcome.status === 'queued') {
+          if (outcome.entry.error?.code === 'behind') kickDrain();
+        } else {
+          placeRow(item);
+          refused(outcome.error);
+        }
+      })();
+    },
+    [stocktakeId, placeRow, refused, kickDrain],
+  );
+
   const decide = (item: StocktakeItem, action: Decision) => {
-    void memory.decide(stocktakeId, item.id, action, itemLabel(item));
+    const reason = item.unexpected_reason ?? null;
+    // Never a choice the item does not offer (Move for a checked-out or in-place asset).
+    if (!decisionAllowed(action, reason)) return;
+    const before = decisions[item.id]?.action ?? null;
+    void memory.decide(stocktakeId, item.id, action, itemLabel(item), reason);
     setSheet(null);
+    if (action === 'flag') {
+      if (!item.flagged) sendFlag(item, true);
+    } else if (item.flagged || before === 'flag') {
+      sendFlag(item, false);
+    }
   };
 
   // ---- render ---------------------------------------------------------------------------------------
@@ -674,7 +738,7 @@ export function StocktakeScreen({
               }}
             >
               <RNText style={[t.text.body, { color: t.colors.text }]}>
-                {`Last: ${last.label}`}
+                {`Last: ${last.label}${last.detail ? `: ${last.detail}` : ''}`}
               </RNText>
               <Badge
                 label={last.word}
@@ -732,7 +796,7 @@ export function StocktakeScreen({
           <ItemRow
             item={item}
             list={list}
-            decision={decisions[item.id]?.action ?? null}
+            decision={shownDecision(item, decisions[item.id])}
             counting={counting}
             onMark={mark}
             onOpen={openSheet}
@@ -865,9 +929,19 @@ function Counter({
 
 const DECISION_WORDS: Record<Decision, string> = {
   move: 'To move',
+  check_in: 'To check in',
   ignore: 'Ignored',
   flag: 'Flagged',
 };
+
+/**
+ * The choice a row shows: the one made on this phone when the item allows it (a Move remembered
+ * before the item read as checked out is not shown), else Flagged when it is flagged on the server.
+ */
+function shownDecision(item: StocktakeItem, decided: Decided | undefined): Decision | null {
+  if (decided && decisionAllowed(decided.action, item.unexpected_reason)) return decided.action;
+  return item.flagged ? 'flag' : null;
+}
 
 /** A row of the list: memoized, so a scan re-renders only the row it changes. */
 const ItemRow = memo(function ItemRow({
@@ -892,9 +966,11 @@ const ItemRow = memo(function ItemRow({
       ? 'No asset you can see has this code'
       : [
           item.asset_name,
-          item.result === 'unexpected' && item.expected_location_name
-            ? `registered in ${item.expected_location_name}`
-            : null,
+          item.result === 'unexpected' && item.unexpected_reason === 'checked_out'
+            ? `checked out to ${item.checked_out?.holder_name ?? 'someone'}`
+            : item.result === 'unexpected' && item.expected_location_name
+              ? `registered in ${item.expected_location_name}`
+              : null,
           item.result === 'found' && item.counted_by_name ? `by ${item.counted_by_name}` : null,
         ]
           .filter(Boolean)
@@ -996,7 +1072,11 @@ function UnexpectedSheet({
   onClose: () => void;
 }) {
   const t = useTheme();
-  const moving = canMove(permissions, stocktake);
+  const offered = decisionsFor(item.unexpected_reason);
+  const moving = offered.includes('move') && canMove(permissions, stocktake);
+  const checkIn = checkInState(permissions, stocktake);
+  const out = item.unexpected_reason === 'checked_out' ? item.checked_out : null;
+  const chosen = decided && offered.includes(decided.action) ? decided.action : null;
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
@@ -1012,11 +1092,47 @@ function UnexpectedSheet({
             gap: t.space[3],
           }}
         >
-          <Text variant="title">Unexpected</Text>
+          <Text variant="title">
+            {item.unexpected_reason === 'checked_out' ? 'Checked out' : 'Unexpected'}
+          </Text>
           <Text testID="unexpected-question">{unexpectedQuestion(item)}</Text>
+          {out?.overdue ? (
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}
+              testID="unexpected-due"
+            >
+              <Badge label="Overdue" tone="danger" testID="unexpected-overdue" />
+              {out.due_on ? <Text muted>{`Was due ${out.due_on}`}</Text> : null}
+            </View>
+          ) : out?.due_on ? (
+            <Text muted testID="unexpected-due">{`Due ${out.due_on}`}</Text>
+          ) : null}
           {item.asset_name ? <Text muted>{item.asset_name}</Text> : null}
-          {decided ? (
-            <Text muted variant="caption">{`Chosen: ${DECISION_WORDS[decided.action]}`}</Text>
+          {chosen ? (
+            <Text muted variant="caption">{`Chosen: ${DECISION_WORDS[chosen]}`}</Text>
+          ) : item.flagged ? (
+            <Text muted variant="caption">
+              Flagged for review
+            </Text>
+          ) : null}
+          {offered.includes('check_in') ? (
+            <>
+              <Button
+                label="Check in here"
+                onPress={() => onDecide('check_in')}
+                disabled={!checkIn.enabled}
+                accessibilityHint={
+                  checkIn.reason ??
+                  `Checks it in at ${stocktake.location_name ?? 'this place'} when the stocktake is submitted`
+                }
+                testID="unexpected-checkin"
+              />
+              {checkIn.reason ? (
+                <Text muted variant="caption" testID="unexpected-checkin-reason">
+                  {checkIn.reason}
+                </Text>
+              ) : null}
+            </>
           ) : null}
           {moving ? (
             <Button
@@ -1037,7 +1153,7 @@ function UnexpectedSheet({
             label="Flag for review"
             variant="secondary"
             onPress={() => onDecide('flag')}
-            accessibilityHint="Leaves the decision to someone on the web"
+            accessibilityHint="Flags it at once; someone decides on the web"
             testID="unexpected-flag"
           />
           {onOpenAsset ? (
@@ -1117,10 +1233,35 @@ function FinishView({
       .catch(() => undefined);
   }, [api, phase, stocktake.id, onCounts]);
 
+  // Choices remembered without the item's reason (by an older app): read the reasons, so Submit never
+  // sends a Move the server refuses (a checked-out or in-place item, ED-54).
+  const [reasons, setReasons] = useState<Record<string, UnexpectedReason | null>>({});
+  const unknownReasons = Object.values(decisions).some(
+    (d) => d.reason === undefined && d.action === 'move',
+  );
+  useEffect(() => {
+    if (!api || !unknownReasons || !isOpen(stocktake)) return;
+    void (async () => {
+      const got: Record<string, UnexpectedReason | null> = {};
+      let cursor: string | null = null;
+      for (let i = 0; i < 50; i++) {
+        const page = await listItems(api, stocktake.id, 'unexpected', cursor, 200);
+        for (const it of page.items) got[it.id] = it.unexpected_reason ?? null;
+        cursor = page.next;
+        if (!cursor) break;
+      }
+      if (live.current) setReasons(got);
+    })().catch(() => undefined);
+  }, [api, unknownReasons, stocktake]);
+
   const missing = missingAtFinish(counts);
   const decided = useMemo(() => decisionCounts(decisions), [decisions]);
   const mayChange = canChangeAssets(permissions);
-  const undecided = Math.max(0, counts.unexpected - decided.move - decided.ignore - decided.flag);
+  const undecided = Math.max(
+    0,
+    counts.unexpected - decided.move - decided.check_in - decided.ignore - decided.flag,
+  );
+  const flagged = Math.max(counts.flagged, decided.flag);
 
   const submit = async () => {
     setBusy(true);
@@ -1134,6 +1275,7 @@ function FinishView({
             { markLost: lost === 'lost', decisions, note },
             permissions,
             stocktake,
+            reasons,
           ),
           key: Crypto.randomUUID(),
         }),
@@ -1242,6 +1384,9 @@ function FinishView({
         {line('Missing', counts.missing, 'finish-missing')}
         {counts.pending > 0 ? line('Not counted yet', counts.pending, 'finish-pending') : null}
         {line('Unexpected', counts.unexpected, 'finish-unexpected')}
+        {counts.checked_out > 0
+          ? line('Checked out, found here', counts.checked_out, 'finish-checked-out')
+          : null}
         {line('Unknown codes', counts.unknown, 'finish-unknown')}
         {counts.misplaced > 0
           ? line('Found at another place', counts.misplaced, 'finish-misplaced')
@@ -1259,6 +1404,7 @@ function FinishView({
           <Text testID="finish-decisions">
             {[
               decided.move > 0 ? `${decided.move} to move here` : null,
+              decided.check_in > 0 ? `${decided.check_in} to check in here` : null,
               decided.ignore > 0 ? `${decided.ignore} ignored` : null,
               decided.flag > 0 ? `${decided.flag} flagged` : null,
               undecided > 0 ? `${undecided} without a choice (left where they are)` : null,
@@ -1269,9 +1415,9 @@ function FinishView({
         </Card>
       ) : null}
 
-      {open && decided.flag > 0 ? (
+      {open && flagged > 0 ? (
         <Banner tone="warning" title="Flagged for review" testID="finish-flagged">
-          {`${decided.flag} flagged ${decided.flag === 1 ? 'item is' : 'items are'} left where ${decided.flag === 1 ? 'it is' : 'they are'} registered if you submit now. To let someone decide on the web, keep the stocktake open.`}
+          {`${flagged} ${flagged === 1 ? 'item is' : 'items are'} flagged for review. ${flagged === 1 ? 'It stays' : 'They stay'} flagged after you submit and can be decided on the web; nothing is changed for ${flagged === 1 ? 'it' : 'them'} now.`}
         </Banner>
       ) : null}
 

@@ -11,8 +11,8 @@ import { explainStocktakeFailure } from './stocktake';
  * Every write the phone makes goes through the one retry queue (`outbox.ts`, ED-47; 0.3.4 ED-49): the
  * custody actions of 0.3.3 and, since 0.3.4, a loan (`quick-checkout` of one scanned device), a loan of
  * the next available device, a return by scan, a repair logged or closed, and a quick-created asset.
- * Since 0.3.5 the stocktake's writes too: start, each scan, a Found / Missing mark, complete and cancel
- * (M3-STK-02). Each one is a single request with its own `Idempotency-Key` (made when the action was
+ * Since 0.3.5 the stocktake's writes too: start, each scan, a Found / Missing mark, a Flag for review
+ * (and its clearing, ED-54), complete and cancel (M3-STK-02). Each one is a single request with its own `Idempotency-Key` (made when the action was
  * taken, reused by every retry), so the server applies it exactly once. This file turns a queued entry
  * into its request.
  */
@@ -37,6 +37,8 @@ export type ActionKind =
   | 'stocktake-scan'
   /** `POST /v1/stocktakes/{ref}/items/{ref2}/mark`. */
   | 'stocktake-mark'
+  /** `POST /v1/stocktakes/{ref}/items/{ref2}/flag` (Flag for review, or its clearing; ED-54). */
+  | 'stocktake-flag'
   /** `POST /v1/stocktakes/{ref}/complete` (the key is required). */
   | 'stocktake-complete'
   /** `POST /v1/stocktakes/{ref}/cancel`. */
@@ -94,6 +96,7 @@ const OTHER_PATHS: Record<Exclude<ActionKind, CustodyKind>, string> = {
   'stocktake-start': '/v1/stocktakes',
   'stocktake-scan': '/v1/stocktakes/{id}/scans',
   'stocktake-mark': '/v1/stocktakes/{id}/items/{item_id}/mark',
+  'stocktake-flag': '/v1/stocktakes/{id}/items/{item_id}/flag',
   'stocktake-complete': '/v1/stocktakes/{id}/complete',
   'stocktake-cancel': '/v1/stocktakes/{id}/cancel',
 };
@@ -180,6 +183,7 @@ export function explainAction(
     case 'stocktake-start':
     case 'stocktake-scan':
     case 'stocktake-mark':
+    case 'stocktake-flag':
     case 'stocktake-complete':
     case 'stocktake-cancel':
       return explainStocktakeFailure(err);

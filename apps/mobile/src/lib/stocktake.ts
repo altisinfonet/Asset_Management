@@ -32,15 +32,26 @@ export const LIST_RESULTS: Record<ListKey, Array<StocktakeItem['result']>> = {
 
 /**
  * What the person chose for an unexpected item (the sheet): **Move** it to the stocktake's place,
- * **Ignore** it (it stays registered where it is), or **Flag** it (no decision on the phone: left for
- * review on the web; the completion does not move it).
+ * **Check in here** (a checked-out asset found here: checked in at the stocktake's place, ED-54),
+ * **Ignore** it (it stays registered where it is), or **Flag** it (flagged for review on the server at
+ * once; the completion leaves it as it is and it stays flagged, to be decided on the web).
  */
-export type Decision = 'move' | 'ignore' | 'flag';
+export type Decision = 'move' | 'check_in' | 'ignore' | 'flag';
+
+export const DECISIONS: readonly Decision[] = ['move', 'check_in', 'ignore', 'flag'];
+
+/** Why an unexpected asset is unexpected (ED-54), as the server reads it from the asset now. */
+export type UnexpectedReason = NonNullable<StocktakeItem['unexpected_reason']>;
 
 export interface Decided {
   action: Decision;
   /** For the finish summary and the list ("AT-00911: move"). */
   tag: string | null;
+  /**
+   * Why the item was unexpected when the choice was made (since ED-54; absent in a choice remembered by
+   * an older app). Submit never sends a Move for a `checked_out` or `in_place` one.
+   */
+  reason?: UnexpectedReason | null;
 }
 
 export const EMPTY_COUNTS: StocktakeCounts = {
@@ -51,6 +62,9 @@ export const EMPTY_COUNTS: StocktakeCounts = {
   unexpected: 0,
   unknown: 0,
   misplaced: 0,
+  checked_out: 0,
+  flagged: 0,
+  needs_attention: 0,
 };
 
 /** Still being counted (`open` until the first count, then `in_progress`). */
@@ -119,6 +133,8 @@ export function scanText(result: ScanResult): string {
     case 'unexpected': {
       const where = result.item.expected_location_name;
       if (result.duplicate) return `${label} was already recorded as unexpected.`;
+      if (result.item.unexpected_reason === 'checked_out') return checkedOutQuestion(result.item);
+      if (result.item.unexpected_reason === 'in_place') return unexpectedQuestion(result.item);
       return where
         ? `${label} is not expected here: it is registered in ${where}.`
         : `${label} is not expected here: it has no registered place.`;
@@ -130,12 +146,61 @@ export function scanText(result: ScanResult): string {
   }
 }
 
-/** The unexpected sheet's question: "AT-00911 is registered in Gym." */
+/** Who holds a checked-out asset, in words ("Julie Dahl"; "someone" when the name is not known). */
+export function holderOf(item: Pick<StocktakeItem, 'checked_out'>): string {
+  const c = item.checked_out;
+  if (c?.holder_name) return c.holder_name;
+  if (c?.holder_type === 'location') return 'another place';
+  if (c?.holder_type === 'asset') return 'another asset';
+  return 'someone';
+}
+
+/** "MOB00019 is checked out to Julie Dahl, but it was found here." */
+export function checkedOutQuestion(item: StocktakeItem): string {
+  return `${itemLabel(item)} is checked out to ${holderOf(item)}, but it was found here.`;
+}
+
+/**
+ * The unexpected sheet's question: "AT-00911 is registered in Gym." (elsewhere), "AT-1 is registered
+ * in Shelf A, inside this place." (in place), or the checked-out sentence.
+ */
 export function unexpectedQuestion(item: StocktakeItem): string {
   const label = itemLabel(item);
+  if (item.unexpected_reason === 'checked_out') return checkedOutQuestion(item);
+  if (item.unexpected_reason === 'in_place') {
+    return item.expected_location_name
+      ? `${label} is registered in ${item.expected_location_name}, inside this place.`
+      : `${label} is registered inside this place.`;
+  }
   return item.expected_location_name
     ? `${label} is registered in ${item.expected_location_name}.`
     : `${label} has no registered place.`;
+}
+
+/** The Last: line's words after a checked-out asset ("checked out to Julie Dahl, found here"). */
+export function lastDetail(result: Pick<ScanResult, 'outcome' | 'item'>): string | null {
+  if (result.outcome !== 'unexpected' || result.item.unexpected_reason !== 'checked_out')
+    return null;
+  return `checked out to ${holderOf(result.item)}, found here`;
+}
+
+/**
+ * The choices for an unexpected item by why it is unexpected (ED-54): a checked-out one is checked in
+ * here, never moved; one registered inside the counted place is never moved to it; one registered
+ * elsewhere (or of an older answer without a reason) may be moved here.
+ */
+export function decisionsFor(reason: UnexpectedReason | null | undefined): Decision[] {
+  if (reason === 'checked_out') return ['check_in', 'ignore', 'flag'];
+  if (reason === 'in_place') return ['ignore', 'flag'];
+  return ['move', 'ignore', 'flag'];
+}
+
+/** May this choice be made (and sent) for an item unexpected for this reason? */
+export function decisionAllowed(
+  action: Decision,
+  reason: UnexpectedReason | null | undefined,
+): boolean {
+  return decisionsFor(reason).includes(action);
 }
 
 /** May this person resolve by changing assets (mark lost, move)? The server says 403 otherwise. */
@@ -149,6 +214,28 @@ export function canMove(
   s: Pick<Stocktake, 'location_id'>,
 ): boolean {
   return canChangeAssets(permissions) && !!s.location_id;
+}
+
+/** May this person check assets in (`asset:checkin`, for **Check in here**)? */
+export function canCheckInAssets(permissions: readonly string[]): boolean {
+  return can(permissions, 'asset:checkin');
+}
+
+/**
+ * **Check in here**: enabled when the person may check assets in and the stocktake has a place (the
+ * place it is checked in at); else disabled with the reason (said with the button).
+ */
+export function checkInState(
+  permissions: readonly string[],
+  s: Pick<Stocktake, 'location_id'>,
+): { enabled: boolean; reason: string | null } {
+  if (!canCheckInAssets(permissions)) {
+    return { enabled: false, reason: 'Your role cannot check assets in.' };
+  }
+  if (!s.location_id) {
+    return { enabled: false, reason: 'This stocktake has no place to check it in at.' };
+  }
+  return { enabled: true, reason: null };
 }
 
 /** Expected assets not found when it completes: marked missing ones and those nobody counted. */
@@ -165,20 +252,28 @@ export interface FinishChoices {
 
 /**
  * The body of `POST /complete` (Submit). The missing assets: `mark_lost` only when chosen (and the
- * person may change assets), else `ignore`. The unexpected ones: `ignore` by default; each **Move**
- * and **Ignore** of the sheet is sent as that item's resolution (Move only when allowed); a **Flag**
- * sends nothing for the item (the default, ignore, applies: it stays where it is registered, and the
- * stocktake's unexpected list shows it on the web).
+ * person may change assets), else `ignore`. The unexpected ones: `ignore` by default; each **Move**,
+ * **Check in here** and **Ignore** of the sheet is sent as that item's resolution (Move only when
+ * allowed and never for a checked-out or in-place item; Check in here only with `asset:checkin` and a
+ * place); a **Flag** sends nothing for the item (it stays where it is registered and stays flagged on
+ * the server, for someone to decide on the web). `reasons` are the items' reasons read at the finish,
+ * for choices remembered without one.
  */
 export function completeBody(
   choices: FinishChoices,
   permissions: readonly string[],
   s: Pick<Stocktake, 'location_id'>,
+  reasons: Record<string, UnexpectedReason | null> = {},
 ): CompleteBody {
   const moving = canMove(permissions, s);
+  const checkingIn = checkInState(permissions, s).enabled;
   const resolutions: NonNullable<CompleteBody['resolutions']> = [];
   for (const [itemId, d] of Object.entries(choices.decisions)) {
+    const reason = d.reason ?? reasons[itemId];
+    if (!decisionAllowed(d.action, reason)) continue;
     if (d.action === 'move' && moving) resolutions.push({ item_id: itemId, action: 'move' });
+    else if (d.action === 'check_in' && checkingIn)
+      resolutions.push({ item_id: itemId, action: 'check_in' });
     else if (d.action === 'ignore') resolutions.push({ item_id: itemId, action: 'ignore' });
   }
   resolutions.sort((a, b) => a.item_id.localeCompare(b.item_id));
@@ -192,8 +287,8 @@ export function completeBody(
 
 /** The finish summary's decision counts. */
 export function decisionCounts(decisions: Record<string, Decided>): Record<Decision, number> {
-  const out: Record<Decision, number> = { move: 0, ignore: 0, flag: 0 };
-  for (const d of Object.values(decisions)) out[d.action] += 1;
+  const out: Record<Decision, number> = { move: 0, check_in: 0, ignore: 0, flag: 0 };
+  for (const d of Object.values(decisions)) if (d.action in out) out[d.action] += 1;
   return out;
 }
 
@@ -244,7 +339,7 @@ export function explainStocktakeFailure(err: unknown): {
     case 403:
       return {
         title: 'Not allowed',
-        body: 'Your role cannot do this. Marking assets lost or moving them needs a role that can change assets.',
+        body: 'Your role cannot do this. Marking assets lost or moving them needs a role that can change assets; checking them in needs a role that can check assets in.',
       };
     case 404:
       return {

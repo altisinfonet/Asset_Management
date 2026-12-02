@@ -6,6 +6,7 @@ import type { OutboxEntry, SubmitOutcome } from './outbox';
 import {
   cancelDraft,
   completeDraft,
+  flagDraft,
   listItems,
   listStocktakes,
   markDraft,
@@ -46,7 +47,7 @@ function api(opts: { offline?: () => boolean; status?: number; body?: unknown } 
 }
 
 describe('the stocktake requests (one per queued action, its key on every one)', () => {
-  it('start, scan, mark, complete and cancel: paths, bodies and keys', async () => {
+  it('start, scan, mark, flag, complete and cancel: paths, bodies and keys', async () => {
     const f = api();
     const drafts = [
       startDraft(
@@ -61,6 +62,20 @@ describe('the stocktake requests (one per queued action, its key on every one)',
         result: 'missing',
         key: 'key-mark-01',
       }),
+      flagDraft({
+        stocktakeId: 's1',
+        stocktakeName: 'Q4',
+        item: { id: 'it-9', asset_tag: 'MOB00019', code: null },
+        flagged: true,
+        key: 'key-flag-01',
+      }),
+      flagDraft({
+        stocktakeId: 's1',
+        stocktakeName: 'Q4',
+        item: { id: 'it-9', asset_tag: 'MOB00019', code: null },
+        flagged: false,
+        key: 'key-flag-02',
+      }),
       completeDraft({
         stocktakeId: 's1',
         stocktakeName: 'Q4',
@@ -74,6 +89,8 @@ describe('the stocktake requests (one per queued action, its key on every one)',
       'POST /v1/stocktakes',
       'POST /v1/stocktakes/s1/scans',
       'POST /v1/stocktakes/s1/items/it-7/mark',
+      'POST /v1/stocktakes/s1/items/it-9/flag',
+      'POST /v1/stocktakes/s1/items/it-9/flag',
       'POST /v1/stocktakes/s1/complete',
       'POST /v1/stocktakes/s1/cancel',
     ]);
@@ -81,6 +98,8 @@ describe('the stocktake requests (one per queued action, its key on every one)',
       'key-start-1',
       'key-scan-01',
       'key-mark-01',
+      'key-flag-01',
+      'key-flag-02',
       'key-done-01',
       'key-cancel1',
     ]);
@@ -88,6 +107,8 @@ describe('the stocktake requests (one per queued action, its key on every one)',
       { name: 'Q4', location_id: 'l1', include_sublocations: false },
       { code: 'AT-1' },
       { result: 'missing' },
+      { flagged: true },
+      { flagged: false },
       { missing_action: 'mark_lost', unexpected_action: 'ignore', resolutions: [] },
       {},
     ]);
@@ -95,6 +116,8 @@ describe('the stocktake requests (one per queued action, its key on every one)',
     expect(new Set(drafts.slice(1).map((d) => d.assetId))).toEqual(new Set(['stocktake:s1']));
     expect(drafts.every((d) => d.inOrder)).toBe(true);
     expect(drafts[2]!.summary).toBe('Mark AT-7 missing in Q4');
+    expect(drafts[3]!.summary).toBe('Flag MOB00019 for review in Q4');
+    expect(drafts[4]!.summary).toBe('Clear the flag of MOB00019 in Q4');
   });
 
   it('the start body: a place (with what is below by default) or a saved filter', () => {
@@ -125,6 +148,7 @@ describe('the stocktake requests (one per queued action, its key on every one)',
       'stocktake-start',
       'stocktake-scan',
       'stocktake-mark',
+      'stocktake-flag',
       'stocktake-complete',
       'stocktake-cancel',
     ] as const) {

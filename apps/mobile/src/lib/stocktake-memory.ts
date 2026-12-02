@@ -1,5 +1,5 @@
 import type { OutboxStorage } from './outbox';
-import type { Decided, Decision } from './stocktake';
+import { DECISIONS, type Decided, type Decision, type UnexpectedReason } from './stocktake';
 
 /**
  * What the phone remembers of a stocktake between launches (M3-STK-02 "resume after interruption"):
@@ -10,8 +10,12 @@ import type { Decided, Decision } from './stocktake';
  * elsewhere, another server).
  */
 
+/**
+ * Version 2 (ED-54) adds the Check in here choice and the item's reason to each choice; a version 1
+ * file (Move / Ignore / Flag, no reason) still loads as it is.
+ */
 interface MemoryFile {
-  version: 1;
+  version: 1 | 2;
   owner: string;
   current: string | null;
   decisions: Record<string, Record<string, Decided>>;
@@ -48,10 +52,10 @@ export class StocktakeMemory {
     } catch {
       file = null;
     }
-    if (file && file.version === 1 && file.owner === owner) {
+    if (file && (file.version === 1 || file.version === 2) && file.owner === owner) {
       memory.current = typeof file.current === 'string' ? file.current : null;
       memory.resume = memory.current;
-      memory.decisions = file.decisions && typeof file.decisions === 'object' ? file.decisions : {};
+      memory.decisions = readDecisions(file.decisions);
     } else if (found) {
       await storage.clear();
     }
@@ -90,10 +94,17 @@ export class StocktakeMemory {
     return this.save();
   }
 
-  decide(stocktakeId: string, itemId: string, action: Decision, tag: string | null): Promise<void> {
+  decide(
+    stocktakeId: string,
+    itemId: string,
+    action: Decision,
+    tag: string | null,
+    reason?: UnexpectedReason | null,
+  ): Promise<void> {
+    const decided: Decided = reason === undefined ? { action, tag } : { action, tag, reason };
     this.decisions = {
       ...this.decisions,
-      [stocktakeId]: { ...this.decisionsOf(stocktakeId), [itemId]: { action, tag } },
+      [stocktakeId]: { ...this.decisionsOf(stocktakeId), [itemId]: decided },
     };
     return this.save();
   }
@@ -121,7 +132,7 @@ export class StocktakeMemory {
     return this.exclusive(async () => {
       if (this.closed) return;
       const file: MemoryFile = {
-        version: 1,
+        version: 2,
         owner: this.owner,
         current: this.current,
         decisions: this.decisions,
@@ -140,4 +151,30 @@ export class StocktakeMemory {
     const snap = this.snapshot();
     for (const l of this.listeners) l(snap);
   }
+}
+
+const REASONS: ReadonlyArray<UnexpectedReason> = ['checked_out', 'elsewhere', 'in_place'];
+
+/** The choices of a file, each checked: one this app does not know (a newer app's) is left out. */
+function readDecisions(raw: unknown): Record<string, Record<string, Decided>> {
+  const out: Record<string, Record<string, Decided>> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [stocktakeId, items] of Object.entries(raw as Record<string, unknown>)) {
+    if (!items || typeof items !== 'object') continue;
+    const kept: Record<string, Decided> = {};
+    for (const [itemId, d] of Object.entries(items as Record<string, unknown>)) {
+      const v = d as Partial<Decided> | null;
+      if (!v || !DECISIONS.includes(v.action as Decision)) continue;
+      const decided: Decided = {
+        action: v.action as Decision,
+        tag: typeof v.tag === 'string' ? v.tag : null,
+      };
+      if (v.reason === null || REASONS.includes(v.reason as UnexpectedReason)) {
+        decided.reason = v.reason ?? null;
+      }
+      kept[itemId] = decided;
+    }
+    out[stocktakeId] = kept;
+  }
+  return out;
 }

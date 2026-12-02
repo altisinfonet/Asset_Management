@@ -3,15 +3,19 @@ import { NetworkError } from './auth-client';
 import {
   canChangeAssets,
   canMove,
+  checkInState,
   type CompleteResult,
   completeBody,
   completedText,
+  decisionAllowed,
   decisionCounts,
+  decisionsFor,
   EMPTY_COUNTS,
   explainStocktakeFailure,
   foundLine,
   isOpen,
   itemLabel,
+  lastDetail,
   missingAtFinish,
   outcomeWord,
   progressOf,
@@ -55,6 +59,12 @@ const item = (over: Partial<StocktakeItem> = {}): StocktakeItem =>
     resolution_status: null,
     resolution_error: null,
     resolved_at: null,
+    unexpected_reason: null,
+    checked_out: null,
+    flagged: false,
+    flagged_at: null,
+    flagged_by: null,
+    flagged_by_name: null,
     ...over,
   }) as StocktakeItem;
 
@@ -157,6 +167,121 @@ describe('a scan answer', () => {
   });
 });
 
+describe('a checked-out or in-place asset found here (ED-54)', () => {
+  const out = (over: Partial<NonNullable<StocktakeItem['checked_out']>> = {}) =>
+    item({
+      asset_tag: 'MOB00019',
+      result: 'unexpected',
+      expected: false,
+      expected_location_name: 'Lab 1',
+      unexpected_reason: 'checked_out',
+      checked_out: {
+        holder_type: 'person',
+        holder_id: 'p1',
+        holder_name: 'Julie Dahl',
+        due_on: '2026-12-10',
+        overdue: false,
+        ...over,
+      },
+    });
+
+  it('the choices by reason: never Move for a checked-out or in-place asset', () => {
+    expect(decisionsFor('checked_out')).toEqual(['check_in', 'ignore', 'flag']);
+    expect(decisionsFor('in_place')).toEqual(['ignore', 'flag']);
+    expect(decisionsFor('elsewhere')).toEqual(['move', 'ignore', 'flag']);
+    // an answer without a reason (an older server): as before
+    expect(decisionsFor(null)).toEqual(['move', 'ignore', 'flag']);
+    expect(decisionAllowed('move', 'checked_out')).toBe(false);
+    expect(decisionAllowed('move', 'in_place')).toBe(false);
+    expect(decisionAllowed('move', 'elsewhere')).toBe(true);
+    expect(decisionAllowed('check_in', 'checked_out')).toBe(true);
+    expect(decisionAllowed('check_in', 'elsewhere')).toBe(false);
+    expect(decisionAllowed('check_in', 'in_place')).toBe(false);
+    expect(decisionAllowed('check_in', undefined)).toBe(false);
+    for (const r of ['checked_out', 'elsewhere', 'in_place', null] as const) {
+      expect(decisionAllowed('ignore', r)).toBe(true);
+      expect(decisionAllowed('flag', r)).toBe(true);
+    }
+  });
+
+  it('the sheet and the Last: line say who holds it; the in-place sheet says it is registered here', () => {
+    expect(unexpectedQuestion(out())).toBe(
+      'MOB00019 is checked out to Julie Dahl, but it was found here.',
+    );
+    expect(unexpectedQuestion(out({ holder_name: null }))).toBe(
+      'MOB00019 is checked out to someone, but it was found here.',
+    );
+    expect(unexpectedQuestion(out({ holder_name: null, holder_type: 'location' }))).toBe(
+      'MOB00019 is checked out to another place, but it was found here.',
+    );
+    const answer: ScanResult = {
+      outcome: 'unexpected',
+      duplicate: false,
+      item: out(),
+      counts: counts(),
+    };
+    expect(lastDetail(answer)).toBe('checked out to Julie Dahl, found here');
+    expect(scanText(answer)).toBe('MOB00019 is checked out to Julie Dahl, but it was found here.');
+    expect(scanFeedback(answer)).toBe('warning');
+    expect(lastDetail(scan('unexpected', false, { unexpected_reason: 'elsewhere' }))).toBeNull();
+    expect(lastDetail(scan('found'))).toBeNull();
+    const inPlace = item({
+      asset_tag: 'AT-1',
+      result: 'unexpected',
+      unexpected_reason: 'in_place',
+      expected_location_name: 'Lab 1 / Shelf A',
+    });
+    expect(unexpectedQuestion(inPlace)).toBe(
+      'AT-1 is registered in Lab 1 / Shelf A, inside this place.',
+    );
+  });
+
+  it('Check in here needs asset:checkin and a place; otherwise disabled with the reason', () => {
+    expect(checkInState(['asset:checkin'], session())).toEqual({ enabled: true, reason: null });
+    expect(checkInState(['*'], session()).enabled).toBe(true);
+    expect(checkInState(AUDITOR, session())).toEqual({
+      enabled: false,
+      reason: 'Your role cannot check assets in.',
+    });
+    expect(checkInState(['asset:checkin'], session({ location_id: null }))).toEqual({
+      enabled: false,
+      reason: 'This stocktake has no place to check it in at.',
+    });
+  });
+
+  it('Submit sends check_in (with the permission and a place), never a Move the item does not allow', () => {
+    const perms = [...TECHNICIAN, 'asset:checkin'];
+    const decisions = {
+      c1: { action: 'check_in' as const, tag: 'MOB00019', reason: 'checked_out' as const },
+      // a Move remembered for a checked-out or in-place item (an older app, or a stale answer)
+      c2: { action: 'move' as const, tag: 'MOB00020', reason: 'checked_out' as const },
+      c3: { action: 'move' as const, tag: 'AT-1', reason: 'in_place' as const },
+      // a Move remembered without a reason: the reasons read at the finish decide
+      c4: { action: 'move' as const, tag: 'AT-2' },
+      c5: { action: 'move' as const, tag: 'AT-3' },
+      c6: { action: 'flag' as const, tag: 'AT-4', reason: 'checked_out' as const },
+    };
+    const reasons = { c4: 'checked_out' as const, c5: 'elsewhere' as const };
+    expect(completeBody({ markLost: false, decisions }, perms, session(), reasons)).toEqual({
+      missing_action: 'ignore',
+      unexpected_action: 'ignore',
+      resolutions: [
+        { item_id: 'c1', action: 'check_in' },
+        { item_id: 'c5', action: 'move' },
+      ],
+    });
+    // without asset:checkin (an Auditor) or without a place: no check_in
+    expect(completeBody({ markLost: false, decisions }, AUDITOR, session()).resolutions).toEqual(
+      [],
+    );
+    expect(
+      completeBody({ markLost: false, decisions }, perms, session({ location_id: null }), reasons)
+        .resolutions,
+    ).toEqual([]);
+    expect(decisionCounts(decisions)).toEqual({ move: 4, check_in: 1, ignore: 0, flag: 1 });
+  });
+});
+
 describe('Submit (complete)', () => {
   const decisions = {
     u2: { action: 'ignore' as const, tag: 'AT-2' },
@@ -198,7 +323,7 @@ describe('Submit (complete)', () => {
 
   it('the finish counts: missing at finish includes those not counted; decisions by kind', () => {
     expect(missingAtFinish(counts({ missing: 2, pending: 3 }))).toBe(5);
-    expect(decisionCounts(decisions)).toEqual({ move: 1, ignore: 1, flag: 1 });
+    expect(decisionCounts(decisions)).toEqual({ move: 1, check_in: 0, ignore: 1, flag: 1 });
   });
 
   it('what Submit did', () => {

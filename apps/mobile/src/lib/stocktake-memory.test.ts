@@ -76,6 +76,42 @@ describe('the stocktake memory (resume, decisions)', () => {
     expect(broken.text()).toBeNull();
   });
 
+  it('a version 1 file (Move / Ignore / Flag, no reason) still loads; Check in here is kept with its reason', async () => {
+    const storage = file(
+      JSON.stringify({
+        version: 1,
+        owner: 'me',
+        current: 's1',
+        decisions: {
+          s1: {
+            a: { action: 'move', tag: 'AT-1' },
+            b: { action: 'ignore', tag: null },
+            c: { action: 'flag', tag: 'AT-3' },
+            // a choice this app does not know is left out, the rest is kept
+            d: { action: 'teleport', tag: 'AT-4' },
+          },
+        },
+      }),
+    );
+    const m = await StocktakeMemory.open(storage, 'me');
+    expect(m.currentId()).toBe('s1');
+    expect(m.decisionsOf('s1')).toEqual({
+      a: { action: 'move', tag: 'AT-1' },
+      b: { action: 'ignore', tag: null },
+      c: { action: 'flag', tag: 'AT-3' },
+    });
+    await m.decide('s1', 'e', 'check_in', 'MOB00019', 'checked_out');
+    const written = JSON.parse(storage.text()!);
+    expect(written.version).toBe(2);
+    const again = await StocktakeMemory.open(storage, 'me');
+    expect(again.decisionsOf('s1').e).toEqual({
+      action: 'check_in',
+      tag: 'MOB00019',
+      reason: 'checked_out',
+    });
+    expect(again.decisionsOf('s1').a).toEqual({ action: 'move', tag: 'AT-1' });
+  });
+
   it('sign-out wipes it; nothing is written after', async () => {
     const storage = file();
     const m = await StocktakeMemory.open(storage, 'me');

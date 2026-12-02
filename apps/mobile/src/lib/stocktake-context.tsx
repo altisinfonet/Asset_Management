@@ -10,7 +10,7 @@ import {
 import type { OutboxStorage } from './outbox';
 import { fileStocktakeStorage } from './outbox-files';
 import { useSession } from './session';
-import type { Decided, Decision } from './stocktake';
+import type { Decided, Decision, UnexpectedReason } from './stocktake';
 import { type MemorySnapshot, StocktakeMemory } from './stocktake-memory';
 
 /**
@@ -28,7 +28,13 @@ export interface StocktakeMemoryValue {
   takeResume(): string | null;
   decisionsOf(stocktakeId: string): Record<string, Decided>;
   setCurrent(id: string | null): Promise<void>;
-  decide(stocktakeId: string, itemId: string, action: Decision, tag: string | null): Promise<void>;
+  decide(
+    stocktakeId: string,
+    itemId: string,
+    action: Decision,
+    tag: string | null,
+    reason?: UnexpectedReason | null,
+  ): Promise<void>;
   forget(stocktakeId: string): Promise<void>;
 }
 
@@ -46,8 +52,8 @@ export function memoryValue(memory: StocktakeMemory | null, snap: MemorySnapshot
     setCurrent: async (id) => {
       await memory?.setCurrent(id);
     },
-    decide: async (id, itemId, action, tag) => {
-      await memory?.decide(id, itemId, action, tag);
+    decide: async (id, itemId, action, tag, reason) => {
+      await memory?.decide(id, itemId, action, tag, reason);
     },
     forget: async (id) => {
       await memory?.forget(id);

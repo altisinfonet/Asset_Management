@@ -12,7 +12,7 @@
 import type { ApiError, TypedClient } from '@assettracker/api-client';
 import { isOtherDone } from '../lib/actions';
 import type { AuthClient } from '../lib/auth-client';
-import { readAsset } from '../lib/custody-api';
+import { readAsset, sendCustody } from '../lib/custody-api';
 import type { SubmitOutcome } from '../lib/outbox';
 import {
   type CompleteResult,
@@ -20,10 +20,14 @@ import {
   explainStocktakeFailure,
   type ScanResult,
   scanText,
+  type MarkResult,
   type Stocktake,
+  type StocktakeItem,
+  unexpectedQuestion,
 } from '../lib/stocktake';
 import {
   completeDraft,
+  flagDraft,
   getStocktake,
   getVariance,
   listItems,
@@ -53,6 +57,7 @@ const fx: {
   site?: { id: string };
   other?: { id: string };
   category?: string;
+  person?: { id: string; name: string };
   scoped?: { email: string; password: string };
   auditor?: { email: string; password: string };
 } = {};
@@ -90,6 +95,42 @@ async function newRoomFixture(label: string, n = 3) {
   return { room, elsewhere, assets, stray };
 }
 
+/**
+ * An asset registered in `roomId` and checked out to a person (ED-54: the founder's MOB00019, status
+ * deployed, location still the room): left out of the snapshot of a stocktake started afterwards.
+ */
+async function newCheckedOut(label: string, roomId: string, due = '2031-12-10'): Promise<Made> {
+  const a = await newAsset(label, roomId);
+  await sendCustody(
+    fx.admin!.api,
+    'checkout',
+    a.id,
+    { person_id: fx.person!.id, expected_return: due },
+    { key: crypto.randomUUID() },
+  );
+  return a;
+}
+
+/** The asset's custody periods still open and its check-in events, as the server has them. */
+async function custodyOf(id: string) {
+  const api = fx.admin!.api;
+  const periods = (
+    await api.GET('/v1/assets/{id}/assignments', { params: { path: { id }, query: { limit: 50 } } })
+  ).data!.data;
+  const history = (
+    await api.GET('/v1/assets/{id}/history', { params: { path: { id }, query: { limit: 50 } } })
+  ).data!.data as Array<{ event_type: string }>;
+  return {
+    open: periods.filter((p) => !p.checked_in_at).length,
+    checkedIn: history.filter((h) => h.event_type === 'checked_in').length,
+  };
+}
+
+async function itemOf(api: TypedClient, s: Stocktake, id: string): Promise<StocktakeItem> {
+  const page = await listItems(api, s.id, 'unexpected', null, 200);
+  return page.items.find((i) => i.id === id)!;
+}
+
 function data<T>(outcome: SubmitOutcome): T {
   if (outcome.status !== 'done' || !isOtherDone(outcome.done)) {
     throw new Error(`expected done, got ${outcome.status}`);
@@ -123,7 +164,12 @@ async function makeFixture() {
   });
   const category = (await admin.api.GET('/v1/models', { params: { query: { limit: 1 } } })).data!
     .data[0]!.category_id;
-  Object.assign(fx, { admin, site, other, category });
+  const person = (
+    await admin.api.GET('/v1/people', {
+      params: { query: { limit: 1, status: ['active'] } as never },
+    })
+  ).data!.data.map((p) => ({ id: p.id, name: p.display_name }))[0]!;
+  Object.assign(fx, { admin, site, other, category, person });
 
   if (MAILPIT) {
     const owner = await signIn('owner@acme.example', 'node', SERVER!, undefined, 'main', 'stk');
@@ -359,6 +405,142 @@ live('the stocktake against a live API (0.3.5)', () => {
       expect(found.items).toHaveLength(2);
     });
 
+    it('a checked-out asset found here (ED-54): checked_out with the holder; Flag and its clearing through the queue; Check in here completes once, a resent completion key checks in nothing more', async () => {
+      const { room, assets, stray } = await newRoomFixture(`out ${variant}`, 1);
+      const held = await newCheckedOut(`out held ${variant}`, room.id);
+      const { box, answers } = await queueFor(tech);
+      const s = await start(box, room.id, `Out ${variant} ${run}`);
+      // checked out: not in the snapshot
+      expect(s.counts).toMatchObject({ expected: 1 });
+
+      const found = data<ScanResult>(await scanOf(box, s, held.asset_tag));
+      expect(found).toMatchObject({ outcome: 'unexpected', duplicate: false });
+      expect(found.item.unexpected_reason).toBe('checked_out');
+      expect(found.item.checked_out).toMatchObject({
+        holder_type: 'person',
+        holder_id: fx.person!.id,
+        holder_name: fx.person!.name,
+        due_on: '2031-12-10',
+        overdue: false,
+      });
+      expect(found.counts).toMatchObject({ unexpected: 1, checked_out: 1 });
+      expect(unexpectedQuestion(found.item)).toBe(
+        `${held.asset_tag} is checked out to ${fx.person!.name}, but it was found here.`,
+      );
+      // one registered elsewhere still reads elsewhere (Move offered)
+      const odd = data<ScanResult>(await scanOf(box, s, stray.asset_tag));
+      expect(odd.item.unexpected_reason).toBe('elsewhere');
+      expect(data<ScanResult>(await scanOf(box, s, assets[0]!.asset_tag)).outcome).toBe('found');
+
+      // Flag for review through the queue: flagged on the server; another choice clears it
+      const flagged = data<MarkResult>(
+        await box.submit(
+          flagDraft({
+            stocktakeId: s.id,
+            stocktakeName: s.name,
+            item: found.item,
+            flagged: true,
+            key: crypto.randomUUID(),
+          }),
+        ),
+      );
+      expect(flagged.item.flagged).toBe(true);
+      expect(flagged.counts.flagged).toBe(1);
+      expect(await itemOf(manager.api, s, found.item.id)).toMatchObject({
+        flagged: true,
+        unexpected_reason: 'checked_out',
+      });
+      const cleared = data<MarkResult>(
+        await box.submit(
+          flagDraft({
+            stocktakeId: s.id,
+            stocktakeName: s.name,
+            item: found.item,
+            flagged: false,
+            key: crypto.randomUUID(),
+          }),
+        ),
+      );
+      expect(cleared.item.flagged).toBe(false);
+      expect((await itemOf(manager.api, s, found.item.id)).flagged).toBe(false);
+      expect((await getVariance(tech.api, s.id)).counts.flagged).toBe(0);
+
+      // Submit with Check in here; the answer is lost on the way, the queue resends the same key
+      const body = completeBody(
+        {
+          markLost: false,
+          decisions: {
+            [found.item.id]: { action: 'check_in', tag: held.asset_tag, reason: 'checked_out' },
+            [odd.item.id]: { action: 'ignore', tag: stray.asset_tag, reason: 'elsewhere' },
+          },
+        },
+        ['asset:update', 'asset:checkin', 'stocktake:manage'],
+        s,
+      );
+      expect(body.resolutions).toEqual(
+        expect.arrayContaining([{ item_id: found.item.id, action: 'check_in' }]),
+      );
+      proxy.mode = 'drop';
+      proxy.match = (method, path) => method === 'POST' && path.endsWith('/complete');
+      const first = await box.submit(
+        completeDraft({ stocktakeId: s.id, stocktakeName: s.name, body, key: crypto.randomUUID() }),
+      );
+      expect(first.status).toBe('queued');
+      expect(proxy.swallowed).toEqual([expect.objectContaining({ status: 200, replayed: false })]);
+      proxy.mode = 'pass';
+      answers.length = 0;
+      expect(await box.drain()).toMatchObject({ sent: 1, waiting: 0, failed: 0 });
+      expect(answers.map((a) => isOtherDone(a) && a.replayed)).toEqual([true]);
+      const done = (answers[0] as { data: CompleteResult }).data;
+      expect(done.stocktake.status).toBe('completed');
+      expect(done.summary.failed).toBe(0);
+
+      // checked in once, at the room
+      const after = await readAsset(tech.api, held.id);
+      expect(after.asset.location_id).toBe(room.id);
+      expect(await custodyOf(held.id)).toEqual({ open: 0, checkedIn: 1 });
+      const item = (
+        await tech.api.GET('/v1/stocktakes/{id}/items', {
+          params: { path: { id: s.id }, query: { limit: 200 } as never },
+        })
+      ).data!.data.find((i) => i.id === found.item.id)!;
+      expect(item).toMatchObject({ resolution: 'check_in', resolution_status: 'applied' });
+      // the stranger was ignored: still where it is registered
+      expect((await readAsset(tech.api, stray.id)).asset.location_id).not.toBe(room.id);
+    });
+
+    it('an asset registered inside the counted place reads in_place; a Move is never sent for it', async () => {
+      const { room } = await newRoomFixture(`inplace ${variant}`, 1);
+      const { box } = await queueFor(tech);
+      const s = await start(box, room.id, `In place ${variant} ${run}`);
+      // added after the start, registered in the room: not in the snapshot
+      const late = await newAsset(`inplace late ${variant}`, room.id);
+      const got = data<ScanResult>(await scanOf(box, s, late.asset_tag));
+      expect(got.outcome).toBe('unexpected');
+      expect(got.item.unexpected_reason).toBe('in_place');
+      const body = completeBody(
+        {
+          markLost: false,
+          decisions: { [got.item.id]: { action: 'move', tag: late.asset_tag } },
+        },
+        ['*'],
+        s,
+        { [got.item.id]: got.item.unexpected_reason },
+      );
+      expect(body.resolutions).toEqual([]);
+      const done = data<CompleteResult>(
+        await box.submit(
+          completeDraft({
+            stocktakeId: s.id,
+            stocktakeName: s.name,
+            body,
+            key: crypto.randomUUID(),
+          }),
+        ),
+      );
+      expect(done.stocktake.status).toBe('completed');
+    });
+
     it('two phones scan the same session at once: nothing is counted twice', async () => {
       const { room, assets } = await newRoomFixture(`two ${variant}`, 5);
       const a = await queueFor(tech);
@@ -441,6 +623,71 @@ live('the stocktake against a live API (0.3.5)', () => {
         expect((await readAsset(fx.admin!.api, assets[1]!.id)).asset.status?.state_type).not.toBe(
           'lost',
         );
+        await auditor.auth.signOut();
+      },
+    );
+
+    (MAILPIT ? it : it.skip)(
+      "an Auditor's completion with Check in here is refused (403) and never queued; the app's body leaves it out",
+      async () => {
+        const auditor = await signIn(
+          fx.auditor!.email,
+          variant,
+          proxy.url,
+          fx.auditor!.password,
+          'main',
+          'stk',
+        );
+        const { room } = await newRoomFixture(`auditor out ${variant}`, 1);
+        const held = await newCheckedOut(`auditor held ${variant}`, room.id);
+        const { box } = await queueFor(auditor);
+        const s = await start(box, room.id, `Auditor out ${variant} ${run}`);
+        const odd = data<ScanResult>(await scanOf(box, s, held.asset_tag));
+        expect(odd.item.unexpected_reason).toBe('checked_out');
+        const refused = await box.submit(
+          completeDraft({
+            stocktakeId: s.id,
+            stocktakeName: s.name,
+            body: {
+              missing_action: 'ignore',
+              unexpected_action: 'ignore',
+              resolutions: [{ item_id: odd.item.id, action: 'check_in' }],
+            },
+            key: crypto.randomUUID(),
+          }),
+        );
+        expect(refused.status).toBe('refused');
+        expect((refused as { error: ApiError }).error.status).toBe(403);
+        expect(explainStocktakeFailure((refused as { error: unknown }).error).title).toBe(
+          'Not allowed',
+        );
+        expect(box.snapshot().entries).toEqual([]);
+        expect(await custodyOf(held.id)).toEqual({ open: 1, checkedIn: 0 });
+        // the app's body for an Auditor: no check_in
+        const body = completeBody(
+          {
+            markLost: false,
+            decisions: {
+              [odd.item.id]: { action: 'check_in', tag: held.asset_tag, reason: 'checked_out' },
+            },
+          },
+          ['asset:read', 'audit:read', 'stocktake:read', 'stocktake:manage'],
+          s,
+        );
+        expect(body.resolutions).toEqual([]);
+        expect(
+          data<CompleteResult>(
+            await box.submit(
+              completeDraft({
+                stocktakeId: s.id,
+                stocktakeName: s.name,
+                body,
+                key: crypto.randomUUID(),
+              }),
+            ),
+          ).stocktake.status,
+        ).toBe('completed');
+        expect(await custodyOf(held.id)).toEqual({ open: 1, checkedIn: 0 });
         await auditor.auth.signOut();
       },
     );

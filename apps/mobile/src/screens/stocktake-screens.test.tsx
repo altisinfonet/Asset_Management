@@ -34,6 +34,7 @@ const TECHNICIAN = [
   'stocktake:manage',
 ];
 const AUDITOR = ['asset:read', 'location:read', 'audit:read', 'stocktake:read', 'stocktake:manage'];
+const CHECKS_IN = [...TECHNICIAN, 'asset:checkin'];
 
 // ---- a small stocktake server ------------------------------------------------------------------------
 
@@ -73,6 +74,12 @@ function stocktakeServer(
       resolution_status: null,
       resolution_error: null,
       resolved_at: null,
+      unexpected_reason: null,
+      checked_out: null,
+      flagged: false,
+      flagged_at: null,
+      flagged_by: null,
+      flagged_by_name: null,
     });
   }
   const state = { status: opts.status ?? ('in_progress' as string), created: 0 };
@@ -85,8 +92,16 @@ function stocktakeServer(
       unexpected: 0,
       unknown: 0,
       misplaced: 0,
+      checked_out: 0,
+      flagged: 0,
+      needs_attention: 0,
     };
-    for (const i of items) c[i.result] += 1;
+    for (const i of items) {
+      c[i.result] += 1;
+      if (i.unexpected_reason === 'checked_out') c.checked_out += 1;
+      if (i.flagged) c.flagged += 1;
+      if (i.result !== 'found' || i.flagged) c.needs_attention += 1;
+    }
     return c;
   };
   const stocktake = () => {
@@ -119,7 +134,11 @@ function stocktakeServer(
       return { outcome: 'found', duplicate, item: { ...hit }, counts: counts() };
     }
     if (hit) return { outcome: hit.result, duplicate: true, item: { ...hit }, counts: counts() };
-    const known = /^AT-9\d\d$/.test(code);
+    // AT-9xx: registered in the Gym; MOB-8xx: checked out to Julie Dahl (MOB-899 overdue); AT-7xx:
+    // registered in a room inside the Library (ED-54)
+    const out = /^MOB-8\d\d$/.test(code);
+    const inside = /^AT-7\d\d$/.test(code);
+    const known = /^AT-9\d\d$/.test(code) || out || inside;
     const made: StocktakeItem = {
       ...items[0]!,
       id: `item-x-${code}`,
@@ -130,8 +149,18 @@ function stocktakeServer(
       expected: false,
       result: known ? 'unexpected' : 'unknown',
       method: 'scan',
-      expected_location_id: known ? 'loc-gym' : null,
-      expected_location_name: known ? 'Gym' : null,
+      expected_location_id: !known ? null : out || inside ? 'loc-lib-a' : 'loc-gym',
+      expected_location_name: !known ? null : out || inside ? 'Library / Shelf A' : 'Gym',
+      unexpected_reason: !known ? null : out ? 'checked_out' : inside ? 'in_place' : 'elsewhere',
+      checked_out: out
+        ? {
+            holder_type: 'person',
+            holder_id: 'person-julie',
+            holder_name: code === 'MOB-898' ? null : 'Julie Dahl',
+            due_on: code === 'MOB-899' ? '2026-11-20' : '2026-12-10',
+            overdue: code === 'MOB-899',
+          }
+        : null,
     };
     items.push(made);
     return { outcome: made.result, duplicate: false, item: { ...made }, counts: counts() };
@@ -141,6 +170,13 @@ function stocktakeServer(
     if (c.method === 'POST' && (opts.closed || !['open', 'in_progress'].includes(state.status))) {
       if (c.path.startsWith('/v1/stocktakes/s1/'))
         return json(409, { code: 'stocktake-closed', detail: 'closed' });
+    }
+    const flagMatch = /^\/v1\/stocktakes\/s1\/items\/([^/]+)\/flag$/.exec(c.path);
+    if (c.method === 'POST' && flagMatch) {
+      const it = items.find((i) => i.id === flagMatch[1])!;
+      it.flagged = c.body!.flagged === true;
+      it.flagged_at = it.flagged ? '2026-12-02T09:00:00Z' : null;
+      return json(200, { item: { ...it }, counts: counts() });
     }
     const markMatch = /^\/v1\/stocktakes\/s1\/items\/([^/]+)\/mark$/.exec(c.path);
     if (c.method === 'POST' && markMatch) {
@@ -499,7 +535,7 @@ describe('counting a stocktake (MOB-06 session)', () => {
     expect(screen.queryByTestId('unexpected-sheet')).toBeNull();
     await waitFor(() =>
       expect(memory.decisionsOf('s1')).toEqual({
-        'item-x-AT-911': { action: 'move', tag: 'AT-911' },
+        'item-x-AT-911': { action: 'move', tag: 'AT-911', reason: 'elsewhere' },
       }),
     );
     expect(screen.getByTestId('count-unexpected')).toHaveTextContent('Unexp. 1');
@@ -574,7 +610,9 @@ describe('counting a stocktake (MOB-06 session)', () => {
     expect(screen.getByTestId('finish-decisions')).toHaveTextContent(
       '1 to move here, 1 ignored, 1 flagged',
     );
-    expect(screen.getByTestId('finish-flagged')).toHaveTextContent(/1 flagged item is left/);
+    expect(screen.getByTestId('finish-flagged')).toHaveTextContent(
+      /1 item is flagged for review\. It stays flagged after you submit and can be decided on the web/,
+    );
     expect(screen.getByTestId('finish-lost-lost')).toHaveTextContent('Mark the 2 missing as lost');
 
     // Keep open: back to counting, nothing sent
@@ -623,6 +661,185 @@ describe('counting a stocktake (MOB-06 session)', () => {
       unexpected_action: 'ignore',
       resolutions: [{ item_id: 'item-x-AT-911', action: 'ignore' }],
     });
+  });
+
+  it('a checked-out asset found here: who holds it, the due date or Overdue, Check in here (no Move); Submit sends check_in', async () => {
+    const f = stocktakeServer();
+    const { memory, feedback } = await openSession(f, CHECKS_IN);
+    await screen.findByTestId('item-item-001');
+
+    await scan('MOB-801');
+    expect(await screen.findByTestId('unexpected-sheet')).toBeTruthy();
+    expect(screen.getByTestId('unexpected-question')).toHaveTextContent(
+      'MOB-801 is checked out to Julie Dahl, but it was found here.',
+    );
+    expect(screen.getByTestId('unexpected-due')).toHaveTextContent('Due 2026-12-10');
+    expect(screen.queryByTestId('unexpected-overdue')).toBeNull();
+    expect(screen.queryByTestId('unexpected-move')).toBeNull();
+    expect(screen.getByTestId('unexpected-ignore')).toBeTruthy();
+    expect(screen.getByTestId('unexpected-flag')).toBeTruthy();
+    expect(screen.getByTestId('unexpected-close')).toHaveTextContent('Decide later');
+    const checkIn = screen.getByTestId('unexpected-checkin');
+    expect(checkIn).toHaveTextContent('Check in here');
+    expect(checkIn).toBeEnabled();
+    expect(screen.queryByTestId('unexpected-checkin-reason')).toBeNull();
+    // the Last: line and the haptic (unexpected: a warning)
+    expect(screen.getByTestId('stocktake-last')).toHaveTextContent(
+      /Last: MOB-801: checked out to Julie Dahl, found here\s*Unexpected/,
+    );
+    expect(feedback.warning).toHaveBeenCalledTimes(1);
+    await fireEvent.press(checkIn);
+    expect(screen.queryByTestId('unexpected-sheet')).toBeNull();
+    await waitFor(() =>
+      expect(memory.decisionsOf('s1')['item-x-MOB-801']).toEqual({
+        action: 'check_in',
+        tag: 'MOB-801',
+        reason: 'checked_out',
+      }),
+    );
+
+    // overdue: the badge; a holder without a name
+    await scan('MOB-899');
+    await screen.findByTestId('unexpected-sheet');
+    expect(screen.getByTestId('unexpected-overdue')).toHaveTextContent('Overdue');
+    expect(screen.getByTestId('unexpected-due')).toHaveTextContent(/Was due 2026-11-20/);
+    await fireEvent.press(screen.getByTestId('unexpected-close'));
+    await scan('MOB-898');
+    await screen.findByTestId('unexpected-sheet');
+    expect(screen.getByTestId('unexpected-question')).toHaveTextContent(
+      'MOB-898 is checked out to someone, but it was found here.',
+    );
+    await fireEvent.press(screen.getByTestId('unexpected-ignore'));
+
+    // the list says who holds it and the choice
+    await fireEvent.press(screen.getByTestId('count-unexpected'));
+    expect(await screen.findByTestId('item-item-x-MOB-801')).toHaveTextContent(
+      /checked out to Julie Dahl/,
+    );
+    expect(screen.getByTestId('item-item-x-MOB-801-decision')).toHaveTextContent('To check in');
+
+    await fireEvent.press(screen.getByTestId('stocktake-finish'));
+    expect(await screen.findByTestId('finish-checked-out')).toHaveTextContent(
+      /Checked out, found here\s*3/,
+    );
+    expect(screen.getByTestId('finish-decisions')).toHaveTextContent(
+      /^1 to check in here, 1 ignored, 1 without a choice/,
+    );
+    await fireEvent.press(screen.getByTestId('finish-submit'));
+    await screen.findByTestId('stocktake-done-text');
+    const done = f.posts().filter((c) => c.path === '/v1/stocktakes/s1/complete');
+    expect(done).toHaveLength(1);
+    expect(done[0]!.body).toEqual({
+      missing_action: 'ignore',
+      unexpected_action: 'ignore',
+      resolutions: [
+        { item_id: 'item-x-MOB-801', action: 'check_in' },
+        { item_id: 'item-x-MOB-898', action: 'ignore' },
+      ],
+    });
+  });
+
+  it('Check in here is disabled with the reason for a role without asset:checkin (and never sent)', async () => {
+    const f = stocktakeServer();
+    const { memory } = await openSession(f, AUDITOR);
+    await screen.findByTestId('item-item-001');
+    await scan('MOB-801');
+    await screen.findByTestId('unexpected-sheet');
+    const checkIn = screen.getByTestId('unexpected-checkin');
+    expect(checkIn).toBeDisabled();
+    expect(checkIn.props.accessibilityHint).toBe('Your role cannot check assets in.');
+    expect(screen.getByTestId('unexpected-checkin-reason')).toHaveTextContent(
+      'Your role cannot check assets in.',
+    );
+    expect(screen.queryByTestId('unexpected-move')).toBeNull();
+    await fireEvent.press(checkIn);
+    expect(screen.getByTestId('unexpected-sheet')).toBeTruthy();
+    expect(memory.decisionsOf('s1')).toEqual({});
+  });
+
+  it('an asset registered inside the counted place: said so, no Move (only Ignore / Flag)', async () => {
+    const f = stocktakeServer();
+    await openSession(f, CHECKS_IN);
+    await screen.findByTestId('item-item-001');
+    await scan('AT-701');
+    await screen.findByTestId('unexpected-sheet');
+    expect(screen.getByTestId('unexpected-question')).toHaveTextContent(
+      'AT-701 is registered in Library / Shelf A, inside this place.',
+    );
+    expect(screen.queryByTestId('unexpected-move')).toBeNull();
+    expect(screen.queryByTestId('unexpected-checkin')).toBeNull();
+    expect(screen.getByTestId('unexpected-ignore')).toBeTruthy();
+    expect(screen.getByTestId('unexpected-flag')).toBeTruthy();
+  });
+
+  it('Flag for review is sent at once through the queue; another choice clears it the same way', async () => {
+    const f = stocktakeServer();
+    const { q, memory } = await openSession(f, CHECKS_IN);
+    await screen.findByTestId('item-item-001');
+    await scan('MOB-801');
+    await fireEvent.press(await screen.findByTestId('unexpected-flag'));
+    await waitFor(() => expect(f.items.find((i) => i.id === 'item-x-MOB-801')!.flagged).toBe(true));
+    const flags = () => f.posts().filter((c) => c.path.endsWith('/flag'));
+    expect(flags().map((c) => [c.path, c.body])).toEqual([
+      ['/v1/stocktakes/s1/items/item-x-MOB-801/flag', { flagged: true }],
+    ]);
+    expect(flags()[0]!.headers.get('idempotency-key')).toBeTruthy();
+    expect(memory.decisionsOf('s1')['item-x-MOB-801']!.action).toBe('flag');
+
+    // the list shows it flagged; Check in here replaces the flag and clears it on the server
+    await fireEvent.press(screen.getByTestId('count-unexpected'));
+    await waitFor(() =>
+      expect(screen.getByTestId('item-item-x-MOB-801-decision')).toHaveTextContent('Flagged'),
+    );
+    await fireEvent.press(screen.getByTestId('item-item-x-MOB-801'));
+    await fireEvent.press(await screen.findByTestId('unexpected-checkin'));
+    await waitFor(() =>
+      expect(f.items.find((i) => i.id === 'item-x-MOB-801')!.flagged).toBe(false),
+    );
+    expect(flags().map((c) => c.body)).toEqual([{ flagged: true }, { flagged: false }]);
+    expect(new Set(flags().map((c) => c.headers.get('idempotency-key'))).size).toBe(2);
+    await waitFor(() =>
+      expect(screen.getByTestId('item-item-x-MOB-801-decision')).toHaveTextContent('To check in'),
+    );
+    // Ignore of an item never flagged sends nothing more
+    await scan('AT-911');
+    await fireEvent.press(await screen.findByTestId('unexpected-ignore'));
+    await settle();
+    expect(flags()).toHaveLength(2);
+    expect(q.value.snapshot.entries).toEqual([]);
+  });
+
+  it('Flag without an answer waits in the queue (its key) and is sent once back online; closed: refused, not queued', async () => {
+    let offline = false;
+    const f = stocktakeServer({ offline: () => offline });
+    const { q } = await openSession(f, CHECKS_IN);
+    await screen.findByTestId('item-item-001');
+    await scan('AT-911');
+    await screen.findByTestId('unexpected-sheet');
+    offline = true;
+    await fireEvent.press(screen.getByTestId('unexpected-flag'));
+    await waitFor(() => expect(q.value.snapshot.entries).toHaveLength(1));
+    const entry = q.value.snapshot.entries[0]!;
+    expect(entry).toMatchObject({ kind: 'stocktake-flag', assetId: 'stocktake:s1' });
+    offline = false;
+    await act(async () => {
+      await q.value.drain();
+    });
+    expect(q.value.snapshot.entries).toEqual([]);
+    expect(f.items.find((i) => i.id === 'item-x-AT-911')!.flagged).toBe(true);
+    const sent = f.posts().filter((c) => c.path.endsWith('/flag'));
+    expect(new Set(sent.map((c) => c.headers.get('idempotency-key')))).toEqual(
+      new Set([entry.key]),
+    );
+
+    // the stocktake is completed elsewhere meanwhile: clearing the flag is refused (409), not queued
+    f.state.status = 'completed';
+    await fireEvent.press(screen.getByTestId('count-unexpected'));
+    await fireEvent.press(await screen.findByTestId('item-item-x-AT-911'));
+    await fireEvent.press(await screen.findByTestId('unexpected-ignore'));
+    expect(await screen.findByTestId('stocktake-notice')).toHaveTextContent(/Stocktake closed/);
+    expect(q.value.snapshot.entries).toEqual([]);
+    await waitFor(() => expect(screen.getByTestId('stocktake-closed')).toBeTruthy());
   });
 
   it('Cancel the stocktake is asked twice, sent through the queue, and goes back to the list', async () => {
@@ -735,7 +952,11 @@ describe('resume after the app was killed', () => {
     await waitFor(() => expect(storage.text()).toMatch(/item-x-AT-911/));
     const again = await StocktakeMemory.open(storage, 'srv me');
     expect(again.currentId()).toBe('s1');
-    expect(again.decisionsOf('s1')['item-x-AT-911']).toEqual({ action: 'flag', tag: 'AT-911' });
+    expect(again.decisionsOf('s1')['item-x-AT-911']).toEqual({
+      action: 'flag',
+      tag: 'AT-911',
+      reason: 'elsewhere',
+    });
   });
 
   it('Back leaves the session on purpose: it is not reopened at the next start', async () => {

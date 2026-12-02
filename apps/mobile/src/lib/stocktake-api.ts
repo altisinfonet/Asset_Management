@@ -12,8 +12,8 @@ import { LIST_RESULTS } from './stocktake';
 /**
  * The stocktake calls of the phone (M3-STK-02) over the stocktake API of M3-STK-01: the sessions
  * (`GET /v1/stocktakes`), one session and its variance, its items a page at a time, the saved asset
- * filters a stocktake can start from; and the drafts the retry queue sends (start, scan, mark, complete,
- * cancel), each with the key made when the person acted. Every call carries the phone's bearer token:
+ * filters a stocktake can start from; and the drafts the retry queue sends (start, scan, mark, flag,
+ * complete, cancel), each with the key made when the person acted. Every call carries the phone's bearer token:
  * `stocktake:read` / `stocktake:manage`, the location scope and RLS apply as on the web.
  *
  * All the writes of one stocktake share the queue's `assetId` `stocktake:<id>` and are sent strictly in
@@ -168,6 +168,36 @@ export function markDraft(args: {
     labelCode: null,
     summary: `Mark ${tag} ${words} in ${args.stocktakeName}`,
     body: { result: args.result },
+    key: args.key,
+    ifMatch: null,
+    photos: [],
+    inOrder: true,
+  };
+}
+
+/**
+ * Flag for review, or clear the flag (`POST .../items/{item}/flag`, ED-54): sent when the person chose
+ * Flag (or chose something else for a flagged item), with the key made then.
+ */
+export function flagDraft(args: {
+  stocktakeId: string;
+  stocktakeName: string;
+  item: Pick<StocktakeItem, 'id' | 'asset_tag' | 'code'>;
+  flagged: boolean;
+  key: string;
+}): DraftAction {
+  const tag = args.item.asset_tag ?? args.item.code ?? 'an asset';
+  return {
+    kind: 'stocktake-flag',
+    ref: args.stocktakeId,
+    ref2: args.item.id,
+    assetId: stocktakeKey(args.stocktakeId),
+    assetTag: tag,
+    labelCode: null,
+    summary: args.flagged
+      ? `Flag ${tag} for review in ${args.stocktakeName}`
+      : `Clear the flag of ${tag} in ${args.stocktakeName}`,
+    body: { flagged: args.flagged },
     key: args.key,
     ifMatch: null,
     photos: [],

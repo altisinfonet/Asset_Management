@@ -174,6 +174,7 @@ describe('role x operation matrix', () => {
     listAuditLog: ['tenant_admin', 'asset_manager', 'auditor'],
     // registry (M1-REG): reads for everybody, catalogue writes for managers, asset writes by permission
     getAsset: ALL,
+    getAssetSummary: ALL,
     resolveScan: ALL,
     search: ALL,
     listCategories: ALL,

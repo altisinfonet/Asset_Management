@@ -51,7 +51,7 @@ import {
 
 const idParam = () => new ZodValidationPipe(uuidParam, 'params');
 
-/** `/v1/assets`, `/v1/scan/resolve` (tag Assets). Contract: docs/engineering/openapi.yaml. */
+/** `/v1/assets`, `/v1/assets/summary`, `/v1/scan/resolve` (tag Assets). Contract: docs/engineering/openapi.yaml. */
 @Controller()
 export class AssetsController {
   constructor(private readonly assets: AssetsFacade) {}
@@ -60,6 +60,16 @@ export class AssetsController {
   @RequirePermission('asset:read')
   list(@CurrentAuth() auth: AuthContext, @Query() query: Record<string, unknown>) {
     return this.assets.list(auth, query);
+  }
+
+  /**
+   * A static path: the router matches it before `assets/:id` (and `summary` is no uuid, so the
+   * `:id` routes would refuse it with 400 anyway).
+   */
+  @Get('assets/summary')
+  @RequirePermission('asset:read')
+  summary(@CurrentAuth() auth: AuthContext) {
+    return this.assets.summary(auth);
   }
 
   @Post('assets')

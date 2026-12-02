@@ -278,6 +278,7 @@ describe.skipIf(!dbEnabled)('registry contract (live)', () => {
     );
     await hit('listAssets', 'GET', `/v1/assets?tag=${asset.body.asset_tag}`, 200);
     await hit('listAssets', 'GET', '/v1/assets?cursor=nope', 400);
+    await hit('getAssetSummary', 'GET', '/v1/assets/summary', 200);
     await hit('getAsset', 'GET', `/v1/assets/${asset.body.id}?expand=model`, 200);
     await hit('getAsset', 'GET', `/v1/assets/${uuid()}`, 404);
     const asset2 = await hit('updateAsset', 'PATCH', `/v1/assets/${asset.body.id}`, 200, {

@@ -266,6 +266,7 @@ describe.skipIf(!dbEnabled)(
           list('/v1/assets?assigned=true&limit=200&sort=location'),
           list('/v1/assets?in_loaner_pool=true&limit=200&sort=assignee'),
         ],
+        'get /v1/assets/summary': [list('/v1/assets/summary')],
         'post /v1/assets': [
           refused('POST', '/v1/assets', { category_id: c.categoryId, location_id: c.siteOut }),
           refused('POST', '/v1/assets', { category_id: c.categoryId }),

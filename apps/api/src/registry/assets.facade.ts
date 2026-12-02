@@ -34,6 +34,7 @@ import { findAssetByCode, scanCandidates } from './asset-codes.js';
 import { AssetRefs } from './asset-refs.js';
 import { type AssetAction, assertAssetAction, refuseAssetAction } from './asset-actions.js';
 import { listHistory, writeAssetHistory, type HistoryEventDto } from './asset-history.js';
+import { type AssetSummaryDto, loadAssetSummary } from './asset-summary.js';
 import {
   ASSET_FIELDS,
   type AssetDto,
@@ -139,6 +140,11 @@ export class AssetsFacade extends RegistryBase {
       const [expanded] = await this.expansions(trx, [row], expand);
       return { asset: assetDto(row, expanded), version: row.version };
     });
+  }
+
+  /** `GET /v1/assets/summary`: the Home counts and the weekly trend, inside the caller's scope. */
+  async summary(auth: TxScope): Promise<AssetSummaryDto> {
+    return this.tx(auth, loadAssetSummary);
   }
 
   /** `GET /v1/assets`: filters, `cf[key]`, sort, keyset cursor, optional total. */

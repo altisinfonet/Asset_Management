@@ -280,6 +280,7 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         // B has no custom field "tier": A's definitions are invisible to it
         { method: 'GET', url: '/v1/assets?cf[tier]=gold', expect: [400] },
       ],
+      'get /v1/assets/summary': [list('/v1/assets/summary')],
       'post /v1/assets': [
         refused('POST', '/v1/assets', { category_id: c.categoryId, name: 'b was here' }),
         refused('POST', '/v1/assets', {

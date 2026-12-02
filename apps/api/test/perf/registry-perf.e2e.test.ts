@@ -264,6 +264,8 @@ describe.skipIf(!dbEnabled)(
         ['list custom field cf[os]=macOS', () => '/v1/assets?limit=50&cf[os]=macOS'],
         ['list archived=only', () => '/v1/assets?limit=50&archived=only'],
         ['list include_total=true', () => '/v1/assets?limit=50&include_total=true'],
+        // the Home counts (5 list totals and a 12-week trend in one scan)
+        ['asset summary (GET /v1/assets/summary)', () => '/v1/assets/summary'],
         [
           'list warranty window',
           () =>
@@ -716,6 +718,9 @@ describe.skipIf(!dbEnabled)(
           await measure(`scoped ${label}: list sort=-updated_at`, SAMPLES, async () => {
             await sget('/v1/assets?limit=50&sort=-updated_at');
           }),
+          await measure(`scoped ${label}: asset summary`, SAMPLES, async () => {
+            await sget('/v1/assets/summary');
+          }),
         ];
         const searches = [
           await measure(`scoped ${label}: search exact tag`, SAMPLES, async (i) => {
@@ -750,7 +755,7 @@ describe.skipIf(!dbEnabled)(
         for (const s of lookups) expect(s.p95, s.name).toBeLessThan(limit(BUDGET.lookup));
         scoped.push(...lists, ...searches, ...lookups);
       }
-      expect(scoped).toHaveLength(16);
+      expect(scoped).toHaveLength(18);
     }, 600_000);
   },
 );

@@ -254,6 +254,23 @@ The runtime schema is the SQL migrations (ADR 0001); `schema.sql` stays the desi
 | `app.queue_model_stock_check(tenant_id, model_ids[])` | [0190, ED-42] Queues one `asset_model.stock_changed` outbox event per model and transaction, for the models among `model_ids` that have a minimum or are alerted (section 3.3.1) |
 | trigger functions | `touch_row`, `fill_default_company`, `location_before_write`, `location_after_move`, `stock_movement_apply`, `assignment_check_accessory_stock`, `assignment_guard_update`, `attachment_owner_guard` (0170, ED-28), `asset_model_stock_inserted`, `asset_model_stock_deleted`, `asset_model_stock_updated`, `status_label_model_stock`, `asset_model_minimum_changed` (0190, ED-42) |
 
+### 3.10 Stocktake (M3; ED-51, migration 0230; 0.3.5)
+
+A stocktake is a counting session over a place (with or without what is inside it), a saved asset filter, a category, or their intersection. The expected set is snapshotted into items when it starts; every scan that is not an expected asset adds an item of its own. Built in 0.3.5 (M3-STK-01); ED-03 had planned it.
+
+| Entity | M | Purpose | Key columns | Notes |
+|---|---|---|---|---|
+| `app.stocktake` | M3 | The **session** | `name` (1 to 200), `status` (`open` -> `in_progress` at the first count -> `completed` or `cancelled`), `location_id` + `include_sublocations` (default true), `category_id`, `saved_view_id`, `filters` jsonb (the asset-list filters as used at the start), `note`, `started_at/by`, `completed_at/by`, `cancelled_at/by`, standard stamps and `version` | unique `(tenant_id, id)`; composite FKs to `location`, `category`, `saved_view` (`ON DELETE SET NULL (saved_view_id)`: deleting the view leaves the stocktake and its copied filters) and `user_account`; CHECKs `(status = 'completed') = (completed_at IS NOT NULL)` and the same for `cancelled`; indexes `stocktake_status_idx (tenant_id, status, started_at DESC, id DESC)` and `stocktake_location_idx (tenant_id, location_id) WHERE location_id IS NOT NULL`. **No counters are stored**: the counts are one aggregate over the items, so concurrent scans never write the session row |
+| `app.stocktake_item` | M3 | One row per **expected asset** (the snapshot) and one per **unexpected or unknown scan** | `stocktake_id`, `asset_id` (null for an unknown code), `code` + generated `code_key` (`lower(btrim(code))`), `expected`, `expected_location_id` (where it was registered), `result` (`found`, `missing`, `unexpected`, `unknown`; **null = pending**), `method` (`scan`, `manual`), `scanned_location_id`, `counted_at/by`, `resolution` (`mark_lost`, `move`, `ignore`), `resolution_status` (`applied`, `failed`), `resolution_error` (up to 500), `resolved_at/by`, `created_at` | unique `(tenant_id, id)`; composite FKs to `stocktake`, `asset`, `location` (both location columns) and `user_account`; **partial unique indexes** `stocktake_item_asset_uq (tenant_id, stocktake_id, asset_id) WHERE asset_id IS NOT NULL` and `stocktake_item_code_uq (tenant_id, stocktake_id, code_key) WHERE asset_id IS NULL`: a second scan of the same asset or unknown code, by anyone, finds the row instead of adding one (never a double count); `stocktake_item_result_idx (tenant_id, stocktake_id, result)` for the counts and lists; `stocktake_item_asset_idx (tenant_id, asset_id) WHERE asset_id IS NOT NULL`. CHECKs: an expected row has an asset and only `found` / `missing` / pending; a row that is not expected is `unexpected` or `unknown`; `unknown` exactly when there is no asset; `result` set exactly when `counted_at` is; `resolution` set exactly when `resolved_at` is. No `version` (the session's `version` is the ETag of complete and cancel) |
+| `app.export_job.resource` | M3 | also `stocktake_items` | CHECK `export_job_resource_check` | The variance CSV of one stocktake (filters `stocktake_id` plus the item filters); needs `export:run` and `stocktake:read` |
+
+- **Tenancy.** Both tables follow the conventions (`apply_tenant_conventions`: FORCE RLS with the NULLIF policy, the touch trigger on `stocktake`, grants `select, insert, update`; nothing is deleted). Location scope (ED-26) is applied by the service: a stocktake is inside a scoped user's scope by its `location_id` (one without a place is outside every scope), and its items and counts cover only the assets inside the caller's locations.
+- **The snapshot** (in the start's transaction): live assets of the place (its subtree unless `include_sublocations = false`), of the saved view's filters, of the category, or their intersection, inside the caller's scope. Archived assets, assets marked lost (state type `lost`) and assets checked out to a person or to another asset are not expected; an asset checked out to a place is. At most 10,000 rows (`422 too-many`).
+- **Misplaced** is derived, not stored: a found item whose `scanned_location_id` is neither its `expected_location_id` nor a place above it.
+- **Concurrency.** A scan holds the session row `FOR SHARE` (scans run side by side) and the item row `FOR UPDATE`; complete and cancel take the session row `FOR UPDATE`, so they wait for running scans and a later scan sees the closed status (`409 stocktake-closed`).
+- **Completion** turns every pending expected item into `missing`, then applies each resolution through the asset services in its own savepoint (`mark-lost`; `move` to the counted place, or `mark-found` there for an asset marked lost; `ignore` recorded only), writing `asset_history` and `audit_log` with the stocktake's name in the note. A failing resolution is kept on the item (`resolution_status = 'failed'`, `resolution_error`).
+- **Permissions** (section 5): `stocktake:read` and `stocktake:manage` for the Asset manager, the Technician and the Auditor (the Administrator holds `*`; the Viewer neither). The migration updates the built-in roles of existing tenants, gives the Auditor the description "Read-only including the audit log; runs stocktakes" and replaces `app.provision_tenant` from its definition in 0100.
+
 ## 4. ER diagram (M1 + M2)
 
 Every `app.*` table additionally has `tenant_id` and relates to `TENANT` (not drawn for every table). Composite FKs are `(tenant_id, x_id)` throughout. `ATTACHMENT` links polymorphically to asset, accessory, consumable, location, person, maintenance record, assignment and import job (no FK, not drawn). Identity (non-RLS) tables are marked with the `IDENTITY` comment in their attributes.
@@ -736,8 +753,9 @@ Permission strings are `resource:action` (plan 6.12). Roles store them in `role.
 | `repair:read` / `manage` | repair log |
 | `import:read` / `run`, `attachment:read` / `write` | imports and attachments |
 | `audit:read`, `user:read` / `manage`, `role:read`, `apikey:manage` | audit log and administration |
+| `stocktake:read` / `stocktake:manage` | stocktakes (ED-51, migration 0230): read the sessions, items and variance; start, scan, mark, complete, cancel. Asset manager, Technician and Auditor (and the Administrator); never the Viewer. Marking lost or moving at completion also needs `asset:update` |
 
-Built-in roles (seeded per tenant; custom roles are v2): `tenant_admin` (`*`), `asset_manager` (all read permissions plus create/update/delete/checkout/checkin/transfer/label, all `*:manage`, `import:run`, `attachment:write`, `audit:read`, `user:read`, `role:read`), `technician` (read plus `asset:update`, checkout/checkin/transfer, label, `accessory:checkout`, `consumable:adjust`, `loaner:checkout`, `repair:manage`, `attachment:write`), `auditor` (read plus `audit:read`, `user:read`, `role:read`), `viewer` (read only). Role assignments can be scoped to the tenant, a company, or a location subtree.
+Built-in roles (seeded per tenant; custom roles are v2): `tenant_admin` (`*`), `asset_manager` (all read permissions plus create/update/delete/checkout/checkin/transfer/label, all `*:manage`, `import:run`, `attachment:write`, `audit:read`, `user:read`, `role:read`), `technician` (read plus `asset:update`, checkout/checkin/transfer, label, `accessory:checkout`, `consumable:adjust`, `loaner:checkout`, `repair:manage`, `attachment:write`), `auditor` (read plus `audit:read`, `user:read`, `role:read`), `viewer` (read only). Since 0.3.5 (migration 0230, ED-51) `asset_manager`, `technician` and `auditor` also hold `stocktake:read` and `stocktake:manage`; the `viewer` does not. Role assignments can be scoped to the tenant, a company, or a location subtree.
 
 ## 6. Indexing and query patterns
 
@@ -785,7 +803,7 @@ Built-in roles (seeded per tenant; custom roles are v2): `tenant_admin` (`*`), `
 | status state types: deployable, deployed, pending, archived, lost | adds **`undeployable`** | "In repair / broken" needs a non-deployable state that is not archived. Accepted 2026-11-17 (ED-02) |
 | Asset category via model only | `asset.category_id` NOT NULL (model optional), FK pins it to the model's category | Non-IT assets without a model (plan 1.10), simple category filters and custom-field scoping |
 | Plan 7.1 lists technical tables only in architecture A.11 | Adds `idempotency_key`, `outbox_event`, `asset_tag_counter`, `vendor`, `asset_history`, `transfer`, `loaner_pool(_member)`, `label_template`, `import_row` | Needed by the contract (idempotency, ETag, history, loaner pool, labels, dry run) |
-| `Component`, `License`, `Stocktake`, `WebhookEndpoint`, `NotificationRule`, `IntegrationConnection`, `SavedView` | **Not included** | Outside the stated M1/M2 scope. Stocktake is M3 (ED-03) and `IntegrationConnection` is M5 (ED-10); the others are not yet assigned to a milestone (section 11.3) |
+| `Component`, `License`, `Stocktake`, `WebhookEndpoint`, `NotificationRule`, `IntegrationConnection`, `SavedView` | **Not included** | Outside the stated M1/M2 scope. Stocktake is M3 (ED-03; built in 0.3.5, section 3.10, ED-51) and `IntegrationConnection` is M5 (ED-10); the others are not yet assigned to a milestone (section 11.3) |
 
 ## 9. API to table map (summary)
 
@@ -806,6 +824,7 @@ Built-in roles (seeded per tenant; custom roles are v2): `tenant_admin` (`*`), `
 | Labels (2) | app.label_template, asset |
 | Imports (19) | app.import_job, import_row, import_template, attachment |
 | Attachments (5), Audit (1) | app.attachment, audit_log |
+| Stocktakes (9, ED-51): list, start, get, variance, items, scans, mark, complete, cancel | app.stocktake, stocktake_item, asset (the snapshot; resolutions through the asset services), asset_history, audit_log, saved_view, location, category, idempotency_key; the CSV through app.export_job (`stocktake_items`) |
 
 The OpenAPI file has 132 operations on 82 paths (52 GET, 42 POST, 15 PATCH, 23 DELETE).
 
@@ -906,7 +925,7 @@ Full text, rationale and consequences are in `decisions.md`.
 
 | Former question | Outcome | Decision |
 |---|---|---|
-| 1. Scope gaps (stocktake etc.) | Stocktake is M3; `integration_connection` is M5; others still unassigned (11.3) | ED-03, ED-10 |
+| 1. Scope gaps (stocktake etc.) | Stocktake is M3 (built in 0.3.5, migration 0230, section 3.10); `integration_connection` is M5; others still unassigned (11.3) | ED-03, ED-51, ED-10 |
 | 2. Person versus user | Split accepted | ED-01 |
 | 3. `undeployable` state type | Accepted | ED-02 |
 | 4. Identity schema exposure | Accepted in M1; narrow `app_auth` role and pool before M4 | ED-05 |
@@ -922,11 +941,7 @@ Full text, rationale and consequences are in `decisions.md`.
 
 ### 11.2 Planned work (notes only; no DDL and no OpenAPI changes yet)
 
-**Planned M3 entities (stocktake, ED-03).** A physical audit is a counting session over a location subtree or a category, driven by the Expo scanner:
-
-- `stocktake`: the session (scope: location and/or category; status draft, in progress, completed, cancelled; started/completed by and at; counters expected, found, missing, unexpected).
-- `stocktake_item`: one row per expected asset (a snapshot taken at start) or per unexpected scan, with the outcome (found, missing, unexpected, found in another location), who scanned it and when, and the location where it was found. Completing a stocktake may apply location changes and mark missing assets through the normal asset services, so history and audit are written.
-- New permissions (`stocktake:read`, `stocktake:manage`) and endpoints under `/v1/stocktakes`. Same tenancy rules as every table (`tenant_id`, composite FKs, FORCE RLS).
+**M3 stocktake: built in 0.3.5 (ED-03 as planned, ED-51 as built; migration 0230).** The planned `stocktake` and `stocktake_item` exist as section 3.10 describes, with nine endpoints under `/v1/stocktakes` and the permissions `stocktake:read` / `stocktake:manage`. Differences from the plan: the status starts at `open` (no draft); the counts are read from the items instead of being stored on the session; an item's result is `found`, `missing`, `unexpected` or `unknown` (pending = null), and "found in another location" is the derived `misplaced` flag; a session can also start from a saved asset filter.
 
 **M3 mobile auth: built in 0.3.1 (ED-04 as decided, ED-44 as built; migration 0210).** The Expo app signs in with the authorization code flow and PKCE (S256 only) against the first-party sign-in: `POST /v1/auth/mobile/authorize` (and `/authorize/mfa`) returns a single-use code, `POST /v1/auth/mobile/token` redeems it (or rotates a refresh token), `POST /v1/auth/mobile/revoke` ends a phone's sign-in. The refresh-token family is an `identity.session` row with `client_kind='mobile'`, so phones are listed and revoked with the browsers; the tokens are rows of `identity.mobile_token`, the codes of `identity.mobile_auth_code` (section 3.2). A replayed refresh token or code revokes the family.
 

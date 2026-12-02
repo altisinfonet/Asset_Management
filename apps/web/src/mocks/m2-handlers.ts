@@ -2431,6 +2431,7 @@ const attachmentHandlers: HttpHandler[] = [
       'content_type',
       'size_bytes',
       'sha256',
+      'purpose',
     ]);
     if (!ENTITY_TYPES.includes(String(body.entity_type))) {
       errors.push({ pointer: '/entity_type', message: 'Invalid option', code: 'invalid_value' });
@@ -2479,8 +2480,24 @@ const attachmentHandlers: HttpHandler[] = [
         code: 'pattern',
       });
     }
+    if (body.purpose !== undefined && body.purpose !== 'picture') {
+      errors.push({ pointer: '/purpose', message: 'Invalid option', code: 'invalid_value' });
+    }
     if (errors.length > 0) return validation(errors);
 
+    // ED-48: a picture-to-be is a photo of an asset or a model
+    if (
+      body.purpose === 'picture' &&
+      (body.kind !== 'photo' || !['asset', 'asset_model'].includes(String(body.entity_type)))
+    ) {
+      return validation([
+        {
+          pointer: '/purpose',
+          message: 'A picture is a photo (`kind: photo`) of an asset or a model.',
+          code: 'invalid',
+        },
+      ]);
+    }
     const importFile = body.kind === 'import_file';
     const typeProblem = declaredTypeProblem(contentType, filename, importFile);
     if (typeProblem) {

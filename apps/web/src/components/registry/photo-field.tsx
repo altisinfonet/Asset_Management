@@ -5,8 +5,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { FileDropzone, ScanBadge, UploadList } from '@/components/files/file-parts';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n';
-import { attachmentsApi } from '@/lib/files/api';
 import { megabytes } from '@/lib/files/messages';
+import type { UnsavedPictures } from '@/lib/files/unsaved-pictures';
 import { useUploadLimit } from '@/lib/files/use-upload-limit';
 import { useUploads } from '@/lib/files/use-uploads';
 import type { PhotoChoice } from '@/lib/registry/asset-form';
@@ -31,6 +31,8 @@ export interface PhotoFieldProps {
   onBusyChange?: (busy: boolean) => void;
   /** The API's refusal of `/image_attachment_id`. */
   error?: string;
+  /** The form's record of this session's uploads that are not saved (ED-48): picks it drops are deleted. */
+  unsaved: UnsavedPictures;
   disabled?: boolean;
 }
 
@@ -38,8 +40,10 @@ export interface PhotoFieldProps {
  * The Photo field of the asset form (ED-46). Editing, a picked picture goes through the same
  * upload pipeline as the attachments (stored, virus-scanned, "Ready") against the asset and is set
  * as its photo when the form saves. For a new asset the file waits in the browser and is uploaded
- * right after the asset is created. Replace and Remove act on save; a replaced photo stays under
- * Attachments.
+ * right after the asset is created. Replace and Remove act on save; a replaced SAVED photo stays under
+ * Attachments. A pick that is never saved does not (ED-48): it is uploaded as a pending picture
+ * (`purpose: picture`), deleted at once when another pick or Remove replaces it, and deleted by the
+ * form ({@link UnsavedPictures}) when the form is left without saving.
  */
 export function PhotoField({
   assetId,
@@ -50,6 +54,7 @@ export function PhotoField({
   onBusyChange,
   error,
   disabled,
+  unsaved,
 }: PhotoFieldProps) {
   const t = useT();
   const hintId = useId();
@@ -65,13 +70,11 @@ export function PhotoField({
     entityType: 'asset',
     entityId: assetId ?? '',
     kind: 'photo',
+    purpose: 'picture',
     maxBytes: limit,
+    onCreated: (attachment) => unsaved.track(attachment.id),
     onReady: (attachment) => {
       if (picked.current) onChange({ kind: 'uploaded', attachment, file: picked.current });
-    },
-    onRemoved: (attachment) => {
-      // a picked photo the user dropped again: not the asset's, so the file goes
-      void attachmentsApi.archive(attachment.id).catch(() => undefined);
     },
   });
   const pending = uploads.items.filter((item) => item.status !== 'ready');
@@ -96,9 +99,20 @@ export function PhotoField({
     return () => URL.revokeObjectURL(url);
   }, [chosenFile]);
 
-  /** Drops every picked upload (archiving the clean ones) so a new pick replaces it. */
+  /**
+   * Drops every picked upload so a new pick (or Remove) replaces it. None of them is the saved photo,
+   * so every upload of this session is deleted, also one still in flight or whose row was created
+   * after its item was dropped (ED-48).
+   */
   const clearPicked = () => {
     for (const item of uploads.items) uploads.remove(item.key);
+    unsaved.discardAll();
+  };
+  /** One upload cancelled or dismissed in the list: its file goes too. */
+  const dropUpload = (key: string) => {
+    const item = uploads.items.find((candidate) => candidate.key === key);
+    uploads.remove(key);
+    if (item?.attachment) unsaved.discard(item.attachment.id);
   };
 
   const pick = (files: File[]) => {
@@ -244,7 +258,7 @@ export function PhotoField({
         label={t('files.uploads')}
         limit={limit}
         items={pending}
-        onCancel={uploads.remove}
+        onCancel={dropUpload}
         onRetry={uploads.retry}
       />
       {message ? (

@@ -32,6 +32,10 @@ export interface UseUploadsOptions {
   entityType: AttachmentEntity;
   entityId: string;
   kind: AttachmentKind;
+  /** ED-48: `picture` for a Photo field's upload (a pending picture until the form saves it). */
+  purpose?: 'picture';
+  /** Called as soon as the API created the attachment row (before the bytes are sent). */
+  onCreated?: (attachment: Attachment) => void;
   /** Called with the attachment whenever one reaches `ready` (clean). */
   onReady?: (attachment: Attachment) => void;
   /** Called whenever the set of server-side attachments changed (upload confirmed, scan finished). */
@@ -101,7 +105,7 @@ export function useUploads(options: UseUploadsOptions) {
       if (!file) return;
       const controller = new AbortController();
       controllers.current.set(key, controller);
-      const { entityType, entityId, kind, maxBytes } = optionsRef.current;
+      const { entityType, entityId, kind, maxBytes, purpose } = optionsRef.current;
       patch(key, {
         status: 'uploading',
         progress: 0,
@@ -129,7 +133,9 @@ export function useUploads(options: UseUploadsOptions) {
           content_type: file.type || 'application/octet-stream',
           size_bytes: file.size,
           ...(sha256 ? { sha256 } : {}),
+          ...(purpose ? { purpose } : {}),
         });
+        optionsRef.current.onCreated?.(created.attachment);
         patch(key, { attachment: created.attachment });
         await putToStorage(created.upload, file, {
           signal: controller.signal,

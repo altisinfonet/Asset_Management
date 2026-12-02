@@ -49,8 +49,15 @@ export const attachmentsApi = {
     const { data } = await http().GET('/v1/attachments/{id}', { params: { path: { id } } });
     return data as Attachment;
   },
-  async archive(id: string): Promise<void> {
-    await http().DELETE('/v1/attachments/{id}', { params: { path: { id } } });
+  /**
+   * Deletes (archives) the attachment; its stored file is purged (ED-43). `keepalive` lets the request
+   * outlive the page (ED-48: a form's unsaved picture deleted while the tab closes).
+   */
+  async archive(id: string, options: { keepalive?: boolean } = {}): Promise<void> {
+    await http().DELETE('/v1/attachments/{id}', {
+      params: { path: { id } },
+      ...(options.keepalive ? { keepalive: true } : {}),
+    });
   },
 };
 

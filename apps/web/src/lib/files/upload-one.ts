@@ -18,6 +18,10 @@ export interface UploadOneOptions {
   entityType: AttachmentEntity;
   entityId: string;
   kind?: AttachmentKind;
+  /** ED-48: `picture` when the file is to become the record's picture (a pending picture until set). */
+  purpose?: 'picture';
+  /** Called as soon as the API created the attachment row, before the bytes are sent. */
+  onCreated?: (attachment: Attachment) => void;
   onProgress?: (fraction: number) => void;
   /** Called once the bytes are stored and the scan has started. */
   onScanning?: () => void;
@@ -33,7 +37,7 @@ export interface UploadOneOptions {
  * to show (the new-asset form uploads its photo once the asset exists).
  */
 export async function uploadOne(file: File, options: UploadOneOptions): Promise<Attachment> {
-  const { entityType, entityId, kind = 'photo', signal } = options;
+  const { entityType, entityId, kind = 'photo', purpose, signal } = options;
   const pollMs = options.pollMs ?? 1500;
   const pollTries = options.pollTries ?? 60;
   let created;
@@ -47,10 +51,12 @@ export async function uploadOne(file: File, options: UploadOneOptions): Promise<
       content_type: file.type || 'application/octet-stream',
       size_bytes: file.size,
       ...(sha256 ? { sha256 } : {}),
+      ...(purpose ? { purpose } : {}),
     });
   } catch (err) {
     throw new UploadOneError('refused', getApi().toUiError(err));
   }
+  options.onCreated?.(created.attachment);
   try {
     await putToStorage(created.upload, file, { signal, onProgress: options.onProgress });
   } catch (err) {

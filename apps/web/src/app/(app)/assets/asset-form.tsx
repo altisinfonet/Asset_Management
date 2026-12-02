@@ -20,6 +20,7 @@ import { useI18n } from '@/i18n';
 import { getApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { scanProblemText, uploadErrorText } from '@/lib/files/messages';
+import { useUnsavedPictures } from '@/lib/files/unsaved-pictures';
 import { uploadOne, UploadOneError } from '@/lib/files/upload-one';
 import { assetsApi } from '@/lib/registry/api';
 import {
@@ -93,6 +94,8 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
   const [photo, setPhoto] = useState<PhotoChoice>({ kind: 'keep' });
   const [photoBusy, setPhotoBusy] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  /** ED-48: the pictures uploaded in this session that are not saved; deleted when the form is left. */
+  const unsaved = useUnsavedPictures();
 
   // Reveal the status default once the lookups have loaded (create only).
   useEffect(() => {
@@ -212,6 +215,8 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
           ...photoUpdate(photo),
         };
         const updated = await assetsApi.update(base.asset.value.id, body, base.asset.etag);
+        // the saved pick is the asset's photo now; any other upload of this session goes (ED-48)
+        unsaved.saved(photo.kind === 'uploaded' ? photo.attachment.id : null);
         toast({
           variant: 'success',
           title: t('assetForm.updated', { tag: updated.value.asset_tag }),
@@ -276,15 +281,27 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
   /** Uploads the photo of a just-created asset and sets it; the reason it failed, or null. */
   const addPhoto = async (created: Versioned<Asset>, file: File): Promise<string | null> => {
     setUploadingPhoto(true);
+    let uploadedId: string | null = null;
     try {
-      const attachment = await uploadOne(file, { entityType: 'asset', entityId: created.value.id });
+      const attachment = await uploadOne(file, {
+        entityType: 'asset',
+        entityId: created.value.id,
+        purpose: 'picture',
+        onCreated: (row) => {
+          uploadedId = row.id;
+          unsaved.track(row.id);
+        },
+      });
       await assetsApi.update(
         created.value.id,
         { image_attachment_id: attachment.id },
         created.etag,
       );
+      unsaved.saved(attachment.id);
       return null;
     } catch (err) {
+      // ED-48: a photo that could not be set is not left on the new asset (a rejected one is gone already)
+      if (uploadedId) unsaved.discard(uploadedId);
       if (err instanceof UploadOneError) {
         if (err.reason === 'storage') return t('files.uploadFailed');
         if (err.reason === 'timeout') return t('assetPhoto.timedOut');
@@ -522,6 +539,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
               setErrors((e) => (e.image_attachment_id ? { ...e, image_attachment_id: '' } : e));
             }}
             onBusyChange={setPhotoBusy}
+            unsaved={unsaved}
             error={errors.image_attachment_id || undefined}
             disabled={saving !== null}
           />

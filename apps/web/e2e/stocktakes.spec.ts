@@ -80,7 +80,7 @@ test.describe('stocktakes', () => {
     await page.getByRole('checkbox', { name: `Select row ${tags[2]}` }).check();
     await page.getByRole('checkbox', { name: `Select row ${tags[3]}` }).check();
     await page.getByRole('button', { name: 'Mark lost', exact: true }).click();
-    await expect(page.getByText('2 items set.')).toBeVisible();
+    await expect(page.getByText('2 items set.', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Finish stocktake...' }).click();
     const finish = page.getByRole('dialog', { name: 'Finish Room 101 e2e' });

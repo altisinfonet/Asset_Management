@@ -26,6 +26,17 @@ paths = ['''(^|/)apps/api/src/platform/idempotency\.test\.ts$''']
 regexes = ['''a-perfectly-fine-key-1''']
 
 [[allowlists]]
+description = "Test fixture: a fake Idempotency-Key value ('key-12345678') of queued phone actions in mobile unit tests (0.3.3 custody screens, 0.3.4 actions)"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''(^|/)apps/mobile/src/lib/actions\.test\.ts$''',
+  '''(^|/)apps/mobile/src/screens/custody-screens\.test\.tsx$''',
+]
+regexes = ['''key-12345678''']
+
+[[allowlists]]
 description = "False positive: the prose 'auth guide, pagination/idempotency/ETag guides' in a backlog story is matched as an API key"
 targetRules = ["generic-api-key"]
 condition = "AND"

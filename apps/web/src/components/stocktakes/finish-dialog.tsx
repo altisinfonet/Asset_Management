@@ -31,8 +31,10 @@ import {
 import {
   allowedActions,
   finishBody,
+  permissionNote,
   planSummary,
   safeDefaults,
+  type AssetPerms,
   type FinishDefaults,
   type ResolutionPlan,
 } from '@/lib/stocktakes/helpers';
@@ -50,7 +52,7 @@ export function FinishDialog({
   stocktake,
   plan,
   onPlanChange,
-  canUpdateAssets,
+  perms,
   onCompleted,
 }: {
   open: boolean;
@@ -58,7 +60,8 @@ export function FinishDialog({
   stocktake: Stocktake;
   plan: ResolutionPlan;
   onPlanChange: (plan: Map<string, Resolution>) => void;
-  canUpdateAssets: boolean;
+  /** May mark lost and move (`asset:update`), may check in (`asset:checkin`). */
+  perms: AssetPerms;
   onCompleted: (result: StocktakeCompleteResult) => void;
 }) {
   const { t } = useI18n();
@@ -90,8 +93,10 @@ export function FinishDialog({
   });
   const items = useMemo(() => variance.data ?? [], [variance.data]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const effective = safeDefaults(defaults, canUpdateAssets);
-  const summary = planSummary(items, plan, effective, canUpdateAssets);
+  const canUpdateAssets = perms.update;
+  const effective = safeDefaults(defaults, perms);
+  const summary = planSummary(items, plan, effective, perms);
+  const permissionText = permissionNote(perms);
   const overrides = [...plan].filter(([id]) => byId.has(id));
   const counts = stocktake.counts;
   const actionLabel = (action: Resolution) => t(`stocktakes.resolution.${action}`);
@@ -99,7 +104,7 @@ export function FinishDialog({
   const submit = async () => {
     setBusy(true);
     setError(null);
-    const body = finishBody(items, plan, effective, canUpdateAssets, note);
+    const body = finishBody(items, plan, effective, perms, note);
     try {
       const done = await stocktakesApi.complete(stocktake.id, body, keys.current.keyFor(body));
       setResult(done);
@@ -163,8 +168,10 @@ export function FinishDialog({
                     'missing',
                     'pending',
                     'unexpected',
+                    'checked_out',
                     'unknown',
                     'misplaced',
+                    'flagged',
                   ] as const
                 ).map((key) => (
                   <div key={key} className="flex justify-between gap-2">
@@ -175,9 +182,7 @@ export function FinishDialog({
               </dl>
             </section>
 
-            {!canUpdateAssets ? (
-              <Banner tone="info">{t('stocktakes.view.noAssetUpdate')}</Banner>
-            ) : null}
+            {permissionText ? <Banner tone="info">{t(permissionText)}</Banner> : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t('stocktakes.finish.missingDefault')}>
@@ -196,7 +201,10 @@ export function FinishDialog({
                   />
                 )}
               </Field>
-              <Field label={t('stocktakes.finish.unexpectedDefault')}>
+              <Field
+                label={t('stocktakes.finish.unexpectedDefault')}
+                hint={t('stocktakes.finish.unexpectedHint')}
+              >
                 {(control) => (
                   <Select
                     {...control}
@@ -240,7 +248,7 @@ export function FinishDialog({
                             next.set(id, v as Resolution);
                             onPlanChange(next);
                           }}
-                          options={allowedActions(item, canUpdateAssets).map((a) => ({
+                          options={allowedActions(item, perms).map((a) => ({
                             value: a,
                             label: actionLabel(a),
                           }))}
@@ -268,6 +276,7 @@ export function FinishDialog({
                 : t('stocktakes.finish.plan', {
                     lost: summary.mark_lost,
                     moved: summary.move,
+                    checkedIn: summary.check_in,
                     ignored: summary.ignore,
                   })}
             </p>

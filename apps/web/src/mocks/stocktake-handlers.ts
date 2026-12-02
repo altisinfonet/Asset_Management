@@ -1,7 +1,7 @@
 import { http, HttpResponse, type HttpHandler, type JsonBodyType } from 'msw';
 import { hasPermission } from '@/lib/auth/permissions';
 import { etagOf, problem, requireSession } from './http';
-import { pushEvent, statusName } from './m2-handlers';
+import { closeAssignment, pushEvent, statusName } from './m2-handlers';
 import type { MockAsset, RegistryData } from './registry-fixtures';
 import { assetFilter, nowIso, readBody, validation, type FieldError } from './registry-handlers';
 import { mutateRegistry, registry } from './registry-state';
@@ -22,15 +22,17 @@ import { w2 } from './w2-state';
  * Mock handlers of the Stocktakes tag of docs/engineering/openapi.yaml (M3-STK-01), following
  * `apps/api/src/stocktakes/stocktakes.service.ts`: the expected set snapshotted at the start (archived,
  * lost and checked-out-to-a-person-or-asset assets left out), the classification of a scan (found,
- * unexpected, unknown, `duplicate`), marks by hand, the counts with `misplaced`, completion with
- * resolutions (mark lost, move or mark found, ignore; `asset:update` needed to change assets) and
- * cancel. A location-limited user sees only stocktakes of a place inside their locations, and only
+ * unexpected, unknown, `duplicate`), marks by hand, the counts with `misplaced`, why an unexpected
+ * asset is unexpected (`checked_out` with the holder, `elsewhere`, `in_place`: ED-54), Flag for
+ * review, completion with resolutions (mark lost, move or mark found, check in here, ignore;
+ * `asset:update` / `asset:checkin` needed to change assets; never a move for a checked-out asset or
+ * one registered at the counted place) and cancel. A location-limited user sees only stocktakes of a place inside their locations, and only
  * the items of assets inside them (ED-26).
  */
 const MAX_EXPECTED = 10_000;
 const STATUSES = ['open', 'in_progress', 'completed', 'cancelled'];
 const RESULTS = ['pending', 'found', 'missing', 'unexpected', 'unknown'];
-const ACTIONS = ['mark_lost', 'move', 'ignore'] as const;
+const ACTIONS = ['mark_lost', 'move', 'check_in', 'ignore'] as const;
 type Action = (typeof ACTIONS)[number];
 
 // ---- reads ---------------------------------------------------------------------------------------
@@ -63,6 +65,51 @@ function misplaced(item: MockStocktakeItem): boolean {
   return !(registered?.ancestor_ids ?? []).includes(item.scanned_location_id);
 }
 
+/**
+ * Why an unexpected asset is unexpected, read from the asset as it is now (ED-54): `checked_out`
+ * (an open custody period), `in_place` (registered at the counted place or below it), else
+ * `elsewhere`. Null for the other results.
+ */
+function unexpectedReason(
+  item: MockStocktakeItem,
+): 'checked_out' | 'in_place' | 'elsewhere' | null {
+  if (item.result !== 'unexpected') return null;
+  const asset = assetOf(item.asset_id);
+  if (asset?.current_assignment) return 'checked_out';
+  return inPlace(item) ? 'in_place' : 'elsewhere';
+}
+
+/** The asset is registered now at the place where it was counted, or below it. */
+function inPlace(item: MockStocktakeItem): boolean {
+  const asset = assetOf(item.asset_id);
+  if (!asset || !item.scanned_location_id) return false;
+  return (locationOf(asset.location_id)?.ancestor_ids ?? []).includes(item.scanned_location_id);
+}
+
+/** Who holds a checked-out unexpected asset (`StocktakeItem.checked_out`). */
+function holderOf(item: MockStocktakeItem) {
+  if (unexpectedReason(item) !== 'checked_out') return null;
+  const held = assetOf(item.asset_id)!.current_assignment!;
+  const due = held.expected_return ?? null;
+  return {
+    holder_type: held.target_type,
+    holder_id: held.target_id,
+    holder_name: held.target_name ?? null,
+    due_on: due,
+    overdue: due !== null && due < todayText(),
+  };
+}
+
+const isFlagged = (item: MockStocktakeItem) => !!item.flagged_at;
+
+/** Moved "to where it was counted": unexpected or misplaced, never checked out or registered there. */
+const movable = (item: MockStocktakeItem) =>
+  !!item.asset_id &&
+  !!item.scanned_location_id &&
+  (item.result === 'unexpected' || misplaced(item)) &&
+  !(item.result === 'unexpected' && !!assetOf(item.asset_id)?.current_assignment) &&
+  !inPlace(item);
+
 function countsOf(stocktakeId: string, scope: string[] | null) {
   const items = stocktakeData().items.filter(
     (i) => i.stocktake_id === stocktakeId && visibleItem(i, scope),
@@ -75,6 +122,9 @@ function countsOf(stocktakeId: string, scope: string[] | null) {
     unexpected: items.filter((i) => i.result === 'unexpected').length,
     unknown: items.filter((i) => i.result === 'unknown').length,
     misplaced: items.filter(misplaced).length,
+    checked_out: items.filter((i) => unexpectedReason(i) === 'checked_out').length,
+    flagged: items.filter(isFlagged).length,
+    needs_attention: items.filter(isVariance).length,
   };
 }
 type Counts = ReturnType<typeof countsOf>;
@@ -127,6 +177,12 @@ function itemView(item: MockStocktakeItem) {
     resolution_status: item.resolution_status,
     resolution_error: item.resolution_error,
     resolved_at: item.resolved_at,
+    unexpected_reason: unexpectedReason(item),
+    checked_out: holderOf(item),
+    flagged: isFlagged(item),
+    flagged_at: item.flagged_at ?? null,
+    flagged_by: item.flagged_by ?? null,
+    flagged_by_name: nameOf(item.flagged_by ?? null),
   };
 }
 type ItemView = ReturnType<typeof itemView>;
@@ -135,17 +191,23 @@ type ItemView = ReturnType<typeof itemView>;
 const sortKey = (item: MockStocktakeItem) =>
   (assetOf(item.asset_id)?.asset_tag ?? item.code ?? '').toLowerCase();
 
-const isVariance = (item: MockStocktakeItem) =>
-  (item.expected && (item.result === null || item.result === 'missing')) ||
-  item.result === 'unexpected' ||
-  item.result === 'unknown' ||
-  misplaced(item);
+function isVariance(item: MockStocktakeItem): boolean {
+  return (
+    (item.expected && (item.result === null || item.result === 'missing')) ||
+    item.result === 'unexpected' ||
+    item.result === 'unknown' ||
+    misplaced(item) ||
+    isFlagged(item)
+  );
+}
 
 /** The items of `GET /v1/stocktakes/{id}/items` (and of the export) for these filters. */
 function itemsFor(stocktakeId: string, scope: string[] | null, params: URLSearchParams) {
   const results = (params.get('result') ?? '').split(',').filter(Boolean);
   const variance = params.get('variance') === 'true';
   const onlyMisplaced = params.get('misplaced') === 'true';
+  const onlyCheckedOut = params.get('checked_out') === 'true';
+  const onlyFlagged = params.get('flagged') === 'true';
   const q = (params.get('q') ?? '').trim().toLowerCase();
   return stocktakeData()
     .items.filter((i) => i.stocktake_id === stocktakeId && visibleItem(i, scope))
@@ -156,6 +218,8 @@ function itemsFor(stocktakeId: string, scope: string[] | null, params: URLSearch
     )
     .filter((i) => !variance || isVariance(i))
     .filter((i) => !onlyMisplaced || misplaced(i))
+    .filter((i) => !onlyCheckedOut || unexpectedReason(i) === 'checked_out')
+    .filter((i) => !onlyFlagged || isFlagged(i))
     .filter((i) => {
       if (!q) return true;
       const asset = assetOf(i.asset_id);
@@ -445,6 +509,54 @@ function moveHere(
   return { ok: true };
 }
 
+/**
+ * Check in here (ED-54), as the custody service does it: the open custody period is closed at the
+ * counted place, the asset is registered there with the default deployable status, history
+ * `checked_in` with the stocktake's note.
+ */
+function checkInHere(
+  data: RegistryData,
+  assetId: string,
+  locationId: string,
+  actorId: string,
+  note: string,
+): Outcome {
+  const asset = data.assets.find((a) => a.id === assetId);
+  if (!asset) return { ok: false, detail: 'Asset not found.' };
+  if (asset.archived_at) return { ok: false, detail: 'The asset is archived. Restore it first.' };
+  const holder = asset.current_assignment;
+  const open = data.assignments.find((a) => a.asset_id === asset.id && !a.checked_in_at);
+  if (!holder || !open) return { ok: false, detail: 'The asset is not checked out.' };
+  const label = firstLabel('deployable', true);
+  if (!label) return { ok: false, detail: 'The tenant has no deployable status label.' };
+  closeAssignment(open, actorId, { locationId, note, attachmentIds: [], condition: null });
+  const fromStatus = { id: asset.status_id, name: statusName(asset.status_id) };
+  const fromLocation = asset.location_id ?? null;
+  asset.current_assignment = null;
+  asset.status_id = label.id;
+  asset.location_id = locationId;
+  asset.updated_at = nowIso();
+  asset._v += 1;
+  pushEvent(
+    data,
+    asset,
+    'checked_in',
+    `Checked in from ${holder.target_name ?? holder.target_type}`,
+    actorId,
+    { assignmentId: open.id },
+    {
+      assignment_id: open.id,
+      target_type: holder.target_type,
+      target_id: holder.target_id,
+      target_name: holder.target_name ?? null,
+      status: { from: fromStatus.name, to: label.name, from_id: fromStatus.id, to_id: label.id },
+      ...(fromLocation !== locationId ? { location: { from: fromLocation, to: locationId } } : {}),
+      note,
+    },
+  );
+  return { ok: true };
+}
+
 // ---- export (POST /v1/exports with resource `stocktake_items`) --------------------------------------
 
 /** The problems of the filters of a stocktake export (`stocktake_id` required and visible). */
@@ -474,7 +586,7 @@ export function stocktakeExportRows(
   user: ScopedUser,
 ): { header: string[]; rows: unknown[][] } {
   const params = new URLSearchParams();
-  for (const key of ['result', 'variance', 'misplaced', 'q']) {
+  for (const key of ['result', 'variance', 'misplaced', 'checked_out', 'flagged', 'q']) {
     const value = filters[key];
     if (value !== undefined && value !== null && value !== '') {
       params.set(key, Array.isArray(value) ? value.join(',') : String(value));
@@ -702,8 +814,7 @@ export const stocktakeHandlers: HttpHandler[] = [
       status: s.status,
       counts,
       progress_percent: progressOf(counts),
-      variance:
-        counts.missing + counts.pending + counts.unexpected + counts.unknown + counts.misplaced,
+      variance: counts.needs_attention,
       resolutions:
         s.status === 'completed'
           ? {
@@ -712,6 +823,9 @@ export const stocktakeHandlers: HttpHandler[] = [
               ).length,
               moved: items.filter(
                 (i) => i.resolution === 'move' && i.resolution_status === 'applied',
+              ).length,
+              checked_in: items.filter(
+                (i) => i.resolution === 'check_in' && i.resolution_status === 'applied',
               ).length,
               ignored: items.filter((i) => i.resolution === 'ignore').length,
               failed: items.filter((i) => i.resolution_status === 'failed').length,
@@ -885,6 +999,42 @@ export const stocktakeHandlers: HttpHandler[] = [
     return HttpResponse.json({ item: itemView(item), counts: countsOf(s.id, user.locationScope) });
   }),
 
+  // Flag for review (ED-54): any item of an open stocktake; setting a set flag keeps the first
+  // flagger, clearing an unset one changes nothing (both naturally idempotent, so the optional
+  // Idempotency-Key needs no store here)
+  http.post('/v1/stocktakes/:id/items/:itemId/flag', async ({ request, params }) => {
+    const guard = requireSession(request, { mutation: true, permission: 'stocktake:manage' });
+    if (!guard.ok) return guard.response;
+    const { user } = guard;
+    const body = await readBody(request);
+    if (!body) return problem(400, 'bad-request', 'Bad request', { detail: 'Malformed JSON body' });
+    const errors = rejectUnknown(body, ['flagged']);
+    if (typeof body.flagged !== 'boolean') {
+      errors.push({
+        pointer: '/flagged',
+        message: 'Invalid input: expected boolean',
+        code: 'invalid_type',
+      });
+    }
+    if (errors.length > 0) return validation(errors);
+    const s = findStocktake(String(params.id), user);
+    if (!s) return notFound();
+    if (s.status === 'completed' || s.status === 'cancelled') return closed(s);
+    const item = stocktakeData().items.find(
+      (i) =>
+        i.id === params.itemId && i.stocktake_id === s.id && visibleItem(i, user.locationScope),
+    );
+    if (!item) return notFound('Stocktake item not found.');
+    mutateStocktakes(() => {
+      if (body.flagged === true) {
+        if (!item.flagged_at) Object.assign(item, { flagged_at: nowIso(), flagged_by: user.id });
+      } else {
+        Object.assign(item, { flagged_at: null, flagged_by: null });
+      }
+    });
+    return HttpResponse.json({ item: itemView(item), counts: countsOf(s.id, user.locationScope) });
+  }),
+
   http.post('/v1/stocktakes/:id/complete', async ({ request, params }) => {
     const guard = requireSession(request, { mutation: true, permission: 'stocktake:manage' });
     if (!guard.ok) return guard.response;
@@ -971,18 +1121,28 @@ export const stocktakeHandlers: HttpHandler[] = [
             message: 'only a missing asset is marked lost',
             code: 'invalid',
           });
+        } else if (action === 'move' && unexpectedReason(item) === 'checked_out') {
+          problems.push({
+            pointer: `${pointer}/action`,
+            message: 'the asset is checked out: check it in here instead of moving it',
+            code: 'invalid',
+          });
+        } else if (action === 'move' && !movable(item)) {
+          problems.push({
+            pointer: `${pointer}/action`,
+            message: inPlace(item)
+              ? 'the asset is already registered at the place where it was counted'
+              : 'only an asset found at a place other than its own is moved (to where it was counted)',
+            code: 'invalid',
+          });
         } else if (
-          action === 'move' &&
-          !(
-            item.asset_id &&
-            (item.result === 'unexpected' || misplaced(item)) &&
-            item.scanned_location_id
-          )
+          action === 'check_in' &&
+          !(item.asset_id && unexpectedReason(item) === 'checked_out' && item.scanned_location_id)
         ) {
           problems.push({
             pointer: `${pointer}/action`,
             message:
-              'only an asset found at a place other than its own is moved (to where it was counted)',
+              'only an unexpected asset that is checked out is checked in (at the place where it was counted)',
             code: 'invalid',
           });
         }
@@ -995,17 +1155,28 @@ export const stocktakeHandlers: HttpHandler[] = [
         const chosen = explicit.get(item.id);
         if (chosen) plan.set(item.id, chosen);
         else if (item.expected && item.result !== 'found') plan.set(item.id, missingAction);
-        else if (item.result === 'unexpected' && item.scanned_location_id) {
+        // ED-54: the default moves only assets registered elsewhere; a checked-out asset is
+        // checked in only when chosen for it
+        else if (item.result === 'unexpected' && movable(item)) {
           plan.set(item.id, unexpectedAction);
         } else if (item.result === 'unexpected' || item.result === 'unknown' || misplaced(item)) {
           plan.set(item.id, 'ignore');
         }
       }
-      const changing = [...plan.values()].some((a) => a !== 'ignore');
-      if (changing && !hasPermission(user.permissions, 'asset:update')) {
+      const actions = new Set(plan.values());
+      if (
+        (actions.has('mark_lost') || actions.has('move')) &&
+        !hasPermission(user.permissions, 'asset:update')
+      ) {
         return problem(403, 'forbidden', 'Forbidden', {
           detail:
             'Marking assets lost or moving them needs the asset:update permission as well. Choose Ignore, or ask an asset manager to complete the stocktake.',
+        });
+      }
+      if (actions.has('check_in') && !hasPermission(user.permissions, 'asset:checkin')) {
+        return problem(403, 'forbidden', 'Forbidden', {
+          detail:
+            'Checking assets in needs the asset:checkin permission as well. Choose Ignore, or ask somebody who checks assets in to complete the stocktake.',
         });
       }
 
@@ -1036,13 +1207,21 @@ export const stocktakeHandlers: HttpHandler[] = [
             : mutateRegistry((reg) =>
                 action === 'mark_lost'
                   ? markLost(reg, asset.id, user.id, `${note}: not found`)
-                  : moveHere(
-                      reg,
-                      asset.id,
-                      item.scanned_location_id!,
-                      user.id,
-                      `${note}: found here`,
-                    ),
+                  : action === 'check_in'
+                    ? checkInHere(
+                        reg,
+                        asset.id,
+                        item.scanned_location_id!,
+                        user.id,
+                        `${note}: found here`,
+                      )
+                    : moveHere(
+                        reg,
+                        asset.id,
+                        item.scanned_location_id!,
+                        user.id,
+                        `${note}: found here`,
+                      ),
               );
         if (outcome.ok) {
           applied += 1;

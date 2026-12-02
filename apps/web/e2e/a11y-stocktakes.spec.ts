@@ -3,6 +3,8 @@ import { MOCK_ACCOUNTS } from '../src/mocks/fixtures';
 import { violations } from './axe';
 import { expect, settled, test } from './fixtures';
 import {
+  api,
+  heldAssets,
   loadApp,
   openStocktake,
   ROOM_101,
@@ -10,6 +12,7 @@ import {
   scan,
   shelfTags,
   startStocktake,
+  todayText,
 } from './stocktake-helpers';
 
 /**
@@ -116,6 +119,72 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: 'stocktake: checked out, found here, flagged, Check in here chosen',
+    open: async (p) => {
+      const { s } = await counted(p, 'Held here');
+      const held = await heldAssets(p, ROOM_101);
+      const late = held.find((a) => (a.current_assignment.expected_return ?? '9') < todayText())!;
+      const onTime = held.find((a) => (a.current_assignment.expected_return ?? '') >= todayText());
+      await scan(p, s.id, late.asset_tag);
+      if (onTime) await scan(p, s.id, onTime.asset_tag);
+      const item = await api<{ data: Array<{ id: string }> }>(
+        p,
+        'GET',
+        `/v1/stocktakes/${s.id}/items?checked_out=true&q=${encodeURIComponent(late.asset_tag)}`,
+      );
+      const flagged = await api(
+        p,
+        'POST',
+        `/v1/stocktakes/${s.id}/items/${item.json.data[0]!.id}/flag`,
+        { flagged: true },
+      );
+      expect(flagged.status).toBe(200);
+      await openStocktake(p, s.id, 'checked_out');
+      const row = p.getByRole('row', { name: new RegExp(late.asset_tag) });
+      await expect(row.getByText('Overdue')).toBeVisible();
+      await expect(row.getByText('Flagged', { exact: true })).toBeVisible();
+      await p.getByRole('combobox', { name: `When finishing, ${late.asset_tag}` }).click();
+      // chosen (an open Radix menu hides the page behind it, which axe reads as hidden focus)
+      await p.getByRole('option', { name: 'Check in here' }).click();
+      await expect(
+        p.getByRole('combobox', { name: `When finishing, ${late.asset_tag}` }),
+      ).toContainText('Check in here');
+      await settled(p);
+    },
+  },
+  {
+    name: 'stocktake: completed with a check in',
+    open: async (p) => {
+      const { s } = await counted(p, 'Checked in count');
+      const [held] = await heldAssets(p, ROOM_101);
+      await scan(p, s.id, held!.asset_tag);
+      const item = await api<{ data: Array<{ id: string }> }>(
+        p,
+        'GET',
+        `/v1/stocktakes/${s.id}/items?checked_out=true`,
+      );
+      const done = await p.evaluate(
+        async ({ id, itemId }) => {
+          const res = await fetch(`/v1/stocktakes/${id}/complete`, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-csrf-token': 'csrf-e2e',
+              'idempotency-key': `a11y-${Date.now()}-checkin`,
+            },
+            body: JSON.stringify({ resolutions: [{ item_id: itemId, action: 'check_in' }] }),
+          });
+          return res.status;
+        },
+        { id: s.id, itemId: item.json.data[0]!.id },
+      );
+      expect(done).toBe(200);
+      await openStocktake(p, s.id, 'unexpected');
+      await expect(p.getByText('Checked in here').first()).toBeVisible();
+      await settled(p);
+    },
+  },
+  {
     name: 'stocktake: cancel confirmation',
     open: async (p) => {
       await loadApp(p);
@@ -149,15 +218,34 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
-const AUDITOR: Scenario = {
-  name: 'stocktake: counting as an auditor',
-  open: async (p) => {
-    const { s } = await counted(p, 'Auditor view');
-    await openStocktake(p, s.id, 'unexpected');
-    await expect(p.getByText(/You can finish with Ignore only/).first()).toBeVisible();
-    await settled(p);
+const AUDITORS: Scenario[] = [
+  {
+    name: 'stocktake: counting as an auditor',
+    open: async (p) => {
+      const { s } = await counted(p, 'Auditor view');
+      await openStocktake(p, s.id, 'unexpected');
+      await expect(p.getByText(/You can finish with Ignore only/).first()).toBeVisible();
+      await settled(p);
+    },
   },
-};
+  {
+    name: 'stocktake: Check in here off for an auditor',
+    open: async (p) => {
+      const { s } = await counted(p, 'Auditor held');
+      const [held] = await heldAssets(p, ROOM_101);
+      await scan(p, s.id, held!.asset_tag);
+      await openStocktake(p, s.id, 'checked_out');
+      await p.getByRole('combobox', { name: `When finishing, ${held!.asset_tag}` }).click();
+      await expect(
+        p.getByRole('option', { name: 'Check in here (needs check-in permission)' }),
+      ).toBeVisible();
+      await p.keyboard.press('Escape');
+      await p.getByRole('checkbox', { name: `Select row ${held!.asset_tag}` }).check();
+      await expect(p.getByRole('button', { name: 'Check in here', exact: true })).toBeDisabled();
+      await settled(p);
+    },
+  },
+];
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const scenario of SCENARIOS) {
@@ -169,11 +257,13 @@ for (const scheme of ['light', 'dark'] as const) {
   }
   test.describe(`as an auditor (${scheme})`, () => {
     test.use({ session: MOCK_ACCOUNTS.auditor });
-    test(`axe: ${AUDITOR.name} (${scheme})`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme });
-      await AUDITOR.open(page);
-      expect(await violations(page)).toEqual([]);
-    });
+    for (const auditor of AUDITORS) {
+      test(`axe: ${auditor.name} (${scheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await auditor.open(page);
+        expect(await violations(page)).toEqual([]);
+      });
+    }
   });
 }
 
@@ -186,6 +276,7 @@ test.describe('responsive layout of the stocktake screens (375, 768, 1440)', () 
     'stocktake: needs attention with choices and a selection',
     'stocktake: finish dialog',
     'stocktake: completed',
+    'stocktake: checked out, found here, flagged, Check in here chosen',
   ];
   for (const width of [375, 768, 1440]) {
     for (const scenario of SCENARIOS.filter((s) => FIT.includes(s.name))) {

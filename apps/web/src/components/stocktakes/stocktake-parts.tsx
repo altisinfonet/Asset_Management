@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  CalendarClock,
   CircleCheck,
+  Flag as FlagIcon,
   CircleDashed,
   CircleHelp,
   CircleX,
@@ -44,6 +46,60 @@ export function ResultBadge({ item }: { item: Pick<StocktakeItem, 'result' | 'mi
       {item.misplaced ? (
         <Badge tone="warning" icon={MapPinOff}>
           {t('stocktakes.items.misplaced')}
+        </Badge>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * Why an unexpected asset is unexpected, and whether the item is flagged (ED-54): "Checked out to
+ * Julie Dahl, due Dec 10, 2026" (or an Overdue badge), "Registered here" for an asset registered at
+ * the counted place, a Flagged badge. Nothing for the other items.
+ */
+export function ItemDetail({
+  item,
+}: {
+  item: Pick<StocktakeItem, 'result' | 'unexpected_reason' | 'checked_out' | 'flagged'> &
+    Partial<Pick<StocktakeItem, 'flagged_by_name'>>;
+}) {
+  const { t, formatDate } = useI18n();
+  const out = item.result === 'unexpected' ? item.checked_out : null;
+  const inPlace = item.result === 'unexpected' && item.unexpected_reason === 'in_place';
+  if (!out && !inPlace && !item.flagged) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1 text-sm">
+      {out ? (
+        <>
+          <span>
+            {t('stocktakes.items.checkedOutTo', {
+              holder: out.holder_name ?? t('stocktakes.items.someone'),
+            })}
+            {out.due_on && !out.overdue
+              ? `, ${t('stocktakes.items.due', {
+                  date: formatDate(`${out.due_on}T00:00:00Z`, { timeZone: 'UTC' }),
+                })}`
+              : ''}
+          </span>
+          {out.overdue ? (
+            <Badge tone="danger" icon={CalendarClock}>
+              {t('stocktakes.items.overdue')}
+            </Badge>
+          ) : null}
+        </>
+      ) : null}
+      {inPlace ? <span className="text-muted">{t('stocktakes.items.registeredHere')}</span> : null}
+      {item.flagged ? (
+        <Badge
+          tone="warning"
+          icon={FlagIcon}
+          title={
+            item.flagged_by_name
+              ? t('stocktakes.items.flaggedBy', { name: item.flagged_by_name })
+              : undefined
+          }
+        >
+          {t('stocktakes.items.flagged')}
         </Badge>
       ) : null}
     </span>

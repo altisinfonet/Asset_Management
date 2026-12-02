@@ -44,10 +44,13 @@ export interface MockStocktakeItem {
   scanned_location_id: string | null;
   counted_at: string | null;
   counted_by: string | null;
-  resolution: 'mark_lost' | 'move' | 'ignore' | null;
+  resolution: 'mark_lost' | 'move' | 'check_in' | 'ignore' | null;
   resolution_status: 'applied' | 'failed' | null;
   resolution_error: string | null;
   resolved_at: string | null;
+  /** Flag for review (ED-54); absent on items stored before it. */
+  flagged_at?: string | null;
+  flagged_by?: string | null;
 }
 
 export interface StocktakeData {

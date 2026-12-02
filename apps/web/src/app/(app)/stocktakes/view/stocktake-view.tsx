@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@/components/registry/confirm-dialog';
 import { FinishDialog } from '@/components/stocktakes/finish-dialog';
 import { StocktakeScan } from '@/components/stocktakes/stocktake-scan';
 import {
+  ItemDetail,
   ProgressBar,
   ResultBadge,
   StocktakeStatusBadge,
@@ -35,6 +36,7 @@ import { uiErrorText } from '@/lib/error-text';
 import { routes } from '@/lib/routes';
 import { useDebounced } from '@/lib/use-debounced';
 import {
+  ASSET_CHECKIN,
   ASSET_UPDATE,
   STOCKTAKE_MANAGE,
   stocktakesApi,
@@ -45,9 +47,8 @@ import {
   type StocktakeItem,
 } from '@/lib/stocktakes/api';
 import {
+  actionChoices,
   applyBulk,
-  canMarkLost,
-  canMove,
   defaultAction,
   isItemTab,
   isLive,
@@ -55,6 +56,7 @@ import {
   ITEM_TABS,
   keepRow,
   parsePlan,
+  permissionNote,
   pollInterval,
   serializePlan,
   tabCount,
@@ -104,9 +106,11 @@ function usePlan(id: string | null) {
 
 /**
  * One stocktake (WEB-18, M3-STK-03): the header with its scope, status, live progress and counts
- * (each count is a filter tab of the items); the scan field; the items with Found / Missing / Undo
- * for the expected ones and a "when finishing" choice (Mark lost, Move here, Ignore) for what needs
- * attention, one by one or for the selected rows; "Finish stocktake..." and "Cancel stocktake"; the
+ * (each count is a filter tab of the items, "Checked out, found here" and "Flagged" among them); the
+ * scan field; the items with Found / Missing / Undo for the expected ones, Flag / Unflag for any,
+ * the holder of a checked-out asset found here (ED-54), and a "when finishing" choice (Mark lost,
+ * Move here, Check in here, Ignore, as the item allows: never Move for a checked-out asset or one
+ * registered here) for what needs attention, one by one or for the selected rows; "Finish stocktake..." and "Cancel stocktake"; the
  * CSV export of the variance. While it is open the page reads the counts again every 5 s (not while
  * the tab is hidden); once closed it shows what each resolution did.
  */
@@ -132,6 +136,11 @@ export function StocktakeView() {
 
   const manage = can(STOCKTAKE_MANAGE);
   const canUpdateAssets = can(ASSET_UPDATE);
+  const canCheckIn = can(ASSET_CHECKIN);
+  const perms = useMemo(
+    () => ({ update: canUpdateAssets, checkin: canCheckIn }),
+    [canUpdateAssets, canCheckIn],
+  );
 
   const stocktakeKey = useMemo(() => ['stocktakes', 'one', id] as const, [id]);
   const stocktake = useQuery({
@@ -221,6 +230,27 @@ export function StocktakeView() {
     }
   };
 
+  const flag = async (item: StocktakeItem, flagged: boolean) => {
+    if (!id) return;
+    setBusyItem(item.id);
+    try {
+      const answer = await stocktakesApi.flag(id, item.id, flagged);
+      applyCounts(answer.counts);
+      await refreshItems();
+    } catch (err) {
+      const ui = getApi().toUiError(err);
+      toast({
+        variant: 'danger',
+        title: t('stocktakes.items.flagFailed'),
+        description: uiErrorText(t, ui),
+        requestId: ui.requestId,
+      });
+      if (ui.code === 'stocktake-closed') void stocktake.refetch();
+    } finally {
+      setBusyItem(null);
+    }
+  };
+
   const choose = (item: StocktakeItem, value: string) => {
     const next = new Map(plan);
     if (value === DEFAULT_CHOICE) next.delete(item.id);
@@ -229,7 +259,7 @@ export function StocktakeView() {
   };
 
   const bulk = (action: Resolution | 'default') => {
-    const { plan: next, applied, skipped } = applyBulk(plan, selectedRows, action, canUpdateAssets);
+    const { plan: next, applied, skipped } = applyBulk(plan, selectedRows, action, perms);
     setPlan(next);
     toast({
       variant: skipped > 0 ? 'warning' : 'success',
@@ -276,30 +306,36 @@ export function StocktakeView() {
   const actionLabel = (action: Resolution) => t(`stocktakes.resolution.${action}`);
   const tagOf = (item: StocktakeItem) => item.asset_tag ?? item.code ?? '';
   const selectable = live && manage;
+  const permissionText = permissionNote(perms);
 
   const choiceOptions = (item: StocktakeItem) => {
     const fallback = defaultAction(item, SHOWN_DEFAULTS) ?? 'ignore';
-    const options = [
+    const options: Array<{ value: string; label: string; disabled?: boolean }> = [
       {
         value: DEFAULT_CHOICE,
         label: t('stocktakes.resolution.default', { action: actionLabel(fallback) }),
       },
     ];
-    const add = (action: Resolution, eligible: boolean) => {
-      if (!eligible) return;
-      options.push({
-        value: canUpdateAssets ? action : `${NOT_ALLOWED}${action}`,
-        label: canUpdateAssets
-          ? actionLabel(action)
-          : `${actionLabel(action)} (${t('stocktakes.resolution.needsAssetUpdate')})`,
-        ...(canUpdateAssets ? {} : { disabled: true }),
-      } as (typeof options)[number]);
-    };
-    add('mark_lost', canMarkLost(item));
-    add('move', canMove(item));
-    options.push({ value: 'ignore', label: actionLabel('ignore') });
+    // Mark lost / Move here / Check in here when the item may take them (never Move for a
+    // checked-out asset or one registered here); off with the reason without the permission
+    for (const choice of actionChoices(item, perms)) {
+      options.push(
+        choice.allowed
+          ? { value: choice.action, label: actionLabel(choice.action) }
+          : {
+              value: `${NOT_ALLOWED}${choice.action}`,
+              label: `${actionLabel(choice.action)} (${t(
+                choice.needs === 'checkin'
+                  ? 'stocktakes.resolution.needsCheckIn'
+                  : 'stocktakes.resolution.needsAssetUpdate',
+              )})`,
+              disabled: true,
+            },
+      );
+    }
     return options;
   };
+  const doneLabel = (action: Resolution) => t(`stocktakes.resolution.done.${action}`);
 
   const columns: DataTableColumn<StocktakeItem>[] = [
     {
@@ -343,7 +379,12 @@ export function StocktakeView() {
     {
       id: 'result',
       header: t('stocktakes.items.columns.result'),
-      cell: (item) => <ResultBadge item={item} />,
+      cell: (item) => (
+        <span className="inline-flex flex-col items-start gap-1">
+          <ResultBadge item={item} />
+          <ItemDetail item={item} />
+        </span>
+      ),
     },
     {
       id: 'by',
@@ -367,9 +408,25 @@ export function StocktakeView() {
       id: 'mark',
       header: t('stocktakes.items.columns.action'),
       cell: (item) => {
-        if (!item.expected) return null;
         const tag = tagOf(item);
         const busy = busyItem === item.id;
+        // Flag for review (ED-54): any item, set here or on the phone
+        const flagButton = (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            aria-label={t(
+              item.flagged ? 'stocktakes.items.unflagLabel' : 'stocktakes.items.flagLabel',
+              { tag },
+            )}
+            onClick={() => void flag(item, !item.flagged)}
+          >
+            <Flag aria-hidden className="size-4" />
+            {t(item.flagged ? 'stocktakes.items.unflag' : 'stocktakes.items.flag')}
+          </Button>
+        );
+        if (!item.expected) return flagButton;
         return item.result === 'pending' ? (
           <span className="flex gap-1">
             <Button
@@ -388,18 +445,22 @@ export function StocktakeView() {
             >
               {t('stocktakes.items.markMissing')}
             </Button>
+            {flagButton}
           </span>
         ) : (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            aria-label={t('stocktakes.items.undoLabel', { tag })}
-            onClick={() => void mark(item, 'pending')}
-          >
-            <Undo2 aria-hidden className="size-4" />
-            {t('stocktakes.items.undo')}
-          </Button>
+          <span className="flex gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              aria-label={t('stocktakes.items.undoLabel', { tag })}
+              onClick={() => void mark(item, 'pending')}
+            >
+              <Undo2 aria-hidden className="size-4" />
+              {t('stocktakes.items.undo')}
+            </Button>
+            {flagButton}
+          </span>
         );
       },
     });
@@ -425,7 +486,7 @@ export function StocktakeView() {
       cell: (item) =>
         item.resolution ? (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span>{actionLabel(item.resolution)}</span>
+            <span>{doneLabel(item.resolution)}</span>
             {item.resolution_status ? (
               <Badge tone={item.resolution_status === 'applied' ? 'success' : 'danger'}>
                 {t(`stocktakes.resolution.${item.resolution_status}`)}
@@ -522,6 +583,7 @@ export function StocktakeView() {
             {t('stocktakes.view.resolutions', {
               lost: resolutions.marked_lost,
               moved: resolutions.moved,
+              checkedIn: resolutions.checked_in,
               ignored: resolutions.ignored,
               failed: resolutions.failed,
             })}
@@ -530,8 +592,8 @@ export function StocktakeView() {
       </section>
 
       {live && !manage ? <Banner className="mb-4">{t('stocktakes.view.noManage')}</Banner> : null}
-      {live && manage && !canUpdateAssets ? (
-        <Banner className="mb-4">{t('stocktakes.view.noAssetUpdate')}</Banner>
+      {live && manage && permissionText ? (
+        <Banner className="mb-4">{t(permissionText)}</Banner>
       ) : null}
 
       {live && manage ? (
@@ -599,6 +661,9 @@ export function StocktakeView() {
               <Button size="sm" disabled={!canUpdateAssets} onClick={() => bulk('move')}>
                 {t('stocktakes.bulk.move')}
               </Button>
+              <Button size="sm" disabled={!canCheckIn} onClick={() => bulk('check_in')}>
+                {t('stocktakes.bulk.checkIn')}
+              </Button>
               <Button size="sm" onClick={() => bulk('ignore')}>
                 {t('stocktakes.bulk.ignore')}
               </Button>
@@ -632,7 +697,7 @@ export function StocktakeView() {
           stocktake={s}
           plan={plan}
           onPlanChange={setPlan}
-          canUpdateAssets={canUpdateAssets}
+          perms={perms}
           onCompleted={(result) => {
             client.setQueryData(stocktakeKey, result.stocktake);
             setPlan(new Map());

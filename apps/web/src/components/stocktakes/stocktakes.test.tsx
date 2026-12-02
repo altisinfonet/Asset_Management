@@ -34,6 +34,13 @@ function shelf(locationId: string): string[] {
     .sort();
 }
 
+/** Checked-out assets registered in a room, by tag (found there, they are "checked out, found here"). */
+function heldIn(locationId: string) {
+  return registry()
+    .assets.filter((a) => a.location_id === locationId && !a.archived_at && a.current_assignment)
+    .sort((a, b) => a.asset_tag.localeCompare(b.asset_tag));
+}
+
 async function openStocktake(name = 'Room 101 audit'): Promise<Stocktake> {
   const created = await stocktakesApi.create({ location_id: ROOM_101, name });
   window.history.pushState({}, '', `/stocktakes/view?id=${created.id}`);
@@ -309,6 +316,121 @@ describe('one stocktake', () => {
     ).toBeVisible();
     expect(screen.queryByRole('textbox', { name: 'Scan or type tag to confirm' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Finish stocktake...' })).toBeNull();
+  });
+
+  it('shows a checked-out asset found here with its holder: Check in here, never Move', async () => {
+    const s = await openStocktake();
+    const today = new Date().toISOString().slice(0, 10);
+    const held = heldIn(ROOM_101);
+    const late = held.find((a) => (a.current_assignment!.expected_return ?? '9') < today)!;
+    const onTime = held.find((a) => (a.current_assignment!.expected_return ?? '') >= today)!;
+    await stocktakesApi.scan(s.id, { code: late.asset_tag }, key());
+    await stocktakesApi.scan(s.id, { code: onTime.asset_tag }, key());
+    window.history.pushState({}, '', `/stocktakes/view?id=${s.id}&tab=checked_out`);
+    const complete = vi.spyOn(stocktakesApi, 'complete');
+    const user = userEvent.setup();
+    const { container, unmount } = renderApp(<StocktakeView />);
+
+    expect(await screen.findByRole('tab', { name: /Checked out, found here/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const lateRow = await screen.findByRole('row', { name: new RegExp(late.asset_tag) });
+    expect(lateRow).toHaveTextContent(`Checked out to ${late.current_assignment!.target_name}`);
+    expect(within(lateRow).getByText('Overdue')).toBeVisible();
+    const onTimeRow = screen.getByRole('row', { name: new RegExp(onTime.asset_tag) });
+    expect(onTimeRow).toHaveTextContent(/, due [A-Z][a-z]{2} \d{1,2}, \d{4}/);
+    expect(within(onTimeRow).queryByText('Overdue')).toBeNull();
+    await expectNoA11yViolations(container);
+
+    await user.click(screen.getByRole('combobox', { name: `When finishing, ${late.asset_tag}` }));
+    expect(await screen.findByRole('option', { name: 'Check in here' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: /Move here/ })).toBeNull();
+    expect(screen.queryByRole('option', { name: /Mark lost/ })).toBeNull();
+    await user.click(screen.getByRole('option', { name: 'Check in here' }));
+    // bulk Move here skips both: they are checked out
+    await user.click(screen.getByRole('checkbox', { name: `Select row ${onTime.asset_tag}` }));
+    await user.click(screen.getByRole('button', { name: 'Move here' }));
+    expect(
+      await screen.findByText('1 item cannot take this choice and was left as it was.'),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Finish stocktake...' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Finish Room 101 audit' });
+    await waitFor(() =>
+      expect(within(dialog).getByTestId('finish-plan')).toHaveTextContent(/move 0, check in 1/),
+    );
+    expect(dialog).toHaveTextContent(
+      'Checked-out assets found here are ignored unless you choose Check in here for them.',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Complete stocktake' }));
+    expect(await within(dialog).findByTestId('finish-result')).toHaveTextContent('1 applied');
+    expect(complete.mock.calls[0]![1].resolutions).toEqual([
+      { item_id: expect.any(String), action: 'check_in' },
+    ]);
+    complete.mockRestore();
+    await user.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!);
+    expect(await screen.findByTestId('stocktake-resolutions')).toHaveTextContent('1 checked in');
+    // checked in now, it has left the Checked out tab: the Unexpected tab shows what was done
+    unmount();
+    window.history.pushState({}, '', `/stocktakes/view?id=${s.id}&tab=unexpected`);
+    renderApp(<StocktakeView />);
+    const doneRow = await screen.findByRole('row', { name: new RegExp(late.asset_tag) });
+    await waitFor(() => expect(doneRow).toHaveTextContent('Checked in here'));
+    expect(within(doneRow).getByText('done')).toBeVisible();
+  });
+
+  it('says a scanned asset is checked out (and to whom) rather than registered elsewhere', async () => {
+    await openStocktake();
+    const held = heldIn(ROOM_101)[0]!;
+    const user = userEvent.setup();
+    renderApp(<StocktakeView />);
+    const field = await screen.findByRole('textbox', { name: 'Scan or type tag to confirm' });
+    await user.type(field, `${held.asset_tag}{Enter}`);
+    const result = screen.getByTestId('stocktake-scan-result');
+    await waitFor(() =>
+      expect(result).toHaveTextContent(
+        `Checked out, found here: ${held.asset_tag} ${held.name}, checked out to ${held.current_assignment!.target_name}`,
+      ),
+    );
+    expect(result).not.toHaveTextContent('registered at');
+  });
+
+  it('flags an item for review from its row and clears the flag', async () => {
+    const s = await openStocktake();
+    const tag = shelf(ROOM_101)[0]!;
+    const user = userEvent.setup();
+    renderApp(<StocktakeView />);
+    await user.click(await screen.findByRole('button', { name: `Flag ${tag} for review` }));
+    const clear = await screen.findByRole('button', { name: `Unflag ${tag}` });
+    expect(screen.getByRole('row', { name: new RegExp(tag) })).toHaveTextContent('Flagged');
+    expect(screen.getByRole('tab', { name: /Flagged/ })).toHaveTextContent('1');
+    expect((await stocktakesApi.get(s.id)).counts.flagged).toBe(1);
+    await user.click(clear);
+    expect(await screen.findByRole('button', { name: `Flag ${tag} for review` })).toBeVisible();
+    expect((await stocktakesApi.get(s.id)).counts.flagged).toBe(0);
+  });
+
+  it('turns Check in here off for an Auditor, with the reason', async () => {
+    const s = await openStocktake();
+    seedSession(MOCK_ACCOUNTS.auditor);
+    const held = heldIn(ROOM_101)[0]!;
+    await stocktakesApi.scan(s.id, { code: held.asset_tag }, key());
+    window.history.pushState({}, '', `/stocktakes/view?id=${s.id}&tab=checked_out`);
+    const user = userEvent.setup();
+    renderApp(<StocktakeView />);
+    expect(
+      (await screen.findAllByText(/checking them in here needs check-in permission/))[0],
+    ).toBeVisible();
+    await user.click(
+      await screen.findByRole('combobox', { name: `When finishing, ${held.asset_tag}` }),
+    );
+    expect(
+      await screen.findByRole('option', { name: 'Check in here (needs check-in permission)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('checkbox', { name: `Select row ${held.asset_tag}` }));
+    expect(screen.getByRole('button', { name: 'Check in here' })).toBeDisabled();
   });
 
   it('says so when the stocktake is not there', async () => {

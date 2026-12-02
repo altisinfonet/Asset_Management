@@ -3,6 +3,7 @@ import { expect, gotoApp, test } from './fixtures';
 import { wedge } from './m2-helpers';
 import {
   api,
+  heldAssets,
   loadApp,
   openStocktake,
   ROOM_101,
@@ -10,6 +11,7 @@ import {
   scan,
   shelfTags,
   startStocktake,
+  todayText,
 } from './stocktake-helpers';
 
 /**
@@ -135,6 +137,88 @@ test.describe('stocktakes', () => {
   });
 });
 
+test.describe('checked out, found here (ED-54)', () => {
+  test('shows the holder and Overdue, offers Check in here (never Move) and checks the asset in', async ({
+    page,
+  }) => {
+    await loadApp(page);
+    const held = await heldAssets(page, ROOM_101);
+    const late = held.find((a) => (a.current_assignment.expected_return ?? '9') < todayText())!;
+    const s = await startStocktake(page, 'Checked out e2e');
+    await openStocktake(page, s.id);
+
+    // typed at the scan field: checked out, not "registered elsewhere"
+    const field = page.getByRole('textbox', { name: 'Scan or type tag to confirm' });
+    await field.fill(late.asset_tag);
+    await field.press('Enter');
+    const result = page.getByTestId('stocktake-scan-result');
+    await expect(result).toContainText(`Checked out, found here: ${late.asset_tag}`);
+    await expect(result).toContainText(`checked out to ${late.current_assignment.target_name}`);
+
+    const tab = page.getByRole('tab', { name: /Checked out, found here/ });
+    await expect(tab).toContainText('1');
+    await tab.click();
+    await expect(page).toHaveURL(/tab=checked_out/);
+    const row = page.getByRole('row', { name: new RegExp(late.asset_tag) });
+    await expect(row).toContainText(`Checked out to ${late.current_assignment.target_name}`);
+    await expect(row.getByText('Overdue')).toBeVisible();
+    await expect(row).toContainText('Room 101');
+    // it needs attention too
+    await page.getByRole('tab', { name: /Needs attention/ }).click();
+    await expect(page.getByRole('row', { name: new RegExp(late.asset_tag) })).toContainText(
+      'Checked out to',
+    );
+    await tab.click();
+
+    await page.getByRole('combobox', { name: `When finishing, ${late.asset_tag}` }).click();
+    await expect(page.getByRole('option', { name: 'Check in here' })).toBeVisible();
+    await expect(page.getByRole('option', { name: /Move here/ })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: /Mark lost/ })).toHaveCount(0);
+    await page.getByRole('option', { name: 'Check in here' }).click();
+
+    await page.getByRole('button', { name: 'Finish stocktake...' }).click();
+    const finish = page.getByRole('dialog', { name: 'Finish Checked out e2e' });
+    await expect(finish.getByTestId('finish-plan')).toContainText('move 0, check in 1');
+    await expect(finish).toContainText('ignored unless you choose Check in here');
+    await finish.getByRole('button', { name: 'Complete stocktake' }).click();
+    await expect(finish.getByTestId('finish-result')).toContainText('1 applied, 0 failed');
+    await finish.getByRole('button', { name: 'Close' }).last().click();
+    await expect(page.getByTestId('stocktake-resolutions')).toContainText('1 checked in');
+
+    // checked in now: it reads as registered here on the Unexpected tab, with what was done
+    await page.getByRole('tab', { name: /^Unexpected/ }).click();
+    const done = page.getByRole('row', { name: new RegExp(late.asset_tag) });
+    await expect(done).toContainText('Checked in here');
+    await expect(done).toContainText('done');
+    const asset = await api<{ data: Array<{ current_assignment: unknown; location_id: string }> }>(
+      page,
+      'GET',
+      `/v1/assets?tag=${encodeURIComponent(late.asset_tag)}`,
+    );
+    expect(asset.json.data[0]).toMatchObject({ current_assignment: null, location_id: ROOM_101 });
+    await done.getByRole('link', { name: `Open the history of ${late.asset_tag}` }).click();
+    await expect(page.getByText(/Checked in from/).first()).toBeVisible();
+  });
+
+  test('flags an item for review and clears the flag from the web', async ({ page }) => {
+    await loadApp(page);
+    const [tag] = await shelfTags(page, ROOM_101, 1);
+    const s = await startStocktake(page, 'Flag e2e');
+    await openStocktake(page, s.id);
+    await page.getByRole('button', { name: `Flag ${tag} for review` }).click();
+    await expect(page.getByRole('button', { name: `Unflag ${tag}` })).toBeVisible();
+    const flaggedTab = page.getByRole('tab', { name: /Flagged/ });
+    await expect(flaggedTab).toContainText('1');
+    await flaggedTab.click();
+    await expect(page).toHaveURL(/tab=flagged/);
+    const row = page.getByRole('row', { name: new RegExp(tag!) });
+    await expect(row).toContainText('Flagged');
+    await page.getByRole('button', { name: `Unflag ${tag}` }).click();
+    await expect(page.getByRole('row', { name: new RegExp(tag!) })).toHaveCount(0);
+    await expect(flaggedTab).toContainText('0');
+  });
+});
+
 test.describe('stocktakes and roles', () => {
   test.describe('a viewer', () => {
     test.use({ session: MOCK_ACCOUNTS.viewer });
@@ -179,6 +263,25 @@ test.describe('stocktakes and roles', () => {
         `/v1/assets?tag=${encodeURIComponent(stray!)}`,
       );
       expect(asset.json.data[0]!.location_id).toBe(ROOM_204);
+    });
+
+    test('sees Check in here off with the reason for a checked-out asset found here', async ({
+      page,
+    }) => {
+      await loadApp(page);
+      const s = await startStocktake(page, 'Auditor check in');
+      const [held] = await heldAssets(page, ROOM_101);
+      await scan(page, s.id, held!.asset_tag);
+      await openStocktake(page, s.id, 'checked_out');
+      await expect(page.getByText(/checking them in here needs check-in permission/)).toBeVisible();
+      await page.getByRole('combobox', { name: `When finishing, ${held!.asset_tag}` }).click();
+      await expect(
+        page.getByRole('option', { name: 'Check in here (needs check-in permission)' }),
+      ).toHaveAttribute('aria-disabled', 'true');
+      await expect(page.getByRole('option', { name: /Move here/ })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await page.getByRole('checkbox', { name: `Select row ${held!.asset_tag}` }).check();
+      await expect(page.getByRole('button', { name: 'Check in here', exact: true })).toBeDisabled();
     });
   });
 });

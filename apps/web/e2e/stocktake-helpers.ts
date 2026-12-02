@@ -18,6 +18,29 @@ export async function shelfTags(page: Page, locationId: string, count = 6): Prom
   return res.json.data.map((a) => a.asset_tag);
 }
 
+export interface HeldAsset {
+  id: string;
+  asset_tag: string;
+  current_assignment: { target_name: string | null; expected_return: string | null };
+}
+
+/**
+ * Assets registered in a room and checked out to a person (the seed's custody): a stocktake of the
+ * room does not expect them, so scanning one there is "checked out, found here" (ED-54). The first
+ * is overdue (due 2026-11-02 in the seed).
+ */
+export async function heldAssets(page: Page, locationId: string): Promise<HeldAsset[]> {
+  const res = await api<{ data: HeldAsset[] }>(
+    page,
+    'GET',
+    `/v1/assets?location_id=${locationId}&include_sublocations=false&assigned=true&sort=asset_tag&limit=50`,
+  );
+  expect(res.status).toBe(200);
+  return res.json.data;
+}
+
+export const todayText = () => new Date().toISOString().slice(0, 10);
+
 export interface StocktakeRef {
   id: string;
   name: string;

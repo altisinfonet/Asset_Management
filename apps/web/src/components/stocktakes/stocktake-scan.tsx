@@ -48,6 +48,22 @@ export function scanFeedback(
   if (result.duplicate && result.outcome === 'found') {
     return { tone: 'info', text: t('stocktakes.scan.again', { tag, name }) };
   }
+  if (result.outcome === 'unexpected' && item.unexpected_reason === 'checked_out') {
+    return {
+      tone: 'warning',
+      text: t('stocktakes.scan.checkedOut', {
+        tag,
+        name,
+        holder: item.checked_out?.holder_name ?? t('stocktakes.items.someone'),
+      }),
+    };
+  }
+  if (result.outcome === 'unexpected' && item.unexpected_reason === 'in_place') {
+    return {
+      tone: 'warning',
+      text: t('stocktakes.scan.inPlace', { tag, name, place: item.expected_location_name ?? '' }),
+    };
+  }
   if (result.outcome === 'unexpected') {
     return {
       tone: 'warning',

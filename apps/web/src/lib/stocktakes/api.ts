@@ -5,7 +5,7 @@ import type { Page } from '@/lib/registry/types';
 /**
  * Stocktakes (M3-STK-01 / M3-STK-03) over the generated client: start one (a place, a saved filter
  * or a category), read it with its counts and variance, list its items, count by scanning or by
- * hand, and close it (complete with resolutions, or cancel).
+ * hand, flag items for review, and close it (complete with resolutions, or cancel).
  */
 type S = components['schemas'];
 export type Stocktake = S['Stocktake'];
@@ -21,6 +21,8 @@ export type StocktakeCompleteRequest = S['StocktakeCompleteRequest'];
 export type StocktakeCompleteResult = S['StocktakeCompleteResult'];
 export type Resolution = NonNullable<StocktakeItem['resolution']>;
 export type MarkResult = S['StocktakeItemMark']['result'];
+export type UnexpectedReason = NonNullable<StocktakeItem['unexpected_reason']>;
+export type CheckedOutHolder = NonNullable<StocktakeItem['checked_out']>;
 
 type Query<K extends keyof operations> = operations[K]['parameters'] extends {
   query?: infer Q;
@@ -35,6 +37,8 @@ export const STOCKTAKE_READ = 'stocktake:read';
 export const STOCKTAKE_MANAGE = 'stocktake:manage';
 /** Marking lost and moving change assets: completing with them needs this too (an Auditor ignores). */
 export const ASSET_UPDATE = 'asset:update';
+/** "Check in here" (ED-54) checks a checked-out asset in through the custody service: it needs this. */
+export const ASSET_CHECKIN = 'asset:checkin';
 
 const http = () => getApi().http;
 
@@ -91,6 +95,14 @@ export const stocktakesApi = {
     const { data } = await http().POST('/v1/stocktakes/{id}/items/{item_id}/mark', {
       params: { path: { id, item_id: itemId } },
       body: { result },
+    });
+    return data as StocktakeMarkResult;
+  },
+  /** Flag an item for review, or clear the flag (any item of an open stocktake). */
+  async flag(id: string, itemId: string, flagged: boolean): Promise<StocktakeMarkResult> {
+    const { data } = await http().POST('/v1/stocktakes/{id}/items/{item_id}/flag', {
+      params: { path: { id, item_id: itemId } },
+      body: { flagged },
     });
     return data as StocktakeMarkResult;
   },

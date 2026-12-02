@@ -78,6 +78,9 @@ describe('mock stocktakes', () => {
       unexpected: 0,
       unknown: 0,
       misplaced: 0,
+      checked_out: 0,
+      flagged: 0,
+      needs_attention: expected.length,
     });
     expect((await stocktakesApi.list({ status: ['open', 'in_progress'] })).data[0]!.id).toBe(
       created.id,
@@ -272,5 +275,207 @@ describe('mock stocktakes and roles', () => {
     // an asset of another room reads as unknown
     const scan = await stocktakesApi.scan(room.id, { code: shelfTag(ROOM_204) }, key());
     expect(scan.outcome).toBe('unknown');
+  });
+});
+
+/** Checked-out assets registered in a room (by tag): the founder's "checked out, found here". */
+function heldIn(locationId: string) {
+  return registry()
+    .assets.filter((a) => a.location_id === locationId && !a.archived_at && a.current_assignment)
+    .sort((a, b) => a.asset_tag.localeCompare(b.asset_tag));
+}
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** A ready asset of Room 101 that is not of category 1 (unexpected but registered there). */
+function otherCategoryIn101() {
+  const data = registry();
+  return data.assets.find(
+    (a) =>
+      a.location_id === ROOM_101 &&
+      !a.archived_at &&
+      !a.current_assignment &&
+      a.category_id !== uid('category', 1) &&
+      data.statusLabels.find((l) => l.id === a.status_id)?.state_type === 'deployable',
+  )!;
+}
+
+describe('mock stocktakes: checked out, found here (ED-54)', () => {
+  beforeEach(() => seedSession(MOCK_ACCOUNTS.owner));
+
+  it('says why an unexpected asset is unexpected: checked out (with the holder), elsewhere, in place', async () => {
+    const s = await room101();
+    const held = heldIn(ROOM_101)[0]!;
+    const scan = await stocktakesApi.scan(s.id, { code: held.asset_tag }, key());
+    const due = held.current_assignment!.expected_return ?? null;
+    expect(scan.item).toMatchObject({
+      result: 'unexpected',
+      unexpected_reason: 'checked_out',
+      expected_location_name: 'Room 101',
+      checked_out: {
+        holder_type: 'person',
+        holder_id: held.current_assignment!.target_id,
+        holder_name: held.current_assignment!.target_name,
+        due_on: due,
+        overdue: due !== null && due < today(),
+      },
+      flagged: false,
+    });
+    expect(scan.counts).toMatchObject({ unexpected: 1, checked_out: 1 });
+    const stray = await stocktakesApi.scan(s.id, { code: shelfTag(ROOM_204) }, key());
+    expect(stray.item).toMatchObject({ unexpected_reason: 'elsewhere', checked_out: null });
+    expect(stray.counts).toMatchObject({ unexpected: 2, checked_out: 1 });
+
+    const listed = await stocktakesApi.items(s.id, { checked_out: true });
+    expect(listed.data.map((i) => i.asset_tag)).toEqual([held.asset_tag]);
+    const variance = await stocktakesApi.items(s.id, { variance: true, q: held.asset_tag });
+    expect(variance.data).toHaveLength(1);
+
+    // registered here but not expected (a category stocktake): in place
+    const laptops = await stocktakesApi.create({
+      location_id: ROOM_101,
+      category_id: uid('category', 1),
+    });
+    const here = await stocktakesApi.scan(
+      laptops.id,
+      { code: otherCategoryIn101().asset_tag },
+      key(),
+    );
+    expect(here.item).toMatchObject({ result: 'unexpected', unexpected_reason: 'in_place' });
+  });
+
+  it('checks a checked-out asset in here; never moves it', async () => {
+    const s = await room101();
+    const [held, other] = heldIn(ROOM_101);
+    const one = await stocktakesApi.scan(s.id, { code: held!.asset_tag }, key());
+    const two = await stocktakesApi.scan(s.id, { code: other!.asset_tag }, key());
+    const stray = await stocktakesApi.scan(s.id, { code: shelfTag(ROOM_204) }, key());
+
+    const move = await fails(
+      stocktakesApi.complete(
+        s.id,
+        { resolutions: [{ item_id: one.item.id, action: 'move' }] },
+        key(),
+      ),
+    );
+    expect(move.status).toBe(422);
+    expect(body(move).errors?.[0]).toMatchObject({ pointer: '/resolutions/0/action' });
+    const wrong = await fails(
+      stocktakesApi.complete(
+        s.id,
+        { resolutions: [{ item_id: stray.item.id, action: 'check_in' }] },
+        key(),
+      ),
+    );
+    expect(body(wrong).errors?.[0]).toMatchObject({ pointer: '/resolutions/0/action' });
+
+    // the unexpected default (move) moves only the stray; the other checked-out asset stays out
+    const done = await stocktakesApi.complete(
+      s.id,
+      {
+        unexpected_action: 'move',
+        resolutions: [{ item_id: one.item.id, action: 'check_in' }],
+      },
+      key(),
+    );
+    expect(done.summary).toMatchObject({ applied: 2, failed: 0 });
+    const checkedIn = (await assetsApi.get(held!.id)).value;
+    expect(checkedIn.current_assignment).toBeNull();
+    expect(checkedIn.location_id).toBe(ROOM_101);
+    expect(registry().statusLabels.find((l) => l.id === checkedIn.status_id)?.state_type).toBe(
+      'deployable',
+    );
+    const open = registry().assignments.find((a) => a.asset_id === held!.id && !a.checked_in_at);
+    expect(open).toBeUndefined();
+    const history = await assetsApi.history(held!.id);
+    expect(history.data[0]).toMatchObject({ event_type: 'checked_in' });
+    expect(history.data[0]!.payload).toMatchObject({
+      note: 'Stocktake "Room 101 audit": found here',
+    });
+    expect((await assetsApi.get(other!.id)).value.current_assignment).not.toBeNull();
+    expect((await assetsApi.get(stray.item.asset_id!)).value.location_id).toBe(ROOM_101);
+    const variance = await stocktakesApi.variance(s.id);
+    expect(variance.resolutions).toMatchObject({ moved: 1, checked_in: 1, failed: 0 });
+    const items = await stocktakesApi.allItems(s.id, { variance: true });
+    expect(items.find((i) => i.id === one.item.id)).toMatchObject({
+      resolution: 'check_in',
+      resolution_status: 'applied',
+    });
+    expect(items.find((i) => i.id === two.item.id)).toMatchObject({ resolution: 'ignore' });
+  });
+
+  it('refuses to move an asset registered where it was counted', async () => {
+    const s = await stocktakesApi.create({
+      location_id: ROOM_101,
+      category_id: uid('category', 1),
+    });
+    const here = await stocktakesApi.scan(s.id, { code: otherCategoryIn101().asset_tag }, key());
+    const error = await fails(
+      stocktakesApi.complete(
+        s.id,
+        { resolutions: [{ item_id: here.item.id, action: 'move' }] },
+        key(),
+      ),
+    );
+    expect(body(error).errors?.[0]).toMatchObject({ pointer: '/resolutions/0/action' });
+    const done = await stocktakesApi.complete(s.id, { unexpected_action: 'move' }, key());
+    expect(done.summary.applied).toBe(0);
+  });
+
+  it('flags an item for review and clears the flag; a flagged item needs attention', async () => {
+    const s = await room101();
+    const [item] = (await stocktakesApi.items(s.id, { result: ['pending'], limit: 1 })).data;
+    await stocktakesApi.scan(s.id, { code: item!.asset_tag! }, key());
+    const before = (await stocktakesApi.get(s.id)).counts.needs_attention;
+    const set = await stocktakesApi.flag(s.id, item!.id, true);
+    expect(set.item).toMatchObject({ flagged: true, flagged_by_name: 'Alice Owner' });
+    expect(set.item.flagged_at).toBeTruthy();
+    expect(set.counts).toMatchObject({ flagged: 1, needs_attention: before + 1 });
+    const again = await stocktakesApi.flag(s.id, item!.id, true);
+    expect(again.item.flagged_at).toBe(set.item.flagged_at);
+    expect((await stocktakesApi.items(s.id, { flagged: true })).data.map((i) => i.id)).toEqual([
+      item!.id,
+    ]);
+    expect((await stocktakesApi.variance(s.id)).variance).toBe(before + 1);
+    const cleared = await stocktakesApi.flag(s.id, item!.id, false);
+    expect(cleared.item).toMatchObject({ flagged: false, flagged_at: null, flagged_by: null });
+    expect(cleared.counts.flagged).toBe(0);
+    expect((await stocktakesApi.flag(s.id, item!.id, false)).counts.flagged).toBe(0);
+
+    const { getApi } = await import('@/lib/api');
+    const strict = await fails(
+      getApi().http.POST('/v1/stocktakes/{id}/items/{item_id}/flag', {
+        params: { path: { id: s.id, item_id: item!.id } },
+        body: { flagged: 'yes', extra: 1 } as never,
+      }),
+    );
+    expect(strict.status).toBe(422);
+    expect(
+      body(strict)
+        .errors?.map((e) => e.pointer)
+        .sort(),
+    ).toEqual(['/', '/flagged']);
+    expect((await fails(stocktakesApi.flag(s.id, uid('location', 99), true))).status).toBe(404);
+    await stocktakesApi.cancel(s.id);
+    const closed = await fails(stocktakesApi.flag(s.id, item!.id, true));
+    expect(closed.status).toBe(409);
+    expect(body(closed).code).toBe('stocktake-closed');
+  });
+
+  it('refuses Check in here without asset:checkin (an Auditor), and flagging without stocktake:manage', async () => {
+    seedSession(MOCK_ACCOUNTS.auditor);
+    const s = await room101();
+    const scan = await stocktakesApi.scan(s.id, { code: heldIn(ROOM_101)[0]!.asset_tag }, key());
+    const refused = await fails(
+      stocktakesApi.complete(
+        s.id,
+        { resolutions: [{ item_id: scan.item.id, action: 'check_in' }] },
+        key(),
+      ),
+    );
+    expect(refused.status).toBe(403);
+    // an Auditor flags (stocktake:manage)
+    expect((await stocktakesApi.flag(s.id, scan.item.id, true)).item.flagged).toBe(true);
+    seedSession(MOCK_ACCOUNTS.viewer);
+    expect((await fails(stocktakesApi.flag(s.id, scan.item.id, false))).status).toBe(403);
   });
 });

@@ -19,6 +19,7 @@ const inA: Array<{ id: string; tag: string }> = [];
 let stray = { id: '', tag: '' };
 const stocktakeName = `Real stocktake ${id}`;
 let stocktakeId = '';
+let siteId = '';
 
 test.beforeAll(async ({ browser }) => {
   page = await (await browser.newContext()).newPage();
@@ -34,6 +35,7 @@ test('signs in and sets up two rooms with four assets', async () => {
     kind: 'site',
   });
   expect(site.status).toBe(201);
+  siteId = site.json.id;
   for (const room of [roomA, roomB]) {
     const made = await api<{ id: string }>(page, 'POST', '/v1/locations', {
       name: room.name,
@@ -178,4 +180,136 @@ test('lists it as completed and exports its variance as CSV', async () => {
   expect(csv).toContain(inA[2]!.tag);
   expect(csv).toContain(stray.tag);
   expect(csv).toContain(`NO-SUCH-${id}`);
+});
+
+// ---- ED-54: an asset registered in the room and checked out to a person, found there -------------
+
+const roomC = { id: '', name: `Stock room C ${id}` };
+const holderName = `Julie Dahl ${id}`;
+const heldName = `Held device ${id}`;
+const heldStocktake = `Held stocktake ${id}`;
+let held = { id: '', tag: '' };
+let heldStocktakeId = '';
+
+test('a checked-out asset found in its own room reads as checked out, found here: holder, no Move', async () => {
+  const room = await api<{ id: string }>(page, 'POST', '/v1/locations', {
+    name: roomC.name,
+    kind: 'room',
+    parent_id: siteId,
+  });
+  expect(room.status).toBe(201);
+  roomC.id = room.json.id;
+  const category = (
+    await api<{ data: Array<{ id: string }> }>(page, 'GET', '/v1/categories?kind=asset&limit=1')
+  ).json.data[0]!.id;
+  const made = await api<{ id: string; asset_tag: string }>(page, 'POST', '/v1/assets', {
+    category_id: category,
+    name: heldName,
+    location_id: roomC.id,
+  });
+  expect(made.status).toBe(201);
+  held = { id: made.json.id, tag: made.json.asset_tag };
+  const person = await api<{ id: string }>(page, 'POST', '/v1/people', {
+    display_name: holderName,
+  });
+  expect(person.status).toBe(201);
+  const out = await api(page, 'POST', `/v1/assets/${held.id}/checkout`, {
+    person_id: person.json.id,
+    expected_return: '2099-01-15',
+  });
+  expect(out.status).toBe(201);
+
+  const started = await api<{ id: string; counts: { expected: number } }>(
+    page,
+    'POST',
+    '/v1/stocktakes',
+    { location_id: roomC.id, name: heldStocktake },
+  );
+  expect(started.status).toBe(201);
+  // checked out to a person: not on the shelf list
+  expect(started.json.counts.expected).toBe(0);
+  heldStocktakeId = started.json.id;
+
+  await page.goto(`/stocktakes/view?id=${heldStocktakeId}`);
+  const field = page.getByRole('textbox', { name: 'Scan or type tag to confirm' });
+  await field.fill(held.tag);
+  await field.press('Enter');
+  const result = page.getByTestId('stocktake-scan-result');
+  await expect(result).toContainText(`Checked out, found here: ${held.tag}`);
+  await expect(result).toContainText(`checked out to ${holderName}`);
+
+  const tab = page.getByRole('tab', { name: /Checked out, found here/ });
+  await expect(tab).toContainText('1');
+  await tab.click();
+  const row = page.getByRole('row', { name: new RegExp(held.tag) });
+  await expect(row).toContainText(`Checked out to ${holderName}, due Jan 15, 2099`);
+  await expect(row).toContainText(roomC.name);
+  await page.getByRole('combobox', { name: `When finishing, ${held.tag}` }).click();
+  await expect(page.getByRole('option', { name: 'Check in here' })).toBeVisible();
+  await expect(page.getByRole('option', { name: /Move here/ })).toHaveCount(0);
+  await page.getByRole('option', { name: 'Check in here' }).click();
+
+  const item = await api<{
+    data: Array<{ unexpected_reason: string; checked_out: { holder_name: string } | null }>;
+  }>(page, 'GET', `/v1/stocktakes/${heldStocktakeId}/items?checked_out=true`);
+  expect(item.json.data).toHaveLength(1);
+  expect(item.json.data[0]).toMatchObject({
+    unexpected_reason: 'checked_out',
+    checked_out: { holder_name: holderName },
+  });
+});
+
+test('flags the item for review from the web and clears the flag', async () => {
+  await page.getByRole('button', { name: `Flag ${held.tag} for review` }).click();
+  await expect(page.getByRole('button', { name: `Unflag ${held.tag}` })).toBeVisible();
+  await expect(page.getByRole('row', { name: new RegExp(held.tag) })).toContainText('Flagged');
+  await expect(page.getByRole('tab', { name: /Flagged/ })).toContainText('1');
+  const flagged = await api<{ data: Array<{ flagged: boolean; flagged_by_name: string | null }> }>(
+    page,
+    'GET',
+    `/v1/stocktakes/${heldStocktakeId}/items?flagged=true`,
+  );
+  expect(flagged.json.data).toHaveLength(1);
+  expect(flagged.json.data[0]!.flagged).toBe(true);
+  await page.getByRole('button', { name: `Unflag ${held.tag}` }).click();
+  await expect(page.getByRole('button', { name: `Flag ${held.tag} for review` })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Flagged/ })).toContainText('0');
+  const s = await api<{ counts: { flagged: number } }>(
+    page,
+    'GET',
+    `/v1/stocktakes/${heldStocktakeId}`,
+  );
+  expect(s.json.counts.flagged).toBe(0);
+});
+
+test('finishes with Check in here: the asset is checked in at the room, its history says so', async () => {
+  await page.getByRole('button', { name: 'Finish stocktake...' }).click();
+  const finish = page.getByRole('dialog', { name: `Finish ${heldStocktake}` });
+  await expect(finish.getByTestId('finish-plan')).toContainText('move 0, check in 1');
+  await finish.getByRole('button', { name: 'Complete stocktake' }).click();
+  await expect(finish.getByTestId('finish-result')).toContainText('1 applied, 0 failed');
+  await finish.getByRole('button', { name: 'Close' }).last().click();
+  await expect(page.getByTestId('stocktake-resolutions')).toContainText('1 checked in');
+
+  const variance = await api<{ resolutions: Record<string, number> }>(
+    page,
+    'GET',
+    `/v1/stocktakes/${heldStocktakeId}/variance`,
+  );
+  expect(variance.json.resolutions).toMatchObject({ checked_in: 1, moved: 0, failed: 0 });
+  const asset = await api<{ location_id: string; current_assignment: unknown }>(
+    page,
+    'GET',
+    `/v1/assets/${held.id}`,
+  );
+  expect(asset.json.current_assignment).toBeNull();
+  expect(asset.json.location_id).toBe(roomC.id);
+  const history = await api<{
+    data: Array<{ event_type: string; payload: Record<string, unknown> }>;
+  }>(page, 'GET', `/v1/assets/${held.id}/history?limit=20`);
+  const checkIn = history.json.data.find((e) => e.event_type === 'checked_in');
+  expect(JSON.stringify(checkIn?.payload ?? {})).toContain(heldStocktake);
+
+  await page.goto(`/assets/view?id=${held.id}&tab=history`);
+  await expect(page.getByText(/Checked in/).first()).toBeVisible();
 });

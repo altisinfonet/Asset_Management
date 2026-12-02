@@ -1,22 +1,23 @@
 # 05 - Build Backlog (Milestones M1-M6)
 
-Status: DRAFT for founder review. Date: 2026-11-17. Written by the product/engineering lead for a team of one human founder (developer) plus Claude (AI engineer and designer orchestrating sub-agents).
+Status: DRAFT for founder review. Date: 2026-11-17 (milestones re-planned 2026-12-02: Cloud first, plan decision 29; section 5). Written by the product/engineering lead for a team of one human founder (developer) plus Claude (AI engineer and designer orchestrating sub-agents).
 Inputs: `docs/02_product_plan.md` (sections 4, 5, 6, 7, 6.15, 12), `docs/03_system_architecture.md` (sections 4, 5, 6, 7.3, 8), `docs/validation/spike_rls_pgbouncer.md`.
 
-**Authoritative milestone definition (supersedes the plan's single "MVP" bucket for scheduling purposes):**
+**Authoritative milestone definition (supersedes the plan's single "MVP" bucket for scheduling purposes; order re-planned 2026-12-02 by the founder: Cloud first, plan decision 29, story mapping in section 5):**
 
 | Milestone | Scope in one line |
 |---|---|
 | M1 | Monorepo + tenancy/RLS + auth (email/password + MFA-ready) + asset registry (assets, categories, manufacturers, models, custom fields, status labels) + web admin; runs locally via Docker Compose |
 | M2 | Locations, users/people, check-out/check-in/transfer, history, QR/Code128 labels (PDF sheets), CSV import with dry run, Google Admin ChromeOS CSV template, accessories/consumables, loaner pool, repair log |
 | M3 | Expo mobile app (scan, check-out/in, stocktake, photos), online-first with retry queue |
-| M4 | Self-hosted edition bundle (Compose, Caddy, PgBouncer, license JWS, adapters, install/upgrade tests): first edition to reach real users |
-| M5 | Snipe-IT importer, reports + dashboard, webhooks, licenses (seats/expiry), audit log UI, REST API completeness + OpenAPI |
-| M6 | Cloud SaaS launch on AWS (multi-tenant ops, Stripe billing, monitoring), app-store submission, SAML/SCIM add-on |
+| M4 | **Cloud beta**: our hosted multi-tenant service (India region, the same image), managed Postgres with a restore drill, production configuration, monitoring and alerting to the founder's phone, operator console (create an organisation, invite its first owner, suspend), invite-based onboarding, Switch organisation on web and phone, DPDP and legal documents, the mobile app defaulting to the Cloud address: first release to real users (5-10 design partners) |
+| M5 | Snipe-IT importer, reports + dashboard, webhooks, licenses (seats/expiry), audit log UI, REST API completeness + OpenAPI; shipped to the Cloud beta |
+| M6 | **Cloud launch**: billing (Stripe or Razorpay), public self-serve sign-up, app-store submission and review, external pen test, hardening, quotas and support console, docs, onboarding polish, SAML/SCIM add-on |
+| Self-hosted (later) | Self-hosted edition bundle (Compose, Caddy, license JWS, signed images, install/upgrade scripts and tests): **postponed, built only if customers ask** (section 7a) |
 
 No calendar dates are attached to milestones. The plan's month markers (closed beta ~month 5, GA ~month 8) were set for a 5-6 engineer team; this backlog is sized for founder + Claude, so treat sizes (below) as the planning currency and re-baseline dates after M1 (section 13, "Re-baselining").
 
-Contents: 1 Conventions - 2 M1 - 3 M2 - 4 M3 - 5 M4 - 6 M5 - 7 M6 - 8 Founder-only tasks - 9 Cross-cutting - 10 Sprint 0 checklist - 11 Parked beyond M6 - 12 Open questions - 13 Re-baselining.
+Contents: 1 Conventions - 2 M1 - 3 M2 - 4 M3 - 5 M4 Cloud beta - 6 M5 - 7 M6 Cloud launch - 7a Self-hosted (later, on demand) - 8 Founder-only tasks - 9 Cross-cutting - 10 Sprint 0 checklist - 11 Parked beyond M6 - 12 Open questions - 13 Re-baselining.
 
 ---
 
@@ -256,7 +257,7 @@ Resolves architecture Appendix A item 2 (authn runs before the tenant is known).
 Size: M - Owner: Claude - Deps: M1-TEN-07, M1-AUTH-01
 Status: done - Tenant bootstrap CLI and service.
 - [ ] CLI/API-internal `bootstrapTenant({name, ownerEmail})` creates tenant, default company, Owner user (invite email sent), built-in roles, default status labels, default categories; idempotent on rerun.
-- [ ] The same function is what Self-hosted first-run will call (M4); there is no separate code path.
+- [ ] The same function is what Self-hosted first-run will call (M4); there is no separate code path. (Since 2026-12-02 the operator console of the Cloud beta, M4-TOPS-01, calls it too; the self-hosted first-run, M4-BND-03, waits for that edition.)
 - [ ] Two tenants bootstrapped back to back share no rows (isolation test).
 
 ### E1.4 Platform kernel
@@ -1226,106 +1227,142 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 
 ---
 
-## 5. Milestone M4 - Self-hosted edition (first real users)
+## 5. Milestone M4 - Cloud beta (first real users)
 
-**Goal.** Ship the single-tenant edition as a verified, signed, upgradable Docker Compose bundle that a design partner can install in under 30 minutes on a Linux host, with offline licence verification and no mandatory phone-home.
+**Re-plan 2026-12-02 (plan decision 29, Cloud first; founder: "Our main goal is cloud customers, not M4 self-hosted").** M4 is now the **Cloud beta**: our own hosted multi-tenant service, the first release to real users. It replaces the 2026-11-17 order (M4 Self-hosted edition, M6 Cloud launch) and the founder's earlier note "live deployment after M6": with cloud first the hosted service is the product, so the first live deployment is the Cloud beta. **Story IDs are unchanged**: a story keeps the milestone prefix it was written with even where it now lives in another milestone (an `M6-` story can sit in M4), so references in AUDIT, ED and VERSION stay valid. New stories use new IDs (`M4-TOPS-01..03`, `M4-CLD-01..04`); none is renumbered (section 13).
 
-**Exit criteria (demoable outcome).** On a clean Linux VM the founder follows only the install guide: pulls signed images from the licence-gated registry, supplies a licence file and TLS certificate, runs `install.sh`, logs in as the bootstrapped Owner, imports a spreadsheet, scans with the Expo app via a setup QR, then runs `upgrade.sh` to a newer release without data loss. CI proves the same automatically: a fresh install, an N-2 to latest upgrade with seeded data, the licence state machine (valid, 90% warning, expiring, grace, read-only, tampered, unknown `kid`, clock rollback) and the mobile TLS test. At least one design partner is running it on their own host.
+**Story → milestone mapping (2026-12-02).**
 
-**Epics:** E4.1 Bundle and adapters (BND) - E4.2 Licence system (LIC) - E4.3 Release engineering and tests (REL) - E4.4 Self-hosted auth, export, docs, partners (SHA) - E4.5 Database roles and retention (DB). 24 stories.
+| Story | Was | Now |
+| --- | --- | --- |
+| M6-INF-01..05 (Terraform baseline, data tier, application tier and edge, delivery pipeline, cloud adapters) | M6 | **M4 Cloud beta** |
+| M6-TOPS-02 (tenant lifecycle: suspend, cancel, purge) | M6 | **M4 Cloud beta** |
+| M6-MON-01..03 (observability, alerting and runbooks, backups and timed restore drill) | M6 | **M4 Cloud beta** |
+| M6-SEC-01 (isolation on the real stack), M6-SEC-04 (compliance pack: trust page, DPA, subprocessors, incident response) | M6 | **M4 Cloud beta** (SOC 2 tooling of SEC-04 completes by M6) |
+| M6-GTM-02 (support process) | M6 | **M4 Cloud beta** |
+| M4-REL-03 (upgrade mechanics: the expand/contract migration classifier) | M4 Self-hosted | **M4 Cloud beta** (the `upgrade.sh` parts wait for Self-hosted) |
+| M4-SHA-02 (full tenant export), M4-SHA-04 (security review before real users), M4-SHA-05 (design-partner onboarding kit) | M4 Self-hosted | **M4 Cloud beta** |
+| M4-DB-01 (narrow identity role), M4-DB-02 (retention role, offboarding purge, DSAR deletion) | M4 Self-hosted | **M4 Cloud beta** |
+| **New:** M4-TOPS-01 (operator console), M4-TOPS-02 (switch organisation on web and phone), M4-TOPS-03 (first-run onboarding of an invited organisation, carved out of M6-TOPS-01) | — | **M4 Cloud beta** |
+| **New:** M4-CLD-01 (production configuration), M4-CLD-02 (mobile defaults to the Cloud address), M4-CLD-03 (data protection, India DPDP Act), M4-CLD-04 (Cloud beta founder acceptance) | — | **M4 Cloud beta** |
+| M5 stories (all) | M5 | M5, unchanged scope, shipped to the Cloud beta instead of self-hosted releases |
+| M6-TOPS-01 (public self-serve sign-up), M6-TOPS-03 (quotas), M6-TOPS-04 (support console and impersonation) | M6 | **M6 Cloud launch** |
+| M6-BILL-01..04 (billing: Stripe or Razorpay, entitlements, plan changes, parity tests) | M6 | **M6 Cloud launch** |
+| M6-MON-04 (load test and capacity), M6-SEC-02 (external pen test), M6-SEC-03 (DAST, WAF, hardening) | M6 | **M6 Cloud launch** |
+| M4-SHA-01 (built-in OIDC login: Google, Microsoft) | M4 Self-hosted | **M6 Cloud launch** (pull into the beta if a partner needs it) |
+| M6-SSO-01..03, M6-MOBL-01..04, M6-GTM-01, M6-LAUNCH-01..02 | M6 | **M6 Cloud launch** |
+| M4-BND-01..06 (adapters for self-hosting, operator observability, first-run bootstrap, Compose bundle, `caddy-web` image, `install.sh`/`upgrade.sh`/`backup.sh`) | M4 | **Self-hosted (later, on demand)**, section 7a |
+| M4-LIC-01..04 (licence JWS, enforcement, issuing tool, licence screen) | M4 | **Self-hosted (later, on demand)** |
+| M4-REL-01, -02, -04, -05, -06 (signed images and release pipeline, licence-gated registry, fresh-install test, N-2 upgrade test, mobile TLS test) | M4 | **Self-hosted (later, on demand)** |
+| M4-SHA-03 (operator documentation), M4-SHA-06 (self-hosted founder acceptance) | M4 | **Self-hosted (later, on demand)** |
 
-**Not in M4 (v2, per plan decision 27):** Helm chart, air-gapped install, self-hosted SAML/SCIM via Keycloak, Vault/KMS key adapter; push relay is v1.1.
+**Goal.** Run the same image as our hosted multi-tenant Cloud service in one India-region cell, safe enough for 5-10 design partners' real data: production configuration, managed Postgres with a proven restore, monitoring, error tracking and alerting to the founder's phone, organisation management through an operator console (create an organisation, invite its first owner, suspend), invite-based onboarding, Switch organisation for people in several organisations, and the data-protection (India DPDP Act) and legal documents. No billing and no public sign-up yet (M6).
 
-### E4.1 Bundle and adapters
+**Exit criteria (demoable outcome).** On the production Cloud beta at the final domain: the founder, from the operator console, creates a design partner's organisation and invites its owner; the owner accepts, completes first-run onboarding, imports a spreadsheet, prints labels whose QR codes carry the final domain, and scans one with the phone app, which connects to the Cloud address by default; a person with logins in two organisations switches between them on web and phone. Operationally: a timed restore of the managed Postgres into a fresh environment has passed and is recorded; an induced failure (api down, error spike) reaches the founder's phone within minutes; error tracking and uptime checks are live; the isolation suite passes against the beta stack through PgBouncer; the internal security review is done; the privacy notice, terms and DPA are published; at least 5 design partners use the beta from web and phone.
 
-- **M4-BND-01** - Self-hosted adapters and secrets. Size: M - Owner: Claude - Deps: M1-PLAT-08, M2-FILE-01
-  - [ ] `KeyProvider` master key from a Docker secret file; `SecretsProvider` from env/secret files; `EntitlementSource` reads the licence (M4-LIC-01); `PushAdapter` is a no-op; S3-compatible and local-filesystem storage both verified in the bundle.
-  - [ ] Key rotation procedure (re-wrap data keys) tested; loss of the master key is documented as unrecoverable for encrypted credentials.
-- **M4-BND-02** - Observability for operators. Size: S - Owner: Claude - Deps: M1-OPS-01
-  - [ ] JSON logs to stdout, Prometheus `/metrics` on an internal port, optional OTLP exporter via env; `support-bundle.sh` collects redacted logs, versions, config (secrets stripped) and licence status.
-- **M4-BND-03** - First-run bootstrap. Size: M - Owner: Claude - Deps: M1-TEN-09, M4-BND-01
-  - [ ] `migrate` seeds exactly one tenant (`CONTROL_PLANE_MODE=local`, cell `local`) and the Owner from `ADMIN_EMAIL`, using the same `bootstrapTenant` as Cloud; idempotent on restart.
-  - [ ] Owner receives a setup link by SMTP (or a one-time console link when SMTP is unconfigured) and is forced through MFA enrolment per tenant setting.
-- **M4-BND-04** - Compose bundle. Size: L - Owner: Claude - Deps: M4-BND-03, M1-REPO-03
-  - [ ] Versioned bundle: `docker-compose.yml`, `.env.example`, `Caddyfile`, profiles `bundled-db`, `bundled-storage`, `scan`; services caddy, api, worker, scheduler, migrate, postgres 18, PgBouncer 1.26.1+ (transaction mode, `max_prepared_statements` set), redis, minio, clamav; images by digest, no dev targets or bind-mounted sources.
-  - [ ] Only `caddy` publishes ports; containers run non-root with read-only root filesystems where possible; secrets as files.
-  - [ ] Bring-your-own Postgres 16/17/18 (`PGBOUNCER_UPSTREAM_URL`, `MIGRATOR_DATABASE_URL`) and bring-your-own S3 documented and tested in CI (matrix 16 and 18 minimum).
-  - [ ] Minimum host (4 vCPU, 8 GB RAM, about 10k assets) verified by a load test.
-- **M4-BND-05** - `caddy-web` image. Size: L - Owner: Claude - Deps: M1-WEB-10, M4-BND-04
-  - [ ] Caddy image with the static export baked in, SPA fallback, `/v1` reverse proxy, security headers with CSP using build-time script hashes, HSTS.
-  - [ ] TLS modes: customer certificate (default), public ACME (plus a DNS-plugin build), `tls internal` (evaluation only, clearly labelled).
-  - [ ] Browser tests (Playwright) pass against each TLS mode; headers asserted.
-- **M4-BND-06** - Operator scripts. Size: M - Owner: Claude - Deps: M4-BND-04
-  - [ ] `install.sh` (preflight: Docker 24+, Compose v2, ports, disk, RAM, DNS), `upgrade.sh` (version check against N-2, backup prompt, migrate, health gate, rollback by digest), `backup.sh`/`restore.sh` (pg_dump + object store + master key reminder), `support-bundle.sh`.
-  - [ ] A scripted restore drill on a clean host reproduces data exactly; documented timings.
+**Epics:** E6.1 Cloud infrastructure (INF) - E4.6 Organisations and onboarding (TOPS) - E6.4 Monitoring and backups (MON) - E4.7 Production readiness and data protection (CLD) - E4.8 Security, export and partners (SEC, SHA, DB, REL, GTM). 25 stories (18 moved, 7 new).
 
-### E4.2 Licence system
+**Not in the Cloud beta:** billing, public self-serve sign-up, quotas and the support console (M6); store submission (M6; partners use TestFlight and Play testing builds, M3-MOB-02); external pen test and WAF (M6); SAML/SCIM and OIDC login (M6); the Self-hosted edition (section 7a).
 
-- **M4-LIC-01** - Licence format and verifier. Size: L - Owner: Claude - Deps: M4-BND-01
-  - [ ] Compact JWS signed EdDSA (Ed25519) with a `kid` header carrying customer, edition, asset-band limit, enabled modules, expiry, support tier; verified offline with `jose`/Node crypto and embedded public keys (multiple kids for rotation).
-  - [ ] Tampered payload, wrong key, unknown `kid` and malformed tokens are rejected with distinct errors; verified at boot and daily by the scheduler.
-- **M4-LIC-02** - Enforcement states. Size: M - Owner: Claude - Deps: M4-LIC-01
-  - [ ] State machine: ok, warning at 90% of asset limit, warning 30 days before expiry, grace for 30 days after expiry, then read-only; never lockout of export; Community licence (250 assets, core features only) supported.
-  - [ ] Clock-rollback detection (monotonic high-water mark) does not extend a licence; asset-limit counts exclude archived/disposed assets.
-  - [ ] Read-only mode blocks writes with a clear problem type while reads, login and export still work; full state table covered by tests (also run in the PR pipeline).
-- **M4-LIC-03** - Licence issuing tool and key custody. Size: M - Owner: Both - Deps: M4-LIC-01, F-12
-  - [ ] Offline CLI (founder-run) issues licences from a customer record; signing key never in the repo or CI; documented rotation and revocation story (expiry-based, since no phone-home).
-  - [ ] Issues the Community licence template and a 30-day evaluation licence.
-- **M4-LIC-04** - Licence UI and notices. Size: M - Owner: Both - Deps: M4-LIC-02
-  - [ ] Admin screen shows customer, edition, limits, usage, expiry, state, and an upload-new-licence action (hot reload without restart); warnings appear as in-app banner and email to Owners.
+### E6.1 Cloud infrastructure (moved from M6)
 
-### E4.3 Release engineering and tests
+- **M6-INF-01** - Terraform baseline. Size: L - Owner: Claude - Deps: F-16
+  - [ ] Terraform (state in S3 with locking) for accounts/environments (dev, staging, prod), VPC with private subnets, KMS keys per environment, ECR, S3 buckets (attachments/exports/imports with SSE-KMS and versioning), IAM least privilege, GitHub OIDC roles; plan on PR, apply on merge with approval.
+  - _Re-plan 2026-12-02:_ region ap-south-1 (Mumbai) for the Cloud beta (plan decision 29), unless the founder picks another provider (F-16).
+- **M6-INF-02** - Data tier. Size: L - Owner: Claude - Deps: M6-INF-01
+  - [ ] RDS PostgreSQL 18 Multi-AZ with PITR, roles `migrator`/`app` created, parameter group; PgBouncer 1.26.1+ as an ECS service in transaction mode with `max_prepared_statements` (RDS Proxy not used); small ElastiCache Redis; connection limits sized from load tests.
+- **M6-INF-03** - Application tier and edge. Size: L - Owner: Claude - Deps: M6-INF-02, M1-WEB-10
+  - [ ] ECS Fargate services `api`, `worker`, `scheduler`, ClamAV; ALB accepting only CloudFront; CloudFront serving the static web export from S3 with SPA fallback, `/v1/*` routed to the ALB, response-headers policy for CSP/HSTS; cookie-less file domain.
+  - [ ] Deep-link, refresh and QR-URL Playwright tests pass against the deployed edge.
+- **M6-INF-04** - Delivery pipeline. Size: M - Owner: Claude - Deps: M6-INF-03, M1-CI-04
+  - [ ] Merge to `main` builds, scans, pushes by SHA; staging deploy runs the `migrate` task first, then services by digest with circuit-breaker rollback; manual approval promotes the same digest to prod; smoke and synthetic checks gate promotion.
+- **M6-INF-05** - Cloud adapters in production. Size: M - Owner: Claude - Deps: M6-INF-01, M1-PLAT-08, M1-PLAT-09
+  - [ ] KMS `KeyProvider` with `tenant_id` + purpose encryption context, Secrets Manager `SecretsProvider`, SES `MailAdapter` (SPF/DKIM/DMARC, bounce/complaint handling), S3 storage in production configuration; existing encrypted data migrates without loss in staging rehearsal.
 
-- **M4-REL-01** - Release pipeline. Size: L - Owner: Claude - Deps: M1-CI-04, M4-BND-05
-  - [ ] A semver tag on a commit that passed staging promotes the backend digest (no rebuild) and builds `caddy-web` from the same commit; both pass the Trivy gate, get an SBOM and are signed with cosign v3 key-based (`--key`); the public key ships in the bundle for offline verification.
-  - [ ] Release notes and an upgrade guide are generated from templates and attached; the pipeline never blocks the main (dev) track.
-- **M4-REL-02** - Licence-gated registry. Size: M - Owner: Both - Deps: M4-REL-01, F-13
-  - [ ] Private registry supporting OCI 1.1 referrers (signatures verifiable); per-customer pull credentials issued by the licence tool, revocable; documented `cosign verify` commands.
-- **M4-REL-03** - Upgrade mechanics. Size: M - Owner: Claude - Deps: M4-BND-06
-  - [ ] Expand/contract-only migrations enforced by a CI migration classifier (contract steps allowed only in a later release); any supported version upgrades directly to latest.
-  - [ ] Pre-upgrade backup prompt, automatic migration, health-gated rollback by digest; downtime under 5 minutes measured.
-- **M4-REL-04** - Fresh-install test. Size: M - Owner: Claude - Deps: M4-BND-06
-  - [ ] CI job installs the bundle on a clean ephemeral Linux host and runs the smoke flow (login, import, scan resolve, export, licence page); install time under 30 minutes recorded.
-- **M4-REL-05** - N-2 to latest upgrade test. Size: L - Owner: Claude - Deps: M4-REL-03
-  - [ ] Installs each supported prior release (N-2, N-1) with seeded data, upgrades to the candidate, then reruns the isolation suite, the smoke flow and the licence state checks.
-  - [ ] Pre-release tags (for example 0.1 to 0.3) are cut early so the test is not vacuous before three real releases exist.
-- **M4-REL-06** - Mobile TLS test. Size: M - Owner: Both - Deps: M4-BND-05, M3-MOB-03
-  - [ ] Expo app tested against a customer-supplied cert chained to a private CA and against `tls internal`; the latter is expected to fail on Android without MDM-installed trust and the docs say so.
+### E4.6 Organisations and onboarding
 
-### E4.4 Self-hosted auth, export, docs and partners
+- **M4-TOPS-01** - Operator console. Size: L - Owner: Both - Deps: M1-TEN-07, M1-TEN-09, M1-AUTH-04
+  - [ ] A separate operator sign-in for us (its own accounts and sessions, never a tenant login; operator accounts created only by a CLI), MFA always required, short sessions.
+  - [ ] Lists organisations with plan, active assets, users and creation date (aggregate counts only); **no access to tenant data** (no asset, person, file or audit reads), enforced by a database role limited to control-plane tables and the counts, and tested.
+  - [ ] Creates an organisation and invites its first owner through `bootstrapTenant` (M1-TEN-09): invite-based onboarding for design partners; resend an invitation; suspend and reactivate (tenant status from M1-TEN-07: a suspended organisation's requests and jobs are refused, its data kept).
+  - [ ] Every operator action goes to a control-plane operator audit log (operator, action, organisation, time, IP); tests prove an operator session cannot call tenant routes.
+- **M4-TOPS-02** - Switch organisation on web and phone. Size: M - Owner: Both - Deps: M1-AUTH-03, M3-MOB-04
+  - [ ] A person whose email has logins in several organisations (the login identity already allows it; sign-in already has a choose-organisation step) gets **Switch organisation** in the web profile menu and on the mobile Me tab, listing only their own organisations.
+  - [ ] Switching opens a session (web) or token pair (phone) for the other organisation; nothing of the previous organisation stays on screen or in the phone's caches, and the phone's retry queue never sends an action to the wrong organisation.
+  - [ ] Isolation tests: a switch never reaches an organisation where the person has no login; the switch is audited.
+- **M4-TOPS-03** - First-run onboarding of an invited organisation. Size: M - Owner: Both - Deps: M4-TOPS-01, M2-IMP-08, M2-TAG-03
+  - [ ] Carved out of M6-TOPS-01: when the invited owner first signs in, a short guided set-up: organisation details, currency, invite teammates, import prompt (spreadsheet), print the first labels; every step skippable and reachable again from Settings.
+  - [ ] Activation events (first asset, 100 assets, first label printed) recorded for the beta metrics (decision 20).
+- **M6-TOPS-02** - Tenant lifecycle. Size: M - Owner: Claude - Deps: M6-TOPS-01
+  - [ ] Suspend, cancel, retention window, scheduled purge (all data, files, search/cache entries) as audited per-tenant jobs; per-tenant logical export used for single-tenant restore requests with a documented runbook.
+  - _Re-plan 2026-12-02:_ suspend and reactivate are driven from the operator console (M4-TOPS-01).
 
-- **M4-SHA-01** - Built-in OIDC login. Size: L - Owner: Claude - Deps: M1-AUTH-03
-  - [ ] Admin configures Google, Microsoft or a generic OIDC provider (discovery URL, client id/secret envelope-encrypted); login via authorization code + PKCE; account linking by verified email; just-in-time user creation optional and role-mapped.
-  - [ ] Works in the web app and for the mobile app (system browser); security tests for state/nonce, redirect-URI validation and email-verification claims.
-- **M4-SHA-02** - Full tenant data export. Size: M - Owner: Claude - Deps: M2-IMP-01
-  - [ ] Owner-only job exports every entity as CSV plus a JSON bundle (and attachments) as a downloadable archive; works in read-only licence mode.
-  - [ ] Export re-imports into a new install through the M2 importers for the core entities (round-trip test).
-- **M4-SHA-03** - Operator documentation set. Size: L - Owner: Claude - Deps: M4-BND-06
-  - [ ] Install, upgrade, backup/restore, TLS modes, BYO Postgres/S3, licence management, shared-responsibility matrix, hardening guide (non-root, firewall, only 80/443), troubleshooting, supported-versions policy (N-2).
-  - [ ] Docs verified by following them verbatim on a clean host (M4-SHA-06).
+### E6.4 Monitoring and backups (moved from M6)
+
+- **M6-MON-01** - Observability stack. Size: M - Owner: Both - Deps: M6-INF-03, F-22
+  - [ ] OpenTelemetry to the chosen backend, golden-signal dashboards, per-route and per-queue panels, `tenant_id` as trace/log attribute only; Sentry wired for api, web and mobile.
+- **M6-MON-02** - Alerting, status page and runbooks. Size: M - Owner: Both - Deps: M6-MON-01
+  - [ ] Alarms on availability SLO (99.9% proposal), p95 budgets, queue age, DB saturation, failed deploys; on-call route to the founder; public status page; synthetic checks for login and scan flow; runbooks for the top ten incident types.
+  - _Re-plan 2026-12-02:_ the on-call route to the founder's phone, error tracking and uptime/synthetic checks are required for the beta; the public status page may wait for M6.
+- **M6-MON-03** - Backups and timed restore drill (never cut). Size: M - Owner: Both - Deps: M6-INF-02
+  - [ ] PITR, daily snapshots retained 35 days, cross-region encrypted copy, S3 versioning; a timed restore into a fresh environment is executed and recorded against RPO 15 min / RTO 4 h; quarterly repeat scheduled.
+
+### E4.7 Production readiness and data protection
+
+- **M4-CLD-01** - Production configuration. Size: M - Owner: Claude - Deps: M6-INF-03, M6-INF-05
+  - [ ] HTTPS only (HSTS), secure cookies (`SESSION_COOKIE_SECURE=true`), real email through the cloud mail adapter, `WEB_BASE_URL` and the scan URL on the final domain so printed labels and mailed links are right; the api refuses to start in production with a `localhost` or plain-HTTP address.
+  - [ ] Real client IP: `TRUST_PROXY` set to the edge hops (CloudFront and the load balancer) so per-IP throttling, security events and audit rows see the caller's address; a forged `X-Forwarded-For` is not believed (test).
+  - [ ] The remaining development defaults are reviewed and listed in the runbook (secrets from the secrets store, debug off, CORS, upload limits, demo seed off).
+- **M4-CLD-02** - The mobile app defaults to the Cloud address. Size: S - Owner: Claude - Deps: M3-MOB-03, M4-CLD-01
+  - [ ] Beta and store builds connect to the Cloud address by default (per EAS profile); entering another server address or scanning a setup QR moves under "Advanced"; an MDM-preset address still wins.
+  - [ ] Recorded as an engineering decision when built (follows plan decision 29).
+- **M4-CLD-03** - Data protection (India DPDP Act). Size: M - Owner: Both - Deps: F-11, F-31, M4-DB-02, M4-SHA-02
+  - [ ] Privacy notice, terms and DPA (we act for the customer organisation as its processor; for our own sign-up data we decide) published and linked from sign-in, invitations and the app; a grievance contact.
+  - [ ] Breach-response runbook (who tells the customer organisation, how fast, and what it needs for its own reports to the Data Protection Board and the people affected), rehearsed once.
+  - [ ] Erasure of a person on request and the organisation offboarding purge (M4-DB-02) work end to end; retention periods written down; subprocessor list (cloud, email, error tracking, monitoring) current.
+
+### E4.8 Security, export and partners
+
+- **M6-SEC-01** - Isolation verification on the real stack. Size: M - Owner: Claude - Deps: M6-INF-02
+  - [ ] The full isolation suite (direct-partition, NULLIF, negative control) runs against the staging cell through the production PgBouncer configuration; role audit confirms `app` has no BYPASSRLS and no privileges on partitions in RDS.
 - **M4-SHA-04** - Security review before real users. Size: L - Owner: Both - Deps: M4-REL-04
   - [ ] ASVS L2 self-assessment completed with evidence links; dependency, secret and container scans clean; manual tenant-isolation attack session by a fresh sub-agent given only the repo (no prior context), findings fixed.
   - [ ] Threat model updated for the self-hosted deployment; interim external review is a founder decision (see section 12), since the formal pen test is scheduled in M6.
-- **M4-SHA-05** - Design-partner onboarding kit. Size: M - Owner: Both - Deps: M4-SHA-03, F-10, F-11
-  - [ ] Partner agreement and licence terms (F-11) attached to each issued licence; a guided first-install call checklist; feedback channel; weekly check-in template.
-  - [ ] Manual capture of the decision-20 keep/kill metrics (import success on real data, scanning comparison, willingness to pay vs Snipe-IT hosted) in a tracker.
-- **M4-SHA-06** - M4 founder acceptance (UX). Size: S - Owner: Founder - Deps: all M4 stories, F-14
-  - [ ] Founder installs on a clean VM using only the docs, upgrades once, restores a backup, and signs off; at least one external partner has completed an install.
-
-### E4.5 Database roles and retention
-
+  - _Re-plan 2026-12-02:_ the review covers the Cloud beta stack (threat model for the hosted deployment); real partner data arrives before the M6 pen test, so F-29 decides on an interim external review.
 - **M4-DB-01** - Narrow DB role and separate pool for identity-schema lookups. Size: M - Owner: Claude - Deps: M1-TEN-08, M1-AUTH-02
   - [ ] The `app` role cannot SELECT `identity.credential` (permission denied, 42501); the app role loses access to `identity.credential` and `identity.session`.
   - [ ] Login still works through a separate identity pool that uses the narrow role; the isolation suite is updated for the new grants (direct and through PgBouncer).
+  - _Re-plan 2026-12-02:_ required before real partner data is on the Cloud beta.
 - **M4-DB-02** - Retention DB role for audit/asset_history partition drops, tenant offboarding purge and DSAR deletion. Size: M - Owner: Claude - Deps: M1-TEN-06, M1-PLAT-04
   - [ ] A dedicated retention role runs partition drops, offboarding purge and DSAR deletion; the `app` role still cannot DELETE or DROP.
   - [ ] Each purge is audited and tested with two tenants (purging one leaves the other's rows intact).
+  - _Re-plan 2026-12-02:_ also serves erasure requests under the India DPDP Act (M4-CLD-03).
+- **M4-REL-03** - Upgrade mechanics. Size: M - Owner: Claude - Deps: M4-BND-06
+  - [ ] Expand/contract-only migrations enforced by a CI migration classifier (contract steps allowed only in a later release); any supported version upgrades directly to latest.
+  - [ ] Pre-upgrade backup prompt, automatic migration, health-gated rollback by digest; downtime under 5 minutes measured.
+  - _Re-plan 2026-12-02:_ in the Cloud beta this is the expand/contract migration classifier (deploys without downtime); the `upgrade.sh` backup prompt and rollback by digest come with the Self-hosted edition (section 7a).
+- **M4-SHA-02** - Full tenant data export. Size: M - Owner: Claude - Deps: M2-IMP-01
+  - [ ] Owner-only job exports every entity as CSV plus a JSON bundle (and attachments) as a downloadable archive; works in read-only licence mode.
+  - [ ] Export re-imports into a new install through the M2 importers for the core entities (round-trip test).
+  - _Re-plan 2026-12-02:_ kept in the Cloud beta for data portability and DPDP requests; "works in read-only licence mode" applies once the Self-hosted edition exists.
+- **M6-SEC-04** - Compliance pack. Size: M - Owner: Both - Deps: F-11, F-20
+  - [ ] Trust/security page, DPA, subprocessor list, incident-response plan with 72 h notification, access-review process; compliance-automation tooling connected and policies adopted for SOC 2 Type I readiness.
+  - _Re-plan 2026-12-02:_ trust page, DPA, subprocessor list and incident-response plan are needed for the beta (with M4-CLD-03); the SOC 2 tooling and policies complete by M6.
+- **M6-GTM-02** - Support process. Size: S - Owner: Both - Deps: F-27
+  - [ ] Support inbox and ticket workflow, response targets per tier, incident communication templates.
+  - _Re-plan 2026-12-02:_ a support inbox and response targets for the design partners in the beta; per-tier targets for paid plans at M6.
+- **M4-SHA-05** - Design-partner onboarding kit. Size: M - Owner: Both - Deps: M4-SHA-03, F-10, F-11
+  - [ ] Partner agreement and licence terms (F-11) attached to each issued licence; a guided first-install call checklist; feedback channel; weekly check-in template.
+  - [ ] Manual capture of the decision-20 keep/kill metrics (import success on real data, scanning comparison, willingness to pay vs Snipe-IT hosted) in a tracker.
+  - _Re-plan 2026-12-02:_ partners sign a design-partner agreement (F-11) and sign in on the Cloud beta; no licence file; the M4-SHA-03 dependency is replaced by the user guides and the onboarding of M4-TOPS-03.
+- **M4-CLD-04** - Cloud beta founder acceptance (UX). Size: S - Owner: Founder - Deps: all Cloud beta stories, F-10
+  - [ ] Founder runs the exit-criteria script on the production beta and signs off; at least 5 design partners have signed in from web and phone.
 
 ---
 
 ## 6. Milestone M5 - Importer, licences, reports, webhooks, API completeness
 
-**Goal.** Close the feature gaps that make Snipe-IT migrations and daily operation credible: a one-click Snipe-IT importer, software licences with seats and expiry, reports and a dashboard, signed webhooks, an audit log UI, and a REST API that is complete, documented and conformance-tested. Shipped as monthly self-hosted releases to the design partners.
+**Goal.** Close the feature gaps that make Snipe-IT migrations and daily operation credible: a one-click Snipe-IT importer, software licences with seats and expiry, reports and a dashboard, signed webhooks, an audit log UI, and a REST API that is complete, documented and conformance-tested. Shipped to the Cloud beta and its design partners as it is built (re-planned 2026-12-02, plan decision 29; this was "monthly self-hosted releases").
 
 **Exit criteria (demoable outcome).** (1) A seeded Snipe-IT instance with 5,000 assets, users, licences, accessories, consumables and history is imported through the wizard (URL + token) with progress, resumability after a forced restart, and a verified object-count reconciliation; (2) licences with seats are assigned to people/assets and an expiring licence triggers an alert; (3) the dashboard and ten standard reports render with filters and export to CSV/XLSX; (4) a webhook endpoint receives HMAC-signed events, survives a failing receiver with retries, and the delivery log shows replay; (5) the audit log screen filters and exports; (6) a script using only the generated client and an API key performs the full custody workflow, and the CI parity gate proves every UI action has an endpoint.
 
@@ -1418,41 +1455,26 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 - **M5-QA-01** - Performance regression pass. Size: S - Owner: Claude - Deps: M5-RPT-03, M5-LIC-02
   - [ ] Nightly perf budgets (list, search, scan, reports, dashboard) re-run on the full data model with 2 x 50k assets and 5k licences; regressions fixed or budgets consciously amended.
 - **M5-BUF-01** - Partner feedback buffer. Size: L - Owner: Both - Deps: M4-SHA-05
-  - [ ] Reserved capacity (about 20% of the milestone) for defects and top-voted requests from design partners; each monthly self-hosted release ships with notes.
+  - [ ] Reserved capacity (about 20% of the milestone) for defects and top-voted requests from design partners; each release to the Cloud beta ships with notes.
 - **M5-UX-01** - M5 founder acceptance. Size: S - Owner: Founder - Deps: all M5 stories
   - [ ] Founder runs the exit-criteria script, including a Snipe-IT migration of a real instance if a partner supplies one.
 
 ---
 
-## 7. Milestone M6 - Cloud SaaS launch
+## 7. Milestone M6 - Cloud launch
 
-**Goal.** Run the same image as a multi-tenant Cloud service on AWS with self-serve signup, Stripe billing, monitoring, tested backups and an external penetration test, and get the Expo app through store review. Cloud is the default way to buy; Self-hosted continues unchanged.
+**Goal.** Open the Cloud service (live since the M4 Cloud beta) to the public: billing (Stripe, or Razorpay for India alongside or instead; founder decision F-17), public self-serve sign-up with email verification and abuse controls, the store apps through review, an external penetration test, hardening, quotas and a support console, public docs and onboarding polish, and the SAML/SCIM add-on (re-planned 2026-12-02, plan decision 29). Cloud is the way to buy; the Self-hosted edition is built only on demand (section 7a).
 
-**Exit criteria (demoable outcome).** A stranger signs up at the public URL, verifies email, lands in an onboarding wizard, imports a spreadsheet, pays through Stripe (or stays on Free with 250 active assets), invites a colleague, signs in on the store-installed mobile app and scans a label. Operationally: dashboards and alerts are live; a timed PITR restore drill has been executed and recorded; the external pen test with multi-tenant scope reports zero open cross-tenant findings; the isolation suite passes against the staging cell through PgBouncer; the store apps are approved; the status page and support inbox exist; the go/no-go checklist is signed.
+**Exit criteria (demoable outcome).** A stranger signs up at the public URL, verifies email, lands in the onboarding (M4-TOPS-03), imports a spreadsheet, pays through the chosen provider (or stays on Free with 250 active assets), invites a colleague, signs in on the store-installed mobile app and scans a label. Operationally: the external pen test with multi-tenant scope reports zero open cross-tenant findings; the load test and capacity model are done; the store apps are approved; the status page and support inbox exist; the dashboards, alerts, restore drill and isolation run proven in the Cloud beta are re-run; the go/no-go checklist is signed.
 
-**Epics:** E6.1 Cloud infrastructure (INF) - E6.2 Multi-tenant operations (TOPS) - E6.3 Billing and entitlements (BILL) - E6.4 Monitoring, backups, capacity (MON) - E6.5 Security and compliance (SEC) - E6.6 SSO add-on (SSO) - E6.7 Mobile launch (MOBL) - E6.8 Go-to-market and launch (GTM, LAUNCH). 32 stories.
-
-### E6.1 Cloud infrastructure
-
-- **M6-INF-01** - Terraform baseline. Size: L - Owner: Claude - Deps: F-16
-  - [ ] Terraform (state in S3 with locking) for accounts/environments (dev, staging, prod), VPC with private subnets, KMS keys per environment, ECR, S3 buckets (attachments/exports/imports with SSE-KMS and versioning), IAM least privilege, GitHub OIDC roles; plan on PR, apply on merge with approval.
-- **M6-INF-02** - Data tier. Size: L - Owner: Claude - Deps: M6-INF-01
-  - [ ] RDS PostgreSQL 18 Multi-AZ with PITR, roles `migrator`/`app` created, parameter group; PgBouncer 1.26.1+ as an ECS service in transaction mode with `max_prepared_statements` (RDS Proxy not used); small ElastiCache Redis; connection limits sized from load tests.
-- **M6-INF-03** - Application tier and edge. Size: L - Owner: Claude - Deps: M6-INF-02, M1-WEB-10
-  - [ ] ECS Fargate services `api`, `worker`, `scheduler`, ClamAV; ALB accepting only CloudFront; CloudFront serving the static web export from S3 with SPA fallback, `/v1/*` routed to the ALB, response-headers policy for CSP/HSTS; cookie-less file domain.
-  - [ ] Deep-link, refresh and QR-URL Playwright tests pass against the deployed edge.
-- **M6-INF-04** - Delivery pipeline. Size: M - Owner: Claude - Deps: M6-INF-03, M1-CI-04
-  - [ ] Merge to `main` builds, scans, pushes by SHA; staging deploy runs the `migrate` task first, then services by digest with circuit-breaker rollback; manual approval promotes the same digest to prod; smoke and synthetic checks gate promotion.
-- **M6-INF-05** - Cloud adapters in production. Size: M - Owner: Claude - Deps: M6-INF-01, M1-PLAT-08, M1-PLAT-09
-  - [ ] KMS `KeyProvider` with `tenant_id` + purpose encryption context, Secrets Manager `SecretsProvider`, SES `MailAdapter` (SPF/DKIM/DMARC, bounce/complaint handling), S3 storage in production configuration; existing encrypted data migrates without loss in staging rehearsal.
+**Epics:** E6.2 Multi-tenant operations (TOPS) - E6.3 Billing and entitlements (BILL) - E6.4 Capacity (MON) - E6.5 Security (SEC) - E6.6 SSO and OIDC (SSO, SHA) - E6.7 Mobile launch (MOBL) - E6.8 Go-to-market and launch (GTM, LAUNCH). 21 stories (the 2026-12-02 re-plan moved 13 to the Cloud beta and brought M4-SHA-01 here).
 
 ### E6.2 Multi-tenant operations
 
 - **M6-TOPS-01** - Self-serve signup and onboarding. Size: L - Owner: Both - Deps: M1-TEN-09, M6-INF-05
   - [ ] Signup with email verification, bot/abuse controls and rate limits; tenant bootstrapped in seconds; onboarding wizard (organisation type templates, import prompt, invite teammates, print first labels).
   - [ ] Funnel events captured (signup, first asset, 100 assets, first label printed) for the activation metric.
-- **M6-TOPS-02** - Tenant lifecycle. Size: M - Owner: Claude - Deps: M6-TOPS-01
-  - [ ] Suspend, cancel, retention window, scheduled purge (all data, files, search/cache entries) as audited per-tenant jobs; per-tenant logical export used for single-tenant restore requests with a documented runbook.
+  - _Re-plan 2026-12-02:_ the onboarding wizard pieces for invited organisations moved to the Cloud beta as M4-TOPS-03; this story keeps public self-serve sign-up (anyone creates an organisation) with email verification, bot/abuse controls and rate limits, and the sign-up funnel events.
 - **M6-TOPS-03** - Quotas and noisy-neighbour controls. Size: M - Owner: Claude - Deps: M5-API-02
   - [ ] Per-tenant concurrency limits for jobs, import/export quotas, storage quotas by tier; per-tenant usage and error views from logs/traces to find noisy tenants.
 - **M6-TOPS-04** - Support console and impersonation. Size: M - Owner: Claude - Deps: M1-TEN-07
@@ -1462,6 +1484,7 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 
 - **M6-BILL-01** - Stripe products and checkout. Size: L - Owner: Both - Deps: F-17, M6-TOPS-01
   - [ ] Products/prices for Free (250), Starter (500), Pro (2,500), Enterprise (custom) in test then live mode; Checkout, customer portal, idempotent webhook handler (signature verified, replay safe).
+  - _Re-plan 2026-12-02:_ payment provider is a founder decision (F-17): Stripe, Razorpay for India, or both; the story applies to the chosen provider behind the same `EntitlementSource`.
 - **M6-BILL-02** - Entitlements and active-asset meter. Size: L - Owner: Claude - Deps: M6-BILL-01, M4-LIC-02
   - [ ] `EntitlementSource` backed by active Stripe subscription items; usage meter counts active assets (retired/disposed excluded) and enforces the Free limit with a clear UX; module flags checked identically to the Self-hosted licence path.
 - **M6-BILL-03** - Plan changes, dunning and tax. Size: M - Owner: Both - Deps: M6-BILL-01
@@ -1469,30 +1492,24 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 - **M6-BILL-04** - Entitlement parity tests. Size: S - Owner: Claude - Deps: M6-BILL-02
   - [ ] One test matrix runs the same feature-flag assertions against the Stripe source and the licence source; asset-limit and read-only behaviours match the specified rules.
 
-### E6.4 Monitoring, backups and capacity
+### E6.4 Capacity
 
-- **M6-MON-01** - Observability stack. Size: M - Owner: Both - Deps: M6-INF-03, F-22
-  - [ ] OpenTelemetry to the chosen backend, golden-signal dashboards, per-route and per-queue panels, `tenant_id` as trace/log attribute only; Sentry wired for api, web and mobile.
-- **M6-MON-02** - Alerting, status page and runbooks. Size: M - Owner: Both - Deps: M6-MON-01
-  - [ ] Alarms on availability SLO (99.9% proposal), p95 budgets, queue age, DB saturation, failed deploys; on-call route to the founder; public status page; synthetic checks for login and scan flow; runbooks for the top ten incident types.
-- **M6-MON-03** - Backups and timed restore drill (never cut). Size: M - Owner: Both - Deps: M6-INF-02
-  - [ ] PITR, daily snapshots retained 35 days, cross-region encrypted copy, S3 versioning; a timed restore into a fresh environment is executed and recorded against RPO 15 min / RTO 4 h; quarterly repeat scheduled.
 - **M6-MON-04** - Load test and capacity model. Size: M - Owner: Claude - Deps: M6-INF-03
   - [ ] Load tests approximate one cell at 500 active tenants, 2M assets and 100 requests/s sustained; capacity limits and cost per 1,000 assets and per tenant are measured for the gross-margin model.
 
 ### E6.5 Security and compliance
 
-- **M6-SEC-01** - Isolation verification on the real stack. Size: M - Owner: Claude - Deps: M6-INF-02
-  - [ ] The full isolation suite (direct-partition, NULLIF, negative control) runs against the staging cell through the production PgBouncer configuration; role audit confirms `app` has no BYPASSRLS and no privileges on partitions in RDS.
 - **M6-SEC-02** - External penetration test. Size: L - Owner: Both - Deps: M6-SEC-01, F-21
   - [ ] Scope document (tenant isolation first, then auth, files, webhooks, import) delivered to the vendor with two test tenants; test runs on staging; all critical/high findings fixed and retested; zero open cross-tenant findings before launch.
 - **M6-SEC-03** - DAST, WAF and hardening. Size: M - Owner: Claude - Deps: M6-INF-03
   - [ ] Nightly DAST against staging; WAF managed rules and bot control on CloudFront; ASVS L2 checklist complete; CSP/HSTS verified.
-- **M6-SEC-04** - Compliance pack. Size: M - Owner: Both - Deps: F-11, F-20
-  - [ ] Trust/security page, DPA, subprocessor list, incident-response plan with 72 h notification, access-review process; compliance-automation tooling connected and policies adopted for SOC 2 Type I readiness.
 
-### E6.6 SSO add-on
+### E6.6 SSO add-on and OIDC login
 
+- **M4-SHA-01** - Built-in OIDC login. Size: L - Owner: Claude - Deps: M1-AUTH-03
+  - [ ] Admin configures Google, Microsoft or a generic OIDC provider (discovery URL, client id/secret envelope-encrypted); login via authorization code + PKCE; account linking by verified email; just-in-time user creation optional and role-mapped.
+  - [ ] Works in the web app and for the mobile app (system browser); security tests for state/nonce, redirect-URI validation and email-verification claims.
+  - _Re-plan 2026-12-02:_ moved from M4 to M6 (Google/Microsoft sign-in for the Cloud edition); pull it into the Cloud beta if a design partner needs it; the generic-OIDC set-up for self-hosted installs is built with that edition.
 - **M6-SSO-01** - SAML via the SSO vendor. Size: L - Owner: Claude - Deps: M1-TEN-08, F-18
   - [ ] SSO behind an adapter (vendor swappable); per-tenant SAML connection setup, JIT provisioning with role mapping, domain verification, enforce-SSO setting; entitlement-gated (Pro add-on, Enterprise included).
 - **M6-SSO-02** - SCIM directory sync (Could). Size: L - Owner: Claude - Deps: M6-SSO-01
@@ -1515,12 +1532,85 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 
 - **M6-GTM-01** - Public docs, pricing and migration content. Size: L - Owner: Both - Deps: M5-API-04, F-23, F-25
   - [ ] Public docs site, changelog, pricing page ("no minimum band", "retired assets don't count", API on every tier), "Migrate from Snipe-IT" guide, Google Admin import guide; comparison pages reviewed for facts and legal.
-- **M6-GTM-02** - Support process. Size: S - Owner: Both - Deps: F-27
-  - [ ] Support inbox and ticket workflow, response targets per tier, incident communication templates.
 - **M6-LAUNCH-01** - Launch readiness review. Size: M - Owner: Both - Deps: all M6 stories except LAUNCH-02
   - [ ] Go/no-go checklist covering pen-test closure, restore drill, store approval, billing in live mode, status page, support readiness, DPA and legal pages; open risks accepted in writing.
 - **M6-LAUNCH-02** - M6 founder acceptance (UX). Size: S - Owner: Founder - Deps: M6-LAUNCH-01
   - [ ] Founder completes the exit-criteria script as a new customer, end to end, including a real payment refund test.
+
+---
+
+## 7a. Self-hosted edition (later, on demand)
+
+**Postponed 2026-12-02 (plan decision 29): built only if customers ask.** These were the M4 stories of the 2026-11-17 plan; they are kept, not deleted, under their original IDs. The codebase already keeps the dependency adapters (storage, mail, keys, entitlements), so nothing built is wasted. When the edition is scheduled, the goal and exit criteria below apply, and the stories that moved to the Cloud beta (M4-REL-03, M4-SHA-02, M4-SHA-04, M4-DB-01, M4-DB-02) and M6 (M4-SHA-01) are already done. Founder tasks F-12, F-13 and F-14 start only then.
+
+**Goal (when built).** Ship the single-tenant edition as a verified, signed, upgradable Docker Compose bundle that a customer can install in under 30 minutes on a Linux host, with offline licence verification and no mandatory phone-home.
+
+**Exit criteria (when built).** On a clean Linux VM the founder follows only the install guide: pulls signed images from the licence-gated registry, supplies a licence file and TLS certificate, runs `install.sh`, logs in as the bootstrapped Owner, imports a spreadsheet, scans with the Expo app via a setup QR, then runs `upgrade.sh` to a newer release without data loss. CI proves the same automatically: a fresh install, an N-2 to latest upgrade with seeded data, the licence state machine (valid, 90% warning, expiring, grace, read-only, tampered, unknown `kid`, clock rollback) and the mobile TLS test. At least one customer is running it on their own host.
+
+**Epics:** E4.1 Bundle and adapters (BND) - E4.2 Licence system (LIC) - E4.3 Release engineering and tests (REL) - E4.4 Self-hosted docs and acceptance (SHA). 17 stories.
+
+**Not in the first Self-hosted release (v2, per plan decision 27):** Helm chart, air-gapped install, self-hosted SAML/SCIM via Keycloak, Vault/KMS key adapter; push relay is v1.1.
+
+### E4.1 Bundle and adapters
+
+- **M4-BND-01** - Self-hosted adapters and secrets. Size: M - Owner: Claude - Deps: M1-PLAT-08, M2-FILE-01
+  - [ ] `KeyProvider` master key from a Docker secret file; `SecretsProvider` from env/secret files; `EntitlementSource` reads the licence (M4-LIC-01); `PushAdapter` is a no-op; S3-compatible and local-filesystem storage both verified in the bundle.
+  - [ ] Key rotation procedure (re-wrap data keys) tested; loss of the master key is documented as unrecoverable for encrypted credentials.
+- **M4-BND-02** - Observability for operators. Size: S - Owner: Claude - Deps: M1-OPS-01
+  - [ ] JSON logs to stdout, Prometheus `/metrics` on an internal port, optional OTLP exporter via env; `support-bundle.sh` collects redacted logs, versions, config (secrets stripped) and licence status.
+- **M4-BND-03** - First-run bootstrap. Size: M - Owner: Claude - Deps: M1-TEN-09, M4-BND-01
+  - [ ] `migrate` seeds exactly one tenant (`CONTROL_PLANE_MODE=local`, cell `local`) and the Owner from `ADMIN_EMAIL`, using the same `bootstrapTenant` as Cloud; idempotent on restart.
+  - [ ] Owner receives a setup link by SMTP (or a one-time console link when SMTP is unconfigured) and is forced through MFA enrolment per tenant setting.
+- **M4-BND-04** - Compose bundle. Size: L - Owner: Claude - Deps: M4-BND-03, M1-REPO-03
+  - [ ] Versioned bundle: `docker-compose.yml`, `.env.example`, `Caddyfile`, profiles `bundled-db`, `bundled-storage`, `scan`; services caddy, api, worker, scheduler, migrate, postgres 18, PgBouncer 1.26.1+ (transaction mode, `max_prepared_statements` set), redis, minio, clamav; images by digest, no dev targets or bind-mounted sources.
+  - [ ] Only `caddy` publishes ports; containers run non-root with read-only root filesystems where possible; secrets as files.
+  - [ ] Bring-your-own Postgres 16/17/18 (`PGBOUNCER_UPSTREAM_URL`, `MIGRATOR_DATABASE_URL`) and bring-your-own S3 documented and tested in CI (matrix 16 and 18 minimum).
+  - [ ] Minimum host (4 vCPU, 8 GB RAM, about 10k assets) verified by a load test.
+- **M4-BND-05** - `caddy-web` image. Size: L - Owner: Claude - Deps: M1-WEB-10, M4-BND-04
+  - [ ] Caddy image with the static export baked in, SPA fallback, `/v1` reverse proxy, security headers with CSP using build-time script hashes, HSTS.
+  - [ ] TLS modes: customer certificate (default), public ACME (plus a DNS-plugin build), `tls internal` (evaluation only, clearly labelled).
+  - [ ] Browser tests (Playwright) pass against each TLS mode; headers asserted.
+- **M4-BND-06** - Operator scripts. Size: M - Owner: Claude - Deps: M4-BND-04
+  - [ ] `install.sh` (preflight: Docker 24+, Compose v2, ports, disk, RAM, DNS), `upgrade.sh` (version check against N-2, backup prompt, migrate, health gate, rollback by digest), `backup.sh`/`restore.sh` (pg_dump + object store + master key reminder), `support-bundle.sh`.
+  - [ ] A scripted restore drill on a clean host reproduces data exactly; documented timings.
+
+### E4.2 Licence system
+
+- **M4-LIC-01** - Licence format and verifier. Size: L - Owner: Claude - Deps: M4-BND-01
+  - [ ] Compact JWS signed EdDSA (Ed25519) with a `kid` header carrying customer, edition, asset-band limit, enabled modules, expiry, support tier; verified offline with `jose`/Node crypto and embedded public keys (multiple kids for rotation).
+  - [ ] Tampered payload, wrong key, unknown `kid` and malformed tokens are rejected with distinct errors; verified at boot and daily by the scheduler.
+- **M4-LIC-02** - Enforcement states. Size: M - Owner: Claude - Deps: M4-LIC-01
+  - [ ] State machine: ok, warning at 90% of asset limit, warning 30 days before expiry, grace for 30 days after expiry, then read-only; never lockout of export; Community licence (250 assets, core features only) supported.
+  - [ ] Clock-rollback detection (monotonic high-water mark) does not extend a licence; asset-limit counts exclude archived/disposed assets.
+  - [ ] Read-only mode blocks writes with a clear problem type while reads, login and export still work; full state table covered by tests (also run in the PR pipeline).
+- **M4-LIC-03** - Licence issuing tool and key custody. Size: M - Owner: Both - Deps: M4-LIC-01, F-12
+  - [ ] Offline CLI (founder-run) issues licences from a customer record; signing key never in the repo or CI; documented rotation and revocation story (expiry-based, since no phone-home).
+  - [ ] Issues the Community licence template and a 30-day evaluation licence.
+- **M4-LIC-04** - Licence UI and notices. Size: M - Owner: Both - Deps: M4-LIC-02
+  - [ ] Admin screen shows customer, edition, limits, usage, expiry, state, and an upload-new-licence action (hot reload without restart); warnings appear as in-app banner and email to Owners.
+
+### E4.3 Release engineering and tests
+
+- **M4-REL-01** - Release pipeline. Size: L - Owner: Claude - Deps: M1-CI-04, M4-BND-05
+  - [ ] A semver tag on a commit that passed staging promotes the backend digest (no rebuild) and builds `caddy-web` from the same commit; both pass the Trivy gate, get an SBOM and are signed with cosign v3 key-based (`--key`); the public key ships in the bundle for offline verification.
+  - [ ] Release notes and an upgrade guide are generated from templates and attached; the pipeline never blocks the main (dev) track.
+- **M4-REL-02** - Licence-gated registry. Size: M - Owner: Both - Deps: M4-REL-01, F-13
+  - [ ] Private registry supporting OCI 1.1 referrers (signatures verifiable); per-customer pull credentials issued by the licence tool, revocable; documented `cosign verify` commands.
+- **M4-REL-04** - Fresh-install test. Size: M - Owner: Claude - Deps: M4-BND-06
+  - [ ] CI job installs the bundle on a clean ephemeral Linux host and runs the smoke flow (login, import, scan resolve, export, licence page); install time under 30 minutes recorded.
+- **M4-REL-05** - N-2 to latest upgrade test. Size: L - Owner: Claude - Deps: M4-REL-03
+  - [ ] Installs each supported prior release (N-2, N-1) with seeded data, upgrades to the candidate, then reruns the isolation suite, the smoke flow and the licence state checks.
+  - [ ] Pre-release tags (for example 0.1 to 0.3) are cut early so the test is not vacuous before three real releases exist.
+- **M4-REL-06** - Mobile TLS test. Size: M - Owner: Both - Deps: M4-BND-05, M3-MOB-03
+  - [ ] Expo app tested against a customer-supplied cert chained to a private CA and against `tls internal`; the latter is expected to fail on Android without MDM-installed trust and the docs say so.
+
+### E4.4 Self-hosted docs and acceptance
+
+- **M4-SHA-03** - Operator documentation set. Size: L - Owner: Claude - Deps: M4-BND-06
+  - [ ] Install, upgrade, backup/restore, TLS modes, BYO Postgres/S3, licence management, shared-responsibility matrix, hardening guide (non-root, firewall, only 80/443), troubleshooting, supported-versions policy (N-2).
+  - [ ] Docs verified by following them verbatim on a clean host (M4-SHA-06).
+- **M4-SHA-06** - M4 founder acceptance (UX). Size: S - Owner: Founder - Deps: all M4 stories, F-14
+  - [ ] Founder installs on a clean VM using only the docs, upgrades once, restores a backup, and signs off; at least one external partner has completed an install.
 
 ---
 
@@ -1532,34 +1622,35 @@ These cannot be done by Claude and several have long external lead times, so the
 |---|---|---|---|---|---|
 | F-01 | GitHub organisation and repository, 2FA on all accounts, branch protection and required checks, Actions enabled | Sprint 0 | M1 start | Hours | S0-REPO-01, M1-CI-01 |
 | F-02 | Dev environment and test hardware: Docker Desktop, Node 24, pnpm; USB keyboard-wedge barcode scanner (and optionally Bluetooth), a label printer or laser printer plus label sheets (Avery 5160 / A4 3x8 / 2x1 roll), one low-end Android phone, one older iPhone, a current phone of each OS | Order during M1 | M2-TAG-04 (hardware), M3-QA-01 | 1-2 weeks shipping | M2 acceptance, M3 device matrix |
-| F-03 | Working product name, domain registration and DNS provider, business email on the domain | Sprint 0 (working name); final name/trademark check by M3 | Apple/Google org enrollment (M2), M4 registry/docs naming | Domain: same day; trademark search: days | F-05, F-06, F-07, M4-REL-02, M6 launch |
+| F-03 | Working product name, domain registration and DNS provider, business email on the domain | Sprint 0 (working name); final name/trademark check by M3 | Apple/Google org enrollment (M2); the final domain before the Cloud beta (M4: `WEB_BASE_URL` is printed on every label) | Domain: same day; trademark search: days | F-05, F-06, F-07, M4-CLD-01, M6 launch |
 | F-04 | Confirm legal entity, bank account, business address, tax IDs exist (prerequisite for D-U-N-S, store org accounts, Stripe) | Sprint 0 | M1 end | If an entity must be formed: weeks | F-05, F-06, F-07, F-17 |
 | F-05 | Request a D-U-N-S number for the legal entity (free) | Start of M1 | Apple/Google enrollment in M2 | Can take weeks (verify current turnaround) | F-06, F-07 |
 | F-06 | Apple Developer Program organisation enrollment (needs entity, D-U-N-S, website, domain email) | Start of M2 | M3 week 1 (TestFlight internal builds) | Verification can take 1-2+ weeks | M3-MOB-02 |
 | F-07 | Google Play Console organisation account; check current closed-testing requirements for new accounts and plan for them | Start of M2 | M3 week 1 (internal testing) | Verification days to weeks | M3-MOB-02 |
 | F-08 | Expo account and EAS. The free plan covers M3 development builds. Subscribe to the EAS Production plan (about $199/month plus usage, budgeted) before enabling OTA code signing (M3-QA-03); if OTA is not needed before launch, deferring to M6 saves cost: founder decision | Start of M3 | M3-QA-03 (or M6-MOBL-04) | Immediate | OTA, signed updates |
 | F-09 | Sample data: a real (anonymised) Google Admin ChromeOS device export and a real asset spreadsheet from the founder or a friendly organisation | Start of M2 | M2-IMP-06, M2-IMP-09 | Depends on contacts; ask early | Import acceptance |
-| F-10 | Design-partner recruitment: target list of 30, discovery interviews using the decision-20 questions, commit 5-10 partners (K-12/nonprofit/SMB IT, at least some with Google Admin and some currently on Snipe-IT) | List during M1, outreach during M2-M3 | Signed partners by start of M4 | Weeks; partners need a pilot window | M4-SHA-05 |
-| F-11 | Legal documents with lawyer review: Terms of Service, Privacy Policy, DPA template, subprocessor list, self-hosted commercial licence/EULA, Community licence terms, design-partner agreement, security disclosure policy | Engage lawyer by end of M2; drafts by M3 | First partner install (M4) | 2-6 weeks incl. review | M4-SHA-05, M6-SEC-04 |
-| F-12 | Generate and secure the licence-signing (Ed25519) and cosign key pairs: offline or hardware-backed custody, encrypted backups in two places, written rotation plan | Start of M4 | M4-LIC-03, M4-REL-01 | Days; losing the key forces a re-issue to every customer | Licence issuing, signed releases |
-| F-13 | Distribution accounts: private container registry (GHCR org or ECR) with per-customer credentials, docs hosting, support@ mailbox | Start of M4 | M4-REL-02 | Hours | M4 release |
-| F-14 | A clean Linux VM (and ideally one partner-like host) for manual install and upgrade rehearsals | M4 week 1 | M4-SHA-06 | Hours | M4 acceptance |
+| F-10 | Design-partner recruitment: target list of 30, discovery interviews using the decision-20 questions, commit 5-10 partners (K-12/nonprofit/SMB IT, at least some with Google Admin and some currently on Snipe-IT) | List during M1, outreach during M2-M3 | Signed partners by start of M4 (the Cloud beta; plan decision 29) | Weeks; partners need a pilot window | M4-SHA-05, M4-CLD-04 |
+| F-11 | Legal documents with lawyer review: Terms of Service, Privacy Policy (India DPDP Act; F-31), DPA template, subprocessor list, design-partner agreement, security disclosure policy; the self-hosted commercial licence/EULA and Community licence terms only when that edition is built | Engage lawyer now (during M3) | First partner sign-in on the Cloud beta (M4) | 2-6 weeks incl. review | M4-SHA-05, M4-CLD-03, M6-SEC-04 |
+| F-12 | Generate and secure the licence-signing (Ed25519) and cosign key pairs: offline or hardware-backed custody, encrypted backups in two places, written rotation plan | When the Self-hosted edition is built (postponed, plan decision 29) | M4-LIC-03, M4-REL-01 | Days; losing the key forces a re-issue to every customer | Licence issuing, signed releases |
+| F-13 | Distribution accounts: private container registry (GHCR org or ECR) with per-customer credentials, docs hosting (the support@ mailbox moved to F-27, needed for the Cloud beta) | When the Self-hosted edition is built (postponed) | M4-REL-02 | Hours | M4 release |
+| F-14 | A clean Linux VM (and ideally one partner-like host) for manual install and upgrade rehearsals | When the Self-hosted edition is built (postponed) | M4-SHA-06 | Hours | M4 acceptance |
 | F-15 | Brand assets: logo, app icon, colour approval, store screenshots source | M3 | M6-MOBL-02, M6-GTM-01 | Design time | Store listing, docs site |
-| F-16 | AWS: organisation with separate accounts, root MFA, billing alarms, budget, support plan; seek startup credits | Start of M5 | M6-INF-01 | Account setup days; credits weeks | All M6 infra |
-| F-17 | Stripe account with business verification, tax settings, bank payout | Start of M5 | M6-BILL-01 | Verification days to weeks | Billing |
+| F-16 | Cloud account: AWS organisation (India region, ap-south-1) with separate accounts, root MFA, billing alarms, budget, support plan; seek startup credits (or another provider with managed Postgres in India: founder decision) | Now (during M3) | M6-INF-01 (Cloud beta) | Account setup days; credits weeks | All Cloud beta infrastructure |
+| F-17 | Payment provider: decide Stripe, Razorpay (India) or both; account with business verification, tax (GST) settings, bank payout | Decide during M4; account by start of M5 | M6-BILL-01 | Verification days to weeks | Billing |
 | F-18 | SSO/SCIM vendor (WorkOS or alternative): evaluate and negotiate volume pricing; keep the add-on priced above vendor cost | Evaluate in M5, sign in M6 | M6-SSO-01 | Sales cycle days to weeks | SAML/SCIM add-on |
-| F-19 | Amazon SES production access request and domain authentication (SPF/DKIM/DMARC) | Early M6 | M6-INF-05 | Days; can be rejected and resubmitted | Cloud email |
+| F-19 | Email provider: Amazon SES production access request (or another provider) and domain authentication (SPF/DKIM/DMARC) | During M3 | M6-INF-05 (Cloud beta) | Days; can be rejected and resubmitted | Cloud email |
 | F-20 | Compliance automation platform and auditor selection (SOC 2 Type I at GA, Type II window after) | Start of M5 | M6-SEC-04 | Weeks to engage an auditor | Trust page, Type I |
 | F-21 | External penetration test: select vendor, scope (multi-tenant isolation first), budget, book a slot | Book at start of M5 | M6-SEC-02 | Vendor queues are commonly 4-8 weeks | Launch |
-| F-22 | Monitoring and ops accounts: Sentry, Grafana Cloud or Datadog, status page, on-call/paging | Start of M6 | M6-MON-01 | Hours | Monitoring |
-| F-23 | Pricing validation with design partners (willingness to pay vs Snipe-IT hosted, self-host demand) and the final pricing decision | Interviews through M4-M5 | M6-GTM-01, M6-BILL-01 | Needs partner data | Pricing page |
+| F-22 | Monitoring and ops accounts: error tracking (Sentry), metrics (Grafana Cloud or Datadog), uptime checks, status page, on-call paging to the founder's phone | Start of M4 | M6-MON-01 (Cloud beta) | Hours | Monitoring |
+| F-23 | Pricing validation with design partners in the Cloud beta (willingness to pay vs Snipe-IT hosted, self-host demand, which decides whether the Self-hosted edition is built) and the final pricing decision | Interviews through M4-M5 | M6-GTM-01, M6-BILL-01 | Needs partner data | Pricing page |
 | F-24 | Store listing work: descriptions, screenshots, privacy policy and support URLs, age rating, privacy/data-safety answers, reviewer notes | Draft during M3, finish in M6 | M6-MOBL-02 | Review cycles can take days per round | App approval |
 | F-25 | Marketing site and docs-site domain/hosting, comparison-page legal review | M4 (docs), M6 (marketing) | M6-GTM-01 | Days | Launch |
 | F-26 | Acceptance sessions: block time at the end of each milestone for `Mn-UX-01` and run it with real data | Each milestone end | Milestone close | Half to one day each | Milestone close |
-| F-27 | Support operations: inbox, response targets, incident communication templates, on-call plan | M6 | M6-GTM-02 | Days | Launch |
-| F-28 | Business insurance (cyber/tech E&O) before paid Cloud customers | M5 | M6 launch | Days to weeks | Launch |
-| F-29 | Decide interim security review before design partners run M4 on real data (see section 12, question 2) | End of M3 | M4-SHA-04 | Decision only | M4 |
+| F-27 | Support operations: support@ inbox, response targets, incident communication templates, on-call plan | Before M4 (the Cloud beta) | M6-GTM-02 (Cloud beta) | Days | Cloud beta, launch |
+| F-28 | Business insurance (cyber/tech E&O) before paid Cloud customers; consider it before partner data is on the Cloud beta | M4 | M6 launch | Days to weeks | Launch |
+| F-29 | Decide interim security review before design partners put real data on the Cloud beta (M4) (see section 12, question 2) | End of M3 | M4-SHA-04 | Decision only | M4 |
 | F-30 | Decide product name and primary colour before M3 store testing (placeholders "Asset Tracker" and blue #2A55D6 / #7AA2FF, the primary colour has been a teal placeholder since v0.2.7; see `docs/design/design_system.md` section 11) | M3 start | M3-MOB-02 (first TestFlight and Play internal builds) | Decision only; a rename touches one config | M3-MOB-02, M3-QA-02 |
+| F-31 | Data protection (India DPDP Act 2023 and its Rules) with the lawyer (F-11): confirm our role (processor for customer organisations, deciding party for our own sign-up data), privacy notice, breach-reporting steps, grievance contact, retention periods | Now (during M3) | First partner sign-in on the Cloud beta (M4) | Weeks incl. review | M4-CLD-03 |
 
 ---
 
@@ -1590,10 +1681,12 @@ These cannot be done by Claude and several have long external lead times, so the
 | Upload scanning, type allow-list, tenant-prefixed keys | M2-FILE-01..03, M2-SEC-02 | M2 |
 | Harness extended per new table/route | M2-SEC-01, M5-API-06 | M2, M5 |
 | Mobile token security (PKCE, rotation, reuse detection) | M3-AUTH-01 | M3 |
-| Isolation suite re-run after every upgrade path | M4-REL-05 | M4 |
-| Pre-user security review | M4-SHA-04 | M4 |
+| Isolation suite re-run after every upgrade path | M4-REL-05 | Self-hosted (later) |
+| Pre-user security review | M4-SHA-04 | M4 (Cloud beta) |
 | API keys, SSRF-safe outbound, security_invoker report views | M5-API-01, M5-HOOK-02, M5-RPT-01 | M5 |
-| Isolation on the real cloud stack, pen test, DAST/WAF | M6-SEC-01..03 | M6 |
+| Isolation on the real cloud stack | M6-SEC-01 | M4 (Cloud beta) |
+| Operator console cannot read tenant data; switching organisation never crosses tenants | M4-TOPS-01, M4-TOPS-02 | M4 (Cloud beta) |
+| Pen test, DAST/WAF | M6-SEC-02..03 | M6 |
 
 ### 9.3 CI gates
 
@@ -1612,17 +1705,18 @@ Gates are cumulative: once introduced they are required status checks on `main` 
 | Compose e2e smoke (Playwright) | M1-WEB-11 | Traces on failure |
 | Performance budgets (nightly): list < 500 ms, search < 200 ms, tag lookup/scan < 150 ms, check-out < 300 ms, import throughput, dry run | M1-CI-05, M2-OPS-01 | p95 on 2 x 50k-asset tenants |
 | Mobile typecheck/tests and duplicate-React check | M3-MOB-01 | Only on mobile-path changes |
-| Licence state-machine tests | M4-LIC-02 | Valid, 90%, expiring, grace, read-only, tampered, unknown `kid`, clock rollback |
-| Fresh-install and N-2 upgrade tests, mobile TLS test | M4-REL-04/05/06 | On every semver tag (not every PR) |
-| Migration classifier (expand/contract only) | M4-REL-03 | Contract steps only in a later release |
+| Licence state-machine tests | M4-LIC-02 (Self-hosted, later) | Valid, 90%, expiring, grace, read-only, tampered, unknown `kid`, clock rollback |
+| Fresh-install and N-2 upgrade tests, mobile TLS test | M4-REL-04/05/06 (Self-hosted, later) | On every semver tag (not every PR) |
+| Migration classifier (expand/contract only) | M4-REL-03 (Cloud beta) | Contract steps only in a later release |
 | UI-API parity and API conformance suite | M5-API-03/05 | 100% of UI actions have an operation |
 | DAST (nightly) | M6-SEC-03 | Against staging |
 
 ### 9.4 Observability basics
 
 - **M1:** JSON logs with `request_id`, `tenant_id`, `actor_id`; redaction tested; OpenTelemetry traces with `tenant_id` as an attribute (never a metric label); Prometheus `/metrics` (RED per route, DB pool, queue depth); `/healthz` and `/readyz`; optional Sentry (M1-OPS-01).
-- **M4:** operator-facing: stdout logs, `/metrics`, optional OTLP, support bundle (M4-BND-02).
-- **M6:** full stack: dashboards, SLOs (availability 99.9% proposal), alarms, on-call, synthetic checks, status page, per-tenant usage views, runbooks (M6-MON-01..04).
+- **M4 Cloud beta:** full stack: dashboards, error tracking, alarms, on-call to the founder's phone, synthetic and uptime checks, runbooks, the timed restore drill (M6-MON-01..03).
+- **M6:** SLOs (availability 99.9% proposal), public status page, per-tenant usage views (M6-TOPS-03), load test and capacity model (M6-MON-04).
+- **Self-hosted (later):** operator-facing: stdout logs, `/metrics`, optional OTLP, support bundle (M4-BND-02).
 - **Always:** every outbound call (webhook, SMTP, Snipe-IT, Stripe) logs request id, target host (not full URL with secrets) and outcome.
 
 ---
@@ -1662,7 +1756,7 @@ Status legend: [x] done, [~] in progress, [ ] todo.
 
 ## 11. Parked beyond M6 (not scheduled)
 
-From the plan's confirmed cuts and later phases; not part of any milestone above. Listed so they are not silently lost.
+From the plan's confirmed cuts and later phases; not part of any milestone above. Listed so they are not silently lost. (The Self-hosted edition is not parked: it is postponed and built on demand, section 7a.)
 
 - **v1.1 (after Cloud launch):** Intune + Entra ID sync and Google Admin ChromeOS device sync (connector SPI), Slack/Teams notifications, import undo (rollback; before-images already stored by M2-IMP-01), label template editor, self-hosted push relay (licence-gated), end-user acceptance/e-signature, passkeys, web installable PWA (Could), SAML slip-over if the team shrinks.
 - **v2:** discovery agent and installed-software inventory, offline-first Expo app, Helm chart, air-gapped install, self-hosted SAML via Keycloak broker and SCIM, Vault/KMS key adapter, contracts, PM schedules, work orders (light), rules/approvals, no-code report builder, multi-company UI, custom roles.
@@ -1672,15 +1766,15 @@ From the plan's confirmed cuts and later phases; not part of any milestone above
 
 ## 12. Open questions and ambiguities found in the plan (for founder decision)
 
-1. **Closed beta vs milestones.** The plan runs a Cloud closed beta at about month 5 with 5-10 design partners; the new milestones put the first real users on the Self-hosted bundle (M4) and the Cloud launch at M6. Assumption used here: design partners run the Self-hosted bundle on their own host (or a founder-run Compose instance per partner) between M4 and M6, and the decision-20 keep/kill metrics are collected from those installs. Confirm, because "Cloud beta" and "Self-hosted beta" produce different support loads.
-2. **Security assurance before M4.** M4 puts real customer data on installs before the external pen test (M6). This backlog adds an internal review (M4-SHA-04). Decide whether to pay for an interim external review of tenant isolation before partners install (F-29).
+1. **Closed beta vs milestones.** The plan runs a Cloud closed beta at about month 5 with 5-10 design partners; the new milestones put the first real users on the Self-hosted bundle (M4) and the Cloud launch at M6. Assumption used here: design partners run the Self-hosted bundle on their own host (or a founder-run Compose instance per partner) between M4 and M6, and the decision-20 keep/kill metrics are collected from those installs. Confirm, because "Cloud beta" and "Self-hosted beta" produce different support loads. **Resolved 2026-12-02 (plan decision 29, Cloud first): the design partners use the Cloud beta (M4); the Self-hosted edition is built only on demand.**
+2. **Security assurance before M4.** M4 puts real customer data on installs before the external pen test (M6). This backlog adds an internal review (M4-SHA-04). Decide whether to pay for an interim external review of tenant isolation before partners install (F-29). (Since 2026-12-02 the real data sits on our Cloud beta, M4, before the M6 pen test; the question stands.)
 3. **State types.** Plan 5.3 lists "ready, assigned, in repair, archived/disposed, lost"; plan 7.1 lists "deployable, deployed, pending, archived, lost". M1-REG-03 uses ready, assigned, pending, in_repair, archived, lost; confirm in S0-DATA-01. **Resolved 2026-11-17 — see docs/engineering/decisions.md.**
 4. **"MFA-ready" in M1.** Interpreted as TOTP fully implemented with per-tenant enforcement; passkeys deferred. Confirm.
-5. **OIDC social login (a plan Must)** is not named in any milestone. Placed in M4 (Self-hosted needs it); Cloud reuses it in M6. If Cloud design partners need Google/Microsoft login earlier, move M4-SHA-01 into M2.
+5. **OIDC social login (a plan Must)** is not named in any milestone. Placed in M4 (Self-hosted needs it); Cloud reuses it in M6. If Cloud design partners need Google/Microsoft login earlier, move M4-SHA-01 into M2. (Re-planned 2026-12-02: M4-SHA-01 sits in M6 Cloud launch; pull it into the Cloud beta if a partner needs it.)
 6. **Stocktake (a plan Must)** is not named in M2 or M3. Placed in M3 because mobile scanning is its main use, with web screens alongside. **Resolved 2026-11-17 — see docs/engineering/decisions.md.**
-7. **Items not named in any milestone** and where they were placed: attachments/ClamAV and notifications (M2, needed by repair log, check-in photos and loaner alerts), vendors (M1, referenced by assets), saved views and list export (M2), command palette (M1), location scoping (M2, Should), straight-line depreciation (M5, Should), full tenant export (M4, because Self-hosted guarantees export in read-only mode), audit log write path (M1) vs UI (M5).
+7. **Items not named in any milestone** and where they were placed: attachments/ClamAV and notifications (M2, needed by repair log, check-in photos and loaner alerts), vendors (M1, referenced by assets), saved views and list export (M2), command palette (M1), location scoping (M2, Should), straight-line depreciation (M5, Should), full tenant export (M4, because Self-hosted guarantees export in read-only mode; kept in the M4 Cloud beta since 2026-12-02 for portability and DPDP requests), audit log write path (M1) vs UI (M5).
 8. **Idempotency-Key and ETag** are pulled forward into M1-PLAT-02 although "REST API completeness" is M5, because M2 check-out and the M3 retry queue need them. M5 completes parity, API keys, rate limits and docs.
-9. **Signup and onboarding wizard.** Plan lists tenant signup under the MVP; milestones place self-serve signup at M6 (Cloud) and a bootstrap CLI/first-run at M1/M4. Confirm that M1-M5 need no self-serve signup.
+9. **Signup and onboarding wizard.** Plan lists tenant signup under the MVP; milestones place self-serve signup at M6 (Cloud) and a bootstrap CLI/first-run at M1/M4. Confirm that M1-M5 need no self-serve signup. **Resolved 2026-12-02 (plan decision 29):** the Cloud beta (M4) onboards invited organisations through the operator console and first-run onboarding (M4-TOPS-01, M4-TOPS-03); public self-serve sign-up stays in M6 (M6-TOPS-01).
 10. **SCIM in M6.** The milestone says "SAML/SCIM add-on", but the plan makes SCIM a v2 item; M6-SSO-02 is therefore marked (Could).
 11. **Unlisted breached-password check.** Online breach lists conflict with offline Self-hosted installs; M1-AUTH-02 uses a bundled local list plus an optional online provider.
 12. **N-2 upgrade test is vacuous early.** With no prior releases there is nothing to upgrade from; M4-REL-05 cuts early pre-release tags to make the test meaningful.

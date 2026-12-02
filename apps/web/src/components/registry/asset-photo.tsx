@@ -1,15 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { PhotoDialog } from '@/components/files/photo-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useT } from '@/i18n';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -71,33 +64,14 @@ export function AssetPhoto({
         {/* eslint-disable-next-line @next/next/no-img-element -- a signed storage URL, not an optimisable asset */}
         <img src={small} alt="" className="size-24 object-cover" />
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent size="lg" className="max-w-[min(960px,calc(100%-2rem))]">
-          <DialogHeader>
-            <DialogTitle>{t('assetPhoto.dialogTitle', { name })}</DialogTitle>
-            <DialogDescription className="sr-only">
-              {t('assetPhoto.alt', { name })}
-            </DialogDescription>
-          </DialogHeader>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a signed storage URL, not an optimisable asset */}
-          <img
-            src={full ?? small}
-            alt={t('assetPhoto.alt', { name })}
-            className="mx-auto max-h-[70dvh] w-auto max-w-full rounded-md object-contain"
-          />
-          {full ? (
-            <a
-              href={full}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 self-start rounded-sm text-base text-primary-text underline underline-offset-2"
-            >
-              <ExternalLink aria-hidden className="size-4" />
-              {t('assetPhoto.openOriginal')}
-            </a>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <PhotoDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t('assetPhoto.dialogTitle', { name })}
+        alt={t('assetPhoto.alt', { name })}
+        full={full}
+        small={small}
+      />
     </div>
   );
 }

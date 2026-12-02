@@ -34,7 +34,7 @@ runs are never cancelled. Caching: the pnpm store (key = lockfile hash), the Tur
 | `Dependency audit`                                     | `pnpm audit --prod` is clean (no exceptions for what ships); `scripts/ci/audit.mjs` finds no unlisted high or critical advisory and no expired exception                                |
 | `Secret scan (gitleaks)`                               | No secret in the PR's commits (or the whole history on `main`) and none in the working tree                                                                                             |
 | `CodeQL (javascript-typescript)` / `CodeQL (actions)`  | CodeQL `security-extended` queries find nothing new on the code and on the workflow files                                                                                               |
-| `Performance budgets` (nightly, not a PR check)        | `/v1/health` p95 within budget; asset list, search and tag lookup over HTTP; in process (PERF=1): list, search, lookup, scan, check-out, scoped access, the 500-label PDF, import throughput and dry run (section 4) |
+| `Performance budgets` (nightly, not a PR check)        | `/v1/health` p95 within budget; asset list, search and tag lookup over HTTP; in process (PERF=1): list, search, lookup, scan, check-out, scoped access, the 500-label PDF, import throughput and dry run, the stocktake (section 4) |
 
 Reading a hosted failure without signing in: the API e2e steps add vitest's `github-actions` reporter, so every
 failed test is an annotation on the run (the public `check-runs/<id>/annotations` API shows it; step logs and
@@ -166,12 +166,12 @@ docker compose -f docker-compose.yml -f docker/compose.ci.yml -p atperf down -v
 
 ### In-process performance suites (apps/api/test/perf): `PERF`
 
-The registry, custody, global search, scoped access, label and import suites (`registry-perf.e2e.test.ts`,
-`labels-perf.e2e.test.ts`, `import-perf.e2e.test.ts`) measure through `app.inject` (labels: the `label.render`
+The registry, custody, global search, scoped access, label, import and stocktake suites (`registry-perf.e2e.test.ts`,
+`labels-perf.e2e.test.ts`, `import-perf.e2e.test.ts`, `stocktake-perf.e2e.test.ts`) measure through `app.inject` (labels: the `label.render`
 handler as the worker runs it) and run in the ordinary API e2e job too, where six test files share one database
 and a loaded machine can push a p95 to several times its budget while the same test passes alone. They
 therefore **record** their numbers (the table printed at the end of the run, `test-results/registry-perf.json`,
-`labels-perf.json`, `import-perf.json`) and assert only a generous sanity ceiling (10 times the budget) unless the
+`labels-perf.json`, `import-perf.json`, `stocktake-perf.json`) and assert only a generous sanity ceiling (10 times the budget) unless the
 environment variable `PERF` is set. The nightly `perf.yml` runs `pnpm --filter @assettracker/api test:e2e test/perf`
 against its stack with `PERF=1` (and `IMPORT_PERF_ROWS=100000`), which enforces the real budgets, then
 `scripts/ci/perf-summary.mjs` writes the job summary and the JSON files are uploaded with `perf-results.json` (90
@@ -193,9 +193,15 @@ stacks that were idle during the run; one run, so a few ms of noise either way):
 | Import commit throughput (100,000 rows, in process)                 | >= 10,000 rows/min   | 17,477 rows/min (343 s)                         |
 | Dry run of 100,000 rows                                             | < 10 min             | 45.9 s (130,728 rows/min)                       |
 | Asset list while an import commits                                  | < 500 ms             | 22 ms (18 ms idle)                              |
+| Stocktake (M3-STK-01, 0.3.5): start of a 2,000-asset room / 200 scans / first page of not-counted items / completion of 1,800 missing | 2 s / p95 150 ms / 300 ms / 3 s | 101 ms / p95 27 ms / 34 ms / 1.0 s (`PERF=1`, 2026-12-02) |
 
 The location-scoped predicate of ED-26 costs a few tens of ms on the first list page (43 ms against 13 ms
 unscoped) and nothing measurable on lookups; it is well inside every budget.
+
+The stocktake suite runs on its own tenant of 2,000 assets in one room (not the 2 x 50,000 tenants): the start
+snapshots them in one statement, the 200 scans are one keyed request each as the phone sends them, and the
+completion turns the 1,800 never-scanned assets into missing with Ignore. `scripts/ci/perf-summary.mjs` does not
+print its table in the job summary yet; `stocktake-perf.json` is uploaded with the other results.
 
 ## 5. Compose smoke test (M1-CI-04)
 

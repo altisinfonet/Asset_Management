@@ -14,6 +14,8 @@ import {
 } from './registry-handlers';
 import { mutateRegistry, registry } from './registry-state';
 import type { MockAsset } from './registry-fixtures';
+import type { ScopedUser } from './scope';
+import { stocktakeExportErrors, stocktakeExportRows } from './stocktake-handlers';
 import { checkText, fail, idempotent, isUuid, notFound, rejectUnknown } from './w2-common';
 import {
   NOTIFICATION_TYPES,
@@ -1100,6 +1102,7 @@ const READ_PERMISSION: Record<string, string> = {
   assets: 'asset:read',
   people: 'person:read',
   locations: 'location:read',
+  stocktake_items: 'stocktake:read',
 };
 
 const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
@@ -1117,7 +1120,13 @@ const csvOf = (header: string[], rows: unknown[][]) =>
 function exportCsv(
   resource: string,
   filters: Record<string, unknown>,
+  user: ScopedUser,
 ): { csv: string; rows: number } {
+  if (resource === 'stocktake_items') {
+    // M3-STK-03: one stocktake's items with the item list's filters, in the requester's scope
+    const { header, rows } = stocktakeExportRows(filters, user);
+    return { csv: csvOf(header, rows), rows: rows.length };
+  }
   const data = registry();
   const params = filterParams(filters);
   const q = (params.get('q') ?? '').trim().toLowerCase();
@@ -1285,7 +1294,11 @@ const exportHandlers: HttpHandler[] = [
         detail: `You already have ${MAX_PENDING_EXPORTS} exports waiting. Wait for one to finish.`,
       });
     }
-    const made = exportCsv(resource, flat);
+    if (resource === 'stocktake_items') {
+      const problems = stocktakeExportErrors(flat, guard.user);
+      if (problems.length > 0) return validation(problems);
+    }
+    const made = exportCsv(resource, flat, guard.user);
     const job = mutateW2((data) => {
       const row: MockExport = {
         id: newW2Id('export'),

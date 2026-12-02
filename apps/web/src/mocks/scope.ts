@@ -53,6 +53,8 @@ const PERMISSIONS = [
   'repair:read',
   'role:read',
   'search:read',
+  'stocktake:manage',
+  'stocktake:read',
   'user:manage',
   'user:read',
   'view:share',

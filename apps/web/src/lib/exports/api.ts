@@ -22,6 +22,7 @@ export const EXPORT_READ_PERMISSION: Record<ExportResource, string> = {
   assets: 'asset:read',
   people: 'person:read',
   locations: 'location:read',
+  stocktake_items: 'stocktake:read',
 };
 
 const http = () => getApi().http;

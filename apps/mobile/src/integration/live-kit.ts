@@ -129,7 +129,7 @@ export async function signIn(
   tag = 'cust',
 ): Promise<{ auth: AuthClient; api: TypedClient; tokens: TokenStore }> {
   const fetchFn = fetchFor(variant);
-  const check = await checkServer(base, { allowHttp: true, appVersion: '0.3.4', fetch: fetchFn });
+  const check = await checkServer(base, { allowHttp: true, appVersion: '0.3.5', fetch: fetchFn });
   if (!check.ok) throw new Error(`server check failed: ${check.reason}`);
   const tokens = new TokenStore(memoryStore());
   const auth = new AuthClient({

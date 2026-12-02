@@ -12,10 +12,10 @@ import { type Loan, type LoanerPool, type Person, pickBorrower } from './loans';
  * scope and RLS apply as on the web.
  */
 
-/** The active pools this user can see, by name, with their counts. */
+/** The active pools this user can see, by name, with their counts (the first 200: the API's page size). */
 export async function listPools(api: TypedClient): Promise<LoanerPool[]> {
   const { data } = await api.GET('/v1/loaner-pools', {
-    params: { query: { limit: 50, sort: ['name'], is_active: true } as never },
+    params: { query: { limit: 200, sort: ['name'], is_active: true } as never },
   });
   return data?.data ?? [];
 }

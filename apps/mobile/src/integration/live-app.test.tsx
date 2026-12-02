@@ -93,7 +93,7 @@ async function newPoolWithDevice() {
   const device = await newAssetInStock();
   const web = await webSignIn(SERVER!, 'admin@acme.example');
   const pool = await web.post<{ id: string }>('/v1/loaner-pools', {
-    name: `Walk pool ${Date.now().toString(36)}`,
+    name: `A walk pool ${Date.now().toString(36)}`,
     default_loan_days: 3,
   });
   if (pool.status !== 201) throw new Error(`pool create ${pool.status}`);

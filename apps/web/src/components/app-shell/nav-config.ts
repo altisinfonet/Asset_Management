@@ -108,10 +108,12 @@ export const NAV_ITEMS: NavItem[] = [
   {
     id: 'stocktake',
     labelKey: 'nav.stocktake',
-    href: '/stocktake',
+    href: routes.stocktakes,
     icon: ClipboardCheck,
-    isActive: prefix('/stocktake'),
-    available: false,
+    isActive: prefix('/stocktakes'),
+    available: true,
+    // ED-51: Technician, Asset manager, Auditor and Administrator; never a Viewer
+    permission: 'stocktake:read',
   },
   {
     id: 'labels',

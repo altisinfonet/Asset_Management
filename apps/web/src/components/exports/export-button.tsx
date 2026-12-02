@@ -16,11 +16,14 @@ export function ExportButton({
   resource,
   query,
   size = 'md',
+  label,
 }: {
   resource: ExportResource;
   /** The query of the list as it is shown now (paging and presentation members are left out). */
   query: object;
   size?: 'sm' | 'md';
+  /** The button text (default "Export CSV"). */
+  label?: string;
 }) {
   const { t } = useI18n();
   const { can } = useAuth();
@@ -30,7 +33,7 @@ export function ExportButton({
     <>
       <Button size={size === 'sm' ? 'sm' : undefined} onClick={() => setOpen(true)}>
         <Download aria-hidden className="size-4" />
-        {t('exports.button')}
+        {label ?? t('exports.button')}
       </Button>
       <ExportDialog open={open} onOpenChange={setOpen} resource={resource} query={query} />
     </>

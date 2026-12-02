@@ -97,6 +97,11 @@ export const routes = {
   /** One pool with its devices; `show` filters them (available, on loan, overdue, due today). */
   loanerPool: (id: string, show?: 'available' | 'on_loan' | 'overdue' | 'due_today') =>
     `/loaners/pool?id=${encodeURIComponent(id)}${show ? `&show=${show}` : ''}`,
+  /** Stocktakes: in progress, completed and cancelled (M3-STK-03). */
+  stocktakes: '/stocktakes',
+  /** One stocktake (WEB-18); `tab` picks the item filter (`variance`, `missing` ...). */
+  stocktake: (id: string, tab?: string) =>
+    `/stocktakes/view?id=${encodeURIComponent(id)}${tab ? `&tab=${tab}` : ''}`,
   /** Past and running imports (resume one from here). */
   imports: '/imports',
   /** The import wizard, step 1; `entity` preselects the kind of data (the Assets page starts it with `asset`). */

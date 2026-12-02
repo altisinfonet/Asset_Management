@@ -53,6 +53,25 @@ describe('AppShell navigation', () => {
     expect(within(viewerNav).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
   });
 
+  it('offers Stocktakes to the stocktake roles and never to a viewer (ED-51)', async () => {
+    const owner = await renderShell(MOCK_ACCOUNTS.owner);
+    const nav = screen.getAllByRole('navigation', { name: 'Primary' })[0]!;
+    expect(within(nav).getByRole('link', { name: 'Stocktakes' })).toHaveAttribute(
+      'href',
+      '/stocktakes',
+    );
+    owner.unmount();
+
+    const auditor = await renderShell(MOCK_ACCOUNTS.auditor);
+    const auditorNav = screen.getAllByRole('navigation', { name: 'Primary' })[0]!;
+    expect(within(auditorNav).getByRole('link', { name: 'Stocktakes' })).toBeVisible();
+    auditor.unmount();
+
+    await renderShell(MOCK_ACCOUNTS.viewer);
+    const viewerNav = screen.getAllByRole('navigation', { name: 'Primary' })[0]!;
+    expect(within(viewerNav).queryByRole('link', { name: 'Stocktakes' })).not.toBeInTheDocument();
+  });
+
   it('offers accessories and repairs by permission, with the notification bell in the top bar', async () => {
     const owner = await renderShell(MOCK_ACCOUNTS.owner);
     const nav = screen.getAllByRole('navigation', { name: 'Primary' })[0]!;
@@ -97,7 +116,8 @@ describe('command palette', () => {
     expect(within(dialog).getByRole('option', { name: 'People' })).toBeVisible();
     // modules that are not built yet are not offered
     expect(within(dialog).getByRole('option', { name: 'Loaners' })).toBeVisible();
-    expect(within(dialog).queryByRole('option', { name: 'Stocktake' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('option', { name: 'Stocktakes' })).toBeVisible();
+    expect(within(dialog).queryByRole('option', { name: 'Labels' })).not.toBeInTheDocument();
 
     await user.type(within(dialog).getByRole('combobox'), 'settings');
     await user.keyboard('{Enter}');

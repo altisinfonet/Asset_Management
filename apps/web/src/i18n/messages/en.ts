@@ -9,6 +9,7 @@ import { modelStockMessages } from './model-stock';
 import { notificationsMessages } from './notifications';
 import { repairsMessages } from './repairs';
 import { stockMessages } from './stock';
+import { stocktakesMessages } from './stocktakes';
 import { undoMessages } from './undo';
 import { viewsMessages } from './views';
 import { registryMessages } from './registry';
@@ -83,7 +84,7 @@ export const en = {
     stock: 'Stock',
     loanerPool: 'Loaners',
     repairs: 'Repairs',
-    stocktake: 'Stocktake',
+    stocktake: 'Stocktakes',
     labels: 'Labels',
     import: 'Import',
     settings: 'Settings',
@@ -545,6 +546,7 @@ export const en = {
   ...mobileMessages,
   ...photoMessages,
   ...custodyPhotosMessages,
+  ...stocktakesMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

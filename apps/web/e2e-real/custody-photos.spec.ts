@@ -114,9 +114,14 @@ test.afterAll(async () => {
 
 test('signs in and sets up an asset and a person', async () => {
   await signInAsOwner(page);
+  // not the Chromebook category: its next tags are the ones import-wizard.spec.ts expects to be free
   const category = (
-    await api<{ data: Array<{ id: string }> }>(page, 'GET', '/v1/categories?kind=asset&limit=1')
-  ).json.data[0]!;
+    await api<{ data: Array<{ id: string; name: string }> }>(
+      page,
+      'GET',
+      '/v1/categories?kind=asset&limit=100',
+    )
+  ).json.data.find((c) => !/chromebook/i.test(c.name))!;
   const asset = await api<{ id: string; asset_tag: string }>(page, 'POST', '/v1/assets', {
     category_id: category.id,
     name: `Photo laptop ${id}`,

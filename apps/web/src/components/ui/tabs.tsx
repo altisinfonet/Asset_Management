@@ -24,12 +24,17 @@ export interface TabsTriggerProps extends ComponentProps<typeof TabsPrimitive.Tr
   count?: number;
 }
 
-/** Arrow keys move between tabs (Radix); the active tab has a 2px primary underline. */
+/**
+ * Arrow keys move between tabs (Radix); the active tab has a 2px primary underline. The focus ring is
+ * drawn inside the tab: the list scrolls sideways (overflow), which would clip a ring drawn outside it
+ * to two stray vertical lines.
+ */
 export function TabsTrigger({ className, children, count, ...props }: TabsTriggerProps) {
   return (
     <TabsPrimitive.Trigger
       className={cn(
         'inline-flex min-h-(--size-control) items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-muted',
+        'rounded-sm focus-visible:-outline-offset-2',
         'hover:text-text data-[state=active]:border-primary data-[state=active]:text-text',
         className,
       )}

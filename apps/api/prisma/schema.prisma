@@ -138,6 +138,7 @@ model asset {
   assignment_assignment_tenant_id_target_asset_idToasset assignment[]        @relation("assignment_tenant_id_target_asset_idToasset")
   loaner_pool_member                                     loaner_pool_member?
   maintenance_record                                     maintenance_record?
+  stocktake_item                                         stocktake_item[]
   transfer                                               transfer[]
 
   @@unique([tenant_id, asset_tag_key], map: "asset_tag_uq")
@@ -421,6 +422,7 @@ model category {
   tenant           tenant             @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   consumable       consumable[]
   custom_field_def custom_field_def[]
+  stocktake        stocktake[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, id, kind])
@@ -911,40 +913,43 @@ model loaner_pool_member {
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model location {
-  id                                                            String            @id @db.Uuid
-  tenant_id                                                     String            @db.Uuid
-  company_id                                                    String            @db.Uuid
-  parent_id                                                     String?           @db.Uuid
-  name                                                          String
-  kind                                                          String            @default("other")
-  code                                                          String?
-  address                                                       Json?
-  latitude                                                      Decimal?          @db.Decimal(9, 6)
-  longitude                                                     Decimal?          @db.Decimal(9, 6)
-  notes                                                         String?
-  ancestor_ids                                                  String[]          @default([]) @db.Uuid
-  depth                                                         Int               @default(0)
-  created_at                                                    DateTime          @default(now()) @db.Timestamptz(6)
-  updated_at                                                    DateTime          @default(now()) @db.Timestamptz(6)
-  created_by                                                    String?           @db.Uuid
-  updated_by                                                    String?           @db.Uuid
-  archived_at                                                   DateTime?         @db.Timestamptz(6)
-  version                                                       Int               @default(1)
-  accessory                                                     accessory[]
-  asset                                                         asset[]
-  asset_receipt                                                 asset_receipt[]
-  assignment_assignment_tenant_id_checkin_location_idTolocation assignment[]      @relation("assignment_tenant_id_checkin_location_idTolocation")
-  assignment_assignment_tenant_id_location_idTolocation         assignment[]      @relation("assignment_tenant_id_location_idTolocation")
-  consumable                                                    consumable[]
-  loaner_pool                                                   loaner_pool[]
-  company                                                       company           @relation(fields: [tenant_id, company_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  tenant                                                        tenant            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  location                                                      location?         @relation("locationTolocation", fields: [tenant_id, parent_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  other_location                                                location[]        @relation("locationTolocation")
-  person                                                        person[]
-  role_assignment                                               role_assignment[]
-  transfer_transfer_tenant_id_from_location_idTolocation        transfer[]        @relation("transfer_tenant_id_from_location_idTolocation")
-  transfer_transfer_tenant_id_to_location_idTolocation          transfer[]        @relation("transfer_tenant_id_to_location_idTolocation")
+  id                                                                     String            @id @db.Uuid
+  tenant_id                                                              String            @db.Uuid
+  company_id                                                             String            @db.Uuid
+  parent_id                                                              String?           @db.Uuid
+  name                                                                   String
+  kind                                                                   String            @default("other")
+  code                                                                   String?
+  address                                                                Json?
+  latitude                                                               Decimal?          @db.Decimal(9, 6)
+  longitude                                                              Decimal?          @db.Decimal(9, 6)
+  notes                                                                  String?
+  ancestor_ids                                                           String[]          @default([]) @db.Uuid
+  depth                                                                  Int               @default(0)
+  created_at                                                             DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at                                                             DateTime          @default(now()) @db.Timestamptz(6)
+  created_by                                                             String?           @db.Uuid
+  updated_by                                                             String?           @db.Uuid
+  archived_at                                                            DateTime?         @db.Timestamptz(6)
+  version                                                                Int               @default(1)
+  accessory                                                              accessory[]
+  asset                                                                  asset[]
+  asset_receipt                                                          asset_receipt[]
+  assignment_assignment_tenant_id_checkin_location_idTolocation          assignment[]      @relation("assignment_tenant_id_checkin_location_idTolocation")
+  assignment_assignment_tenant_id_location_idTolocation                  assignment[]      @relation("assignment_tenant_id_location_idTolocation")
+  consumable                                                             consumable[]
+  loaner_pool                                                            loaner_pool[]
+  company                                                                company           @relation(fields: [tenant_id, company_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenant                                                                 tenant            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  location                                                               location?         @relation("locationTolocation", fields: [tenant_id, parent_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  other_location                                                         location[]        @relation("locationTolocation")
+  person                                                                 person[]
+  role_assignment                                                        role_assignment[]
+  stocktake                                                              stocktake[]
+  stocktake_item_stocktake_item_tenant_id_expected_location_idTolocation stocktake_item[]  @relation("stocktake_item_tenant_id_expected_location_idTolocation")
+  stocktake_item_stocktake_item_tenant_id_scanned_location_idTolocation  stocktake_item[]  @relation("stocktake_item_tenant_id_scanned_location_idTolocation")
+  transfer_transfer_tenant_id_from_location_idTolocation                 transfer[]        @relation("transfer_tenant_id_from_location_idTolocation")
+  transfer_transfer_tenant_id_to_location_idTolocation                   transfer[]        @relation("transfer_tenant_id_to_location_idTolocation")
 
   @@unique([tenant_id, id])
   @@index([tenant_id, company_id], map: "location_company_idx")
@@ -1295,6 +1300,7 @@ model saved_view {
   is_shared    Boolean      @default(false)
   tenant       tenant       @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   user_account user_account @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  stocktake    stocktake[]
 
   @@unique([tenant_id, user_id, resource, name_key], map: "saved_view_owner_name_uq")
   @@unique([tenant_id, resource, name_key], map: "saved_view_shared_name_uq", where: raw("is_shared"))
@@ -1355,6 +1361,83 @@ model stock_movement {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model stocktake {
+  id                                                          String           @id @db.Uuid
+  tenant_id                                                   String           @db.Uuid
+  name                                                        String
+  status                                                      String           @default("open")
+  location_id                                                 String?          @db.Uuid
+  include_sublocations                                        Boolean          @default(true)
+  category_id                                                 String?          @db.Uuid
+  saved_view_id                                               String?          @db.Uuid
+  filters                                                     Json             @default("{}")
+  note                                                        String?
+  started_at                                                  DateTime         @default(now()) @db.Timestamptz(6)
+  started_by                                                  String?          @db.Uuid
+  completed_at                                                DateTime?        @db.Timestamptz(6)
+  completed_by                                                String?          @db.Uuid
+  cancelled_at                                                DateTime?        @db.Timestamptz(6)
+  cancelled_by                                                String?          @db.Uuid
+  created_at                                                  DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at                                                  DateTime         @default(now()) @db.Timestamptz(6)
+  created_by                                                  String?          @db.Uuid
+  updated_by                                                  String?          @db.Uuid
+  version                                                     Int              @default(1)
+  user_account_stocktake_tenant_id_cancelled_byTouser_account user_account?    @relation("stocktake_tenant_id_cancelled_byTouser_account", fields: [tenant_id, cancelled_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  category                                                    category?        @relation(fields: [tenant_id, category_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_stocktake_tenant_id_completed_byTouser_account user_account?    @relation("stocktake_tenant_id_completed_byTouser_account", fields: [tenant_id, completed_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenant                                                      tenant           @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  location                                                    location?        @relation(fields: [tenant_id, location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  saved_view                                                  saved_view?      @relation(fields: [tenant_id, saved_view_id], references: [tenant_id, id], onDelete: SetNull, onUpdate: NoAction)
+  user_account_stocktake_tenant_id_started_byTouser_account   user_account?    @relation("stocktake_tenant_id_started_byTouser_account", fields: [tenant_id, started_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  stocktake_item                                              stocktake_item[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, location_id], map: "stocktake_location_idx", where: raw("(location_id IS NOT NULL)"))
+  @@index([tenant_id, status, started_at(sort: Desc), id(sort: Desc)], map: "stocktake_status_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model stocktake_item {
+  id                                                               String        @id @db.Uuid
+  tenant_id                                                        String        @db.Uuid
+  stocktake_id                                                     String        @db.Uuid
+  asset_id                                                         String?       @db.Uuid
+  code                                                             String?
+  code_key                                                         String?       @default(dbgenerated("lower(btrim(code))"))
+  expected                                                         Boolean
+  expected_location_id                                             String?       @db.Uuid
+  result                                                           String?
+  method                                                           String?
+  scanned_location_id                                              String?       @db.Uuid
+  counted_at                                                       DateTime?     @db.Timestamptz(6)
+  counted_by                                                       String?       @db.Uuid
+  resolution                                                       String?
+  resolution_status                                                String?
+  resolution_error                                                 String?
+  resolved_at                                                      DateTime?     @db.Timestamptz(6)
+  resolved_by                                                      String?       @db.Uuid
+  created_at                                                       DateTime      @default(now()) @db.Timestamptz(6)
+  asset                                                            asset?        @relation(fields: [tenant_id, asset_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_stocktake_item_tenant_id_counted_byTouser_account   user_account? @relation("stocktake_item_tenant_id_counted_byTouser_account", fields: [tenant_id, counted_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  location_stocktake_item_tenant_id_expected_location_idTolocation location?     @relation("stocktake_item_tenant_id_expected_location_idTolocation", fields: [tenant_id, expected_location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenant                                                           tenant        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_stocktake_item_tenant_id_resolved_byTouser_account  user_account? @relation("stocktake_item_tenant_id_resolved_byTouser_account", fields: [tenant_id, resolved_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  location_stocktake_item_tenant_id_scanned_location_idTolocation  location?     @relation("stocktake_item_tenant_id_scanned_location_idTolocation", fields: [tenant_id, scanned_location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  stocktake                                                        stocktake     @relation(fields: [tenant_id, stocktake_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, stocktake_id, asset_id], map: "stocktake_item_asset_uq", where: raw("(asset_id IS NOT NULL)"))
+  @@unique([tenant_id, stocktake_id, code_key], map: "stocktake_item_code_uq", where: raw("(asset_id IS NULL)"))
+  @@unique([tenant_id, id])
+  @@index([tenant_id, asset_id], map: "stocktake_item_asset_idx", where: raw("(asset_id IS NOT NULL)"))
+  @@index([tenant_id, stocktake_id, result], map: "stocktake_item_result_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model tenant {
   id                      String                    @id @db.Uuid
   name                    String
@@ -1407,6 +1490,8 @@ model tenant {
   saved_view              saved_view[]
   status_label            status_label?
   stock_movement          stock_movement[]
+  stocktake               stocktake[]
+  stocktake_item          stocktake_item[]
   transfer                transfer[]
   user_account            user_account[]
   vendor                  vendor[]
@@ -1447,41 +1532,46 @@ model transfer {
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model user_account {
-  id                      String                    @id @db.Uuid
-  tenant_id               String                    @db.Uuid
-  email                   String
-  display_name            String
-  status                  String                    @default("invited")
-  locale                  String?
-  timezone                String?
-  mfa_enabled             Boolean                   @default(false)
-  last_login_at           DateTime?                 @db.Timestamptz(6)
-  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
-  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
-  created_by              String?                   @db.Uuid
-  updated_by              String?                   @db.Uuid
-  archived_at             DateTime?                 @db.Timestamptz(6)
-  version                 Int                       @default(1)
-  export_job              export_job[]
-  import_job              import_job[]
-  invitation              invitation[]
-  loaner_pool             loaner_pool[]
-  notification            notification[]
-  notification_delivery   notification_delivery[]
-  notification_preference notification_preference[]
-  person                  person?
-  role_assignment         role_assignment[]
-  saved_view              saved_view[]
-  tenant                  tenant                    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  credential              credential?
-  external_identity       external_identity[]
-  login_identity          login_identity?
-  mfa_challenge           mfa_challenge[]
-  mfa_factor              mfa_factor[]
-  mfa_recovery_code       mfa_recovery_code[]
-  mobile_auth_code        mobile_auth_code[]
-  password_reset_token    password_reset_token[]
-  session                 session[]
+  id                                                                String                    @id @db.Uuid
+  tenant_id                                                         String                    @db.Uuid
+  email                                                             String
+  display_name                                                      String
+  status                                                            String                    @default("invited")
+  locale                                                            String?
+  timezone                                                          String?
+  mfa_enabled                                                       Boolean                   @default(false)
+  last_login_at                                                     DateTime?                 @db.Timestamptz(6)
+  created_at                                                        DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at                                                        DateTime                  @default(now()) @db.Timestamptz(6)
+  created_by                                                        String?                   @db.Uuid
+  updated_by                                                        String?                   @db.Uuid
+  archived_at                                                       DateTime?                 @db.Timestamptz(6)
+  version                                                           Int                       @default(1)
+  export_job                                                        export_job[]
+  import_job                                                        import_job[]
+  invitation                                                        invitation[]
+  loaner_pool                                                       loaner_pool[]
+  notification                                                      notification[]
+  notification_delivery                                             notification_delivery[]
+  notification_preference                                           notification_preference[]
+  person                                                            person?
+  role_assignment                                                   role_assignment[]
+  saved_view                                                        saved_view[]
+  stocktake_stocktake_tenant_id_cancelled_byTouser_account          stocktake[]               @relation("stocktake_tenant_id_cancelled_byTouser_account")
+  stocktake_stocktake_tenant_id_completed_byTouser_account          stocktake[]               @relation("stocktake_tenant_id_completed_byTouser_account")
+  stocktake_stocktake_tenant_id_started_byTouser_account            stocktake[]               @relation("stocktake_tenant_id_started_byTouser_account")
+  stocktake_item_stocktake_item_tenant_id_counted_byTouser_account  stocktake_item[]          @relation("stocktake_item_tenant_id_counted_byTouser_account")
+  stocktake_item_stocktake_item_tenant_id_resolved_byTouser_account stocktake_item[]          @relation("stocktake_item_tenant_id_resolved_byTouser_account")
+  tenant                                                            tenant                    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  credential                                                        credential?
+  external_identity                                                 external_identity[]
+  login_identity                                                    login_identity?
+  mfa_challenge                                                     mfa_challenge[]
+  mfa_factor                                                        mfa_factor[]
+  mfa_recovery_code                                                 mfa_recovery_code[]
+  mobile_auth_code                                                  mobile_auth_code[]
+  password_reset_token                                              password_reset_token[]
+  session                                                           session[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id, status], map: "user_account_status_idx")

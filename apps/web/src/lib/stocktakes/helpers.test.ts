@@ -11,7 +11,6 @@ import {
   planSummary,
   pollInterval,
   POLL_MS,
-  prunePlan,
   serializePlan,
   tabCount,
   tabQuery,
@@ -190,18 +189,6 @@ describe('plan editing', () => {
     const reset = applyBulk(plan, [pending], 'default', true);
     expect(reset.plan.size).toBe(0);
     expect(applyBulk(new Map(), [missing], 'mark_lost', false).skipped).toBe(1);
-  });
-
-  it('prunes choices of items counted meanwhile', () => {
-    const plan = new Map([
-      [found.id, 'mark_lost' as const],
-      [missing.id, 'mark_lost' as const],
-      ['gone', 'ignore' as const],
-    ]);
-    expect([...prunePlan(plan, all)]).toEqual([
-      [missing.id, 'mark_lost'],
-      ['gone', 'ignore'],
-    ]);
   });
 
   it('survives a reload through session storage text', () => {

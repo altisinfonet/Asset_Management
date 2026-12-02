@@ -130,17 +130,6 @@ export function allowedActions(item: StocktakeItem, canUpdateAssets: boolean): R
 /** The choices made on the page, per item id. */
 export type ResolutionPlan = ReadonlyMap<string, Resolution>;
 
-/** What completing will do to the item: the choice made for it, else the default. */
-export function effectiveAction(
-  item: StocktakeItem,
-  plan: ResolutionPlan,
-  defaults: FinishDefaults,
-): Resolution | null {
-  const chosen = plan.get(item.id);
-  if (chosen && allowedActions(item, true).includes(chosen)) return chosen;
-  return defaultAction(item, defaults);
-}
-
 /** Defaults an Auditor can use: anything else changes assets. */
 export function safeDefaults(defaults: FinishDefaults, canUpdateAssets: boolean): FinishDefaults {
   return canUpdateAssets ? defaults : { missing: 'ignore', unexpected: 'ignore' };
@@ -197,20 +186,6 @@ export function planSummary(
     if (action) summary[action] += 1;
   }
   return summary;
-}
-
-/** Drop the choices an item can no longer take (it was counted meanwhile), and the ones of a list. */
-export function prunePlan(
-  plan: ResolutionPlan,
-  items: readonly StocktakeItem[],
-): Map<string, Resolution> {
-  const byId = new Map(items.map((item) => [item.id, item]));
-  const next = new Map<string, Resolution>();
-  for (const [id, action] of plan) {
-    const item = byId.get(id);
-    if (!item || allowedActions(item, true).includes(action)) next.set(id, action);
-  }
-  return next;
 }
 
 /** Apply one choice to the selected items that may take it; returns the new plan and how many were skipped. */

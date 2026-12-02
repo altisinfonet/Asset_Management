@@ -51,6 +51,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-45 | Scanning on the phone (0.3.2): one scan-code parser shared by the web and the app (`packages/schemas`); the asset card composed from existing endpoints (`scan/resolve`, then the asset with `expand`, the location's ancestors, the manufacturer, the picture's signed thumbnail), no new API; expo-camera with QR, Code128, DataMatrix, Code39, EAN-13, a 2 s repeat window, haptics only; scan-to-result times kept in memory on the phone (M3-SCAN-01, M3-SCAN-02) | M3 | no contract, schema or migration change; `extractScanCode` / `isScannable` moved from `apps/web` to `packages/schemas`; app dependency `expo-haptics` |
 | ED-46 | The asset's main photo in the web (0.3.2): a **Photo** field in the asset form (new: the file waits in the browser and is uploaded once the asset exists, then set; edit: uploaded and scanned at once, set on Save; Replace, Remove) and the photo at the top of the asset page; `image_attachment_id` only takes a **clean** image attachment of that very asset or model (no longer one still being scanned), read `FOR SHARE` against a concurrent delete; `attachment.purge` and its sweep never touch a file still used as a picture | M3 | no contract, schema or migration change (the 422 `/image_attachment_id` gains the code `not-ready`); API rule in `registry/picture.ts`; web Photo field, asset page photo, mock parity |
 | ED-47 | Custody on the phone (0.3.3): check-out, check-in and transfer sheets with the web dialog's rules over the existing custody endpoints (`Idempotency-Key` made when the sheet opens, `If-Match` with the asset's ETag, a conflict reloads and explains); a persisted retry queue in the app's document folder (expo-file-system) that keeps only "no answer" failures and replays them with the same key and frozen body, in order per asset, wiped with the tokens; photos downscaled on the phone (1600 px, JPEG 0.8) and uploaded by expo-file-system's native PUT before the action that links them; Undo for 10 s (M3-FLOW-01, -02, -03) | M3 | no contract, schema or migration change; app dependencies `expo-file-system`, `expo-image-picker`, `expo-image-manipulator`, `expo-network` (all bundled in Expo Go SDK 58) |
+| ED-48 | A picture picked in a form but never saved is deleted (0.3.4): the web Photo field uploads with `purpose: picture`, which marks the attachment `pending_picture`; setting it as `image_attachment_id` (asset or model) clears the mark in the same transaction; the form deletes every upload of its session that is not saved (a replaced pick at once; Cancel, leaving or closing the tab with a `keepalive` DELETE); `attachment.sweep` archives and purges marked uploads older than 24 h that are not a picture; files of the Attachments tab, custody photos and import files are never marked; a replaced SAVED photo stays under Attachments (ED-46 unchanged) | M3 | migration 0220 (`attachment.pending_picture`, CHECK photo of an asset or model, partial index); contract: optional `purpose` on `AttachmentCreate`; env `FILES_PENDING_PICTURE_MAX_AGE_SECONDS` (86400) |
 | ED-49 | Loans and repairs on the phone (0.3.4): a Loaner pool entry with the pools' counts; quick check-out with the web desk's rules (borrower by badge scan or search, due date from the pool with chips, devices scanned one after another and each lent at once with its own key, a device refused by its status before any request, the desk's words), lend next available, bulk check-in by scan, open loans with overdue badges; Log a repair and Close repair with the web dialogs' rules (cost in the organisation's currency, the in-repair status, photos, the repair's ETag; a checked-out asset is checked in first, no forced check-in); the card's repairs and last check-out and check-in photos; every write (loans, returns, repairs, new assets) through the one retry queue with the 0.3.3 guarantees (M3-FLOW-04, -05) | M3 | no contract, schema or migration change |
 | ED-50 | Quick-create from a scan (0.3.4): Create asset only for `asset:create`; decided from the code alone, never from the server: an Asset Tracker label (QR URL or label code) is never adopted; any other code becomes the tag, the serial or neither, with a default from its shape (the organisation's tag prefixes -> tag; EAN/UPC digits -> neither; else serial); the photo is uploaded after the create, scanned clean and set with the asset's ETag (ED-46) (M3-FLOW-06) | M3 | no contract, schema or migration change |
 
@@ -1066,6 +1067,11 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   create; unit, mock e2e (with axe light and dark) and real-stack e2e (`e2e-real/asset-photo.spec.ts`). The phone's
   card needs no change (`S3_PUBLIC_ENDPOINT` must be the PC's LAN address for a phone to load the picture).
 - **Milestone.** M3 (0.3.2).
+- **Amended by ED-48 (0.3.4).** "A picked file dropped again before Save is deleted" held only for a pick whose scan had
+  finished; a pick replaced while it was still uploading or being scanned, and every pick of a form left without Save
+  (Cancel, another page, a closed tab), stayed behind as an ordinary photo attachment of the asset. Now every upload of
+  the form session that is not the saved picture is deleted, and the server marks such uploads so its sweep deletes
+  what the browser could not. A replaced or removed **saved** photo still stays under Attachments.
 
 ## ED-47. Custody on the phone: the sheets, the retry queue, the photos
 
@@ -1167,6 +1173,62 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   (`src/integration/live-custody.test.ts`, both fetch variants) with a proxy that forwards a check-out to the API and
   kills the connection before the answer reaches the phone, or holds it while the "app" is killed.
 - **Milestone.** M3 (0.3.3).
+
+## ED-48. A picture picked in a form but never saved does not stay behind
+
+- **Decision** (0.3.4; founder report of 2026-12-02: two copies of `batman-profile.jpg` left under the asset's
+  Attachments after picking a picture in the edit form and leaving it without saving).
+  - **The cause.** The edit form's Photo field uploads a pick at once (ED-46) and sets it only on Save. A pick replaced
+    while still uploading or being scanned, and every pick of a form left without Save, stayed an ordinary `kind=photo`
+    attachment of the asset, listed on the Attachments tab, with its object in the store.
+  - **The marker** (migration 0220): `app.attachment.pending_picture boolean not null default false`. `POST
+    /v1/attachments` takes an optional `purpose: "picture"` (the only value), accepted only for `kind: photo` of an
+    `asset` or `asset_model` (`422` at `/purpose`, code `invalid`, otherwise); a CHECK constraint says the same in the
+    database, so a file of the Attachments tab (no `purpose`), an import file or any other record's file can never carry
+    the mark. The mark is cleared (and the row's `version` bumped) in the transaction that sets the file as
+    `image_attachment_id` of its asset or model (`claimPicture` next to `pictureProblem` in
+    `apps/api/src/registry/picture.ts`), after the picture rule accepted it; a PATCH refused for any other reason rolls
+    the clear back. `linkToOwner` (custody photos, repair files) also clears it: a file that now belongs to another
+    record is not a picture waiting for a save. Chosen over a timestamp column (`pending_until`): the age is measured
+    from `created_at`, so one boolean is enough and the deadline stays a deployment setting.
+  - **The form** (web, `useUnsavedPictures` in `apps/web/src/lib/files/unsaved-pictures.ts`, owned by the asset form and
+    handed to the Photo field): every attachment row the field creates is recorded as soon as `POST /v1/attachments`
+    answers (also one whose transfer is cancelled). **Replacing** or **removing** a pick deletes all of them at once with
+    the ordinary `DELETE /v1/attachments/{id}` (archive, then the ED-43 purge removes object and thumbnail); cancelling
+    an upload in the list deletes that one. **Save** keeps the saved picture and deletes any other. **Leaving without
+    Save** (Cancel, a link, Back, unmount) and **closing or reloading the tab** (`pagehide`) delete what is left; those
+    requests use `fetch(..., { keepalive: true })` through the typed client, so they outlive the page and carry the
+    session cookie and the in-memory `X-CSRF-Token` like any DELETE (`navigator.sendBeacon` was not used: it cannot set
+    the CSRF header and sends a POST). A row created after the form is gone (its upload was in flight) is deleted as
+    soon as it is known. All of it is best-effort; a 404 (already deleted, or rejected by the scan) is ignored.
+  - **The new-asset form** uploads its photo after the create (ED-46) with `purpose: picture` too; if the scan rejects
+    it, it times out or setting it fails, the upload is deleted at once (the warning toast is unchanged).
+  - **The sweep** (`attachment.sweep`, every 5 minutes per tenant, in the tenant's transaction): marked rows that are
+    still live, older than `FILES_PENDING_PICTURE_MAX_AGE_SECONDS` (default 86400 = 24 h; tests shorten it) and not the
+    picture of any asset or model are archived, audited as `attachment.archived` with the reason `picture-not-saved`
+    (actor `system`), and their `attachment.purge` is queued; up to 200 per run, oldest first, over the partial index
+    `attachment_pending_picture_idx (tenant_id, created_at) WHERE pending_picture AND archived_at IS NULL`. The query is
+    one `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED)` with an explicit tenant filter on top of RLS: a row
+    a PATCH is saving right now is locked `FOR SHARE` by the picture check and skipped; one saved before is no longer
+    marked. The job payload stays `{ tenantId }`; keys stay tenant-prefixed (ED-43's purge refuses any other).
+  - **What stays.** A replaced or removed **saved** photo stays under Attachments as ED-46 says: it was the asset's
+    picture, it may be referenced in the History, and deleting it is a visible user action (Attachments tab). No strong
+    reason was found to change that. Rows uploaded **before** this release are not marked and are never deleted
+    automatically; the founder's two leftovers can be deleted from the asset's Attachments tab (Delete on each file).
+  - **Model pictures.** The API treats them the same (`purpose: picture` on an `asset_model`, the mark cleared by the
+    model PATCH), but the web has no Photo field for models (Settings > Models has no picture field yet; a model picture
+    is set through the API only), so there is nothing to change in the web for them now.
+- **Rationale.** The browser knows when a pick is abandoned, so it deletes at once in the common cases; the server knows
+  only what it can see, so the mark is what lets the sweep tell an abandoned pick from a file the user meant to keep.
+  Marking by purpose at upload time (instead of guessing from "a photo of an asset that is not its picture") is what
+  keeps the sweep away from every other file.
+- **Consequences.** Migration 0220 (`prisma/schema.prisma` regenerated, `schema.sql`, `data_model.md`); contract:
+  `AttachmentCreate.purpose` (generated client); API: `files/schemas.ts`, `attachments.service.ts` (create, link),
+  `registry/picture.ts` (`claimPicture`), the asset and model PATCH, `files/pipeline.ts` (sweep), env
+  `FILES_PENDING_PICTURE_MAX_AGE_SECONDS` (also in `docker-compose.yml`); web: `useUnsavedPictures`, `PhotoField`, the
+  asset form, `useUploads` / `uploadOne` (`purpose`, `onCreated`), `attachmentsApi.archive` (`keepalive`), mock API
+  parity. Tests: API e2e `test/files/pending-picture.e2e.test.ts` (local and MinIO), web unit, mock e2e and real-stack
+  e2e (`e2e-real/asset-photo.spec.ts`).
 
 ## ED-49. Loans and repairs on the phone: the desk's rules, one request per scan, every write through the queue
 

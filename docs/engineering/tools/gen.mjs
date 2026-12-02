@@ -1103,6 +1103,7 @@ S_.AttachmentCreate = obj({
   content_type: str(),
   size_bytes: int({ format: 'int64', minimum: 0 }),
   sha256: str({ pattern: '^[0-9a-f]{64}$' }),
+  purpose: en(['picture'], { description: 'ED-48: `picture` when the file is uploaded by a Photo field to become the picture (`image_attachment_id`) of its asset or model once the form is saved. Only for `kind: photo` of an `asset` or `asset_model` (`422` at `/purpose` otherwise). Until the record is saved with it as its picture the file is a *pending picture*: the attachment sweep deletes it (and its stored file) once it is 24 hours old. Omit it for any other file (Attachments tab, custody photos, imports), which the sweep never touches.' }),
 }, ['entity_type', 'entity_id', 'filename', 'content_type', 'size_bytes'], { additionalProperties: false });
 S_.AttachmentUpload = obj({
   attachment: S('Attachment'),

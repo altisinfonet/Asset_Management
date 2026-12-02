@@ -5843,6 +5843,11 @@ export interface components {
             /** Format: int64 */
             size_bytes: number;
             sha256?: string;
+            /**
+             * @description ED-48: `picture` when the file is uploaded by a Photo field to become the picture (`image_attachment_id`) of its asset or model once the form is saved. Only for `kind: photo` of an `asset` or `asset_model` (`422` at `/purpose` otherwise). Until the record is saved with it as its picture the file is a *pending picture*: the attachment sweep deletes it (and its stored file) once it is 24 hours old. Omit it for any other file (Attachments tab, custody photos, imports), which the sweep never touches.
+             * @enum {string}
+             */
+            purpose?: "picture";
         };
         AttachmentUpload: {
             attachment: components["schemas"]["Attachment"];

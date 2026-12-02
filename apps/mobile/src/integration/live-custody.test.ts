@@ -404,7 +404,7 @@ live('custody and the retry queue against a live API', () => {
       expect((await box.submit(checkoutDraft(a, fixture.people![0]!.id))).status).toBe('queued');
       const web = await webSignIn(SERVER!, 'technician@acme.example');
       const session = (await web.sessions()).find(
-        (s) => s.client === 'mobile' && s.device_name === `Custody phone second ${variant}`,
+        (s) => s.client === 'mobile' && s.device_name === `Test phone cust second ${variant}`,
       );
       expect(await web.revoke(session!.id)).toBe(204);
       await web.signOut();

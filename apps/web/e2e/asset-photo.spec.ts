@@ -121,6 +121,58 @@ test.describe('asset photo', () => {
   });
 });
 
+/** The file names listed on the asset's Attachments tab. */
+async function attachedNames(page: Page): Promise<string[]> {
+  await page.getByRole('tab', { name: 'Attachments' }).click();
+  const files = page.getByRole('list', { name: 'Attached files' });
+  await expect(files.or(page.getByText('No files attached yet.'))).toBeVisible();
+  await settled(page);
+  return (await files.getByRole('listitem').allTextContents()).map((text) => text.trim());
+}
+
+const READY = 'Ready. It becomes the asset photo when you save.';
+
+test.describe('a picked photo that is not saved is deleted (ED-48)', () => {
+  test('Cancel: the picked photo does not stay under Attachments', async ({ page }) => {
+    await page.goto(`/assets/edit?id=${assetId(14)}`);
+    await pickPhoto(page, 'never-saved.png');
+    await expect(photo(page).getByText(READY)).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    await expect(page.getByTestId('asset-tag')).toBeVisible();
+    await expect
+      .poll(async () => (await attachedNames(page)).join('|'))
+      .not.toContain('never-saved.png');
+  });
+
+  test('a pick replaced before Save is deleted; only the saved one stays', async ({ page }) => {
+    await page.goto(`/assets/edit?id=${assetId(15)}`);
+    await pickPhoto(page, 'replaced.png');
+    await expect(photo(page).getByText(READY)).toBeVisible({ timeout: 15_000 });
+    const chooser = page.waitForEvent('filechooser');
+    await photo(page).getByRole('button', { name: 'Replace photo' }).click();
+    await (await chooser).setFiles({ name: 'kept.png', mimeType: 'image/png', buffer: PNG });
+    await expect(photo(page).getByText('kept.png')).toBeVisible();
+    await expect(photo(page).getByText(READY)).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('asset-tag')).toBeVisible();
+    const names = await attachedNames(page);
+    expect(names.filter((n) => n.includes('kept.png'))).toHaveLength(1);
+    expect(names.join('|')).not.toContain('replaced.png');
+    expect(names.find((n) => n.includes('kept.png'))).toContain('Asset photo');
+  });
+
+  test('Remove after a pick deletes the pick; the form saves without a photo', async ({ page }) => {
+    await page.goto(`/assets/edit?id=${assetId(16)}`);
+    await pickPhoto(page, 'dropped.png');
+    await expect(photo(page).getByText(READY)).toBeVisible({ timeout: 15_000 });
+    await photo(page).getByRole('button', { name: 'Remove photo' }).click();
+    await expect(photo(page).getByRole('button', { name: 'Add photo' })).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByTestId('asset-tag')).toBeVisible();
+    expect((await attachedNames(page)).join('|')).not.toContain('dropped.png');
+  });
+});
+
 interface Scenario {
   name: string;
   open: (page: Page) => Promise<void>;

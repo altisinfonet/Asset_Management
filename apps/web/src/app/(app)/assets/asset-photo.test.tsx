@@ -232,3 +232,90 @@ describe('asset photo: edit and asset page', () => {
     ).toBeVisible();
   });
 });
+
+describe('a picked photo that is not saved is deleted (ED-48)', () => {
+  const id = uid('asset', 4);
+  const READY = 'Ready. It becomes the asset photo when you save.';
+  const names = async () =>
+    (await attachmentsApi.list('asset', id)).data.map((attachment) => attachment.filename);
+
+  beforeEach(() => {
+    resetRouter();
+    seedSession(MOCK_ACCOUNTS.owner);
+    setMockScanDelay(0);
+    vi.restoreAllMocks();
+    window.history.pushState({}, '', `/assets/edit/?id=${id}`);
+  });
+
+  it('uploads a pick as a pending picture, and deletes it when the form is left without saving', async () => {
+    const create = vi.spyOn(attachmentsApi, 'create');
+    const archive = vi.spyOn(attachmentsApi, 'archive');
+    const user = userEvent.setup();
+    const view = renderApp(<AssetFormScreen kind="edit" />);
+    await screen.findByRole('group', { name: 'Photo' });
+    await user.upload(photoInput(), png('left.png'));
+    await within(photoGroup()).findByText(READY, {}, { timeout: 5000 });
+    expect(create.mock.calls[0]![0]).toMatchObject({ kind: 'photo', purpose: 'picture' });
+    expect(await names()).toContain('left.png');
+
+    view.unmount(); // Cancel or any other way out of the form
+    expect(archive).toHaveBeenCalledTimes(1);
+    expect(archive.mock.calls[0]![1]).toEqual({ keepalive: true });
+    await waitFor(async () => expect(await names()).not.toContain('left.png'));
+  });
+
+  it('closing or reloading the tab deletes the pick too (pagehide, keepalive)', async () => {
+    const archive = vi.spyOn(attachmentsApi, 'archive');
+    const user = userEvent.setup();
+    renderApp(<AssetFormScreen kind="edit" />);
+    await screen.findByRole('group', { name: 'Photo' });
+    await user.upload(photoInput(), png('tab.png'));
+    await within(photoGroup()).findByText(READY, {}, { timeout: 5000 });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(archive).toHaveBeenCalledTimes(1);
+    expect(archive.mock.calls[0]![1]).toEqual({ keepalive: true });
+    await waitFor(async () => expect(await names()).not.toContain('tab.png'));
+  });
+
+  it('a pick replaced before saving is deleted at once; Save keeps only the saved one, and leaving then deletes nothing', async () => {
+    const archive = vi.spyOn(attachmentsApi, 'archive');
+    const user = userEvent.setup();
+    const view = renderApp(<AssetFormScreen kind="edit" />);
+    await screen.findByRole('group', { name: 'Photo' });
+    await user.upload(photoInput(), png('one.png'));
+    await within(photoGroup()).findByText(READY, {}, { timeout: 5000 });
+    await user.upload(photoInput(), png('two.png'));
+    await waitFor(async () => expect(await names()).not.toContain('one.png'));
+    await within(photoGroup()).findByText(READY, {}, { timeout: 5000 });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/assets/view?id=${id}`));
+    view.unmount();
+    expect(archive).toHaveBeenCalledTimes(1);
+    const saved = (await assetsApi.get(id)).value.image_attachment_id!;
+    expect((await attachmentsApi.get(saved)).filename).toBe('two.png');
+    expect(await names()).toEqual(['two.png']);
+  });
+
+  it('a new asset whose photo cannot be set does not keep the uploaded file', async () => {
+    window.history.pushState({}, '', '/assets/new/');
+    const archive = vi.spyOn(attachmentsApi, 'archive');
+    const update = vi
+      .spyOn(assetsApi, 'update')
+      .mockRejectedValueOnce(new TypeError('network down'));
+    const user = userEvent.setup();
+    renderApp(<AssetFormScreen kind="new" />);
+    await pick(/^Category/, 'Projector');
+    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours' }), '10');
+    await user.upload(photoInput(), png('lost.png'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalled(), { timeout: 5000 });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(archive).toHaveBeenCalledTimes(1);
+    const created = new URL(String(router.push.mock.calls[0]![0]), 'http://x').searchParams.get(
+      'id',
+    )!;
+    await waitFor(async () =>
+      expect((await attachmentsApi.list('asset', created)).data).toHaveLength(0),
+    );
+  });
+});

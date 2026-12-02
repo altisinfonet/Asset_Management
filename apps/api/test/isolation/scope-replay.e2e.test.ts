@@ -736,9 +736,20 @@ describe.skipIf(!dbEnabled)(
             result: 'found',
           }),
         ],
+        'post /v1/stocktakes/:id/items/:item_id/flag': [
+          notFound('POST', `/v1/stocktakes/${c.stkOut}/items/${c.stkOutItem}/flag`, {
+            flagged: true,
+          }),
+          notFound('POST', `/v1/stocktakes/${c.stkIn}/items/${c.stkOutItem}/flag`, {
+            flagged: true,
+          }),
+        ],
         'post /v1/stocktakes/:id/complete': [
           keyed(`/v1/stocktakes/${c.stkOut}/complete`, { missing_action: 'mark_lost' }),
           keyed(`/v1/stocktakes/${c.stkNone}/complete`, {}),
+          keyed(`/v1/stocktakes/${c.stkOut}/complete`, {
+            resolutions: [{ item_id: c.stkOutItem, action: 'check_in' }],
+          }),
         ],
         'post /v1/stocktakes/:id/cancel': [
           notFound('POST', `/v1/stocktakes/${c.stkOut}/cancel`, {}),

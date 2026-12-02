@@ -11,6 +11,7 @@ import {
 import {
   cancelSchema,
   completeSchema,
+  flagSchema,
   itemListSchema,
   itemParams,
   markSchema,
@@ -20,6 +21,7 @@ import {
   uuidParam,
   type CancelBody,
   type CompleteBody,
+  type FlagBody,
   type ItemListQuery,
   type MarkBody,
   type ScanBody,
@@ -107,6 +109,17 @@ export class StocktakesController {
     @Body(new ZodValidationPipe(markSchema)) body: MarkBody,
   ) {
     return this.stocktakes.mark(auth, params.id, params.item_id, body);
+  }
+
+  @Post(':id/items/:item_id/flag')
+  @RequirePermission('stocktake:manage')
+  @HttpCode(200)
+  flag(
+    @CurrentAuth() auth: AuthContext,
+    @Param(new ZodValidationPipe(itemParams, 'params')) params: { id: string; item_id: string },
+    @Body(new ZodValidationPipe(flagSchema)) body: FlagBody,
+  ) {
+    return this.stocktakes.flag(auth, params.id, params.item_id, body);
   }
 
   @Post(':id/complete')

@@ -860,8 +860,19 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           result: 'missing',
         }),
       ],
+      'post /v1/stocktakes/:id/items/:item_id/flag': [
+        notFound('POST', `/v1/stocktakes/${c.openStocktakeId}/items/${c.stocktakeItemId}/flag`, {
+          flagged: true,
+        }),
+        notFound('POST', `/v1/stocktakes/${c.stocktakeId}/items/${c.stocktakeItemId}/flag`, {
+          flagged: false,
+        }),
+      ],
       'post /v1/stocktakes/:id/complete': [
         custody(`/v1/stocktakes/${c.openStocktakeId}/complete`, { missing_action: 'mark_lost' }),
+        custody(`/v1/stocktakes/${c.openStocktakeId}/complete`, {
+          resolutions: [{ item_id: c.stocktakeItemId, action: 'check_in' }],
+        }),
       ],
       'post /v1/stocktakes/:id/cancel': [
         notFound('POST', `/v1/stocktakes/${c.openStocktakeId}/cancel`, {}),
@@ -1374,7 +1385,7 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       [A.tenantId, model.id],
     );
     // [STK] A's stocktake of its location (category and shared view too, so every foreign key of the
-    // stocktake tables has a row): the receipt's unit counted, resolved Ignore, completed; a second
+    // stocktake tables has a row): the receipt's unit counted, flagged, resolved Ignore, completed; a second
     // one cancelled; a third left open with its expected item
     const stkKey = () => ({ headers: { 'idempotency-key': `stk-${randomUUID()}` } });
     const stk = await a.post('/v1/stocktakes', {
@@ -1390,6 +1401,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       stkKey(),
     );
     expect(counted.status, counted.raw).toBe(200);
+    // flagged for review (ED-54), so the item's flagged_by key has a fixture row too
+    const flagged = await a.post(
+      `/v1/stocktakes/${stk.body.id}/items/${counted.body.item.id}/flag`,
+      { flagged: true },
+    );
+    expect(flagged.status, flagged.raw).toBe(200);
     const done = await a.post(
       `/v1/stocktakes/${stk.body.id}/complete`,
       { resolutions: [{ item_id: counted.body.item.id, action: 'ignore' }] },

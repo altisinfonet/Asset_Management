@@ -16,8 +16,16 @@ export type StocktakeStatus = (typeof STOCKTAKE_STATUSES)[number];
 /** What an item is in the API: `pending` = expected and not yet counted (stored as a null result). */
 export const ITEM_RESULTS = ['pending', 'found', 'missing', 'unexpected', 'unknown'] as const;
 export type ItemResult = (typeof ITEM_RESULTS)[number];
-export const RESOLUTIONS = ['mark_lost', 'move', 'ignore'] as const;
+export const RESOLUTIONS = ['mark_lost', 'move', 'check_in', 'ignore'] as const;
 export type Resolution = (typeof RESOLUTIONS)[number];
+/**
+ * Why an unexpected asset is unexpected (ED-54), read when the item is read: `checked_out` (it has an
+ * open custody period: a person, a place or another asset holds it), `elsewhere` (registered at a place
+ * that is neither the counted place nor below it: Move offered), `in_place` (registered at the counted
+ * place or below it, so never moved there).
+ */
+export const UNEXPECTED_REASONS = ['checked_out', 'elsewhere', 'in_place'] as const;
+export type UnexpectedReason = (typeof UNEXPECTED_REASONS)[number];
 
 /** The most assets one stocktake may expect (the snapshot is one statement; the phone pages the list). */
 export const MAX_EXPECTED = 10_000;
@@ -58,6 +66,10 @@ export const itemListSchema = listQuerySchema.pick({ limit: true, cursor: true }
   variance: boolParam.optional(),
   /** Only assets found at a place that is neither where they are registered nor above it. */
   misplaced: boolParam.optional(),
+  /** Only unexpected assets that are checked out to somebody (found here although checked out). */
+  checked_out: boolParam.optional(),
+  /** Only items flagged for review. */
+  flagged: boolParam.optional(),
   q: str().trim().min(1).max(200).optional(),
 });
 export type ItemListQuery = z.output<typeof itemListSchema>;
@@ -74,6 +86,9 @@ export const markSchema = z.strictObject({
   location_id: z.uuid().optional(),
 });
 export type MarkBody = z.output<typeof markSchema>;
+
+export const flagSchema = z.strictObject({ flagged: z.boolean() });
+export type FlagBody = z.output<typeof flagSchema>;
 
 export const completeSchema = z
   .strictObject({

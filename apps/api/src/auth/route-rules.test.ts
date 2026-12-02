@@ -196,6 +196,7 @@ describe('route access rules', async () => {
       'cancelStocktake',
       'completeStocktake',
       'createStocktake',
+      'flagStocktakeItem',
       'getStocktake',
       'getStocktakeVariance',
       'listStocktakeItems',

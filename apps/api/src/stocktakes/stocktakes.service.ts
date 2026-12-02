@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type AuthContext, locationScopeFor, permits } from '../auth/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
+import { CustodyService } from '../lifecycle/index.js';
 import {
   ApiProblem,
   type FieldError,
@@ -40,6 +41,7 @@ import {
 import {
   type CancelBody,
   type CompleteBody,
+  type FlagBody,
   type ItemListQuery,
   type ItemResult,
   MAX_EXPECTED,
@@ -49,6 +51,7 @@ import {
   type StocktakeCreate,
   type StocktakeListQuery,
   type StocktakeStatus,
+  type UnexpectedReason,
 } from './schemas.js';
 
 // ======================================================================================= rows
@@ -87,6 +90,11 @@ export interface StocktakeCounts {
   unexpected: number;
   unknown: number;
   misplaced: number;
+  /** Unexpected assets that are checked out to somebody (ED-54). */
+  checked_out: number;
+  flagged: number;
+  /** Items that need attention: missing, pending, unexpected, unknown, misplaced or flagged (each once). */
+  needs_attention: number;
 }
 
 interface CountRow {
@@ -98,6 +106,9 @@ interface CountRow {
   unexpected: bigint;
   unknown: bigint;
   misplaced: bigint;
+  checked_out: bigint;
+  flagged: bigint;
+  needs_attention: bigint;
 }
 
 export interface ItemRow {
@@ -124,6 +135,14 @@ export interface ItemRow {
   resolution_status: 'applied' | 'failed' | null;
   resolution_error: string | null;
   resolved_at: Date | null;
+  unexpected_reason: UnexpectedReason | null;
+  holder_type: 'person' | 'location' | 'asset' | null;
+  holder_id: string | null;
+  holder_name: string | null;
+  holder_due: Date | null;
+  flagged_at: Date | null;
+  flagged_by: string | null;
+  flagged_by_name: string | null;
   k_sort: string;
 }
 
@@ -168,13 +187,41 @@ const itemScopeSql = (): Prisma.Sql =>
 const MISPLACED = Prisma.sql`(i.result = 'found' and i.scanned_location_id is not null
   and not coalesce(i.scanned_location_id = any(el.ancestor_ids), false))`;
 
+/**
+ * The joins every item read needs besides the asset and the expected place: where the asset is
+ * registered NOW (`al`) and, for an unexpected asset, its open custody period (`o`, at most one per
+ * asset: `assignment_one_open_per_asset_uq`). ED-54: "checked out" is read here, not stored, so items
+ * recorded before 0231 read the same way.
+ */
+const CUSTODY_JOINS = Prisma.sql`
+  left join app.location al on al.tenant_id = a.tenant_id and al.id = a.location_id
+  left join app.assignment o on o.tenant_id = i.tenant_id and o.asset_id = i.asset_id
+        and o.checked_in_at is null and i.result = 'unexpected'`;
+
+/** An unexpected asset with an open custody period: "checked out, found here" (ED-54). */
+const CHECKED_OUT = Prisma.sql`(i.result = 'unexpected' and o.id is not null)`;
+
+/**
+ * Registered (now) at the counted place or below it: moving it "to where it was counted" would move it
+ * to where it already is (or up out of its room), so it is never moved (ED-54).
+ */
+const IN_PLACE = Prisma.sql`coalesce(i.scanned_location_id = any(al.ancestor_ids), false)`;
+
+const UNEXPECTED_REASON = Prisma.sql`case when i.result = 'unexpected' then
+  case when o.id is not null then 'checked_out' when ${IN_PLACE} then 'in_place' else 'elsewhere' end end`;
+
 const ITEM_FROM = Prisma.sql`
   from app.stocktake_item i
   left join app.asset a on a.tenant_id = i.tenant_id and a.id = i.asset_id
   left join app.status_label st on st.tenant_id = a.tenant_id and st.id = a.status_id
   left join app.location el on el.tenant_id = i.tenant_id and el.id = i.expected_location_id
   left join app.location sl on sl.tenant_id = i.tenant_id and sl.id = i.scanned_location_id
-  left join app.user_account u on u.tenant_id = i.tenant_id and u.id = i.counted_by`;
+  left join app.user_account u on u.tenant_id = i.tenant_id and u.id = i.counted_by
+  left join app.user_account fu on fu.tenant_id = i.tenant_id and fu.id = i.flagged_by
+  ${CUSTODY_JOINS}
+  left join app.person hp on hp.tenant_id = o.tenant_id and hp.id = o.person_id
+  left join app.location hl on hl.tenant_id = o.tenant_id and hl.id = o.location_id
+  left join app.asset ha on ha.tenant_id = o.tenant_id and ha.id = o.target_asset_id`;
 
 const ITEM_COLUMNS = Prisma.sql`
   i.id, i.stocktake_id, i.asset_id, a.asset_tag, a.name as asset_name,
@@ -183,6 +230,13 @@ const ITEM_COLUMNS = Prisma.sql`
   i.scanned_location_id, sl.name as scanned_location_name, ${MISPLACED} as misplaced,
   i.counted_at, i.counted_by, u.display_name as counted_by_name,
   i.resolution, i.resolution_status, i.resolution_error, i.resolved_at,
+  ${UNEXPECTED_REASON} as unexpected_reason,
+  case when o.person_id is not null then 'person' when o.location_id is not null then 'location'
+       when o.target_asset_id is not null then 'asset' end as holder_type,
+  coalesce(o.person_id, o.location_id, o.target_asset_id) as holder_id,
+  coalesce(hp.display_name, hl.name, nullif(concat_ws(' ', ha.asset_tag, ha.name), '')) as holder_name,
+  o.expected_return as holder_due,
+  i.flagged_at, i.flagged_by, fu.display_name as flagged_by_name,
   coalesce(a.asset_tag_key, i.code_key, '') as k_sort`;
 
 const RESULT_PREDICATE: Record<ItemResult, Prisma.Sql> = {
@@ -194,11 +248,13 @@ const RESULT_PREDICATE: Record<ItemResult, Prisma.Sql> = {
 };
 
 const VARIANCE = Prisma.sql`((i.expected and (i.result is null or i.result = 'missing'))
-  or i.result in ('unexpected', 'unknown') or ${MISPLACED})`;
+  or i.result in ('unexpected', 'unknown') or ${MISPLACED} or i.flagged_at is not null)`;
 
 // ======================================================================================= DTOs
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
+const isoDay = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
+const todayText = (): string => new Date().toISOString().slice(0, 10);
 
 function countsDto(row: CountRow | undefined): StocktakeCounts {
   const n = (v: bigint | undefined) => Number(v ?? 0n);
@@ -210,6 +266,9 @@ function countsDto(row: CountRow | undefined): StocktakeCounts {
     unexpected: n(row?.unexpected),
     unknown: n(row?.unknown),
     misplaced: n(row?.misplaced),
+    checked_out: n(row?.checked_out),
+    flagged: n(row?.flagged),
+    needs_attention: n(row?.needs_attention),
   };
 }
 
@@ -274,6 +333,21 @@ export function itemDto(r: ItemRow) {
     resolution_status: r.resolution_status,
     resolution_error: r.resolution_error,
     resolved_at: iso(r.resolved_at),
+    unexpected_reason: r.unexpected_reason,
+    checked_out:
+      r.unexpected_reason === 'checked_out' && r.holder_type && r.holder_id
+        ? {
+            holder_type: r.holder_type,
+            holder_id: r.holder_id,
+            holder_name: r.holder_name,
+            due_on: isoDay(r.holder_due),
+            overdue: r.holder_due !== null && isoDay(r.holder_due)! < todayText(),
+          }
+        : null,
+    flagged: r.flagged_at !== null,
+    flagged_at: iso(r.flagged_at),
+    flagged_by: r.flagged_by,
+    flagged_by_name: r.flagged_by_name,
   };
 }
 export type StocktakeItemDto = ReturnType<typeof itemDto>;
@@ -365,7 +439,27 @@ export function viewSelection(filters: Record<string, unknown>): Record<string, 
   return out;
 }
 
-const todayText = (): string => new Date().toISOString().slice(0, 10);
+/**
+ * Whether completion may move an item's asset to where it was counted: an unexpected or misplaced
+ * asset with a counted place, not checked out (that is a check-in, ED-54) and not already registered
+ * at the counted place or below it (a move there would change nothing, or take it out of its room).
+ */
+function movable(item: {
+  asset_id: string | null;
+  result: string | null;
+  scanned_location_id: string | null;
+  misplaced: boolean;
+  checked_out: boolean;
+  in_place: boolean;
+}): boolean {
+  return (
+    !!item.asset_id &&
+    !!item.scanned_location_id &&
+    (item.result === 'unexpected' || item.misplaced) &&
+    !item.checked_out &&
+    !item.in_place
+  );
+}
 
 /** The outcome of one scan (schema `StocktakeScanResult`). */
 export type ScanOutcome = 'found' | 'unexpected' | 'unknown';
@@ -389,6 +483,7 @@ export class StocktakesService extends RegistryBase {
     @Inject(OUTBOX_PUBLISHER) outbox: OutboxPublisher,
     private readonly assets: AssetsFacade,
     private readonly scanThrottle: ScanResolveThrottle,
+    private readonly custody: CustodyService,
   ) {
     super(tenancy, audit, outbox);
   }
@@ -601,10 +696,11 @@ export class StocktakesService extends RegistryBase {
       if (!row) throw problem.notFound('Stocktake not found.');
       const counts = await this.counts(trx, id);
       const [res] = await trx.$queryRaw<
-        Array<{ mark_lost: bigint; move: bigint; ignore: bigint; failed: bigint }>
+        Array<{ mark_lost: bigint; move: bigint; check_in: bigint; ignore: bigint; failed: bigint }>
       >`
         select count(*) filter (where i.resolution = 'mark_lost' and i.resolution_status = 'applied') as mark_lost,
                count(*) filter (where i.resolution = 'move' and i.resolution_status = 'applied') as move,
+               count(*) filter (where i.resolution = 'check_in' and i.resolution_status = 'applied') as check_in,
                count(*) filter (where i.resolution = 'ignore') as ignore,
                count(*) filter (where i.resolution_status = 'failed') as failed
           ${ITEM_FROM}
@@ -614,13 +710,13 @@ export class StocktakesService extends RegistryBase {
         status: row.status,
         counts,
         progress_percent: progressOf(counts),
-        variance:
-          counts.missing + counts.pending + counts.unexpected + counts.unknown + counts.misplaced,
+        variance: counts.needs_attention,
         resolutions:
           row.status === 'completed'
             ? {
                 marked_lost: Number(res!.mark_lost),
                 moved: Number(res!.move),
+                checked_in: Number(res!.check_in),
                 ignored: Number(res!.ignore),
                 failed: Number(res!.failed),
               }
@@ -645,6 +741,8 @@ export class StocktakesService extends RegistryBase {
       query.variance ?? null,
       query.misplaced ?? null,
       query.q ?? null,
+      query.checked_out ?? null,
+      query.flagged ?? null,
     ]);
     const where: Prisma.Sql[] = [Prisma.sql`i.stocktake_id = ${id}::uuid`, itemScopeSql()];
     if (query.result?.length) {
@@ -657,6 +755,8 @@ export class StocktakesService extends RegistryBase {
     }
     if (query.variance) where.push(VARIANCE);
     if (query.misplaced) where.push(MISPLACED);
+    if (query.checked_out) where.push(CHECKED_OUT);
+    if (query.flagged) where.push(Prisma.sql`i.flagged_at is not null`);
     if (query.q) {
       where.push(
         Prisma.sql`position(lower(${query.q}) in lower(concat_ws(' ', a.asset_tag, a.name, a.serial, i.code))) > 0`,
@@ -812,6 +912,34 @@ export class StocktakesService extends RegistryBase {
     });
   }
 
+  /**
+   * `POST /v1/stocktakes/{id}/items/{item_id}/flag`: Flag for review (ED-54), set or cleared, from the
+   * phone's unexpected sheet or the web. Any item of an open stocktake; the first flagger is kept until
+   * the flag is cleared. A flagged item needs attention. Setting what is already set changes nothing.
+   */
+  async flag(auth: AuthContext, id: string, itemId: string, body: FlagBody) {
+    return this.tx(auth, async (trx) => {
+      await this.lockForCount(trx, auth, id);
+      const [item] = await trx.$queryRaw<Array<{ id: string }>>`
+        select i.id ${ITEM_FROM}
+         where i.id = ${itemId}::uuid and i.stocktake_id = ${id}::uuid and ${itemScopeSql()}
+         for update of i`;
+      if (!item) throw problem.notFound('Stocktake item not found.');
+      if (body.flagged) {
+        await trx.$executeRaw`
+          update app.stocktake_item
+             set flagged_at = coalesce(flagged_at, now()),
+                 flagged_by = case when flagged_at is null then ${auth.userId}::uuid else flagged_by end
+           where id = ${itemId}::uuid`;
+      } else {
+        await trx.$executeRaw`
+          update app.stocktake_item set flagged_at = null, flagged_by = null where id = ${itemId}::uuid`;
+      }
+      const row = (await this.itemById(trx, id, itemId))!;
+      return { item: itemDto(row), counts: await this.counts(trx, id) };
+    });
+  }
+
   // ============================================================================ complete, cancel
 
   /**
@@ -832,9 +960,12 @@ export class StocktakesService extends RegistryBase {
           result: string | null;
           scanned_location_id: string | null;
           misplaced: boolean;
+          checked_out: boolean;
+          in_place: boolean;
         }>
       >`
-        select i.id, i.asset_id, i.expected, i.result, i.scanned_location_id, ${MISPLACED} as misplaced
+        select i.id, i.asset_id, i.expected, i.result, i.scanned_location_id, ${MISPLACED} as misplaced,
+               ${CHECKED_OUT} as checked_out, ${IN_PLACE} as in_place
           ${ITEM_FROM}
          where i.stocktake_id = ${id}::uuid and ${itemScopeSql()}
          order by coalesce(a.asset_tag_key, i.code_key, ''), i.id`;
@@ -869,18 +1000,28 @@ export class StocktakesService extends RegistryBase {
             message: 'only a missing asset is marked lost',
             code: 'invalid',
           });
+        } else if (r.action === 'move' && item.checked_out) {
+          errors.push({
+            pointer: `${pointer}/action`,
+            message: 'the asset is checked out: check it in here instead of moving it',
+            code: 'invalid',
+          });
+        } else if (r.action === 'move' && !movable(item)) {
+          errors.push({
+            pointer: `${pointer}/action`,
+            message: item.in_place
+              ? 'the asset is already registered at the place where it was counted'
+              : 'only an asset found at a place other than its own is moved (to where it was counted)',
+            code: 'invalid',
+          });
         } else if (
-          r.action === 'move' &&
-          !(
-            item.asset_id &&
-            (item.result === 'unexpected' || item.misplaced) &&
-            item.scanned_location_id
-          )
+          r.action === 'check_in' &&
+          !(item.asset_id && item.checked_out && item.scanned_location_id)
         ) {
           errors.push({
             pointer: `${pointer}/action`,
             message:
-              'only an asset found at a place other than its own is moved (to where it was counted)',
+              'only an unexpected asset that is checked out is checked in (at the place where it was counted)',
             code: 'invalid',
           });
         }
@@ -893,16 +1034,26 @@ export class StocktakesService extends RegistryBase {
         const chosen = explicit.get(item.id);
         if (chosen) plan.set(item.id, chosen);
         else if (item.expected && item.result !== 'found') plan.set(item.id, body.missing_action);
-        else if (item.result === 'unexpected' && item.scanned_location_id) {
+        // ED-54: the default for unexpected assets moves only those registered elsewhere; a checked-out
+        // asset is checked in only when somebody chose it for that item
+        else if (item.result === 'unexpected' && movable(item)) {
           plan.set(item.id, body.unexpected_action);
         } else if (item.result === 'unexpected' || item.result === 'unknown' || item.misplaced) {
           plan.set(item.id, 'ignore');
         }
       }
-      const changing = [...plan.values()].some((a) => a !== 'ignore');
-      if (changing && !permits(auth.permissions, 'asset:update')) {
+      const actions = new Set(plan.values());
+      if (
+        (actions.has('mark_lost') || actions.has('move')) &&
+        !permits(auth.permissions, 'asset:update')
+      ) {
         throw problem.forbidden(
           'Marking assets lost or moving them needs the asset:update permission as well. Choose Ignore, or ask an asset manager to complete the stocktake.',
+        );
+      }
+      if (actions.has('check_in') && !permits(auth.permissions, 'asset:checkin')) {
+        throw problem.forbidden(
+          'Checking assets in needs the asset:checkin permission as well. Choose Ignore, or ask somebody who checks assets in to complete the stocktake.',
         );
       }
 
@@ -918,6 +1069,7 @@ export class StocktakesService extends RegistryBase {
       let ignored = 0;
       const failures: Array<{ item_id: string; action: Resolution; detail: string }> = [];
       const assetScope = locationScopeFor(auth.grants, 'asset:update');
+      const checkinScope = locationScopeFor(auth.grants, 'asset:checkin');
       for (const item of items) {
         const action = plan.get(item.id);
         if (!action) continue;
@@ -931,8 +1083,20 @@ export class StocktakesService extends RegistryBase {
         }
         try {
           await inSavepoint(trx, () =>
-            runWithLocationScope(assetScope, async () => {
-              if (action === 'mark_lost') {
+            runWithLocationScope(action === 'check_in' ? checkinScope : assetScope, async () => {
+              if (action === 'check_in') {
+                // ED-54: a real check-in at the counted place (history `checked_in`, audit
+                // `asset.checked_in`); no condition is recorded, the status is the default one
+                await this.custody.checkin(
+                  auth,
+                  item.asset_id!,
+                  { kind: 'absent' },
+                  {
+                    checkin_location_id: item.scanned_location_id,
+                    note: `${note}: found here`,
+                  },
+                );
+              } else if (action === 'mark_lost') {
                 await this.assets.markLost(
                   auth,
                   item.asset_id!,
@@ -1148,10 +1312,14 @@ export class StocktakesService extends RegistryBase {
              count(*) filter (where i.expected and i.result is null) as pending,
              count(*) filter (where i.result = 'unexpected') as unexpected,
              count(*) filter (where i.result = 'unknown') as unknown,
-             count(*) filter (where ${MISPLACED}) as misplaced
+             count(*) filter (where ${MISPLACED}) as misplaced,
+             count(*) filter (where ${CHECKED_OUT}) as checked_out,
+             count(*) filter (where i.flagged_at is not null) as flagged,
+             count(*) filter (where ${VARIANCE}) as needs_attention
         from app.stocktake_item i
         left join app.asset a on a.tenant_id = i.tenant_id and a.id = i.asset_id
         left join app.location el on el.tenant_id = i.tenant_id and el.id = i.expected_location_id
+        ${CUSTODY_JOINS}
        where i.stocktake_id = any(${ids as string[]}::uuid[]) and ${itemScopeSql()}
        group by i.stocktake_id`;
     return new Map(rows.map((r) => [r.stocktake_id, r]));

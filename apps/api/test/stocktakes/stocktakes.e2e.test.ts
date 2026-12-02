@@ -398,7 +398,13 @@ describe.skipIf(!dbEnabled)(`stocktakes (${mode})`, () => {
     );
 
     const after = (await technician.get(`/v1/stocktakes/${s.id}/variance`)).body;
-    expect(after.resolutions).toEqual({ marked_lost: 2, moved: 2, ignored: 1, failed: 0 });
+    expect(after.resolutions).toEqual({
+      marked_lost: 2,
+      moved: 2,
+      checked_in: 0,
+      ignored: 1,
+      failed: 0,
+    });
     const resolved = await items(technician, s.id, '&variance=true');
     expect(resolved.find((i) => i.asset_id === keep.id)).toMatchObject({ resolution: 'ignore' });
     expect(resolved.find((i) => i.asset_id === y!.id)).toMatchObject({

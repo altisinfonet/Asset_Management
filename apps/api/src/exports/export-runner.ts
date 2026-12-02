@@ -430,6 +430,9 @@ export class ExportRunner {
       'resolution',
       'resolution_status',
       'resolution_error',
+      'checked_out_to',
+      'checked_out_due',
+      'flagged',
     ]);
     let cursor: string | undefined;
     do {
@@ -454,6 +457,9 @@ export class ExportRunner {
           i.resolution,
           i.resolution_status,
           i.resolution_error,
+          i.checked_out?.holder_name ?? null,
+          i.checked_out?.due_on ?? null,
+          i.flagged ? 'yes' : 'no',
         ]);
       }
       cursor = page.page.next_cursor ?? undefined;

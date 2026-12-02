@@ -221,7 +221,8 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
   key, so the server never applies it twice. The queue is not sent while the app is closed: it goes when you open the
   app again. On an iPhone a photo upload continues for a while in the background; if the app is closed it is sent again
   on the next start.
-- Not in 0.3.4: stocktake (0.3.5), extending a loan (web only), a forced check-in to open a repair (web only too), a beep on a scan (the phone vibrates instead), unlocking with Face ID or a fingerprint (later,
+- Stocktake arrived in 0.3.5: see [guide 11](11-stocktake.md).
+- Not in 0.3.4: extending a loan (web only), a forced check-in to open a repair (web only too), a beep on a scan (the phone vibrates instead), unlocking with Face ID or a fingerprint (later,
   optional), store builds and MDM pre-set server addresses (with the first store build).
 
 Related: [the phone checklist](../acceptance/m3-checklist.md) · [Print and apply labels](03-print-and-apply-labels.md) · [Getting started](../getting-started.md)

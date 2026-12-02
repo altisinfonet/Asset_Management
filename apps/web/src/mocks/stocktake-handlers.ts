@@ -145,6 +145,7 @@ const isVariance = (item: MockStocktakeItem) =>
 function itemsFor(stocktakeId: string, scope: string[] | null, params: URLSearchParams) {
   const results = (params.get('result') ?? '').split(',').filter(Boolean);
   const variance = params.get('variance') === 'true';
+  const onlyMisplaced = params.get('misplaced') === 'true';
   const q = (params.get('q') ?? '').trim().toLowerCase();
   return stocktakeData()
     .items.filter((i) => i.stocktake_id === stocktakeId && visibleItem(i, scope))
@@ -154,6 +155,7 @@ function itemsFor(stocktakeId: string, scope: string[] | null, params: URLSearch
         results.some((r) => (r === 'pending' ? i.expected && i.result === null : i.result === r)),
     )
     .filter((i) => !variance || isVariance(i))
+    .filter((i) => !onlyMisplaced || misplaced(i))
     .filter((i) => {
       if (!q) return true;
       const asset = assetOf(i.asset_id);
@@ -472,7 +474,7 @@ export function stocktakeExportRows(
   user: ScopedUser,
 ): { header: string[]; rows: unknown[][] } {
   const params = new URLSearchParams();
-  for (const key of ['result', 'variance', 'q']) {
+  for (const key of ['result', 'variance', 'misplaced', 'q']) {
     const value = filters[key];
     if (value !== undefined && value !== null && value !== '') {
       params.set(key, Array.isArray(value) ? value.join(',') : String(value));

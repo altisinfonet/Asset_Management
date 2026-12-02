@@ -77,7 +77,7 @@ describe('stocktake tabs', () => {
     expect(tabQuery('pending')).toEqual({ result: ['pending'] });
     expect(tabQuery('variance')).toEqual({ variance: true });
     // no misplaced filter in the API: the found ones, kept when misplaced
-    expect(tabQuery('misplaced')).toEqual({ result: ['found'] });
+    expect(tabQuery('misplaced')).toEqual({ misplaced: true });
     expect(keepRow('misplaced', found)).toBe(false);
     expect(keepRow('misplaced', misplaced)).toBe(true);
     expect(keepRow('found', found)).toBe(true);

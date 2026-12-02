@@ -32,8 +32,7 @@ export function isItemTab(value: string | null | undefined): value is ItemTab {
 }
 
 /**
- * The query of a tab. The API has no `misplaced` filter: that tab reads the found items and keeps
- * the misplaced ones ({@link keepRow}).
+ * The query of a tab (the Misplaced tab uses the API's `misplaced` filter, so every page is full).
  */
 export function tabQuery(tab: ItemTab): ItemQuery {
   switch (tab) {
@@ -42,7 +41,7 @@ export function tabQuery(tab: ItemTab): ItemQuery {
     case 'variance':
       return { variance: true };
     case 'misplaced':
-      return { result: ['found'] };
+      return { misplaced: true };
     default:
       return { result: [tab] };
   }
@@ -50,7 +49,7 @@ export function tabQuery(tab: ItemTab): ItemQuery {
 
 /** Rows a tab shows out of what its query answered. */
 export function keepRow(tab: ItemTab, item: StocktakeItem): boolean {
-  return tab === 'misplaced' ? item.misplaced : true;
+  return tab !== 'misplaced' || item.misplaced;
 }
 
 /** The count shown on a tab. */

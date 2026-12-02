@@ -14,7 +14,7 @@ import {
   type Delegate,
 } from './catalog-service.js';
 import { validateDefinition } from './custom-fields.js';
-import { pictureProblem } from './picture.js';
+import { claimPicture, pictureProblem } from './picture.js';
 import {
   categoryDto,
   customFieldDto,
@@ -310,6 +310,8 @@ export class ModelsService extends CatalogService<ModelRow, ModelCreate, ModelUp
   private async checkImage(trx: Tx, modelId: string, attachmentId: string): Promise<void> {
     const picture = await pictureProblem(trx, { type: 'asset_model', id: modelId }, attachmentId);
     if (picture) throw problem.validation([picture]);
+    // ED-48: saved as the model's picture, so the sweep no longer treats it as a pending one
+    await claimPicture(trx, attachmentId);
   }
 
   protected readonly cfg: CatalogConfig<ModelRow, ModelCreate, ModelUpdate> = {

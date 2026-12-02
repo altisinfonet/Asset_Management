@@ -64,6 +64,8 @@ export interface AttachmentRow {
   exif_stripped: boolean;
   /** ED-43: when the stored object and thumbnail of this (archived) attachment were removed. */
   purged_at: Date | null;
+  /** ED-48: uploaded by a Photo field and not saved as the record's picture yet (the sweep deletes it after 24 h). */
+  pending_picture: boolean;
 }
 
 /** `Attachment` of the contract. */
@@ -232,6 +234,20 @@ export class AttachmentsService {
         { pointer: '/kind', message: 'A photo must be an image file.', code: 'photo-not-image' },
       ]);
     }
+    // ED-48: a picture-to-be is a photo of an asset or a model (the column's CHECK says the same)
+    const pendingPicture = body.purpose === 'picture';
+    if (
+      pendingPicture &&
+      (body.kind !== 'photo' || !['asset', 'asset_model'].includes(body.entity_type))
+    ) {
+      throw problem.validation([
+        {
+          pointer: '/purpose',
+          message: 'A picture is a photo (`kind: photo`) of an asset or a model.',
+          code: 'invalid',
+        },
+      ]);
+    }
 
     const created = await this.tx(auth, async (trx) => {
       const cap = await this.capFor(trx);
@@ -275,6 +291,7 @@ export class AttachmentsService {
           size_bytes: BigInt(body.size_bytes),
           sha256: body.sha256 ?? null,
           created_by: auth.userId,
+          pending_picture: pendingPicture,
         },
       })) as AttachmentRow;
       await this.record(trx, 'created', row);
@@ -618,6 +635,8 @@ export class AttachmentsService {
         data: {
           entity_type: owner.type,
           entity_id: owner.id,
+          // ED-48: a file that now belongs to another record is no longer a picture waiting for a save
+          pending_picture: false,
           version: { increment: 1 },
         },
       });

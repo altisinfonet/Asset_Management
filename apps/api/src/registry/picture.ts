@@ -50,3 +50,15 @@ export async function pictureProblem(
   }
   return null;
 }
+
+/**
+ * ED-48: the attachment became the record's picture, so it is no longer a "pending picture" (an upload
+ * of a Photo field that the form never saved, which the attachment sweep deletes after 24 hours). Runs
+ * in the transaction that sets `image_attachment_id`, after {@link pictureProblem} accepted it; if that
+ * transaction rolls back, the mark comes back with it.
+ */
+export async function claimPicture(trx: Tx, attachmentId: string): Promise<void> {
+  await trx.$executeRaw`update app.attachment
+                           set pending_picture = false, version = version + 1
+                         where id = ${attachmentId}::uuid and pending_picture`;
+}

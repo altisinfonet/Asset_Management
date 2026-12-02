@@ -62,7 +62,7 @@ import {
   stalePrecondition,
   takenBy,
 } from './registry-base.js';
-import { pictureProblem } from './picture.js';
+import { claimPicture, pictureProblem } from './picture.js';
 import { inSavepoint } from './savepoint.js';
 import {
   type AssetCreate,
@@ -613,6 +613,8 @@ export class AssetsFacade extends RegistryBase {
         body.image_attachment_id,
       );
       if (picture) errors.push(picture);
+      // ED-48: saved as the picture; any other error below throws and rolls this back too
+      else await claimPicture(trx, body.image_attachment_id);
     }
     await this.checkOthers(
       refs,

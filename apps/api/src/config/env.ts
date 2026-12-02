@@ -66,6 +66,16 @@ const envSchema = z
     FILES_UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
     /** Lifetime of a presigned download URL. */
     FILES_DOWNLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(900).default(120),
+    /**
+     * ED-48: a picture uploaded through a Photo field (`purpose: picture`) that never became the
+     * record's picture is deleted by the attachment sweep once it is this old (24 h). Tests shorten it.
+     */
+    FILES_PENDING_PICTURE_MAX_AGE_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(30 * 86_400)
+      .default(86_400),
     /** Hard ceiling of one upload in bytes, whatever the tenant tier says. */
     FILES_MAX_BYTES_CEILING: z.coerce
       .number()

@@ -28,6 +28,8 @@ x-api-env: &api-env
   CLAMD_HOST: clamav
   CLAMD_PORT: '3310'
   SCAN_REQUIRED: ${SCAN_REQUIRED:-true}
+  # ED-48: age after which the attachment sweep deletes a picture picked in a form but never saved (24 h).
+  FILES_PENDING_PICTURE_MAX_AGE_SECONDS: ${FILES_PENDING_PICTURE_MAX_AGE_SECONDS:-86400}
   SMTP_URL: smtp://mailpit:1025
   MAIL_FROM: 'Asset Tracker <no-reply@assettracker.local>'
   # Envelope-encryption master key (SecretBox): a Docker secret FILE, never an env value.

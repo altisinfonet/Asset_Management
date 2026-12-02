@@ -17,6 +17,9 @@ export type OwnerType = (typeof OWNER_TYPES)[number];
 export const ATTACHMENT_KINDS = ['photo', 'document', 'signature', 'import_file', 'other'] as const;
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 
+/** Why a file is uploaded, when it is not just an attachment (ED-48). */
+export const ATTACHMENT_PURPOSES = ['picture'] as const;
+
 /** A string without NUL bytes (PostgreSQL text cannot store them). */
 const text = () =>
   z.string().refine((v) => !v.includes('\u0000'), 'must not contain NUL characters');
@@ -32,6 +35,11 @@ export const attachmentCreateSchema = z.strictObject({
     .string()
     .regex(/^[0-9a-f]{64}$/, 'must be 64 lower-case hex characters')
     .optional(),
+  /**
+   * ED-48: `picture` = uploaded by a Photo field to become the record's picture once the form is
+   * saved. Until then the file is a "pending picture", deleted by the sweep after 24 hours.
+   */
+  purpose: z.enum(ATTACHMENT_PURPOSES).optional(),
 });
 export type AttachmentCreate = z.output<typeof attachmentCreateSchema>;
 

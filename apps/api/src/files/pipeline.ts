@@ -500,7 +500,10 @@ export class AttachmentPipeline {
    *  - uploads whose "complete" call never arrived (older than {@link ABANDON_AFTER_HOURS}): the
    *    object is deleted if it exists and the row is archived (`scan_detail = upload-abandoned`);
    *  - completed uploads whose scan job was lost or died (pending longer than
-   *    {@link RESCAN_AFTER_MINUTES}): the scan is queued again (a singleton key makes it idempotent).
+   *    {@link RESCAN_AFTER_MINUTES}): the scan is queued again (a singleton key makes it idempotent);
+   *  - ED-48: pictures uploaded by a Photo field that never became the record's picture (`pending_picture`,
+   *    older than `FILES_PENDING_PICTURE_MAX_AGE_SECONDS`, 24 h): archived, and their purge queued;
+   *  - ED-43: archived rows whose stored file was not removed yet: their purge is queued.
    */
   async sweep(payload: { tenantId: string }, ctx: TenantJobContext): Promise<void> {
     const { tx } = ctx;
@@ -546,6 +549,7 @@ export class AttachmentPipeline {
         { tx, singletonKey: `scan:${row.id}` },
       );
     }
+    const unsaved = await this.sweepUnsavedPictures(payload.tenantId, ctx);
     // ED-43: every archived attachment whose stored file was not removed yet gets its purge job. This is
     // the backfill of the files deleted before 0.2.14 and the safety net of every path that archives a
     // row without queuing the purge itself (rejected and abandoned uploads, a lost or dead-lettered job).
@@ -556,6 +560,8 @@ export class AttachmentPipeline {
         purged_at: null,
         asset: { none: {} },
         asset_model: { none: {} },
+        // the unsaved pictures archived just above have their purge queued already
+        ...(unsaved.length > 0 ? { id: { notIn: unsaved } } : {}),
       },
       orderBy: { archived_at: 'asc' },
       select: { id: true },
@@ -568,16 +574,66 @@ export class AttachmentPipeline {
         { tx, singletonKey: `purge:${row.id}` },
       );
     }
-    if (abandoned.length > 0 || stuck.length > 0 || unpurged.length > 0) {
+    if (abandoned.length > 0 || stuck.length > 0 || unsaved.length > 0 || unpurged.length > 0) {
       ctx.logger.info(
         {
           abandoned: abandoned.length,
           rescanned: stuck.length,
+          unsaved_pictures: unsaved.length,
           purges: unpurged.length,
           job: SWEEP_JOB,
         },
         'attachment sweep',
       );
     }
+  }
+
+  /**
+   * ED-48: the uploads of a Photo field whose form was never saved. Only rows marked `pending_picture`
+   * (set by `POST /v1/attachments` with `purpose: picture`, which the CHECK limits to a photo of an asset
+   * or a model) qualify: files of the Attachments tab, custody photos and import files never carry the
+   * mark, and neither do rows from before 0.3.4. Setting the file as the picture clears the mark in the
+   * same transaction (registry/picture.ts), and that save reads the row `FOR SHARE`, so a row being saved
+   * right now is skipped (`SKIP LOCKED`) and one saved before is no longer marked. The rows are archived
+   * here, audited as `attachment.archived` (reason `picture-not-saved`) and their purge is queued, all in
+   * the tenant's transaction (RLS, plus the explicit tenant filter). Returns the ids archived.
+   */
+  private async sweepUnsavedPictures(tenantId: string, ctx: TenantJobContext): Promise<string[]> {
+    const { tx } = ctx;
+    const cutoff = new Date(Date.now() - this.config.FILES_PENDING_PICTURE_MAX_AGE_SECONDS * 1000);
+    const archived = await tx.$queryRaw<Array<{ id: string }>>`
+      update app.attachment a
+         set archived_at = now(), version = a.version + 1
+       where a.id in (
+               select c.id
+                 from app.attachment c
+                where c.tenant_id = ${tenantId}::uuid
+                  and c.pending_picture
+                  and c.archived_at is null
+                  and c.created_at < ${cutoff}
+                  and not exists (select 1 from app.asset s where s.image_attachment_id = c.id)
+                  and not exists (select 1 from app.asset_model m where m.image_attachment_id = c.id)
+                order by c.created_at
+                limit ${SWEEP_BATCH}
+                  for update of c skip locked)
+         and a.pending_picture
+         and a.archived_at is null
+      returning a.id`;
+    for (const { id } of archived) {
+      const fresh = await this.reload(tx, id);
+      await this.record(
+        tx,
+        'archived',
+        fresh,
+        { scan_status: fresh.scan_status, scan_detail: fresh.scan_detail },
+        { reason: 'picture-not-saved' },
+      );
+      await this.jobs.enqueue(
+        PURGE_JOB,
+        { tenantId, attachmentId: id },
+        { tx, singletonKey: `purge:${id}` },
+      );
+    }
+    return archived.map((r) => r.id);
   }
 }

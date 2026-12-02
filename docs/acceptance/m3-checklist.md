@@ -1,4 +1,4 @@
-# M3 phone checklist: 0.3.1, 0.3.2 and 0.3.3
+# M3 phone checklist: 0.3.1, 0.3.2, 0.3.3 and 0.3.4
 
 The first mobile release (stories M3-MOB-01, M3-MOB-03, M3-MOB-04, M3-MOB-05, M3-AUTH-01). You run it on your own
 phone(s) through **Expo Go**, following [guide 10](../guides/10-mobile-app-testing.md), and mark every step **OK** or
@@ -7,7 +7,8 @@ phone(s) through **Expo Go**, following [guide 10](../guides/10-mobile-app-testi
 Automated run without a phone, with what is left for the phone per step: [m3-checklist-run-2026-12-01.md](m3-checklist-run-2026-12-01.md).
 
 **0.3.2** (scan a label, see the asset) adds [its own checklist](#032-checklist-scan-a-label), and **0.3.3** (check out,
-check in, transfer, photos, the retry queue) [another](#033-checklist-check-out-check-in-transfer), at the end of this page.
+check in, transfer, photos, the retry queue) [another](#033-checklist-check-out-check-in-transfer), and **0.3.4** (loans,
+returns, repairs, quick-create) [a third](#034-checklist-loans-repairs-quick-create), at the end of this page.
 With 0.3.2 installed, step 10 below shows the camera on the **Scan** tab instead of "Coming in 0.3.2".
 
 - Written for **version 0.3.1**. Every step was run before release against the app's code and a fresh stack (AUDIT B.41):
@@ -160,4 +161,61 @@ Follow [guide 10](../guides/10-mobile-app-testing.md), step 8.
 - [ ] Steps 1-19 done on an iPhone
 - [ ] Steps 1-19 done on an Android phone
 - [ ] Step 13: exactly one check-out in the web after airplane mode (write down the asset tag)
+- [ ] Anything Not OK is written down for Claude
+
+## 0.3.4 checklist: loans, repairs, quick-create
+
+Stories M3-FLOW-04, M3-FLOW-05 and M3-FLOW-06 (ED-49, ED-50). About 40 minutes per phone. Follow
+[guide 10](../guides/10-mobile-app-testing.md), step 9.
+
+- Written for **version 0.3.4**. Before release (AUDIT B.46) the app's own loan, return, repair and create code ran against
+  a fresh stack with both fetch variants: three devices lent to a person found by badge (by label code, tag and QR URL),
+  In repair / not in the pool / the borrower's limit / unknown refused with the desk's words, bulk return to the pool's
+  home, an overdue loan, lend next available, **a loan whose answer the connection lost sent again: exactly one loan**,
+  a viewer and a technician (no create) refused, a site-limited technician, a repair logged with a photo and a cost and
+  closed with its ETag, a checked-out asset refused for a repair, an unknown Code128 tag created with its photo set, a
+  taken tag, the card's check-out photo. The real app was walked through Home > Loaner pool > a pool > a borrower > a
+  scanned device lent > Bulk check-in > returned > Home > Repairs > scan > Log a repair. **The phone's camera reading
+  badges and labels one after another, airplane mode, the photos from the phone, and how it looks** need the phone: that
+  is this checklist.
+- **Before you start**: as for 0.3.3 (`S3_PUBLIC_ENDPOINT` for photos). In the web app as `admin@acme.example`: the demo
+  pool **Chromebook cart** (Loaners > Pools) has ten Chromebooks, five of them out and **two overdue**; print the labels of
+  three Chromebooks that are **in** (Available) and of one other asset that is **not** in a pool; set one Chromebook's
+  status to **In repair** (Edit, Status) or note one that is. Pick a person and note their **Employee ref** (People,
+  the person) as the "badge" (type it, or print it as a Code128 barcode from any online barcode maker). For step 12,
+  print a Code128 barcode with a tag nobody has yet, for example `AT-09950` (or use a device's serial number sticker).
+- Words in **bold** are labels on the screen, exactly as written there.
+
+| Phone (model, iOS / Android version) | Expo Go version | Date | Tester |
+| ------------------------------------ | --------------- | ---- | ------ |
+|                                      |                 |      |        |
+
+| #   | Do                                                                                                                                                         | You should see                                                                                                                                                                                                                                                     | OK / Not OK, note |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| 1   | As `technician@acme.example` on Home tap **Loaner pool**                                                                                                   | **Loaner pools** with **Chromebook cart**: **Available**, **On loan**, **Overdue 2** (or more), "Lends for 7 days, 21 at most"; a button **Bulk check-in: scan returns**                                                                                          |                   |
+| 2   | Tap **Chromebook cart**                                                                                                                                    | The pool's counts, **Quick check-out** selected, **1. The borrower** with a camera window, a **Badge number or email** field and **Or search people**; below, **Out now** lists the loans, the overdue ones first with **Overdue** and "6 days late" (or more)         |                   |
+| 3   | Scan (or type) the person's badge                                                                                                                          | **Borrower: <name>** with **Change**; **Due date** filled in (today + 7) with **Tomorrow**, **In a week**, **Pool default**; **2. Scan the devices**                                                                                                               |                   |
+| 4   | Scan the three Chromebook labels one after another (QR or barcode)                                                                                        | After each scan a vibration and a line under **This session**: "AT-… lent to <name>, due …" (three lines). In the web the three are on loan to that person                                                                                                         |                   |
+| 5   | Scan the label of the asset that is **not in a pool**, then the **In repair** Chromebook                                                                  | "AT-… is not in this loaner pool. Add it to the pool first." and "AT-… is In repair and cannot be lent. Choose another device."; nothing is lent                                                                                                                  |                   |
+| 6   | Tap **Bulk check-in** (the choice at the top); scan two of the three lent Chromebooks                                                                     | "AT-… returned." for each (they go back to the pool's home); in the web they are available again                                                                                                                                                                  |                   |
+| 7   | Under **Out now**, tap **Check in** on an **Overdue** loan                                                                                                | "AT-… returned, N days late."; the overdue count goes down                                                                                                                                                                                                       |                   |
+| 8   | **Airplane mode** on; **Quick check-out**, the same borrower, scan the third returned-or-free Chromebook                                                   | "No connection. Saved, will send: Lend AT-… to <name>." and the banner "1 action waiting to send"; airplane mode off (or **Retry now**): the banner goes; **in the web exactly one loan** of that Chromebook                                                       |                   |
+| 9   | Open an in-stock asset's card (scan it) and tap **Log a repair**                                                                                          | **Log repair AT-…**: **Date** (today), **Today** / **Yesterday**, **What happened**, details, **Quoted cost (optional)** "In <your currency>.", **Asset status while it is being repaired** with **In repair** selected, **Photos**                                   |                   |
+| 10  | Type "Cracked screen", cost `64.50`, take a photo, **Save**                                                                                               | **Repair logged**; **Done**: the card shows status In repair and under **Repairs** "Cracked screen" **Open** "Reported … · <currency> 64.50" with **Close repair**. In the web the repair with its cost and the photo under the repair                              |                   |
+| 11  | Tap **Close repair**: "New screen fitted", final cost `80`, **Asset status when done**: Ready to deploy, **Close repair**                                  | **Repair closed**; the card shows Ready to deploy and the repair **Done**. In the web the repair is completed with the final cost                                                                                                                                  |                   |
+| 12  | Sign out; sign in as `admin@acme.example` (Asset manager). Scan the new Code128 tag (`AT-09950`)                                                          | "No asset with that label" and a button **Create asset**                                                                                                                                                                                                          |                   |
+| 13  | **Create asset**: **Asset tag** is selected; choose a **Category**, a **Model**, a **Location**, take a photo, **Create**                                   | **Asset created** with the tag; the photo is uploaded and checked ("…being checked for viruses…"), then the new asset's card opens **with the photo**. In the web the asset with that tag, category, model, location and photo                                    |                   |
+| 14  | Scan a laptop's **serial number** barcode (or type a serial in **Enter tag manually**) and tap **Create asset**                                           | **Serial number** is selected (the tag is then made automatically); scanning an **Asset Tracker QR label** that matches nothing shows "This label cannot start a new asset…" and no **Create asset**                                                               |                   |
+| 15  | Sign in as `technician@acme.example` and as `viewer@acme.example`; scan the unknown barcode of step 12 (or another unknown code)                          | Both: "No asset with that label" **without** **Create asset**. The viewer has no **Loaner pool** and no **Repairs** on Home and no **Log a repair** on a card                                                                                                       |                   |
+| 16  | Sign in as the **location-limited** user (0.3.2 step 9); **Loaner pool**                                                                                  | Only pools inside the location (or none: "There is no active loaner pool you can lend from"); a device outside the location is "No device matches" when scanned; inside it is lent                                                                                  |                   |
+| 17  | On the card of the asset checked out in 0.3.3 step 5 (with a photo)                                                                                      | **Custody photos**: "Last check-out, <date> to <person>" with the photo (and "Last check-in" when it has one)                                                                                                                                                      |                   |
+| 18  | Dark mode on: the pools, the quick check-out with results, the repair sheet, the create sheet                                                             | Everything follows the dark theme and is readable; the result lines' colours are not the only signal (the words say lent, refused, saved)                                                                                                                         |                   |
+| 19  | Larger text: the quick check-out and the repair sheet                                                                                                    | Text grows; nothing is cut off; the chips and buttons stay easy to tap                                                                                                                                                                                            |                   |
+| 20  | TalkBack / VoiceOver on: the pools list and the quick check-out                                                                                           | Each pool is read with its counts ("Chromebook cart: 4 available, 5 on loan, 2 overdue"); **Badge number or email**, **Add**, **Light**, the due date chips, the result lines read as they appear                                                                    |                   |
+
+### Wrap-up 0.3.4
+
+- [ ] Steps 1-20 done on an iPhone
+- [ ] Steps 1-20 done on an Android phone
+- [ ] Step 8: exactly one loan in the web after airplane mode (write down the asset tag)
 - [ ] Anything Not OK is written down for Claude

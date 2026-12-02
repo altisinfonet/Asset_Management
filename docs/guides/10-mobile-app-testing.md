@@ -1,8 +1,9 @@
 # 10. Try the mobile app on your phone (Expo Go)
 
-For: the founder and anybody testing the mobile app before it is in the App Store or Google Play. Version **0.3.3**
+For: the founder and anybody testing the mobile app before it is in the App Store or Google Play. Version **0.3.4**
 (connect to a server, sign in, the home screen since 0.3.1; **scan a label and see the asset** since 0.3.2; **check out,
-check in and transfer with photos**, and actions kept and sent later when there is no connection, since 0.3.3). You run the
+check in and transfer with photos**, and actions kept and sent later when there is no connection, since 0.3.3; **loans and
+returns by scanning, the repair log and creating an asset from an unknown label** since 0.3.4). You run the
 app's code on this PC and open it on your phone with **Expo Go**, Expo's free test app. No developer account, cable or
 emulator is needed.
 
@@ -13,9 +14,9 @@ emulator is needed.
 - **Expo Go for SDK 58** on the phone: install or update **Expo Go** from the App Store (iPhone) or Google Play (Android).
   Expo Go always runs the newest Expo SDK only; this app is built on SDK 58, so an older Expo Go says the project is
   incompatible (see "If something goes wrong"). Open Expo Go once and allow what it asks (local network on iPhone).
-- **The server with 0.3.3 running** on this PC (docker compose, as for the web app), so the API answers at
+- **The server with 0.3.4 running** on this PC (docker compose, as for the web app), so the API answers at
   `http://192.168.1.101:3000`. After pulling a new version, rebuild it once: `docker compose up -d --build` (in the
-  repository folder; 0.3.3 has no new migration, the rebuild only updates the version the server reports). Check it
+  repository folder; 0.3.4 has no new migration, the rebuild only updates the version the server reports). Check it
   from the phone's browser: `http://192.168.1.101:3000/v1/capabilities` shows a short text starting with
   `{"product":"assettracker"`.
 - **Pictures on the asset card** (optional): give an asset a photo in the web app: open the asset, **Edit**, under
@@ -92,8 +93,8 @@ emulator is needed.
      month**, **No date** change it. Add **Notes** and, if you like, a photo: **Take photo** (the camera) or **Choose
      from gallery**. The photo uploads at once and shows its progress, then "being checked for viruses". Tap **Check
      out**: the done screen shows the result, **Undo** for 10 seconds, **Scan next** and **Done**.
-   - **Check in**: choose the **Condition** (for **Poor** or **Damaged** a box explains that a repair is logged in the
-     web app until 0.3.4), the **Status after check-in**, where it is now (**Location now**, **Change** to pick another
+   - **Check in**: choose the **Condition** (for **Poor** or **Damaged** a box says **Needs a repair?**; since 0.3.4 the
+     done screen then offers **Log a repair**, step 9), the **Status after check-in**, where it is now (**Location now**, **Change** to pick another
      place), a note and photos, then **Check in**.
    - **Transfer**: hand a checked-out asset straight to someone else in one step.
    - Home's **Check out**, **Check in** and **Transfer** open the scanner: the next label you scan opens that sheet.
@@ -104,22 +105,54 @@ emulator is needed.
      **View**. Turn airplane mode off: the action is sent by itself (or tap **Retry now**), once, even if the first try
      had reached the server. **View** lists what waits; **Discard** removes an action you no longer want.
 
-9. **See the phone in the web app.** On the PC, sign in to the web app as `technician@acme.example` and open your
+9. **Loans, returns, repairs and new assets** (0.3.4). Sign in as `admin@acme.example` (the demo **Asset manager**: it
+   may also create assets; `technician@acme.example` can do everything here except create). First, in the web app, make
+   sure there is a loaner pool with a few devices (**Loaners > Pools**; the demo data has a Chromebook cart) and that a
+   person has a **badge number** (the person's **Employee ref**, for example `E-1001`; print it as a barcode or just
+   type it).
+   - **Loaner pool** on Home lists the pools with **Available**, **On loan** and **Overdue**. Tap a pool.
+   - **Quick check-out**: **1. The borrower**: scan their badge with the camera window (or type the badge number or the
+     email under it), or search a name under **Or search people**. **Due date** is filled in with the pool's loan length;
+     **Tomorrow**, **In a week** and **Pool default** change it (never later than the pool allows). **2. Scan the
+     devices**: each device you scan is lent at once and listed under **This session** ("AT-00311 lent to Ana Silva, due
+     5 Dec 2026."). A device that cannot go out is listed with the reason: "AT-00400 is In repair and cannot be lent",
+     "is not in this loaner pool", "already holds the most devices this pool allows". **Lend next available device**
+     lets the pool pick one (the one idle the longest) and tells you which one to hand over.
+   - **Bulk check-in** (in a pool, or **Bulk check-in: scan returns** on the pools screen): scan each device as it comes
+     back; each is returned at once ("AT-00311 returned, 3 days late." when it was late). **Out now** under the pool
+     lists what is still out, with **Overdue** and how many days late, and a **Check in** button each.
+   - **Log a repair**: on an asset's card (or Home's **Repairs**, then scan): **Date**, **What happened**, details,
+     **Quoted cost** (in your organisation's currency), the status while it is repaired (**In repair** is preselected),
+     a photo, **Save**. The card then lists it under **Repairs** with **Close repair**: the finishing date, what was
+     done, the final cost and the status it goes back to. A checked-out asset is checked in first (with **Poor** or
+     **Damaged**, the check-in's done screen offers **Log a repair**).
+   - **Create an asset from an unknown label** (Asset manager and Administrator only): scan a barcode no asset has (for
+     example the serial number sticker of a laptop, or a Code 128 tag you printed with a new number). Under "No asset
+     with that label" tap **Create asset**: choose whether the code is the **Asset tag**, the **Serial number** or
+     neither, the **Category** (required), a **Model**, a **Location**, a name and a photo, then **Create**. The photo
+     is set as the asset's picture once it is checked for viruses, and the new asset's card opens. A QR code of an
+     Asset Tracker label is never used for a new asset (its code belongs to the server): the app says why.
+   - The card also shows the photos of the asset's **last check-out** and **last check-in**.
+   - **No connection** works as in step 8 for loans, returns, repairs and new assets: each is saved and sent once when
+     the connection is back.
+
+10. **See the phone in the web app.** On the PC, sign in to the web app as `technician@acme.example` and open your
    account's **Security** page: **Signed-in devices** lists the phone as "<phone name> · Mobile app (iPhone or iPad)" or
    "(Android)". Tap **Sign out** next to it. On the phone, pull the app back to the front and change tab: the next request
    signs the phone out and the sign-in screen says why.
 
-10. **Sign in as the owner (two-step).** `owner@acme.example`, same password. The app asks for the **6-digit code**:
+11. **Sign in as the owner (two-step).** `owner@acme.example`, same password. The app asks for the **6-digit code**:
    enter the current code from your authenticator app (setup key `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP`, as in the web
    walk-through). The code is sent by itself after the sixth digit. **Use a recovery code** is there too.
 
-11. **Sign out** on the **Me** tab. The app goes back to **Sign in**; the web app's Security page no longer lists the phone.
+12. **Sign out** on the **Me** tab. The app goes back to **Sign in**; the web app's Security page no longer lists the phone.
 
-12. When you are done, stop Metro with **Ctrl+C** in the terminal.
+13. When you are done, stop Metro with **Ctrl+C** in the terminal.
 
 Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.1 steps and the
-[0.3.2 checklist](../acceptance/m3-checklist.md#032-checklist-scan-a-label) and the
-[0.3.3 checklist](../acceptance/m3-checklist.md#033-checklist-check-out-check-in-transfer).
+[0.3.2 checklist](../acceptance/m3-checklist.md#032-checklist-scan-a-label), the
+[0.3.3 checklist](../acceptance/m3-checklist.md#033-checklist-check-out-check-in-transfer) and the
+[0.3.4 checklist](../acceptance/m3-checklist.md#034-checklist-loans-repairs-quick-create).
 
 ## If something goes wrong
 
@@ -169,6 +202,12 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
   (check `http://192.168.1.101:3000/v1/health` in the phone's browser); tap **Retry now** after fixing it. An action
   that says **failed** was refused by the server (for example the asset was checked out on the web meanwhile): open the
   asset, then **Discard** it in **View**.
+- **"Nobody matches" for a badge** (0.3.4): the badge number is the person's **Employee ref** in the web app (People,
+  the person, Edit); the person must be active and inside your locations. Search by name instead.
+- **No "Create asset" under "No asset with that label"**: only an Asset manager or Administrator may create assets; a
+  scanned Asset Tracker QR label is never used for a new asset.
+- **"Loaner pool" is missing on Home**: your role cannot lend (a Viewer or Auditor); sign in as the technician or the
+  asset manager.
 
 ## Good to know
 
@@ -182,7 +221,7 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
   key, so the server never applies it twice. The queue is not sent while the app is closed: it goes when you open the
   app again. On an iPhone a photo upload continues for a while in the background; if the app is closed it is sent again
   on the next start.
-- Not in 0.3.3: repairs and loaner quick flows on the phone (0.3.4), stocktake (0.3.5), a beep on a scan (the phone vibrates instead), unlocking with Face ID or a fingerprint (later,
+- Not in 0.3.4: stocktake (0.3.5), extending a loan (web only), a forced check-in to open a repair (web only too), a beep on a scan (the phone vibrates instead), unlocking with Face ID or a fingerprint (later,
   optional), store builds and MDM pre-set server addresses (with the first store build).
 
 Related: [the phone checklist](../acceptance/m3-checklist.md) · [Print and apply labels](03-print-and-apply-labels.md) · [Getting started](../getting-started.md)

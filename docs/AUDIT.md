@@ -148,6 +148,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.45 | 2026-12-02 | Check-out and check-in photos visible on the web (unreleased, in 0.3.4) | Custody photos are re-linked to the assignment, so the asset's Attachments never listed them and History only counted them: thumbnails under History events (asset and person) with the full-size dialog, a read-only "Check-out and check-in photos" section on the Attachments tab; one list read per assignment, no API change; web unit 942, mock 849/849 (axe light and dark), real-stack 91/91 on a fresh stack (new spec 5/5), turbo 24/24 |
 | B.46 | 2026-12-02 | Release 0.3.4: loans, repairs and quick-create on the phone (ED-49, ED-50) | Loaner pools and quick flows with the web desk's rules (borrower by badge, devices scanned and lent one per request, refusals in the desk's words, next available, bulk check-in, overdue), the repair log (cost, in-repair status, photos, close with the ETag), quick-create from an unknown code for `asset:create` (a label never adopted; tag, serial or neither; photo set after the create), the card's repairs and custody photos; every write through the retry queue; no API change. Proven live: a quick loan whose answer was lost is replayed into exactly one loan; viewer, technician (no create) and a site-limited technician; mobile unit 252, live 73/73 (+2 skipped) with both fetch variants, turbo 24/24 |
 | B.47 | 2026-12-02 | A picture picked in the asset form but never saved is deleted (ED-48; unreleased, in 0.3.5) | Founder report: unsaved Photo-field uploads stayed under Attachments. The form deletes every upload of its session that is not saved (a replaced pick at once; Cancel, leaving, closing the tab with a keepalive DELETE); uploads go with `purpose: picture`, marked `pending_picture` (migration 0220, CHECK: only an asset's or model's photo), cleared when set as the picture; the sweep archives and purges marked uploads older than 24 h that are no picture, never Attachments-tab files, custody photos or import files; API e2e 877/877 direct and pooled (new `pending-picture` 14 = 7 x local and MinIO), web unit 946, mock 852/852, real-stack 94/94 (+1 sweep case skipped there, run alone with a 120 s age: 4/4), turbo 24/24 |
+| B.48 | 2026-12-02 | Release 0.3.5: stocktake (M3-STK-01..03; ED-51, ED-52, ED-53) | Migration 0230 (`stocktake`, `stocktake_item`, `stocktake:read`/`stocktake:manage` for technician, asset manager, auditor; never a viewer), 9 operations under Stocktakes, problem `stocktake-closed`, export resource `stocktake_items`; scans classified found / unexpected / unknown (another organisation's or out-of-scope asset reads unknown), no double counting under concurrency, completion through the asset services; phone (MOB-06, every write through the retry queue in order) and web (WEB-18); API e2e 892/892 direct and pooled (new stocktakes 14), perf 2,000 assets / 200 scans p95 27 ms, web unit 984, mock 898/898, real-stack 99/99 (+1 skipped), mobile unit 296, live 85 (+2 skipped), turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1936,6 +1937,111 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   Chrome treats as keyboard focus right after a keyboard action). A tab now records a pointer press
   (`data-pointer`, cleared on a key press or blur) and draws no ring for it; checked in Chrome: a click right after a
   key press shows no ring, an arrow key shows the ring; web unit tests of the UI components and the asset pages 97/97.
+
+---
+
+### B.48 Release 0.3.5: stocktake - 2026-12-02 (version 0.3.5)
+
+- **Scope:** branch `stocktake` from `main` (`c21ef59`, 0.3.4 plus the picture clean-up of B.47), rebased on `main`
+  (`8b746f3`: the tab focus ring and two CI fixes, B.47 notes). Stories M3-STK-01 (backend), M3-STK-02 (phone) and
+  M3-STK-03 (web), the founder decision of 2026-12-01 (who may run a stocktake); ED-51, ED-52, ED-53. Migration **0230**;
+  contract change (tag **Stocktakes**); the app still runs in Expo Go (no new module). Versions 0.3.5 (seven
+  `package.json`, `app.json`), tag `v0.3.5`.
+- **What was built:**
+  - **Data** (migration 0230): `app.stocktake` (status open, in_progress, completed, cancelled; the place with or
+    without its sublocations, the category, the saved view and the filters copied at the start; who started, completed
+    or cancelled it) and `app.stocktake_item` (one row per expected asset, snapshotted at the start in one
+    `INSERT ... SELECT`, and one per unexpected or unknown scan). Composite foreign keys, FORCE RLS through
+    `apply_tenant_conventions`, CHECKs tying result, asset and time together. Counts are never stored (one indexed
+    aggregate), so phones never contend for the session row. Partial unique indexes on (tenant, stocktake, asset) and
+    (tenant, stocktake, code) make the second scan of anything a no-op. `export_job.resource` accepts
+    `stocktake_items`. `schema.prisma` pulled; `schema.sql` and `data_model.md` updated (the "Planned M3" note replaced).
+  - **Permissions:** `stocktake:read` and `stocktake:manage` for the Asset manager, the Technician and the Auditor (the
+    Administrator holds `*`); the **Viewer holds neither** (decision recorded in ED-51: it does not even read
+    stocktakes). Not org-only: a site-limited assignment grants them, inside its subtree. `app.provision_tenant`
+    replaced from 0100; existing tenants updated in place (role seed e2e).
+  - **API** (`src/stocktakes`): list, start, get, variance, items (filters `result`, `variance`, `misplaced`, `q`),
+    scans (`Idempotency-Key` required), marks, complete (`Idempotency-Key` required), cancel. A scan of an expected
+    asset is found; an asset the caller may see that is not expected is unexpected (with where it is registered);
+    everything else is unknown with one answer. The session row is held `FOR SHARE` by counts and `FOR UPDATE` by
+    complete and cancel. Completion turns the never-counted into missing and applies each resolution through the asset
+    facade (mark lost; move to the counted place, or mark found there for a lost asset) in its own savepoint; a failing
+    one is recorded on the item; marking lost or moving also needs `asset:update`, narrowed to that permission's scope
+    (an Auditor completes with Ignore only). Variance CSV through the export job (`export:run` + `stocktake:read`).
+  - **Found and fixed while testing:** the scan-resolve miss throttle opened a second database connection inside a
+    keyed request; 44 parallel scans of two auditors exhausted the pool (every request holding one connection and
+    waiting for another, 500 after 5 s). Scans now read and record the throttle inside their own transaction
+    (`ThrottleService.blockedForIn` / `hitIn`).
+  - **Phone** (ED-52): Home's **Stocktake** for `stocktake:manage`; the sessions, a new stocktake of a place or a saved
+    filter, the counting screen of MOB-06 (progress, counters, the scanner strip with haptics per outcome, the Last line,
+    the paged not-yet-counted list with Found / Missing, the unexpected sheet Move / Ignore / Flag), Finish with the
+    variance and Submit or Keep open; reopened after Expo Go is killed; every write through the retry queue with its own
+    key, the writes of one stocktake strictly in order (`inOrder`), so a Submit never overtakes a queued scan.
+  - **Web** (ED-53): **Stocktakes** in the sidebar for `stocktake:read`; the list; New stocktake; the stocktake page of
+    WEB-18 with live counts (5 s while visible and open), scan or type to confirm, counts as filter tabs, marks,
+    per-item and bulk resolutions, Finish, Cancel, the completed resolutions, the variance CSV; Mark lost and Move off
+    without `asset:update`. Mock API parity.
+- **Security checked by tests:** route replay (tenant B against A's stocktakes, items, place, category and views: 404,
+  refused, or lists without A's data; A's open stocktake keeps its ETag and counts) and the site-limited replay (another
+  site's and a place-less stocktake 404 by cookie and by mobile bearer; out-of-site and place-less assets scan as
+  unknown inside the user's own stocktake; a start with another site's place, without a place or with somebody else's
+  private view refused) cover all 9 routes; the auto-discovered isolation checks give both tables a row of A and every
+  new foreign key a referencing row; job payloads unchanged (no new job). The e2e `stocktakes.e2e.test.ts` (14): the
+  snapshot rules, the classification (tag, label code, label URL, serial; another organisation's label code answers
+  exactly like no asset), a replayed key, **two auditors scanning 22 codes at once: 22 rows, each counted once**, marks,
+  misplaced, completion with history and audit, a failing resolution, roles, cancel and paging, saved view and
+  category, a site-limited technician, another tenant, the CSV.
+- **Result** (stack `atstk2`: compose project `atstk2`, API image `atstk2-api:0.3.5` built from the branch,
+  `docker-compose.yml` + `docker/compose.ci.yml`, empty volumes and the demo seed for the final runs, git-ignored `.env`
+  with ports 44000-44999 (API 44000, Postgres 44433, PgBouncer 44632, Mailpit 44025/44825, MinIO 44900/44901, ClamAV
+  44310, chaos proxy 44180, mock e2e 44173, real e2e 44174), `S3_PUBLIC_ENDPOINT=http://127.0.0.1:44900`,
+  `SESSION_COOKIE_SECURE=false`; the founder's `assettracker` stack, its ports and Metro on 8081 untouched; Metro not
+  started):
+  - `pnpm install --frozen-lockfile` clean; `pnpm format:check` clean; `pnpm turbo run lint typecheck test build --force`
+    **24/24** after the rebase (unit: api 700, web 984, mobile 296, api-client 15, ui-tokens 15, schemas 19).
+  - Contract: `gen.mjs` output identical to the committed `openapi.yaml` (156 paths, 224 operations), `gen-api-md
+    --check` up to date, api-client `generate:check` up to date, Redocly 2.79.0 valid.
+  - Database: migrations applied, a second run applies nothing; `schema:lint` 0 violations, role audit OK; `db:pull`
+    reproduces the committed `schema.prisma`.
+  - **API e2e** (Postgres 18 with MinIO, ClamAV and Mailpit of the stack): **892/892 direct** and **892/892 through
+    PgBouncer** (with the `app_one` negative control), 0 skipped (`assert-no-skips`). A first direct run, made while the
+    real-stack web suite ran against the same database, had 1 failure: the partition-rotation-versus-custody-writer test
+    of B.27 (`schema-lint.e2e.test.ts`, a lock-timing test); the file passed alone (24/24) and the full direct rerun
+    with nothing else running was 892/892.
+  - **Performance** (`test/perf/stocktake-perf.e2e.test.ts`, PERF=1): a 2,000-asset start **101 ms** (budget 2 s),
+    200 scans p50 19.9 ms, **p95 26.7 ms** (150 ms), the first page of 200 items 34 ms (300 ms), completion of 1,800
+    missing with Ignore 1.0 s (3 s). The nightly summary prints it.
+  - **Web**: unit 984; mock e2e (Chrome, mock export rebuilt) **898/898** (new `stocktakes.spec.ts` 6, new
+    `a11y-stocktakes.spec.ts` 40: every stocktake screen in light and dark, the Auditor view, 375/768/1440 px; the
+    dashboard spec's Stock link matched exactly now that Stocktakes sits next to it); real-stack e2e on the fresh stack
+    **99 passed, 1 skipped** (the sweep case, by design) including the new `stocktake.spec.ts` 5 (a room started from
+    the web, tags typed: two found, one from another room, an unknown code, one again; one marked missing; finished
+    with mark lost and move; counts, resolutions and both assets' history agree; the variance CSV).
+  - **Mobile**: unit **296** (30 suites; new stocktake rules, calls, memory, context and 19 screen tests including 200
+    scans without an item refetch); `check:react` one copy each of react 19.3.0, react-native 0.88.1, react-dom 19.3.0;
+    `check:expo-go` all dependencies bundled in Expo Go SDK 58; `npx expo install --check` up to date; `expo-doctor`
+    20/20; `expo export` Android and iOS (Hermes 3.7 MB each). **`test:live`** against the final image (both fetch
+    variants, in band): **85 passed, 2 skipped** (the two real 15-minute expiry cases), `live-stocktake.test.ts` 12/12:
+    a room started and scanned (found, again, unexpected, unknown), marks, completion with mark lost and move and a
+    closed stocktake refused without queueing; **CHAOS: the proxy forwards a scan, the API applies it, the phone's
+    connection is killed: queued, a later scan waits behind it, the drain resends the same key, one found, counts not
+    doubled**; two phones on the same session (5 finds, 5 duplicates); an Auditor refused mark lost and move (403, not
+    queued) and completing with Ignore; a Viewer refused; a site-limited technician; `live-app.test.tsx` walks Home >
+    Stocktake > New > a room > Start > scan > the app killed and reopened in the session > Finish > Submit.
+  - The API, web and mobile e2e runs above were made on the branch before its rebase on `8b746f3`; the rebase brings
+    only the tab focus ring (`components/ui/tabs.tsx`, verified on `main`, B.47 notes) and two CI settings, and after
+    it the full turbo run (unit tests of every package, lint, typecheck, builds) passed again, 24/24. The first turbo
+    run after the rebase had 1 failed web unit test out of 984 under the run's parallel load (which one was not
+    captured: only the summary lines were kept); `vitest run` of the web app twice in a row (984/984 each) and the
+    turbo rerun (24/24, web 984/984) passed.
+  - The stack was removed afterwards (`down -v`, the image and `.env` deleted).
+- **What only the phone can confirm** (the founder's [0.3.5 checklist](acceptance/m3-checklist.md#035-checklist-stocktake)):
+  the camera's read rate while scanning continuously and the 2 s repeat window, the haptics per outcome, the unexpected
+  sheet over the camera with TalkBack and VoiceOver, scrolling long lists at large text, airplane mode mid-session with
+  the real network events, and reopening after Expo Go is actually killed.
+- **Open:** Flag for review lives on the phone only (no server state); the web has no audit-log page, so a stocktake's
+  changes are read on each asset's History tab; the device e2e and store builds wait for M3-MOB-02.
+
 ---
 
 ## C. Open items

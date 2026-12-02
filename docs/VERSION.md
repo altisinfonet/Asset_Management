@@ -43,6 +43,36 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.3.4)
+
+Merged to `main` after 0.3.3 and listed under 0.3.4 when that releases; no version bump and no tag of its own. Branch
+`custody-photos` from `main` (`6d2b14d`). **No API contract, schema, migration or API code change**: the web reads the
+custody photos with endpoints it already calls. Verification: [AUDIT.md](AUDIT.md) B.45.
+
+### Fixed
+
+- **Check-out and check-in photos can be seen on the web.** A photo sent with a check-out, check-in or transfer (from
+  the web dialog or from the phone) is uploaded against the asset and then belongs to the custody period (the
+  assignment), so the asset's **Attachments** list never showed it and the History only said "1 photo".
+  - **History**: under a check-out, check-in or transfer (and a repair event with photos) the photos are small
+    thumbnails; one click opens the photo at full size with **Open the original in a new tab** (the dialog of the
+    asset's photo). A photo still being checked for viruses says **Being checked**, a rejected one **Rejected**, a
+    deleted one **Photo removed**. The same on a person's History tab.
+  - **Attachments tab** of an asset: a second section, **Check-out and check-in photos**, lists every such photo, newest
+    first, with the file name, the event ("Check-out to A. Chen", "Check-in from A. Chen", "Transfer to B. Diaz"), the
+    date and who did it. Read-only: the photos belong to the event, so they are not deleted from here (the API still
+    lets a user with `attachment:write` delete one, as before).
+  - Who sees them: whoever sees the asset's Attachments tab (`attachment:read`, a Viewer included), inside their
+    locations for a site-limited user.
+- After a check-out, check-in or transfer in the web the asset's own file list is read again, so a photo that moved to
+  the custody period leaves it at once.
+
+### Not in this release
+
+- The phone's asset card does not show custody photos yet (0.3.4).
+
+---
+
 ## 0.3.3 - 2026-12-01 - Check out, check in and transfer from the phone
 
 The third M3 release (stories M3-FLOW-01, M3-FLOW-02, M3-FLOW-03). Branch `mobile-custody` from `main` (`bcb1aee`); the

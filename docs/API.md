@@ -350,7 +350,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **224 operations on 156 paths in 27 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **225 operations on 157 paths in 27 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -661,6 +661,7 @@ Physical audits: counting sessions over a location, a saved filter or a category
 | POST   | `/v1/stocktakes/{id}/cancel`               | `stocktake:manage` | -               | Cancel a stocktake                              |
 | POST   | `/v1/stocktakes/{id}/complete`             | `stocktake:manage` | Idempotency-Key | Complete a stocktake with its resolutions       |
 | GET    | `/v1/stocktakes/{id}/items`                | `stocktake:read`   | -               | List stocktake items                            |
+| POST   | `/v1/stocktakes/{id}/items/{item_id}/flag` | `stocktake:manage` | -               | Flag an item for review, or clear the flag      |
 | POST   | `/v1/stocktakes/{id}/items/{item_id}/mark` | `stocktake:manage` | -               | Mark an expected asset found or missing by hand |
 | POST   | `/v1/stocktakes/{id}/scans`                | `stocktake:manage` | Idempotency-Key | Count one scanned code                          |
 | GET    | `/v1/stocktakes/{id}/variance`             | `stocktake:read`   | -               | Variance summary                                |

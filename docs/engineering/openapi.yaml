@@ -12255,9 +12255,9 @@ paths:
       operationId: completeStocktake
       summary: Complete a stocktake with its resolutions
       description: |-
-        Every expected asset not counted becomes `missing`. Then each item's resolution is applied: `mark_lost` (`POST /v1/assets/{id}/mark-lost`: lost status, an open custody period closed), `move` (to where it was counted: `POST /v1/assets/{id}/move`, or `mark-found` there for an asset marked lost), `ignore` (recorded only). The asset's history and the audit log say what changed, with the stocktake's name in the note.
+        Every expected asset not counted becomes `missing`. Then each item's resolution is applied: `mark_lost` (`POST /v1/assets/{id}/mark-lost`: lost status, an open custody period closed), `move` (to where it was counted: `POST /v1/assets/{id}/move`, or `mark-found` there for an asset marked lost), `check_in` (a checked-out asset found here: `POST /v1/assets/{id}/checkin` with `checkin_location_id` = where it was counted, no condition, ED-54), `ignore` (recorded only). The asset's history and the audit log say what changed, with the stocktake's name in the note.
 
-        Each resolution runs on its own: one that fails (the asset changed meanwhile) is recorded on the item (`resolution_status: failed`) and listed in `failures`; the others still apply. Marking lost or moving also needs `asset:update` (`403` otherwise: an Auditor completes with `ignore`), and acts only on assets inside that permission's scope.
+        Each resolution runs on its own: one that fails (the asset changed meanwhile) is recorded on the item (`resolution_status: failed`) and listed in `failures`; the others still apply. Marking lost or moving also needs `asset:update`, checking in `asset:checkin` (`403` otherwise: an Auditor completes with `ignore`), and each acts only on assets inside that permission's scope.
 
         Requires permission `stocktake:manage`.
       x-permission: stocktake:manage
@@ -12357,12 +12357,22 @@ paths:
                 - unknown
         - name: variance
           in: query
-          description: "Only what needs attention: missing, pending, unexpected, unknown, or found at another place."
+          description: "Only what needs attention: missing, pending, unexpected, unknown, found at another place, or flagged."
           schema:
             type: boolean
         - name: misplaced
           in: query
           description: Only assets found at a place that is neither where they are registered nor above it.
+          schema:
+            type: boolean
+        - name: checked_out
+          in: query
+          description: Only unexpected assets that are checked out (found here although checked out, ED-54).
+          schema:
+            type: boolean
+        - name: flagged
+          in: query
+          description: Only items flagged for review.
           schema:
             type: boolean
         - name: q
@@ -12396,6 +12406,83 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/stocktakes/{id}/items/{item_id}/flag:
+    post:
+      tags:
+        - Stocktakes
+      operationId: flagStocktakeItem
+      summary: Flag an item for review, or clear the flag
+      description: |-
+        Flag for review (ED-54): set from the phone's unexpected sheet or the web, cleared from either. Any item of an open stocktake; the first flagger is kept until the flag is cleared; setting a flag that is set (or clearing one that is not) changes nothing. A flagged item needs attention (`variance=true`, `flagged=true`).
+
+        Requires permission `stocktake:manage`.
+      x-permission: stocktake:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: item_id
+          in: path
+          required: true
+          description: Stocktake item id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StocktakeItemFlag"
+      responses:
+        "200":
+          description: The item and the new counts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StocktakeMarkResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The stocktake is completed or cancelled, or a request with the same Idempotency-Key is still running. Codes: `stocktake-closed`, `conflict`, `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/stocktake-closed
+                title: stocktake closed
+                status: 409
+                code: stocktake-closed
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - stocktake-closed
+            - conflict
+            - idempotency-key-in-flight
+        "422":
+          $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/stocktakes/{id}/items/{item_id}/mark:
@@ -12482,7 +12569,7 @@ paths:
       operationId: scanStocktake
       summary: Count one scanned code
       description: |-
-        Classifies one scan: an expected asset is `found`; an asset the caller may see that is not expected is `unexpected` (recorded once, with where it is registered); any other code is `unknown`, with the same answer whether no asset has it, another organisation's asset has it or an asset outside the caller's locations has it (ED-26). The first count moves the stocktake from `open` to `in_progress`.
+        Classifies one scan: an expected asset is `found`; an asset the caller may see that is not expected is `unexpected` (recorded once, with where it is registered; `item.unexpected_reason` says why: checked out to somebody, with `item.checked_out` naming the holder and the due date, registered elsewhere, or registered at the counted place); any other code is `unknown`, with the same answer whether no asset has it, another organisation's asset has it or an asset outside the caller's locations has it (ED-26). The first count moves the stocktake from `open` to `in_progress`.
 
         Safe for several people scanning at once: a second scan of the same asset or code, by anyone and with any key, changes nothing and answers `duplicate: true`; counts never double. Replaying the same `Idempotency-Key` answers the stored result. Unknown codes count towards the scan-resolve throttle (`429`). A serial number shared by two assets is `409 conflict` (scan the label).
 
@@ -22447,6 +22534,18 @@ components:
           type: integer
           minimum: 0
           description: Found, but counted at a place that is neither where the asset is registered nor above it.
+        checked_out:
+          type: integer
+          minimum: 0
+          description: Unexpected assets that are checked out to a person, a place or another asset (found here although checked out; included in `unexpected`, ED-54).
+        flagged:
+          type: integer
+          minimum: 0
+          description: Items flagged for review.
+        needs_attention:
+          type: integer
+          minimum: 0
+          description: "Items that need attention, each once: missing, pending, unexpected, unknown, misplaced or flagged."
       required:
         - expected
         - found
@@ -22455,6 +22554,9 @@ components:
         - unexpected
         - unknown
         - misplaced
+        - checked_out
+        - flagged
+        - needs_attention
       description: Counted inside the caller's locations (ED-26).
     Stocktake:
       type: object
@@ -22730,6 +22832,7 @@ components:
           enum:
             - mark_lost
             - move
+            - check_in
             - ignore
             - null
           description: What completing the stocktake did about the item.
@@ -22751,6 +22854,68 @@ components:
             - string
             - "null"
           format: date-time
+        unexpected_reason:
+          type:
+            - string
+            - "null"
+          enum:
+            - checked_out
+            - elsewhere
+            - in_place
+            - null
+          description: "Why an unexpected asset is unexpected, read from the asset as it is now (null for other results; ED-54). `checked_out`: it has an open custody period (see `checked_out`): offer Check in here, never Move. `elsewhere`: registered at a place that is neither the counted place nor below it: Move is possible. `in_place`: registered at the counted place or below it: never moved there."
+        checked_out:
+          oneOf:
+            - type: object
+              properties:
+                holder_type:
+                  type: string
+                  enum:
+                    - person
+                    - location
+                    - asset
+                holder_id:
+                  type: string
+                  format: uuid
+                holder_name:
+                  type:
+                    - string
+                    - "null"
+                  description: The person's name, the place's name or the asset's tag and name.
+                due_on:
+                  type:
+                    - string
+                    - "null"
+                  format: date
+                  description: The expected return date of the custody period.
+                overdue:
+                  type: boolean
+                  description: Due before today (UTC).
+              required:
+                - holder_type
+                - holder_id
+                - holder_name
+                - due_on
+                - overdue
+            - type: "null"
+          description: Who holds an unexpected asset that is checked out (when `unexpected_reason` is `checked_out`), else null.
+        flagged:
+          type: boolean
+          description: Flagged for review (phone or web); a flagged item needs attention.
+        flagged_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        flagged_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        flagged_by_name:
+          type:
+            - string
+            - "null"
       required:
         - id
         - stocktake_id
@@ -22775,6 +22940,12 @@ components:
         - resolution_status
         - resolution_error
         - resolved_at
+        - unexpected_reason
+        - checked_out
+        - flagged
+        - flagged_at
+        - flagged_by
+        - flagged_by_name
     StocktakeItemList:
       type: object
       properties:
@@ -22840,6 +23011,15 @@ components:
       required:
         - result
       additionalProperties: false
+    StocktakeItemFlag:
+      type: object
+      properties:
+        flagged:
+          type: boolean
+          description: "`true` flags the item for review, `false` clears the flag."
+      required:
+        - flagged
+      additionalProperties: false
     StocktakeMarkResult:
       type: object
       properties:
@@ -22872,7 +23052,7 @@ components:
         variance:
           type: integer
           minimum: 0
-          description: "Items that need attention: missing + pending + unexpected + unknown + misplaced (`GET .../items?variance=true` lists them)."
+          description: "Items that need attention, each once: missing, pending, unexpected, unknown, misplaced or flagged (`counts.needs_attention`; `GET .../items?variance=true` lists them)."
         resolutions:
           oneOf:
             - type: object
@@ -22881,6 +23061,9 @@ components:
                   type: integer
                   minimum: 0
                 moved:
+                  type: integer
+                  minimum: 0
+                checked_in:
                   type: integer
                   minimum: 0
                 ignored:
@@ -22892,6 +23075,7 @@ components:
               required:
                 - marked_lost
                 - moved
+                - checked_in
                 - ignored
                 - failed
             - type: "null"
@@ -22919,7 +23103,7 @@ components:
             - ignore
             - move
           default: ignore
-          description: "For every unexpected asset not listed in `resolutions` (`move`: to where it was counted, when the stocktake has a place)."
+          description: "For every unexpected asset not listed in `resolutions` (`move`: to where it was counted, when the stocktake has a place). `move` applies only to assets registered elsewhere (`unexpected_reason: elsewhere`); a checked-out asset is checked in only when listed with `check_in`."
         resolutions:
           type: array
           items:
@@ -22933,13 +23117,14 @@ components:
                 enum:
                   - mark_lost
                   - move
+                  - check_in
                   - ignore
             required:
               - item_id
               - action
             additionalProperties: false
           maxItems: 10000
-          description: Per-item choices. `mark_lost` only for a missing asset; `move` only for an unexpected or misplaced asset with a counted place.
+          description: "Per-item choices. `mark_lost` only for a missing asset; `move` only for an unexpected or misplaced asset with a counted place that is not checked out and not registered at the counted place or below it; `check_in` only for an unexpected asset that is checked out (`unexpected_reason: checked_out`) with a counted place."
         note:
           type: string
           maxLength: 2000
@@ -22978,6 +23163,7 @@ components:
                 enum:
                   - mark_lost
                   - move
+                  - check_in
                   - ignore
               detail:
                 type: string

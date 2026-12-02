@@ -3161,7 +3161,10 @@ S_.Me.required.push('mfa_policy');
     unexpected: int({ minimum: 0 }),
     unknown: int({ minimum: 0 }),
     misplaced: int({ minimum: 0, description: 'Found, but counted at a place that is neither where the asset is registered nor above it.' }),
-  }, ['expected', 'found', 'missing', 'pending', 'unexpected', 'unknown', 'misplaced'], { description: 'Counted inside the caller\'s locations (ED-26).' });
+    checked_out: int({ minimum: 0, description: 'Unexpected assets that are checked out to a person, a place or another asset (found here although checked out; included in `unexpected`, ED-54).' }),
+    flagged: int({ minimum: 0, description: 'Items flagged for review.' }),
+    needs_attention: int({ minimum: 0, description: 'Items that need attention, each once: missing, pending, unexpected, unknown, misplaced or flagged.' }),
+  }, ['expected', 'found', 'missing', 'pending', 'unexpected', 'unknown', 'misplaced', 'checked_out', 'flagged', 'needs_attention'], { description: 'Counted inside the caller\'s locations (ED-26).' });
   S_.Stocktake = obj({
     id: uuid(),
     name: str({ maxLength: 200 }),
@@ -3217,11 +3220,26 @@ S_.Me.required.push('mfa_policy');
     counted_at: ndt(),
     counted_by: nuuid(),
     counted_by_name: nstr(),
-    resolution: { type: ['string', 'null'], enum: ['mark_lost', 'move', 'ignore', null], description: 'What completing the stocktake did about the item.' },
+    resolution: { type: ['string', 'null'], enum: ['mark_lost', 'move', 'check_in', 'ignore', null], description: 'What completing the stocktake did about the item.' },
     resolution_status: { type: ['string', 'null'], enum: ['applied', 'failed', null] },
     resolution_error: nstr({ description: 'Why a resolution failed (the asset changed meanwhile, for example).' }),
     resolved_at: ndt(),
-  }, ['id', 'stocktake_id', 'asset_id', 'asset_tag', 'asset_name', 'asset_status_name', 'asset_state_type', 'code', 'expected', 'result', 'method', 'expected_location_id', 'expected_location_name', 'scanned_location_id', 'scanned_location_name', 'misplaced', 'counted_at', 'counted_by', 'counted_by_name', 'resolution', 'resolution_status', 'resolution_error', 'resolved_at']);
+    unexpected_reason: { type: ['string', 'null'], enum: ['checked_out', 'elsewhere', 'in_place', null], description: 'Why an unexpected asset is unexpected, read from the asset as it is now (null for other results; ED-54). `checked_out`: it has an open custody period (see `checked_out`): offer Check in here, never Move. `elsewhere`: registered at a place that is neither the counted place nor below it: Move is possible. `in_place`: registered at the counted place or below it: never moved there.' },
+    checked_out: {
+      oneOf: [obj({
+        holder_type: en(['person', 'location', 'asset']),
+        holder_id: uuid(),
+        holder_name: nstr({ description: 'The person\'s name, the place\'s name or the asset\'s tag and name.' }),
+        due_on: ndate({ description: 'The expected return date of the custody period.' }),
+        overdue: bool({ description: 'Due before today (UTC).' }),
+      }, ['holder_type', 'holder_id', 'holder_name', 'due_on', 'overdue']), { type: 'null' }],
+      description: 'Who holds an unexpected asset that is checked out (when `unexpected_reason` is `checked_out`), else null.',
+    },
+    flagged: bool({ description: 'Flagged for review (phone or web); a flagged item needs attention.' }),
+    flagged_at: ndt(),
+    flagged_by: nuuid(),
+    flagged_by_name: nstr(),
+  }, ['id', 'stocktake_id', 'asset_id', 'asset_tag', 'asset_name', 'asset_status_name', 'asset_state_type', 'code', 'expected', 'result', 'method', 'expected_location_id', 'expected_location_name', 'scanned_location_id', 'scanned_location_name', 'misplaced', 'counted_at', 'counted_by', 'counted_by_name', 'resolution', 'resolution_status', 'resolution_error', 'resolved_at', 'unexpected_reason', 'checked_out', 'flagged', 'flagged_at', 'flagged_by', 'flagged_by_name']);
   S_.StocktakeItemList = obj({ data: arr(S('StocktakeItem')), page: S('PageInfo') }, ['data', 'page']);
   S_.StocktakeScanRequest = obj({
     code: str({ minLength: 1, maxLength: 200, description: 'The label code or label URL, the asset tag or the exact serial number, as `GET /v1/scan/resolve` reads them.' }),
@@ -3237,28 +3255,31 @@ S_.Me.required.push('mfa_policy');
     result: en(['found', 'missing', 'pending'], { description: '`pending` takes a mark back.' }),
     location_id: uuid('For `found`: where it is (as for a scan).'),
   }, ['result'], { additionalProperties: false });
+  S_.StocktakeItemFlag = obj({
+    flagged: bool({ description: '`true` flags the item for review, `false` clears the flag.' }),
+  }, ['flagged'], { additionalProperties: false });
   S_.StocktakeMarkResult = obj({ item: S('StocktakeItem'), counts: S('StocktakeCounts') }, ['item', 'counts']);
   S_.StocktakeVariance = obj({
     stocktake_id: uuid(),
     status: en(['open', 'in_progress', 'completed', 'cancelled']),
     counts: S('StocktakeCounts'),
     progress_percent: int({ minimum: 0, maximum: 100 }),
-    variance: int({ minimum: 0, description: 'Items that need attention: missing + pending + unexpected + unknown + misplaced (`GET .../items?variance=true` lists them).' }),
+    variance: int({ minimum: 0, description: 'Items that need attention, each once: missing, pending, unexpected, unknown, misplaced or flagged (`counts.needs_attention`; `GET .../items?variance=true` lists them).' }),
     resolutions: {
-      oneOf: [obj({ marked_lost: int({ minimum: 0 }), moved: int({ minimum: 0 }), ignored: int({ minimum: 0 }), failed: int({ minimum: 0 }) }, ['marked_lost', 'moved', 'ignored', 'failed']), { type: 'null' }],
+      oneOf: [obj({ marked_lost: int({ minimum: 0 }), moved: int({ minimum: 0 }), checked_in: int({ minimum: 0 }), ignored: int({ minimum: 0 }), failed: int({ minimum: 0 }) }, ['marked_lost', 'moved', 'checked_in', 'ignored', 'failed']), { type: 'null' }],
       description: 'What completion applied (null until completed). `moved` includes assets marked found at the counted place.',
     },
   }, ['stocktake_id', 'status', 'counts', 'progress_percent', 'variance', 'resolutions']);
   S_.StocktakeCompleteRequest = obj({
     missing_action: en(['ignore', 'mark_lost'], { default: 'ignore', description: 'For every missing (or never counted) expected asset not listed in `resolutions`.' }),
-    unexpected_action: en(['ignore', 'move'], { default: 'ignore', description: 'For every unexpected asset not listed in `resolutions` (`move`: to where it was counted, when the stocktake has a place).' }),
-    resolutions: arr(obj({ item_id: uuid(), action: en(['mark_lost', 'move', 'ignore']) }, ['item_id', 'action'], { additionalProperties: false }), { maxItems: 10000, description: 'Per-item choices. `mark_lost` only for a missing asset; `move` only for an unexpected or misplaced asset with a counted place.' }),
+    unexpected_action: en(['ignore', 'move'], { default: 'ignore', description: 'For every unexpected asset not listed in `resolutions` (`move`: to where it was counted, when the stocktake has a place). `move` applies only to assets registered elsewhere (`unexpected_reason: elsewhere`); a checked-out asset is checked in only when listed with `check_in`.' }),
+    resolutions: arr(obj({ item_id: uuid(), action: en(['mark_lost', 'move', 'check_in', 'ignore']) }, ['item_id', 'action'], { additionalProperties: false }), { maxItems: 10000, description: 'Per-item choices. `mark_lost` only for a missing asset; `move` only for an unexpected or misplaced asset with a counted place that is not checked out and not registered at the counted place or below it; `check_in` only for an unexpected asset that is checked out (`unexpected_reason: checked_out`) with a counted place.' }),
     note: str({ maxLength: 2000 }),
   }, [], { additionalProperties: false });
   S_.StocktakeCompleteResult = obj({
     stocktake: S('Stocktake'),
     summary: obj({ applied: int({ minimum: 0 }), failed: int({ minimum: 0 }), ignored: int({ minimum: 0 }) }, ['applied', 'failed', 'ignored']),
-    failures: arr(obj({ item_id: uuid(), action: en(['mark_lost', 'move', 'ignore']), detail: str() }, ['item_id', 'action', 'detail'])),
+    failures: arr(obj({ item_id: uuid(), action: en(['mark_lost', 'move', 'check_in', 'ignore']), detail: str() }, ['item_id', 'action', 'detail'])),
   }, ['stocktake', 'summary', 'failures']);
   S_.StocktakeCancelRequest = obj({ note: str({ maxLength: 2000 }) }, [], { additionalProperties: false });
 
@@ -3292,14 +3313,14 @@ S_.Me.required.push('mfa_policy');
     success: { 200: okResp(200, 'The variance summary.', S('StocktakeVariance'), { replay: false }) },
   });
   addOp('/v1/stocktakes/{id}/items', 'get', {
-    tag: 'Stocktakes', id: 'listStocktakeItems', summary: 'List stocktake items', perm: 'stocktake:read', params: [ID, P('Cursor'), P('Limit'), arrQ('result', en(['pending', 'found', 'missing', 'unexpected', 'unknown']), 'Only these results.'), qp('variance', bool(), 'Only what needs attention: missing, pending, unexpected, unknown, or found at another place.'), qp('misplaced', bool(), 'Only assets found at a place that is neither where they are registered nor above it.'), qp('q', str({ minLength: 1, maxLength: 200 }), 'Part of the asset tag, name, serial or scanned code.')],
+    tag: 'Stocktakes', id: 'listStocktakeItems', summary: 'List stocktake items', perm: 'stocktake:read', params: [ID, P('Cursor'), P('Limit'), arrQ('result', en(['pending', 'found', 'missing', 'unexpected', 'unknown']), 'Only these results.'), qp('variance', bool(), 'Only what needs attention: missing, pending, unexpected, unknown, found at another place, or flagged.'), qp('misplaced', bool(), 'Only assets found at a place that is neither where they are registered nor above it.'), qp('checked_out', bool(), 'Only unexpected assets that are checked out (found here although checked out, ED-54).'), qp('flagged', bool(), 'Only items flagged for review.'), qp('q', str({ minLength: 1, maxLength: 200 }), 'Part of the asset tag, name, serial or scanned code.')],
     description: `The expected assets and the unexpected and unknown scans, by asset tag (unknown codes by code). ${SCOPE}`,
     success: { 200: okResp(200, 'A page of items.', S('StocktakeItemList'), { replay: false }) },
   });
   addOp('/v1/stocktakes/{id}/scans', 'post', {
     tag: 'Stocktakes', id: 'scanStocktake', summary: 'Count one scanned code', perm: 'stocktake:manage', params: [ID], idem: 'required',
     description: [
-      'Classifies one scan: an expected asset is `found`; an asset the caller may see that is not expected is `unexpected` (recorded once, with where it is registered); any other code is `unknown`, with the same answer whether no asset has it, another organisation\'s asset has it or an asset outside the caller\'s locations has it (ED-26). The first count moves the stocktake from `open` to `in_progress`.',
+      'Classifies one scan: an expected asset is `found`; an asset the caller may see that is not expected is `unexpected` (recorded once, with where it is registered; `item.unexpected_reason` says why: checked out to somebody, with `item.checked_out` naming the holder and the due date, registered elsewhere, or registered at the counted place); any other code is `unknown`, with the same answer whether no asset has it, another organisation\'s asset has it or an asset outside the caller\'s locations has it (ED-26). The first count moves the stocktake from `open` to `in_progress`.',
       'Safe for several people scanning at once: a second scan of the same asset or code, by anyone and with any key, changes nothing and answers `duplicate: true`; counts never double. Replaying the same `Idempotency-Key` answers the stored result. Unknown codes count towards the scan-resolve throttle (`429`). A serial number shared by two assets is `409 conflict` (scan the label).',
     ].join('\n\n'),
     body: jsonBody(S('StocktakeScanRequest')),
@@ -3313,11 +3334,18 @@ S_.Me.required.push('mfa_policy');
     problems: { 409: CLOSED },
     success: { 200: okResp(200, 'The item and the new counts.', S('StocktakeMarkResult')) },
   });
+  addOp('/v1/stocktakes/{id}/items/{item_id}/flag', 'post', {
+    tag: 'Stocktakes', id: 'flagStocktakeItem', summary: 'Flag an item for review, or clear the flag', perm: 'stocktake:manage', params: [ID, ITEM],
+    description: 'Flag for review (ED-54): set from the phone\'s unexpected sheet or the web, cleared from either. Any item of an open stocktake; the first flagger is kept until the flag is cleared; setting a flag that is set (or clearing one that is not) changes nothing. A flagged item needs attention (`variance=true`, `flagged=true`).',
+    body: jsonBody(S('StocktakeItemFlag')),
+    problems: { 409: CLOSED },
+    success: { 200: okResp(200, 'The item and the new counts.', S('StocktakeMarkResult')) },
+  });
   addOp('/v1/stocktakes/{id}/complete', 'post', {
     tag: 'Stocktakes', id: 'completeStocktake', summary: 'Complete a stocktake with its resolutions', perm: 'stocktake:manage', params: [ID], idem: 'required', ifMatchOptional: true,
     description: [
-      'Every expected asset not counted becomes `missing`. Then each item\'s resolution is applied: `mark_lost` (`POST /v1/assets/{id}/mark-lost`: lost status, an open custody period closed), `move` (to where it was counted: `POST /v1/assets/{id}/move`, or `mark-found` there for an asset marked lost), `ignore` (recorded only). The asset\'s history and the audit log say what changed, with the stocktake\'s name in the note.',
-      'Each resolution runs on its own: one that fails (the asset changed meanwhile) is recorded on the item (`resolution_status: failed`) and listed in `failures`; the others still apply. Marking lost or moving also needs `asset:update` (`403` otherwise: an Auditor completes with `ignore`), and acts only on assets inside that permission\'s scope.',
+      'Every expected asset not counted becomes `missing`. Then each item\'s resolution is applied: `mark_lost` (`POST /v1/assets/{id}/mark-lost`: lost status, an open custody period closed), `move` (to where it was counted: `POST /v1/assets/{id}/move`, or `mark-found` there for an asset marked lost), `check_in` (a checked-out asset found here: `POST /v1/assets/{id}/checkin` with `checkin_location_id` = where it was counted, no condition, ED-54), `ignore` (recorded only). The asset\'s history and the audit log say what changed, with the stocktake\'s name in the note.',
+      'Each resolution runs on its own: one that fails (the asset changed meanwhile) is recorded on the item (`resolution_status: failed`) and listed in `failures`; the others still apply. Marking lost or moving also needs `asset:update`, checking in `asset:checkin` (`403` otherwise: an Auditor completes with `ignore`), and each acts only on assets inside that permission\'s scope.',
     ].join('\n\n'),
     body: jsonBody(S('StocktakeCompleteRequest'), false),
     problems: { 409: CLOSED },

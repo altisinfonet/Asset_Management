@@ -285,6 +285,13 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
 - 👤 Founder: run the [0.3.3 phone checklist](acceptance/m3-checklist.md#033-checklist-check-out-check-in-transfer),
   including airplane mode during a check-out.
 
+### Unreleased (in 0.3.4) — check-out and check-in photos on the web ✅ (2026-12-02)
+
+- Founder report: a phone check-out photo showed "1 photo" in History but could not be opened anywhere. The photos now
+  show as thumbnails under the History event (asset and person pages; full size, **Open the original in a new tab**)
+  and in a read-only **Check-out and check-in photos** section on the asset's Attachments tab. No API change; no
+  version bump (listed under 0.3.4). AUDIT B.45. The phone's card shows them in 0.3.4.
+
 ## 4. Waiting on the founder 👤
 
 **Decisions / sign-offs**

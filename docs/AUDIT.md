@@ -145,6 +145,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.42 | 2026-12-01 | CI green, part 2: the three failures of the first hosted run after B.40 | Root causes: the app's first component test over jest's 5 s inside the root turbo run, a password-reset link dropped while PgBouncer's pool stayed busy past Prisma's 5 s wait (and a test relying on mail order), a new critical `cross-spawn` advisory under Expo; turbo 24/24 in a clean Linux replica, API e2e 861/861 direct and pooled on Postgres 16 and 18, production audit clean without exceptions |
 | B.43 | 2026-12-01 | Release 0.3.2: scan a label with the phone and see the asset card (ED-45) | Scan tab (QR, Code128, DataMatrix, torch, haptics, 2 s repeat window, continuous scan, manual entry, permission recovery) and asset card from existing endpoints, no API change; unknown, foreign and out-of-scope labels read not found (live, with a location-scoped technician and a Globex label); mobile unit 124, live 33/33 (+2 skipped), turbo 24/24, real-stack 81/81, mock 826/826 (one flaky a11y case passed on rerun); then the asset's photo in the web (ED-46): picture rule tightened to clean files, purge never removes a picture; API e2e 863/863 direct and pooled, real-stack 86/86, mock 841/841, live 33/33 |
 | B.44 | 2026-12-01 | Release 0.3.3: check out, check in and transfer from the phone; the retry queue (ED-47) | Sheets with the web dialog's rules over the existing custody endpoints, photos (1600 px JPEG, native presigned PUT), done screen with Undo, conflicts reloaded and explained, a persisted retry queue (written before sending, frozen body, same key, order per asset, wiped with the tokens); no API change. Proven live with a chaos proxy: the connection killed after the API applied a check-out, and the app killed mid-drain, each end with exactly one custody period; mobile unit 194, live 51/51 (+2 skipped) with both fetch variants, turbo 24/24 |
+| B.45 | 2026-12-02 | Check-out and check-in photos visible on the web (unreleased, in 0.3.4) | Custody photos are re-linked to the assignment, so the asset's Attachments never listed them and History only counted them: thumbnails under History events (asset and person) with the full-size dialog, a read-only "Check-out and check-in photos" section on the Attachments tab; one list read per assignment, no API change; web unit 942, mock 849/849 (axe light and dark), real-stack 91/91 on a fresh stack (new spec 5/5), turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1683,6 +1684,68 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   light and dark, with large text and with TalkBack / VoiceOver.
 - **Open:** the device e2e of M3-FLOW-01 (Maestro or Detox) needs a development build (M3-MOB-02); repair photos with
   M3-FLOW-05 (0.3.4).
+
+### B.45 Check-out and check-in photos visible on the web - 2026-12-02 (no version; listed under 0.3.4)
+
+- **Scope:** branch `custody-photos` from `main` (`6d2b14d`, 0.3.3). Founder report: a check-out made on the phone with
+  a photo showed "1 photo" in the asset's History, but the photo could not be seen anywhere in the web. Cause (by
+  design of the contract): the photos of a check-out, check-in or transfer are uploaded against the asset and the
+  custody action re-links them to the assignment (`entity_type=assignment`); the asset's Attachments tab lists only
+  `entity_type=asset`, and the History item only counted `payload.attachment_ids`. The same held for photos taken in
+  the web dialog. **No contract, schema, migration or API code change**; no version bump, no tag.
+- **What was built (web only):**
+  - **History** (asset page, and the person page's timeline through the same `HistoryEventItem`): under every event
+    whose payload has `attachment_ids` a grid of 64 px thumbnails (lazy images), each opening the photo at full size
+    in the asset photo's dialog of ED-46 (now the shared `PhotoDialog`) with **Open the original in a new tab**. A
+    photo being scanned shows **Being checked**, an infected one **Rejected**, a scan error **Not scanned**, one that
+    is no longer listed (deleted, purged) **Photo removed**. The "N photos" line stays.
+  - **Attachments tab**: below the asset's own files, a section **Check-out and check-in photos** listing every photo
+    of the asset's check-outs, check-ins and transfers, newest first: thumbnail, file name, the event ("Check-out to
+    A. Chen", "Check-in from …", "Transfer to …"), date and who. Read-only (no delete there); the API's rule is
+    unchanged: `DELETE /v1/attachments/{id}` with `attachment:write` works on any owner, as before.
+  - **How it is read without N+1:** the event names its owner (`payload.assignment_id` for check-out and check-in,
+    `payload.to_assignment_id` for a transfer, `payload.repair_id` for a repair event), so one
+    `GET /v1/attachments?entity_type=assignment&entity_id=…` per assignment (both signed URLs ride along) serves all of
+    its photos; the check-out and the check-in of one period share that read, and so does the Attachments section
+    (TanStack Query key `['attachments', type, id]`, the Attachments panel's own key). The section reads the asset's
+    custody History (`event_type=checked_out,checked_in,transferred`, 100 a page, **Load more**). A pending photo is
+    polled every 2.5 s; the signed URLs (120 s by default) are read again before a photo opens if older than 60 s. An
+    event that names no owner falls back to `GET /v1/attachments/{id}` per photo. After a web check-out, check-in or
+    transfer the `attachments` queries are refreshed too, so the photo leaves the asset's file list at once.
+  - **Decision:** no API filter was added: the History event data plus the existing list endpoint suffice (one request
+    per custody period with photos). No ED entry.
+  - **Permissions:** the same as the existing Attachments tab: thumbnails and the section need `attachment:read` (a
+    Viewer has it); the list endpoint checks the owner's location scope (an assignment by its asset), so a site-limited
+    user sees the photos of assets inside their locations; the History of an asset outside them is a `404`.
+  - **Mock API parity** (`apps/web/src/mocks`): the seeded past custody period has a check-out photo, a check-in photo
+    and a deleted one; `GET /v1/attachments` leaves archived files out and follows the location scope (assets, people,
+    assignments by their asset) like the API; an asset's history outside the scope is a `404`.
+- **Result** (stack `atcph`: compose project `atcph`, API image built from the branch, `docker-compose.yml` +
+  `docker/compose.ci.yml`, empty volumes, demo seed, ports 41000-41999, an ignored `.env`; the founder's
+  `assettracker` stack, its ports and Metro on 8081 untouched):
+  - `pnpm install --frozen-lockfile` clean; `pnpm format:check` clean; `pnpm turbo run lint typecheck test build
+    --force` **24/24 tasks** (unit: api 690, web 942 (+9 in `custody-photos.test.tsx`: owners and labels, thumbnails
+    and the full-size dialog with axe, removed, rejected, a Viewer, the section newest first and read-only with axe,
+    empty, a site-limited user inside and outside the scope), mobile 194, api-client 15, ui-tokens 15, schemas 19);
+    api-client `generate:check` up to date.
+  - **Web mock e2e** (mock export rebuilt, Chrome): **849/849** (new `custody-photos.spec.ts` 8: History thumbnails
+    and the dialog, the section, a web check-out with a photo appearing in both, 375 px without horizontal scroll, axe
+    light and dark for History with photos plus the open photo, and for the Attachments section; the file also passed
+    three times in a row, 24/24).
+  - **Web real-stack e2e** (Chrome, production export on 41174 with `/v1` proxied to the stack): new
+    `custody-photos.spec.ts` **5/5** (photos uploaded against the asset like the web dialog and the phone, PUT to
+    MinIO, ClamAV clean, then check-out and check-in with `attachment_ids`; the photo moves to the assignment; the
+    History thumbnail is a signed URL that loads, the full-size image loads, the original downloads as a PNG; the
+    Attachments section lists both newest first and not among the asset's files; the person's History shows them; a
+    deleted photo reads "Photo removed"). Full suite: a first run was **90/91**: `import-wizard.spec.ts` counted 5
+    tag errors instead of 4 because the new spec's asset (first category, Chromebook) took a `CHR-` tag the import
+    fixture expects free; the spec now uses another category, and the full suite on a fresh stack passed **91/91**
+    (8.2 min).
+  - **Not run, because nothing they cover changed:** API e2e direct and through PgBouncer, route and scope replay,
+    `gen.mjs`, `gen-api-md --check`, Redocly (no API code, route, contract or migration change).
+  - The stack was removed afterwards (`down -v`, the image and `.env` deleted).
+- **Screenshots:** History with photos, the open photo and the Attachments section, light and dark (mock data).
+- **Open:** the phone's asset card does not show custody photos yet (0.3.4).
 
 ---
 

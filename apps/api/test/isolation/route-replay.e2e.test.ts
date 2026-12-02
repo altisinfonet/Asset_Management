@@ -103,6 +103,10 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     importTemplateId: string;
     /** [M2-REG-04] a receipt of A */
     receiptId: string;
+    /** [STK] A's completed stocktake (an item counted and resolved), A's open one and its item */
+    stocktakeId: string;
+    openStocktakeId: string;
+    stocktakeItemId: string;
     /** strings that must never show up in a response to tenant B */
     markers: string[];
   }
@@ -819,6 +823,49 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         },
       ],
       'get /v1/exports/:id': [notFound('GET', `/v1/exports/${c.exportId}`)],
+      // ---- [STK] stocktakes (M3-STK-01): A's sessions, items and places are unknown to B
+      'get /v1/stocktakes': [
+        list('/v1/stocktakes?limit=200'),
+        list(`/v1/stocktakes?location_id=${c.locationId}`),
+        list('/v1/stocktakes?status=open,in_progress,completed,cancelled&limit=200'),
+      ],
+      'post /v1/stocktakes': [
+        refused('POST', '/v1/stocktakes', { location_id: c.locationId }),
+        refused('POST', '/v1/stocktakes', { category_id: c.categoryId }),
+        refused('POST', '/v1/stocktakes', { saved_view_id: c.sharedViewId }),
+        {
+          method: 'POST',
+          url: '/v1/stocktakes',
+          body: { saved_view_id: c.privateViewId, name: unique('B') },
+          expect: [422],
+        },
+      ],
+      'get /v1/stocktakes/:id': [
+        notFound('GET', `/v1/stocktakes/${c.stocktakeId}`),
+        notFound('GET', `/v1/stocktakes/${c.openStocktakeId}`),
+      ],
+      'get /v1/stocktakes/:id/variance': [
+        notFound('GET', `/v1/stocktakes/${c.stocktakeId}/variance`),
+      ],
+      'get /v1/stocktakes/:id/items': [
+        notFound('GET', `/v1/stocktakes/${c.stocktakeId}/items`),
+        notFound('GET', `/v1/stocktakes/${c.openStocktakeId}/items?variance=true`),
+      ],
+      'post /v1/stocktakes/:id/scans': [
+        custody(`/v1/stocktakes/${c.openStocktakeId}/scans`, { code: c.assetTag }),
+        custody(`/v1/stocktakes/${c.openStocktakeId}/scans`, { code: c.labelCode }),
+      ],
+      'post /v1/stocktakes/:id/items/:item_id/mark': [
+        notFound('POST', `/v1/stocktakes/${c.openStocktakeId}/items/${c.stocktakeItemId}/mark`, {
+          result: 'missing',
+        }),
+      ],
+      'post /v1/stocktakes/:id/complete': [
+        custody(`/v1/stocktakes/${c.openStocktakeId}/complete`, { missing_action: 'mark_lost' }),
+      ],
+      'post /v1/stocktakes/:id/cancel': [
+        notFound('POST', `/v1/stocktakes/${c.openStocktakeId}/cancel`, {}),
+      ],
       // ---- M2 wave 3: imports (M2-IMP-01..07)
       'get /v1/imports/presets': [list('/v1/imports/presets')],
       'get /v1/imports/presets/:key/template': [
@@ -1326,7 +1373,40 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       `insert into app.asset_model_stock_alert (tenant_id, model_id) values ($1, $2)`,
       [A.tenantId, model.id],
     );
+    // [STK] A's stocktake of its location (category and shared view too, so every foreign key of the
+    // stocktake tables has a row): the receipt's unit counted, resolved Ignore, completed; a second
+    // one cancelled; a third left open with its expected item
+    const stkKey = () => ({ headers: { 'idempotency-key': `stk-${randomUUID()}` } });
+    const stk = await a.post('/v1/stocktakes', {
+      name: `${marker} count`,
+      location_id: location.id,
+      category_id: category.id,
+      saved_view_id: sharedView.body.id,
+    });
+    expect(stk.status, stk.raw).toBe(201);
+    const counted = await a.post(
+      `/v1/stocktakes/${stk.body.id}/scans`,
+      { code: aReceipt.body.assets[0].asset_tag },
+      stkKey(),
+    );
+    expect(counted.status, counted.raw).toBe(200);
+    const done = await a.post(
+      `/v1/stocktakes/${stk.body.id}/complete`,
+      { resolutions: [{ item_id: counted.body.item.id, action: 'ignore' }] },
+      stkKey(),
+    );
+    expect(done.status, done.raw).toBe(200);
+    const cancelled = await a.post('/v1/stocktakes', { location_id: location.id });
+    expect(
+      (await a.post(`/v1/stocktakes/${cancelled.body.id}/cancel`, { note: marker })).status,
+    ).toBe(200);
+    const openStk = await a.post('/v1/stocktakes', { location_id: location.id });
+    const openItems = await a.get(`/v1/stocktakes/${openStk.body.id}/items`);
+    expect(openItems.body.data.length).toBeGreaterThan(0);
     fx = {
+      stocktakeId: stk.body.id,
+      openStocktakeId: openStk.body.id,
+      stocktakeItemId: openItems.body.data[0].id,
       receiptId: aReceipt.body.id,
       repairId: repair.body.id,
       repairAssetId: repairAsset.id,
@@ -1383,6 +1463,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       labelTemplateId: aTemplates[0]!.id,
       labelBatchId: aBatch.id,
       markers: [
+        stk.body.id,
+        cancelled.body.id,
+        openStk.body.id,
+        counted.body.item.id,
+        openItems.body.data[0].id,
         aReceipt.body.id,
         aReceipt.body.assets[0].id,
         aReceipt.body.assets[0].asset_tag,
@@ -1456,6 +1541,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       departments: String((await A.admin.get('/v1/departments?limit=200')).body.data.length),
       // [LOAN] A's pool, its members and its loan are untouched
       loanerPool: await etag(`/v1/loaner-pools/${fx.loanerPoolId}`),
+      // [STK] A's open stocktake: status, version and counts untouched by B's scans, marks and closes
+      stocktake: await etag(`/v1/stocktakes/${fx.openStocktakeId}`),
+      stocktakeCounts: JSON.stringify(
+        (await A.admin.get(`/v1/stocktakes/${fx.openStocktakeId}`)).body.counts,
+      ),
       loanerPools: String((await A.admin.get('/v1/loaner-pools?limit=200')).body.data.length),
       loanerMembers: JSON.stringify(
         (await A.admin.get(`/v1/loaner-pools/${fx.loanerPoolId}/members`)).body.data.map(

@@ -99,6 +99,11 @@ describe.skipIf(!dbEnabled)(
       accIn: string;
       conIn: string;
       poolIn: string;
+      // [STK] stocktakes: one at "Out", one without a place (organisation-wide), one at "In"
+      stkOut: string;
+      stkOutItem: string;
+      stkNone: string;
+      stkIn: string;
       markers: string[];
     }
 
@@ -684,8 +689,69 @@ describe.skipIf(!dbEnabled)(
         ],
 
         // ---- exports and imports: personal; the worker applies the requester's scope
+        // ---- [STK] stocktakes: by their place; one without a place is outside every scope (ED-26)
+        'get /v1/stocktakes': [
+          list('/v1/stocktakes?limit=200'),
+          list(`/v1/stocktakes?location_id=${c.siteOut}`),
+          list('/v1/stocktakes?status=open,in_progress&limit=200'),
+        ],
+        'post /v1/stocktakes': [
+          refused('POST', '/v1/stocktakes', { location_id: c.siteOut }),
+          refused('POST', '/v1/stocktakes', { category_id: c.categoryId }),
+          refused('POST', '/v1/stocktakes', { saved_view_id: c.sharedView }),
+          refused('POST', '/v1/stocktakes', {
+            location_id: c.siteIn,
+            saved_view_id: c.adminPrivateView,
+          }),
+          ok('POST', '/v1/stocktakes', { location_id: c.siteIn, category_id: c.categoryId }, 201),
+        ],
+        'get /v1/stocktakes/:id': [
+          notFound('GET', `/v1/stocktakes/${c.stkOut}`),
+          notFound('GET', `/v1/stocktakes/${c.stkNone}`),
+        ],
+        'get /v1/stocktakes/:id/variance': [
+          notFound('GET', `/v1/stocktakes/${c.stkOut}/variance`),
+          notFound('GET', `/v1/stocktakes/${c.stkNone}/variance`),
+        ],
+        'get /v1/stocktakes/:id/items': [
+          notFound('GET', `/v1/stocktakes/${c.stkOut}/items`),
+          notFound('GET', `/v1/stocktakes/${c.stkNone}/items?variance=true`),
+          // (its unknown rows keep the text the scoped user typed: what they sent, not what they may not see)
+          list(`/v1/stocktakes/${c.stkIn}/items?result=pending,found,missing,unexpected&limit=200`),
+        ],
+        'post /v1/stocktakes/:id/scans': [
+          keyed(`/v1/stocktakes/${c.stkOut}/scans`, { code: c.assetOutTag }),
+          keyed(`/v1/stocktakes/${c.stkNone}/scans`, { code: c.assetNoneTag }),
+          // inside the scope: an asset at "Out" or nowhere scans as unknown, like no asset at all
+          keyed(`/v1/stocktakes/${c.stkIn}/scans`, { code: c.assetOutTag }, [200]),
+          keyed(`/v1/stocktakes/${c.stkIn}/scans`, { code: c.assetOutLabel }, [200]),
+          keyed(`/v1/stocktakes/${c.stkIn}/scans`, { code: c.assetNoneTag }, [200]),
+          keyed(`/v1/stocktakes/${c.stkIn}/scans`, { code: 'X', location_id: c.siteOut }, [422]),
+        ],
+        'post /v1/stocktakes/:id/items/:item_id/mark': [
+          notFound('POST', `/v1/stocktakes/${c.stkOut}/items/${c.stkOutItem}/mark`, {
+            result: 'missing',
+          }),
+          notFound('POST', `/v1/stocktakes/${c.stkIn}/items/${c.stkOutItem}/mark`, {
+            result: 'found',
+          }),
+        ],
+        'post /v1/stocktakes/:id/complete': [
+          keyed(`/v1/stocktakes/${c.stkOut}/complete`, { missing_action: 'mark_lost' }),
+          keyed(`/v1/stocktakes/${c.stkNone}/complete`, {}),
+        ],
+        'post /v1/stocktakes/:id/cancel': [
+          notFound('POST', `/v1/stocktakes/${c.stkOut}/cancel`, {}),
+          notFound('POST', `/v1/stocktakes/${c.stkNone}/cancel`, {}),
+        ],
         'get /v1/exports': [list('/v1/exports?limit=200')],
-        'post /v1/exports': [ok('POST', '/v1/exports', { resource: 'assets' }, 202)],
+        'post /v1/exports': [
+          ok('POST', '/v1/exports', { resource: 'assets' }, 202),
+          refused('POST', '/v1/exports', {
+            resource: 'stocktake_items',
+            filters: { stocktake_id: c.stkOut },
+          }),
+        ],
         'get /v1/exports/:id': [notFound('GET', `/v1/exports/${c.adminExport}`)],
         'get /v1/imports/presets': [list('/v1/imports/presets')],
         'get /v1/imports/presets/:key/template': [
@@ -1053,6 +1119,17 @@ describe.skipIf(!dbEnabled)(
         a.post('/v1/api-keys', { name: `key ${m}`, scopes: ['asset:read'] }),
       );
 
+      // [STK] the organisation administrator's stocktakes at "Out", without a place, and at "In"
+      const stkOut = await must(
+        a.post('/v1/stocktakes', { name: `${m}-OUTSTK`, location_id: siteOut.id }),
+      );
+      const stkOutItems = (await a.get(`/v1/stocktakes/${stkOut.id}/items`)).body.data as Json[];
+      expect(stkOutItems.length).toBeGreaterThan(0);
+      const stkNone = await must(
+        a.post('/v1/stocktakes', { name: `${m}-NOWHERESTK`, category_id: category.id }),
+      );
+      const stkIn = await must(a.post('/v1/stocktakes', { location_id: siteIn.id }));
+
       scopedUser = await createScopedUser(app, t, 'tenant_admin', [siteIn.id], 'scr');
       scoped = scopedUser.client;
 
@@ -1105,7 +1182,16 @@ describe.skipIf(!dbEnabled)(
         accIn: accIn.id,
         conIn: conIn.id,
         poolIn: poolIn.id,
+        stkOut: stkOut.id,
+        stkOutItem: stkOutItems[0]!.id,
+        stkNone: stkNone.id,
+        stkIn: stkIn.id,
         markers: [
+          stkOut.id,
+          `${m}-OUTSTK`,
+          stkOutItems[0]!.id,
+          stkNone.id,
+          `${m}-NOWHERESTK`,
           siteOut.id,
           siteOutName,
           assetOut.id,
@@ -1214,6 +1300,9 @@ describe.skipIf(!dbEnabled)(
         rules: await json('/v1/notification-rules', (r) => [r.type, r.enabled]),
         tagTemplate: await etag('/v1/settings/asset-tag-template'),
         custodySettings: await etag('/v1/settings/custody'),
+        stkOut: await etag(`/v1/stocktakes/${fx.stkOut}`),
+        stkOutCounts: JSON.stringify((await a.get(`/v1/stocktakes/${fx.stkOut}`)).body.counts),
+        stkNone: await etag(`/v1/stocktakes/${fx.stkNone}`),
       };
     }
 
@@ -1232,7 +1321,7 @@ describe.skipIf(!dbEnabled)(
       expect(stale, 'scoped replay cases for routes that no longer exist').toEqual([]);
       // every route that reads or writes location-bound data is replayed, never exempt
       for (const r of routes.filter((r) =>
-        /^\/v1\/(assets|attachments|scan|search|locations|people|accessories|consumables|repairs|loaner|loans|labels|exports|imports|saved-views|notifications)/.test(
+        /^\/v1\/(assets|attachments|scan|search|locations|people|accessories|consumables|repairs|loaner|loans|labels|exports|imports|saved-views|notifications|stocktakes)/.test(
           r.path,
         ),
       )) {

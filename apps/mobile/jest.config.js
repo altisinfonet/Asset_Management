@@ -27,4 +27,7 @@ module.exports = {
   // In the root `turbo run lint typecheck test build` the same test runs next to the web build, tsc and
   // ESLint and took over jest's default 5 s (AUDIT B.42); later tests of the file take milliseconds.
   testTimeout: 30_000,
+  // On GitHub Actions a failed test is also written as an annotation, which the run page shows without
+  // a login (the job log needs one); B.42 did the same for the API e2e steps.
+  reporters: process.env.GITHUB_ACTIONS ? ['default', 'github-actions'] : ['default'],
 };

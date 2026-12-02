@@ -175,6 +175,7 @@ export async function custodyPhotos(api: TypedClient, assetId: string): Promise<
     checked_in_at?: string | null;
     attachment_ids?: string[];
     checkin_attachment_ids?: string[];
+    person_id?: string | null;
     target_name?: string | null;
   }> = [];
   try {
@@ -187,17 +188,29 @@ export async function custodyPhotos(api: TypedClient, assetId: string): Promise<
   }
   const out = periods.find((p) => (p.attachment_ids ?? []).length > 0);
   const back = periods.find((p) => p.checked_in_at && (p.checkin_attachment_ids ?? []).length > 0);
-  const [outUrls, backUrls] = await Promise.all([
+  const [outUrls, backUrls, who] = await Promise.all([
     out ? cleanThumbs(api, out.attachment_ids!) : Promise.resolve([]),
     back ? cleanThumbs(api, back.checkin_attachment_ids!) : Promise.resolve([]),
+    out?.target_name
+      ? Promise.resolve(out.target_name)
+      : out?.person_id
+        ? personName(api, out.person_id)
+        : Promise.resolve(null),
   ]);
   return {
-    checkout:
-      out && outUrls.length > 0
-        ? { at: out.checked_out_at, who: out.target_name ?? null, urls: outUrls }
-        : null,
+    checkout: out && outUrls.length > 0 ? { at: out.checked_out_at, who, urls: outUrls } : null,
     checkin: back && backUrls.length > 0 ? { at: back.checked_in_at!, urls: backUrls } : null,
   };
+}
+
+async function personName(api: TypedClient, id: string): Promise<string | null> {
+  try {
+    return (
+      (await api.GET('/v1/people/{id}', { params: { path: { id } } })).data?.display_name ?? null
+    );
+  } catch {
+    return null;
+  }
 }
 
 async function cleanThumbs(api: TypedClient, ids: string[]): Promise<string[]> {

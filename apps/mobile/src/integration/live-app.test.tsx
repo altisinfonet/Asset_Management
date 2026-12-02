@@ -88,6 +88,26 @@ async function newAssetInStock() {
   return made.body;
 }
 
+/** A loaner pool with one device in stock, made by the asset manager in the browser (0.3.4). */
+async function newPoolWithDevice() {
+  const device = await newAssetInStock();
+  const web = await webSignIn(SERVER!, 'admin@acme.example');
+  const pool = await web.post<{ id: string }>('/v1/loaner-pools', {
+    name: `Walk pool ${Date.now().toString(36)}`,
+    default_loan_days: 3,
+  });
+  if (pool.status !== 201) throw new Error(`pool create ${pool.status}`);
+  const assets = await web.get<{ data: Array<{ id: string }> }>(
+    `/v1/assets?q=${encodeURIComponent(device.asset_tag)}&limit=1`,
+  );
+  const added = await web.post(`/v1/loaner-pools/${pool.body.id}/members`, {
+    asset_id: assets.body.data[0]!.id,
+  });
+  if (added.status !== 201) throw new Error(`member add ${added.status}`);
+  await web.signOut();
+  return { id: pool.body.id, device };
+}
+
 /** Sign out the phone named PHONE from the user's Security page (the web's session API). */
 async function signOutFromSecurityPage(email: string) {
   const web = await webSignIn(SERVER!, email);
@@ -163,6 +183,8 @@ async function walk() {
   expect(await screen.findByTestId('scan-screen', {}, { timeout: 5000 })).toBeTruthy();
   await showToCamera('NOT-A-LABEL-0000');
   expect(await screen.findByText('No asset with that label', {}, { timeout: 5000 })).toBeTruthy();
+  // 0.3.4: a technician has no asset:create, so no Create asset
+  expect(screen.queryByTestId('create-asset')).toBeNull();
   await fireEvent.press(screen.getByTestId('try-again'));
 
   // 0.3.3: Home's Check out opens the scanner; the scanned asset's card opens the check-out sheet;
@@ -193,9 +215,50 @@ async function walk() {
   expect(await screen.findByTestId('card-action-checkout', {}, { timeout: 8000 })).toBeTruthy();
   await fireEvent.press(screen.getByTestId('card-back'));
 
+  // 0.3.4: Home's Loaner pool > the pool > a borrower found by search > a device scanned: lent;
+  // Bulk check-in > the same device scanned: returned. Then Home's Repairs > scan > Log a repair.
+  const pool = await newPoolWithDevice();
+  await tab('Home');
+  await fireEvent.press(await screen.findByTestId('action-loaners', {}, { timeout: 5000 }));
+  await fireEvent.press(await screen.findByTestId(`pool-${pool.id}`, {}, { timeout: 8000 }));
+  expect(await screen.findByTestId('borrower-strip', {}, { timeout: 8000 })).toBeTruthy();
+  await type('borrower-search-search', 'a');
+  const people = await screen.findAllByTestId(/^borrower-search-option-/, {}, { timeout: 8000 });
+  await fireEvent.press(people[0]!);
+  expect(await screen.findByTestId('desk-borrower', {}, { timeout: 5000 })).toBeTruthy();
+  await showToCamera(pool.device.asset_tag);
+  expect(
+    await screen.findByText(
+      new RegExp(`^${pool.device.asset_tag} lent to `),
+      {},
+      { timeout: 10_000 },
+    ),
+  ).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('desk-mode-return'));
+  await showToCamera(`http://192.168.1.101:3001/s/${pool.device.label_code}`);
+  expect(
+    await screen.findByText(`${pool.device.asset_tag} returned.`, {}, { timeout: 10_000 }),
+  ).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('desk-back'));
+  await fireEvent.press(await screen.findByTestId('loaners-back', {}, { timeout: 5000 }));
+  await fireEvent.press(await screen.findByTestId('action-repairs', {}, { timeout: 5000 }));
+  expect(
+    await screen.findByText('Scan the asset to log a repair', {}, { timeout: 5000 }),
+  ).toBeTruthy();
+  await showToCamera(`http://192.168.1.101:3001/s/${pool.device.label_code}`);
+  expect(await screen.findByTestId('repair-what-field', {}, { timeout: 10_000 })).toBeTruthy();
+  await type('repair-what-field', 'Walk: cracked screen');
+  await type('repair-cost', '12.50');
+  await fireEvent.press(screen.getByTestId('repair-submit'));
+  expect(await screen.findByTestId('repair-done', {}, { timeout: 10_000 })).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('repair-close-done'));
+  expect(await screen.findByText('Walk: cracked screen', {}, { timeout: 10_000 })).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('card-back'));
+
   await tab('Me');
   expect(await screen.findByTestId('me-screen')).toBeTruthy();
-  expect(screen.getByLabelText(/^Scan timings, Last 3: \d+, \d+, \d+ ms/)).toBeTruthy();
+  // the scanner's lookups so far: two labels, an unknown code, more cards (0.3.3, 0.3.4)
+  expect(screen.getByLabelText(/^Scan timings, Last \d+: \d+(, \d+)+ ms/)).toBeTruthy();
   expect(screen.getByLabelText(/^Demo Technician.*, technician@acme\.example$/)).toBeTruthy();
   expect(screen.getByLabelText(/^Organisation, Acme/)).toBeTruthy();
   expect(screen.getByLabelText(/^Server, .+ \(v\d+\.\d+\.\d+\)$/)).toBeTruthy();

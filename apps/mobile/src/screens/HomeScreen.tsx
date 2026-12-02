@@ -13,14 +13,16 @@ type Asset = components['schemas']['Asset'];
 /**
  * M3-MOB-05: the role-aware home. Who is signed in and where, the retry queue's banner (MOB-10), the
  * actions this role can use (Scan a label since 0.3.2; Check out, Check in and Transfer since 0.3.3
- * open the scanner, then the card's sheet; the other flows arrive in later 0.3.x releases), and the
- * assets changed most recently (a tap opens the asset card).
+ * open the scanner, then the card's sheet; Loaner pool opens the pools and Repairs the scanner, then
+ * the card's repair sheet, since 0.3.4; Stocktake arrives later), and the assets changed most recently
+ * (a tap opens the asset card).
  */
 export function HomeScreen({
   me,
   api,
   onScan,
   onStart,
+  onLoaners,
   onOpenAsset,
   outbox,
   onViewQueue,
@@ -28,8 +30,10 @@ export function HomeScreen({
   me: Me | null;
   api: TypedClient | null;
   onScan: () => void;
-  /** Check out / Check in / Transfer: the scanner, then that action's sheet. */
-  onStart?: (kind: CustodyKind) => void;
+  /** Check out / Check in / Transfer / Repairs: the scanner, then that action's sheet. */
+  onStart?: (kind: CustodyKind | 'repair') => void;
+  /** Loaner pool: the pools and their quick flows. */
+  onLoaners?: () => void;
   outbox?: { snapshot: OutboxSnapshot; drain: () => Promise<void> };
   onViewQueue?: () => void;
   /** Opens the asset card of a recent asset (by its label code). */
@@ -105,9 +109,15 @@ export function HomeScreen({
             const press =
               a.key === 'scan'
                 ? onScan
-                : active && onStart
-                  ? () => onStart(a.key as CustodyKind)
-                  : undefined;
+                : a.key === 'loaners'
+                  ? onLoaners
+                  : a.key === 'repairs'
+                    ? onStart
+                      ? () => onStart('repair')
+                      : undefined
+                    : active && onStart
+                      ? () => onStart(a.key as CustodyKind)
+                      : undefined;
             return (
               <ListItem
                 key={a.key}
@@ -120,7 +130,9 @@ export function HomeScreen({
                       accessibilityHint:
                         a.key === 'scan'
                           ? 'Opens the scanner'
-                          : 'Opens the scanner; scan the asset next',
+                          : a.key === 'loaners'
+                            ? 'Opens the loaner pools'
+                            : 'Opens the scanner; scan the asset next',
                     }
                   : {})}
                 testID={`action-${a.key}`}

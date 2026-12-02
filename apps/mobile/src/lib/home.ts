@@ -2,8 +2,9 @@
  * The role-aware home (M3-MOB-05, wireframe MOB-02 / navigation map): which actions a signed-in person
  * sees. An action is hidden when the person's permissions can never use it (design system section 8:
  * hide what a role can never do). Scan a label works since 0.3.2; Check out, Check in and Transfer since
- * 0.3.3 (they open the scanner, then the card's sheet); the other entries are shown, disabled, with the
- * release that brings their flow.
+ * 0.3.3 (they open the scanner, then the card's sheet); Loaner pool and Repairs since 0.3.4 (the pools'
+ * quick flows; the scanner, then the card's repair sheet); Stocktake is shown, disabled, with the release
+ * that brings it.
  */
 export interface HomeAction {
   key: 'scan' | 'checkout' | 'checkin' | 'transfer' | 'stocktake' | 'repairs' | 'loaners';
@@ -86,6 +87,8 @@ export const ACTIVE_ACTIONS: ReadonlyArray<HomeAction['key']> = [
   'checkout',
   'checkin',
   'transfer',
+  'loaners',
+  'repairs',
 ];
 
 export function homeActions(permissions: readonly string[]): HomeAction[] {

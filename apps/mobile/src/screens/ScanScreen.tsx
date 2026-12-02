@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { handOff } from '@/lib/asset-card';
+import { classifyScannedCode, LABEL_NOT_CREATABLE } from '@/lib/quick-create';
 import { BARCODE_TYPES, problemText, resolveCode, ScanGate, type ScanOutcome } from '@/lib/scan';
 import { clock, scanTimings, type ScanTimings, type TimingOutcome } from '@/lib/scan-timings';
 import { Banner, Button, Card, Screen, Text, TextField } from '@/ui/kit';
@@ -56,6 +57,7 @@ export function ScanScreen({
   now = clock,
   timings = scanTimings,
   feedback = haptics,
+  onCreate,
 }: {
   api: TypedClient | null;
   /** The tab is on screen: the camera runs only then. */
@@ -67,6 +69,8 @@ export function ScanScreen({
   now?: () => number;
   timings?: ScanTimings;
   feedback?: ScanFeedback;
+  /** Roles with `asset:create`: an unknown code offers **Create asset** (M3-FLOW-06). */
+  onCreate?: (raw: string) => void;
 }) {
   const t = useTheme();
   const [permission, requestPermission, getPermission] = useCameraPermissions();
@@ -80,6 +84,8 @@ export function ScanScreen({
   const [cameraError, setCameraError] = useState<string | null>(null);
   const gate = useRef(new ScanGate());
   const mounted = useRef(true);
+  /** What was read or typed, as is (a label URL stays a URL): quick-create needs to tell them apart. */
+  const lastRaw = useRef('');
   const pendingTiming = useRef<{
     startedAt: number;
     outcome: TimingOutcome;
@@ -136,6 +142,7 @@ export function ScanScreen({
       }
       setBusy(true);
       setProblem(null);
+      lastRaw.current = raw.trim();
       const outcome = await resolveCode(api, raw);
       if (!mounted.current) return;
       const stayHere = continuous && source === 'camera';
@@ -238,7 +245,14 @@ export function ScanScreen({
           onPress={() => void lookUp(typed, 'manual')}
           testID="manual-submit"
         />
-        {problem ? <ProblemCard outcome={problem} onTryAgain={tryAgain} /> : null}
+        {problem ? (
+          <ProblemCard
+            outcome={problem}
+            onTryAgain={tryAgain}
+            raw={lastRaw.current}
+            {...(onCreate ? { onCreate } : {})}
+          />
+        ) : null}
         {permission?.granted ? (
           <Button
             label="Back to the camera"
@@ -380,7 +394,13 @@ export function ScanScreen({
             </Banner>
           ) : null}
           {problem ? (
-            <ProblemCard outcome={problem} onTryAgain={tryAgain} onManual={openManual} />
+            <ProblemCard
+              outcome={problem}
+              onTryAgain={tryAgain}
+              onManual={openManual}
+              raw={lastRaw.current}
+              {...(onCreate ? { onCreate } : {})}
+            />
           ) : null}
           {busy ? <ActivityIndicator accessibilityLabel="Looking up" color="#FFFFFF" /> : null}
           {last ? (
@@ -448,12 +468,20 @@ function ProblemCard({
   outcome,
   onTryAgain,
   onManual,
+  raw,
+  onCreate,
 }: {
   outcome: Exclude<ScanOutcome, { kind: 'asset' }>;
   onTryAgain: () => void;
   onManual?: () => void;
+  /** The read or typed text as is. */
+  raw?: string;
+  onCreate?: (raw: string) => void;
 }) {
   const text = problemText(outcome);
+  // Quick-create (M3-FLOW-06, ED-50): only for an unknown code, only for roles that create assets,
+  // never for an Asset Tracker label (its code is the server's; decided from the text alone).
+  const scanned = onCreate && outcome.kind === 'not-found' && raw ? classifyScannedCode(raw) : null;
   return (
     <Card>
       <Banner
@@ -463,7 +491,25 @@ function ProblemCard({
       >
         {text.body}
       </Banner>
-      <Button label="Try again" onPress={onTryAgain} testID="try-again" />
+      {scanned?.kind === 'label' ? (
+        <Text muted testID="scan-label-not-creatable">
+          {`${LABEL_NOT_CREATABLE.title}. ${LABEL_NOT_CREATABLE.body}`}
+        </Text>
+      ) : null}
+      {scanned?.kind === 'code' && raw ? (
+        <Button
+          label="Create asset"
+          onPress={() => onCreate?.(raw)}
+          accessibilityHint="Creates a new asset with this code"
+          testID="create-asset"
+        />
+      ) : null}
+      <Button
+        label="Try again"
+        variant={scanned?.kind === 'code' ? 'secondary' : 'primary'}
+        onPress={onTryAgain}
+        testID="try-again"
+      />
       {onManual ? (
         <Button
           label="Enter manually"

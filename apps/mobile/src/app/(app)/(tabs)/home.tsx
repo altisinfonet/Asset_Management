@@ -14,6 +14,7 @@ export default function Home() {
       onViewQueue={() => router.push('/queue')}
       onScan={() => router.push({ pathname: '/scan', params: { then: '' } })}
       onStart={(kind) => router.push({ pathname: '/scan', params: { then: kind } })}
+      onLoaners={() => router.push('/loaners')}
       onOpenAsset={(code) => router.push({ pathname: '/asset/[code]', params: { code } })}
     />
   );

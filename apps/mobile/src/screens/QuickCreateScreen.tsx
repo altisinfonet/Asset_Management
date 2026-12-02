@@ -1,0 +1,425 @@
+import type { TypedClient } from '@assettracker/api-client';
+import * as Crypto from 'expo-crypto';
+import * as Haptics from 'expo-haptics';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
+import { isOtherDone } from '@/lib/actions';
+import {
+  type Category,
+  createDraft,
+  listAssetCategories,
+  type PhotoStep,
+  searchModels,
+  setNewAssetPhoto,
+  tagShape,
+} from '@/lib/create-api';
+import { type Choice, type FileUploader, searchLocations } from '@/lib/custody-api';
+import type { OutboxValue } from '@/lib/outbox-context';
+import { type Picture, pickFromGallery, preparePhoto } from '@/lib/photos';
+import {
+  classifyScannedCode,
+  type CodeUse,
+  createBody,
+  explainCreateFailure,
+  type FieldErrors,
+  LABEL_NOT_CREATABLE,
+  type ScannedCode,
+  USE_LABELS,
+  validateCreate,
+} from '@/lib/quick-create';
+import { Segmented } from '@/ui/controls';
+import { Banner, Button, Card, Screen, Text, TextField } from '@/ui/kit';
+import { PhotoField } from '@/ui/PhotoField';
+import { SearchPicker } from '@/ui/SearchPicker';
+import { useTheme } from '@/ui/theme';
+import { usePhotos } from '@/ui/usePhotos';
+
+/**
+ * MOB-09, quick-create from a scan (M3-FLOW-06; ED-50): a code that matched no asset becomes a new
+ * asset. The scanned code is offered as the **Asset tag**, the **Serial number**, or neither (a tag is
+ * then made from the category's prefix), with a default from the code's shape (`quick-create.ts`); an
+ * Asset Tracker label (QR URL) cannot be adopted. **Category** (required), **Model** (of that category;
+ * choosing one sets its category), **Location**, **Name**, one optional **Photo**. **Create** sends
+ * `POST /v1/assets` through the retry queue with the key made when the sheet opened; then the photo is
+ * uploaded against the new asset, scanned and set as its picture (ED-46), and the new asset's card opens.
+ * Only for roles with `asset:create` (the scanner offers it only to them; the server enforces it).
+ */
+
+type Step =
+  | { kind: 'form' }
+  | { kind: 'sending' }
+  | { kind: 'photo'; asset: CreatedAsset; photo: PhotoStep }
+  | { kind: 'done'; asset: CreatedAsset; photoProblem: string | null }
+  | { kind: 'queued'; entryId: string; summary: string };
+
+interface CreatedAsset {
+  id: string;
+  asset_tag: string;
+  label_code?: string | null;
+}
+
+export function QuickCreateScreen({
+  api,
+  code,
+  outbox,
+  uploader,
+  onClose,
+  onOpenAsset,
+  pickPicture = pickFromGallery,
+  prepare = preparePhoto,
+  takePicture,
+  photoWaitMs,
+}: {
+  api: TypedClient | null;
+  /** What was scanned (or typed). */
+  code: string;
+  outbox: OutboxValue;
+  uploader: FileUploader;
+  onClose: () => void;
+  /** Opens the new asset's card (by its label code). */
+  onOpenAsset: (labelCode: string) => void;
+  pickPicture?: () => Promise<Picture | null>;
+  prepare?: typeof preparePhoto;
+  takePicture?: () => Promise<Picture | null>;
+  photoWaitMs?: number;
+}) {
+  const t = useTheme();
+  const [scanned, setScanned] = useState<ScannedCode>(() => classifyScannedCode(code));
+  const [use, setUse] = useState<CodeUse>(scanned.kind === 'code' ? scanned.suggested : 'none');
+  const useTouched = useRef(false);
+  const [categories, setCategories] = useState<Category[] | null>(null);
+  const [category, setCategory] = useState<Choice | null>(null);
+  const [model, setModel] = useState<(Choice & { categoryId?: string }) | null>(null);
+  const [location, setLocation] = useState<Choice | null>(null);
+  const [name, setName] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [failure, setFailure] = useState<{ title: string; body: string } | null>(null);
+  const [step, setStep] = useState<Step>({ kind: 'form' });
+  const key = useRef(Crypto.randomUUID());
+  const live = useRef(true);
+  const photos = usePhotos({ api, uploader, assetId: null, ownsFile: outbox.ownsFile, prepare });
+
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!api) return;
+    void (async () => {
+      try {
+        const list = await listAssetCategories(api);
+        if (!live.current) return;
+        setCategories(list);
+        const shape = await tagShape(api, list);
+        if (!live.current) return;
+        const again = classifyScannedCode(code, shape);
+        setScanned(again);
+        if (!useTouched.current && again.kind === 'code') setUse(again.suggested);
+      } catch {
+        if (live.current) setCategories([]);
+      }
+    })();
+  }, [api, code]);
+
+  const header = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Cancel"
+        onPress={onClose}
+        testID="create-cancel"
+        style={{ minHeight: t.size.touch, minWidth: t.size.touch, justifyContent: 'center' }}
+      >
+        <RNText
+          style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.semibold }]}
+        >
+          Cancel
+        </RNText>
+      </Pressable>
+      <Text variant="title" testID="create-title">
+        New asset
+      </Text>
+    </View>
+  );
+
+  const finish = async (asset: CreatedAsset) => {
+    const [photo] = photos.sendable();
+    if (!photo || !api) {
+      setStep({ kind: 'done', asset, photoProblem: null });
+      if (asset.label_code) onOpenAsset(asset.label_code);
+      return;
+    }
+    let problem: string | null = null;
+    setStep({ kind: 'photo', asset, photo: { state: 'uploading', progress: 0 } });
+    const ok = await setNewAssetPhoto(
+      api,
+      uploader,
+      asset.id,
+      photo,
+      (s) => {
+        if (s.state === 'failed') problem = s.reason;
+        if (live.current) setStep({ kind: 'photo', asset, photo: s });
+      },
+      photoWaitMs ? { waitMs: photoWaitMs } : {},
+    );
+    if (!live.current) return;
+    setStep({ kind: 'done', asset, photoProblem: ok ? null : problem });
+    if (ok && asset.label_code) onOpenAsset(asset.label_code);
+  };
+
+  const submit = async () => {
+    if (scanned.kind !== 'code') return;
+    setFailure(null);
+    const form = {
+      code: scanned.code,
+      use,
+      name,
+      categoryId: category?.id ?? '',
+      modelId: model?.id ?? '',
+      locationId: location?.id ?? '',
+    };
+    const local = validateCreate(form);
+    setErrors(local);
+    if (Object.keys(local).length > 0) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+      return;
+    }
+    const draft = createDraft({ body: createBody(form), code: scanned.code, key: key.current });
+    setStep({ kind: 'sending' });
+    let outcome;
+    try {
+      outcome = await outbox.submit(draft);
+    } catch (err) {
+      setStep({ kind: 'form' });
+      setFailure(explainCreateFailure(err));
+      return;
+    }
+    if (!live.current) return;
+    if (outcome.status === 'done') {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      const asset = (isOtherDone(outcome.done) ? outcome.done.data : null) as CreatedAsset | null;
+      if (asset) await finish(asset);
+      return;
+    }
+    if (outcome.status === 'queued') {
+      setStep({ kind: 'queued', entryId: outcome.entry.id, summary: draft.summary });
+      return;
+    }
+    key.current = Crypto.randomUUID();
+    setFailure(explainCreateFailure(outcome.error));
+    const fields: FieldErrors = {};
+    for (const e of (
+      outcome.error as { body?: { errors?: Array<{ pointer?: string; message?: string }> } }
+    ).body?.errors ?? []) {
+      if (e.pointer) fields[e.pointer.replace(/^\//, '')] = e.message ?? 'Check this field.';
+    }
+    setErrors(fields);
+    setStep({ kind: 'form' });
+  };
+
+  // ---- after the create -----------------------------------------------------------------------------
+
+  if (step.kind === 'photo' || step.kind === 'done') {
+    const { asset } = step;
+    return (
+      <Screen testID="create-done">
+        <View style={{ alignItems: 'center', gap: t.space[2], marginTop: t.space[6] }}>
+          <Text variant="heading" testID="create-done-title">
+            Asset created
+          </Text>
+          <Text mono testID="create-done-tag">
+            {asset.asset_tag}
+          </Text>
+        </View>
+        {step.kind === 'photo' ? (
+          <Text muted testID="create-photo-step">
+            {step.photo.state === 'uploading'
+              ? `Uploading the photo ${Math.round(step.photo.progress * 100)}%`
+              : step.photo.state === 'scanning'
+                ? 'The photo is being checked for viruses…'
+                : step.photo.state === 'set'
+                  ? 'Photo set.'
+                  : step.photo.reason}
+          </Text>
+        ) : null}
+        {step.kind === 'done' && step.photoProblem ? (
+          <Banner
+            tone="warning"
+            title="The asset was created without its photo"
+            testID="create-photo-problem"
+          >
+            {step.photoProblem}
+          </Banner>
+        ) : null}
+        {asset.label_code ? (
+          <Button
+            label="Open the asset"
+            onPress={() => onOpenAsset(asset.label_code!)}
+            testID="create-open"
+          />
+        ) : null}
+        <Button label="Done" variant="secondary" onPress={onClose} testID="create-close" />
+      </Screen>
+    );
+  }
+
+  if (step.kind === 'queued') {
+    const entry = outbox.snapshot.entries.find((e) => e.id === step.entryId);
+    return (
+      <Screen testID="create-queued">
+        {!entry ? (
+          <Banner tone="success" title="Sent" testID="create-queued-sent">
+            {`${step.summary}: done. Scan its label to open it.`}
+          </Banner>
+        ) : entry.state === 'failed' ? (
+          <Banner tone="danger" title={entry.error?.title ?? 'Failed'}>
+            {entry.error?.body ?? ''}
+          </Banner>
+        ) : (
+          <Banner tone="warning" title="Could not reach the server" testID="create-queued-banner">
+            {`Saved, will retry: ${step.summary}. It is created once when the connection is back.${photos.photos.length > 0 ? ' The photo is not kept with it: add it from the card afterwards (web app, Edit).' : ''}`}
+          </Banner>
+        )}
+        {entry && entry.state !== 'failed' ? (
+          <Button
+            label="Retry now"
+            variant="secondary"
+            onPress={() => void outbox.drain()}
+            loading={outbox.snapshot.draining}
+            testID="create-retry"
+          />
+        ) : null}
+        <Button label="Done" variant="secondary" onPress={onClose} testID="create-close" />
+      </Screen>
+    );
+  }
+
+  // ---- the form -------------------------------------------------------------------------------------
+
+  if (scanned.kind === 'label') {
+    return (
+      <Screen testID="create-screen">
+        {header}
+        <Banner tone="info" title={LABEL_NOT_CREATABLE.title} testID="create-label">
+          {LABEL_NOT_CREATABLE.body}
+        </Banner>
+        <Button label="Back" variant="secondary" onPress={onClose} testID="create-back" />
+      </Screen>
+    );
+  }
+
+  const choices: Choice[] = (categories ?? []).map((c) => ({ id: c.id, label: c.name }));
+  const sending = step.kind === 'sending';
+  const useOptions = (['tag', 'serial', 'none'] as const)
+    .filter((u) => u !== 'tag' || scanned.tagPossible)
+    .map((u) => ({ value: u, label: USE_LABELS[u] }));
+
+  return (
+    <Screen testID="create-screen">
+      {header}
+      <Card>
+        <Text muted>Scanned code</Text>
+        <Text mono testID="create-code">
+          {scanned.code}
+        </Text>
+      </Card>
+      {failure ? (
+        <Banner tone="danger" title={failure.title} testID="create-error">
+          {failure.body}
+        </Banner>
+      ) : null}
+      <Segmented
+        label="Use the scanned code as"
+        options={useOptions}
+        value={use}
+        onChange={(v) => {
+          useTouched.current = true;
+          setUse(v);
+        }}
+        testID="create-use"
+      />
+      {errors.asset_tag ? (
+        <Text style={{ color: t.colors.danger.text }} testID="create-tag-error">
+          {errors.asset_tag}
+        </Text>
+      ) : null}
+      {categories === null && api ? (
+        <ActivityIndicator
+          accessibilityLabel="Loading the categories"
+          color={t.colors.primary.solid}
+        />
+      ) : null}
+      <SearchPicker
+        label="Category"
+        value={category}
+        onChange={(v) => {
+          setCategory(v);
+          if (model && v && model.categoryId && model.categoryId !== v.id) setModel(null);
+        }}
+        search={async (q) =>
+          choices.filter((c) => !q.trim() || c.label.toLowerCase().includes(q.trim().toLowerCase()))
+        }
+        placeholder="Search categories"
+        error={errors.category_id ?? null}
+        testID="create-category"
+      />
+      <SearchPicker
+        key={category?.id ?? 'any'}
+        label="Model (optional)"
+        value={model}
+        onChange={(v) => {
+          const m = v as (Choice & { categoryId?: string }) | null;
+          setModel(m);
+          if (m?.categoryId && m.categoryId !== category?.id) {
+            const c = choices.find((x) => x.id === m.categoryId);
+            if (c) setCategory(c);
+          }
+        }}
+        search={(q) =>
+          api ? searchModels(api, q, category?.id) : Promise.reject(new Error('offline'))
+        }
+        placeholder={category ? `Search models of ${category.label}` : 'Search models'}
+        clearLabel="No model"
+        error={errors.model_id ?? null}
+        testID="create-model"
+      />
+      <SearchPicker
+        label="Location (optional)"
+        value={location}
+        onChange={setLocation}
+        search={(q) => (api ? searchLocations(api, q) : Promise.reject(new Error('offline')))}
+        placeholder="Search locations"
+        clearLabel="None"
+        error={errors.location_id ?? null}
+        testID="create-location"
+      />
+      <TextField
+        label="Name (optional)"
+        value={name}
+        onChangeText={setName}
+        maxLength={200}
+        error={errors.name ?? null}
+        testID="create-name"
+      />
+      <PhotoField
+        photos={photos.photos}
+        max={1}
+        onTake={(p) => void photos.add(p)}
+        onPick={() => void pickPicture().then(photos.add)}
+        onRemove={photos.remove}
+        onRetry={() => undefined}
+        {...(takePicture ? { takePicture } : {})}
+      />
+      <Button
+        label={sending ? 'Creating…' : 'Create'}
+        onPress={() => void submit()}
+        loading={sending}
+        disabled={photos.busy}
+        testID="create-submit"
+      />
+    </Screen>
+  );
+}

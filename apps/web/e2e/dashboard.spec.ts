@@ -122,7 +122,10 @@ test.describe('sidebar', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Primary' });
-    await expect(nav.getByRole('link', { name: 'Stock' })).toHaveAttribute('href', /^\/stock\/?$/);
+    await expect(nav.getByRole('link', { name: 'Stock', exact: true })).toHaveAttribute(
+      'href',
+      /^\/stock\/?$/,
+    );
     expect((await page.locator('aside').boundingBox())?.width).toBeCloseTo(232, 0);
     const clipped = await nav
       .locator('a > span.truncate')
@@ -131,7 +134,7 @@ test.describe('sidebar', () => {
       );
     expect(clipped).toEqual([]);
     // the page keeps its full name
-    await nav.getByRole('link', { name: 'Stock' }).click();
+    await nav.getByRole('link', { name: 'Stock', exact: true }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Models, accessories and consumables' }),
     ).toBeVisible();

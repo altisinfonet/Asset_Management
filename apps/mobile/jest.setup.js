@@ -48,10 +48,13 @@ jest.mock('expo-camera', () => {
   };
   const mockReact = require('react');
   function CameraView(props) {
+    // The latest mounted camera is the one that scans (a screen may swap one camera for another).
+    const id = mockReact.useRef({}).current;
     state.props = props;
+    state.owner = id;
     mockReact.useEffect(
       () => () => {
-        state.props = null;
+        if (state.owner === id) state.props = null;
       },
       [],
     );

@@ -1,0 +1,610 @@
+import type { TypedClient } from '@assettracker/api-client';
+import * as Crypto from 'expo-crypto';
+import * as Haptics from 'expo-haptics';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, Text as RNText, View } from 'react-native';
+import { isOtherDone } from '@/lib/actions';
+import { formatDay } from '@/lib/asset-card';
+import { type Choice, searchPeople } from '@/lib/custody-api';
+import {
+  defaultDueDate,
+  dueDateProblem,
+  duePresets,
+  lateDays,
+  lentText,
+  type Loan,
+  loanBadge,
+  type LoanerPool,
+  loanRefusalText,
+  notLendableStatus,
+  type Person,
+  returnedText,
+} from '@/lib/loans';
+import {
+  type DeviceRef,
+  findBorrower,
+  getPool,
+  itemOf,
+  listOpenLoans,
+  loanDraft,
+  nextDraft,
+  returnDraft,
+} from '@/lib/loans-api';
+import type { DraftAction, SubmitOutcome } from '@/lib/outbox';
+import type { OutboxValue } from '@/lib/outbox-context';
+import { problemText, resolveCode } from '@/lib/scan';
+import { Chip, Segmented } from '@/ui/controls';
+import { Badge, Banner, Button, Card, ListItem, Screen, Text, TextField } from '@/ui/kit';
+import { OutboxBanner } from '@/ui/OutboxBanner';
+import { ScanStrip } from '@/ui/ScanStrip';
+import { SearchPicker } from '@/ui/SearchPicker';
+import { useTheme } from '@/ui/theme';
+
+/**
+ * MOB-07, the loaner quick flows (M3-FLOW-04; ED-49), the web desk's rules on the phone.
+ *
+ * **Quick check-out** (a pool): the borrower first (scan their badge, an email or badge number, or
+ * search people), the due date (today + the pool's loan length, the chips **Tomorrow**, **In a week**,
+ * **Pool default**, never past the pool's longest loan), then scan the devices one after another: each
+ * is looked up, a device whose status cannot be lent (In repair, Broken, Retired...) is refused at once
+ * naming its status, otherwise it is lent at once (`quick-checkout` with that one code and its own
+ * `Idempotency-Key`, through the retry queue) and listed with its result; the server's refusals (not in
+ * this pool, already out, the borrower's limit, not eligible) are listed with the desk's words.
+ * **Lend next available**: the pool picks the device. **Bulk check-in**: scan devices continuously,
+ * each returned at once (`loans/return`), late ones say how late. The pool's open loans are listed with
+ * overdue badges and a **Check in** each.
+ */
+
+type Mode = 'lend' | 'return';
+
+interface Result {
+  id: number;
+  tone: 'success' | 'warning' | 'danger';
+  text: string;
+}
+
+interface Feedback {
+  ok(): void;
+  warn(): void;
+}
+
+const haptics: Feedback = {
+  ok: () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+  },
+  warn: () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+  },
+};
+
+const RESULT_LIMIT = 30;
+
+export function LoanDeskScreen({
+  api,
+  poolId,
+  initialMode,
+  outbox,
+  onBack,
+  onViewQueue,
+  active = true,
+  feedback = haptics,
+}: {
+  api: TypedClient | null;
+  /** The pool to lend from (none: bulk check-in only). */
+  poolId?: string | null;
+  initialMode: Mode;
+  outbox: OutboxValue;
+  onBack: () => void;
+  onViewQueue?: () => void;
+  /** The screen is in front (the camera runs only then). */
+  active?: boolean;
+  feedback?: Feedback;
+}) {
+  const t = useTheme();
+  const [mode, setMode] = useState<Mode>(poolId ? initialMode : 'return');
+  const [pool, setPool] = useState<LoanerPool | null>(null);
+  const [poolMissing, setPoolMissing] = useState(false);
+  const [loans, setLoans] = useState<Loan[] | null>(null);
+  const [borrower, setBorrower] = useState<Choice | null>(null);
+  const [candidates, setCandidates] = useState<Person[] | null>(null);
+  const [borrowerNote, setBorrowerNote] = useState<string | null>(null);
+  const [due, setDue] = useState('');
+  const dueTouched = useRef(false);
+  const [dueError, setDueError] = useState('');
+  const [results, setResults] = useState<Result[]>([]);
+  const [nextBusy, setNextBusy] = useState(false);
+  const counter = useRef(0);
+  const live = useRef(true);
+
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+
+  const loadLoans = useCallback(async () => {
+    if (!api || !poolId) return;
+    try {
+      const open = await listOpenLoans(api, poolId);
+      if (live.current) setLoans(open);
+    } catch {
+      if (live.current) setLoans((l) => l ?? []);
+    }
+  }, [api, poolId]);
+
+  useEffect(() => {
+    if (!api || !poolId) return;
+    void (async () => {
+      const found = await getPool(api, poolId);
+      if (!live.current) return;
+      if (!found) {
+        setPoolMissing(true);
+        return;
+      }
+      setPool(found);
+      if (!dueTouched.current) setDue(defaultDueDate(found));
+    })();
+    void loadLoans();
+  }, [api, poolId, loadLoans]);
+
+  const add = (tone: Result['tone'], text: string) => {
+    counter.current += 1;
+    const id = counter.current;
+    if (!live.current) return;
+    setResults((r) => [{ id, tone, text }, ...r].slice(0, RESULT_LIMIT));
+    if (tone === 'success') feedback.ok();
+    else feedback.warn();
+  };
+
+  /** Submits one draft; the words of each outcome come from `words`. */
+  const send = async (
+    draft: DraftAction,
+    words: {
+      done: (data: unknown) => string;
+      refused: (err: unknown) => string;
+    },
+  ): Promise<SubmitOutcome | null> => {
+    let outcome: SubmitOutcome;
+    try {
+      outcome = await outbox.submit(draft);
+    } catch (err) {
+      add('danger', words.refused(err));
+      return null;
+    }
+    if (outcome.status === 'done') {
+      add('success', words.done(isOtherDone(outcome.done) ? outcome.done.data : null));
+      void loadLoans();
+    } else if (outcome.status === 'queued') {
+      add(
+        'warning',
+        `No connection. Saved, will send: ${draft.summary}. Nothing is applied twice.`,
+      );
+    } else {
+      add('danger', words.refused(outcome.error));
+    }
+    return outcome;
+  };
+
+  // ---- the borrower --------------------------------------------------------------------------------
+
+  const choosePerson = (person: { id: string; display_name: string }) => {
+    setBorrower({ id: person.id, label: person.display_name });
+    setCandidates(null);
+    setBorrowerNote(null);
+  };
+
+  const scanBorrower = async (code: string) => {
+    if (!api) {
+      setBorrowerNote('No connection to the server: the borrower cannot be looked up now.');
+      feedback.warn();
+      return;
+    }
+    try {
+      const found = await findBorrower(api, code);
+      if (!live.current) return;
+      if (found.person) {
+        choosePerson(found.person);
+        feedback.ok();
+      } else if (found.candidates.length > 0) {
+        setCandidates(found.candidates);
+        setBorrowerNote('More than one person matches. Choose the borrower.');
+      } else {
+        setBorrowerNote(`Nobody matches "${code}".`);
+        feedback.warn();
+      }
+    } catch {
+      setBorrowerNote('The borrower could not be looked up. Try again or search by name.');
+      feedback.warn();
+    }
+  };
+
+  // ---- lending -------------------------------------------------------------------------------------
+
+  const checkDue = (): boolean => {
+    const problem = dueDateProblem(due, pool);
+    setDueError(problem);
+    if (problem) feedback.warn();
+    return !problem;
+  };
+
+  const lend = async (code: string) => {
+    if (!pool || !borrower) return;
+    if (!checkDue()) return;
+    let device: DeviceRef = { id: null, tag: code, labelCode: null };
+    let statusName: string | null = null;
+    let sendCode = code;
+    if (api) {
+      const outcome = await resolveCode(api, code);
+      if (outcome.kind === 'asset') {
+        const asset = outcome.result.asset;
+        statusName = asset.status?.name ?? null;
+        const blocked = notLendableStatus(asset);
+        if (blocked) {
+          add(
+            'danger',
+            `${asset.asset_tag} is ${blocked} and cannot be lent. Choose another device.`,
+          );
+          return;
+        }
+        device = { id: asset.id, tag: asset.asset_tag, labelCode: asset.label_code ?? null };
+        sendCode = asset.asset_tag;
+      } else if (outcome.kind === 'not-found') {
+        add('danger', `No device matches "${code}".`);
+        return;
+      } else if (outcome.kind === 'ambiguous') {
+        add('danger', `Several devices share "${code}". Scan the label or type the asset tag.`);
+        return;
+      } else if (outcome.kind !== 'offline') {
+        add('danger', `${code}: ${problemText(outcome).title}.`);
+        return;
+      }
+    }
+    await send(
+      loanDraft({
+        poolId: pool.id,
+        personId: borrower.id,
+        personName: borrower.label,
+        code: sendCode,
+        device,
+        due,
+        key: Crypto.randomUUID(),
+      }),
+      {
+        done: (data) => {
+          void outbox.rememberPerson({ id: borrower.id, label: borrower.label });
+          const lent = itemOf(data);
+          return lentText(
+            lent?.asset.asset_tag ?? device.tag,
+            borrower.label,
+            formatDay(lent?.assignment.expected_return ?? due),
+          );
+        },
+        refused: (err) => loanRefusalText('loan', err, device.tag, borrower.label, statusName),
+      },
+    );
+  };
+
+  const lendNext = async () => {
+    if (!pool || !borrower || !checkDue()) return;
+    setNextBusy(true);
+    try {
+      await send(
+        nextDraft({
+          poolId: pool.id,
+          poolName: pool.name,
+          personId: borrower.id,
+          personName: borrower.label,
+          due,
+          key: Crypto.randomUUID(),
+        }),
+        {
+          done: (data) => {
+            const r = data as {
+              asset?: { asset_tag?: string };
+              assignment?: { expected_return?: string | null };
+            };
+            const tag = r.asset?.asset_tag ?? 'A device';
+            return `${tag} is the next available device: lent to ${borrower.label}, due ${formatDay(r.assignment?.expected_return ?? due)}. Hand over ${tag}.`;
+          },
+          refused: (err) => loanRefusalText('loan-next', err, pool.name, borrower.label),
+        },
+      );
+    } finally {
+      if (live.current) setNextBusy(false);
+    }
+  };
+
+  // ---- returning -----------------------------------------------------------------------------------
+
+  const giveBack = async (code: string, device?: DeviceRef) => {
+    await send(
+      returnDraft({
+        code,
+        device: device ?? { id: null, tag: code, labelCode: null },
+        key: Crypto.randomUUID(),
+      }),
+      {
+        done: (data) => {
+          const back = itemOf(data);
+          return returnedText(
+            back?.asset.asset_tag ?? device?.tag ?? code,
+            lateDays(back?.assignment.expected_return),
+          );
+        },
+        refused: (err) => loanRefusalText('return', err, device?.tag ?? code),
+      },
+    );
+  };
+
+  // ---- render --------------------------------------------------------------------------------------
+
+  const header = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        onPress={onBack}
+        testID="desk-back"
+        style={{ minHeight: t.size.touch, minWidth: t.size.touch, justifyContent: 'center' }}
+      >
+        <RNText
+          style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.semibold }]}
+        >
+          ‹ Back
+        </RNText>
+      </Pressable>
+      <Text variant="title" testID="desk-title">
+        {poolId ? (pool?.name ?? 'Loaner pool') : 'Bulk check-in'}
+      </Text>
+    </View>
+  );
+
+  const resultList =
+    results.length > 0 ? (
+      <Card>
+        <View
+          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+        >
+          <Text variant="title">This session</Text>
+          <Chip label="Clear list" onPress={() => setResults([])} testID="desk-clear" />
+        </View>
+        <View accessibilityLiveRegion="polite" style={{ gap: t.space[2] }}>
+          {results.map((r) => (
+            <Banner key={r.id} tone={r.tone} testID={`desk-result-${r.tone}`}>
+              {r.text}
+            </Banner>
+          ))}
+        </View>
+      </Card>
+    ) : null;
+
+  const pending = outbox.snapshot.entries.filter(
+    (e) => e.kind === 'loan' || e.kind === 'loan-next' || e.kind === 'return',
+  );
+
+  return (
+    <Screen testID="desk-screen">
+      {header}
+      <OutboxBanner
+        snapshot={outbox.snapshot}
+        onRetry={() => void outbox.drain()}
+        onView={() => onViewQueue?.()}
+      />
+
+      {poolMissing ? (
+        <Banner tone="warning" title="Pool not found" testID="desk-pool-missing">
+          This pool does not exist, is switched off, or is outside your locations.
+        </Banner>
+      ) : null}
+
+      {pool ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+          <Badge label={`Available ${pool.available_count}`} tone="success" />
+          <Badge label={`On loan ${pool.checked_out_count}`} tone="primary" />
+          <Badge
+            label={`Overdue ${pool.overdue_count}`}
+            tone={pool.overdue_count > 0 ? 'danger' : 'neutral'}
+          />
+        </View>
+      ) : null}
+
+      {poolId ? (
+        <Segmented
+          label="What are you doing"
+          options={[
+            { value: 'lend', label: 'Quick check-out' },
+            { value: 'return', label: 'Bulk check-in' },
+          ]}
+          value={mode}
+          onChange={setMode}
+          testID="desk-mode"
+        />
+      ) : null}
+
+      {mode === 'lend' && pool ? (
+        <>
+          {!borrower ? (
+            <Card>
+              <ScanStrip
+                key="borrower"
+                label="1. The borrower"
+                hint="Scan the borrower's badge (or type their email or badge number), or search below."
+                manualLabel="Badge number or email"
+                onCode={scanBorrower}
+                active={active}
+                testID="borrower-strip"
+              />
+              {borrowerNote ? (
+                <Banner tone="warning" testID="borrower-note">
+                  {borrowerNote}
+                </Banner>
+              ) : null}
+              {candidates?.map((p) => (
+                <ListItem
+                  key={p.id}
+                  title={p.display_name}
+                  subtitle={p.email ?? p.employee_ref ?? null}
+                  trailing="Choose"
+                  onPress={() => choosePerson(p)}
+                  testID={`borrower-candidate-${p.id}`}
+                />
+              ))}
+              <SearchPicker
+                label="Or search people"
+                value={null}
+                onChange={(v) => {
+                  if (v) setBorrower(v);
+                }}
+                search={(q) => (api ? searchPeople(api, q) : Promise.reject(new Error('offline')))}
+                recent={outbox.recentPeople().map((p) => ({ id: p.id, label: p.label }))}
+                placeholder="Search people by name or email"
+                testID="borrower-search"
+              />
+            </Card>
+          ) : (
+            <>
+              <Card>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: t.space[2],
+                  }}
+                >
+                  <Text testID="desk-borrower">{`Borrower: ${borrower.label}`}</Text>
+                  <Chip
+                    label="Change"
+                    onPress={() => setBorrower(null)}
+                    accessibilityHint="Choose another borrower"
+                    testID="desk-borrower-change"
+                  />
+                </View>
+                <TextField
+                  label="Due date"
+                  hint={`The pool lends for ${pool.effective_default_loan_days} days. YYYY-MM-DD.`}
+                  value={due}
+                  onChangeText={(v) => {
+                    dueTouched.current = true;
+                    setDue(v);
+                    setDueError('');
+                  }}
+                  placeholder="YYYY-MM-DD"
+                  keyboardType="numbers-and-punctuation"
+                  autoCorrect={false}
+                  error={dueError || null}
+                  testID="desk-due"
+                />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+                  {duePresets(pool).map((p) => (
+                    <Chip
+                      key={p.label}
+                      label={p.label}
+                      selected={due === p.value}
+                      onPress={() => {
+                        dueTouched.current = true;
+                        setDue(p.value);
+                        setDueError('');
+                      }}
+                      testID={`desk-due-${p.label.replace(/\s+/g, '-').toLowerCase()}`}
+                    />
+                  ))}
+                </View>
+                {due ? <Text muted variant="caption">{`Due ${formatDay(due)}`}</Text> : null}
+              </Card>
+              <Card>
+                <ScanStrip
+                  key="devices"
+                  label="2. Scan the devices"
+                  hint="Each device is lent as soon as it is scanned."
+                  manualLabel="Device tag"
+                  onCode={lend}
+                  active={active}
+                  testID="lend-strip"
+                />
+                <Button
+                  label="Lend next available device"
+                  variant="secondary"
+                  loading={nextBusy}
+                  onPress={() => void lendNext()}
+                  accessibilityHint="The pool picks the device idle the longest and lends it at once"
+                  testID="desk-next"
+                />
+              </Card>
+            </>
+          )}
+        </>
+      ) : null}
+
+      {mode === 'return' ? (
+        <Card>
+          <ScanStrip
+            key="returns"
+            label="Scan each device as it comes back"
+            hint="Every scan returns the device at once. Problems are listed below."
+            manualLabel="Device tag"
+            onCode={(code) => giveBack(code)}
+            active={active}
+            testID="return-strip"
+          />
+        </Card>
+      ) : null}
+
+      {resultList}
+
+      {pending.length > 0 ? (
+        <Text muted testID="desk-pending">
+          {`${pending.length} ${pending.length === 1 ? 'loan or return is' : 'loans or returns are'} waiting to send.`}
+        </Text>
+      ) : null}
+
+      {poolId && loans && loans.length > 0 ? (
+        <Card>
+          <Text variant="title">Out now</Text>
+          {loans.map((loan) => {
+            const badge = loanBadge(loan);
+            return (
+              <View key={loan.id} style={{ gap: t.space[1] }} testID={`loan-${loan.asset_tag}`}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    gap: t.space[2],
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text mono>{loan.asset_tag}</Text>
+                  <Badge
+                    label={badge.label}
+                    tone={badge.tone}
+                    testID={`loan-${loan.asset_tag}-badge`}
+                  />
+                </View>
+                <Text
+                  muted
+                >{`${loan.person_name ?? 'Not held by a person'} · due ${formatDay(loan.expected_return)} · ${badge.line}`}</Text>
+                <Chip
+                  label="Check in"
+                  onPress={() =>
+                    void giveBack(loan.asset_tag, {
+                      id: loan.asset_id,
+                      tag: loan.asset_tag,
+                      labelCode: null,
+                    })
+                  }
+                  accessibilityHint={`Returns ${loan.asset_tag}`}
+                  testID={`loan-${loan.asset_tag}-checkin`}
+                />
+              </View>
+            );
+          })}
+        </Card>
+      ) : poolId && loans?.length === 0 ? (
+        <Text muted testID="desk-none-out">
+          Nothing of this pool is out.
+        </Text>
+      ) : null}
+    </Screen>
+  );
+}

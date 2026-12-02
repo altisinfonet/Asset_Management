@@ -1160,7 +1160,7 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
   - [x] Login (password, TOTP) in the app; tokens only in `expo-secure-store`; automatic refresh; logout and revocation wipe tokens and every on-device cache. (0.3.1; plus recovery code and organisation choice)
   - [ ] Biometric unlock on resume is optional and off by default. (deferred to a later 0.3.x: Face ID needs a development build, ED-44)
 - **M3-MOB-05** - App navigation, UI kit and role-aware home. Size: M - Owner: Both - Deps: M3-MOB-01, S0-DES-03
-  - [x] Home with Scan, Check out, Check in, Stocktake, Repairs, Recent; items hidden per role (Technician/Auditor, Asset Manager, Viewer). (0.3.1: entries for the later flows say when they arrive; recent assets)
+  - [x] Home with Scan, Check out, Check in, Stocktake, Repairs, Recent; items hidden per role (Technician/Auditor, Asset Manager, Viewer). (0.3.1: entries for the later flows say when they arrive; recent assets; 0.3.5: Stocktake active for `stocktake:manage`, never a Viewer, and **Continue the stocktake**, ED-52)
   - [ ] Accessible labels, dynamic type, 44 pt touch targets, safe-area handling; founder accepts look and feel in M3-QA-04. (0.3.1: labels, font scaling, 44/52 pt, safe areas done; founder acceptance pending)
 
 ### E3.2 Scanning and lookup
@@ -1196,16 +1196,16 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E3.4 Stocktake
 
 - **M3-STK-01** - Stocktake backend. Size: L - Owner: Claude - Deps: M2-LOC-02, M1-PLAT-02
-  - [ ] `stocktake` and `stocktake_item` tenant tables; sessions created by location (with sublocations) or saved filter, snapshotting the expected set; states open, in_progress, completed, cancelled.
-  - [ ] Scan-confirm endpoint is idempotent; classifications: found, missing, unexpected (asset exists elsewhere), unknown (no match); multiple auditors can scan one session concurrently.
-  - [ ] Complete step offers per-item resolution (mark lost, move to scanned location, ignore) with audit and history events; variance summary endpoint.
-  - [ ] Isolation suite and route replay cover all new routes.
+  - [x] `stocktake` and `stocktake_item` tenant tables; sessions created by location (with sublocations) or saved filter, snapshotting the expected set; states open, in_progress, completed, cancelled. (0.3.5, ED-51, migration 0230: also by category or the intersection; archived, lost and checked-out-to-a-person assets not expected; at most 10,000; counts read from the items; composite FKs, FORCE RLS; `stocktake:read` / `stocktake:manage` for asset manager, technician and auditor, never a Viewer)
+  - [x] Scan-confirm endpoint is idempotent; classifications: found, missing, unexpected (asset exists elsewhere), unknown (no match); multiple auditors can scan one session concurrently. (0.3.5: `Idempotency-Key` required; partial unique indexes, so a second scan by anyone is `duplicate: true` and never counts twice; out of scope looks unknown; manual marks; the scan throttle counted inside the request's transaction after the two-auditors test ran the pool dry)
+  - [x] Complete step offers per-item resolution (mark lost, move to scanned location, ignore) with audit and history events; variance summary endpoint. (0.3.5: defaults for missing and unexpected plus per-item resolutions, each through the asset services in its own savepoint, a failing one recorded and listed; mark lost and move need `asset:update`; `GET .../variance`, items filters incl. `misplaced=true`, CSV export `stocktake_items`; performance budget met: 2,000-asset start 101 ms, 200 scans p95 27 ms)
+  - [x] Isolation suite and route replay cover all new routes. (0.3.5: route replay and scoped replay over every stocktake route and both tables: another tenant's and another site's stocktakes, items and assets 404 or unknown, never leaked or changed)
 - **M3-STK-02** - Mobile stocktake. Size: L - Owner: Both - Deps: M3-STK-01, M3-SCAN-01, M3-FLOW-03
-  - [ ] Pick a session, continuous scanning with running counts (found/remaining/unexpected), tap to inspect, sound/haptic feedback, resume after interruption.
-  - [ ] Scans queue through the retry queue; 200 scans in a session remain responsive.
-  - [ ] Who may run a stocktake (founder decision 2026-12-01): technicians, asset managers, administrators and auditors, never a Viewer (a stocktake records found / missing / misplaced, a change to the records). Until stocktake has its own permission (M3-STK-01), the app offers it to holders of `asset:update` or `audit:read`; the server enforces the same rule.
+  - [x] Pick a session, continuous scanning with running counts (found/remaining/unexpected), tap to inspect, sound/haptic feedback, resume after interruption. (0.3.5, ED-52: the sessions, a new stocktake of a place or saved filter, the scanner strip with haptics (no sound), "34 of 55 found", the **Last:** line opens the card, the unexpected sheet Move / Ignore / Flag, Finish with mark lost; the open session reopens after the app is killed. On a phone still to confirm: read rate, haptics, TalkBack / VoiceOver, large text)
+  - [x] Scans queue through the retry queue; 200 scans in a session remain responsive. (0.3.5: every write with its key, strictly in order per stocktake (`inOrder`), the completion after every scan; a scan whose answer is lost is resent and counted once (live chaos test); 200 scans without a refetch (unit test))
+  - [x] Who may run a stocktake (founder decision 2026-12-01): technicians, asset managers, administrators and auditors, never a Viewer (a stocktake records found / missing / misplaced, a change to the records). (0.3.5: the app offers it to holders of `stocktake:manage`, the permission of M3-STK-01, replacing the 0.3.2 stand-in of `asset:update` or `audit:read`; the server enforces the same rule; a Viewer does not even read stocktakes)
 - **M3-STK-03** - Web stocktake screens. Size: M - Owner: Both - Deps: M3-STK-01, M1-WEB-02
-  - [ ] Create/close sessions, live progress, variance list with resolutions, CSV export of the variance.
+  - [x] Create/close sessions, live progress, variance list with resolutions, CSV export of the variance. (0.3.5, ED-53: **Stocktakes** in the sidebar; list with tabs and progress; New stocktake by place, saved filter or category; live counts every 5 s; scan or type to confirm; tabs incl. Misplaced and Needs attention; Found / Missing / Undo; per-item and bulk choices; Finish with defaults and overrides and the failures; Cancel; Export variance (CSV) with `export:run`; Mark lost and Move off without asset editing)
 
 ### E3.5 Quality, store readiness and web scanning
 

@@ -1469,6 +1469,53 @@ const tagTemplateHandlers: HttpHandler[] = [
   }),
 ];
 
+/**
+ * `GET /v1/assets/summary`, as the API computes it (apps/api/src/registry/asset-summary.ts): each count is
+ * the total of the asset list query the contract names on it, inside the caller's location scope; the
+ * trend counts, at the end of each of the last 12 weeks (UTC), the assets created by then and not
+ * archived by then.
+ */
+const SUMMARY_COUNTS = {
+  total: '',
+  available: 'state_type=deployable',
+  on_loan: 'assigned=true',
+  overdue: 'overdue=true',
+  in_repair: 'state_type=undeployable',
+} as const;
+const DAY_MS = 86_400_000;
+
+export function assetSummary(scope: string[] | null): components['schemas']['AssetSummary'] {
+  const asOf = nowIso();
+  const assets = registry().assets.filter((a) => inScope(scope, a.location_id));
+  const count = (query: string) => {
+    const p = new URLSearchParams(query);
+    return assets.filter((a) => !a.archived_at && assetFilter(a, p)).length;
+  };
+  const today = Date.parse(`${asOf.slice(0, 10)}T00:00:00Z`);
+  const points = Array.from({ length: 12 }, (_, i) => {
+    const end = today - (11 - i) * 7 * DAY_MS;
+    const cutoff = end + DAY_MS;
+    return {
+      end: new Date(end).toISOString().slice(0, 10),
+      total: assets.filter(
+        (a) =>
+          // a fixture without `created_at` has always existed
+          (a.created_at ? Date.parse(a.created_at) : 0) < cutoff &&
+          (!a.archived_at || Date.parse(a.archived_at) >= cutoff),
+      ).length,
+    };
+  });
+  return {
+    as_of: asOf,
+    total: count(SUMMARY_COUNTS.total),
+    available: count(SUMMARY_COUNTS.available),
+    on_loan: count(SUMMARY_COUNTS.on_loan),
+    overdue: count(SUMMARY_COUNTS.overdue),
+    in_repair: count(SUMMARY_COUNTS.in_repair),
+    trend: { interval: 'week', points },
+  };
+}
+
 const assetHandlers: HttpHandler[] = [
   http.get('/v1/assets', ({ request }) => {
     const guard = requireSession(request, { permission: 'asset:read' });
@@ -1488,6 +1535,13 @@ const assetHandlers: HttpHandler[] = [
       },
       (a) => expandAsset(a, expand),
     );
+  }),
+
+  // before `/v1/assets/:id`, as the API's static route wins over its `:id` route
+  http.get('/v1/assets/summary', ({ request }) => {
+    const guard = requireSession(request, { permission: 'asset:read' });
+    if (!guard.ok) return guard.response;
+    return HttpResponse.json(assetSummary(guard.user.locationScope));
   }),
 
   http.get('/v1/assets/:id', ({ request, params }) => {

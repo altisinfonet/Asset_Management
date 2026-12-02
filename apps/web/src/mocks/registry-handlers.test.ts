@@ -8,10 +8,12 @@ import {
   tagTemplateApi,
   usersApi,
   vendorsApi,
+  type AssetListQuery,
 } from '@/lib/registry/api';
 import { seedSession } from '@/test/render';
 import { MOCK_ACCOUNTS } from './fixtures';
 import { uid } from './registry-fixtures';
+import { updateState } from './state';
 
 /**
  * The mock registry follows the conventions of docs/engineering/openapi.yaml, because the web
@@ -399,5 +401,52 @@ describe('mock registry (permissions are enforced server-side)', () => {
     });
     expect(response.status).toBe(403);
     expect(((await response.json()) as { code: string }).code).toBe('csrf-invalid');
+  });
+});
+
+describe('mock asset summary (GET /v1/assets/summary, the mobile Home counts)', () => {
+  const summary = async () => {
+    const { data, response } = await getApi().http.GET('/v1/assets/summary');
+    expect(response.status).toBe(200);
+    return data!;
+  };
+  const total = async (query: Partial<AssetListQuery>) =>
+    (await assetsApi.list({ limit: 1, include_total: true, ...query })).page.total;
+  const LISTS: Record<
+    'total' | 'available' | 'on_loan' | 'overdue' | 'in_repair',
+    Partial<AssetListQuery>
+  > = {
+    total: {},
+    available: { state_type: ['deployable'] },
+    on_loan: { assigned: true },
+    overdue: { overdue: true },
+    in_repair: { state_type: ['undeployable'] },
+  };
+
+  it('each count equals the total of its list query; 12 weekly points end today at the total', async () => {
+    seedSession(MOCK_ACCOUNTS.owner);
+    const s = await summary();
+    for (const [key, query] of Object.entries(LISTS)) {
+      expect(s[key as keyof typeof LISTS], key).toBe(await total(query));
+    }
+    expect(s.total).toBe(195);
+    expect(s.trend.interval).toBe('week');
+    expect(s.trend.points).toHaveLength(12);
+    expect(s.trend.points.at(-1)).toEqual({ end: s.as_of.slice(0, 10), total: s.total });
+    const ends = s.trend.points.map((p) => Date.parse(p.end));
+    expect(ends.slice(1).every((e, i) => e - ends[i]! === 7 * 86_400_000)).toBe(true);
+  });
+
+  it('a scoped principal counts inside its scope; without a session it is 401', async () => {
+    seedSession(MOCK_ACCOUNTS.scopedTechnician);
+    const s = await summary();
+    for (const [key, query] of Object.entries(LISTS)) {
+      expect(s[key as keyof typeof LISTS], key).toBe(await total(query));
+    }
+    expect(s.total).toBeLessThan(195);
+    updateState((state) => {
+      delete state.session;
+    });
+    expect((await fetch('/v1/assets/summary')).status).toBe(401);
   });
 });

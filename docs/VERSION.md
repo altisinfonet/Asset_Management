@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.3.3** (milestone M3: check out, check in and transfer from the phone, with photos and a retry queue). Tag `v0.3.3`; see the entry below for the commit.
+**Current version: 0.3.4** (milestone M3: loans and returns by scanning, the repair log and quick-create from a scan on the phone; check-out and check-in photos on the web). Tag `v0.3.4`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,11 +44,44 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.3.4)
+## 0.3.4 - 2026-12-02 - Loans, repairs and quick-create on the phone
 
-Merged to `main` after 0.3.3 and listed under 0.3.4 when that releases; no version bump and no tag of its own. Branch
-`custody-photos` from `main` (`6d2b14d`). **No API contract, schema, migration or API code change**: the web reads the
-custody photos with endpoints it already calls. Verification: [AUDIT.md](AUDIT.md) B.45.
+The fourth M3 release (stories M3-FLOW-04, M3-FLOW-05, M3-FLOW-06, and the repair photos of M3-FLOW-02), together with the
+web's check-out and check-in photos merged before it. Branch `mobile-loans-repairs` from `main` (`6d2b14d`), rebased on
+`main` (`8ed09cf`, the custody photos of branch `custody-photos`); the release commit is tagged `v0.3.4`. Two decision
+entries (ED-49, ED-50). **No API contract, schema, migration or API code change**: the phone uses the loaner, loan,
+repair, asset, category, model, people and attachment endpoints the web already uses, and the web reads the custody
+photos with endpoints it already called. The app still runs in **Expo Go** only (no new module). Verification:
+[AUDIT.md](AUDIT.md) B.45 (web photos) and B.46 (the phone).
+
+### Added
+
+- **Loaner pool on the phone** (wireframe MOB-07, ED-49; Home's **Loaner pool**, roles that may lend): the pools with
+  **Available**, **On loan** and **Overdue**, and per pool:
+  - **Quick check-out**: the borrower by scanning their badge (the person's badge number or email; one match is chosen,
+    several are listed) or by searching a name (**Recent** people too); the due date from the pool's loan length with
+    **Tomorrow**, **In a week**, **Pool default** (never later than the pool allows); then scan the devices one after
+    another: each is lent at once and listed with its result. A device **In repair**, **Broken** or **Retired** is
+    refused when scanned, naming its status; the server's refusals in the desk's words ("is not in this loaner pool",
+    "is already out", "already holds the most devices this pool allows", "is not one of the people this pool lends to").
+  - **Lend next available device**: the pool picks the device (idle the longest) and the phone says which to hand over.
+  - **Bulk check-in**: scan each device as it comes back, each returned at once ("returned, 3 days late"); also for any
+    pool from the pools screen.
+  - **Out now**: the pool's loans, overdue first, with **Overdue** and the days late, and **Check in** each.
+- **Repair log on the phone** (MOB-08, ED-49): **Log a repair** on the card (and Home's **Repairs**: scan, then the
+  sheet): date, what happened, details, quoted cost in the organisation's currency, the status while it is repaired (In
+  repair preselected, as on the web), photos. **Close repair** on the card's open repairs: finishing date, what was done,
+  the final cost, the status it goes back to, photos (sent with the repair's version). After a **Poor** or **Damaged**
+  check-in the done screen offers **Log a repair**.
+- **Quick-create from a scan** (MOB-09, ED-50; Asset manager and Administrator only): "No asset with that label" offers
+  **Create asset**; the scanned code becomes the **Asset tag**, the **Serial number** or neither (a sensible default
+  from its shape); category, model, location, name and one photo, set as the asset's picture once it is checked for
+  viruses; then the new asset's card. A scanned Asset Tracker QR label is never used for a new asset (its code belongs
+  to the server); the phone says why.
+- **The asset card on the phone** shows the asset's open and recent **Repairs** (with **Close repair**) and the photos of
+  its **last check-out** and **last check-in**.
+- Every new write (loan, return, repair, closing a repair, new asset) goes through the **retry queue** of 0.3.3 with its
+  own retry key: without a connection it is saved and sent once when the connection is back.
 
 ### Fixed
 
@@ -70,7 +103,8 @@ custody photos with endpoints it already calls. Verification: [AUDIT.md](AUDIT.m
 
 ### Not in this release
 
-- The phone's asset card does not show custody photos yet (0.3.4).
+- Extending a loan and a forced check-in to open a repair stay in the web app. Stocktake on the phone comes with 0.3.5.
+- A quick-created asset queued without a connection is created without its photo (the photo needs the asset first).
 
 ---
 

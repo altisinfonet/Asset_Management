@@ -48,7 +48,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 The fourth M3 release (stories M3-FLOW-04, M3-FLOW-05, M3-FLOW-06, and the repair photos of M3-FLOW-02), together with the
 web's check-out and check-in photos merged before it. Branch `mobile-loans-repairs` from `main` (`6d2b14d`), rebased on
-`main` (`8ed09cf`, the custody photos of branch `custody-photos`); the release commit is tagged `v0.3.4`. Two decision
+`main` (`e63bf67`: the custody photos of branch `custody-photos` and the Cloud-first re-plan); the release commit is tagged `v0.3.4`. Two decision
 entries (ED-49, ED-50). **No API contract, schema, migration or API code change**: the phone uses the loaner, loan,
 repair, asset, category, model, people and attachment endpoints the web already uses, and the web reads the custody
 photos with endpoints it already called. The app still runs in **Expo Go** only (no new module). Verification:

@@ -1752,7 +1752,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 
 ### B.46 Release 0.3.4: loans, repairs and quick-create on the phone - 2026-12-02 (version 0.3.4)
 
-- **Scope:** branch `mobile-loans-repairs` from `main` (`6d2b14d`, 0.3.3), rebased on `main` (`8ed09cf`, B.45). Stories
+- **Scope:** branch `mobile-loans-repairs` from `main` (`6d2b14d`, 0.3.3), rebased on `main` (`e63bf67`: B.45 and the Cloud-first re-plan, docs only). Stories
   M3-FLOW-04 (loaner quick flows), M3-FLOW-05 (repair log), M3-FLOW-06 (quick-create from a scan) and the repair photos
   of M3-FLOW-02; ED-49, ED-50. **No contract, schema, migration or API code change** (the seven `package.json` versions
   and `app.json` only); the web is unchanged by this branch. Expo Go only: no new module.

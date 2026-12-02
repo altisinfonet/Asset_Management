@@ -31,6 +31,21 @@ describe('the stocktake memory (resume, decisions)', () => {
       'item-8': { action: 'flag', tag: 'AT-00912' },
     });
     expect(again.decisionsOf('other')).toEqual({});
+    // reopened once at that start, never again in the same run
+    expect(again.takeResume()).toBe('s1');
+    expect(again.takeResume()).toBeNull();
+  });
+
+  it('a session entered during this run is not a resume (only the one open when the app was killed)', async () => {
+    const m = await StocktakeMemory.open(file(), 'o');
+    await m.setCurrent('s9');
+    expect(m.takeResume()).toBeNull();
+    // left on purpose before the app was killed: nothing to reopen
+    const storage = file();
+    const first = await StocktakeMemory.open(storage, 'o');
+    await first.setCurrent('s1');
+    await first.setCurrent(null);
+    expect((await StocktakeMemory.open(storage, 'o')).takeResume()).toBeNull();
   });
 
   it('a choice can change; forget drops a finished session and its choices', async () => {

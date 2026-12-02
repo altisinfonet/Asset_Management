@@ -24,6 +24,8 @@ export interface MemorySnapshot {
 
 export class StocktakeMemory {
   private current: string | null = null;
+  /** The session open when the file was read (the app was killed in it), until the app reopens it. */
+  private resume: string | null = null;
   private decisions: Record<string, Record<string, Decided>> = {};
   private closed = false;
   private chain: Promise<unknown> = Promise.resolve();
@@ -48,6 +50,7 @@ export class StocktakeMemory {
     }
     if (file && file.version === 1 && file.owner === owner) {
       memory.current = typeof file.current === 'string' ? file.current : null;
+      memory.resume = memory.current;
       memory.decisions = file.decisions && typeof file.decisions === 'object' ? file.decisions : {};
     } else if (found) {
       await storage.clear();
@@ -67,6 +70,13 @@ export class StocktakeMemory {
   /** The session to reopen (null: none). */
   currentId(): string | null {
     return this.current;
+  }
+
+  /** The session to reopen at this start, once (null afterwards, or when there is none). */
+  takeResume(): string | null {
+    const id = this.resume && this.resume === this.current ? this.resume : null;
+    this.resume = null;
+    return id;
   }
 
   decisionsOf(stocktakeId: string): Record<string, Decided> {
@@ -100,6 +110,7 @@ export class StocktakeMemory {
   wipe(): Promise<void> {
     this.closed = true;
     this.current = null;
+    this.resume = null;
     this.decisions = {};
     this.emit();
     return this.exclusive(() => this.storage.clear());

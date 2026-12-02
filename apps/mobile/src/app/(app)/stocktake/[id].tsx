@@ -22,7 +22,7 @@ export default function StocktakeRoute() {
       permissions={me?.permissions ?? []}
       active={focused}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/stocktakes'))}
-      onDone={() => router.replace('/stocktakes')}
+      onDone={() => (router.canGoBack() ? router.back() : router.replace('/stocktakes'))}
       onViewQueue={() => router.push('/queue')}
       onOpenAsset={(code) => router.push({ pathname: '/asset/[code]', params: { code } })}
     />

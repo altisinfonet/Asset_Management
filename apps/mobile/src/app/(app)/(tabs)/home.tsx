@@ -5,23 +5,20 @@ import { useSession } from '@/lib/session';
 import { useStocktakeMemory } from '@/lib/stocktake-context';
 import { HomeScreen } from '@/screens/HomeScreen';
 
-/**
- * A stocktake left open when the app was killed is reopened once per launch (M3-STK-02 resume); the
- * home keeps a **Continue** card for it afterwards.
- */
-let resumedThisLaunch = false;
-
 export default function Home() {
   const { me, api } = useSession();
   const outbox = useOutbox();
   const stocktake = useStocktakeMemory();
   const current = stocktake.ready ? stocktake.current : null;
+  const { ready, takeResume } = stocktake;
 
+  // A stocktake left open when the app was killed is reopened once at the start (M3-STK-02 resume);
+  // the home keeps a Continue card for the session the person is in.
   useEffect(() => {
-    if (!current || resumedThisLaunch) return;
-    resumedThisLaunch = true;
-    router.push({ pathname: '/stocktake/[id]', params: { id: current } });
-  }, [current]);
+    if (!ready) return;
+    const id = takeResume();
+    if (id) router.push({ pathname: '/stocktake/[id]', params: { id } });
+  }, [ready, takeResume]);
 
   return (
     <HomeScreen

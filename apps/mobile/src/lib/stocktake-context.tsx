@@ -19,8 +19,13 @@ import { type MemorySnapshot, StocktakeMemory } from './stocktake-memory';
  */
 export interface StocktakeMemoryValue {
   ready: boolean;
-  /** The session to reopen. */
+  /** The session the person is in (Home's **Continue**). */
   current: string | null;
+  /**
+   * The session that was open when the app was killed: given once per start (the app reopens it), so a
+   * session entered later in the same run is never pushed again.
+   */
+  takeResume(): string | null;
   decisionsOf(stocktakeId: string): Record<string, Decided>;
   setCurrent(id: string | null): Promise<void>;
   decide(stocktakeId: string, itemId: string, action: Decision, tag: string | null): Promise<void>;
@@ -36,6 +41,7 @@ export function memoryValue(memory: StocktakeMemory | null, snap: MemorySnapshot
   const value: StocktakeMemoryValue = {
     ready: !!memory,
     current: snap.current,
+    takeResume: () => memory?.takeResume() ?? null,
     decisionsOf: (id) => snap.decisions[id] ?? {},
     setCurrent: async (id) => {
       await memory?.setCurrent(id);

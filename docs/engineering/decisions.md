@@ -51,6 +51,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-45 | Scanning on the phone (0.3.2): one scan-code parser shared by the web and the app (`packages/schemas`); the asset card composed from existing endpoints (`scan/resolve`, then the asset with `expand`, the location's ancestors, the manufacturer, the picture's signed thumbnail), no new API; expo-camera with QR, Code128, DataMatrix, Code39, EAN-13, a 2 s repeat window, haptics only; scan-to-result times kept in memory on the phone (M3-SCAN-01, M3-SCAN-02) | M3 | no contract, schema or migration change; `extractScanCode` / `isScannable` moved from `apps/web` to `packages/schemas`; app dependency `expo-haptics` |
 | ED-46 | The asset's main photo in the web (0.3.2): a **Photo** field in the asset form (new: the file waits in the browser and is uploaded once the asset exists, then set; edit: uploaded and scanned at once, set on Save; Replace, Remove) and the photo at the top of the asset page; `image_attachment_id` only takes a **clean** image attachment of that very asset or model (no longer one still being scanned), read `FOR SHARE` against a concurrent delete; `attachment.purge` and its sweep never touch a file still used as a picture | M3 | no contract, schema or migration change (the 422 `/image_attachment_id` gains the code `not-ready`); API rule in `registry/picture.ts`; web Photo field, asset page photo, mock parity |
 | ED-47 | Custody on the phone (0.3.3): check-out, check-in and transfer sheets with the web dialog's rules over the existing custody endpoints (`Idempotency-Key` made when the sheet opens, `If-Match` with the asset's ETag, a conflict reloads and explains); a persisted retry queue in the app's document folder (expo-file-system) that keeps only "no answer" failures and replays them with the same key and frozen body, in order per asset, wiped with the tokens; photos downscaled on the phone (1600 px, JPEG 0.8) and uploaded by expo-file-system's native PUT before the action that links them; Undo for 10 s (M3-FLOW-01, -02, -03) | M3 | no contract, schema or migration change; app dependencies `expo-file-system`, `expo-image-picker`, `expo-image-manipulator`, `expo-network` (all bundled in Expo Go SDK 58) |
+| ED-49 | Loans and repairs on the phone (0.3.4): a Loaner pool entry with the pools' counts; quick check-out with the web desk's rules (borrower by badge scan or search, due date from the pool with chips, devices scanned one after another and each lent at once with its own key, a device refused by its status before any request, the desk's words), lend next available, bulk check-in by scan, open loans with overdue badges; Log a repair and Close repair with the web dialogs' rules (cost in the organisation's currency, the in-repair status, photos, the repair's ETag; a checked-out asset is checked in first, no forced check-in); the card's repairs and last check-out and check-in photos; every write (loans, returns, repairs, new assets) through the one retry queue with the 0.3.3 guarantees (M3-FLOW-04, -05) | M3 | no contract, schema or migration change |
+| ED-50 | Quick-create from a scan (0.3.4): Create asset only for `asset:create`; decided from the code alone, never from the server: an Asset Tracker label (QR URL or label code) is never adopted; any other code becomes the tag, the serial or neither, with a default from its shape (the organisation's tag prefixes -> tag; EAN/UPC digits -> neither; else serial); the photo is uploaded after the create, scanned clean and set with the asset's ETag (ED-46) (M3-FLOW-06) | M3 | no contract, schema or migration change |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -1165,3 +1167,120 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   (`src/integration/live-custody.test.ts`, both fetch variants) with a proxy that forwards a check-out to the API and
   kills the connection before the answer reaches the phone, or holds it while the "app" is killed.
 - **Milestone.** M3 (0.3.3).
+
+## ED-49. Loans and repairs on the phone: the desk's rules, one request per scan, every write through the queue
+
+- **Decision** (v0.3.4; stories M3-FLOW-04, M3-FLOW-05; Expo Go only, ED-44).
+  - **Loaners entry**: Home's **Loaner pool** (roles with `loaner:checkout`) opens the pools the user can see
+    (`GET /v1/loaner-pools?is_active=true`, within their locations) with the server's **Available / On loan / Overdue**
+    counts and the pool's loan length, longest loan and limit per borrower, plus **Bulk check-in**. A screen, not a
+    fourth tab: the wireframe's "Pool" tab would show an empty tab to a Viewer or Auditor, and the Home entry is
+    already role-aware.
+  - **Quick check-out follows the web desk** (`loaners/desk`, `lib/loaners/helpers.ts`, the `loanerDesk` words): first
+    the **borrower**: scan their badge (the people model has `employee_ref`, the desk's "borrower card", and `email`;
+    the scanned text is searched with `GET /v1/people?q=` and one match, or the one exact badge, email or name match,
+    is chosen, else the candidates are listed) or search by name (**Recent** people as on the custody sheet); then the
+    **due date**: today + the pool's `effective_default_loan_days` (ED-24: the pool's own length, else the
+    organisation's default, else 7, cut to `max_loan_days`) with the chips **Tomorrow**, **In a week**, **Pool
+    default** (none past the pool's longest loan); a date in the past or past the longest loan is refused before
+    sending, with the desk's sentences. Then the devices are **scanned one after another**, each **lent at once**:
+    the scan is looked up (`scan/resolve`); a device whose status cannot be lent (not `deployable`: In repair, Broken,
+    Lost, Retired) is refused there and then, naming its status, as the desk does; an unknown code is "No device
+    matches"; otherwise `POST /v1/loaner-pools/{id}/quick-checkout` with **that one code** (its tag) and a key of its
+    own. The desk sends a list in one request; the phone sends one per scan, so each device's result shows at once in
+    the list and a dropped connection concerns one device, not a batch. The server's refusals of the device (not in
+    this pool, already out, the borrower's limit, not deployable) and of the request (pool switched off, borrower not
+    eligible or inactive, date) are shown in the desk's words. **Lend next available** (`POST
+    /v1/loaner-pools/{id}/checkout` without a device: the pool picks the device idle the longest) names the device to
+    hand over. The pool's open loans are listed (overdue first, **Overdue** badge and "5 days late", **Due today**,
+    "due in 2 days") with **Check in** each.
+  - **Bulk check-in**: scan devices continuously, each returned at once (`POST /v1/loans/return`, one code, to the
+    pool's home location as on the web); a late return says "returned, 3 days late"; "not on loan" and "not a loaner
+    device" as refusals. From a pool or from the pools screen (any pool).
+  - **The scanner strip**: a camera window inside the screen (the wireframe's MOB-06 strip) that reads one label at a
+    time (the next read waits until the last one is handled; the same label in view is ignored for the 2 s window of
+    ED-45), a torch, and the code typed by hand; without camera permission the typed field still works.
+  - **Repairs follow the web dialogs** (`repair-dialogs.tsx`, `repairForm` / `repairClose`): **Log a repair** from the
+    card (the server's `open_repair`) or Home's **Repairs** (the scanner first): **Date** (today, chips Today and
+    Yesterday, never in the future), **What happened** (the repair's title, required), details, **Quoted cost** in the
+    organisation's currency (`Me.tenant.base_currency`, integer minor units, the web's strict parsing), **Asset status
+    while it is being repaired** (the organisation's `undeployable` statuses such as In repair, the first preselected
+    as on the web, or keep its status), photos. **A checked-out asset cannot open a repair**: the server refuses it
+    unless `force_checkin` is sent with a note, and the web offers no forced check-in either, so the phone does not:
+    the card says "check it in first: the check-in offers Log a repair", and the check-in sheet's **Needs a repair?**
+    (Poor or Damaged) now leads to a **Log a repair** button on the done screen for roles with `repair:manage`.
+    **Close repair** (open repairs on the card, `repair:manage`): finishing date (not before it was reported), what was
+    done, the final cost (pre-filled, in the repair's own currency), **Asset status when done** (the status it had
+    before, or a ready status), photos; `POST /v1/repairs/{id}/complete` with the repair's **ETag** (`If-Match`) read
+    when the sheet opens, so a close needs the connection once (a stale ETag is refused with 412 and explained, never
+    queued).
+  - **Repair photos** go the 0.3.3 way (ED-47): taken or chosen, downscaled, uploaded at once **against the asset**
+    (the repair's create and complete accept a photo of the asset and move it to the repair), linked by
+    `attachment_ids`; without a connection they wait and are sent with the action.
+  - **The card** lists the asset's repairs (`GET /v1/repairs?asset_id=`, `repair:read`; the latest five, newest first,
+    status badge, dates, cost) with **Close repair** on the open ones, and the **photos of the last check-out and the
+    last check-in** (the newest custody periods whose `attachment_ids` / `checkin_attachment_ids` are not empty, from
+    `GET /v1/assets/{id}/assignments`; each photo's signed thumbnail; only photos the virus check passed; the
+    borrower's name read from the person): the same photos the web shows since B.45.
+  - **One queue for every write.** The retry queue of ED-47 now carries `loan`, `loan-next`, `return`, `repair`,
+    `repair-close` and `create` actions besides the custody ones (`lib/actions.ts`: one request per entry with its key,
+    `If-Match` when it has one, the path's other id in `ref`). The same guarantees: written before sending, body
+    frozen, the same key and body on every retry, only "no answer" queued, a refusal never queued, in order per asset
+    (a loan or return queued before the device was looked up is ordered by its scanned code). A device's own refusal
+    inside a `200` bulk answer is treated as the refusal of the action (the phone sends one code per request), so a
+    refused loan sent from the queue is marked failed with the desk's words instead of counting as sent. Idempotency
+    keys on `POST /v1/repairs`, `/complete` and `POST /v1/assets` are optional on the API and always sent by the phone.
+- **Rationale.** The server already decides everything a loan or a repair needs (pool, borrower, limits, due date,
+  status handover, scope); the phone's work is the field workflow (scan, scan, scan) and keeping each write until it has
+  an answer. One request per scanned device keeps "exactly once" per device and the feedback immediate.
+- **Consequences.** No contract, schema, migration or API code change (the API's `package.json` version only); the web
+  is unchanged. App: `actions.ts`, `loans.ts`, `loans-api.ts`, `repairs.ts`, `repairs-api.ts`, `problem.ts`, the
+  queue's kinds; screens `LoanersScreen` (`/loaners`), `LoanDeskScreen` (`/loan-desk`), `RepairScreen`
+  (`/repair/[code]`, a modal); `ScanStrip`, `usePhotos`; the card's Repairs and custody photos; Home's Loaner pool and
+  Repairs entries. Tests: unit and screen tests, live tests (`live-loans.test.ts`, both fetch variants, the chaos proxy
+  of 0.3.3 for a loan whose answer is lost), and the app walk lends, returns and logs a repair.
+- **Milestone.** M3 (0.3.4).
+
+## ED-50. Quick-create from a scan: what an unknown code becomes
+
+- **Decision** (v0.3.4; story M3-FLOW-06).
+  - **Who**: only roles with `asset:create` (Asset Manager and Administrator) see **Create asset** under "No asset with
+    that label"; a Technician or Viewer keeps the plain "No asset with that label". The server enforces the same
+    (`403`).
+  - **What the code becomes is decided on the phone from the code alone**, never from the server, so nothing about
+    other organisations or locations leaks (the "not found" of ED-45 stays indistinguishable):
+    - **An Asset Tracker label** (a QR whose text is a URL, `<server>/s/<label code>`, or a bare 32-character
+      hexadecimal label code) is **never adopted**: a label code is made by the server for one asset (128 random bits)
+      and cannot be given to a new asset; an unknown one belongs to an asset of another organisation, outside the
+      user's locations, deleted, or was never issued, and the phone cannot tell which. It says "This label cannot start
+      a new asset: create the asset in the web app and print a new label, or scan the barcode of the device itself",
+      and offers no Create.
+    - **Any other code** (Code128, Code39, DataMatrix, EAN-13, a QR with plain text) is offered as the new asset's
+      **Asset tag**, its **Serial number**, or **Neither** (the tag is then made by the server from the category's
+      prefix), with a default the person can change: the organisation's tag shape (the tag template's prefix or a
+      category's `tag_prefix` followed by digits, or the generic `ABC-00123`) -> tag; 8, 12 or 13 digits only (EAN-8,
+      UPC-A, EAN-13: a product's barcode, the same on every unit) -> neither; anything else -> serial (manufacturer
+      stickers carry the serial as Code128 or Code39). A code with spaces or longer than 64 characters cannot be a tag
+      (the contract's `asset_tag`), so the tag choice is not offered for it.
+  - **The form** (MOB-09): the scanned code, **Use the scanned code as**, **Category** (required; asset categories),
+    **Model** (optional, of the chosen category; choosing one sets its category), **Location** (optional, within the
+    user's locations), **Name** (optional), one **Photo** (optional). The status is the organisation's default.
+    **Create** sends `POST /v1/assets` through the retry queue with the key made when the sheet opened; a taken tag
+    ("Another asset of your organisation already has this tag") is explained with the way out (use the code as the
+    serial, or let the tag be made); the corrected request gets a new key.
+  - **The photo after the create** (ED-46: a picture is a clean image attachment of that very asset, so it exists only
+    after the asset does): the picture is prepared on the phone and kept; once the asset exists it is uploaded against
+    it, the phone waits for the clean virus scan (up to 90 s) and sets it with `PATCH /v1/assets/{id}` and the asset's
+    ETag; then the new asset's card opens. If that step fails the asset stays created and the sheet says why ("add it
+    with Edit in the web app"). A create queued without a connection is sent once later; its photo is not kept (the
+    photo needs the asset first), which the sheet says.
+  - Known and accepted: a tag that an asset outside the user's locations already has is refused as taken (the tag is
+    unique per organisation); the web's create answers the same.
+- **Rationale.** Only the code's shape is safe to reason about on the phone. Adopting a printed label of the system
+  would need an API to re-home a label code, which nobody asked for, while a manufacturer's barcode is exactly what a
+  technician has in hand for an unregistered device.
+- **Consequences.** No contract, schema, migration or API code change. App: `quick-create.ts`, `create-api.ts`,
+  `QuickCreateScreen` (`/create`, a modal), the scanner's **Create asset**; `PhotoField` gains the state "Uploaded and
+  set as the photo once the asset is created". Tests: unit, screen and live (an unknown Code128 tag created by the
+  asset manager with its photo set, a taken tag, a technician refused).
+- **Milestone.** M3 (0.3.4).

@@ -1,0 +1,76 @@
+import type { OutboxStorage } from './outbox';
+import { StocktakeMemory } from './stocktake-memory';
+
+function file(initial: string | null = null) {
+  let text = initial;
+  const storage: OutboxStorage & { text: () => string | null } = {
+    text: () => text,
+    read: async () => text,
+    write: async (t) => {
+      text = t;
+    },
+    clear: async () => {
+      text = null;
+    },
+  };
+  return storage;
+}
+
+describe('the stocktake memory (resume, decisions)', () => {
+  it('keeps the current session and the choices across a restart of the app', async () => {
+    const storage = file();
+    const first = await StocktakeMemory.open(storage, 'srv user');
+    await first.setCurrent('s1');
+    await first.decide('s1', 'item-9', 'move', 'AT-00911');
+    await first.decide('s1', 'item-8', 'flag', 'AT-00912');
+    // the app is killed; a new start reads the file
+    const again = await StocktakeMemory.open(storage, 'srv user');
+    expect(again.currentId()).toBe('s1');
+    expect(again.decisionsOf('s1')).toEqual({
+      'item-9': { action: 'move', tag: 'AT-00911' },
+      'item-8': { action: 'flag', tag: 'AT-00912' },
+    });
+    expect(again.decisionsOf('other')).toEqual({});
+  });
+
+  it('a choice can change; forget drops a finished session and its choices', async () => {
+    const storage = file();
+    const m = await StocktakeMemory.open(storage, 'o');
+    await m.setCurrent('s1');
+    await m.decide('s1', 'i', 'move', 'AT-1');
+    await m.decide('s1', 'i', 'ignore', 'AT-1');
+    expect(m.decisionsOf('s1')).toEqual({ i: { action: 'ignore', tag: 'AT-1' } });
+    await m.decide('s2', 'j', 'flag', null);
+    await m.forget('s1');
+    expect(m.currentId()).toBeNull();
+    expect(m.snapshot().decisions).toEqual({ s2: { j: { action: 'flag', tag: null } } });
+    expect(JSON.parse(storage.text()!).decisions).toEqual({
+      s2: { j: { action: 'flag', tag: null } },
+    });
+  });
+
+  it('a file of another server or sign-in, or a broken one, is wiped', async () => {
+    const storage = file(
+      JSON.stringify({ version: 1, owner: 'other', current: 's1', decisions: {} }),
+    );
+    const m = await StocktakeMemory.open(storage, 'me');
+    expect(m.currentId()).toBeNull();
+    expect(storage.text()).toBeNull();
+    const broken = file('{not json');
+    await StocktakeMemory.open(broken, 'me');
+    expect(broken.text()).toBeNull();
+  });
+
+  it('sign-out wipes it; nothing is written after', async () => {
+    const storage = file();
+    const m = await StocktakeMemory.open(storage, 'me');
+    const heard: Array<string | null> = [];
+    m.subscribe((s) => heard.push(s.current));
+    await m.setCurrent('s1');
+    await m.wipe();
+    expect(storage.text()).toBeNull();
+    await m.setCurrent('s2');
+    expect(storage.text()).toBeNull();
+    expect(heard).toEqual(['s1', null, 's2']);
+  });
+});

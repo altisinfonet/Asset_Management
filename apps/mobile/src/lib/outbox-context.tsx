@@ -20,6 +20,7 @@ import {
   type OutboxSnapshot,
   type OutboxStorage,
   type RecentPerson,
+  type SettledListener,
   type SubmitOutcome,
 } from './outbox';
 import { fileOutboxStorage, nativeUploader, removeAllPhotoFiles, removeFile } from './outbox-files';
@@ -42,6 +43,8 @@ export interface OutboxValue {
   recentPeople(): RecentPerson[];
   /** A photo file a queued action holds: the sheet leaves it alone. */
   ownsFile(uri: string): boolean;
+  /** Hears the answers of queued actions as a drain sends them (the stocktake's counts). */
+  onSettled?(listener: SettledListener): () => void;
 }
 
 const EMPTY: OutboxSnapshot = { entries: [], draining: false, progress: {}, lastSent: [] };
@@ -178,6 +181,7 @@ export function OutboxProvider({
       },
       recentPeople: () => box?.recentPeople() ?? [],
       ownsFile: (uri) => box?.ownsFile(uri) ?? false,
+      onSettled: (listener) => box?.onSettled(listener) ?? (() => undefined),
     }),
     [snapshot, box, drain],
   );

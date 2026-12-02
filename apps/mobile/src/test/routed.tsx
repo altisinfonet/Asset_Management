@@ -105,6 +105,7 @@ export async function queueFor(api: TypedClient, uploader: FileUploader = okUplo
     rememberPerson: (p) => box.rememberPerson(p),
     recentPeople: () => box.recentPeople(),
     ownsFile: (uri) => box.ownsFile(uri),
+    onSettled: (listener) => box.onSettled(listener),
   };
   return { box, value, stored: () => (text ? (JSON.parse(text) as { entries: unknown[] }) : null) };
 }

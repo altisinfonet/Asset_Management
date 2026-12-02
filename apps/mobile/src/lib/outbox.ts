@@ -5,8 +5,8 @@ import { PhotoError, type PhotoUpload } from './custody-api';
 
 /**
  * The retry queue of the phone's writes (M3-FLOW-03, wireframe MOB-10; ED-47): custody actions since
- * 0.3.3; loans, returns, repairs and quick-created assets since 0.3.4 (ED-49). Online-first: an action
- * is sent at once; only when no answer came back (no connection, a dropped connection, a timeout) is
+ * 0.3.3; loans, returns, repairs and quick-created assets since 0.3.4 (ED-49); the stocktake's start,
+ * scans, marks, completion and cancel since 0.3.5. Online-first: an action is sent at once; only when no answer came back (no connection, a dropped connection, a timeout) is
  * it kept and sent again later, with the SAME `Idempotency-Key`, the same body and the same `If-Match`,
  * so the server applies it exactly once (a replay of a request it already applied answers the stored
  * result). A refusal (`4xx`) is never queued.
@@ -45,8 +45,10 @@ export interface OutboxEntry {
    * `assetId` are sent in order, a later one waiting behind an earlier one.
    */
   assetId: string;
-  /** The other id of the request's path: the pool of a loan, the repair being closed. */
+  /** The other id of the request's path: the pool of a loan, the repair being closed, the stocktake. */
   ref?: string | null;
+  /** A second id of the path (the stocktake item of a mark). */
+  ref2?: string | null;
   assetTag: string;
   /** For "Open the asset" from the queue. */
   labelCode: string | null;
@@ -125,7 +127,17 @@ export interface DraftAction {
   ifMatch: string | null;
   photos: Array<PhotoUpload & { attachmentId?: string | null }>;
   ref?: string | null;
+  ref2?: string | null;
+  /**
+   * Strict order of its `assetId` (the stocktake's writes): while an earlier action of the same
+   * `assetId` waits or failed, this one is not sent at once either; it is queued behind it, so a scan
+   * never overtakes an earlier scan and the completion never overtakes a scan.
+   */
+  inOrder?: boolean;
 }
+
+/** What the queue answered for an action it sent later (a drain): done, or refused (failed). */
+export type SettledListener = (entry: OutboxEntry, outcome: SubmitOutcome) => void;
 
 export interface OutboxSnapshot {
   entries: OutboxEntry[];
@@ -148,6 +160,7 @@ export class Outbox {
   private lastSent: string[] = [];
   private closed = false;
   private readonly listeners = new Set<(s: OutboxSnapshot) => void>();
+  private readonly settledListeners = new Set<SettledListener>();
   private readonly now: () => number;
   private readonly newId: () => string;
 
@@ -199,6 +212,15 @@ export class Outbox {
     return () => this.listeners.delete(listener);
   }
 
+  /**
+   * Hears the answers of actions sent by a drain (the stocktake's counts update from a scan that was
+   * queued offline). Not called for `submit`, whose caller gets the answer itself.
+   */
+  onSettled(listener: SettledListener): () => void {
+    this.settledListeners.add(listener);
+    return () => this.settledListeners.delete(listener);
+  }
+
   /** Actions of this asset not sent yet (waiting or failed). */
   pendingFor(assetId: string): OutboxEntry[] {
     return this.entries.filter((e) => e.assetId === assetId);
@@ -227,6 +249,7 @@ export class Outbox {
       assetTag: draft.assetTag,
       labelCode: draft.labelCode,
       ...(draft.ref ? { ref: draft.ref } : {}),
+      ...(draft.ref2 ? { ref2: draft.ref2 } : {}),
       summary: draft.summary,
       body: draft.body,
       key: draft.key,
@@ -256,7 +279,23 @@ export class Outbox {
           error: new AuthError(401, 'signed-out', 'Signed out.'),
           notes: [],
         };
+      const ahead =
+        draft.inOrder &&
+        this.entries.some(
+          (e) => e.assetId === entry.assetId && (e.state === 'waiting' || e.state === 'failed'),
+        );
       this.entries.push(entry);
+      if (ahead) {
+        // Behind an earlier action of the same assetId: kept, never sent before it (sent by a drain).
+        entry.state = 'waiting';
+        entry.error = {
+          title: 'Waiting for the action before it',
+          body: 'Sent as soon as the earlier action has reached the server. Nothing is applied twice.',
+          code: 'behind',
+        };
+        await this.persist();
+        return { status: 'queued', entry };
+      }
       await this.persist();
       return this.attempt(entry, true);
     });
@@ -283,6 +322,7 @@ export class Outbox {
             continue;
           }
           const outcome = await this.attempt(entry, false);
+          if (outcome.status !== 'queued') this.settled(entry, outcome);
           if (outcome.status === 'done') {
             sent += 1;
             this.lastSent.push(entry.summary);
@@ -360,6 +400,16 @@ export class Outbox {
     };
     await this.deps.storage.write(JSON.stringify(file));
     this.emit();
+  }
+
+  private settled(entry: OutboxEntry, outcome: SubmitOutcome): void {
+    for (const l of this.settledListeners) {
+      try {
+        l(entry, outcome);
+      } catch {
+        // a screen's listener never stops the drain
+      }
+    }
   }
 
   private emit(): void {

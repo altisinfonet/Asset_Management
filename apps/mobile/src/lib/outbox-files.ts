@@ -26,31 +26,42 @@ export function photosDir(): Directory {
 }
 
 /**
- * The queue file. A write goes to `queue.json.new` first and then replaces `queue.json`, so an app
- * killed in the middle of a write leaves the previous queue or the new one, never half of one.
+ * A JSON file of the queue's folder. A write goes to `<name>.new` first and then replaces `<name>`, so
+ * an app killed in the middle of a write leaves the previous file or the new one, never half of one.
  */
-export const fileOutboxStorage: OutboxStorage = {
-  async read() {
-    const main = new File(root(), 'queue.json');
-    const next = new File(root(), 'queue.json.new');
-    if (main.exists) return main.text();
-    if (next.exists) return next.text();
-    return null;
-  },
-  async write(text) {
-    const next = new File(root(), 'queue.json.new');
-    if (next.exists) next.delete();
-    next.create();
-    await next.write(text);
-    await next.move(new File(root(), 'queue.json'), { overwrite: true });
-  },
-  async clear() {
-    for (const name of ['queue.json', 'queue.json.new']) {
-      const f = new File(root(), name);
-      if (f.exists) f.delete();
-    }
-  },
-};
+export function jsonFileStorage(name: string): OutboxStorage {
+  return {
+    async read() {
+      const main = new File(root(), name);
+      const next = new File(root(), `${name}.new`);
+      if (main.exists) return main.text();
+      if (next.exists) return next.text();
+      return null;
+    },
+    async write(text) {
+      const next = new File(root(), `${name}.new`);
+      if (next.exists) next.delete();
+      next.create();
+      await next.write(text);
+      await next.move(new File(root(), name), { overwrite: true });
+    },
+    async clear() {
+      for (const file of [name, `${name}.new`]) {
+        const f = new File(root(), file);
+        if (f.exists) f.delete();
+      }
+    },
+  };
+}
+
+/** The queue file (`outbox/queue.json`). */
+export const fileOutboxStorage: OutboxStorage = jsonFileStorage('queue.json');
+
+/**
+ * The stocktake on this phone (`outbox/stocktake.json`, 0.3.5): the open session to reopen and the
+ * choices made for its unexpected items. Next to the queue and wiped with it.
+ */
+export const fileStocktakeStorage: OutboxStorage = jsonFileStorage('stocktake.json');
 
 export async function removeFile(uri: string): Promise<void> {
   try {

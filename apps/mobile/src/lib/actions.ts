@@ -5,13 +5,16 @@ import { type CustodyDone, REQUEST_TIMEOUT_MS, sendCustody, withTimeout } from '
 import { explainLoanFailure } from './loans';
 import { explainRepairFailure } from './repairs';
 import { explainCreateFailure } from './quick-create';
+import { explainStocktakeFailure } from './stocktake';
 
 /**
  * Every write the phone makes goes through the one retry queue (`outbox.ts`, ED-47; 0.3.4 ED-49): the
  * custody actions of 0.3.3 and, since 0.3.4, a loan (`quick-checkout` of one scanned device), a loan of
  * the next available device, a return by scan, a repair logged or closed, and a quick-created asset.
- * Each one is a single request with its own `Idempotency-Key` (made when the action was taken, reused by
- * every retry), so the server applies it exactly once. This file turns a queued entry into its request.
+ * Since 0.3.5 the stocktake's writes too: start, each scan, a Found / Missing mark, complete and cancel
+ * (M3-STK-02). Each one is a single request with its own `Idempotency-Key` (made when the action was
+ * taken, reused by every retry), so the server applies it exactly once. This file turns a queued entry
+ * into its request.
  */
 
 export type ActionKind =
@@ -27,7 +30,17 @@ export type ActionKind =
   /** `POST /v1/repairs/{ref}/complete` with `If-Match`. */
   | 'repair-close'
   /** `POST /v1/assets`. */
-  | 'create';
+  | 'create'
+  /** `POST /v1/stocktakes`. */
+  | 'stocktake-start'
+  /** `POST /v1/stocktakes/{ref}/scans` (the key is required). */
+  | 'stocktake-scan'
+  /** `POST /v1/stocktakes/{ref}/items/{ref2}/mark`. */
+  | 'stocktake-mark'
+  /** `POST /v1/stocktakes/{ref}/complete` (the key is required). */
+  | 'stocktake-complete'
+  /** `POST /v1/stocktakes/{ref}/cancel`. */
+  | 'stocktake-cancel';
 
 /** The JSON body of a queued request (custody bodies, loan, repair and asset bodies alike). */
 export type ActionBody = Record<string, unknown>;
@@ -55,6 +68,8 @@ export interface Sendable {
   kind: ActionKind;
   assetId: string;
   ref?: string | null;
+  /** The second id of the path (the stocktake item of a mark). */
+  ref2?: string | null;
   body: ActionBody;
   key: string;
   ifMatch: string | null;
@@ -76,6 +91,11 @@ const OTHER_PATHS: Record<Exclude<ActionKind, CustodyKind>, string> = {
   repair: '/v1/repairs',
   'repair-close': '/v1/repairs/{id}/complete',
   create: '/v1/assets',
+  'stocktake-start': '/v1/stocktakes',
+  'stocktake-scan': '/v1/stocktakes/{id}/scans',
+  'stocktake-mark': '/v1/stocktakes/{id}/items/{item_id}/mark',
+  'stocktake-complete': '/v1/stocktakes/{id}/complete',
+  'stocktake-cancel': '/v1/stocktakes/{id}/cancel',
 };
 
 /** One item of a bulk answer (`quick-checkout`, `loans/return`). */
@@ -120,7 +140,12 @@ export async function sendAction(
   const path = OTHER_PATHS[entry.kind];
   const { data, response } = await withTimeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS, (signal) =>
     post(path, {
-      params: { ...(entry.ref ? { path: { id: entry.ref } } : {}), header },
+      params: {
+        ...(entry.ref
+          ? { path: { id: entry.ref, ...(entry.ref2 ? { item_id: entry.ref2 } : {}) } }
+          : {}),
+        header,
+      },
       body: entry.body,
       signal,
     }),
@@ -152,6 +177,12 @@ export function explainAction(
       return explainRepairFailure(err);
     case 'create':
       return explainCreateFailure(err);
+    case 'stocktake-start':
+    case 'stocktake-scan':
+    case 'stocktake-mark':
+    case 'stocktake-complete':
+    case 'stocktake-cancel':
+      return explainStocktakeFailure(err);
     default:
       return explainFailure(err);
   }

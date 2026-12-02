@@ -1420,10 +1420,13 @@ model stocktake_item {
   resolved_at                                                      DateTime?     @db.Timestamptz(6)
   resolved_by                                                      String?       @db.Uuid
   created_at                                                       DateTime      @default(now()) @db.Timestamptz(6)
+  flagged_at                                                       DateTime?     @db.Timestamptz(6)
+  flagged_by                                                       String?       @db.Uuid
   asset                                                            asset?        @relation(fields: [tenant_id, asset_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   user_account_stocktake_item_tenant_id_counted_byTouser_account   user_account? @relation("stocktake_item_tenant_id_counted_byTouser_account", fields: [tenant_id, counted_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   location_stocktake_item_tenant_id_expected_location_idTolocation location?     @relation("stocktake_item_tenant_id_expected_location_idTolocation", fields: [tenant_id, expected_location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   tenant                                                           tenant        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_stocktake_item_tenant_id_flagged_byTouser_account   user_account? @relation("stocktake_item_tenant_id_flagged_byTouser_account", fields: [tenant_id, flagged_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   user_account_stocktake_item_tenant_id_resolved_byTouser_account  user_account? @relation("stocktake_item_tenant_id_resolved_byTouser_account", fields: [tenant_id, resolved_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   location_stocktake_item_tenant_id_scanned_location_idTolocation  location?     @relation("stocktake_item_tenant_id_scanned_location_idTolocation", fields: [tenant_id, scanned_location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   stocktake                                                        stocktake     @relation(fields: [tenant_id, stocktake_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1561,6 +1564,7 @@ model user_account {
   stocktake_stocktake_tenant_id_completed_byTouser_account          stocktake[]               @relation("stocktake_tenant_id_completed_byTouser_account")
   stocktake_stocktake_tenant_id_started_byTouser_account            stocktake[]               @relation("stocktake_tenant_id_started_byTouser_account")
   stocktake_item_stocktake_item_tenant_id_counted_byTouser_account  stocktake_item[]          @relation("stocktake_item_tenant_id_counted_byTouser_account")
+  stocktake_item_stocktake_item_tenant_id_flagged_byTouser_account  stocktake_item[]          @relation("stocktake_item_tenant_id_flagged_byTouser_account")
   stocktake_item_stocktake_item_tenant_id_resolved_byTouser_account stocktake_item[]          @relation("stocktake_item_tenant_id_resolved_byTouser_account")
   tenant                                                            tenant                    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   credential                                                        credential?

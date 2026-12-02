@@ -1565,12 +1565,14 @@ CREATE TABLE app.stocktake_item (                      -- one row per expected a
   scanned_location_id  uuid,                                  -- where it was counted (the session's place or the one sent)
   counted_at           timestamptz,
   counted_by           uuid,
-  resolution           text CHECK (resolution IN ('mark_lost','move','ignore')),  -- what completion did about it
+  resolution           text CHECK (resolution IN ('mark_lost','move','check_in','ignore')),  -- what completion did about it [check_in: 0231, ED-54]
   resolution_status    text CHECK (resolution_status IN ('applied','failed')),
   resolution_error     text CHECK (resolution_error IS NULL OR length(resolution_error) <= 500),
   resolved_at          timestamptz,
   resolved_by          uuid,
   created_at           timestamptz NOT NULL DEFAULT now(),
+  flagged_at           timestamptz,                           -- [0231, ED-54] Flag for review (phone or web)
+  flagged_by           uuid,
   UNIQUE (tenant_id, id),
   FOREIGN KEY (tenant_id, stocktake_id)         REFERENCES app.stocktake (tenant_id, id),
   FOREIGN KEY (tenant_id, asset_id)             REFERENCES app.asset (tenant_id, id),
@@ -1578,14 +1580,18 @@ CREATE TABLE app.stocktake_item (                      -- one row per expected a
   FOREIGN KEY (tenant_id, scanned_location_id)  REFERENCES app.location (tenant_id, id),
   FOREIGN KEY (tenant_id, counted_by)           REFERENCES app.user_account (tenant_id, id),
   FOREIGN KEY (tenant_id, resolved_by)          REFERENCES app.user_account (tenant_id, id),
+  FOREIGN KEY (tenant_id, flagged_by)           REFERENCES app.user_account (tenant_id, id),
   -- an expected row is an asset; an unknown row is a code without an asset; an unexpected row is an asset
   CHECK (NOT expected OR asset_id IS NOT NULL),
   CHECK ((result = 'unknown') = (asset_id IS NULL)),
   CHECK (expected OR result IN ('unexpected','unknown')),
   CHECK (NOT expected OR result IS NULL OR result IN ('found','missing')),
   CHECK ((result IS NULL) = (counted_at IS NULL)),
-  CHECK ((resolution IS NULL) = (resolved_at IS NULL))
+  CHECK ((resolution IS NULL) = (resolved_at IS NULL)),
+  CONSTRAINT stocktake_item_flag_check CHECK (flagged_by IS NULL OR flagged_at IS NOT NULL)
 );
+-- "checked out, found here" (ED-54) is NOT stored: an unexpected item's asset with an open assignment
+-- reads that way, so the items recorded before 0231 read the same.
 -- a second scan of the same asset (or the same unknown code) by anyone is a no-op, never a second row
 CREATE UNIQUE INDEX stocktake_item_asset_uq ON app.stocktake_item (tenant_id, stocktake_id, asset_id) WHERE asset_id IS NOT NULL;
 CREATE UNIQUE INDEX stocktake_item_code_uq  ON app.stocktake_item (tenant_id, stocktake_id, code_key) WHERE asset_id IS NULL;

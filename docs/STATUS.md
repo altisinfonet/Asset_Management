@@ -310,6 +310,16 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
 - 👤 Founder: run the [0.3.4 phone checklist](acceptance/m3-checklist.md#034-checklist-loans-repairs-quick-create),
   including airplane mode during a loan.
 
+### Unreleased (in 0.3.5) — a picked but unsaved photo no longer stays behind ✅ (2026-12-02)
+
+- Founder report: picking a picture in the asset edit form and leaving without Save left the upload under the asset's
+  Attachments (two copies of `batman-profile.jpg`). Now a pick replaced before Save is deleted at once, Cancel, leaving
+  the form or closing the tab deletes every unsaved pick, and the server deletes any such upload the browser could not
+  after 24 h (uploads of the Photo field are marked; nothing else is touched). Migration 0220, optional `purpose` on
+  `POST /v1/attachments`, ED-48, AUDIT B.47; no version bump (listed under 0.3.5).
+- 👤 Founder: the two old copies were uploaded before the marker existed and are not deleted automatically; delete
+  them on the asset's **Attachments** tab.
+
 ## 4. Waiting on the founder 👤
 
 **Decisions / sign-offs**

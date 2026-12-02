@@ -44,6 +44,41 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.3.5)
+
+Merged to `main` after 0.3.4 and listed under 0.3.5 when that releases; no version bump and no tag of its own. Branch
+`photo-orphans` from `main` (`8ed09cf`), rebased on `main` (`c44ec3a`, 0.3.4). **Migration 0220**
+(`attachment.pending_picture`); contract: optional `purpose` on `POST /v1/attachments`; new setting
+`FILES_PENDING_PICTURE_MAX_AGE_SECONDS` (default 24 h). Decision ED-48. Verification: [AUDIT.md](AUDIT.md) B.47.
+
+### Fixed
+
+- **A picture picked in the asset form but never saved no longer stays under Attachments** (ED-48). Picking a picture
+  in the **Photo** field uploads it at once; until now, leaving the form without **Save** (Cancel, another page, closing
+  the tab) or picking another picture first left the upload behind as an ordinary photo of the asset, on the
+  Attachments tab and in the storage.
+  - Picking another picture (or **Remove**) before Save deletes the picture picked before, at once.
+  - **Cancel**, going to another page, or closing or reloading the tab deletes every picture picked in that visit to
+    the form that was not saved (the stored file and its thumbnail go too).
+  - **Save** keeps only the saved picture. A photo that was already the asset's photo and is replaced or removed by
+    Save still stays under Attachments, as before.
+  - A new asset whose photo could not be set (rejected by the virus scan, timed out, or the update failed) no longer
+    keeps the uploaded file.
+  - Safety net: if the browser could not delete a pick (a crash, no network), the server deletes it after 24 hours.
+    Only pictures uploaded through the Photo field are marked for this; files added on the Attachments tab, check-out
+    and check-in photos, the phone's photos and import files are never touched.
+  - Pictures left behind **before** this change are not deleted automatically: delete them on the asset's
+    **Attachments** tab (the founder's two copies of `batman-profile.jpg`).
+
+### Changed
+
+- API: `POST /v1/attachments` takes an optional `purpose: "picture"` (only for a `photo` of an asset or a model), and
+  the attachment sweep deletes such uploads that were not set as the picture within
+  `FILES_PENDING_PICTURE_MAX_AGE_SECONDS` (86400). Model pictures follow the same rule in the API; the web has no
+  model picture field yet.
+
+---
+
 ## 0.3.4 - 2026-12-02 - Loans, repairs and quick-create on the phone
 
 The fourth M3 release (stories M3-FLOW-04, M3-FLOW-05, M3-FLOW-06, and the repair photos of M3-FLOW-02), together with the

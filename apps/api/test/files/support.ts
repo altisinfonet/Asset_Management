@@ -242,7 +242,15 @@ export async function uploadFile(
   client: Client,
   tenantId: string,
   owner: { entity_type: string; entity_id: string },
-  file: { filename: string; content_type: string; body: Buffer; kind?: string; sha256?: string },
+  file: {
+    filename: string;
+    content_type: string;
+    body: Buffer;
+    kind?: string;
+    sha256?: string;
+    /** ED-48: `picture` = uploaded by a Photo field (a pending picture until saved). */
+    purpose?: string;
+  },
 ): Promise<{ id: string; created: Created; key: string }> {
   const created = await createAttachment(client, {
     ...owner,
@@ -251,6 +259,7 @@ export async function uploadFile(
     content_type: file.content_type,
     size_bytes: file.body.length,
     ...(file.sha256 ? { sha256: file.sha256 } : {}),
+    ...(file.purpose ? { purpose: file.purpose } : {}),
   });
   const put = await putBytes(h, created.upload, file.body);
   if (put.status !== 200) {

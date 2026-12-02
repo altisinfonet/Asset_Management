@@ -8,7 +8,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 |---|---|---|---|
 | ED-01 | `person` is separate from `user_account` | M2 | recorded (already modelled) |
 | ED-02 | State type `undeployable` | M1 | recorded (already modelled) |
-| ED-03 | Stocktake belongs to M3 | M3 | note in `data_model.md` |
+| ED-03 | Stocktake belongs to M3 | M3 | note in `data_model.md`; built in 0.3.5 (ED-51) |
 | ED-04 | Mobile auth: OIDC + PKCE, short-lived access token, rotating refresh token | M3 | note in `data_model.md`, no OpenAPI change |
 | ED-05 | Separate narrow DB role and pool for `identity` lookups before M4 | M1 now, M4 change | note in `data_model.md` |
 | ED-06 | Audit retention, offboarding and DSAR deletion through a dedicated retention role | M4 | note in `data_model.md` |
@@ -54,6 +54,9 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-48 | A picture picked in a form but never saved is deleted (0.3.5): the web Photo field uploads with `purpose: picture`, which marks the attachment `pending_picture`; setting it as `image_attachment_id` (asset or model) clears the mark in the same transaction; the form deletes every upload of its session that is not saved (a replaced pick at once; Cancel, leaving or closing the tab with a `keepalive` DELETE); `attachment.sweep` archives and purges marked uploads older than 24 h that are not a picture; files of the Attachments tab, custody photos and import files are never marked; a replaced SAVED photo stays under Attachments (ED-46 unchanged) | M3 | migration 0220 (`attachment.pending_picture`, CHECK photo of an asset or model, partial index); contract: optional `purpose` on `AttachmentCreate`; env `FILES_PENDING_PICTURE_MAX_AGE_SECONDS` (86400) |
 | ED-49 | Loans and repairs on the phone (0.3.4): a Loaner pool entry with the pools' counts; quick check-out with the web desk's rules (borrower by badge scan or search, due date from the pool with chips, devices scanned one after another and each lent at once with its own key, a device refused by its status before any request, the desk's words), lend next available, bulk check-in by scan, open loans with overdue badges; Log a repair and Close repair with the web dialogs' rules (cost in the organisation's currency, the in-repair status, photos, the repair's ETag; a checked-out asset is checked in first, no forced check-in); the card's repairs and last check-out and check-in photos; every write (loans, returns, repairs, new assets) through the one retry queue with the 0.3.3 guarantees (M3-FLOW-04, -05) | M3 | no contract, schema or migration change |
 | ED-50 | Quick-create from a scan (0.3.4): Create asset only for `asset:create`; decided from the code alone, never from the server: an Asset Tracker label (QR URL or label code) is never adopted; any other code becomes the tag, the serial or neither, with a default from its shape (the organisation's tag prefixes -> tag; EAN/UPC digits -> neither; else serial); the photo is uploaded after the create, scanned clean and set with the asset's ETag (ED-46) (M3-FLOW-06) | M3 | no contract, schema or migration change |
+| ED-51 | Stocktake (0.3.5): `stocktake` and `stocktake_item` with the expected set snapshotted at the start (a place with or without its sublocations, a saved filter, a category or their intersection; not archived, lost or checked out to a person or asset; at most 10,000) and the counts read from the items; scans classified found / unexpected / unknown (out of scope looks unknown), a second scan never counts twice; manual marks; completion with mark lost / move / ignore through the asset services, each in its own savepoint, mark lost and move needing `asset:update`; `stocktake:read` / `stocktake:manage` for the Asset manager, Technician and Auditor, never the Viewer; the scan throttle counted inside the request's transaction; the variance CSV (M3-STK-01) | M3 | `openapi.yaml` (tag Stocktakes, 9 operations, problem code `stocktake-closed`, export resource `stocktake_items`), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0230 |
+| ED-52 | Stocktake on the phone (0.3.5): Home's Stocktake for `stocktake:manage`; the sessions, a new stocktake of a place or a saved filter, the counting screen with the continuous scanner strip and haptics, the unexpected sheet (Move / Ignore / Flag kept on the phone), Finish with the missing marked lost only for `asset:update`; every write through the retry queue in strict order per stocktake (`inOrder`); the open session reopened after the app is killed (M3-STK-02) | M3 | no contract or schema change; no new app module (Expo Go) |
+| ED-53 | Stocktake on the web (0.3.5): **Stocktakes** in the sidebar for `stocktake:read`; the list, New stocktake by place, saved filter or category; one stocktake with live counts, scan or type to confirm (a key per scan), the filter tabs incl. Misplaced, Found / Missing / Undo, per-item and bulk resolutions kept in the tab until Finish, Finish with defaults and overrides, Cancel, the variance CSV; no `If-Match` on complete and cancel (M3-STK-03) | M3 | API filter `misplaced=true` on the items and their CSV (contract, API.md, api-client); web only otherwise |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -75,6 +78,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Rationale.** The stocktake workflow is driven by the mobile scanner; building the tables before the client exists would freeze a shape nobody has exercised.
 - **Consequences.** No stocktake tables, endpoints or permissions in this folder. `data_model.md` carries a short "Planned M3" note listing the entities. Plan 5.2 still counts stocktake as an MVP Must; it ships with M3, not M2.
 - **Milestone.** M3.
+- **Built in 0.3.5 (ED-51, ED-52, ED-53).** The tables, endpoints and permissions exist since migration 0230 (`data_model.md` section 3.10). Differences from the note above: no draft status (a stocktake starts `open`), the counters are read from the items instead of stored, "found in another location" is the derived `misplaced` flag, and a stocktake can also start from a saved asset filter.
 
 ## ED-04. Mobile authentication: OIDC with PKCE, short-lived access token, rotating refresh token
 
@@ -1348,3 +1352,166 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   set as the photo once the asset is created". Tests: unit, screen and live (an unknown Code128 tag created by the
   asset manager with its photo set, a taken tag, a technician refused).
 - **Milestone.** M3 (0.3.4).
+
+## ED-51. Stocktake: the session, the snapshot, one count per asset, completion through the asset services
+
+- **Decision** (0.3.5; story M3-STK-01; ED-03 placed it in M3).
+  - **Two tables** (migration 0230, `data_model.md` section 3.10). `app.stocktake` is the session: name, status `open`
+    -> `in_progress` (at the first count) -> `completed` or `cancelled`, what defined the expected set (`location_id`
+    with `include_sublocations`, `category_id`, `saved_view_id`, and the `filters` copied at the start, so changing or
+    deleting the view later changes nothing; the view column is `ON DELETE SET NULL` of that column only), the note, who
+    started, completed or cancelled it and when, and `version`. **The counts are not stored**: they are one indexed
+    aggregate over the items, so two phones scanning at once never write the session row. `app.stocktake_item` has one
+    row per expected asset (the snapshot) and one per unexpected or unknown scan: `asset_id` (null for an unknown
+    code), the `code` and its generated `code_key`, `expected`, `expected_location_id`, `result` (`found`, `missing`,
+    `unexpected`, `unknown`; null = pending), `method` (`scan` or `manual`), `scanned_location_id`, who counted it and
+    when, and what completion did (`resolution` `mark_lost` / `move` / `ignore`, `resolution_status` `applied` /
+    `failed`, `resolution_error`, `resolved_at/by`). Partial unique indexes on `(tenant, stocktake, asset)` and, for
+    rows without an asset, `(tenant, stocktake, code_key)`: a second scan of the same asset or code finds the row
+    instead of adding one, so nothing is ever counted twice, whoever scans. CHECKs keep the combinations honest (an
+    expected row is an asset and only found, missing or pending; unknown exactly when there is no asset). Composite
+    foreign keys and FORCE RLS through `apply_tenant_conventions`, as every tenant table.
+  - **The snapshot**, taken in the start's transaction: the live assets of the place (with everything below it unless
+    `include_sublocations=false`), of the saved view's filters, of the category, or their intersection, inside the
+    caller's locations. A saved view is the caller's own or a shared one; its filters are the web list's state,
+    translated to the API's names (`person_id` -> `assigned_person_id`, `assigned` yes / no, empty values dropped).
+    **Not expected**: archived assets, assets marked lost, and assets checked out to a person or to another asset (they
+    are not on the shelf); an asset checked out to a place is expected. At most 10,000 assets (`422 too-many`). The name
+    defaults to "<place, view or category> <date>".
+  - **Scans** (`POST /v1/stocktakes/{id}/scans`, `Idempotency-Key` required, body `{code, location_id?}`; the code is
+    read as `scan/resolve` reads it: label URL or code, tag, exact serial). An expected asset is `found`; an asset the
+    caller may see that is not expected is `unexpected`, recorded once with where it is registered; anything else (no
+    asset, another organisation's, outside the caller's locations) is `unknown` with the same answer, so a scan never
+    tells whether a code exists elsewhere (ED-26). A second scan by anyone, with any key, answers `duplicate: true` and
+    changes nothing; the same key replays the stored answer. **Misplaced** is derived: found at a place that is neither
+    where the asset is registered nor above it. A serial shared by two assets is `409 conflict` (scan the label).
+  - **Marks** (`POST .../items/{item_id}/mark`, `found` / `missing` / `pending` to take a mark back): the Found / Missing
+    buttons, only for expected assets (`422 not-expected`); a later scan of a missing asset makes it found.
+  - **Concurrency.** A scan holds the session row `FOR SHARE` (scans run side by side) and its item `FOR UPDATE`;
+    complete and cancel take the session row `FOR UPDATE`, so they wait for the scans in flight, and a scan after them
+    is `409 stocktake-closed` (the new problem code; also for marks, complete and cancel of a closed stocktake).
+  - **Completion** (`POST .../complete`, key required, `If-Match` optional; body `missing_action` ignore | mark_lost,
+    `unexpected_action` ignore | move, `resolutions[{item_id, action}]`, `note`): every expected asset not counted
+    becomes `missing`; then each item's resolution runs **through the asset services**, each in its own savepoint:
+    `mark_lost` is the asset's mark-lost (lost status, an open custody period closed), `move` moves it to where it was
+    counted (`mark-found` there for an asset marked lost), `ignore` is recorded only. History and audit say what
+    changed (`asset.marked_lost`, `asset.moved`, `asset.marked_found`, and `stocktake.created`, `stocktake.completed`,
+    `stocktake.cancelled`), with the stocktake's name in the note. One that fails (the asset changed meanwhile) is kept
+    on the item (`resolution_status: failed`, `resolution_error`) and listed in `failures`; the others still apply.
+    **Marking lost and moving also need `asset:update`** and act only inside that permission's scope (`403`
+    otherwise): an Auditor completes with Ignore only. Cancel ends the stocktake without changing any asset.
+  - **Permissions.** `stocktake:read` (list, get, variance, items) and `stocktake:manage` (start, scan, mark, complete,
+    cancel), held by the Asset manager, the Technician and the Auditor; the Administrator holds `*`. **The Viewer holds
+    neither, not even read** (founder decision 2026-12-01, "never a Viewer": a stocktake records found, missing and
+    misplaced, a change to the records, and its lists show where things are not). The Auditor's description becomes
+    "Read-only including the audit log; runs stocktakes". The migration updates existing tenants and replaces
+    `app.provision_tenant` from its 0100 definition.
+  - **Location scope** (ED-26). The two permissions are not org-only: a location-scoped assignment grants them. A
+    stocktake is inside a scope by its place; one without a place (a filter or a category only) is outside every scope.
+    A scoped user must give a place when starting (`422 required`). Items and counts cover only the assets inside the
+    caller's locations, so two people with different scopes can read different counts of one stocktake.
+  - **Variance and CSV.** `GET .../variance`: the counts, the progress, how many items need attention (missing +
+    pending + unexpected + unknown + misplaced) and, once completed, what the resolutions did. `GET .../items` filters
+    `result`, `variance=true`, `misplaced=true`, `q`. The CSV is an export of its own resource `stocktake_items`
+    (`export_job.resource` CHECK extended; filters `stocktake_id` plus the item filters), needing `export:run` and
+    `stocktake:read`.
+  - **The scan-resolve throttle inside the request's transaction.** Unknown codes count towards the miss limit of
+    `GET /v1/scan/resolve` (`SCAN_RESOLVE_MAX_MISSES`, 60 per 15-minute window per user; `429` with `Retry-After`).
+    The stocktake's scan records the miss in its own (keyed) transaction (`assertAllowedIn` / `recordMissIn`); the
+    old way opened a second connection per scan, and under many parallel scans every request held one connection while
+    waiting for another, so the pool ran dry. Found by the "two auditors at once" e2e test. A miss of a request that
+    fails is rolled back with it. `GET /v1/scan/resolve` itself is unchanged.
+- **Rationale.** A snapshot makes "missing" mean "was here when we started", whatever moves during the count. Keeping
+  one row per asset with a unique index is what makes concurrent scanning and retried requests safe without locking the
+  session. Completion goes through the asset services so a stocktake changes assets exactly as the asset pages do, with
+  the same history, audit and permission checks.
+- **Consequences.** Migration 0230 (`schema.sql`, `data_model.md`, `schema.prisma` pulled); contract: tag Stocktakes
+  (9 operations), `stocktake-closed`, export resource `stocktake_items`, later the `misplaced` filter (ED-53);
+  api-client and API.md regenerated. API: module `src/stocktakes/`, the export runner, `ThrottleService.blockedForIn` /
+  `hitIn`. Tests: `test/stocktakes/stocktakes.e2e.test.ts` (snapshot rules, classification, replayed key, two auditors
+  at once, marks, misplaced, completion with history and audit, a failing resolution, roles, cancel, saved view and
+  category, a site-limited technician, another tenant, the CSV), the role matrix, route rules, route and scoped replay
+  over every stocktake route and both tables, and the performance budget (`PERF=1`, `test/perf/stocktake-perf`): a
+  2,000-asset start in 101 ms (budget 2 s), 200 scans p95 27 ms (150 ms), the first item page 34 ms (300 ms),
+  completing 1,800 missing in 1.0 s (3 s).
+- **Milestone.** M3 (0.3.5).
+
+## ED-52. Stocktake on the phone: count by scanning, decide on the spot, every write in order
+
+- **Decision** (0.3.5; story M3-STK-02; wireframe MOB-06; Expo Go only, ED-44).
+  - **Who.** Home's **Stocktake** is active for `stocktake:manage` (Technician, Asset manager, Auditor, Administrator;
+    never a Viewer). This replaces the 0.3.2 stand-in (`asset:read` + `location:read` and `asset:update` or
+    `audit:read`) that held the founder's rule until the permission existed. When a stocktake is open on this phone,
+    Home shows **Continue the stocktake**.
+  - **Screens.** **Stocktakes** (In progress, Completed; **+ New**). **New stocktake**: a place (with **Include them** /
+    **This place only** for the rooms and shelves below it) or a saved filter, an optional name; a user limited to some
+    locations must pick a place. **The counting screen**: the progress and "34 of 55 found", counters (they switch the
+    list), the continuous scanner strip of ED-49 with haptics (a new find succeeds; a repeat or an unexpected asset
+    warns; an unknown code errs), the **Last:** line with the answer (tap it to open the card), the list of what is not
+    yet counted a page at a time with **Found** / **Missing** on each row. **Finish**: the summary, **Mark the N missing
+    as lost** (only with `asset:update`), a note, **Submit**, **Keep open**, **Cancel the stocktake** (asked twice).
+  - **The unexpected sheet**: **Move to <place>** (only with `asset:update` and on a stocktake that has a place),
+    **Ignore**, **Flag for review**, **Open the asset**, **Decide later**. The choice is kept on the phone, per item,
+    in `outbox/stocktake.json`; Submit sends Move and Ignore as `resolutions`, `unexpected_action: ignore` and
+    `missing_action` from the switch. **Flag** sends nothing: the server's default (ignore) applies if the phone
+    submits, so Finish warns and offers **Keep open** to let someone decide on the web.
+  - **One queue, strictly in order.** Start, every scan, every mark, the completion and the cancel go through the retry
+    queue of ED-47 with the key made when the person acted. All writes of one stocktake share the queue key
+    `stocktake:<id>` and carry the new opt-in flag `inOrder`: a later write waits behind an earlier one not yet sent, so
+    a scan never overtakes another and the completion waits for every scan. `Outbox.onSettled` lets the screen show the
+    answer of a scan sent later by a drain. The phone never sends `location_id`: the stocktake's place is where it counts.
+  - **Resume.** The memory file holds the session the person is in and the decisions, bound to the server and the
+    sign-in and wiped with the queue (sign-out, a sign-in ended elsewhere, another server). At launch Home reopens, once,
+    the session that was open when the app was killed (not one entered later in the same run).
+  - **200 scans stay responsive**: memoized rows, stable callbacks, no list refetch per scan (the counts come with each
+    answer); a unit test checks it.
+- **Rationale.** The server already decides what a scan is and keeps the counts; the phone's work is fast feedback and
+  never losing or reordering a write. Keeping the unexpected decisions on the phone needs no new API; Flag is the only
+  choice without a server state, so Finish says what will happen to it.
+- **Consequences.** No contract, schema or migration change; no new app module. App: `stocktake.ts`, `stocktake-api.ts`,
+  `stocktake-memory.ts`, `stocktake-context.tsx`, the queue's `inOrder` and `onSettled`, `outbox/stocktake.json`;
+  screens `StocktakesScreen` (`/stocktakes`), `NewStocktakeScreen` (`/stocktake-new`), `StocktakeScreen`
+  (`/stocktake/[id]`); Home's entry and Continue card. Tests: mobile unit 30 suites / 296 tests; live 85 passed, 2
+  skipped, with `live-stocktake.test.ts` 12/12 in both fetch variants (a room; found, again, unexpected, unknown; marks;
+  completion with mark lost and move; a scan whose answer is lost resent with its key, counts not doubled; two phones on
+  one session; an Auditor refused mark lost and move and completing with ignore; a Viewer refused; a site-limited
+  technician). Only a phone can confirm: the camera's read rate in continuous scanning, the haptics, the sheet over the
+  camera with TalkBack and VoiceOver, long lists at large text, reopening after Expo Go is killed. Open: Flag has no
+  server state.
+- **Milestone.** M3 (0.3.5).
+
+## ED-53. Stocktake on the web: follow, confirm and settle
+
+- **Decision** (0.3.5; story M3-STK-03; wireframe WEB-18).
+  - **Who.** **Stocktakes** in the sidebar (icon `clipboard-check`) for `stocktake:read`; starting, scanning, marking,
+    finishing and cancelling need `stocktake:manage` (without it the page says "You can follow this stocktake").
+  - **The list**: tabs **In progress**, **Completed**, **Cancelled**; name, what is counted, status, a progress bar,
+    Expected / Found / Missing / Unexpected, started; read again every 15 s on In progress. **New stocktake**: Place with
+    **Include everything inside it**, Saved filter, Category, Name, Note (at least one of the three; a scoped user picks
+    a place inside their locations).
+  - **One stocktake** (`/stocktakes/view?id=`): the header with progress and who started it; the counts read again
+    every 5 s while it is open and the tab is visible. **Scan or type tag to confirm**: each code is sent with a key of
+    its own; a USB scanner works anywhere on the page; the last result is announced. Filter tabs **Expected**, **Not
+    counted**, **Found**, **Missing**, **Unexpected**, **Unknown**, **Misplaced** (the API's `misplaced=true`, added
+    for this tab so every page is full), **Needs attention**, and a search. Rows link to the asset's History tab.
+    **Found** / **Missing** / **Undo** per expected row.
+  - **Resolutions**: a **When finishing** choice per item (Default, Mark lost, Move here, Ignore) and the same for the
+    selected rows in bulk; kept in the tab's session storage until Finish. **Finish stocktake...**: the variance, the
+    defaults for missing and for unexpected assets, the per-item overrides, the plan ("Completing will mark 2 lost,
+    move 1 and ignore 3"), a note; the answer lists applied, failed and ignored, and what could not be done. **Cancel
+    stocktake** with an optional reason. A completed stocktake shows each item's resolution and whether it was done or
+    failed, with the error.
+  - **Without `asset:update`** Mark lost and Move are disabled ("needs asset editing") and a banner says the stocktake
+    can be finished with Ignore only.
+  - **Export variance (CSV)** only with `export:run` (export resource `stocktake_items`).
+  - **No `If-Match`** on complete and cancel: phones keep counting while the page is open and would make every Finish a
+    conflict; the `Idempotency-Key` makes a resend safe and the server serialises completion with the scans (ED-51).
+  - **No audit-log link**: the web has no audit-log page yet; the asset's History shows what a stocktake changed.
+- **Rationale.** The web is where a stocktake is reviewed and settled; the phone is where it is counted. Both read the
+  same counts from the server, so either can finish.
+- **Consequences.** API: the `misplaced=true` filter on the items and their CSV (contract, API.md, api-client). Web:
+  `app/(app)/stocktakes/**`, `components/stocktakes/**`, `lib/stocktakes/**`, the messages, the mock API with an
+  Auditor account (`audrey.auditor@example.org`). Tests: web unit 984; mock e2e `e2e/stocktakes.spec.ts` 6/6, axe
+  `e2e/a11y-stocktakes.spec.ts` 40/40 (light and dark, 375, 768 and 1440 px), the full mock suite 898/898; real-stack
+  `e2e-real/stocktake.spec.ts` 5/5.
+- **Milestone.** M3 (0.3.5).

@@ -491,10 +491,11 @@ describe('AssetCardScreen', () => {
     expect(screen.getByLabelText('Photo of Chromebook 3100')).toBeTruthy();
   });
 
-  it('a technician gets the allowed custody actions as buttons (0.3.3); a repair still comes in 0.3.4', async () => {
+  it('a technician gets the allowed custody actions as buttons (0.3.3) and Log a repair (0.3.4)', async () => {
     const a = asset();
     const allowed = ['checkout', 'transfer', 'open_repair', 'update'];
     const onAction = jest.fn();
+    const onLogRepair = jest.fn();
     await wrap(
       <AssetCardScreen
         api={fakeApi(() => found(a, allowed), routesFor(a))}
@@ -502,21 +503,23 @@ describe('AssetCardScreen', () => {
         handoff={{ result: found(a, allowed) as never, startedAt: 0, source: 'camera' }}
         onBack={jest.fn()}
         onAction={onAction}
+        onLogRepair={onLogRepair}
       />,
     );
     expect(screen.getByTestId('card-action-checkout')).toHaveTextContent('Check out');
     expect(screen.getByTestId('card-action-transfer')).toHaveTextContent('Transfer');
-    expect(screen.getByTestId('card-action-open_repair')).toHaveTextContent(
-      /Log a repair.*Coming in 0\.3\.4/,
-    );
+    expect(screen.getByTestId('card-action-open_repair')).toHaveTextContent('Log a repair');
     expect(screen.queryByTestId('card-action-checkin')).toBeNull();
     // the buttons: Back, the server's custody actions in the wireframe's order, Scan next
     expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
       'Back to the scanner',
       'Check out',
       'Transfer',
+      'Log a repair',
       'Scan next',
     ]);
+    await fireEvent.press(screen.getByTestId('card-action-open_repair'));
+    expect(onLogRepair).toHaveBeenCalledWith(expect.objectContaining({ id: a.id }));
     await fireEvent.press(screen.getByTestId('card-action-transfer'));
     expect(onAction).toHaveBeenCalledWith('transfer', expect.objectContaining({ id: a.id }));
     await screen.findByText('Main building / Room 204');

@@ -122,6 +122,7 @@ export function CustodyScreen({
   uploader,
   onClose,
   onScanNext,
+  onLogRepair,
   feedback = haptics,
   pickPicture = pickFromGallery,
   prepare = preparePhoto,
@@ -138,6 +139,8 @@ export function CustodyScreen({
   uploader: FileUploader;
   onClose: () => void;
   onScanNext: () => void;
+  /** Roles that manage repairs: after a Poor or Damaged check-in, open the repair sheet (0.3.4). */
+  onLogRepair?: () => void;
   feedback?: Feedback;
   pickPicture?: () => Promise<Picture | null>;
   prepare?: typeof preparePhoto;
@@ -407,7 +410,13 @@ export function CustodyScreen({
       if (kind !== 'checkin' && targetType === 'person' && target) {
         void outbox.rememberPerson({ id: target.id, label: target.label });
       }
-      setStep({ kind: 'done', done: outcome.done, summary, notes: outcome.notes, at: clock() });
+      setStep({
+        kind: 'done',
+        done: outcome.done as CustodyDone,
+        summary,
+        notes: outcome.notes,
+        at: clock(),
+      });
       return;
     }
     if (outcome.status === 'queued') {
@@ -446,6 +455,7 @@ export function CustodyScreen({
         clock={clock}
         onScanNext={onScanNext}
         onClose={onClose}
+        {...(kind === 'checkin' && mayNeedRepair(condition) && onLogRepair ? { onLogRepair } : {})}
       />
     );
   }
@@ -687,9 +697,9 @@ export function CustodyScreen({
               />
               {mayNeedRepair(condition) ? (
                 <Banner tone="info" title="Needs a repair?" testID="custody-repair-hint">
-                  Logging a repair from the phone arrives in 0.3.4. For now, check it in here
-                  (choose a status such as In repair if your organisation has one), then log the
-                  repair in the web app: the asset's page, Repairs, Log repair.
+                  {onLogRepair
+                    ? 'Check it in here, then press Log a repair on the next screen: the repair can move it to a status such as In repair.'
+                    : 'Check it in here (choose a status such as In repair if your organisation has one). Someone who manages repairs can log the repair.'}
                 </Banner>
               ) : null}
               {returnable.length > 0 ? (
@@ -779,6 +789,7 @@ function DoneView({
   clock,
   onScanNext,
   onClose,
+  onLogRepair,
 }: {
   api: TypedClient | null;
   kind: CustodyKind;
@@ -788,6 +799,7 @@ function DoneView({
   clock: () => number;
   onScanNext: () => void;
   onClose: () => void;
+  onLogRepair?: () => void;
 }) {
   const t = useTheme();
   const { done } = step;
@@ -877,7 +889,20 @@ function DoneView({
           testID="custody-undo"
         />
       ) : null}
-      <Button label="Scan next" onPress={onScanNext} testID="custody-scan-next" />
+      {onLogRepair && undo !== 'done' ? (
+        <Button
+          label="Log a repair"
+          onPress={onLogRepair}
+          accessibilityHint="Opens the repair sheet for this asset"
+          testID="custody-log-repair"
+        />
+      ) : null}
+      <Button
+        label="Scan next"
+        variant={onLogRepair ? 'secondary' : 'primary'}
+        onPress={onScanNext}
+        testID="custody-scan-next"
+      />
       <Button label="Done" variant="secondary" onPress={onClose} testID="custody-close" />
     </Screen>
   );

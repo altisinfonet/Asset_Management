@@ -21,7 +21,7 @@ import { useTheme } from './theme';
  * remove it. Optional: a photo that cannot be sent never blocks the action.
  */
 export type PhotoStatus =
-  'preparing' | 'uploading' | 'scanning' | 'ready' | 'later' | 'failed' | 'rejected';
+  'preparing' | 'uploading' | 'scanning' | 'ready' | 'later' | 'kept' | 'failed' | 'rejected';
 
 export interface SheetPhoto {
   /** Local id of the row. */
@@ -43,6 +43,8 @@ export function photoStatusText(p: SheetPhoto): string {
       return 'Uploaded, being checked for viruses';
     case 'ready':
       return 'Ready';
+    case 'kept':
+      return 'Uploaded and set as the photo once the asset is created';
     case 'later':
       return 'No connection: sent with the action when the connection is back';
     case 'rejected':

@@ -10,7 +10,8 @@ import type { ReactElement } from 'react';
 import * as ReactNative from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NetworkError } from '@/lib/auth-client';
-import { type FileUploader, sendCustody, uploadPhoto } from '@/lib/custody-api';
+import { sendAction } from '@/lib/actions';
+import { type FileUploader, uploadPhoto } from '@/lib/custody-api';
 import { Outbox, type OutboxSnapshot } from '@/lib/outbox';
 import type { OutboxValue } from '@/lib/outbox-context';
 import { OutboxBanner } from '@/ui/OutboxBanner';
@@ -193,11 +194,7 @@ async function queueFor(api: TypedClient, uploader: FileUploader = okUploader) {
       },
     },
     owner: 'x s',
-    send: (e) =>
-      sendCustody(api, e.kind, e.assetId, e.body, {
-        key: e.key,
-        ...(e.ifMatch ? { ifMatch: e.ifMatch } : {}),
-      }),
+    send: (e) => sendAction(api, e),
     upload: async (e, p, onProgress) => ({
       id: (await uploadPhoto(api, uploader, e.assetId, p, onProgress)).id,
     }),
@@ -459,7 +456,7 @@ describe('check-out (MOB-04)', () => {
 // ------------------------------------------------------------------------------- check-in, transfer
 
 describe('check-in (MOB-05) and transfer', () => {
-  it('check-in: from whom, condition Damaged offers the repair hint (0.3.4), status after, location kept', async () => {
+  it('check-in: from whom, condition Damaged offers the repair hint, status after, location kept', async () => {
     const s = server({
       asset: asset({ current_assignment: OUT }),
       allowed: ['checkin', 'transfer'],
@@ -468,7 +465,10 @@ describe('check-in (MOB-05) and transfer', () => {
     expect(await screen.findByTestId('custody-holder')).toHaveTextContent('From J. Okafor');
     expect(screen.queryByTestId('custody-repair-hint')).toBeNull();
     await fireEvent.press(screen.getByTestId('custody-condition-damaged'));
-    expect(screen.getByTestId('custody-repair-hint')).toHaveTextContent(/arrives in 0\.3\.4/);
+    // without repair:manage the hint names who can log it (and no Log a repair afterwards)
+    expect(screen.getByTestId('custody-repair-hint')).toHaveTextContent(
+      /Someone who manages repairs/,
+    );
     await fireEvent.press(await screen.findByTestId('custody-status-s9'));
     expect(await screen.findByTestId('custody-location-value')).toHaveTextContent('Room 204');
     await fireEvent.changeText(screen.getByTestId('custody-note'), 'cracked screen');
@@ -479,6 +479,19 @@ describe('check-in (MOB-05) and transfer', () => {
     // the location did not change, so it is not sent
     expect(post!.body).toEqual({ condition: 'damaged', status_id: 's9', note: 'cracked screen' });
     expect(screen.getByTestId('custody-done-title')).toHaveTextContent('Checked in');
+    expect(screen.queryByTestId('custody-log-repair')).toBeNull();
+  });
+
+  it('check-in Damaged by a role that manages repairs: Log a repair on the done screen (0.3.4)', async () => {
+    const s = server({ asset: asset({ current_assignment: OUT }), allowed: ['checkin'] });
+    const onLogRepair = jest.fn();
+    await openSheet('checkin', s, { onLogRepair });
+    await fireEvent.press(await screen.findByTestId('custody-condition-poor'));
+    expect(screen.getByTestId('custody-repair-hint')).toHaveTextContent(/press Log a repair/);
+    await fireEvent.press(screen.getByTestId('custody-submit'));
+    await screen.findByTestId('custody-done');
+    await fireEvent.press(screen.getByTestId('custody-log-repair'));
+    expect(onLogRepair).toHaveBeenCalled();
   });
 
   it('check-in to another location sends checkin_location_id', async () => {
@@ -642,7 +655,7 @@ describe('the retry queue on screen (MOB-10)', () => {
     expect(screen.getByTestId('queue-empty')).toBeTruthy();
   });
 
-  it("Home's Check out, Check in and Transfer are active and start the scanner; repairs still say when", async () => {
+  it("Home's Check out, Check in, Transfer and Repairs start the scanner; Loaner pool opens the pools (0.3.4)", async () => {
     const onStart = jest.fn();
     const me = {
       user: { display_name: 'Tess' },
@@ -653,15 +666,18 @@ describe('the retry queue on screen (MOB-10)', () => {
         'asset:checkin',
         'asset:transfer',
         'repair:manage',
+        'loaner:checkout',
       ],
       location_scope: null,
     } as never;
+    const onLoaners = jest.fn();
     await wrap(
       <HomeScreen
         me={me}
         api={null}
         onScan={jest.fn()}
         onStart={onStart}
+        onLoaners={onLoaners}
         outbox={{ snapshot: snap([entry()]), drain: jest.fn() }}
         onViewQueue={jest.fn()}
       />,
@@ -671,7 +687,10 @@ describe('the retry queue on screen (MOB-10)', () => {
       await fireEvent.press(screen.getByTestId(`action-${k}`));
       expect(onStart).toHaveBeenLastCalledWith(k);
     }
-    expect(screen.getByTestId('action-repairs')).toHaveTextContent(/coming in 0\.3\.4/);
+    await fireEvent.press(screen.getByTestId('action-repairs'));
+    expect(onStart).toHaveBeenLastCalledWith('repair');
+    await fireEvent.press(screen.getByTestId('action-loaners'));
+    expect(onLoaners).toHaveBeenCalled();
   });
 });
 

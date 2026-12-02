@@ -4,6 +4,8 @@ import { ActivityIndicator, Image, Pressable, Text as RNText, View } from 'react
 import {
   type AssetCard,
   cardFromResolve,
+  type CustodyPhotos,
+  custodyPhotos,
   enrichCard,
   formatDay,
   type Handoff,
@@ -11,7 +13,9 @@ import {
 } from '@/lib/asset-card';
 import { type CustodyKind, custodyActions, TITLES } from '@/lib/custody';
 import type { OutboxSnapshot } from '@/lib/outbox';
-import { cardActions, problemText, resolveCode, type ScanOutcome } from '@/lib/scan';
+import { formatMoney, isOpen, type Repair, STATUS_LABELS } from '@/lib/repairs';
+import { listAssetRepairs } from '@/lib/repairs-api';
+import { problemText, resolveCode, type ScanOutcome } from '@/lib/scan';
 import { clock, scanTimings, type ScanTimings } from '@/lib/scan-timings';
 import { Badge, Banner, Button, Card, ListItem, Screen, Text } from '@/ui/kit';
 import { OutboxBanner } from '@/ui/OutboxBanner';
@@ -23,7 +27,9 @@ type Problem = Exclude<ScanOutcome, { kind: 'asset' }>;
  * MOB-03, the asset quick view (M3-SCAN-02): picture, tag, name, status, who has it and until when,
  * then location, model, category and serial, and the actions this user may take on it now (the
  * server's `allowed_actions`): **Check in**, **Check out** and **Transfer** open their sheet (0.3.3,
- * M3-FLOW-01); **Log a repair** arrives in 0.3.4. An action of this asset still waiting in the retry
+ * M3-FLOW-01); **Log a repair** opens the repair sheet (0.3.4, M3-FLOW-05). Below: the asset's open
+ * and recent **Repairs** (each open one with **Close repair** for roles that manage repairs) and the
+ * photos of its last check-out and last check-in. An action of this asset still waiting in the retry
  * queue is shown, and new actions wait until it is sent or discarded. Pull down to read it again (it
  * is also read again when a sheet closes); Back returns to the scanner.
  */
@@ -37,6 +43,10 @@ export function AssetCardScreen({
   onViewQueue,
   reloadSignal = 0,
   autoAction,
+  canReadRepairs = false,
+  canManageRepairs = false,
+  onLogRepair,
+  onCloseRepair,
   now = clock,
   timings = scanTimings,
 }: {
@@ -53,8 +63,14 @@ export function AssetCardScreen({
   onViewQueue?: () => void;
   /** Changes when the card should be read again (a sheet closed). */
   reloadSignal?: number;
-  /** Opened from Home's Check out / Check in / Transfer: open that sheet once, if allowed. */
-  autoAction?: CustodyKind;
+  /** Opened from Home's Check out / Check in / Transfer (or Repairs): open that sheet once, if allowed. */
+  autoAction?: CustodyKind | 'repair';
+  /** `repair:read`: the card lists the asset's repairs. */
+  canReadRepairs?: boolean;
+  /** `repair:manage`: open repairs offer **Close repair**. */
+  canManageRepairs?: boolean;
+  onLogRepair?: (card: AssetCard) => void;
+  onCloseRepair?: (card: AssetCard, repair: Repair) => void;
   now?: () => number;
   timings?: ScanTimings;
 }) {
@@ -64,6 +80,8 @@ export function AssetCardScreen({
   );
   const [problem, setProblem] = useState<Problem | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [photos, setPhotos] = useState<CustodyPhotos | null>(null);
+  const [repairs, setRepairs] = useState<Repair[] | null>(null);
   const timed = useRef(false);
   const live = useRef(true);
 
@@ -98,10 +116,18 @@ export function AssetCardScreen({
         base = cardFromResolve(outcome.result);
         setCard(base);
       }
-      const full = await enrichCard(api, base);
-      if (live.current) setCard(full);
+      const id = base.id;
+      const [full, photos, list] = await Promise.all([
+        enrichCard(api, base),
+        custodyPhotos(api, id),
+        canReadRepairs ? listAssetRepairs(api, id).catch(() => null) : Promise.resolve(null),
+      ]);
+      if (!live.current) return;
+      setCard(full);
+      setPhotos(photos);
+      setRepairs(list);
     },
-    [api, code],
+    [api, code, canReadRepairs],
   );
 
   const initial = useRef(card);
@@ -121,10 +147,17 @@ export function AssetCardScreen({
   const custody = card ? custodyActions(card.allowed) : [];
   const auto = useRef(false);
   useEffect(() => {
-    if (auto.current || !autoAction || !card || !onAction) return;
+    if (auto.current || !autoAction || !card) return;
+    if (autoAction === 'repair') {
+      if (!onLogRepair) return;
+      auto.current = true;
+      if (card.allowed.includes('open_repair') && pending.length === 0) onLogRepair(card);
+      return;
+    }
+    if (!onAction) return;
     auto.current = true;
     if (custody.includes(autoAction) && pending.length === 0) onAction(autoAction, card);
-  }, [autoAction, card, custody, pending.length, onAction]);
+  }, [autoAction, card, custody, pending.length, onAction, onLogRepair]);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -180,7 +213,10 @@ export function AssetCardScreen({
     );
   }
 
-  const actions = cardActions(card.allowed).filter((a) => a.key === 'open_repair');
+  const mayRepair = card.allowed.includes('open_repair') && !!onLogRepair;
+  // Checked out and the role manages repairs: the server refuses a repair until it is checked in.
+  const repairAfterCheckin =
+    !mayRepair && canManageRepairs && !!card.holder && !card.archived && !!onLogRepair;
   const blocked = pending.length > 0;
   const value = (v: string | null | undefined) => (v === undefined ? 'Loading…' : v || '–');
 
@@ -286,12 +322,12 @@ export function AssetCardScreen({
 
       <Card>
         <Text variant="title">Actions</Text>
-        {actions.length === 0 && custody.length === 0 ? (
+        {!mayRepair && custody.length === 0 ? (
           <Text muted testID="card-no-actions">
             No actions you can take on this asset now. You can look it up.
           </Text>
         ) : null}
-        {blocked && custody.length > 0 ? (
+        {blocked && (custody.length > 0 || mayRepair) ? (
           <Text muted testID="card-blocked">
             An action for this asset is waiting to send. Send or discard it first.
           </Text>
@@ -307,17 +343,116 @@ export function AssetCardScreen({
             testID={`card-action-${k}`}
           />
         ))}
-        {actions.map((a) => (
-          <ListItem
-            key={a.key}
-            title={a.title}
-            subtitle={`Coming in ${a.arrives}`}
-            testID={`card-action-${a.key}`}
+        {mayRepair ? (
+          <Button
+            label="Log a repair"
+            variant={custody.length === 0 ? 'primary' : 'secondary'}
+            size={custody.length === 0 ? 'large' : 'regular'}
+            disabled={blocked}
+            onPress={() => onLogRepair?.(card)}
+            testID="card-action-open_repair"
           />
-        ))}
+        ) : null}
+        {repairAfterCheckin ? (
+          <Text muted testID="card-repair-after-checkin">
+            To log a repair, check it in first: the check-in offers Log a repair.
+          </Text>
+        ) : null}
       </Card>
+
+      {canReadRepairs && repairs && repairs.length > 0 ? (
+        <Card>
+          <Text variant="title">Repairs</Text>
+          {repairs.slice(0, 5).map((r) => (
+            <View key={r.id} style={{ gap: t.space[1] }} testID={`card-repair-${r.id}`}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  gap: t.space[2],
+                  alignItems: 'center',
+                }}
+              >
+                <Text>{r.title}</Text>
+                <Badge
+                  label={STATUS_LABELS[r.status ?? 'open']}
+                  tone={isOpen(r) ? 'warning' : 'success'}
+                  testID={`card-repair-${r.id}-status`}
+                />
+              </View>
+              <Text muted variant="caption">
+                {[
+                  `Reported ${formatDay((r.reported_at ?? '').slice(0, 10))}`,
+                  r.completed_at ? `done ${formatDay(r.completed_at.slice(0, 10))}` : null,
+                  r.cost ? formatMoney(r.cost) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+              {isOpen(r) && canManageRepairs && onCloseRepair ? (
+                <Button
+                  label="Close repair"
+                  variant="secondary"
+                  size="regular"
+                  disabled={blocked}
+                  onPress={() => onCloseRepair(card, r)}
+                  testID={`card-repair-${r.id}-close`}
+                />
+              ) : null}
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
+      {photos?.checkout || photos?.checkin ? (
+        <Card>
+          <Text variant="title">Custody photos</Text>
+          {photos.checkout ? (
+            <PhotoRow
+              title={`Last check-out, ${formatDay(photos.checkout.at.slice(0, 10))}${photos.checkout.who ? ` to ${photos.checkout.who}` : ''}`}
+              urls={photos.checkout.urls}
+              testID="card-checkout-photos"
+            />
+          ) : null}
+          {photos.checkin ? (
+            <PhotoRow
+              title={`Last check-in, ${formatDay(photos.checkin.at.slice(0, 10))}`}
+              urls={photos.checkin.urls}
+              testID="card-checkin-photos"
+            />
+          ) : null}
+        </Card>
+      ) : null}
 
       <Button label="Scan next" variant="secondary" onPress={onBack} testID="card-scan-next" />
     </Screen>
+  );
+}
+
+/** A row of custody photos (signed thumbnails; only photos the virus check passed). */
+function PhotoRow({ title, urls, testID }: { title: string; urls: string[]; testID: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: t.space[1] }} testID={testID}>
+      <Text muted variant="caption">
+        {title}
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+        {urls.map((uri, i) => (
+          <Image
+            key={uri}
+            source={{ uri }}
+            accessibilityLabel={`${title}, photo ${i + 1} of ${urls.length}`}
+            style={{
+              width: 96,
+              height: 96,
+              borderRadius: t.radius.lg,
+              backgroundColor: t.colors.sunken,
+            }}
+            testID={`${testID}-${i}`}
+          />
+        ))}
+      </View>
+    </View>
   );
 }

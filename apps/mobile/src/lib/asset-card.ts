@@ -157,6 +157,64 @@ async function pictureUrl(api: TypedClient, id: string): Promise<string | null> 
   }
 }
 
+/** The photos taken at the asset's last check-out and last check-in (M3-FLOW-02 on the card, 0.3.4). */
+export interface CustodyPhotos {
+  checkout: { at: string; who: string | null; urls: string[] } | null;
+  checkin: { at: string; urls: string[] } | null;
+}
+
+/**
+ * Reads the last check-out's photos (`attachment_ids` of the newest custody period that has some) and
+ * the last check-in's (`checkin_attachment_ids` of the newest returned period that has some) from
+ * `GET /v1/assets/{id}/assignments` (newest first), and each photo's signed thumbnail. Only photos the
+ * virus check passed (`clean`) are shown; one that cannot be read is left out. Never throws.
+ */
+export async function custodyPhotos(api: TypedClient, assetId: string): Promise<CustodyPhotos> {
+  let periods: Array<{
+    checked_out_at: string;
+    checked_in_at?: string | null;
+    attachment_ids?: string[];
+    checkin_attachment_ids?: string[];
+    target_name?: string | null;
+  }> = [];
+  try {
+    const { data } = await api.GET('/v1/assets/{id}/assignments', {
+      params: { path: { id: assetId }, query: { limit: 10 } },
+    });
+    periods = (data?.data ?? []) as typeof periods;
+  } catch {
+    return { checkout: null, checkin: null };
+  }
+  const out = periods.find((p) => (p.attachment_ids ?? []).length > 0);
+  const back = periods.find((p) => p.checked_in_at && (p.checkin_attachment_ids ?? []).length > 0);
+  const [outUrls, backUrls] = await Promise.all([
+    out ? cleanThumbs(api, out.attachment_ids!) : Promise.resolve([]),
+    back ? cleanThumbs(api, back.checkin_attachment_ids!) : Promise.resolve([]),
+  ]);
+  return {
+    checkout:
+      out && outUrls.length > 0
+        ? { at: out.checked_out_at, who: out.target_name ?? null, urls: outUrls }
+        : null,
+    checkin: back && backUrls.length > 0 ? { at: back.checked_in_at!, urls: backUrls } : null,
+  };
+}
+
+async function cleanThumbs(api: TypedClient, ids: string[]): Promise<string[]> {
+  const found = await Promise.all(
+    ids.slice(0, 3).map(async (id) => {
+      try {
+        const { data } = await api.GET('/v1/attachments/{id}', { params: { path: { id } } });
+        if (!data || data.scan_status !== 'clean') return null;
+        return data.thumbnail_url ?? data.download_url ?? null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return found.filter((u): u is string => !!u);
+}
+
 /**
  * Hands a scan's result from the scanner to the card screen (by label code) so the card shows without
  * a second lookup, with the moment of the read for the scan-to-result time. Taken once.

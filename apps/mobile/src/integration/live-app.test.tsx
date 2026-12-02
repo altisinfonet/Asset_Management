@@ -108,6 +108,23 @@ async function newPoolWithDevice() {
   return { id: pool.body.id, device };
 }
 
+/** A new place with one asset in it, made by the asset manager in the browser (0.3.5 stocktake). */
+async function newRoomWithAsset() {
+  const web = await webSignIn(SERVER!, 'admin@acme.example');
+  const name = `Walk room ${Date.now().toString(36)}`;
+  const room = await web.post<{ id: string }>('/v1/locations', { name, kind: 'site' });
+  if (room.status !== 201) throw new Error(`location create ${room.status}`);
+  const models = await web.get<{ data: Array<{ category_id: string }> }>('/v1/models?limit=1');
+  const asset = await web.post<{ label_code: string; asset_tag: string }>('/v1/assets', {
+    category_id: models.body.data[0]!.category_id,
+    name: `Walk stocktake ${Date.now().toString(36)}`,
+    location_id: room.body.id,
+  });
+  if (asset.status !== 201) throw new Error(`asset create ${asset.status}`);
+  await web.signOut();
+  return { id: room.body.id, name, asset: asset.body };
+}
+
 /** Sign out the phone named PHONE from the user's Security page (the web's session API). */
 async function signOutFromSecurityPage(email: string) {
   const web = await webSignIn(SERVER!, email);
@@ -254,6 +271,59 @@ async function walk() {
   await fireEvent.press(screen.getByTestId('repair-close-done'));
   expect(await screen.findByText('Walk: cracked screen', {}, { timeout: 10_000 })).toBeTruthy();
   await fireEvent.press(screen.getByTestId('card-back'));
+
+  // 0.3.5: Home's Stocktake > + New > a room > Start > its asset scanned (Found) > Finish > Submit.
+  const room = await newRoomWithAsset();
+  await tab('Home');
+  await fireEvent.press(await screen.findByTestId('action-stocktake', {}, { timeout: 5000 }));
+  expect(await screen.findByTestId('stocktakes-screen', {}, { timeout: 5000 })).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('stocktakes-new'));
+  await type('new-stocktake-place-search', room.name);
+  await fireEvent.press(
+    await screen.findByTestId(`new-stocktake-place-option-${room.id}`, {}, { timeout: 8000 }),
+  );
+  await type('new-stocktake-name', `Walk ${room.name}`);
+  await fireEvent.press(screen.getByTestId('new-stocktake-start'));
+  expect(await screen.findByTestId('stocktake-strip', {}, { timeout: 10_000 })).toBeTruthy();
+  await waitFor(
+    () => expect(screen.getByTestId('stocktake-progress')).toHaveTextContent(/0 of 1 found/),
+    { timeout: 5000 },
+  );
+  await showToCamera(`http://192.168.1.101:3001/s/${room.asset.label_code}`);
+  await waitFor(
+    () =>
+      expect(screen.getByTestId('stocktake-last')).toHaveTextContent(
+        new RegExp(`Last: ${room.asset.asset_tag}\\s*Found`),
+      ),
+    { timeout: 10_000 },
+  );
+  expect(screen.getByTestId('stocktake-progress')).toHaveTextContent(/100%\s*1 of 1 found/);
+  // Expo Go killed in the middle of the stocktake: the app starts again in it, counts from the server.
+  await openApp();
+  expect(await screen.findByTestId('stocktake-strip', {}, { timeout: 10_000 })).toBeTruthy();
+  await waitFor(
+    () => expect(screen.getByTestId('stocktake-progress')).toHaveTextContent(/100%\s*1 of 1 found/),
+    { timeout: 5000 },
+  );
+  await fireEvent.press(screen.getByTestId('stocktake-finish'));
+  expect(await screen.findByTestId('finish-found', {}, { timeout: 5000 })).toHaveTextContent(
+    /Found\s*1/,
+  );
+  await fireEvent.press(screen.getByTestId('finish-submit'));
+  expect(
+    await screen.findByTestId('stocktake-done-text', {}, { timeout: 10_000 }),
+  ).toHaveTextContent(/Stocktake completed/);
+  // reopened from Home at the start, so Done goes back to Home, which no longer offers Continue
+  await fireEvent.press(screen.getByTestId('stocktake-done-button'));
+  expect(await screen.findByTestId('home-screen', {}, { timeout: 5000 })).toBeTruthy();
+  await waitFor(() => expect(screen.queryByTestId('home-resume-stocktake')).toBeNull());
+  await fireEvent.press(screen.getByTestId('action-stocktake'));
+  expect(await screen.findByTestId('stocktakes-screen', {}, { timeout: 5000 })).toBeTruthy();
+  // listed under Completed, Done
+  await waitFor(() => expect(screen.getByText(`Walk ${room.name}`)).toBeTruthy(), {
+    timeout: 5000,
+  });
+  await fireEvent.press(screen.getByTestId('stocktakes-back'));
 
   await tab('Me');
   expect(await screen.findByTestId('me-screen')).toBeTruthy();

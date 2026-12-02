@@ -27,7 +27,6 @@ import { w2 } from './w2-state';
  * cancel. A location-limited user sees only stocktakes of a place inside their locations, and only
  * the items of assets inside them (ED-26).
  */
-type Body = Record<string, unknown>;
 const MAX_EXPECTED = 10_000;
 const STATUSES = ['open', 'in_progress', 'completed', 'cancelled'];
 const RESULTS = ['pending', 'found', 'missing', 'unexpected', 'unknown'];

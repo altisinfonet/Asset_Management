@@ -60,6 +60,15 @@ describe.skipIf(!dbEnabled)('built-in roles in the database', () => {
       expect(permissions, key).not.toContain('export:run');
       expect(permissions, key).not.toContain('view:share');
     }
+    // 0230 (ED-51, founder decision 2026-12-01): technicians, asset managers and auditors run
+    // stocktakes; never a Viewer (not even reading them)
+    for (const key of ['asset_manager', 'technician', 'auditor']) {
+      expect(byKey.get(key), key).toEqual(
+        expect.arrayContaining(['stocktake:read', 'stocktake:manage']),
+      );
+    }
+    expect(byKey.get('viewer')).not.toContain('stocktake:read');
+    expect(byKey.get('viewer')).not.toContain('stocktake:manage');
     // label sheets are seeded per tenant by app.seed_label_templates (0070), not by provision_tenant
     const templates = await tenancy.withTenantTx({ tenantId: fixture.id }, async (trx) => {
       await trx.$executeRaw`select app.seed_label_templates(${fixture.id}::uuid)`;

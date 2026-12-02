@@ -292,6 +292,17 @@ describe('role x operation matrix', () => {
     createLabelBatch: ['tenant_admin', 'asset_manager', 'technician'],
     listLabelBatches: ['tenant_admin', 'asset_manager', 'technician'],
     getLabelBatch: ['tenant_admin', 'asset_manager', 'technician'],
+    // [STK] stocktakes (ED-51, founder decision 2026-12-01): technicians, asset managers, administrators
+    // and auditors, never a Viewer (neither running nor reading them)
+    listStocktakes: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
+    getStocktake: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
+    getStocktakeVariance: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
+    listStocktakeItems: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
+    createStocktake: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
+    scanStocktake: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
+    markStocktakeItem: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
+    completeStocktake: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
+    cancelStocktake: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
   };
   it.each(Object.entries(allowed))('%s is allowed for exactly %j', (operationId, expectedRoles) => {
     const op = operations.find((o) => o.operationId === operationId);

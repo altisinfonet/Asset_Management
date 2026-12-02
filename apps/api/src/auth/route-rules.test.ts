@@ -189,6 +189,26 @@ describe('route access rules', async () => {
     expect(missing).toEqual([]);
   });
 
+  it('implements every Stocktakes operation of the contract (M3-STK-01)', () => {
+    const implemented = new Set(routes.map((r) => `${r.method} ${toTemplate(r.path)}`));
+    const stocktakes = operations.filter((o) => o.tag === 'Stocktakes');
+    expect(stocktakes.map((o) => o.operationId).sort()).toEqual([
+      'cancelStocktake',
+      'completeStocktake',
+      'createStocktake',
+      'getStocktake',
+      'getStocktakeVariance',
+      'listStocktakeItems',
+      'listStocktakes',
+      'markStocktakeItem',
+      'scanStocktake',
+    ]);
+    const missing = stocktakes
+      .filter((o) => !implemented.has(`${o.method} ${o.path}`))
+      .map((o) => `${o.method.toUpperCase()} ${o.path} (${o.operationId})`);
+    expect(missing).toEqual([]);
+  });
+
   it('implements every Imports operation of the contract (M2-IMP-01..07)', () => {
     const implemented = new Set(routes.map((r) => `${r.method} ${toTemplate(r.path)}`));
     const imports = operations.filter((o) => IMPORT_TAGS.has(o.tag));

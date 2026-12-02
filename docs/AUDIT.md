@@ -147,6 +147,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.44 | 2026-12-01 | Release 0.3.3: check out, check in and transfer from the phone; the retry queue (ED-47) | Sheets with the web dialog's rules over the existing custody endpoints, photos (1600 px JPEG, native presigned PUT), done screen with Undo, conflicts reloaded and explained, a persisted retry queue (written before sending, frozen body, same key, order per asset, wiped with the tokens); no API change. Proven live with a chaos proxy: the connection killed after the API applied a check-out, and the app killed mid-drain, each end with exactly one custody period; mobile unit 194, live 51/51 (+2 skipped) with both fetch variants, turbo 24/24 |
 | B.45 | 2026-12-02 | Check-out and check-in photos visible on the web (unreleased, in 0.3.4) | Custody photos are re-linked to the assignment, so the asset's Attachments never listed them and History only counted them: thumbnails under History events (asset and person) with the full-size dialog, a read-only "Check-out and check-in photos" section on the Attachments tab; one list read per assignment, no API change; web unit 942, mock 849/849 (axe light and dark), real-stack 91/91 on a fresh stack (new spec 5/5), turbo 24/24 |
 | B.46 | 2026-12-02 | Release 0.3.4: loans, repairs and quick-create on the phone (ED-49, ED-50) | Loaner pools and quick flows with the web desk's rules (borrower by badge, devices scanned and lent one per request, refusals in the desk's words, next available, bulk check-in, overdue), the repair log (cost, in-repair status, photos, close with the ETag), quick-create from an unknown code for `asset:create` (a label never adopted; tag, serial or neither; photo set after the create), the card's repairs and custody photos; every write through the retry queue; no API change. Proven live: a quick loan whose answer was lost is replayed into exactly one loan; viewer, technician (no create) and a site-limited technician; mobile unit 252, live 73/73 (+2 skipped) with both fetch variants, turbo 24/24 |
+| B.47 | 2026-12-02 | A picture picked in the asset form but never saved is deleted (ED-48; unreleased, in 0.3.5) | Founder report: unsaved Photo-field uploads stayed under Attachments. The form deletes every upload of its session that is not saved (a replaced pick at once; Cancel, leaving, closing the tab with a keepalive DELETE); uploads go with `purpose: picture`, marked `pending_picture` (migration 0220, CHECK: only an asset's or model's photo), cleared when set as the picture; the sweep archives and purges marked uploads older than 24 h that are no picture, never Attachments-tab files, custody photos or import files; API e2e 877/877 direct and pooled (new `pending-picture` 14 = 7 x local and MinIO), web unit 946, mock 852/852, real-stack 94/94 (+1 sweep case skipped there, run alone with a 120 s age: 4/4), turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1840,6 +1841,85 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Open:** extending a loan and a forced check-in for a repair stay web-only (not asked for the phone); a quick-created
   asset queued offline is created without its photo; the device e2e (Maestro or Detox) needs a development build
   (M3-MOB-02).
+
+---
+
+### B.47 A picture picked in the asset form but never saved is deleted - 2026-12-02 (no version; listed under 0.3.5)
+
+- **Scope:** branch `photo-orphans` from `main` (`8ed09cf`), rebased on `main` (`c44ec3a`, 0.3.4). Founder report
+  (confirmed in the founder's database): picking a picture in the asset edit form's **Photo** field uploads it at once
+  (ED-46); leaving without **Save** (Cancel, another page, closing the tab), or picking another picture first, left the
+  upload as an ordinary `entity_type=asset`, `kind=photo` attachment (listed on the Attachments tab) and in the store:
+  two copies of `batman-profile.jpg`. The old code deleted a dropped pick only once its scan had finished. Decision
+  ED-48 (ED-46 amendment note, ADR 0006 amendment). No version bump, no tag.
+- **What was built:**
+  - **Marker** (migration **0220**): `app.attachment.pending_picture boolean not null default false`, CHECK
+    `attachment_pending_picture_owner` (only a `photo` of an `asset` or `asset_model`), partial index
+    `attachment_pending_picture_idx (tenant_id, created_at) WHERE pending_picture AND archived_at IS NULL`. Contract:
+    optional `purpose: "picture"` on `POST /v1/attachments` (`422` at `/purpose`, code `invalid`, for anything but a
+    photo of an asset or model), through `gen.mjs`; `openapi.yaml`, the generated client and `API.md` (unchanged:
+    body fields are not listed there) checked. The mark is cleared, in the same transaction, when the file becomes the
+    asset's or model's `image_attachment_id` (`claimPicture`, `registry/picture.ts`; a PATCH refused for another reason
+    rolls it back) and when `linkToOwner` re-points the file (custody photos).
+  - **Sweep** (`attachment.sweep`, per tenant, in the tenant's transaction, payload `{ tenantId }` unchanged): marked live
+    rows older than `FILES_PENDING_PICTURE_MAX_AGE_SECONDS` (default 86400; `docker-compose.yml` passes it through) that
+    are no asset's or model's picture are archived (`UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED)`, explicit
+    tenant filter on top of RLS), audited `attachment.archived` (actor `system`, reason `picture-not-saved`) and their
+    `attachment.purge` (ED-43) is queued; the same run's unpurged-rows step skips them (no duplicate job).
+  - **Web**: `useUnsavedPictures` (owned by the asset form, handed to the Photo field) records every attachment row the
+    field creates; replacing or removing a pick deletes them at once; cancelling an upload in the list deletes it; Save
+    keeps the saved one and deletes any other; unmount (Cancel, a link, Back) and `pagehide` (closing or reloading the
+    tab) delete what is left with `keepalive` DELETEs through the typed client (cookie plus the in-memory CSRF header;
+    `sendBeacon` cannot send that header). The new-asset form uploads with `purpose: picture` too and deletes the upload
+    when setting it fails. Mock API parity (`purpose` accepted and checked).
+  - **Not changed**: a replaced or removed **saved** photo stays under Attachments (ED-46; no strong reason found to
+    change it). Model pictures: same API rule, but Settings > Models has no picture field, so nothing in the web. Rows
+    from before 0220 are unmarked and never deleted automatically: the founder's two copies are to be deleted on the
+    asset's Attachments tab.
+- **Result** (stack `atorph`: compose project `atorph`, API image built from the branch, `docker-compose.yml` +
+  `docker/compose.ci.yml`, an ignored `.env` with ports 43000-43999 and `FILES_PENDING_PICTURE_MAX_AGE_SECONDS=120`;
+  the founder's `assettracker` stack, its ports and Metro on 8081, and the 0.3.4 agent's 42000s untouched):
+  - `pnpm install --frozen-lockfile` clean; `pnpm format:check` clean; `pnpm turbo run lint typecheck test build
+    --force` **24/24 tasks** (unit: api 690, web 946 (+4 in `asset-photo.test.tsx`: a pick sent as `purpose: picture`
+    and deleted when the form unmounts, deleted on `pagehide` with keepalive, replaced then saved leaves only the saved
+    one, a new asset's photo that could not be set is deleted), mobile 194, api-client 15, ui-tokens 15, schemas 19).
+  - Migrations applied twice (second a no-op); `db:pull` reproduces the committed `schema.prisma`; `schema:lint` 0
+    violations, role audit OK; `gen.mjs` output identical to the committed `openapi.yaml`, `gen-api-md --check` up to
+    date, api-client `generate:check` up to date, Redocly 2.79.0 valid.
+  - **API e2e** (Postgres 18, MinIO and ClamAV of the stack, no app containers running): **877/877 direct** and
+    **877/877 through PgBouncer** (with the `app_one` negative control), 0 skipped (`assert-no-skips`); a first direct
+    run had 1 failure, the live contract check, because the local `openapi.generated.json` bundle predated the
+    contract change (rebundled, the file passed, then the full rerun 877/877). New `test/files/pending-picture.e2e.test.ts`
+    **14** (7 cases, local storage and MinIO): the mark and its 422s (document, default kind, a person's photo, an
+    import file, an unknown purpose) and the CHECK; Cancel deletes (row archived, object and thumbnail gone, not
+    listed); a pick replaced before saving deleted, the saved one unmarked, a later replaced SAVED photo kept by the
+    sweep; a PATCH refused for another reason keeps the mark; a model picture clears it; a marked photo linked by a
+    check-out loses it; the sweep takes only the old unsaved pick (not a younger one, an Attachments-tab file, a custody
+    photo, an import file, or a marked file that is the picture), audits it as `system`, queues one purge, and the next
+    sweep has nothing; cross-tenant: B's sweep never touches A's pick, B cannot delete it or set it as B's picture, a
+    purge job with B's tenant for A's row deletes nothing, A's own sweep then takes it. Job payloads linted by the
+    suite's queue; route and scope replay and the isolation suites pass unchanged.
+  - **Web mock e2e** (Chrome, mock export rebuilt): **852/852** (new in `asset-photo.spec.ts` 3: Cancel, replace before
+    Save, Remove; a first full run was 851/852 with an axe timeout on the users screen while the stack was starting, the
+    file passed on rerun and the full rerun was 852/852).
+  - **Web real-stack e2e** (Chrome, production export on 43174, `/v1` proxied to the stack): new `photo-orphans.spec.ts`
+    **4/4** with `E2E_PICTURE_SWEEP_SECONDS=120`: pick (MinIO, ClamAV clean), Cancel: gone from the Attachments tab, `404`
+    by id, its signed MinIO URL and thumbnail URL no longer answer; pick, pick another, Save: only the saved one, marked
+    **Asset photo**, the first one's object gone; a tab closed with an unsaved pick: deleted (keepalive DELETE); the
+    sweep deleted a pending picture made through the API without the browser and left an ordinary file of the same age
+    (5.3 min, one scheduler period). In the database afterwards: the four picks archived and purged, the saved picture
+    and the Attachments-tab file live and unmarked, one `attachment.archived` audit row by `system` with reason
+    `picture-not-saved`. Full suite on a fresh stack: **94/94** (+1 skipped: the sweep case, which needs the short age).
+  - **After the rebase on `c44ec3a`**: web unit 946/946; API e2e `test/files`, `test/isolation` and the live contract
+    through PgBouncer 207/207, and `pending-picture`, `purge`, `attachments` direct 115/115; real-stack
+    `photo-orphans.spec.ts` + `asset-photo.spec.ts` with the sweep **9/9** (5.4 min).
+  - The SQL harness `docs/engineering/tests/run_one.sh 18` against `schema.sql` reports PASS=17 FAIL=15 ERRORS=81 with
+    and without this change (identical on `8ed09cf`): the harness is out of date with `schema.sql`, not touched here.
+  - The stack was removed afterwards (`down -v`, the image and `.env` deleted).
+- **What the founder sees:** pick a picture in the asset's Edit form and press Cancel (or go elsewhere, or close the tab):
+  the asset's Attachments tab no longer lists it. Pick one, then another, then Save: only the saved one is there, as the
+  **Asset photo**. The two old copies of `batman-profile.jpg` stay until deleted by hand on the Attachments tab.
+- **Open:** Settings > Models has no picture field (the API rule is in place for when it does).
 
 ---
 

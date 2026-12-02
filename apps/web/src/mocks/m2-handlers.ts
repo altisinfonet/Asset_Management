@@ -1002,7 +1002,8 @@ const readHandlers: HttpHandler[] = [
     const guard = requireSession(request, { permission: 'asset:read' });
     if (!guard.ok) return guard.response;
     const asset = registry().assets.find((a) => a.id === params.id);
-    if (!asset) return notFound('Asset');
+    // M2-LOC-03: an asset outside the caller's scope is a 404, its history too
+    if (!asset || !inScope(guard.user.locationScope, asset.location_id)) return notFound('Asset');
     return historyList(
       request,
       registry().history.filter((e) => e.asset_id === asset.id),
@@ -2379,9 +2380,35 @@ const attachmentHandlers: HttpHandler[] = [
         errors,
       });
     }
+    // M2-LOC-03 (ED-26): the files of a record outside the caller's scope are not listed; an
+    // assignment (custody photos, B.45) and a repair follow their asset's location
+    const scope = guard.user.locationScope;
+    const data = registry();
+    const ownerLocation = (): string | null | undefined => {
+      const assetLocation = (assetId: string | null | undefined) =>
+        data.assets.find((x) => x.id === assetId)?.location_id;
+      switch (type) {
+        case 'asset':
+          return assetLocation(entityId);
+        case 'assignment':
+          return assetLocation(data.assignments.find((x) => x.id === entityId)?.asset_id);
+        case 'person':
+          return data.people.find((x) => x.id === entityId)?.location_id;
+        default:
+          return undefined;
+      }
+    };
+    const visible =
+      !scope ||
+      !['asset', 'assignment', 'person'].includes(type!) ||
+      inScope(scope, ownerLocation());
     return paginate(
       request,
-      registry().attachments.filter((a) => a.entity_type === type && a.entity_id === entityId),
+      visible
+        ? data.attachments.filter(
+            (a) => a.entity_type === type && a.entity_id === entityId && !a.archived_at,
+          )
+        : [],
       {
         sorts: { created_at: (a) => a.created_at },
         defaultSort: '-created_at',

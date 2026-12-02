@@ -330,31 +330,45 @@ export function seedCustody(input: {
       checkin_attachment_ids: [],
       _v: 1,
     };
-    // The first return came with a photo of the damage (listed under the assignment).
+    // The first period has photos (listed under the assignment, B.45): one taken at the hand-over,
+    // and at the return a photo of the damage plus one that was deleted afterwards ("Photo removed").
     if (closed === 0) {
-      const photoId = uid('attachment', 100);
-      assignment.checkin_attachment_ids = [photoId];
-      photos.push({
-        id: photoId,
-        entity_type: 'assignment',
-        entity_id: assignment.id,
-        kind: 'photo',
-        filename: 'bezel-damage.jpg',
-        content_type: 'image/jpeg',
-        size_bytes: 148_200,
-        sha256: null,
-        scan_status: 'clean',
-        scan_detail: null,
-        width: 1200,
-        height: 900,
-        uploaded_at: assignment.checked_in_at,
-        created_at: assignment.checked_in_at!,
-        archived_at: null,
-        stored_bytes: 148_200,
-        scan_due_at: null,
-        scan_result: 'clean',
-        _v: 1,
-      } as MockAttachment);
+      const photo = (
+        n: number,
+        filename: string,
+        at: string,
+        extra: Partial<MockAttachment> = {},
+      ): MockAttachment =>
+        ({
+          id: uid('attachment', n),
+          entity_type: 'assignment',
+          entity_id: assignment.id,
+          kind: 'photo',
+          filename,
+          content_type: 'image/jpeg',
+          size_bytes: 148_200,
+          sha256: null,
+          scan_status: 'clean',
+          scan_detail: null,
+          width: 1200,
+          height: 900,
+          uploaded_at: at,
+          created_at: at,
+          archived_at: null,
+          stored_bytes: 148_200,
+          scan_due_at: null,
+          scan_result: 'clean',
+          _v: 1,
+          ...extra,
+        }) as MockAttachment;
+      const handover = photo(101, 'handover.jpg', assignment.checked_out_at);
+      const damage = photo(100, 'bezel-damage.jpg', assignment.checked_in_at!);
+      const gone = photo(102, 'scratch-close-up.jpg', assignment.checked_in_at!, {
+        archived_at: assignment.checked_in_at,
+      });
+      assignment.attachment_ids = [handover.id];
+      assignment.checkin_attachment_ids = [damage.id, gone.id];
+      photos.push(handover, damage, gone);
     }
     assignments.push(assignment);
     event(
@@ -367,6 +381,9 @@ export function seedCustody(input: {
         ...custodyPayload(assignment, holder),
         expected_return: assignment.expected_return,
         status: { from: statusName('deployable'), to: statusName('deployed') },
+        ...(assignment.attachment_ids!.length > 0
+          ? { attachment_ids: assignment.attachment_ids }
+          : {}),
       },
     );
     event(

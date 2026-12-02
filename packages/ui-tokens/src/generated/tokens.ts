@@ -270,6 +270,147 @@ export const tokens = {
     "dialog": 50,
     "popover": 60,
     "toast": 70
+  },
+  "mobile": {
+    "color": {
+      "light": {
+        "bg": "#F4F5FB",
+        "surface": "#FFFFFF",
+        "raised": "#ECEEF8",
+        "sunken": "#F7F8FC",
+        "hairline": "#DCE0EE",
+        "border-strong": "#7A82A6",
+        "text": "#191E3A",
+        "muted": "#545C80",
+        "focus": "#6D28D9",
+        "scrim": "#0B0E20",
+        "accent": {
+          "solid": "#0A7A69",
+          "on": "#FFFFFF",
+          "text": "#08705F",
+          "subtle": "#DDF5EF"
+        },
+        "brand": {
+          "start": "#7C3AED",
+          "mid": "#A62BB0",
+          "end": "#C8237A",
+          "on": "#FFFFFF",
+          "on-muted": "#FAF0FF",
+          "glow": "#EC4899"
+        },
+        "success": {
+          "text": "#08705F",
+          "subtle": "#DDF5EF",
+          "solid": "#0A7A69",
+          "on": "#FFFFFF"
+        },
+        "violet": {
+          "text": "#6D28D9",
+          "subtle": "#EDE9FE",
+          "solid": "#7C3AED",
+          "on": "#FFFFFF"
+        },
+        "info": {
+          "text": "#075985",
+          "subtle": "#E0F2FE",
+          "solid": "#0369A1",
+          "on": "#FFFFFF"
+        },
+        "warning": {
+          "text": "#8A4B08",
+          "subtle": "#FEF3C7",
+          "solid": "#B45309",
+          "on": "#FFFFFF"
+        },
+        "danger": {
+          "text": "#B4123A",
+          "subtle": "#FFE4E8",
+          "solid": "#E11D48",
+          "on": "#FFFFFF"
+        },
+        "neutral": {
+          "text": "#4A5275",
+          "subtle": "#ECEEF6",
+          "solid": "#5F6790",
+          "on": "#FFFFFF"
+        }
+      },
+      "dark": {
+        "bg": "#1F2440",
+        "surface": "#2A3052",
+        "raised": "#343B63",
+        "sunken": "#262C4D",
+        "hairline": "#3E4670",
+        "border-strong": "#737EAE",
+        "text": "#F2F4FF",
+        "muted": "#A1AACD",
+        "focus": "#A78BFA",
+        "scrim": "#0A0C1A",
+        "accent": {
+          "solid": "#2DE1C2",
+          "on": "#0B2B27",
+          "text": "#2DE1C2",
+          "subtle": "#2A4962"
+        },
+        "brand": {
+          "start": "#7C3AED",
+          "mid": "#A62BB0",
+          "end": "#C8237A",
+          "on": "#FFFFFF",
+          "on-muted": "#FAF0FF",
+          "glow": "#EC4899"
+        },
+        "success": {
+          "text": "#2DE1C2",
+          "subtle": "#2A4962",
+          "solid": "#2DE1C2",
+          "on": "#0B2B27"
+        },
+        "violet": {
+          "text": "#C4B5FD",
+          "subtle": "#404070",
+          "solid": "#A78BFA",
+          "on": "#1F1640"
+        },
+        "info": {
+          "text": "#7DD3FC",
+          "subtle": "#2C476D",
+          "solid": "#38BDF8",
+          "on": "#04202F"
+        },
+        "warning": {
+          "text": "#FCD34D",
+          "subtle": "#47444C",
+          "solid": "#FBBF24",
+          "on": "#1F1400"
+        },
+        "danger": {
+          "text": "#FDA4AF",
+          "subtle": "#4B3A5A",
+          "solid": "#E11D48",
+          "on": "#FFFFFF"
+        },
+        "neutral": {
+          "text": "#C9CEE8",
+          "subtle": "#343B63",
+          "solid": "#9AA3C7",
+          "on": "#1F2440"
+        }
+      }
+    },
+    "radius": {
+      "button": 12,
+      "card": 16,
+      "hero": 20,
+      "sheet": 28,
+      "tile": 14
+    },
+    "size": {
+      "button": 52,
+      "input": 52,
+      "tab-bar": 68,
+      "fab": 60
+    }
   }
 } as const;
 
@@ -371,3 +512,4 @@ export type Tokens = typeof tokens;
 export type ThemeName = 'light' | 'dark';
 export type ColorName = keyof (typeof colorVars)['light'];
 export type ThemeColors = (typeof tokens)['color'][ThemeName];
+export type MobileColors = (typeof tokens)['mobile']['color'][ThemeName];

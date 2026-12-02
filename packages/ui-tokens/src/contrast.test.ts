@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   TEXT_MIN_RATIO,
   UI_MIN_RATIO,
+  checkMobileContrast,
   checkTokenContrast,
   contrastPairs,
   contrastRatio,
+  mobileContrastPairs,
   tokens,
 } from './index.js';
 
@@ -60,5 +62,58 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
     expect(
       failures.some((r) => r.mode === 'dark' && r.fg === 'border-strong' && r.kind === 'ui'),
     ).toBe(true);
+  });
+});
+
+describe('mobile palette contrast (ED-55, WCAG 2.2 AA in both schemes)', () => {
+  const results = checkMobileContrast(tokens.mobile.color);
+
+  it('checks every mobile pair in light and dark', () => {
+    expect(mobileContrastPairs()).toHaveLength(59);
+    expect(results).toHaveLength(118);
+  });
+
+  it(`every text pair is at least ${TEXT_MIN_RATIO}:1 and every UI pair at least ${UI_MIN_RATIO}:1`, () => {
+    const failures = results
+      .filter((r) => !r.pass)
+      .map(
+        (r) =>
+          `${r.mode} ${r.fg} ${r.fgHex} on ${r.bg} ${r.bgHex}: ${r.ratio.toFixed(2)} < ${r.required}`,
+      );
+    expect(failures).toEqual([]);
+  });
+
+  it('keeps the design values of the dark scheme', () => {
+    const d = tokens.mobile.color.dark;
+    expect([d.bg, d.surface, d.raised, d.hairline, d.text]).toEqual([
+      '#1F2440',
+      '#2A3052',
+      '#343B63',
+      '#3E4670',
+      '#F2F4FF',
+    ]);
+    expect([d.brand.start, d.brand.end, d.accent.solid, d.brand.glow]).toEqual([
+      '#7C3AED',
+      '#C8237A',
+      '#2DE1C2',
+      '#EC4899',
+    ]);
+    expect([d.success.text, d.violet.text, d.info.text, d.warning.text, d.danger.text]).toEqual([
+      '#2DE1C2',
+      '#C4B5FD',
+      '#7DD3FC',
+      '#FCD34D',
+      '#FDA4AF',
+    ]);
+  });
+
+  it('fails when a mobile colour regresses', () => {
+    const broken = structuredClone(tokens.mobile.color) as unknown as Record<
+      string,
+      Record<string, Record<string, string>>
+    >;
+    broken.light!.accent!.text = '#2DE1C2'; // the dark scheme's mint on white
+    const failures = checkMobileContrast(broken).filter((r) => !r.pass);
+    expect(failures.some((r) => r.mode === 'light' && r.fg === 'accent.text')).toBe(true);
   });
 });

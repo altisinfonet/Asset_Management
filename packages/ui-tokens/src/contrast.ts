@@ -106,3 +106,53 @@ export function checkTokenContrast(color: Record<string, ColorMode>): ContrastRe
   }
   return results;
 }
+
+const MOBILE_STATUS = ['success', 'violet', 'info', 'warning', 'danger', 'neutral'] as const;
+const MOBILE_SURFACES = ['bg', 'surface', 'raised', 'sunken'] as const;
+
+/**
+ * The phone app's pairs (`tokens.mobile.color`, ED-55): body and secondary text on every surface, the
+ * accent and the status colours as text on the surfaces and on their own pill fills, white on every
+ * gradient stop, the text on each solid fill; control outlines and the focus ring at 3:1 on the
+ * surfaces an input or a secondary button sits on (not `raised`, which holds icon tiles and pills).
+ */
+export function mobileContrastPairs(): Array<[string, string, ContrastKind]> {
+  const pairs: Array<[string, string, ContrastKind]> = [];
+  for (const bg of MOBILE_SURFACES) {
+    for (const fg of ['text', 'muted', 'accent.text']) pairs.push([fg, bg, 'text']);
+  }
+  for (const bg of ['bg', 'surface', 'sunken']) {
+    pairs.push(['border-strong', bg, 'ui']);
+    pairs.push(['focus', bg, 'ui']);
+    pairs.push(['accent.solid', bg, 'ui']);
+  }
+  pairs.push(['accent.on', 'accent.solid', 'text']);
+  pairs.push(['accent.text', 'accent.subtle', 'text']);
+  for (const stop of ['brand.start', 'brand.mid', 'brand.end']) {
+    pairs.push(['brand.on', stop, 'text']);
+    pairs.push(['brand.on-muted', stop, 'text']);
+  }
+  for (const s of MOBILE_STATUS) {
+    pairs.push([`${s}.text`, `${s}.subtle`, 'text']);
+    pairs.push([`${s}.text`, 'bg', 'text']);
+    pairs.push([`${s}.text`, 'surface', 'text']);
+    pairs.push([`${s}.on`, `${s}.solid`, 'text']);
+    pairs.push(['text', `${s}.subtle`, 'text']);
+  }
+  return pairs;
+}
+
+/** Check every mobile pair in every scheme of `tokens.mobile.color`. */
+export function checkMobileContrast(color: Record<string, ColorMode>): ContrastResult[] {
+  const results: ContrastResult[] = [];
+  for (const [mode, tokens] of Object.entries(color)) {
+    for (const [fg, bg, kind] of mobileContrastPairs()) {
+      const fgHex = pick(tokens, fg);
+      const bgHex = pick(tokens, bg);
+      const required = kind === 'text' ? TEXT_MIN_RATIO : UI_MIN_RATIO;
+      const ratio = contrastRatio(fgHex, bgHex);
+      results.push({ mode, fg, bg, fgHex, bgHex, kind, required, ratio, pass: ratio >= required });
+    }
+  }
+  return results;
+}

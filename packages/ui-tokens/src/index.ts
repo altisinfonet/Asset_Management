@@ -6,10 +6,12 @@ export * from './generated/tokens.js';
 export {
   TEXT_MIN_RATIO,
   UI_MIN_RATIO,
+  checkMobileContrast,
   checkTokenContrast,
   contrastPairs,
   contrastRatio,
   hexToRgb,
+  mobileContrastPairs,
   relativeLuminance,
   type ContrastKind,
   type ContrastResult,

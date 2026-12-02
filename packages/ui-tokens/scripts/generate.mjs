@@ -2,7 +2,8 @@
 /**
  * Generates the design-token artefacts from docs/design/tokens.json (W3C Design Tokens format).
  *
- *   src/generated/tokens.ts           typed object (web and React Native)
+ *   src/generated/tokens.ts           typed object (web and React Native; `tokens.mobile` is the phone
+ *                                     app's own palette, ED-55, and appears in no CSS output)
  *   src/generated/tokens.css          CSS custom properties; light by default, dark via
  *                                     prefers-color-scheme and [data-theme="dark"]
  *   src/generated/tailwind-theme.css  Tailwind v4 `@theme` block (static, light defaults)
@@ -109,7 +110,29 @@ export function buildModel(json) {
     duration: mapGroup(json.duration, toNumber),
     breakpoint: mapGroup(json.breakpoint, toNumber),
     zIndex: mapGroup(json.zIndex, (v) => v),
+    // The phone app's own palette (ED-55): only tokens.ts carries it; the CSS outputs never read it.
+    mobile: {
+      color: {
+        light: nestedColors(json.mobile.color.light),
+        dark: nestedColors(json.mobile.color.dark),
+      },
+      radius: mapGroup(json.mobile.radius, toNumber),
+      size: mapGroup(json.mobile.size, toNumber),
+    },
   };
+}
+
+/** A colour subtree as a nested object of hex values. @param {Record<string, any>} node */
+function nestedColors(node) {
+  /** @type {Record<string, any>} */
+  const nested = {};
+  for (const [p, leaf] of leaves(node)) {
+    /** @type {Record<string, any>} */
+    let cursor = nested;
+    p.slice(0, -1).forEach((k) => (cursor = cursor[k] ??= {}));
+    cursor[/** @type {string} */ (p.at(-1))] = leaf.$value;
+  }
+  return nested;
 }
 
 /** @param {ReturnType<typeof buildModel>} m */
@@ -126,6 +149,7 @@ export type Tokens = typeof tokens;
 export type ThemeName = 'light' | 'dark';
 export type ColorName = keyof (typeof colorVars)['light'];
 export type ThemeColors = (typeof tokens)['color'][ThemeName];
+export type MobileColors = (typeof tokens)['mobile']['color'][ThemeName];
 `;
 }
 

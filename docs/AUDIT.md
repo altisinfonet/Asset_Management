@@ -1932,6 +1932,10 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Founder report, tabs:** a keyboard focus ring on a tab showed as two vertical lines (the tab list's sideways
   overflow clipped the outside ring). The ring is now drawn inside the tab (`-outline-offset-2`); checked in Chrome
   with a keyboard-focused tab (complete ring); UI unit tests 20/20.
+- **Founder follow-up, tabs:** the complete ring still showed after a mouse click (Radix focuses the tab itself, which
+  Chrome treats as keyboard focus right after a keyboard action). A tab now records a pointer press
+  (`data-pointer`, cleared on a key press or blur) and draws no ring for it; checked in Chrome: a click right after a
+  key press shows no ring, an arrow key shows the ring; web unit tests of the UI components and the asset pages 97/97.
 ---
 
 ## C. Open items

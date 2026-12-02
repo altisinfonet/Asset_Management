@@ -27,17 +27,39 @@ export interface TabsTriggerProps extends ComponentProps<typeof TabsPrimitive.Tr
 /**
  * Arrow keys move between tabs (Radix); the active tab has a 2px primary underline. The focus ring is
  * drawn inside the tab: the list scrolls sideways (overflow), which would clip a ring drawn outside it
- * to two stray vertical lines.
+ * to two stray vertical lines. A tab chosen with the mouse or a finger shows no ring (Radix focuses the
+ * tab itself, which Chrome can treat as keyboard focus right after a keyboard action such as a reload);
+ * the arrow keys and Tab still show it.
  */
-export function TabsTrigger({ className, children, count, ...props }: TabsTriggerProps) {
+export function TabsTrigger({
+  className,
+  children,
+  count,
+  onPointerDown,
+  onKeyDown,
+  onBlur,
+  ...props
+}: TabsTriggerProps) {
   return (
     <TabsPrimitive.Trigger
       className={cn(
         'inline-flex min-h-(--size-control) items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-muted',
-        'rounded-sm focus-visible:-outline-offset-2',
+        'rounded-sm focus-visible:-outline-offset-2 data-[pointer]:outline-none',
         'hover:text-text data-[state=active]:border-primary data-[state=active]:text-text',
         className,
       )}
+      onPointerDown={(event) => {
+        event.currentTarget.dataset.pointer = '';
+        onPointerDown?.(event);
+      }}
+      onKeyDown={(event) => {
+        delete event.currentTarget.dataset.pointer;
+        onKeyDown?.(event);
+      }}
+      onBlur={(event) => {
+        delete event.currentTarget.dataset.pointer;
+        onBlur?.(event);
+      }}
       {...props}
     >
       {children}

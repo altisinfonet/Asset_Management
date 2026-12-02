@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Component sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2DE1C2}a:hover{color:#7FF0DB}
+.panel{background:#262C4D;border:1px solid #3E4670;border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.h{margin:0;font-size:13px;font-weight:600;color:#9AA3C7;text-transform:uppercase;letter-spacing:1.2px}
+.sw{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#C9CEE8}
+.sw i{display:block;height:64px;border-radius:14px;border:1px solid rgba(255,255,255,.08)}
+.sw code{font-family:'JetBrains Mono',monospace;color:#9AA3C7;font-size:11px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:12px;border:0;font:600 16px Inter,system-ui,sans-serif;color:#FFFFFF;background:linear-gradient(90deg,#7C3AED,#C8237A);box-shadow:0 10px 24px -10px rgba(200,35,122,.7);cursor:pointer;padding:0 22px}
+.btn2{display:flex;align-items:center;justify-content:center;height:52px;border-radius:12px;border:1.5px solid #4C5585;background:transparent;font:600 16px Inter,system-ui,sans-serif;color:#F2F4FF;cursor:pointer;padding:0 22px}
+.ghost{height:52px;border:0;background:transparent;font:600 16px Inter,system-ui,sans-serif;color:#2DE1C2;padding:0 14px;cursor:pointer}
+.danger{height:52px;border-radius:12px;border:0;background:#E11D48;font:600 16px Inter,system-ui,sans-serif;color:#FFFFFF;padding:0 22px;cursor:pointer}
+.pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 12px;border-radius:999px;font:600 12px Inter,system-ui,sans-serif;white-space:nowrap}
+.lbl{font:500 13px Inter,system-ui,sans-serif;color:#9AA3C7}
+.input{height:48px;border-radius:12px;background:#1F2440;border:1.5px solid #3E4670;color:#F2F4FF;padding:0 14px;font:500 15px Inter,system-ui,sans-serif;box-sizing:border-box;width:100%}
+.seg{flex:1;height:40px;border-radius:10px;border:0;background:transparent;color:#C9CEE8;font:600 14px Inter,system-ui,sans-serif}
+.seg.on{background:#F2F4FF;color:#1F2440}
+.chip{height:40px;padding:0 14px;border-radius:999px;border:1.5px solid #4C5585;background:transparent;color:#F2F4FF;font:600 13px Inter,system-ui,sans-serif}
+.chip.on{border-color:#2DE1C2;background:rgba(45,225,194,.14);color:#2DE1C2}
+.toggle{width:46px;height:26px;border-radius:999px;background:#2DE1C2;position:relative;flex:none;border:0}
+.toggle::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#1F2440}
+.toggle.off{background:#4C5585}
+.toggle.off::after{right:auto;left:3px;background:#C9CEE8}
+.banner{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;font-size:13px;font-weight:500}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;font:500 11px Inter,system-ui,sans-serif;color:#9AA3C7;text-decoration:none}
+.tab.on{color:#2DE1C2}
+</style>
+</helmet>
+<main style="width: 2740px; height: 760px; box-sizing: border-box; background: #1F2440; color: #F2F4FF; font-family: Inter, system-ui, sans-serif; padding: 48px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; gap: 24px">
+
+  <section class="panel">
+    <h2 class="h">Colour</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+      <div class="sw"><i style="background: #1F2440"></i>Background<code>#1F2440</code></div>
+      <div class="sw"><i style="background: #2A3052"></i>Surface<code>#2A3052</code></div>
+      <div class="sw"><i style="background: #343B63"></i>Raised<code>#343B63</code></div>
+      <div class="sw"><i style="background: #3E4670"></i>Hairline<code>#3E4670</code></div>
+      <div class="sw" style="grid-column: span 2"><i style="background: linear-gradient(90deg,#7C3AED,#C8237A)"></i>Brand gradient<code>#7C3AED → #C8237A</code></div>
+      <div class="sw"><i style="background: #2DE1C2"></i>Mint accent<code>#2DE1C2</code></div>
+      <div class="sw"><i style="background: #EC4899"></i>Glow pink<code>#EC4899</code></div>
+      <div class="sw"><i style="background: #F2F4FF"></i>Text<code>#F2F4FF</code></div>
+      <div class="sw"><i style="background: #9AA3C7"></i>Muted<code>#9AA3C7</code></div>
+      <div class="sw"><i style="background: #FBBF24"></i>Warning<code>#FBBF24</code></div>
+      <div class="sw"><i style="background: #FB7185"></i>Danger<code>#FB7185</code></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2 class="h">Buttons · 52 px · radius 12</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+      <button class="btn" type="button">Check out</button>
+      <button class="btn2" type="button">Scan setup QR</button>
+      <button class="ghost" type="button">Use another server</button>
+      <button class="danger" type="button">Discard</button>
+      <button class="btn" type="button" disabled style="opacity: .55">Checking out…</button>
+    </div>
+    <h2 class="h" style="margin-top: 8px">Type · Inter + JetBrains Mono</h2>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 30px; font-weight: 700; line-height: 36px">Heading 30 / 700</span>
+      <span style="font-size: 20px; font-weight: 600">Title 20 / 600</span>
+      <span style="font-size: 16px">Body 16 / 400. Point at a QR code or barcode.</span>
+      <span style="font-size: 13px; color: #9AA3C7">Caption 13 · muted</span>
+      <span style="font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 15px">AT-00124 · tags in mono</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2 class="h">Status badges</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px">
+      <span class="pill" style="background: rgba(45,225,194,.14); color: #2DE1C2">Ready</span>
+      <span class="pill" style="background: rgba(167,139,250,.18); color: #C4B5FD">Checked out</span>
+      <span class="pill" style="background: rgba(56,189,248,.16); color: #7DD3FC">On loan</span>
+      <span class="pill" style="background: rgba(251,191,36,.14); color: #FCD34D">In repair</span>
+      <span class="pill" style="background: rgba(251,113,133,.16); color: #FDA4AF">Overdue</span>
+      <span class="pill" style="background: #343B63; color: #C9CEE8">Archived</span>
+    </div>
+    <p style="margin: 0; font-size: 12px; line-height: 18px; color: #9AA3C7">deployable → mint · deployed → violet · pending/loaned → sky · undeployable → amber · lost/overdue → rose · other → neutral</p>
+    <h2 class="h" style="margin-top: 8px">Inputs</h2>
+    <label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Server address</span><input class="input" value="https://assets.school.org"></label>
+    <label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Email</span><input class="input" value="j.okafor@school.org" style="border-color: #A78BFA; box-shadow: 0 0 0 3px rgba(167,139,250,.25)"></label>
+    <label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Asset tag or label code</span><input class="input" value="AT-99999" style="border-color: #FB7185"><span style="font-size: 12px; color: #FDA4AF">No asset with that label</span></label>
+  </section>
+
+  <section class="panel" style="grid-row: span 2">
+    <h2 class="h">Navigation</h2>
+    <div style="position: relative; height: 96px; display: flex; align-items: flex-end">
+      <nav aria-label="Tab bar sample" style="width: 100%; height: 68px; border-radius: 22px; background: #2A3052; border: 1px solid #3E4670; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
+        <a class="tab on" href="Home.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+        <a class="tab" href="AssetCard.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"></path><path d="M3 8l9 5 9-5M12 13v8"></path></svg>Assets</a>
+        <a href="Scan.dc.html" aria-label="Scan" style="width: 60px; height: 60px; margin: -34px auto 0; border-radius: 20px; background: linear-gradient(135deg,#7C3AED,#C8237A); display: flex; align-items: center; justify-content: center; color: #FFFFFF; box-shadow: 0 10px 24px -6px rgba(200,35,122,.75); border: 4px solid #262C4D"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"></path></svg></a>
+        <a class="tab" href="Loaners.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"></path></svg>Loaners</a>
+        <a class="tab" href="Me.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>Me</a>
+      </nav>
+    </div>
+    <h2 class="h" style="margin-top: 8px">Banners</h2>
+    <div class="banner" style="background: rgba(251,191,36,.12); color: #FCD34D; border: 1px solid rgba(251,191,36,.3)">Offline. 2 actions waiting to send.</div>
+    <div class="banner" style="background: rgba(56,189,248,.12); color: #7DD3FC; border: 1px solid rgba(56,189,248,.3)">Organisation from the setup code: lincoln-high</div>
+    <div class="banner" style="background: rgba(45,225,194,.12); color: #2DE1C2; border: 1px solid rgba(45,225,194,.3)">All sent.</div>
+    <div class="banner" style="background: rgba(251,113,133,.12); color: #FDA4AF; border: 1px solid rgba(251,113,133,.35)">1 action failed: AT-00123 is already checked out.</div>
+    <h2 class="h" style="margin-top: 8px">Cards</h2>
+    <div style="display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 20px; background: linear-gradient(125deg,#7C3AED 0%,#A62BB0 55%,#C8237A 100%); box-shadow: 0 18px 36px -18px rgba(200,35,122,.8)">
+      <span style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.2); display: flex; align-items: center; justify-content: center; font-weight: 700">JO</span>
+      <span><span style="display: block; font-size: 12px; color: #F5E8FF; text-transform: uppercase; letter-spacing: 1px">Highlight card</span><span style="display: block; font-size: 17px; font-weight: 700">Custody, hero totals</span></span>
+    </div>
+    <div style="padding: 16px 18px; border-radius: 16px; background: #2A3052; border: 1px solid #3E4670; font-size: 14px; color: #C9CEE8">Surface card · radius 16 · 1 px hairline</div>
+  </section>
+
+  <section class="panel" style="grid-column: span 3">
+    <h2 class="h">Controls</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; align-items: start">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span class="lbl">Segmented</span>
+        <div style="display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #1F2440"><button class="seg on" type="button">Person</button><button class="seg" type="button">Location</button><button class="seg" type="button">Asset</button></div>
+        <span class="lbl" style="margin-top: 6px">Chips</span>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="chip" type="button">Tomorrow</button><button class="chip on" type="button">In a week</button><button class="chip" type="button">No date</button></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <span class="lbl">Switches</span>
+        <div style="display: flex; align-items: center; gap: 12px"><button class="toggle" type="button" role="switch" aria-checked="true" aria-label="On"></button><span style="font-size: 14px">Continuous scan</span></div>
+        <div style="display: flex; align-items: center; gap: 12px"><button class="toggle off" type="button" role="switch" aria-checked="false" aria-label="Off"></button><span style="font-size: 14px">Remember this phone</span></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <span class="lbl">Progress · stocktake 34 of 55 found</span>
+        <div style="height: 10px; border-radius: 999px; background: #3E4670; overflow: hidden"><span style="display: block; width: 62%; height: 100%; border-radius: 999px; background: linear-gradient(90deg,#2DE1C2,#38BDF8)"></span></div>
+        <span class="lbl" style="margin-top: 6px">Steps</span>
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="width: 32px; height: 32px; border-radius: 50%; background: #2DE1C2; color: #0B2B27; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">1</span>
+          <span style="flex: 1; height: 3px; background: #2DE1C2; border-radius: 2px"></span>
+          <span style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg,#7C3AED,#C8237A); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">2</span>
+          <span style="flex: 1; height: 3px; background: #3E4670; border-radius: 2px"></span>
+          <span style="width: 32px; height: 32px; border-radius: 50%; border: 2px solid #4C5585; color: #9AA3C7; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; box-sizing: border-box">3</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 18px; align-items: center">
+        <svg width="96" height="96" viewBox="0 0 72 72" role="img" aria-label="Ring gauge, 47 percent available">
+          <circle cx="36" cy="36" r="28" fill="none" stroke="#3E4670" stroke-width="7"></circle>
+          <circle cx="36" cy="36" r="28" fill="none" stroke="#2DE1C2" stroke-width="7" stroke-linecap="round" stroke-dasharray="175.9" stroke-dashoffset="93.2" transform="rotate(-90 36 36)"></circle>
+          <text x="36" y="41" text-anchor="middle" fill="#F2F4FF" font-family="Inter, sans-serif" font-size="15" font-weight="700">47%</text>
+        </svg>
+        <svg width="96" height="96" viewBox="0 0 168 168" aria-hidden="true">
+          <circle cx="84" cy="84" r="74" fill="none" stroke="#2DE1C2" stroke-width="10"></circle>
+          <circle cx="84" cy="84" r="54" fill="#2DE1C2"></circle>
+          <path d="M62 85l15 15 30-32" fill="none" stroke="#0B2B27" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </div>
+    </div>
+  </section>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2740,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-02T12:00:00Z"},
+  "title": "Asset Tracker Mobile — Dark Redesign",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 390, "h": 844, "title": "01 Connect", "is_interactive": true, "radius": 40},
+    "SignIn.dc.html": {"x": 470, "y": 0, "w": 390, "h": 844, "title": "02 Sign in", "is_interactive": true, "radius": 40},
+    "Home.dc.html": {"x": 940, "y": 0, "w": 390, "h": 844, "title": "03 Home", "is_interactive": true, "radius": 40},
+    "Scan.dc.html": {"x": 1410, "y": 0, "w": 390, "h": 844, "title": "04 Scan", "is_interactive": true, "radius": 40},
+    "AssetCard.dc.html": {"x": 1880, "y": 0, "w": 390, "h": 844, "title": "05 Asset card", "is_interactive": true, "radius": 40},
+    "CheckOut.dc.html": {"x": 2350, "y": 0, "w": 390, "h": 844, "title": "06 Check-out sheet", "is_interactive": true, "radius": 40},
+    "Done.dc.html": {"x": 0, "y": 1204, "w": 390, "h": 844, "title": "07 Checked out", "is_interactive": true, "radius": 40},
+    "CheckIn.dc.html": {"x": 470, "y": 1204, "w": 390, "h": 844, "title": "08 Check in + repair", "is_interactive": true, "radius": 40},
+    "Loaners.dc.html": {"x": 940, "y": 1204, "w": 390, "h": 844, "title": "09 Loaner pools", "is_interactive": true, "radius": 40},
+    "LoanDesk.dc.html": {"x": 1410, "y": 1204, "w": 390, "h": 844, "title": "10 Loan desk", "is_interactive": true, "radius": 40},
+    "Queue.dc.html": {"x": 1880, "y": 1204, "w": 390, "h": 844, "title": "11 Waiting to send", "is_interactive": true, "radius": 40},
+    "Me.dc.html": {"x": 2350, "y": 1204, "w": 390, "h": 844, "title": "12 Me", "is_interactive": true, "radius": 40},
+    "Components.dc.html": {"x": 0, "y": 2408, "w": 2740, "h": 760, "title": "13 Component sheet"}
+  },
+  "order": [
+    "Main.dc.html", "SignIn.dc.html", "Home.dc.html", "Scan.dc.html", "AssetCard.dc.html", "CheckOut.dc.html",
+    "Done.dc.html", "CheckIn.dc.html", "Loaners.dc.html", "LoanDesk.dc.html", "Queue.dc.html", "Me.dc.html",
+    "Components.dc.html"
+  ],
+  "notes": {
+    "row1": {"x": 0, "y": -260, "text": "Entry and core flow: connect, sign in, home, scan, asset, check out", "kind": "title1", "maxW": 2740},
+    "row2": {"x": 0, "y": 964, "text": "Field flows and system: done, check in, loaners, queue, me", "kind": "title1", "maxW": 2740},
+    "row3": {"x": 0, "y": 2168, "text": "Component sheet", "kind": "title1", "maxW": 2740}
+  },
+  "designSystems": []
+}

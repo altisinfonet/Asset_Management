@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2DE1C2}a:hover{color:#7FF0DB}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:12px;border:0;font:600 16px Inter,system-ui,sans-serif;color:#FFFFFF;background:linear-gradient(90deg,#7C3AED,#C8237A);box-shadow:0 10px 24px -10px rgba(200,35,122,.7);width:100%;text-decoration:none;cursor:pointer}
+.ghost{display:flex;align-items:center;justify-content:center;height:44px;border:0;background:transparent;font:600 15px Inter,system-ui,sans-serif;color:#2DE1C2;cursor:pointer}
+.lbl{font:500 13px Inter,system-ui,sans-serif;color:#9AA3C7}
+.input{height:52px;border-radius:12px;background:#262C4D;border:1.5px solid #3E4670;color:#F2F4FF;padding:0 16px;font:500 15px Inter,system-ui,sans-serif;box-sizing:border-box;width:100%}
+.input:focus{outline:none;border-color:#A78BFA;box-shadow:0 0 0 3px rgba(167,139,250,.25)}
+.code{width:44px;height:52px;border-radius:12px;background:#262C4D;border:1.5px solid #3E4670;color:#F2F4FF;font:600 20px 'JetBrains Mono',monospace;text-align:center;box-sizing:border-box}
+.toggle{width:46px;height:26px;border-radius:999px;background:#2DE1C2;position:relative;flex:none;border:0;cursor:pointer}
+.toggle::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#1F2440}
+</style>
+</helmet>
+<main style="width: 390px; height: 844px; box-sizing: border-box; background: #1F2440; color: #F2F4FF; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden; padding: 28px 24px 32px; display: flex; flex-direction: column; gap: 22px">
+  <a href="Main.dc.html" style="display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 15px; font-weight: 600; text-decoration: none; align-self: flex-start">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+    Change server
+  </a>
+
+  <div style="display: flex; flex-direction: column; gap: 6px; text-align: center">
+    <h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 700">Sign in</h1>
+    <p style="margin: 0; font-size: 14px; color: #9AA3C7">to <span style="font-family: 'JetBrains Mono', monospace; color: #C9CEE8">assets.school.org</span></p>
+  </div>
+
+  <form style="display: flex; flex-direction: column; gap: 16px">
+    <label style="display: flex; flex-direction: column; gap: 8px">
+      <span class="lbl">Email</span>
+      <input class="input" type="email" value="j.okafor@school.org">
+    </label>
+    <label style="display: flex; flex-direction: column; gap: 8px">
+      <span class="lbl">Password</span>
+      <input class="input" type="password" value="••••••••••" style="border-color: #A78BFA; box-shadow: 0 0 0 3px rgba(167,139,250,.25); letter-spacing: 3px">
+    </label>
+    <div style="display: flex; align-items: center; gap: 12px; min-height: 44px">
+      <button class="toggle" type="button" role="switch" aria-checked="true" aria-label="Remember this phone"></button>
+      <span style="font-size: 14px; font-weight: 500">Remember this phone</span>
+    </div>
+    <a class="btn" href="Home.dc.html">Sign in</a>
+  </form>
+
+  <section style="margin-top: auto; background: #2A3052; border: 1px solid #3E4670; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 -12px 30px -14px rgba(0,0,0,.6)">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span style="width: 40px; height: 40px; border-radius: 12px; background: rgba(167,139,250,.16); color: #C4B5FD; display: flex; align-items: center; justify-content: center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>
+      </span>
+      <div>
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Two-step sign-in</h2>
+        <p style="margin: 2px 0 0; font-size: 13px; color: #9AA3C7">From your authenticator app</p>
+      </div>
+    </div>
+    <div role="group" aria-label="6-digit code" style="display: flex; justify-content: space-between">
+      <input class="code" aria-label="Digit 1" value="4">
+      <input class="code" aria-label="Digit 2" value="8">
+      <input class="code" aria-label="Digit 3" value="1">
+      <input class="code" aria-label="Digit 4" value="" style="border-color: #A78BFA; box-shadow: 0 0 0 3px rgba(167,139,250,.25)">
+      <input class="code" aria-label="Digit 5" value="">
+      <input class="code" aria-label="Digit 6" value="">
+    </div>
+    <button class="ghost" type="button" style="align-self: center">Use a recovery code</button>
+  </section>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

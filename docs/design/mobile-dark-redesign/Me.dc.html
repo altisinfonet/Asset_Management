@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Me</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2DE1C2}a:hover{color:#7FF0DB}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #353C66;min-height:44px}
+.row:last-child{border-bottom:0}
+.ico{width:36px;height:36px;border-radius:10px;background:#343B63;display:flex;align-items:center;justify-content:center;flex:none}
+.k{display:block;font-size:14px;font-weight:600}
+.v{display:block;font-size:12px;color:#9AA3C7;margin-top:2px}
+.toggle{width:46px;height:26px;border-radius:999px;background:#2DE1C2;position:relative;flex:none;border:0;cursor:pointer}
+.toggle::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#1F2440}
+.toggle.off{background:#4C5585}
+.toggle.off::after{right:auto;left:3px;background:#C9CEE8}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:12px;border:1.5px solid #4C5585;background:transparent;font:600 15px Inter,system-ui,sans-serif;color:#F2F4FF;width:100%;cursor:pointer}
+.tabbar{position:absolute;left:12px;right:12px;bottom:16px;height:68px;border-radius:22px;background:#2A3052;border:1px solid #3E4670;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;box-shadow:0 12px 30px -10px rgba(0,0,0,.6)}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;font:500 11px Inter,system-ui,sans-serif;color:#9AA3C7;text-decoration:none}
+.tab.on{color:#2DE1C2}
+.fab{width:60px;height:60px;margin:-34px auto 0;border-radius:20px;background:linear-gradient(135deg,#7C3AED,#C8237A);display:flex;align-items:center;justify-content:center;color:#FFFFFF;box-shadow:0 10px 24px -6px rgba(200,35,122,.75);border:4px solid #1F2440}
+</style>
+</helmet>
+<main style="width: 390px; height: 844px; box-sizing: border-box; background: #1F2440; color: #F2F4FF; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden; padding: 26px 20px 0; display: flex; flex-direction: column; gap: 16px">
+  <section style="display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
+    <span style="width: 84px; height: 84px; border-radius: 50%; background: linear-gradient(135deg,#7C3AED,#C8237A); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; box-shadow: 0 0 0 4px #1F2440, 0 0 0 7px rgba(236,72,153,.55), 0 14px 30px -10px rgba(200,35,122,.8)">JO</span>
+    <h1 style="margin: 8px 0 0; font-size: 20px; line-height: 26px; font-weight: 700">Joy Okafor</h1>
+    <p style="margin: 0; font-size: 13px; color: #9AA3C7">j.okafor@school.org</p>
+    <span style="display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: 999px; background: rgba(45,225,194,.14); color: #2DE1C2; font-size: 12px; font-weight: 600; margin-top: 4px">Technician</span>
+  </section>
+
+  <section style="background: #2A3052; border: 1px solid #3E4670; border-radius: 16px; padding: 2px 14px">
+    <div class="row">
+      <span class="ico" style="color: #C4B5FD"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M3 21h18M8 8h3M8 12h3M8 16h3"></path></svg></span>
+      <span style="flex: 1"><span class="k">Organisation</span><span class="v">Lincoln High</span></span>
+    </div>
+    <div class="row">
+      <span class="ico" style="color: #7DD3FC"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg></span>
+      <span style="flex: 1; min-width: 0"><span class="k">Server</span><span class="v" style="font-family: 'JetBrains Mono', monospace">assets.school.org · v0.3.4</span></span>
+    </div>
+    <div class="row">
+      <span class="ico" style="color: #2DE1C2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></svg></span>
+      <span style="flex: 1"><span class="k">Two-step sign-in</span><span class="v">{{ twoStepLabel }}</span></span>
+      <button type="button" class="{{ twoStepCls }}" role="switch" aria-checked="{{ twoStep }}" aria-label="Two-step sign-in" onClick="{{ toggleTwoStep }}"></button>
+    </div>
+    <div class="row">
+      <span class="ico" style="color: #FCD34D"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2M9 2h6"></path></svg></span>
+      <span style="flex: 1"><span class="k">Scan timings</span><span class="v">Median lookup 0.6 s</span></span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+    </div>
+  </section>
+
+  <div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(56,189,248,.10); border: 1px solid rgba(56,189,248,.28); color: #BAE6FD; font-size: 13px; line-height: 19px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+    <span>This phone is listed under Security in the web app. An administrator can sign it out from there.</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <button class="btn2" type="button" style="color: #FDA4AF; border-color: rgba(251,113,133,.45)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"></path></svg>Sign out
+    </button>
+    <a class="btn2" href="Main.dc.html" style="text-decoration: none; color: #2DE1C2; border-color: transparent">Use another server</a>
+  </div>
+
+  <nav class="tabbar" aria-label="Main">
+    <a class="tab" href="Home.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+    <a class="tab" href="AssetCard.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"></path><path d="M3 8l9 5 9-5M12 13v8"></path></svg>Assets</a>
+    <a class="fab" href="Scan.dc.html" aria-label="Scan"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"></path></svg></a>
+    <a class="tab" href="Loaners.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"></path></svg>Loaners</a>
+    <a class="tab on" href="Me.dc.html" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>Me</a>
+  </nav>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { twoStep: true };
+  }
+  renderVals() {
+    const on = this.state.twoStep;
+    return {
+      twoStep: on,
+      twoStepLabel: on ? 'On' : 'Off',
+      twoStepCls: on ? 'toggle' : 'toggle off',
+      toggleTwoStep: () => this.setState({ twoStep: !on })
+    };
+  }
+}
+</script>
+</body>
+</html>

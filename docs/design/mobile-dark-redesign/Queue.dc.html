@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Waiting to send</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2DE1C2}a:hover{color:#7FF0DB}
+.banner{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;font-size:13px;font-weight:500}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:12px;border:0;font:600 16px Inter,system-ui,sans-serif;color:#FFFFFF;background:linear-gradient(90deg,#7C3AED,#C8237A);box-shadow:0 10px 24px -10px rgba(200,35,122,.7);width:100%;cursor:pointer}
+.item{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:#2A3052;border:1px solid #3E4670}
+.mini{height:36px;padding:0 12px;border-radius:10px;border:1.5px solid #4C5585;background:transparent;color:#F2F4FF;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+.tag{font-family:'JetBrains Mono',monospace;font-weight:600}
+</style>
+</helmet>
+<main style="width: 390px; height: 844px; box-sizing: border-box; background: #1F2440; color: #F2F4FF; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden; padding: 14px 20px 24px; display: flex; flex-direction: column; gap: 12px">
+  <a href="Home.dc.html" style="display: inline-flex; align-items: center; gap: 2px; min-height: 44px; font-size: 15px; font-weight: 600; text-decoration: none; align-self: flex-start">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>Home
+  </a>
+  <h1 style="margin: 0 0 4px; font-size: 24px; line-height: 30px; font-weight: 700">Waiting to send</h1>
+
+  <div class="banner" style="background: rgba(251,191,36,.12); color: #FCD34D; border: 1px solid rgba(251,191,36,.3)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 4-2.4M22 8.5A15 15 0 0 0 10 5M5 12.5a10 10 0 0 1 4-2M19 12.5a10 10 0 0 0-3-1.8M8.5 16a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"></path></svg>
+    <span style="flex: 1">No connection. 2 actions waiting to send.</span>
+  </div>
+  <div class="banner" style="background: rgba(56,189,248,.12); color: #7DD3FC; border: 1px solid rgba(56,189,248,.3)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"></path></svg>
+    <span style="flex: 1">Sending 2 actions…</span>
+  </div>
+  <div class="banner" style="background: rgba(45,225,194,.12); color: #2DE1C2; border: 1px solid rgba(45,225,194,.3)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+    <span style="flex: 1">Every action has reached the server.</span>
+  </div>
+
+  <h2 style="margin: 8px 0 0; font-size: 13px; font-weight: 600; color: #9AA3C7; text-transform: uppercase; letter-spacing: 1px">Queue · 2</h2>
+
+  <article class="item">
+    <div style="display: flex; align-items: flex-start; gap: 10px">
+      <span style="width: 36px; height: 36px; border-radius: 10px; background: rgba(167,139,250,.18); color: #C4B5FD; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></span>
+      <span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600">Check out <span class="tag">AT-00511</span> to A. Chen</span><span style="display: block; font-size: 12px; color: #9AA3C7; margin-top: 2px">Saved 2 min ago · Waiting to send</span></span>
+    </div>
+    <div style="display: flex; gap: 8px; justify-content: flex-end"><button class="mini" type="button">Discard</button></div>
+  </article>
+
+  <article class="item" style="border-color: rgba(251,113,133,.45)">
+    <div style="display: flex; align-items: flex-start; gap: 10px">
+      <span style="width: 36px; height: 36px; border-radius: 10px; background: rgba(251,113,133,.16); color: #FDA4AF; display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5h.01"></path></svg></span>
+      <span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600">Check out <span class="tag">AT-00123</span> to J. Okafor</span><span style="display: block; font-size: 12px; color: #FDA4AF; margin-top: 2px">Failed: AT-00123 is already checked out.</span></span>
+    </div>
+    <div style="display: flex; gap: 8px; justify-content: flex-end">
+      <a href="AssetCard.dc.html" class="mini" style="display: flex; align-items: center; text-decoration: none; color: #2DE1C2; border-color: transparent">Open the asset</a>
+      <button class="mini" type="button">Discard</button>
+      <button class="mini" type="button">Keep</button>
+    </div>
+  </article>
+
+  <button class="btn" type="button" style="margin-top: auto">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"></path></svg>
+    Retry now
+  </button>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

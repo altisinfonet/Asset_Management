@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loan desk</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2DE1C2}a:hover{color:#7FF0DB}
+.seg{flex:1;height:40px;border-radius:10px;border:0;background:transparent;color:#C9CEE8;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.seg.on{background:#F2F4FF;color:#1F2440}
+.step{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:#2A3052;border:1px solid #3E4670}
+.num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 13px Inter,sans-serif;flex:none}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font:600 12px Inter,system-ui,sans-serif;white-space:nowrap}
+.loan{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #353C66}
+.mini{height:40px;padding:0 14px;border-radius:10px;border:1.5px solid #4C5585;background:transparent;color:#F2F4FF;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;flex:none}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:12px;border:0;font:600 15px Inter,system-ui,sans-serif;color:#FFFFFF;background:linear-gradient(90deg,#7C3AED,#C8237A);box-shadow:0 10px 24px -10px rgba(200,35,122,.7);width:100%;cursor:pointer}
+</style>
+</helmet>
+<main style="width: 390px; height: 844px; box-sizing: border-box; background: #1F2440; color: #F2F4FF; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden; padding: 14px 20px 20px; display: flex; flex-direction: column; gap: 14px">
+  <header style="display: flex; flex-direction: column; gap: 8px">
+    <a href="Loaners.dc.html" style="display: inline-flex; align-items: center; gap: 2px; min-height: 44px; font-size: 15px; font-weight: 600; text-decoration: none; align-self: flex-start">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>Loaner pools
+    </a>
+    <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">Library Chromebooks</h1>
+    <div style="display: flex; gap: 6px">
+      <span class="pill" style="background: rgba(45,225,194,.14); color: #2DE1C2">Available 9</span>
+      <span class="pill" style="background: rgba(56,189,248,.16); color: #7DD3FC">On loan 7</span>
+      <span class="pill" style="background: rgba(251,113,133,.16); color: #FDA4AF">Overdue 3</span>
+    </div>
+  </header>
+
+  <div role="group" aria-label="What are you doing" style="display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #2A3052">
+    <button type="button" class="seg on" aria-pressed="true">Quick check-out</button>
+    <button type="button" class="seg" aria-pressed="false">Bulk check-in</button>
+  </div>
+
+  <div class="step">
+    <span class="num" style="background: #2DE1C2; color: #0B2B27"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+    <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 12px; color: #9AA3C7">1. The borrower</span><span style="display: block; font-size: 15px; font-weight: 600">David Park · due Wed 9 Dec</span></span>
+    <button type="button" style="border: 0; background: transparent; color: #2DE1C2; font: 600 14px Inter, sans-serif; min-height: 44px; cursor: pointer">Change</button>
+  </div>
+
+  <div class="step" style="flex-direction: column; align-items: stretch; gap: 12px; border-color: #7C3AED; box-shadow: 0 0 0 3px rgba(124,58,237,.2)">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span class="num" style="background: linear-gradient(135deg,#7C3AED,#C8237A); color: #FFFFFF">2</span>
+      <span style="font-size: 15px; font-weight: 600">Scan the devices</span>
+    </div>
+    <div aria-hidden="true" style="height: 64px; border-radius: 12px; background: linear-gradient(90deg,#191C2B,#2E3246,#191C2B); position: relative; overflow: hidden">
+      <span style="position: absolute; left: 16px; right: 16px; top: 31px; height: 2px; background: #2DE1C2; box-shadow: 0 0 12px 2px rgba(45,225,194,.7)"></span>
+    </div>
+    <button class="btn" type="button">Lend next available device</button>
+  </div>
+
+  <section style="display: flex; flex-direction: column">
+    <h2 style="margin: 4px 0 2px; font-size: 16px; font-weight: 600">Out now</h2>
+    <div class="loan">
+      <span style="flex: 1; min-width: 0"><span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><span style="font-family: 'JetBrains Mono', monospace">L-03</span><span class="pill" style="background: rgba(251,113,133,.16); color: #FDA4AF">Overdue</span></span><span style="display: block; font-size: 12px; color: #9AA3C7; margin-top: 4px">D. Park · due 27 Nov · 5 days over</span></span>
+      <button class="mini" type="button">Check in</button>
+    </div>
+    <div class="loan">
+      <span style="flex: 1; min-width: 0"><span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><span style="font-family: 'JetBrains Mono', monospace">L-07</span><span class="pill" style="background: rgba(251,191,36,.14); color: #FCD34D">Due today</span></span><span style="display: block; font-size: 12px; color: #9AA3C7; margin-top: 4px">M. Reyes · due 2 Dec</span></span>
+      <button class="mini" type="button">Check in</button>
+    </div>
+    <div class="loan" style="border-bottom: 0">
+      <span style="flex: 1; min-width: 0"><span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><span style="font-family: 'JetBrains Mono', monospace">L-02</span><span class="pill" style="background: rgba(56,189,248,.16); color: #7DD3FC">On loan</span></span><span style="display: block; font-size: 12px; color: #9AA3C7; margin-top: 4px">A. Chen · due 6 Dec · due in 4 days</span></span>
+      <button class="mini" type="button">Check in</button>
+    </div>
+  </section>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

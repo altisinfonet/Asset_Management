@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Connect to your server</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2DE1C2}a:hover{color:#7FF0DB}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:12px;border:0;font:600 16px Inter,system-ui,sans-serif;color:#FFFFFF;background:linear-gradient(90deg,#7C3AED,#C8237A);box-shadow:0 10px 24px -10px rgba(200,35,122,.7);width:100%;text-decoration:none;cursor:pointer}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:12px;border:1.5px solid #4C5585;background:transparent;font:600 16px Inter,system-ui,sans-serif;color:#F2F4FF;width:100%;cursor:pointer}
+.lbl{font:500 13px Inter,system-ui,sans-serif;color:#9AA3C7}
+.input{height:52px;border-radius:12px;background:#262C4D;border:1.5px solid #3E4670;color:#F2F4FF;padding:0 16px;font:500 15px Inter,system-ui,sans-serif;box-sizing:border-box;width:100%}
+.input::placeholder{color:#8F98BD}
+</style>
+</helmet>
+<main style="width: 390px; height: 844px; box-sizing: border-box; background: radial-gradient(120% 60% at 50% 22%, #2E3566 0%, #1F2440 60%); color: #F2F4FF; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden; padding: 72px 28px 40px; display: flex; flex-direction: column; align-items: center; gap: 28px">
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+    <h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: 0.5px">ASSET TRACKER</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 24px; color: #C9CEE8; font-weight: 500">Connect to your organisation's server.</p>
+  </div>
+
+  <svg width="210" height="224" viewBox="0 0 210 224" fill="none" aria-hidden="true" style="filter: drop-shadow(0 0 28px rgba(45,225,194,.45))">
+    <defs>
+      <radialGradient id="orb" cx="40%" cy="35%" r="70%">
+        <stop offset="0" stop-color="#C8FFF3"></stop>
+        <stop offset=".45" stop-color="#2DE1C2"></stop>
+        <stop offset="1" stop-color="#0E8F7C"></stop>
+      </radialGradient>
+    </defs>
+    <path d="M105 22 177 63v84l-72 42-72-42V63z" fill="rgba(45,225,194,.10)" stroke="#2DE1C2" stroke-width="4" stroke-linejoin="round"></path>
+    <path d="M105 22 177 63 105 105 33 63z" fill="rgba(45,225,194,.16)"></path>
+    <path d="M33 63 105 105 177 63M105 105v84" stroke="#2DE1C2" stroke-width="4" stroke-linejoin="round"></path>
+    <circle cx="105" cy="108" r="38" fill="url(#orb)"></circle>
+    <g fill="#1F2440" opacity=".85">
+      <rect x="91" y="94" width="10" height="10" rx="2"></rect>
+      <rect x="109" y="94" width="10" height="10" rx="2"></rect>
+      <rect x="91" y="112" width="10" height="10" rx="2"></rect>
+      <rect x="110" y="113" width="4" height="4"></rect>
+      <rect x="115" y="118" width="4" height="4"></rect>
+    </g>
+  </svg>
+
+  <form style="width: 100%; display: flex; flex-direction: column; gap: 14px; margin-top: 4px">
+    <label style="display: flex; flex-direction: column; gap: 8px">
+      <span class="lbl">Server address</span>
+      <input class="input" type="url" placeholder="https://assets.example.org" value="https://assets.school.org">
+      <span style="font-size: 13px; color: #9AA3C7">For example https://assets.example.org</span>
+    </label>
+    <a class="btn" href="SignIn.dc.html" style="margin-top: 6px">Continue</a>
+    <button class="btn2" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3M21 14v.01M17 21h4v-4M14 18v3"></path></svg>
+      Scan setup QR
+    </button>
+  </form>
+
+  <p style="margin: auto 0 0; font-size: 13px; line-height: 20px; color: #9AA3C7; text-align: center">An administrator finds the setup QR in the web app: Settings, Organisation, Connect the mobile app.</p>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2DE1C2}a:hover{color:#7FF0DB}
+.card{background:#2A3052;border:1px solid #3E4670;border-radius:16px}
+.kpi{background:#2A3052;border:1px solid #3E4670;border-radius:14px;padding:10px 10px 12px;display:flex;flex-direction:column;gap:4px}
+.kpi b{font-size:20px;line-height:26px;font-weight:700}
+.kpi span{font-size:11px;line-height:14px;color:#9AA3C7;font-weight:500}
+.act{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:#E3E6F7;font:500 12px/16px Inter,system-ui,sans-serif;text-align:center;min-height:44px}
+.act i{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:#2A3052;border:1px solid #3E4670}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #353C66;text-decoration:none;color:#F2F4FF}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font:600 12px Inter,system-ui,sans-serif;white-space:nowrap}
+.tabbar{position:absolute;left:12px;right:12px;bottom:16px;height:68px;border-radius:22px;background:#2A3052;border:1px solid #3E4670;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;box-shadow:0 12px 30px -10px rgba(0,0,0,.6)}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;font:500 11px Inter,system-ui,sans-serif;color:#9AA3C7;text-decoration:none}
+.tab.on{color:#2DE1C2}
+.fab{width:60px;height:60px;margin:-34px auto 0;border-radius:20px;background:linear-gradient(135deg,#7C3AED,#C8237A);display:flex;align-items:center;justify-content:center;color:#FFFFFF;box-shadow:0 10px 24px -6px rgba(200,35,122,.75);border:4px solid #1F2440}
+</style>
+</helmet>
+<main style="width: 390px; height: 844px; box-sizing: border-box; background: #1F2440; color: #F2F4FF; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden; padding: 22px 20px 0; display: flex; flex-direction: column; gap: 16px">
+  <header style="display: flex; align-items: center; gap: 12px">
+    <span style="width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg,#7C3AED,#C8237A); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; box-shadow: 0 0 0 3px #1F2440, 0 0 0 5px rgba(236,72,153,.5)">JO</span>
+    <div style="flex: 1; min-width: 0">
+      <p style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 700">Hello, Joy Okafor</p>
+      <p style="margin: 0; font-size: 13px; color: #9AA3C7; display: flex; align-items: center; gap: 4px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#EC4899" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>
+        Lincoln High · Technician
+      </p>
+    </div>
+    <a href="Queue.dc.html" aria-label="2 actions waiting to send" style="width: 44px; height: 44px; border-radius: 14px; background: #2A3052; border: 1px solid #3E4670; display: flex; align-items: center; justify-content: center; color: #F2F4FF; position: relative">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"></path></svg>
+      <span style="position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; border-radius: 999px; background: #FBBF24; color: #1F1400; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid #1F2440">2</span>
+    </a>
+  </header>
+
+  <section style="border-radius: 20px; padding: 18px 18px 14px; background: linear-gradient(125deg,#7C3AED 0%,#A62BB0 55%,#C8237A 100%); box-shadow: 0 18px 36px -18px rgba(200,35,122,.8); display: flex; flex-direction: column; gap: 2px; position: relative; overflow: hidden">
+    <p style="margin: 0; font-size: 13px; font-weight: 500; color: #F5E8FF">Assets in your scope</p>
+    <p style="margin: 0; font-size: 34px; line-height: 42px; font-weight: 700; letter-spacing: -0.5px">1,248</p>
+    <p style="margin: 0; font-size: 12px; color: #F5E8FF">Scoped to: Library · Rooms 101–210</p>
+    <svg width="150" height="56" viewBox="0 0 150 56" fill="none" aria-hidden="true" style="position: absolute; right: 14px; top: 22px">
+      <path d="M2 46 20 40 34 44 50 30 66 34 82 18 98 24 114 12 130 16 148 6" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+      <path d="M2 46 20 40 34 44 50 30 66 34 82 18 98 24 114 12 130 16 148 6V56H2z" fill="rgba(255,255,255,.14)"></path>
+      <circle cx="148" cy="6" r="4" fill="#2DE1C2" stroke="#FFFFFF" stroke-width="2"></circle>
+    </svg>
+  </section>
+
+  <section aria-label="Status summary" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+    <div class="kpi"><b style="color: #2DE1C2">842</b><span>Available</span></div>
+    <div class="kpi"><b style="color: #38BDF8">213</b><span>On loan</span></div>
+    <div class="kpi"><b style="color: #FB7185">17</b><span>Overdue</span></div>
+    <div class="kpi"><b style="color: #FBBF24">9</b><span>In repair</span></div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-size: 16px; font-weight: 600">What you can do</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 8px">
+      <a class="act" href="Scan.dc.html"><i style="background: linear-gradient(135deg,#7C3AED,#C8237A); border: 0; color: #FFFFFF"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"></path></svg></i>Scan a label</a>
+      <a class="act" href="CheckOut.dc.html"><i style="color: #C4B5FD"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg></i>Check out</a>
+      <a class="act" href="CheckIn.dc.html"><i style="color: #2DE1C2"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M16 17H7V8"></path></svg></i>Check in</a>
+      <a class="act" href="AssetCard.dc.html"><i style="color: #38BDF8"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h14l-3-3M20 17H6l3 3"></path></svg></i>Transfer</a>
+      <a class="act" href="Loaners.dc.html"><i style="color: #F9A8D4"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"></path></svg></i>Loaner pool</a>
+      <a class="act" href="CheckIn.dc.html"><i style="color: #FBBF24"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"></path></svg></i>Repairs</a>
+      <span class="act" aria-disabled="true" style="color: #8F98BD"><i style="border-style: dashed; color: #8F98BD"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"></rect><path d="M9 4V3h6v1M9 10h6M9 14h4"></path></svg></i>Stocktake · soon</span>
+      <a class="act" href="Queue.dc.html"><i style="color: #F2F4FF"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z"></path></svg></i>Outbox</a>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 600">Recently changed</h2>
+      <a href="AssetCard.dc.html" style="font-size: 13px; font-weight: 600; text-decoration: none; min-height: 32px; display: flex; align-items: center">See all</a>
+    </div>
+    <a class="row" href="AssetCard.dc.html">
+      <span style="width: 40px; height: 40px; border-radius: 12px; background: #343B63; display: flex; align-items: center; justify-content: center; color: #C4B5FD"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"></rect><path d="M2 20h20"></path></svg></span>
+      <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600">Chromebook 3100</span><span style="display: block; font-size: 12px; color: #9AA3C7; font-family: 'JetBrains Mono', monospace">AT-00124</span></span>
+      <span class="pill" style="background: rgba(251,113,133,.16); color: #FDA4AF">Overdue</span>
+    </a>
+    <a class="row" href="AssetCard.dc.html">
+      <span style="width: 40px; height: 40px; border-radius: 12px; background: #343B63; display: flex; align-items: center; justify-content: center; color: #2DE1C2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"></rect><path d="M11 18h2"></path></svg></span>
+      <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600">iPad 9th gen</span><span style="display: block; font-size: 12px; color: #9AA3C7; font-family: 'JetBrains Mono', monospace">AT-00502</span></span>
+      <span class="pill" style="background: rgba(45,225,194,.14); color: #2DE1C2">Ready</span>
+    </a>
+  </section>
+
+  <nav class="tabbar" aria-label="Main">
+    <a class="tab on" href="Home.dc.html" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+    <a class="tab" href="AssetCard.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"></path><path d="M3 8l9 5 9-5M12 13v8"></path></svg>Assets</a>
+    <a class="fab" href="Scan.dc.html" aria-label="Scan"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"></path></svg></a>
+    <a class="tab" href="Loaners.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"></path></svg>Loaners</a>
+    <a class="tab" href="Me.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>Me</a>
+  </nav>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

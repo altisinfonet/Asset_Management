@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Check in AT-00124</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2DE1C2}a:hover{color:#7FF0DB}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:12px;border:0;font:600 16px Inter,system-ui,sans-serif;color:#FFFFFF;background:linear-gradient(90deg,#7C3AED,#C8237A);box-shadow:0 10px 24px -10px rgba(200,35,122,.7);width:100%;text-decoration:none;cursor:pointer}
+.lbl{font:500 13px Inter,system-ui,sans-serif;color:#9AA3C7}
+.cond{height:64px;border-radius:14px;border:1.5px solid #3E4670;background:#2A3052;color:#C9CEE8;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.cond i{width:10px;height:10px;border-radius:50%}
+.cond.on{border-color:#F2F4FF;background:#343B63;color:#F2F4FF;box-shadow:0 0 0 3px rgba(242,244,255,.12)}
+.select{height:48px;border-radius:12px;background:#262C4D;border:1.5px solid #3E4670;color:#F2F4FF;padding:0 14px;font:500 15px Inter,system-ui,sans-serif;box-sizing:border-box;width:100%;display:flex;align-items:center;justify-content:space-between}
+.input{height:48px;border-radius:12px;background:#262C4D;border:1.5px solid #3E4670;color:#F2F4FF;padding:0 14px;font:500 15px Inter,system-ui,sans-serif;box-sizing:border-box;width:100%}
+.input::placeholder{color:#8F98BD}
+.chip{height:36px;padding:0 14px;border-radius:999px;border:1.5px solid #4C5585;background:transparent;color:#F2F4FF;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+.chip.on{border-color:#FBBF24;background:rgba(251,191,36,.14);color:#FCD34D}
+</style>
+</helmet>
+<main style="width: 390px; height: 844px; box-sizing: border-box; background: #1F2440; color: #F2F4FF; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden; padding: 14px 20px 24px; display: flex; flex-direction: column; gap: 16px">
+  <header style="display: flex; align-items: center; justify-content: space-between">
+    <a href="AssetCard.dc.html" style="font-size: 15px; font-weight: 600; text-decoration: none; min-height: 44px; display: flex; align-items: center">Cancel</a>
+    <h1 style="margin: 0; font-size: 17px; font-weight: 700">Check in <span style="font-family: 'JetBrains Mono', monospace">AT-00124</span></h1>
+    <span style="width: 52px"></span>
+  </header>
+
+  <div style="display: flex; align-items: center; gap: 12px">
+    <span style="width: 40px; height: 40px; border-radius: 50%; background: #3A4272; color: #C4B5FD; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">JO</span>
+    <span><span style="display: block; font-size: 12px; color: #9AA3C7">From</span><span style="display: block; font-size: 15px; font-weight: 600">Joy Okafor · Chromebook 3100</span></span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <span class="lbl" id="cond">Condition</span>
+    <div role="group" aria-labelledby="cond" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{ conds }}" as="c" hint-placeholder-count="4">
+        <button type="button" class="{{ c.cls }}" aria-pressed="{{ c.on }}" onClick="{{ c.pick }}"><i style="background: {{ c.dot }}"></i>{{ c.label }}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <sc-if value="{{ needsRepair }}" hint-placeholder-val="{{ true }}">
+    <section style="border-radius: 16px; background: #2A3052; border: 1px solid #5B4A1E; overflow: hidden">
+      <div style="display: flex; gap: 10px; align-items: center; padding: 12px 14px; background: rgba(251,191,36,.12)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"></path></svg>
+        <span style="flex: 1; font-size: 14px; font-weight: 600; color: #FCD34D">Needs a repair? Log it with the check-in.</span>
+      </div>
+      <div style="padding: 14px; display: flex; flex-direction: column; gap: 12px">
+        <label style="display: flex; flex-direction: column; gap: 6px">
+          <span class="lbl">What happened</span>
+          <input class="input" type="text" value="Cracked screen, replace">
+        </label>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span class="lbl">Date</span>
+            <div style="display: flex; gap: 6px"><button class="chip on" type="button">Today</button><button class="chip" type="button">Yesterday</button></div>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px">
+            <span class="lbl">Quoted cost (optional)</span>
+            <input class="input" type="text" placeholder="0.00" style="height: 36px; border-radius: 10px">
+          </label>
+        </div>
+      </div>
+    </section>
+  </sc-if>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span class="lbl">Status after check-in</span>
+      <button type="button" class="select">{{ statusAfter }}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span class="lbl">Location now</span>
+      <button type="button" class="select">Room 204<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 10px">
+    <div style="width: 64px; height: 64px; border-radius: 12px; background: linear-gradient(135deg,#3A4272,#2A3052); border: 1px solid #4C5585; display: flex; align-items: center; justify-content: center; color: #9AA3C7" aria-label="Photo 1" role="img"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="m3 16 5-5 4 4 3-3 6 6"></path></svg></div>
+    <button type="button" style="width: 64px; height: 64px; border-radius: 12px; border: 1.5px dashed #4C5585; background: transparent; color: #C9CEE8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 600 11px Inter, sans-serif"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Photo</button>
+  </div>
+
+  <a class="btn" href="Done.dc.html" style="margin-top: auto">Check in</a>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { cond: 'Damaged' };
+  }
+  renderVals() {
+    const s = this.state;
+    const dots = { Good: '#2DE1C2', Fair: '#38BDF8', Poor: '#FBBF24', Damaged: '#FB7185' };
+    const conds = ['Good', 'Fair', 'Poor', 'Damaged'].map((label) => ({
+      label, dot: dots[label], on: s.cond === label, cls: s.cond === label ? 'cond on' : 'cond',
+      pick: () => this.setState({ cond: label })
+    }));
+    const needsRepair = s.cond === 'Poor' || s.cond === 'Damaged';
+    return { conds, needsRepair, statusAfter: needsRepair ? 'In repair' : 'Default (ready)' };
+  }
+}
+</script>
+</body>
+</html>

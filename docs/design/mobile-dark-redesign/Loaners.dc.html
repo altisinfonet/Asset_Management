@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loaner pools</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2DE1C2}a:hover{color:#7FF0DB}
+.pool{display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:20px;background:#2A3052;border:1px solid #3E4670;text-decoration:none;color:#F2F4FF}
+.gauge{display:flex;flex-direction:column;align-items:center;gap:6px}
+.gauge b{font-size:12px;font-weight:600;color:#C9CEE8}
+.btn2{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:12px;border:1.5px solid #4C5585;background:transparent;font:600 16px Inter,system-ui,sans-serif;color:#F2F4FF;width:100%;text-decoration:none;cursor:pointer}
+.tabbar{position:absolute;left:12px;right:12px;bottom:16px;height:68px;border-radius:22px;background:#2A3052;border:1px solid #3E4670;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;box-shadow:0 12px 30px -10px rgba(0,0,0,.6)}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;font:500 11px Inter,system-ui,sans-serif;color:#9AA3C7;text-decoration:none}
+.tab.on{color:#2DE1C2}
+.fab{width:60px;height:60px;margin:-34px auto 0;border-radius:20px;background:linear-gradient(135deg,#7C3AED,#C8237A);display:flex;align-items:center;justify-content:center;color:#FFFFFF;box-shadow:0 10px 24px -6px rgba(200,35,122,.75);border:4px solid #1F2440}
+</style>
+</helmet>
+<main style="width: 390px; height: 844px; box-sizing: border-box; background: #1F2440; color: #F2F4FF; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden; padding: 22px 20px 0; display: flex; flex-direction: column; gap: 16px">
+  <header style="display: flex; align-items: center; justify-content: space-between">
+    <div>
+      <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 700">Loaner pools</h1>
+      <p style="margin: 2px 0 0; font-size: 13px; color: #9AA3C7">Quick loans and returns</p>
+    </div>
+  </header>
+
+  <a class="btn2" href="LoanDesk.dc.html">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2DE1C2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"></path></svg>
+    Bulk check-in: scan returns
+  </a>
+
+  <sc-for list="{{ pools }}" as="p" hint-placeholder-count="2">
+    <a class="pool" href="LoanDesk.dc.html">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span style="width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(135deg,#7C3AED,#C8237A); display: flex; align-items: center; justify-content: center; color: #FFFFFF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"></path></svg></span>
+        <span style="flex: 1; min-width: 0">
+          <span style="display: block; font-size: 16px; font-weight: 600">{{ p.name }}</span>
+          <span style="display: block; font-size: 12px; color: #9AA3C7">{{ p.total }} devices</span>
+        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9AA3C7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{ p.gauges }}" as="g" hint-placeholder-count="3">
+          <div class="gauge">
+            <svg width="72" height="72" viewBox="0 0 72 72" role="img" aria-label="{{ g.aria }}">
+              <circle cx="36" cy="36" r="28" fill="none" stroke="#3E4670" stroke-width="7"></circle>
+              <circle cx="36" cy="36" r="28" fill="none" stroke="{{ g.color }}" stroke-width="7" stroke-linecap="round" stroke-dasharray="175.9" stroke-dashoffset="{{ g.offset }}" transform="rotate(-90 36 36)"></circle>
+              <text x="36" y="42" text-anchor="middle" fill="#F2F4FF" font-family="Inter, sans-serif" font-size="18" font-weight="700">{{ g.n }}</text>
+            </svg>
+            <b>{{ g.label }}</b>
+          </div>
+        </sc-for>
+      </div>
+      <p style="margin: 0; font-size: 12px; line-height: 18px; color: #9AA3C7; padding-top: 10px; border-top: 1px solid #353C66">{{ p.rule }}</p>
+    </a>
+  </sc-for>
+
+  <nav class="tabbar" aria-label="Main">
+    <a class="tab" href="Home.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+    <a class="tab" href="AssetCard.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"></path><path d="M3 8l9 5 9-5M12 13v8"></path></svg>Assets</a>
+    <a class="fab" href="Scan.dc.html" aria-label="Scan"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"></path></svg></a>
+    <a class="tab on" href="Loaners.dc.html" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"></path></svg>Loaners</a>
+    <a class="tab" href="Me.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg>Me</a>
+  </nav>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = 175.9;
+    const mk = (name, avail, loan, over, rule) => {
+      const total = avail + loan + over;
+      const g = (label, n, color) => ({
+        label, n, color, aria: label + ' ' + n + ' of ' + total,
+        offset: (C * (1 - n / total)).toFixed(1)
+      });
+      return {
+        name, total, rule,
+        gauges: [g('Available', avail, '#2DE1C2'), g('On loan', loan, '#38BDF8'), g('Overdue', over, '#FB7185')]
+      };
+    };
+    return {
+      pools: [
+        mk('Library Chromebooks', 9, 7, 3, 'Lends for 7 days, 14 at most; up to 2 per borrower'),
+        mk('Staff laptops', 4, 2, 0, 'Lends for 3 days, 7 at most; up to 1 per borrower')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

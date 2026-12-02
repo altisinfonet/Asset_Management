@@ -592,7 +592,7 @@ export class AttachmentPipeline {
    * ED-48: the uploads of a Photo field whose form was never saved. Only rows marked `pending_picture`
    * (set by `POST /v1/attachments` with `purpose: picture`, which the CHECK limits to a photo of an asset
    * or a model) qualify: files of the Attachments tab, custody photos and import files never carry the
-   * mark, and neither do rows from before 0.3.4. Setting the file as the picture clears the mark in the
+   * mark, and neither do rows from before migration 0220. Setting the file as the picture clears the mark in the
    * same transaction (registry/picture.ts), and that save reads the row `FOR SHARE`, so a row being saved
    * right now is skipped (`SKIP LOCKED`) and one saved before is no longer marked. The rows are archived
    * here, audited as `attachment.archived` (reason `picture-not-saved`) and their purge is queued, all in

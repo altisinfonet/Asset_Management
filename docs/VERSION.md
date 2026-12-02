@@ -48,12 +48,13 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 The fifth M3 release (stories M3-STK-01, M3-STK-02, M3-STK-03), together with the picture clean-up merged to `main`
 before it (founder report; previously listed as "Unreleased (in 0.3.5)"). Branch `stocktake` from `main` (`c21ef59`), rebased on `main` (`8b746f3`: the tab focus ring and two CI fixes); the
-release commit is tagged `v0.3.5`. Four decision entries (ED-48, ED-51, ED-52, ED-53). **Migrations 0220**
-(`attachment.pending_picture`) **and 0230** (`stocktake`, `stocktake_item`, the export resource `stocktake_items`, two
-new permissions). Contract: tag **Stocktakes** (9 operations), problem code `stocktake-closed`, export resource
+release commit is tagged `v0.3.5`. Five decision entries (ED-48, ED-51, ED-52, ED-53, ED-54). **Migrations 0220**
+(`attachment.pending_picture`), **0230** (`stocktake`, `stocktake_item`, the export resource `stocktake_items`, two
+new permissions) **and 0231** (resolution `check_in`, Flag for review on the item; folded in after the founder's first
+stocktake, branch `stocktake-checkedout`). Contract: tag **Stocktakes** (10 operations), problem code `stocktake-closed`, export resource
 `stocktake_items`, optional `purpose` on `POST /v1/attachments`; new setting `FILES_PENDING_PICTURE_MAX_AGE_SECONDS`
 (default 24 h). The app still runs in **Expo Go** only (no new module). Verification: [AUDIT.md](AUDIT.md) B.47 (the
-picture clean-up) and B.48 (stocktake).
+picture clean-up) and B.48 (stocktake, with its note on checked-out assets).
 
 ### Added
 
@@ -93,9 +94,22 @@ picture clean-up) and B.48 (stocktake).
   variance (CSV)**. A completed stocktake shows what was done to each item.
 - **Every stocktake write on the phone goes through the retry queue** with its own retry key, strictly in order for one
   stocktake: a scan made without a connection is sent once later, before the completion.
+- **Checked out, found here** (ED-54): an asset that is checked out to somebody and is scanned during a stocktake
+  says so, with the holder and the due date (or **Overdue**), and can be **checked in here** when finishing (a real
+  check-in at the counted place, in the asset's history and the audit log, with the stocktake's name), ignored (the
+  holder is using it in the room) or flagged. On the phone the sheet reads "MOB00019 is checked out to Julie Dahl, but
+  it was found here." with **Check in here**, **Ignore**, **Flag for review**, **Open the asset**, **Decide later**; on
+  the web the tab **Checked out, found here** (counted under **Needs attention**) shows the holder on each row and
+  offers **Check in here** or **Ignore**. Checking in needs the same permission as an ordinary check-in, inside its
+  locations; without it (an Auditor) the choice is shown disabled with the reason.
+- **Flag for review is kept on the server**: set on the phone or the web, cleared from either, shown on the web as a
+  **Flagged** badge and tab; a flagged item needs attention until the stocktake is finished.
 - API: `GET/POST /v1/stocktakes`, `GET /v1/stocktakes/{id}`, `/variance`, `/items` (filters `result`, `variance`,
-  `misplaced`, `q`), `POST .../scans`, `.../items/{item_id}/mark`, `.../complete`, `.../cancel`; the CSV export resource
-  `stocktake_items`; the problem code `stocktake-closed` (409).
+  `misplaced`, `checked_out`, `flagged`, `q`), `POST .../scans`, `.../items/{item_id}/mark`, `.../items/{item_id}/flag`,
+  `.../complete` (resolutions `mark_lost`, `move`, `check_in`, `ignore`), `.../cancel`; an item says why an unexpected
+  asset is unexpected (`unexpected_reason`: `checked_out` with `checked_out` naming the holder, `elsewhere`,
+  `in_place`); the counts add `checked_out`, `flagged` and `needs_attention`; the CSV export resource
+  `stocktake_items` (with the holder, due date and flag columns); the problem code `stocktake-closed` (409).
 
 ### Changed
 
@@ -121,6 +135,14 @@ picture clean-up) and B.48 (stocktake).
 
 ### Fixed
 
+- **Stocktake: an asset checked out to a person was "Unexpected" in the place it is registered at** (founder report on
+  the first stocktake, "Lab 1 and below": 14 such assets, e.g. MOB00019 checked out to Julie Dahl, the phone offering
+  "Move to Lab 1"). Assets checked out to a person or another asset are left out of the expected list by design, so
+  their scan was plain unexpected with a Move to where they already are. They now read **Checked out, found here**
+  (above). **Move is never offered, and never done, for an asset registered at the counted place or below it**, on the
+  phone, on the web or by the API (the default "move the unexpected" now moves only assets registered elsewhere).
+  Stocktakes already counted read the new way without scanning again: whether an asset is checked out is read from the
+  asset when the stocktake is shown, not stored with the scan.
 - **A picture picked in the asset form but never saved no longer stays under Attachments** (ED-48). Picking a picture
   in the **Photo** field uploads it at once; until now, leaving the form without **Save** (Cancel, another page, closing
   the tab) or picking another picture first left the upload behind as an ordinary photo of the asset, on the
@@ -153,8 +175,6 @@ picture clean-up) and B.48 (stocktake).
 
 ### Not in this release
 
-- **Flag for review** on the phone is kept on that phone only; the web does not see the flag (decide such items on the
-  web from the Unexpected tab, or keep the stocktake open).
 - The web has no audit-log page yet; what a stocktake changed is on each asset's History tab.
 - On a real phone still to confirm (the founder's [0.3.5 checklist](acceptance/m3-checklist.md#035-checklist-stocktake)):
   the camera's read rate while scanning continuously, the vibrations, the sheet over the camera with TalkBack and

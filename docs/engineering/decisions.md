@@ -57,6 +57,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-51 | Stocktake (0.3.5): `stocktake` and `stocktake_item` with the expected set snapshotted at the start (a place with or without its sublocations, a saved filter, a category or their intersection; not archived, lost or checked out to a person or asset; at most 10,000) and the counts read from the items; scans classified found / unexpected / unknown (out of scope looks unknown), a second scan never counts twice; manual marks; completion with mark lost / move / ignore through the asset services, each in its own savepoint, mark lost and move needing `asset:update`; `stocktake:read` / `stocktake:manage` for the Asset manager, Technician and Auditor, never the Viewer; the scan throttle counted inside the request's transaction; the variance CSV (M3-STK-01) | M3 | `openapi.yaml` (tag Stocktakes, 9 operations, problem code `stocktake-closed`, export resource `stocktake_items`), api-client, API.md; `schema.sql`, `data_model.md` changed, migration 0230 |
 | ED-52 | Stocktake on the phone (0.3.5): Home's Stocktake for `stocktake:manage`; the sessions, a new stocktake of a place or a saved filter, the counting screen with the continuous scanner strip and haptics, the unexpected sheet (Move / Ignore / Flag kept on the phone), Finish with the missing marked lost only for `asset:update`; every write through the retry queue in strict order per stocktake (`inOrder`); the open session reopened after the app is killed (M3-STK-02) | M3 | no contract or schema change; no new app module (Expo Go) |
 | ED-53 | Stocktake on the web (0.3.5): **Stocktakes** in the sidebar for `stocktake:read`; the list, New stocktake by place, saved filter or category; one stocktake with live counts, scan or type to confirm (a key per scan), the filter tabs incl. Misplaced, Found / Missing / Undo, per-item and bulk resolutions kept in the tab until Finish, Finish with defaults and overrides, Cancel, the variance CSV; no `If-Match` on complete and cancel (M3-STK-03) | M3 | API filter `misplaced=true` on the items and their CSV (contract, API.md, api-client); web only otherwise |
+| ED-54 | Stocktake, checked-out assets (0.3.5, founder report): an unexpected item says why (`unexpected_reason` checked_out with the holder and due date / elsewhere / in_place), read from the asset's open custody period, not stored, so items counted before the fix read correctly; never a Move to where an asset is registered; resolution `check_in` through the custody service (`asset:checkin`, scope-aware); Flag for review stored on the server and set or cleared from the phone or the web; counts checked_out / flagged / needs_attention; phone sheet and web tab "Checked out, found here" | M3 | migration 0231 (`schema.sql`, `data_model.md`); contract `flagStocktakeItem` and new item / count fields (API.md, api-client) |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -1376,7 +1377,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     caller's locations. A saved view is the caller's own or a shared one; its filters are the web list's state,
     translated to the API's names (`person_id` -> `assigned_person_id`, `assigned` yes / no, empty values dropped).
     **Not expected**: archived assets, assets marked lost, and assets checked out to a person or to another asset (they
-    are not on the shelf); an asset checked out to a place is expected. At most 10,000 assets (`422 too-many`). The name
+    are not on the shelf); an asset checked out to a place is expected (ED-54: one of them scanned anyway reads "checked out, found here"). At most 10,000 assets (`422 too-many`). The name
     defaults to "<place, view or category> <date>".
   - **Scans** (`POST /v1/stocktakes/{id}/scans`, `Idempotency-Key` required, body `{code, location_id?}`; the code is
     read as `scan/resolve` reads it: label URL or code, tag, exact serial). An expected asset is `found`; an asset the
@@ -1477,7 +1478,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   one session; an Auditor refused mark lost and move and completing with ignore; a Viewer refused; a site-limited
   technician). Only a phone can confirm: the camera's read rate in continuous scanning, the haptics, the sheet over the
   camera with TalkBack and VoiceOver, long lists at large text, reopening after Expo Go is killed. Open: Flag has no
-  server state.
+  server state (closed by ED-54: Flag is stored on the server and shown on the web).
 - **Milestone.** M3 (0.3.5).
 
 ## ED-53. Stocktake on the web: follow, confirm and settle
@@ -1514,4 +1515,59 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   Auditor account (`audrey.auditor@example.org`). Tests: web unit 984; mock e2e `e2e/stocktakes.spec.ts` 6/6, axe
   `e2e/a11y-stocktakes.spec.ts` 40/40 (light and dark, 375, 768 and 1440 px), the full mock suite 898/898; real-stack
   `e2e-real/stocktake.spec.ts` 5/5.
+- **Milestone.** M3 (0.3.5).
+
+## ED-54. Stocktake: a checked-out asset found during the count, never a Move to where it is registered, Flag on the server
+
+- **Decision** (0.3.5, folded in before the release was pushed; founder report on the first stocktake, approved
+  2026-12-02; amends ED-51, ED-52 and ED-53).
+  - **The report.** A stocktake of "Lab 1 and below" classified 14 scanned assets **Unexpected** although they are
+    registered in Lab 1; the phone said "MOB00019 is registered in Lab 1" and offered **Move to Lab 1**. They are checked
+    out to people (MOB00019 to Julie Dahl, LAP00005 to David Nilsen; status Deployed, location still Lab 1), so the
+    snapshot left them out of the expected set (ED-51, by design: they are not on the shelf), and their scan became a
+    plain unexpected item with a move to the place they are already registered at.
+  - **Model: why an unexpected asset is unexpected is read, not stored.** Every item read joins the asset's open custody
+    period (`assignment` with `checked_in_at is null`, at most one per asset) and where the asset is registered now, and
+    answers `unexpected_reason`: **`checked_out`** (an open assignment to a person, a place or another asset; the item's
+    `checked_out` names the holder, the due date and whether it is overdue), else **`in_place`** (registered at the
+    counted place or below it), else **`elsewhere`**. The result stays `unexpected` (no new result, no backfill), so the
+    founder's open stocktake "Test", whose 14 items were written before the fix, reads correctly after the update without
+    scanning again. Chosen over a stored reason because the reason is about the asset now (checked in or out meanwhile),
+    and because rows written before the change need no data migration.
+  - **Never a Move to where it is registered.** Move (explicit or the `unexpected_action: move` default) applies only to
+    `elsewhere` items and misplaced found items whose current place does not contain the counted place; an explicit
+    move of a checked-out or in-place item is `422` at `/resolutions/N/action`. Phone and web never offer it.
+  - **Check in here**: the new resolution `check_in` (migration 0231 extends the CHECK), only for a `checked_out` item
+    with a counted place. Completion calls the custody service's own check-in in the item's savepoint:
+    `checkin_location_id` = the counted place, no condition, the default deployable status, note
+    `Stocktake "<name>": found here`; history `checked_in`, audit `asset.checked_in`, exactly as a check-in from the
+    asset page. It needs `asset:checkin` (`403` otherwise) and acts only inside that permission's location scope, like
+    mark lost and move with `asset:update`. Never a default: a checked-out item is ignored unless someone chose Check in
+    here for it. The variance's resolutions count `checked_in`.
+  - **Flag for review on the server**: `flagged_at` / `flagged_by` on the item (0231) and
+    `POST /v1/stocktakes/{id}/items/{item_id}/flag {flagged}` (`stocktake:manage`, any item of an open stocktake, the
+    first flagger kept, `409 stocktake-closed` after completion). A flagged item needs attention. This closes the open
+    point of ED-52 (Flag kept only on the phone).
+  - **Counts and filters**: `checked_out`, `flagged` and `needs_attention` (each item once; the variance number is it);
+    item filters `checked_out=true` and `flagged=true`, `variance=true` includes flagged items. The CSV adds the holder,
+    the due date and the flag.
+  - **Phone**: the sheet of a checked-out asset reads "MOB00019 is checked out to Julie Dahl, but it was found here."
+    with the due date or **Overdue**, and **Check in here** (off with the reason without `asset:checkin` or without a
+    place), **Ignore**, **Flag for review**, **Open the asset**, **Decide later**; an in-place asset offers Ignore and
+    Flag only. Check in here is kept on the phone with Move and Ignore and sent with the completion through the retry
+    queue (the decisions file is version 2; version 1 still loads, and a Move it remembers for an item that may not be
+    moved is dropped). Flag and its clearing are sent at once through the stocktake's ordered queue, each with its own
+    key. The Last line says "MOB00019: checked out to Julie Dahl, found here".
+  - **Web**: tabs **Checked out, found here** and **Flagged**; the holder and due date or **Overdue** on the row;
+    **Flag** / **Unflag** per row; per-item and bulk **Check in here** (disabled with "needs check-in permission" for an
+    Auditor); the plan "mark N lost, move N, check in N and ignore N"; a completed item reads "Checked in here".
+- **Rationale.** A checked-out asset in the room is information about custody, not about the register's place: the
+  useful questions are "check it in here?" or "leave it with the person", never "move it to where it already is".
+  Reading the reason at read time keeps one source of truth (the assignment) and fixes stocktakes already counted.
+- **Consequences.** Migration **0231** (`schema.sql`, `data_model.md` 3.10, `schema.prisma` pulled); 0230 was already
+  applied on the founder's stack, so it was not edited. Contract: `flagStocktakeItem` (10 Stocktakes operations),
+  `StocktakeItem.unexpected_reason` / `checked_out` / `flagged*`, `StocktakeCounts.checked_out` / `flagged` /
+  `needs_attention`, `StocktakeItemFlag`, resolution `check_in`, `resolutions.checked_in`; API.md and api-client
+  regenerated. API: `StocktakesModule` imports `LifecycleModule` (custody check-in). Tests: see AUDIT B.48, note
+  "Checked-out assets found during a stocktake".
 - **Milestone.** M3 (0.3.5).

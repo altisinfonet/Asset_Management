@@ -24,7 +24,8 @@ This guide describes version **0.3.5**. It has no screenshots yet; the words in 
   - retired (archived) assets and assets already marked lost;
   - assets checked out to a person, or to another asset (a charger checked out to a laptop).
 
-  An asset checked out to a **place** (a classroom) is expected there.
+  An asset checked out to a **place** (a classroom) is expected there. An asset checked out to a person that turns
+  up in the room anyway is not lost: it shows as **Checked out, found here** (step 3).
 - **Several people can count the same stocktake** at once, each with a phone. A label scanned twice, by the same person
   or by two people, is counted once.
 
@@ -63,6 +64,7 @@ label the phone vibrates and the **Last:** line says what happened:
 | **Found**               | An expected asset. It leaves the not-counted list and the count goes up                                         | success       |
 | **Already counted**     | This asset was counted before (by you or someone else). Nothing changes                                         | warning       |
 | **Unexpected**          | An asset of your organisation that is registered somewhere else ("… is registered in Room 102"). See step 3     | warning       |
+| **…: checked out to Julie Dahl, found here** | An asset that is checked out to someone, found here. See step 3                          | warning       |
 | **Unknown**             | No asset you can see has this code: a label of another organisation, a product barcode, or an asset outside your locations | error  |
 | **Saved**               | No connection: the scan is kept on the phone and counted when the connection is back (step 7)                   | warning       |
 
@@ -75,12 +77,28 @@ An unexpected asset opens a sheet, **Unexpected**, with:
 - **Move to Room 101**: when you finish, the asset is moved in the register to the place being counted. Shown only to
   roles that can edit assets, and only for a stocktake of a place.
 - **Ignore**: the asset stays registered where it is.
-- **Flag for review**: you are not sure; someone should decide on the web. Nothing is sent to the server for a flag: if
-  you submit from the phone, a flagged asset stays where it is registered (the phone warns you before you submit).
+- **Flag for review**: you are not sure; someone should decide on the web. The flag is sent to the server (through the
+  same queue as the scans) and shows on the web as **Flagged**; choosing something else for the asset later clears it.
+  Submitting from the phone leaves a flagged asset where it is registered (the phone warns you before you submit).
 - **Open the asset**: its card.
 - **Decide later**: close the sheet. You can choose later from the **Unexp.** list.
 
-Your choice is kept on this phone until you finish.
+An asset that is **registered in this place already** (on a shelf of Room 101 while you count Room 101, but not on the
+expected list, for example because it was added after the start) says "… is registered in Room 101 / Shelf A, inside
+this place." and offers **Ignore** and **Flag for review** only: it is never moved to where it already is.
+
+**An asset checked out to someone** (for example a laptop lent to a teacher who left it in the room) opens the sheet
+**Checked out**: "MOB00019 is checked out to Julie Dahl, but it was found here.", with the due date or an **Overdue**
+badge, and:
+
+- **Check in here**: when you finish, the asset is checked in, at the place being counted, as at the end of a loan: the
+  check-out is closed and the History says "Checked in" with the stocktake's name. Needs a role that may check assets
+  in (not an Auditor: the button is off and says why), and a stocktake of a place.
+- **Ignore**: it stays checked out (the person is using it in the room).
+- **Flag for review**, **Open the asset**, **Decide later**: as above.
+
+There is no **Move** for such an asset. Your choices (except the flag, which is on the server) are kept on this phone
+until you finish.
 
 ### 4. Assets you cannot scan
 
@@ -95,13 +113,17 @@ bar and the counts. Open one: the counts refresh every few seconds while the pag
 
 - **Scan or type tag to confirm**: type a tag and press Enter, or scan with a USB scanner anywhere on the page. The last
   result is shown ("Found AT-00123 Dell Latitude", "Not expected here: …", "Unknown code: …").
-- The tabs **Expected**, **Not counted**, **Found**, **Missing**, **Unexpected**, **Unknown**, **Misplaced** and
-  **Needs attention** filter the items; the search finds a tag, name, serial or code. **Misplaced** lists assets found,
+- The tabs **Expected**, **Not counted**, **Found**, **Missing**, **Unexpected**, **Checked out, found here**,
+  **Unknown**, **Misplaced**, **Flagged** and **Needs attention** filter the items (a checked-out or flagged item needs
+  attention). A checked-out row says "Checked out to Julie Dahl, due Dec 10, 2026" or shows **Overdue**; the search finds a tag, name, serial or code. **Misplaced** lists assets found,
   but in a place that is neither where they are registered nor inside it (a stocktake of a whole building found a
   laptop of Room 101 in Room 102).
 - **Found**, **Missing** and **Undo** on each row work as on the phone. Click a tag to open that asset's history.
+- **Flag** / **Unflag** on each row (while the stocktake is open): the same flag as the phone's **Flag for review**;
+  a flag set on a phone shows here as **Flagged**.
 - **When finishing**: choose per item what finishing should do with it (**Default**, **Mark lost**, **Move here**,
-  **Ignore**), or select several rows and choose for all of them under **For the selected items**. These choices stay
+  **Check in here** for a checked-out asset, **Ignore**; **Move here** only for an asset registered elsewhere), or
+  select several rows and choose for all of them under **For the selected items**. These choices stay
   in this browser tab until you finish.
 
 ### 6. Finish
@@ -121,15 +143,17 @@ Or **Keep open** to come back later (or let someone finish on the web), or **Can
 
 - **Missing and not counted assets**: **Leave them as they are** or **Mark them lost**.
 - **Assets found here that belong elsewhere**: **Leave them where they are registered** or **Move them here**.
+  Checked-out assets found here are left as they are unless you chose **Check in here** for them.
 
 Below, **Your choices per item** lists the choices you made in the table; they win over the defaults. The window says
-what will happen ("Completing will mark 3 lost, move 1 and ignore 2"). Add a **Note** and press **Complete stocktake**.
+what will happen ("Completing will mark 3 lost, move 1, check in 1 and ignore 2"). Add a **Note** and press **Complete stocktake**.
 
 What finishing does:
 
 - An asset **marked lost** gets the lost status, and if it was checked out the check-out is closed.
 - An asset **moved** is registered at the place where it was counted. An asset that was marked lost before and is now
   found is marked found there.
+- An asset **checked in here** is checked in at the place where it was counted (no condition is recorded).
 - **Ignore** changes nothing.
 - Every change is written to the asset's **History** with the stocktake's name.
 - If one change cannot be made (someone changed that asset meanwhile), it is reported (**failed**, with the reason) and
@@ -151,8 +175,8 @@ background; the download link appears when it is ready, as for the other exports
 | Role                       | Stocktakes                                                                                                         |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Administrator              | Everything                                                                                                         |
-| Asset manager, Technician  | Start, scan, mark, finish with mark lost and move, cancel                                                          |
-| Auditor                    | Start, scan, mark, cancel; finishes with **Ignore** only. **Mark lost** and **Move here** are off ("needs asset editing") and a banner says so |
+| Asset manager, Technician  | Start, scan, mark, flag, finish with mark lost, move and check in here, cancel                                     |
+| Auditor                    | Start, scan, mark, flag, cancel; finishes with **Ignore** only. **Mark lost** and **Move here** are off ("needs asset editing"), **Check in here** too ("needs check-in permission"), and a banner says so |
 | Viewer                     | Nothing: no **Stocktake** on the phone's Home, no **Stocktakes** in the web app                                    |
 | Limited to a site          | Only stocktakes of places inside the site; must choose a place to start one (a saved filter or a category alone is not allowed). Assets outside the site are not in the lists and scan as **Unknown**. See [guide 6](06-limit-a-user-to-a-site.md) |
 
@@ -168,12 +192,13 @@ assets of their own site.
 | **Too many unknown codes** ("Wait a minute before scanning more codes that match no asset") | More than 60 codes that match no asset within 15 minutes. Wait until the time is up (at most 15 minutes), then go on. Codes that match assets are never limited. |
 | **Last: … Saved**, "1 scan saved on this phone: counted when back online"     | The phone has no connection. Keep scanning: every scan is kept, in order, and sent when the connection returns (or tap **Retry now**). Each is counted once.     |
 | Finish says "No connection: the stocktake is completed when the connection is back, after the scans waiting before it" | Leave the app open until the connection is back. The completion waits for the saved scans and is applied once.                                       |
-| The app was closed or the phone restarted in the middle                      | Open the app again: it opens the stocktake you were counting, or Home shows **Continue the stocktake**. Your counts are on the server; your Move / Ignore / Flag choices are on the phone. Signing out or switching servers deletes those choices and any unsent scans. |
+| The app was closed or the phone restarted in the middle                      | Open the app again: it opens the stocktake you were counting, or Home shows **Continue the stocktake**. Your counts are on the server; your Move / Check in here / Ignore choices are on the phone (a flag is on the server). Signing out or switching servers deletes those choices and any unsent scans. |
 | "This selects more than 10,000 assets"                                       | Count a smaller place, or narrow it with a category or a saved filter.                                                                                            |
 | **Stocktake closed** / "This stocktake was completed or cancelled"           | Someone finished or cancelled it. Start a new one if you still need to count.                                                                                      |
 | **Not allowed**: marking assets lost or moving them needs a role that can change assets | Your role cannot change assets (an Auditor). Finish with **Ignore**, or ask an Asset manager to finish it on the web.                                     |
 | An item shows **failed** after finishing                                     | That asset changed while the stocktake was being finished. Open it and mark it lost or move it by hand.                                                          |
-| A flagged asset was not moved                                                | **Flag for review** stays on the phone. Before submitting, choose **Keep open** and decide on the web in the **Unexpected** tab.                                  |
+| A flagged asset was not moved                                                | A flag only marks the asset for review. Before submitting, choose **Keep open** and decide on the web in the **Flagged** tab.                                     |
+| A laptop registered in this room is "Unexpected"                             | It is checked out to someone, so it was not on the expected list: it shows as **Checked out, found here** with the holder. Choose **Check in here** or **Ignore**; stocktakes counted with 0.3.5 before this fix show it the same way without scanning again. |
 
 ## Related guides
 

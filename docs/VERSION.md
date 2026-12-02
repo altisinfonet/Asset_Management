@@ -47,7 +47,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 ## 0.3.5 - 2026-12-02 - Stocktake
 
 The fifth M3 release (stories M3-STK-01, M3-STK-02, M3-STK-03), together with the picture clean-up merged to `main`
-before it (founder report; previously listed as "Unreleased (in 0.3.5)"). Branch `stocktake` from `main` (`c21ef59`); the
+before it (founder report; previously listed as "Unreleased (in 0.3.5)"). Branch `stocktake` from `main` (`c21ef59`), rebased on `main` (`8b746f3`: the tab focus ring and two CI fixes); the
 release commit is tagged `v0.3.5`. Four decision entries (ED-48, ED-51, ED-52, ED-53). **Migrations 0220**
 (`attachment.pending_picture`) **and 0230** (`stocktake`, `stocktake_item`, the export resource `stocktake_items`, two
 new permissions). Contract: tag **Stocktakes** (9 operations), problem code `stocktake-closed`, export resource
@@ -137,6 +137,12 @@ picture clean-up) and B.48 (stocktake).
     and check-in photos, the phone's photos and import files are never touched.
   - Pictures left behind **before** this change are not deleted automatically: delete them on the asset's
     **Attachments** tab (the founder's two copies of `batman-profile.jpg`).
+- **Tabs (asset page and every other tabbed page):** the keyboard focus ring is drawn inside the tab. The tab row
+  scrolls sideways on narrow screens and clipped a ring drawn outside the tab to two stray vertical lines, seen when a
+  tab was clicked right after a keyboard action such as reloading the page (founder report). A tab chosen with the
+  mouse or a finger now shows no ring at all; moving between tabs with the keyboard still does.
+- **CI:** the secret scan's allow-list names the fake `Idempotency-Key` value of two mobile unit tests (a false positive
+  of the generic API-key rule on the 0.3.4 push); the mobile unit tests write failures as GitHub annotations.
 
 ### Security
 
@@ -156,13 +162,6 @@ picture clean-up) and B.48 (stocktake).
   matrix (M3-QA-01) come next.
 
 ---
-
-- **Tabs (asset page and every other tabbed page):** the keyboard focus ring is drawn inside the tab. The tab row
-  scrolls sideways on narrow screens and clipped a ring drawn outside the tab to two stray vertical lines, seen when a
-  tab was clicked right after a keyboard action such as reloading the page (founder report). A tab chosen with the
-  mouse or a finger now shows no ring at all; moving between tabs with the keyboard still does.
-- **CI:** the secret scan's allow-list names the fake `Idempotency-Key` value of two mobile unit tests (a false positive
-  of the generic API-key rule on the 0.3.4 push); the mobile unit tests write failures as GitHub annotations.
 
 ## 0.3.4 - 2026-12-02 - Loans, repairs and quick-create on the phone
 

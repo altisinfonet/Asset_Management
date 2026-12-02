@@ -5,8 +5,8 @@ stories behind it. Planned work from M2 wave 3 to M6 is included so this page sh
 
 **Status legend:** ✅ available (built, tested, merged) · 🟡 partial or in progress (the gap is stated) · ⏳ planned (not started).
 **Milestones:** M1 tenancy, sign-in and asset registry (done) · M2 custody, labels and import (every feature built and
-released; the founder acceptance is deferred until the hardware and real files are there) · M3 mobile app · M4 self-hosted edition (first real users) · M5 Snipe-IT importer, reports, webhooks, licences ·
-M6 Cloud SaaS launch. Stories are in [05_backlog.md](05_backlog.md) (`M<n>-<AREA>-<nn>`; the table shows the short form, for
+released; the founder acceptance is deferred until the hardware and real files are there) · M3 mobile app · M4 Cloud beta (first real users; Cloud first since 2026-12-02, plan decision 29) · M5 Snipe-IT importer, reports, webhooks, licences ·
+M6 Cloud launch · Self-hosted edition later, on demand. The story-to-milestone mapping of the re-plan is in [05_backlog.md](05_backlog.md) section 5. Stories are in [05_backlog.md](05_backlog.md) (`M<n>-<AREA>-<nn>`; the table shows the short form, for
 example `AUTH-02` is `M1-AUTH-02`). The release each feature arrived in is in [VERSION.md](VERSION.md); the API behind it is in
 [API.md](API.md). Current version: **0.3.3**.
 
@@ -36,9 +36,9 @@ location scoping, people and logins, K-12 mapping, receiving stock) are in [guid
 | Import                                        | ✅ wizard, engine and API (M2 wave 3)                                           |
 | Loaner pool                                   | ✅ pools, desk, dashboard, alerts (M2 wave 3)                                   |
 | Mobile app                                    | 🟡 0.3.3: the app in Expo Go, connect, sign-in, home, scan a label and see the asset card, check out, check in and transfer with photos, Undo and a retry queue; loaner and repair flows next (M3) |
-| Self-hosted edition                           | ⏳ M4 (a development Compose stack exists today)                                |
+| Self-hosted edition                           | ⏳ later, on demand (postponed 2026-12-02; a development Compose stack exists)  |
 | Reports, webhooks, licences, audit log screen | ⏳ M5                                                                           |
-| Cloud SaaS                                    | ⏳ M6                                                                           |
+| Cloud SaaS                                    | ⏳ M4 Cloud beta, M6 Cloud launch                                               |
 
 ---
 
@@ -249,6 +249,8 @@ location scoping, people and logins, K-12 mapping, receiving stock) are in [guid
 
 ## 17. Self-hosted edition
 
+**Postponed 2026-12-02 (Cloud first, plan decision 29): built only if customers ask** (backlog section 7a). The rows below keep their `M4-*` story IDs; M4-REL-03, M4-SHA-02, M4-SHA-04, M4-SHA-05 and M4-DB-01/02 moved to the M4 Cloud beta, M4-SHA-01 (OIDC login) to M6.
+
 | Feature                                              | What it does                                                                                                                                                                  | Status | Milestone | Stories                                                               |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----: | :-------: | --------------------------------------------------------------------- |
 | Development stack                                    | `docker compose up` runs Postgres 18, PgBouncer, API, worker, scheduler, mail catcher, MinIO and ClamAV and seeds two demo organisations; for development, not for production. Since 0.2.7 it can be opened from another device on the LAN over plain HTTP with `SESSION_COOKIE_SECURE=false` (development only, refused in production; ED-30) |   🟡   |    M1     | REPO-02..05 (no production bundle; read-only root filesystem not set) |
@@ -276,6 +278,8 @@ location scoping, people and logins, K-12 mapping, receiving stock) are in [guid
 | Store submission                             | App Store and Google Play release                                                                                                                                  |   ⏳   |    M6     | M6-MOBL-01, M6-MOBL-02                        |
 
 ## 19. Cloud SaaS
+
+**Re-planned 2026-12-02 (plan decision 29):** M6-INF-01..05, M6-TOPS-02, M6-MON-01..03, M6-SEC-01, M6-SEC-04 and M6-GTM-02 are in the **M4 Cloud beta**, with the new M4-TOPS-01..03 (operator console, Switch organisation, onboarding of invited organisations) and M4-CLD-01..04 (production configuration, mobile Cloud default, India DPDP Act, acceptance); public self-serve sign-up, billing (Stripe or Razorpay), store review and the pen test stay in M6.
 
 | Feature                                | What it does                                                                                                      | Status | Milestone | Stories                         |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | :----: | :-------: | ------------------------------- |

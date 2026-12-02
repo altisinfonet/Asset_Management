@@ -1293,7 +1293,7 @@ CREATE TABLE app.export_job (                         -- a CSV export; the worke
   id          uuid PRIMARY KEY,
   tenant_id   uuid NOT NULL REFERENCES app.tenant (id),
   requested_by  uuid NOT NULL,
-  resource      text NOT NULL CHECK (resource IN ('assets','people','locations')),
+  resource      text NOT NULL CHECK (resource IN ('assets','people','locations','stocktake_items')),  -- [0230, ED-51] the variance CSV
   format        text NOT NULL DEFAULT 'csv' CHECK (format IN ('csv')),
   filters       jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(filters) = 'object' AND pg_column_size(filters) <= 16384),
   status        text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','succeeded','failed','expired')),
@@ -1507,6 +1507,92 @@ CREATE TABLE app.import_template (                     -- a saved column mapping
   UNIQUE (tenant_id, id)
 );
 CREATE UNIQUE INDEX import_template_name_uq ON app.import_template (tenant_id, entity_type, name_key) WHERE archived_at IS NULL;
+
+-- -----------------------------------------------------------------------------
+-- B10a. [M3 0230, ED-51] Stocktake: a counting session and its items (M3-STK-01)
+--       The counts are not stored: they are read from the items, so two phones scanning at once never
+--       contend for the session row. RLS, FORCE and the touch trigger come from B16; grants from B17.
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE app.stocktake (
+  id                   uuid PRIMARY KEY,
+  tenant_id            uuid NOT NULL REFERENCES app.tenant (id),
+  name                 text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 200),
+  status               text NOT NULL DEFAULT 'open'
+                         CHECK (status IN ('open','in_progress','completed','cancelled')),  -- open -> in_progress (first count) -> completed | cancelled
+  location_id          uuid,                                  -- the place counted (null: a saved filter or category only)
+  include_sublocations boolean NOT NULL DEFAULT true,
+  category_id          uuid,
+  saved_view_id        uuid,                                  -- informational: the view the filters came from
+  filters              jsonb NOT NULL DEFAULT '{}'::jsonb,    -- the asset-list filters the snapshot used (copied at the start)
+  note                 text CHECK (note IS NULL OR length(note) <= 2000),
+  started_at           timestamptz NOT NULL DEFAULT now(),
+  started_by           uuid,
+  completed_at         timestamptz,
+  completed_by         uuid,
+  cancelled_at         timestamptz,
+  cancelled_by         uuid,
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  updated_at           timestamptz NOT NULL DEFAULT now(),
+  created_by           uuid,
+  updated_by           uuid,
+  version              integer NOT NULL DEFAULT 1,
+  UNIQUE (tenant_id, id),
+  FOREIGN KEY (tenant_id, location_id)   REFERENCES app.location (tenant_id, id),
+  FOREIGN KEY (tenant_id, category_id)   REFERENCES app.category (tenant_id, id),
+  FOREIGN KEY (tenant_id, saved_view_id) REFERENCES app.saved_view (tenant_id, id) ON DELETE SET NULL (saved_view_id),
+  FOREIGN KEY (tenant_id, started_by)    REFERENCES app.user_account (tenant_id, id),
+  FOREIGN KEY (tenant_id, completed_by)  REFERENCES app.user_account (tenant_id, id),
+  FOREIGN KEY (tenant_id, cancelled_by)  REFERENCES app.user_account (tenant_id, id),
+  CHECK ((status = 'completed') = (completed_at IS NOT NULL)),
+  CHECK ((status = 'cancelled') = (cancelled_at IS NOT NULL))
+);
+-- the lists: open sessions first, newest first
+CREATE INDEX stocktake_status_idx   ON app.stocktake (tenant_id, status, started_at DESC, id DESC);
+CREATE INDEX stocktake_location_idx ON app.stocktake (tenant_id, location_id) WHERE location_id IS NOT NULL;
+
+CREATE TABLE app.stocktake_item (                      -- one row per expected asset (the snapshot) and per unexpected or unknown scan
+  id                   uuid PRIMARY KEY,
+  tenant_id            uuid NOT NULL REFERENCES app.tenant (id),
+  stocktake_id         uuid NOT NULL,
+  asset_id             uuid,                                  -- null: an unknown code (no asset the caller may see)
+  code                 text CHECK (code IS NULL OR length(code) BETWEEN 1 AND 200),
+  code_key             text GENERATED ALWAYS AS (lower(btrim(code))) STORED,  -- one row per unknown code and session
+  expected             boolean NOT NULL,                      -- part of the snapshot taken at the start
+  expected_location_id uuid,                                  -- where the asset was registered (at the start, or at the scan)
+  result               text CHECK (result IN ('found','missing','unexpected','unknown')),  -- null = pending (not counted yet)
+  method               text CHECK (method IN ('scan','manual')),
+  scanned_location_id  uuid,                                  -- where it was counted (the session's place or the one sent)
+  counted_at           timestamptz,
+  counted_by           uuid,
+  resolution           text CHECK (resolution IN ('mark_lost','move','ignore')),  -- what completion did about it
+  resolution_status    text CHECK (resolution_status IN ('applied','failed')),
+  resolution_error     text CHECK (resolution_error IS NULL OR length(resolution_error) <= 500),
+  resolved_at          timestamptz,
+  resolved_by          uuid,
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, id),
+  FOREIGN KEY (tenant_id, stocktake_id)         REFERENCES app.stocktake (tenant_id, id),
+  FOREIGN KEY (tenant_id, asset_id)             REFERENCES app.asset (tenant_id, id),
+  FOREIGN KEY (tenant_id, expected_location_id) REFERENCES app.location (tenant_id, id),
+  FOREIGN KEY (tenant_id, scanned_location_id)  REFERENCES app.location (tenant_id, id),
+  FOREIGN KEY (tenant_id, counted_by)           REFERENCES app.user_account (tenant_id, id),
+  FOREIGN KEY (tenant_id, resolved_by)          REFERENCES app.user_account (tenant_id, id),
+  -- an expected row is an asset; an unknown row is a code without an asset; an unexpected row is an asset
+  CHECK (NOT expected OR asset_id IS NOT NULL),
+  CHECK ((result = 'unknown') = (asset_id IS NULL)),
+  CHECK (expected OR result IN ('unexpected','unknown')),
+  CHECK (NOT expected OR result IS NULL OR result IN ('found','missing')),
+  CHECK ((result IS NULL) = (counted_at IS NULL)),
+  CHECK ((resolution IS NULL) = (resolved_at IS NULL))
+);
+-- a second scan of the same asset (or the same unknown code) by anyone is a no-op, never a second row
+CREATE UNIQUE INDEX stocktake_item_asset_uq ON app.stocktake_item (tenant_id, stocktake_id, asset_id) WHERE asset_id IS NOT NULL;
+CREATE UNIQUE INDEX stocktake_item_code_uq  ON app.stocktake_item (tenant_id, stocktake_id, code_key) WHERE asset_id IS NULL;
+-- the counts and the per-result lists of one session
+CREATE INDEX stocktake_item_result_idx ON app.stocktake_item (tenant_id, stocktake_id, result);
+-- "which stocktakes counted this asset" (the asset's own record, the FK)
+CREATE INDEX stocktake_item_asset_idx  ON app.stocktake_item (tenant_id, asset_id) WHERE asset_id IS NOT NULL;
 
 -- -----------------------------------------------------------------------------
 -- B11. [M1] Technical tables: idempotency, outbox
@@ -2042,7 +2128,9 @@ LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE
   v_read text[] := ARRAY[
     'asset:read','catalog:read','location:read','person:read','accessory:read','consumable:read',
-    'loaner:read','repair:read','import:read','attachment:read','company:read','department:read'];
+    'loaner:read','repair:read','import:read','attachment:read','company:read','search:read',
+    'department:read'];
+  v_stocktake text[] := ARRAY['stocktake:read','stocktake:manage'];  -- [0230, ED-51] never the Viewer (founder decision 2026-12-01)
 BEGIN
   IF p_tenant_id IS DISTINCT FROM NULLIF(current_setting('app.tenant_id', true), '')::uuid THEN
     RAISE EXCEPTION 'app.tenant_id must be set to the new tenant id before provisioning'
@@ -2062,12 +2150,13 @@ BEGIN
        v_read || ARRAY['asset:create','asset:update','asset:delete','asset:checkout','asset:checkin','asset:transfer','asset:label',
                        'catalog:manage','location:manage','person:manage','accessory:manage','accessory:checkout',
                        'consumable:manage','consumable:adjust','loaner:manage','loaner:checkout','repair:manage',
-                       'import:run','attachment:write','audit:read','user:read','role:read','department:manage'], true),
+                       'import:run','attachment:write','audit:read','user:read','role:read',
+                       'view:share','export:run','department:manage'] || v_stocktake, true),
     (gen_random_uuid(), p_tenant_id, 'technician',    'Technician',     'Field flows: scan, check-out/in, transfer, repair log, photos',
        v_read || ARRAY['asset:update','asset:checkout','asset:checkin','asset:transfer','asset:label','accessory:checkout',
-                       'consumable:adjust','loaner:checkout','repair:manage','attachment:write'], true),
-    (gen_random_uuid(), p_tenant_id, 'auditor',       'Auditor',        'Read-only including the audit log',
-       v_read || ARRAY['audit:read','user:read','role:read'], true),
+                       'consumable:adjust','loaner:checkout','repair:manage','attachment:write'] || v_stocktake, true),
+    (gen_random_uuid(), p_tenant_id, 'auditor',       'Auditor',        'Read-only including the audit log; runs stocktakes',
+       v_read || ARRAY['audit:read','user:read','role:read'] || v_stocktake, true),
     (gen_random_uuid(), p_tenant_id, 'viewer',        'Viewer',         'Read-only access to the registry', v_read, true);
 
   -- configurable status labels mapped to fixed state types
@@ -2181,6 +2270,8 @@ GRANT EXECUTE ON FUNCTION app.provision_tenant(uuid, text, text, text, text), ap
 GRANT SELECT, INSERT, DELETE ON app.asset_model_stock_alert TO app_user;
 GRANT SELECT, INSERT ON app.asset_receipt TO app_user;
 GRANT EXECUTE ON FUNCTION app.new_event_id(), app.queue_model_stock_check(uuid, uuid[]) TO app_user;
+-- [0230, ED-51] stocktake: no DELETE (a session is completed or cancelled, never removed)
+GRANT SELECT, INSERT, UPDATE ON app.stocktake, app.stocktake_item TO app_user;
 
 -- identity: narrow, per table
 GRANT SELECT, INSERT, UPDATE         ON identity.tenant_directory   TO app_user;

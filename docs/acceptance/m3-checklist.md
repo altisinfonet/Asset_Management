@@ -1,4 +1,4 @@
-# M3 phone checklist: 0.3.1, 0.3.2, 0.3.3 and 0.3.4
+# M3 phone checklist: 0.3.1, 0.3.2, 0.3.3, 0.3.4 and 0.3.5
 
 The first mobile release (stories M3-MOB-01, M3-MOB-03, M3-MOB-04, M3-MOB-05, M3-AUTH-01). You run it on your own
 phone(s) through **Expo Go**, following [guide 10](../guides/10-mobile-app-testing.md), and mark every step **OK** or
@@ -8,7 +8,8 @@ Automated run without a phone, with what is left for the phone per step: [m3-che
 
 **0.3.2** (scan a label, see the asset) adds [its own checklist](#032-checklist-scan-a-label), and **0.3.3** (check out,
 check in, transfer, photos, the retry queue) [another](#033-checklist-check-out-check-in-transfer), and **0.3.4** (loans,
-returns, repairs, quick-create) [a third](#034-checklist-loans-repairs-quick-create), at the end of this page.
+returns, repairs, quick-create) [a third](#034-checklist-loans-repairs-quick-create), and **0.3.5** (stocktake on the
+phone and the web) [a fourth](#035-checklist-stocktake), at the end of this page.
 With 0.3.2 installed, step 10 below shows the camera on the **Scan** tab instead of "Coming in 0.3.2".
 
 - Written for **version 0.3.1**. Every step was run before release against the app's code and a fresh stack (AUDIT B.41):
@@ -218,4 +219,59 @@ Stories M3-FLOW-04, M3-FLOW-05 and M3-FLOW-06 (ED-49, ED-50). About 40 minutes p
 - [ ] Steps 1-20 done on an iPhone
 - [ ] Steps 1-20 done on an Android phone
 - [ ] Step 8: exactly one loan in the web after airplane mode (write down the asset tag)
+- [ ] Anything Not OK is written down for Claude
+
+## 0.3.5 checklist: stocktake
+
+Stories M3-STK-01, M3-STK-02 and M3-STK-03 (ED-51, ED-52, ED-53). About 45 minutes per phone, plus 10 minutes on the
+web. Follow [guide 11](../guides/11-stocktake.md) for what each screen does.
+
+- Written for **version 0.3.5**. Before release (AUDIT B.48) the API's stocktake was tested end to end (the snapshot
+  rules, scans found / unexpected / unknown, a resent key, **two auditors scanning one stocktake at once**, marks,
+  misplaced, completion with history and audit, a resolution that fails, the roles, cancel, a saved filter and a
+  category, a site-limited technician, another organisation, the CSV), with a performance budget (200 scans p95 27 ms).
+  The app's own stocktake code ran against a fresh stack with both fetch variants: a room started, scans found, again,
+  unexpected and unknown, marks, completion with mark lost and move, **a scan whose answer the connection lost, resent:
+  counted once**, two phones on one stocktake, an Auditor refused mark lost and move, a Viewer refused, a site-limited
+  technician. The real app was walked through Home > Stocktake > New > a room > Start > a scan > the app killed and
+  opened again > Finish > Submit. The web was tested against the mock API (with axe in light and dark at three widths)
+  and on the real stack. **The camera reading label after label, the vibrations, airplane mode, two real phones, a real
+  restart of Expo Go, and how it looks and reads** need the phone: that is this checklist.
+- **Before you start**: as for 0.3.4. In the web app as `admin@acme.example`, choose a **room** that holds about 10 to
+  20 assets (Assets, filter **Location**), for example one of the demo rooms; print the labels of **ten** of its assets
+  and of **one asset registered in another room** (step 4). Note two assets of the room whose labels you will **not**
+  scan (steps 6 and 7). Have a made-up barcode or a label of no asset (any product barcode, or type `NOPE-123`) for step 5.
+  A second phone (or a second person with a phone) for step 8. The location-limited user of 0.3.2 step 9 for step 12.
+- Words in **bold** are labels on the screen, exactly as written there.
+
+| Phone (model, iOS / Android version) | Expo Go version | Date | Tester |
+| ------------------------------------ | --------------- | ---- | ------ |
+|                                      |                 |      |        |
+
+| #   | Do                                                                                                                                                              | You should see                                                                                                                                                                                                                                                             | OK / Not OK, note |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| 1   | As `technician@acme.example` on Home look at **What you can do**; tap **Stocktake**                                                                             | **Stocktake** "Audit a room by scanning" is active (no "coming in"); **Stocktakes** with **In progress** and **Completed** (empty the first time) and **+ New**                                                                                                          |                   |
+| 2   | **+ New**: **What to count**: **A place**; search and choose your room; **Rooms and shelves below it**: **Include them**; leave the name empty; **Start**         | The counting screen: the name "<room> <today's date>", 0%, "0 of N found" (N = the assets of the room), the counters **Expected N**, **Found 0**, **Missing 0**, **Unexp. 0**, the camera strip, **Finish…**, and the list **Expected, not yet scanned**                    |                   |
+| 3   | Scan eight of the ten labels of the room one after another, without stopping                                                                                    | After each, a short vibration and **Last: AT-… Found**; "8 of N found", the percentage goes up; each asset leaves **Expected, not yet scanned**. Scan one of them again: **Already counted**, a different vibration, the counts do not change                              |                   |
+| 4   | Scan the label of the asset from **another room**                                                                                                               | **Last: AT-… Unexpected** with a warning vibration, a sheet **Unexpected** "… is not expected here: it is registered in <other room>" with **Move to <room>**, **Ignore**, **Flag for review**, **Open the asset**, **Decide later**. Tap **Move to <room>**              |                   |
+| 5   | Scan the made-up barcode (or **Enter tag manually**: `NOPE-123`)                                                                                                | **Last: NOPE-123 Unknown** with an error vibration; **Unexp.** counts it; under **Unexp.** it reads "No asset you can see has this code"                                                                                                                                 |                   |
+| 6   | Scan the ninth label; on one of the two assets you do **not** scan, tap **Missing** in **Expected, not yet scanned**                                            | The ninth is **Found**; the other moves to **Missing** (counter **Missing 1**); under **Missing** it has **Found** and **Not counted** to take the mark back                                                                                                               |                   |
+| 7   | Leave the second unscanned asset alone. In the web as `admin@acme.example`: **Stocktakes**, **In progress**, open the stocktake                                 | The same counts as the phone (within 5 seconds): Found, Missing 1, Unexpected 1, Unknown 1, **Not counted** 1 (plus any other assets of the room you did not print); the tabs **Misplaced** and **Needs attention**                                                         |                   |
+| 8   | Second phone (signed in as `admin@acme.example`): **Stocktake**, open the same stocktake under **In progress**; scan the tenth label on that phone, then an asset the first phone already counted | Second phone: the tenth is **Found**; the one already counted is **Already counted** (nothing changes). First phone (pull or wait): the tenth is found there too; **no asset is counted twice**                                                     |                   |
+| 9   | First phone: **Airplane mode** on; scan one label not yet counted (or scan the tenth again on this phone if all are counted)                                     | **Last: AT-… Saved** and "1 scan saved on this phone: counted when back online"; airplane mode off (or **Retry now**): the line goes, the count goes up by one, **in the web the asset is counted once**                                                                 |                   |
+| 10  | Close Expo Go completely (swipe it away) and open it again; sign in if asked                                                                                    | The app opens the stocktake you were counting by itself (or Home shows **Stocktake in progress** with **Continue the stocktake**); the counts are the same as before, the **Move** choice of step 4 is still there                                                       |                   |
+| 11  | **Finish…**: read the summary; under **The 2 missing assets** choose **Mark the 2 missing as lost** (the marked one and the one never scanned; more if the room had other unprinted assets); type a note; **Submit** | **Before you submit**: **Found**, **Missing 1**, **Not counted yet 1**, **Unknown codes 1**, **Unexpected assets** "1 to move here"; then **Submitted** with what was applied. In the web: the stocktake under **Completed**; the two missing assets **Lost**, the unexpected asset now in your room, each with the stocktake's name in its **History** |                   |
+| 12  | Sign in as `viewer@acme.example`; look at Home. Then sign in as the **location-limited** user; **Stocktake**, **+ New**                                         | Viewer: no **Stocktake** on Home; in the web no **Stocktakes** in the sidebar. Limited user: **Place** must be chosen (a saved filter alone is refused); only places inside their location can be counted; scanning an asset **outside** the location reads **Unknown**, like a made-up code   |                   |
+| 13  | In the web as `admin@acme.example`: open the completed stocktake; **Export variance (CSV)**; open the file                                                      | Each item with its result, where it is registered and where it was counted, and what was done (**Mark lost**, **Move here**, **Ignore**) with **done** or **failed**; the CSV lists the same rows                                                                        |                   |
+| 14  | Dark mode on: the stocktakes list, the counting screen with the camera, the unexpected sheet, **Finish…**                                                       | Everything follows the dark theme and is readable; the counters and the **Last:** word are not told apart by colour only (the words say Found, Already counted, Unexpected, Unknown, Saved)                                                                                 |                   |
+| 15  | Larger text: the counting screen and **Finish…**; scroll a long **Expected, not yet scanned** list                                                              | Text grows; nothing is cut off; **Found** and **Missing** on each row stay easy to tap; scrolling stays smooth                                                                                                                                                              |                   |
+| 16  | TalkBack / VoiceOver on: the counting screen, a scan, the unexpected sheet                                                                                      | The progress is read ("… percent. 8 of N found."), each counter with its number, the **Last:** line with its answer when a scan arrives; the sheet's buttons are reachable over the camera and read by name                                                               |                   |
+
+### Wrap-up 0.3.5
+
+- [ ] Steps 1-16 done on an iPhone
+- [ ] Steps 1-16 done on an Android phone
+- [ ] Step 8: no asset counted twice with two phones (write down the counts on both)
+- [ ] Step 9: the scan made in airplane mode counted exactly once in the web (write down the asset tag)
+- [ ] Step 11: the assets marked lost and moved show it in their History
 - [ ] Anything Not OK is written down for Claude

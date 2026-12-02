@@ -533,6 +533,10 @@ Template editor is v1.1 (plan decision 22); MVP has a few fixed standard sheet t
 |                                                [Finish stocktake...]  <Variance report>|
 ```
 
+Built in 0.3.5 (M3-STK-03, ED-53). Differences: the counts are filter tabs (Expected, Not counted, Found, Missing,
+Unexpected, Unknown, Misplaced, Needs attention); Move here / Ignore are a **When finishing** choice per row (and for the
+selected rows) applied by **Finish stocktake...**; the variance report is **Export variance (CSV)**.
+
 ### WEB-19 Accessories and consumables (brief)
 
 ```
@@ -705,6 +709,10 @@ List of sessions                        Session: continuous scan
 Unexpected item scanned: sheet "AT-00911 is registered in Gym. [Move to Library] [Ignore] [Flag]".
 Finish: variance summary (found, missing, unexpected), [Submit] or [Keep open]. Progress persists if the app is backgrounded.
 ```
+
+Built in 0.3.5 (M3-STK-02, ED-52). Differences: the new stocktake is its own screen (**+ New**: a place with or without
+the rooms below, or a saved filter); the camera strip is always on while counting (no separate Scan button); the sheet
+also has **Open the asset** and **Decide later**; Finish adds **Mark the N missing as lost** and **Cancel the stocktake**.
 
 ### MOB-07 to MOB-09 (brief)
 

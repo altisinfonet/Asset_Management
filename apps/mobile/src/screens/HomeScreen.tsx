@@ -5,7 +5,7 @@ import type { CustodyKind } from '@/lib/custody';
 import { ACTIVE_ACTIONS, can, homeActions, roleLabel } from '@/lib/home';
 import type { OutboxSnapshot } from '@/lib/outbox';
 import type { Me } from '@/lib/session';
-import { Banner, Card, ListItem, Screen, Text } from '@/ui/kit';
+import { Banner, Button, Card, ListItem, Screen, Text } from '@/ui/kit';
 import { OutboxBanner } from '@/ui/OutboxBanner';
 
 type Asset = components['schemas']['Asset'];
@@ -14,8 +14,8 @@ type Asset = components['schemas']['Asset'];
  * M3-MOB-05: the role-aware home. Who is signed in and where, the retry queue's banner (MOB-10), the
  * actions this role can use (Scan a label since 0.3.2; Check out, Check in and Transfer since 0.3.3
  * open the scanner, then the card's sheet; Loaner pool opens the pools and Repairs the scanner, then
- * the card's repair sheet, since 0.3.4; Stocktake arrives later), and the assets changed most recently
- * (a tap opens the asset card).
+ * the card's repair sheet, since 0.3.4; Stocktake opens the stocktakes since 0.3.5, and a stocktake left
+ * open on this phone offers **Continue**), and the assets changed most recently (a tap opens the card).
  */
 export function HomeScreen({
   me,
@@ -23,6 +23,8 @@ export function HomeScreen({
   onScan,
   onStart,
   onLoaners,
+  onStocktake,
+  onResumeStocktake,
   onOpenAsset,
   outbox,
   onViewQueue,
@@ -34,6 +36,10 @@ export function HomeScreen({
   onStart?: (kind: CustodyKind | 'repair') => void;
   /** Loaner pool: the pools and their quick flows. */
   onLoaners?: () => void;
+  /** Stocktake: the sessions (MOB-06). */
+  onStocktake?: () => void;
+  /** A stocktake is open on this phone: back into it. */
+  onResumeStocktake?: (() => void) | null;
   outbox?: { snapshot: OutboxSnapshot; drain: () => Promise<void> };
   onViewQueue?: () => void;
   /** Opens the asset card of a recent asset (by its label code). */
@@ -92,6 +98,18 @@ export function HomeScreen({
         />
       ) : null}
 
+      {onResumeStocktake ? (
+        <Card>
+          <Text variant="title">Stocktake in progress</Text>
+          <Text muted>You were counting a stocktake on this phone.</Text>
+          <Button
+            label="Continue the stocktake"
+            onPress={onResumeStocktake}
+            testID="home-resume-stocktake"
+          />
+        </Card>
+      ) : null}
+
       {me.mfa_enrolment_required ? (
         <Banner tone="warning" title="Two-step sign-in required">
           Your organisation requires two-step sign-in. Turn it on in the web app (Account,
@@ -111,13 +129,15 @@ export function HomeScreen({
                 ? onScan
                 : a.key === 'loaners'
                   ? onLoaners
-                  : a.key === 'repairs'
-                    ? onStart
-                      ? () => onStart('repair')
-                      : undefined
-                    : active && onStart
-                      ? () => onStart(a.key as CustodyKind)
-                      : undefined;
+                  : a.key === 'stocktake'
+                    ? onStocktake
+                    : a.key === 'repairs'
+                      ? onStart
+                        ? () => onStart('repair')
+                        : undefined
+                      : active && onStart
+                        ? () => onStart(a.key as CustodyKind)
+                        : undefined;
             return (
               <ListItem
                 key={a.key}
@@ -132,7 +152,9 @@ export function HomeScreen({
                           ? 'Opens the scanner'
                           : a.key === 'loaners'
                             ? 'Opens the loaner pools'
-                            : 'Opens the scanner; scan the asset next',
+                            : a.key === 'stocktake'
+                              ? 'Opens the stocktakes'
+                              : 'Opens the scanner; scan the asset next',
                     }
                   : {})}
                 testID={`action-${a.key}`}

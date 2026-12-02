@@ -325,6 +325,7 @@ describe.skipIf(!dbEnabled)(`stocktakes (${mode})`, () => {
     expect(outside.status).toBe(422);
     expect(outside.body.errors[0].pointer).toBe('/location_id');
     expect((await a().get(`/v1/stocktakes/${s.id}/variance`)).body.counts.misplaced).toBe(1);
+    expect((await items(a(), s.id, '&misplaced=true')).map((i) => i.asset_id)).toEqual([inB!.id]);
   });
 
   it('completes: missing marked lost, unexpected moved, misplaced and ignored recorded; history and audit say so; then closed', async () => {

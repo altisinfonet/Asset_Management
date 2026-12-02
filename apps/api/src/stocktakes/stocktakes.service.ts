@@ -643,6 +643,7 @@ export class StocktakesService extends RegistryBase {
     const binding = JSON.stringify([
       [...(query.result ?? [])].sort(),
       query.variance ?? null,
+      query.misplaced ?? null,
       query.q ?? null,
     ]);
     const where: Prisma.Sql[] = [Prisma.sql`i.stocktake_id = ${id}::uuid`, itemScopeSql()];
@@ -655,6 +656,7 @@ export class StocktakesService extends RegistryBase {
       );
     }
     if (query.variance) where.push(VARIANCE);
+    if (query.misplaced) where.push(MISPLACED);
     if (query.q) {
       where.push(
         Prisma.sql`position(lower(${query.q}) in lower(concat_ws(' ', a.asset_tag, a.name, a.serial, i.code))) > 0`,

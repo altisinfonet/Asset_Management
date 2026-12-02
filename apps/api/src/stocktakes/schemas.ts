@@ -56,6 +56,8 @@ export const itemListSchema = listQuerySchema.pick({ limit: true, cursor: true }
   result: csv(z.enum(ITEM_RESULTS)).optional(),
   /** Only what needs attention: missing, not yet counted, unexpected, unknown, or found elsewhere. */
   variance: boolParam.optional(),
+  /** Only assets found at a place that is neither where they are registered nor above it. */
+  misplaced: boolParam.optional(),
   q: str().trim().min(1).max(200).optional(),
 });
 export type ItemListQuery = z.output<typeof itemListSchema>;

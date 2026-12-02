@@ -2489,7 +2489,7 @@ S_.Me.required.push('mfa_policy');
 
 // ---- M2-REG-02: CSV export of lists
 {
-  const FILTER_NOTE = 'The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `q`).';
+  const FILTER_NOTE = 'The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`).';
   S_.ExportCreate = obj({
     resource: en(['assets', 'people', 'locations', 'stocktake_items']),
     format: en(['csv'], { default: 'csv' }),
@@ -3292,7 +3292,7 @@ S_.Me.required.push('mfa_policy');
     success: { 200: okResp(200, 'The variance summary.', S('StocktakeVariance'), { replay: false }) },
   });
   addOp('/v1/stocktakes/{id}/items', 'get', {
-    tag: 'Stocktakes', id: 'listStocktakeItems', summary: 'List stocktake items', perm: 'stocktake:read', params: [ID, P('Cursor'), P('Limit'), arrQ('result', en(['pending', 'found', 'missing', 'unexpected', 'unknown']), 'Only these results.'), qp('variance', bool(), 'Only what needs attention: missing, pending, unexpected, unknown, or found at another place.'), qp('q', str({ minLength: 1, maxLength: 200 }), 'Part of the asset tag, name, serial or scanned code.')],
+    tag: 'Stocktakes', id: 'listStocktakeItems', summary: 'List stocktake items', perm: 'stocktake:read', params: [ID, P('Cursor'), P('Limit'), arrQ('result', en(['pending', 'found', 'missing', 'unexpected', 'unknown']), 'Only these results.'), qp('variance', bool(), 'Only what needs attention: missing, pending, unexpected, unknown, or found at another place.'), qp('misplaced', bool(), 'Only assets found at a place that is neither where they are registered nor above it.'), qp('q', str({ minLength: 1, maxLength: 200 }), 'Part of the asset tag, name, serial or scanned code.')],
     description: `The expected assets and the unexpected and unknown scans, by asset tag (unknown codes by code). ${SCOPE}`,
     success: { 200: okResp(200, 'A page of items.', S('StocktakeItemList'), { replay: false }) },
   });

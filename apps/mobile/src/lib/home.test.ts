@@ -1,4 +1,4 @@
-import { can, homeActions, roleLabel } from './home';
+import { ACTIVE_ACTIONS, can, homeActions, roleLabel } from './home';
 
 const keys = (perms: string[]) => homeActions(perms).map((a) => a.key);
 
@@ -33,7 +33,7 @@ describe('role-aware home', () => {
     expect(roleLabel(['*'])).toBe('Administrator');
   });
 
-  it('a technician sees scanning, custody, loaners and repairs', () => {
+  it('a technician sees scanning, custody, loaners, repairs and the stocktake', () => {
     const technician = [
       'asset:read',
       'asset:checkout',
@@ -42,6 +42,8 @@ describe('role-aware home', () => {
       'repair:manage',
       'location:read',
       'asset:update',
+      'stocktake:read',
+      'stocktake:manage',
     ];
     expect(keys(technician)).toEqual([
       'scan',
@@ -54,13 +56,16 @@ describe('role-aware home', () => {
     expect(roleLabel(technician)).toBe('Technician');
   });
 
-  it('a technician with the real role sees asset update and therefore the stocktake', () => {
+  it('the stocktake follows stocktake:manage only (no longer asset:update or audit:read)', () => {
     expect(keys([...READ, 'asset:update', 'asset:checkout', 'asset:checkin'])).toEqual([
       'scan',
       'checkout',
       'checkin',
-      'stocktake',
     ]);
+    expect(keys([...READ, 'audit:read'])).toEqual(['scan']);
+    expect(keys([...READ, 'stocktake:read'])).toEqual(['scan']);
+    expect(keys(['asset:read', 'stocktake:manage'])).toEqual(['scan', 'stocktake']);
+    expect(keys(['stocktake:*'])).toEqual(['stocktake']);
   });
 
   it('the built-in Viewer (all read permissions, location:read included) sees only scanning', () => {
@@ -69,11 +74,13 @@ describe('role-aware home', () => {
   });
 
   it('the built-in Auditor sees scanning and the stocktake', () => {
-    expect(keys([...READ, 'audit:read', 'user:read', 'role:read'])).toEqual(['scan', 'stocktake']);
+    expect(
+      keys([...READ, 'audit:read', 'user:read', 'role:read', 'stocktake:read', 'stocktake:manage']),
+    ).toEqual(['scan', 'stocktake']);
   });
 
-  it('a stocktake still needs location access', () => {
-    expect(keys(['asset:read', 'asset:update'])).toEqual(['scan']);
+  it('the stocktake entry is active (0.3.5)', () => {
+    expect(ACTIVE_ACTIONS).toContain('stocktake');
   });
 
   it('nothing for a principal without asset access', () => {

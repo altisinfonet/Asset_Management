@@ -3,8 +3,7 @@
  * sees. An action is hidden when the person's permissions can never use it (design system section 8:
  * hide what a role can never do). Scan a label works since 0.3.2; Check out, Check in and Transfer since
  * 0.3.3 (they open the scanner, then the card's sheet); Loaner pool and Repairs since 0.3.4 (the pools'
- * quick flows; the scanner, then the card's repair sheet); Stocktake is shown, disabled, with the release
- * that brings it.
+ * quick flows; the scanner, then the card's repair sheet); Stocktake since 0.3.5 (the sessions, MOB-06).
  */
 export interface HomeAction {
   key: 'scan' | 'checkout' | 'checkin' | 'transfer' | 'stocktake' | 'repairs' | 'loaners';
@@ -16,10 +15,10 @@ export interface HomeAction {
 }
 
 /**
- * `needs`: every one of these; `needsAny`: at least one of these as well. A stocktake records counts, so
- * besides reading assets and locations it needs a role that changes assets or audits them (technician,
- * asset manager, auditor); the read-only Viewer (who also has `location:read`) does not see it. The
- * stocktake's own permission arrives with the flow (M3-STK).
+ * `needs`: every one of these; `needsAny`: at least one of these as well. A stocktake records found,
+ * missing and misplaced assets, a change to the records, so it needs the stocktake's own permission
+ * `stocktake:manage` (M3-STK-01): Technician, Asset manager, Auditor and Administrator hold it, the
+ * read-only Viewer never does (founder decision 2026-12-01). The server enforces the same rule.
  */
 const ACTIONS: Array<HomeAction & { needs: string[]; needsAny?: string[] }> = [
   {
@@ -69,8 +68,7 @@ const ACTIONS: Array<HomeAction & { needs: string[]; needsAny?: string[] }> = [
     title: 'Stocktake',
     subtitle: 'Audit a room by scanning',
     arrives: '0.3.5',
-    needs: ['asset:read', 'location:read'],
-    needsAny: ['asset:update', 'audit:read'],
+    needs: ['stocktake:manage'],
   },
 ];
 
@@ -89,6 +87,7 @@ export const ACTIVE_ACTIONS: ReadonlyArray<HomeAction['key']> = [
   'transfer',
   'loaners',
   'repairs',
+  'stocktake',
 ];
 
 export function homeActions(permissions: readonly string[]): HomeAction[] {

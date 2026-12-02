@@ -200,8 +200,8 @@ unscoped) and nothing measurable on lookups; it is well inside every budget.
 
 The stocktake suite runs on its own tenant of 2,000 assets in one room (not the 2 x 50,000 tenants): the start
 snapshots them in one statement, the 200 scans are one keyed request each as the phone sends them, and the
-completion turns the 1,800 never-scanned assets into missing with Ignore. `scripts/ci/perf-summary.mjs` does not
-print its table in the job summary yet; `stocktake-perf.json` is uploaded with the other results.
+completion turns the 1,800 never-scanned assets into missing with Ignore. `scripts/ci/perf-summary.mjs` prints
+its line in the job summary; `stocktake-perf.json` is uploaded with the other results.
 
 ## 5. Compose smoke test (M1-CI-04)
 

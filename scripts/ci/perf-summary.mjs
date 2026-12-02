@@ -52,6 +52,17 @@ if (corpus) {
     '',
   );
 } else lines.push('import-corpus-perf.json: not written', '');
+const stocktake = read('stocktake-perf.json');
+if (stocktake) {
+  lines.push(
+    `Stocktake (M3-STK-01): ${stocktake.assets.toLocaleString('en')} assets, ${stocktake.scans} scans: ${Object.entries(
+      stocktake.results,
+    )
+      .map(([k, v]) => `${k} ${v}`)
+      .join(', ')} (${stocktake.enforce ? 'enforced' : 'recorded only'})`,
+    '',
+  );
+} else lines.push('stocktake-perf.json: not written', '');
 
 const text = `${lines.join('\n')}\n`;
 process.stdout.write(text);

@@ -146,6 +146,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.43 | 2026-12-01 | Release 0.3.2: scan a label with the phone and see the asset card (ED-45) | Scan tab (QR, Code128, DataMatrix, torch, haptics, 2 s repeat window, continuous scan, manual entry, permission recovery) and asset card from existing endpoints, no API change; unknown, foreign and out-of-scope labels read not found (live, with a location-scoped technician and a Globex label); mobile unit 124, live 33/33 (+2 skipped), turbo 24/24, real-stack 81/81, mock 826/826 (one flaky a11y case passed on rerun); then the asset's photo in the web (ED-46): picture rule tightened to clean files, purge never removes a picture; API e2e 863/863 direct and pooled, real-stack 86/86, mock 841/841, live 33/33 |
 | B.44 | 2026-12-01 | Release 0.3.3: check out, check in and transfer from the phone; the retry queue (ED-47) | Sheets with the web dialog's rules over the existing custody endpoints, photos (1600 px JPEG, native presigned PUT), done screen with Undo, conflicts reloaded and explained, a persisted retry queue (written before sending, frozen body, same key, order per asset, wiped with the tokens); no API change. Proven live with a chaos proxy: the connection killed after the API applied a check-out, and the app killed mid-drain, each end with exactly one custody period; mobile unit 194, live 51/51 (+2 skipped) with both fetch variants, turbo 24/24 |
 | B.45 | 2026-12-02 | Check-out and check-in photos visible on the web (unreleased, in 0.3.4) | Custody photos are re-linked to the assignment, so the asset's Attachments never listed them and History only counted them: thumbnails under History events (asset and person) with the full-size dialog, a read-only "Check-out and check-in photos" section on the Attachments tab; one list read per assignment, no API change; web unit 942, mock 849/849 (axe light and dark), real-stack 91/91 on a fresh stack (new spec 5/5), turbo 24/24 |
+| B.46 | 2026-12-02 | Release 0.3.4: loans, repairs and quick-create on the phone (ED-49, ED-50) | Loaner pools and quick flows with the web desk's rules (borrower by badge, devices scanned and lent one per request, refusals in the desk's words, next available, bulk check-in, overdue), the repair log (cost, in-repair status, photos, close with the ETag), quick-create from an unknown code for `asset:create` (a label never adopted; tag, serial or neither; photo set after the create), the card's repairs and custody photos; every write through the retry queue; no API change. Proven live: a quick loan whose answer was lost is replayed into exactly one loan; viewer, technician (no create) and a site-limited technician; mobile unit 252, live 73/73 (+2 skipped) with both fetch variants, turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -1684,6 +1685,8 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   light and dark, with large text and with TalkBack / VoiceOver.
 - **Open:** the device e2e of M3-FLOW-01 (Maestro or Detox) needs a development build (M3-MOB-02); repair photos with
   M3-FLOW-05 (0.3.4).
+- **Founder's phone run of the 0.3.3 checklist (2026-12-02):** steps 1-19 OK ("more or less"; issues to be reported
+  later); the airplane-mode check-in was queued and sent.
 
 ### B.45 Check-out and check-in photos visible on the web - 2026-12-02 (no version; listed under 0.3.4)
 
@@ -1746,6 +1749,97 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   - The stack was removed afterwards (`down -v`, the image and `.env` deleted).
 - **Screenshots:** History with photos, the open photo and the Attachments section, light and dark (mock data).
 - **Open:** the phone's asset card does not show custody photos yet (0.3.4).
+
+### B.46 Release 0.3.4: loans, repairs and quick-create on the phone - 2026-12-02 (version 0.3.4)
+
+- **Scope:** branch `mobile-loans-repairs` from `main` (`6d2b14d`, 0.3.3), rebased on `main` (`8ed09cf`, B.45). Stories
+  M3-FLOW-04 (loaner quick flows), M3-FLOW-05 (repair log), M3-FLOW-06 (quick-create from a scan) and the repair photos
+  of M3-FLOW-02; ED-49, ED-50. **No contract, schema, migration or API code change** (the seven `package.json` versions
+  and `app.json` only); the web is unchanged by this branch. Expo Go only: no new module.
+- **What was built (app only):**
+  - **One queue for every write** (`lib/actions.ts`): the retry queue of ED-47 now also carries `loan` (quick-checkout
+    with one code), `loan-next`, `return` (one code), `repair`, `repair-close` (with `If-Match`) and `create`, each one
+    request with the `Idempotency-Key` made when the action was taken. The same guarantees as B.44 (written before
+    sending, frozen body, same key and body on every retry, only "no answer" kept, refusals never queued, order per
+    asset). A device's refusal inside a `200` bulk answer is the action's refusal (one code per request), so a refused
+    loan from the queue is **failed** with the desk's words, not "sent".
+  - **Loaner pool** (MOB-07): the pools with the server's counts; quick check-out (borrower by badge scan through
+    `GET /v1/people?q=` and the desk's exact-match rule, or by search; due date from the pool's effective length with
+    chips and the desk's checks; devices scanned one after another, each looked up first so In repair / Broken /
+    Retired are refused naming the status before any request, then lent at once); lend next available; bulk check-in;
+    open loans with Overdue badges and Check in. The **scanner strip** (`ui/ScanStrip.tsx`) reads one label at a time
+    with the 2 s repeat window.
+  - **Repair log** (MOB-08): log (date, what happened, cost in `base_currency` as integer minor units, the in-repair
+    status, photos uploaded against the asset and moved to the repair by the create) and close (with the repair's
+    ETag, final cost, status after); a checked-out asset is refused as on the web (no forced check-in) and the
+    check-in's done screen offers **Log a repair** after Poor or Damaged. The card lists repairs (`repair:read`) and
+    shows the last check-out and check-in photos (clean only).
+  - **Quick-create** (MOB-09): **Create asset** only for `asset:create`; the code's shape decides tag / serial / neither
+    (ED-50); an Asset Tracker label (QR URL, 32-hex label code) is never adopted; the photo is uploaded after the
+    create, scanned clean and set with the asset's ETag (ED-46).
+- **Security and privacy checked by tests:** every call under the phone's bearer token over existing routes (no new
+  route: the route and scope replay of B.41 and B.43 cover them unchanged); a **viewer** is refused a loan and a repair
+  (`403`), nothing queued; a **technician** is refused a create (`403`) and the scanner offers no Create to them (unit
+  and app walk); a technician **limited to one site** does not see a pool outside it, a device outside it reads "No
+  device matches" (never queued), a device inside it is lent; quick-create decides from the code's text only, so "not
+  found" still reveals nothing (ED-45); a stale repair ETag is refused (`412`), never queued; the queue file still holds
+  no token (unchanged format, new kinds only).
+- **Result** (stack `atloan`: compose project `atloan`, API image `atloan-api:0.3.4` built from the branch,
+  `docker-compose.yml` + `docker/compose.ci.yml`, empty volumes, demo seed, ports 42000-42999 (API 42000, Postgres
+  42433, PgBouncer 42632, MinIO 42900/42901, Mailpit 42025/42825, ClamAV 42310, chaos proxy 42180), git-ignored `.env`
+  with `S3_PUBLIC_ENDPOINT=http://127.0.0.1:42900` and `SESSION_COOKIE_SECURE=false`; the founder's `assettracker`
+  stack, its ports and Metro on 8081 untouched; the parallel branch's 41000s untouched; Metro not started):
+  - `pnpm install --frozen-lockfile` clean (lockfile unchanged); `pnpm format:check` clean; `pnpm turbo run lint
+    typecheck test build --force` **24/24 tasks** (unit: api 690, web 942, mobile 252, api-client 15, ui-tokens 15, schemas 19); the contract is untouched (`openapi.yaml`,
+    `gen.mjs`, API.md not changed).
+  - **Mobile**: typecheck and lint clean; unit **252/252** (25 suites; new: `loans.test.ts` (due dates and chips, the
+    desk's refusal words, badge matching, statuses that cannot be lent), `repairs.test.ts` (money parsing, both forms'
+    rules and bodies, refusals), `quick-create.test.ts` (labels never adopted, tag / serial / neither, the form),
+    `actions.test.ts` (paths, keys, `If-Match`, a refused bulk item as the refusal, a loan kept with no answer and sent
+    with the same key and body, a refused return failed from the queue with the desk's words), `loan-screens.test.tsx`
+    (10: pools and counts; borrower by badge scan; three devices lent with one key each; In repair refused without a
+    request, not in the pool, the limit, unknown; the pool's date limit; no answer saved and sent once; next available;
+    overdue list and Check in; bulk check-in with lateness; typed codes without camera permission),
+    `repair-screens.test.tsx` (11: log with cost, status, photo linked; checked-out refused; queued; a 422 under a new
+    key; close with the ETag and the repair's currency; offline close; the card's repairs, Close for managers only,
+    none without `repair:read`; custody photos clean only; "check it in first"), `create-screens.test.tsx` (8: Create
+    asset only with `asset:create`, never for a QR label; the tag, category, model, location and photo, then the
+    PATCH with the ETag and the card; serial suggested; a taken tag with a new key; queued offline)); the 0.3.3 card,
+    custody and Home tests updated; `check:react` one copy each of react 19.3.0, react-native 0.88.1, react-dom
+    19.3.0; `check:expo-go` all 23 dependencies bundled in Expo Go SDK 58 or plain JavaScript; `npx expo install
+    --check` "Dependencies are up to date"; `expo-doctor` 20/20; `expo export` for Android and iOS (Hermes bundles 3.6 MB Android, 3.7 MB iOS).
+  - **The app against the live API** (`test:live`, `MOBILE_IT_SERVER=http://127.0.0.1:42000`, Mailpit for the
+    invitations, `MOBILE_IT_PROXY_PORT=42180`, the files one after the other): **73 passed, 2 skipped** (the two real
+    15-minute expiry cases, by design): `live-loans.test.ts` **22/22** (11 cases x Node's fetch and the Expo-like fetch:
+    three devices lent to a person found by badge, scanned by label code, tag and QR URL, with In repair, not a member,
+    the borrower's limit and an unknown code refused in the desk's words, the pool's counts; bulk return to the pool's
+    home and a second return refused; an overdue loan (due yesterday, accepted by the API) with its badge and "1 day
+    late" on return; lend next available; **CHAOS: the proxy forwards the quick-checkout, the API answers, the phone's
+    connection is killed: the loan is queued, the drain's replay is answered from the idempotency record, one custody
+    period and one `checked_out` event**; viewer refused a loan and a repair, technician refused a create; a
+    site-limited technician; a repair logged with a photo (moved to the repair) and a cost, In repair, listed, closed
+    with its ETag back to ready, the stale ETag refused; a checked-out asset refused a repair; an unknown Code128 tag
+    created by the asset manager, its photo uploaded, scanned clean by ClamAV and set, a second create with the same
+    tag "This tag is taken"; the card's check-out photo once clean), then that file **3 more runs 22/22 each**;
+    `live-custody.test.ts` 18/18 (unchanged cases over the shared chaos kit `live-kit.ts`); `live-app.test.tsx` 1/1
+    (the real expo-router app, both fetches, now also Home > **Loaner pool** > the pool > a borrower by search > a
+    device scanned > "lent to" > **Bulk check-in** > the same device by its QR URL > "returned." > Home > **Repairs** >
+    scan > **Log a repair** with a cost > **Repair logged** > the card lists the repair; and no **Create asset** for the
+    technician); `live-scan.test.ts` 12/12; `live-api.test.ts` 20/20. Two fixes during the runs: the custody file looked
+    for its second phone by the old device name (the shared kit names devices per file), and the pools list read only
+    50 pools, so with the test runs' pools the walk's pool was cut off: it now reads 200 (the API's page size).
+  - **Not run, because nothing they cover changed:** API e2e direct and through PgBouncer and the isolation route
+    replay (no API code, route or migration change; B.43 ran 863/863 both ways on this API code), web mock and
+    real-stack e2e (no web change on this branch; B.45 ran them on the web of `main`).
+  - The stack was removed afterwards (`down -v`, the image and `.env` deleted).
+- **What the off-device tests cannot show (the founder's [0.3.4 checklist](acceptance/m3-checklist.md#034-checklist-loans-repairs-quick-create)):**
+  the camera reading badges and labels one after another in the strip (the 2 s window in the hand), the phone's camera
+  and gallery for repair and new-asset photos and the native upload, airplane mode and the expo-network events during a
+  loan, how the pools, the desk, the repair and create sheets look in light and dark, with large text and with TalkBack /
+  VoiceOver.
+- **Open:** extending a loan and a forced check-in for a repair stay web-only (not asked for the phone); a quick-created
+  asset queued offline is created without its photo; the device e2e (Maestro or Detox) needs a development build
+  (M3-MOB-02).
 
 ---
 

@@ -21,6 +21,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useCustody } from '@/components/custody/custody-provider';
 import { AttachmentsPanel } from '@/components/files/attachments-panel';
+import { CustodyPhotosSection } from '@/components/files/custody-photos';
 import { useLabels } from '@/components/labels/labels-provider';
 import {
   DisposeDialog,
@@ -461,12 +462,15 @@ function AssetById({ id }: { id: string }) {
         </TabsContent>
         <TabsContent value="attachments">
           {can('attachment:read') ? (
-            <AttachmentsPanel
-              entityType="asset"
-              entityId={id}
-              canWrite={can('attachment:write') && !archived}
-              pictureId={value.image_attachment_id}
-            />
+            <div className="flex flex-col gap-8">
+              <AttachmentsPanel
+                entityType="asset"
+                entityId={id}
+                canWrite={can('attachment:write') && !archived}
+                pictureId={value.image_attachment_id}
+              />
+              <CustodyPhotosSection assetId={id} />
+            </div>
           ) : (
             <p className="text-base text-muted">{t('files.noAccess')}</p>
           )}

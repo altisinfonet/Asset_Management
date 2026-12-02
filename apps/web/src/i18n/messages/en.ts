@@ -15,6 +15,7 @@ import { registryMessages } from './registry';
 import { scopeMessages } from './scope';
 import { mobileMessages } from './mobile';
 import { photoMessages } from './photo';
+import { custodyPhotosMessages } from './custody-photos';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -543,6 +544,7 @@ export const en = {
   ...lifecycleMessages,
   ...mobileMessages,
   ...photoMessages,
+  ...custodyPhotosMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

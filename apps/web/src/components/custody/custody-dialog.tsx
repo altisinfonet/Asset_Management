@@ -368,6 +368,8 @@ function useCustodyFlow({ assets, asset, etag, onClose, onDone, onReload }: Form
         'person-held',
         'person-history',
         'locations',
+        // the photos moved from the asset's files to the assignment's (B.45)
+        'attachments',
       ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     );
   };

@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
+import { EventPhotos } from '@/components/files/custody-photos';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -132,7 +133,8 @@ export function eventFacts(
 
 /**
  * One event of a timeline: icon, what happened, who did it, the server's summary, the facts of the
- * payload and the note. `showAsset` adds the asset (tag, linked) for a per-person timeline.
+ * payload, the note and the thumbnails of its photos (B.45). `showAsset` adds the asset (tag,
+ * linked) for a per-person timeline.
  */
 export function HistoryEventItem({
   event,
@@ -172,6 +174,7 @@ export function HistoryEventItem({
           </p>
         ))}
         {note ? <p className="break-words text-sm text-muted">{`“${note}”`}</p> : null}
+        <EventPhotos event={event} />
         <time dateTime={event.at} className="font-tag text-xs text-muted">
           {formatDateTime(event.at)}
         </time>

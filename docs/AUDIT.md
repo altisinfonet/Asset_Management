@@ -148,7 +148,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.45 | 2026-12-02 | Check-out and check-in photos visible on the web (unreleased, in 0.3.4) | Custody photos are re-linked to the assignment, so the asset's Attachments never listed them and History only counted them: thumbnails under History events (asset and person) with the full-size dialog, a read-only "Check-out and check-in photos" section on the Attachments tab; one list read per assignment, no API change; web unit 942, mock 849/849 (axe light and dark), real-stack 91/91 on a fresh stack (new spec 5/5), turbo 24/24 |
 | B.46 | 2026-12-02 | Release 0.3.4: loans, repairs and quick-create on the phone (ED-49, ED-50) | Loaner pools and quick flows with the web desk's rules (borrower by badge, devices scanned and lent one per request, refusals in the desk's words, next available, bulk check-in, overdue), the repair log (cost, in-repair status, photos, close with the ETag), quick-create from an unknown code for `asset:create` (a label never adopted; tag, serial or neither; photo set after the create), the card's repairs and custody photos; every write through the retry queue; no API change. Proven live: a quick loan whose answer was lost is replayed into exactly one loan; viewer, technician (no create) and a site-limited technician; mobile unit 252, live 73/73 (+2 skipped) with both fetch variants, turbo 24/24 |
 | B.47 | 2026-12-02 | A picture picked in the asset form but never saved is deleted (ED-48; unreleased, in 0.3.5) | Founder report: unsaved Photo-field uploads stayed under Attachments. The form deletes every upload of its session that is not saved (a replaced pick at once; Cancel, leaving, closing the tab with a keepalive DELETE); uploads go with `purpose: picture`, marked `pending_picture` (migration 0220, CHECK: only an asset's or model's photo), cleared when set as the picture; the sweep archives and purges marked uploads older than 24 h that are no picture, never Attachments-tab files, custody photos or import files; API e2e 877/877 direct and pooled (new `pending-picture` 14 = 7 x local and MinIO), web unit 946, mock 852/852, real-stack 94/94 (+1 sweep case skipped there, run alone with a 120 s age: 4/4), turbo 24/24 |
-| B.48 | 2026-12-02 | Release 0.3.5: stocktake (M3-STK-01..03; ED-51, ED-52, ED-53) | Migration 0230 (`stocktake`, `stocktake_item`, `stocktake:read`/`stocktake:manage` for technician, asset manager, auditor; never a viewer), 9 operations under Stocktakes, problem `stocktake-closed`, export resource `stocktake_items`; scans classified found / unexpected / unknown (another organisation's or out-of-scope asset reads unknown), no double counting under concurrency, completion through the asset services; phone (MOB-06, every write through the retry queue in order) and web (WEB-18); API e2e 892/892 direct and pooled (new stocktakes 14), perf 2,000 assets / 200 scans p95 27 ms, web unit 984, mock 898/898, real-stack 99/99 (+1 skipped), mobile unit 296, live 85 (+2 skipped), turbo 24/24 |
+| B.48 | 2026-12-02 | Release 0.3.5: stocktake (M3-STK-01..03; ED-51, ED-52, ED-53) | Migration 0230 (`stocktake`, `stocktake_item`, `stocktake:read`/`stocktake:manage` for technician, asset manager, auditor; never a viewer), 9 operations under Stocktakes, problem `stocktake-closed`, export resource `stocktake_items`; scans classified found / unexpected / unknown (another organisation's or out-of-scope asset reads unknown), no double counting under concurrency, completion through the asset services; phone (MOB-06, every write through the retry queue in order) and web (WEB-18); API e2e 892/892 direct and pooled (new stocktakes 14), perf 2,000 assets / 200 scans p95 27 ms, web unit 984, mock 898/898, real-stack 99/99 (+1 skipped), mobile unit 296, live 85 (+2 skipped), turbo 24/24. Note: checked-out assets found during a stocktake (founder report; ED-54, migration 0231, `flagStocktakeItem`): API e2e 899/899 direct and pooled, web unit 998, mock 910/910, real-stack 102 (+1 skipped), mobile unit 306, live 91 (+2 skipped), turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2039,7 +2039,78 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   the camera's read rate while scanning continuously and the 2 s repeat window, the haptics per outcome, the unexpected
   sheet over the camera with TalkBack and VoiceOver, scrolling long lists at large text, airplane mode mid-session with
   the real network events, and reopening after Expo Go is actually killed.
-- **Open:** Flag for review lives on the phone only (no server state); the web has no audit-log page, so a stocktake's
+- **Note (2026-12-02, folded into 0.3.5 before the push): checked-out assets found during a stocktake** (ED-54,
+  migration 0231; branch `stocktake-checkedout` from `main` `0b628f5`).
+  - **Founder report**, confirmed in the founder's database: a stocktake of "Lab 1 and below" ("Test", still open) had
+    14 scanned assets **Unexpected** although they are registered in Lab 1; the phone's sheet said "MOB00019 is
+    registered in Lab 1" and offered **Move to Lab 1**.
+  - **Cause**: those assets are checked out to people (MOB00019 to Julie Dahl, LAP00005 to David Nilsen; status
+    Deployed, location still Lab 1). The snapshot leaves assets checked out to a person or an asset out of the expected
+    set (ED-51), so their scans became plain unexpected items, and the clients offered a Move to "where it was counted",
+    which was where they were already registered. Nothing guarded a Move to the same place.
+  - **Fix**: an unexpected item now says why (`unexpected_reason`): `checked_out` (an open custody period; `checked_out`
+    names the holder, the due date, overdue), `in_place` (registered at the counted place or below it) or `elsewhere`.
+    It is read from the asset when the item is read, not stored, so the founder's 14 existing rows read correctly after
+    the update without scanning again (tested with a row inserted exactly as 0.3.5 wrote it). Move is refused by the API
+    (`422`) and not offered by the phone or the web for `checked_out` and `in_place` items; the "move the unexpected"
+    default moves only `elsewhere` ones. New resolution **Check in here** (`check_in`): a real check-in through the
+    custody service at the counted place (no condition, the default status, note with the stocktake's name, history
+    `checked_in`, audit `asset.checked_in`), needing `asset:checkin` inside its scope (`403` otherwise; an Auditor sees
+    it disabled with the reason). **Flag for review** is stored on the server (`flagged_at` / `flagged_by`,
+    `POST .../items/{item_id}/flag`), set and cleared from the phone (through the retry queue, in order) or the web
+    (**Flag** / **Unflag**, **Flagged** tab): this closes the open point "Flag lives on the phone only". Counts
+    `checked_out`, `flagged`, `needs_attention`; filters `checked_out`, `flagged`; the CSV adds holder, due date, flag.
+    Phone: "MOB00019 is checked out to Julie Dahl, but it was found here." with the due date or **Overdue** and **Check
+    in here** / **Ignore** / **Flag for review** / **Open the asset** / **Decide later**; the decisions file is version
+    2 (version 1 still loads; a remembered Move that may no longer be made is dropped). Web: tab **Checked out, found
+    here** (counted under Needs attention), the holder on the row, **Check in here** / **Ignore** per item and in bulk.
+  - **Contract**: `flagStocktakeItem` (Stocktakes now 10 operations; 157 paths, 225 operations), the new item and count
+    fields, `StocktakeItemFlag`, resolution `check_in`, `resolutions.checked_in`; `gen.mjs` output identical to the
+    committed `openapi.yaml`, `gen-api-md --check` and api-client `generate:check` up to date, Redocly 2.79.0 valid.
+    Migration 0231 is new because 0230 had already been applied on the founder's stack; `db:pull` reproduces the
+    committed `schema.prisma` (two lines for `flagged_by`), `schema:lint` 0 violations, role audit OK.
+  - **Tests** (stack `atstk3`: compose project `atstk3`, image `atstk3-api:0.3.5` built from `22f0480`,
+    `docker-compose.yml` + `docker/compose.ci.yml`, git-ignored `.env` with ports 45000-45999: API 45000, Postgres
+    45433, PgBouncer 45632, Mailpit 45025/45825, MinIO 45900/45901, ClamAV 45310, chaos proxy 45180, mock e2e 45173,
+    real e2e 45174; the founder's `assettracker` stack, its ports and Metro on 8081 untouched; Metro not started):
+    - `pnpm install --frozen-lockfile` clean; `pnpm format:check` clean; `pnpm turbo run lint typecheck test build
+      --force` **24/24** (unit: api 700, web 998, mobile 306, api-client 15, ui-tokens 15, schemas 19).
+    - **API e2e 899/899 direct and 899/899 through PgBouncer** (with the `app_one` control), 0 skipped. New
+      `stocktakes-checked-out.e2e.test.ts` (7): a checked-out asset registered in the counted place scans as
+      `checked_out` with holder, due date and overdue, counted once, listed by `checked_out=true`; never a Move to the
+      place it is registered at (explicit `422`, the default moves only the asset from elsewhere); **Check in here
+      through the custody service, exactly once** (a person and another asset as holders; the same key replays the
+      stored answer, one `checked_in` history row and one `asset.checked_in` audit row each, the assignment closed at
+      the room without a condition, `resolutions.checked_in: 2`); an Auditor refused `check_in` (`403`) and completing
+      with Ignore; a row written as before the fix reads `elsewhere`, then `checked_out` once the asset is checked
+      out, and is checked in; Flag set, kept with the first flagger, counted in the variance once, listed, cleared, and
+      refused for a Viewer, another organisation, an unknown item, a bad body and a completed stocktake; a site-limited
+      technician cannot flag or check in outside the site. The route replay (tenant B) and the site-limited replay
+      cover the new route and `check_in`; the auto-discovered foreign-key probe covers `flagged_by` (a flagged fixture
+      item). The stocktake performance budget (`PERF=1`) passed with the new joins.
+    - **Web**: unit 998; mock e2e (Chrome, mock export rebuilt) ****910/910**** (new: 3 in `stocktakes.spec.ts`:
+      the checked-out row with the holder and Overdue, no Move, Check in here to "Checked in here"; Flag set and
+      cleared and the Flagged tab; the Auditor's disabled Check in here with its reason; 6 axe cases in light and dark,
+      the checked-out scenario added to the 375/768/1440 layout checks); real-stack e2e on a fresh stack **102 passed,
+      1 skipped** (the sweep case, by design), with 3 new in `stocktake.spec.ts` (an asset of a new room checked out to a
+      person and typed on the page reads "Checked out, found here" with the holder and no Move; Flag set and cleared;
+      finished with Check in here: checked in at the room, no holder, a `checked_in` history entry with the stocktake's
+      name, `checked_in: 1`). An earlier real-stack run on the same, non-fresh database (while the mobile live tests ran
+      against it) had 1 failure in `not-deployable.spec.ts` (its "In repair" count disagreed with data left by other
+      runs); on the fresh stack it passed.
+    - **Mobile**: unit **306** (30 suites; new: the choices per reason, the sheet text, Overdue, Check in here enabled
+      and disabled with the reason, no Move for in-place and checked-out items, Submit with `check_in`, Flag queued and
+      cleared with two keys, offline flag sent once, a flag on a closed stocktake, version-1 memory); typecheck, lint,
+      `check:react`, `check:expo-go` clean. **`test:live`** on the fresh stack (both fetch variants, in band): **91
+      passed, 2 skipped** (the two real 15-minute expiry cases); new 3 per variant: a checked-out asset read with its
+      holder, Flag through the queue and cleared, **the completion with `check_in` whose answer the chaos proxy drops,
+      resent by the queue with the same key: checked in once** (no open custody, at the room, one `checked_in`); an
+      in-place asset sent no Move; an Auditor's `check_in` refused `403`, not queued.
+    - `docs/engineering/tests/run_one.sh 18` (the SQL suite over `schema.sql`) does not run on `main` either:
+      `schema.sql` calls `app.tenant_guard()` without defining it (already at `0b628f5`), so the harness stops before
+      the checks. Not changed here; the migrations are the source of truth and were verified above.
+    - The stack was removed afterwards (`down -v`, the image and `.env` deleted).
+- **Open:** the web has no audit-log page, so a stocktake's
   changes are read on each asset's History tab; the device e2e and store builds wait for M3-MOB-02.
 
 ---

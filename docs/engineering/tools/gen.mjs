@@ -113,6 +113,7 @@ const tagDefs = {
   Consumables: 'Quantity-tracked items that are used up, with a stock ledger.',
   Loaners: 'Loaner pools: spare devices with quick check-out, due dates and overdue tracking.',
   Repairs: 'Repair and maintenance log.',
+  Stocktakes: 'Physical audits: counting sessions over a location, a saved filter or a category, scanned by the phone, with variance and resolutions (M3-STK, ED-51).',
   Labels: 'Fixed label templates and PDF label sheets.',
   Imports: 'CSV/XLSX imports (assets, people, locations, departments; Google Admin ChromeOS preset) with a mandatory dry run.',
   Attachments: 'File metadata and presigned upload/download.',
@@ -199,6 +200,8 @@ const PROBLEM_CODES = {
   // [LOAN] ED-20 loaner pools
   'loan-limit-reached': [[409], 'The borrower already holds the most open loans the pool allows (`max_loans_per_person`).'],
   'loaner-pool-inactive': [[409], 'The loaner pool is switched off (`is_active = false`): it lends nothing until it is switched on again.'],
+  // [STK] M3-STK-01 stocktakes
+  'stocktake-closed': [[409], 'The stocktake is completed or cancelled: it takes no more scans, marks or changes.'],
   // M2 wave 1b (files): BEGIN
   'upload-missing': [[409], 'The upload was not found in object storage: PUT the bytes to the presigned URL before calling complete.'],
   // M2 wave 1b (files): END
@@ -2486,15 +2489,15 @@ S_.Me.required.push('mfa_policy');
 
 // ---- M2-REG-02: CSV export of lists
 {
-  const FILTER_NOTE = 'The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`.';
+  const FILTER_NOTE = 'The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `q`).';
   S_.ExportCreate = obj({
-    resource: en(['assets', 'people', 'locations']),
+    resource: en(['assets', 'people', 'locations', 'stocktake_items']),
     format: en(['csv'], { default: 'csv' }),
     filters: { type: 'object', additionalProperties: { oneOf: [str(), { type: 'number' }, bool(), arr(str())] }, description: FILTER_NOTE },
   }, ['resource'], { additionalProperties: false });
   S_.Export = obj({
     id: uuid(),
-    resource: en(['assets', 'people', 'locations']),
+    resource: en(['assets', 'people', 'locations', 'stocktake_items']),
     format: en(['csv']),
     status: en(['queued', 'running', 'succeeded', 'failed', 'expired']),
     filters: { type: 'object', additionalProperties: true, description: 'The filters the export was requested with (normalised to query-string form).' },
@@ -2515,7 +2518,7 @@ S_.Me.required.push('mfa_policy');
     tag: 'Exports', id: 'createExport', summary: 'Export a list to CSV', perm: 'export:run', hasId: false,
     description: [
       'Queues a background job that writes every row matching `filters` to a UTF-8 CSV file (with a byte order mark, CRLF line ends, a header row) and stores it for 24 hours. Poll `GET /v1/exports/{id}` until `status=succeeded`, then use `download_url`.',
-      'The caller also needs the read permission of the list (`asset:read`, `person:read` or `location:read`, `403` otherwise). Cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading apostrophe so spreadsheets never run them as formulas. Asset exports include one `cf:<key>` column per custom field. At most 100,000 rows. Requested and downloaded exports are audited (sensitive read).',
+      'The caller also needs the read permission of the list (`asset:read`, `person:read`, `location:read` or, for the items of a stocktake, `stocktake:read`; `403` otherwise). Cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading apostrophe so spreadsheets never run them as formulas. Asset exports include one `cf:<key>` column per custom field. At most 100,000 rows. Requested and downloaded exports are audited (sensitive read).',
       FILTER_NOTE,
     ].join('\n\n'),
     body: jsonBody(S('ExportCreate')),
@@ -3146,6 +3149,189 @@ S_.Me.required.push('mfa_policy');
   } };
 }
 // ================================================================ [ED-44] END
+
+// [STK] BEGIN - stocktakes (M3-STK-01..03, ED-03, ED-51)
+{
+  const RESULT = en(['pending', 'found', 'missing', 'unexpected', 'unknown'], { description: '`pending`: expected and not counted yet. `found`: an expected asset counted (scanned or marked by hand). `missing`: an expected asset marked missing by hand, or not counted when the stocktake was completed. `unexpected`: an asset the caller may see that was not in the expected set (registered elsewhere, or added after the start). `unknown`: a code of no asset the caller may see: no asset, another organisation\'s, or outside the caller\'s locations (all three look the same).' });
+  S_.StocktakeCounts = obj({
+    expected: int({ minimum: 0, description: 'Assets in the snapshot taken at the start.' }),
+    found: int({ minimum: 0 }),
+    missing: int({ minimum: 0 }),
+    pending: int({ minimum: 0, description: 'Expected and not counted yet.' }),
+    unexpected: int({ minimum: 0 }),
+    unknown: int({ minimum: 0 }),
+    misplaced: int({ minimum: 0, description: 'Found, but counted at a place that is neither where the asset is registered nor above it.' }),
+  }, ['expected', 'found', 'missing', 'pending', 'unexpected', 'unknown', 'misplaced'], { description: 'Counted inside the caller\'s locations (ED-26).' });
+  S_.Stocktake = obj({
+    id: uuid(),
+    name: str({ maxLength: 200 }),
+    status: en(['open', 'in_progress', 'completed', 'cancelled'], { description: '`open` until the first count, then `in_progress`; `completed` and `cancelled` are final.' }),
+    location_id: nuuid('The place counted (with its sublocations when `include_sublocations`). Null for a stocktake of a saved filter or a category only.'),
+    location_name: nstr(),
+    include_sublocations: bool(),
+    category_id: nuuid(),
+    category_name: nstr(),
+    saved_view_id: nuuid('The saved view the filters came from (they were copied at the start: changing the view later changes nothing).'),
+    saved_view_name: nstr({ description: 'Named only when the caller may see the view (their own or a shared one).' }),
+    filters: { type: 'object', additionalProperties: true, description: 'The asset-list filters the snapshot used (`GET /v1/assets` names).' },
+    note: nstr(),
+    counts: S('StocktakeCounts'),
+    progress_percent: int({ minimum: 0, maximum: 100, description: 'Counted share of the expected set: (found + missing) / expected, rounded down; 100 when nothing is expected.' }),
+    started_at: dt(),
+    started_by: nuuid(),
+    started_by_name: nstr(),
+    completed_at: ndt(),
+    completed_by: nuuid(),
+    completed_by_name: nstr(),
+    cancelled_at: ndt(),
+    cancelled_by: nuuid(),
+    created_at: dt(),
+    updated_at: dt(),
+  }, ['id', 'name', 'status', 'location_id', 'location_name', 'include_sublocations', 'category_id', 'category_name', 'saved_view_id', 'saved_view_name', 'filters', 'note', 'counts', 'progress_percent', 'started_at', 'started_by', 'started_by_name', 'completed_at', 'completed_by', 'completed_by_name', 'cancelled_at', 'cancelled_by', 'created_at', 'updated_at']);
+  S_.StocktakeList = obj({ data: arr(S('Stocktake')), page: S('PageInfo') }, ['data', 'page']);
+  S_.StocktakeCreate = obj({
+    name: str({ minLength: 1, maxLength: 200, description: 'Default: the place, view or category name and today\'s date.' }),
+    location_id: uuid('Count this place (and, by default, everything below it). Required for a user limited to some locations (ED-26).'),
+    include_sublocations: bool({ default: true }),
+    category_id: uuid('Only assets of this category.'),
+    saved_view_id: uuid('Start from the filters of this saved asset view (own or shared). With `location_id` / `category_id` those narrow it further.'),
+    note: str({ maxLength: 2000 }),
+  }, [], { additionalProperties: false, description: 'At least one of `location_id`, `saved_view_id` and `category_id`.' });
+  S_.StocktakeItem = obj({
+    id: uuid(),
+    stocktake_id: uuid(),
+    asset_id: nuuid('Null for an unknown code.'),
+    asset_tag: nstr(),
+    asset_name: nstr(),
+    asset_status_name: nstr({ description: 'The asset\'s status now.' }),
+    asset_state_type: nstr({ description: 'The state type of that status (`lost` for an asset marked lost).' }),
+    code: nstr({ description: 'The code as scanned, for an unexpected or unknown scan.' }),
+    expected: bool({ description: 'Part of the expected set taken at the start.' }),
+    result: RESULT,
+    method: { type: ['string', 'null'], enum: ['scan', 'manual', null], description: 'How it was counted (`manual`: the Found / Missing buttons). Null when not counted, and for the expected assets nobody counted before completion.' },
+    expected_location_id: nuuid('Where the asset is registered: at the start for an expected asset, at the scan for an unexpected one.'),
+    expected_location_name: nstr(),
+    scanned_location_id: nuuid('Where it was counted: the location sent with the scan or mark, else the stocktake\'s place.'),
+    scanned_location_name: nstr(),
+    misplaced: bool({ description: 'Found at a place that is neither where it is registered nor above it.' }),
+    counted_at: ndt(),
+    counted_by: nuuid(),
+    counted_by_name: nstr(),
+    resolution: { type: ['string', 'null'], enum: ['mark_lost', 'move', 'ignore', null], description: 'What completing the stocktake did about the item.' },
+    resolution_status: { type: ['string', 'null'], enum: ['applied', 'failed', null] },
+    resolution_error: nstr({ description: 'Why a resolution failed (the asset changed meanwhile, for example).' }),
+    resolved_at: ndt(),
+  }, ['id', 'stocktake_id', 'asset_id', 'asset_tag', 'asset_name', 'asset_status_name', 'asset_state_type', 'code', 'expected', 'result', 'method', 'expected_location_id', 'expected_location_name', 'scanned_location_id', 'scanned_location_name', 'misplaced', 'counted_at', 'counted_by', 'counted_by_name', 'resolution', 'resolution_status', 'resolution_error', 'resolved_at']);
+  S_.StocktakeItemList = obj({ data: arr(S('StocktakeItem')), page: S('PageInfo') }, ['data', 'page']);
+  S_.StocktakeScanRequest = obj({
+    code: str({ minLength: 1, maxLength: 200, description: 'The label code or label URL, the asset tag or the exact serial number, as `GET /v1/scan/resolve` reads them.' }),
+    location_id: uuid('Where the scan happens when it is not the stocktake\'s own place (a room of the building being counted): inside that place and inside the caller\'s locations.'),
+  }, ['code'], { additionalProperties: false });
+  S_.StocktakeScanResult = obj({
+    outcome: en(['found', 'unexpected', 'unknown']),
+    duplicate: bool({ description: 'The asset or code was already counted in this stocktake (by anyone): nothing changed.' }),
+    item: S('StocktakeItem'),
+    counts: S('StocktakeCounts'),
+  }, ['outcome', 'duplicate', 'item', 'counts']);
+  S_.StocktakeItemMark = obj({
+    result: en(['found', 'missing', 'pending'], { description: '`pending` takes a mark back.' }),
+    location_id: uuid('For `found`: where it is (as for a scan).'),
+  }, ['result'], { additionalProperties: false });
+  S_.StocktakeMarkResult = obj({ item: S('StocktakeItem'), counts: S('StocktakeCounts') }, ['item', 'counts']);
+  S_.StocktakeVariance = obj({
+    stocktake_id: uuid(),
+    status: en(['open', 'in_progress', 'completed', 'cancelled']),
+    counts: S('StocktakeCounts'),
+    progress_percent: int({ minimum: 0, maximum: 100 }),
+    variance: int({ minimum: 0, description: 'Items that need attention: missing + pending + unexpected + unknown + misplaced (`GET .../items?variance=true` lists them).' }),
+    resolutions: {
+      oneOf: [obj({ marked_lost: int({ minimum: 0 }), moved: int({ minimum: 0 }), ignored: int({ minimum: 0 }), failed: int({ minimum: 0 }) }, ['marked_lost', 'moved', 'ignored', 'failed']), { type: 'null' }],
+      description: 'What completion applied (null until completed). `moved` includes assets marked found at the counted place.',
+    },
+  }, ['stocktake_id', 'status', 'counts', 'progress_percent', 'variance', 'resolutions']);
+  S_.StocktakeCompleteRequest = obj({
+    missing_action: en(['ignore', 'mark_lost'], { default: 'ignore', description: 'For every missing (or never counted) expected asset not listed in `resolutions`.' }),
+    unexpected_action: en(['ignore', 'move'], { default: 'ignore', description: 'For every unexpected asset not listed in `resolutions` (`move`: to where it was counted, when the stocktake has a place).' }),
+    resolutions: arr(obj({ item_id: uuid(), action: en(['mark_lost', 'move', 'ignore']) }, ['item_id', 'action'], { additionalProperties: false }), { maxItems: 10000, description: 'Per-item choices. `mark_lost` only for a missing asset; `move` only for an unexpected or misplaced asset with a counted place.' }),
+    note: str({ maxLength: 2000 }),
+  }, [], { additionalProperties: false });
+  S_.StocktakeCompleteResult = obj({
+    stocktake: S('Stocktake'),
+    summary: obj({ applied: int({ minimum: 0 }), failed: int({ minimum: 0 }), ignored: int({ minimum: 0 }) }, ['applied', 'failed', 'ignored']),
+    failures: arr(obj({ item_id: uuid(), action: en(['mark_lost', 'move', 'ignore']), detail: str() }, ['item_id', 'action', 'detail'])),
+  }, ['stocktake', 'summary', 'failures']);
+  S_.StocktakeCancelRequest = obj({ note: str({ maxLength: 2000 }) }, [], { additionalProperties: false });
+
+  const ITEM = { name: 'item_id', in: 'path', required: true, description: 'Stocktake item id.', schema: uuid() };
+  const SCOPE = 'A stocktake is inside a location-limited user\'s scope by its place (one without a place is outside every scope, ED-26); its items and counts cover only the assets inside the caller\'s locations.';
+  const CLOSED = { codes: ['stocktake-closed', 'conflict', 'idempotency-key-in-flight'], text: 'The stocktake is completed or cancelled, or a request with the same Idempotency-Key is still running.' };
+  addOp('/v1/stocktakes', 'get', {
+    tag: 'Stocktakes', id: 'listStocktakes', summary: 'List stocktakes', perm: 'stocktake:read', hasId: false,
+    description: `Stocktakes, newest first, with their counts. ${SCOPE}`,
+    params: [P('Cursor'), P('Limit'), arrQ('status', en(['open', 'in_progress', 'completed', 'cancelled']), 'Only these statuses.'), qp('location_id', uuid(), 'Stocktakes of this place or a place below it.')],
+    success: { 200: okResp(200, 'A page of stocktakes.', S('StocktakeList'), { replay: false }) },
+  });
+  addOp('/v1/stocktakes', 'post', {
+    tag: 'Stocktakes', id: 'createStocktake', summary: 'Start a stocktake', perm: 'stocktake:manage', hasId: false,
+    description: [
+      'Starts a stocktake and snapshots its expected set in the same transaction: the assets of the place (with its sublocations unless `include_sublocations=false`), of the saved view\'s filters, of the category, or of their intersection, inside the caller\'s locations. Archived assets, assets marked lost and assets checked out to a person or another asset are not expected (checked out to a place, they are). At most 10,000 assets (`422` `too-many` otherwise).',
+      'A location-limited user must give a `location_id` inside their locations (`422` `required`). `422` `not-found` for an unknown or archived place or category or a view the caller cannot see.',
+    ].join('\n\n'),
+    body: jsonBody(S('StocktakeCreate')),
+    conflict: false,
+    success: { 201: okResp(201, 'The stocktake, with its expected count.', S('Stocktake'), { etag: true, location: true }) },
+  });
+  addOp('/v1/stocktakes/{id}', 'get', {
+    tag: 'Stocktakes', id: 'getStocktake', summary: 'Get a stocktake', perm: 'stocktake:read', params: [ID],
+    description: `One stocktake with its counts and progress (the web polls it for live progress). ${SCOPE}`,
+    success: { 200: okResp(200, 'The stocktake.', S('Stocktake'), { etag: true, replay: false }) },
+  });
+  addOp('/v1/stocktakes/{id}/variance', 'get', {
+    tag: 'Stocktakes', id: 'getStocktakeVariance', summary: 'Variance summary', perm: 'stocktake:read', params: [ID],
+    description: 'The counts, the progress, how many items need attention and, once completed, what the resolutions did. The items themselves: `GET /v1/stocktakes/{id}/items?variance=true`.',
+    success: { 200: okResp(200, 'The variance summary.', S('StocktakeVariance'), { replay: false }) },
+  });
+  addOp('/v1/stocktakes/{id}/items', 'get', {
+    tag: 'Stocktakes', id: 'listStocktakeItems', summary: 'List stocktake items', perm: 'stocktake:read', params: [ID, P('Cursor'), P('Limit'), arrQ('result', en(['pending', 'found', 'missing', 'unexpected', 'unknown']), 'Only these results.'), qp('variance', bool(), 'Only what needs attention: missing, pending, unexpected, unknown, or found at another place.'), qp('q', str({ minLength: 1, maxLength: 200 }), 'Part of the asset tag, name, serial or scanned code.')],
+    description: `The expected assets and the unexpected and unknown scans, by asset tag (unknown codes by code). ${SCOPE}`,
+    success: { 200: okResp(200, 'A page of items.', S('StocktakeItemList'), { replay: false }) },
+  });
+  addOp('/v1/stocktakes/{id}/scans', 'post', {
+    tag: 'Stocktakes', id: 'scanStocktake', summary: 'Count one scanned code', perm: 'stocktake:manage', params: [ID], idem: 'required',
+    description: [
+      'Classifies one scan: an expected asset is `found`; an asset the caller may see that is not expected is `unexpected` (recorded once, with where it is registered); any other code is `unknown`, with the same answer whether no asset has it, another organisation\'s asset has it or an asset outside the caller\'s locations has it (ED-26). The first count moves the stocktake from `open` to `in_progress`.',
+      'Safe for several people scanning at once: a second scan of the same asset or code, by anyone and with any key, changes nothing and answers `duplicate: true`; counts never double. Replaying the same `Idempotency-Key` answers the stored result. Unknown codes count towards the scan-resolve throttle (`429`). A serial number shared by two assets is `409 conflict` (scan the label).',
+    ].join('\n\n'),
+    body: jsonBody(S('StocktakeScanRequest')),
+    problems: { 409: CLOSED },
+    success: { 200: okResp(200, 'The outcome, the item and the new counts.', S('StocktakeScanResult')) },
+  });
+  addOp('/v1/stocktakes/{id}/items/{item_id}/mark', 'post', {
+    tag: 'Stocktakes', id: 'markStocktakeItem', summary: 'Mark an expected asset found or missing by hand', perm: 'stocktake:manage', params: [ID, ITEM],
+    description: 'The Found / Missing buttons of the not-yet-scanned list (`pending` takes a mark back). Only for an expected asset (`422` `not-expected`). A later scan of a missing asset makes it found.',
+    body: jsonBody(S('StocktakeItemMark')),
+    problems: { 409: CLOSED },
+    success: { 200: okResp(200, 'The item and the new counts.', S('StocktakeMarkResult')) },
+  });
+  addOp('/v1/stocktakes/{id}/complete', 'post', {
+    tag: 'Stocktakes', id: 'completeStocktake', summary: 'Complete a stocktake with its resolutions', perm: 'stocktake:manage', params: [ID], idem: 'required', ifMatchOptional: true,
+    description: [
+      'Every expected asset not counted becomes `missing`. Then each item\'s resolution is applied: `mark_lost` (`POST /v1/assets/{id}/mark-lost`: lost status, an open custody period closed), `move` (to where it was counted: `POST /v1/assets/{id}/move`, or `mark-found` there for an asset marked lost), `ignore` (recorded only). The asset\'s history and the audit log say what changed, with the stocktake\'s name in the note.',
+      'Each resolution runs on its own: one that fails (the asset changed meanwhile) is recorded on the item (`resolution_status: failed`) and listed in `failures`; the others still apply. Marking lost or moving also needs `asset:update` (`403` otherwise: an Auditor completes with `ignore`), and acts only on assets inside that permission\'s scope.',
+    ].join('\n\n'),
+    body: jsonBody(S('StocktakeCompleteRequest'), false),
+    problems: { 409: CLOSED },
+    success: { 200: okResp(200, 'The completed stocktake and what the resolutions did.', S('StocktakeCompleteResult'), { etag: true }) },
+  });
+  addOp('/v1/stocktakes/{id}/cancel', 'post', {
+    tag: 'Stocktakes', id: 'cancelStocktake', summary: 'Cancel a stocktake', perm: 'stocktake:manage', params: [ID], ifMatchOptional: true,
+    description: 'Ends the stocktake without changing any asset; its counts stay readable.',
+    body: jsonBody(S('StocktakeCancelRequest'), false),
+    problems: { 409: CLOSED },
+    success: { 200: okResp(200, 'The cancelled stocktake.', S('Stocktake'), { etag: true }) },
+  });
+}
+// [STK] END
 
 // ---------------------------------------------------------------- prune unused components, order, emit
 const text =() => JSON.stringify({ paths: doc.paths, security: doc.security });

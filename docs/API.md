@@ -129,7 +129,7 @@ The catalogue of codes (generated from the contract):
 
 <!-- problem-codes:start -->
 
-Generated from the root `x-problem-codes` of the contract: **56 codes**. Branch on `code`, not on the title; the set grows over time.
+Generated from the root `x-problem-codes` of the contract: **57 codes**. Branch on `code`, not on the title; the set grows over time.
 
 | Status    | Code                        | Meaning                                                                                                                                                                                                           |
 | --------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -172,6 +172,7 @@ Generated from the root `x-problem-codes` of the contract: **56 codes**. Branch 
 | 409       | `mfa-already-enrolled`      | The user already has an active TOTP factor; disable it first.                                                                                                                                                     |
 | 409       | `no-loaner-available`       | The loaner pool has no available member.                                                                                                                                                                          |
 | 409       | `person-already-linked`     | The person is already linked to a login account (the same or another one). Unlink it first.                                                                                                                       |
+| 409       | `stocktake-closed`          | The stocktake is completed or cancelled: it takes no more scans, marks or changes.                                                                                                                                |
 | 409       | `undo-asset-changed`        | The asset changed after the action (another custody action, an edit, a move...), so it can no longer be undone.                                                                                                   |
 | 409       | `undo-expired`              | More than five minutes have passed since the custody action, so it can no longer be undone.                                                                                                                       |
 | 409       | `undo-not-possible`         | The action cannot be undone: it was already undone, the previous holder or status is no longer available, or it is loaner custody.                                                                                |
@@ -349,7 +350,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **215 operations on 148 paths in 26 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **224 operations on 156 paths in 27 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -647,6 +648,22 @@ Repair and maintenance log.
 | PATCH  | `/v1/repairs/{id}`               | `repair:manage` | If-Match | Update repair record      |
 | DELETE | `/v1/repairs/{id}`               | `repair:manage` | If-Match | Archive repair record     |
 | POST   | `/v1/repairs/{id}/complete`      | `repair:manage` | If-Match | Complete a repair         |
+
+### Stocktakes
+
+Physical audits: counting sessions over a location, a saved filter or a category, scanned by the phone, with variance and resolutions (M3-STK, ED-51).
+
+| Method | Path                                       | Permission         | Requires        | Purpose                                         |
+| ------ | ------------------------------------------ | ------------------ | --------------- | ----------------------------------------------- |
+| GET    | `/v1/stocktakes`                           | `stocktake:read`   | -               | List stocktakes                                 |
+| POST   | `/v1/stocktakes`                           | `stocktake:manage` | -               | Start a stocktake                               |
+| GET    | `/v1/stocktakes/{id}`                      | `stocktake:read`   | -               | Get a stocktake                                 |
+| POST   | `/v1/stocktakes/{id}/cancel`               | `stocktake:manage` | -               | Cancel a stocktake                              |
+| POST   | `/v1/stocktakes/{id}/complete`             | `stocktake:manage` | Idempotency-Key | Complete a stocktake with its resolutions       |
+| GET    | `/v1/stocktakes/{id}/items`                | `stocktake:read`   | -               | List stocktake items                            |
+| POST   | `/v1/stocktakes/{id}/items/{item_id}/mark` | `stocktake:manage` | -               | Mark an expected asset found or missing by hand |
+| POST   | `/v1/stocktakes/{id}/scans`                | `stocktake:manage` | Idempotency-Key | Count one scanned code                          |
+| GET    | `/v1/stocktakes/{id}/variance`             | `stocktake:read`   | -               | Variance summary                                |
 
 ### Labels
 

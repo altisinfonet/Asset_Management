@@ -95,6 +95,8 @@ tags:
     description: "Loaner pools: spare devices with quick check-out, due dates and overdue tracking."
   - name: Repairs
     description: Repair and maintenance log.
+  - name: Stocktakes
+    description: "Physical audits: counting sessions over a location, a saved filter or a category, scanned by the phone, with variance and resolutions (M3-STK, ED-51)."
   - name: Labels
     description: Fixed label templates and PDF label sheets.
   - name: Imports
@@ -5742,9 +5744,9 @@ paths:
       description: |-
         Queues a background job that writes every row matching `filters` to a UTF-8 CSV file (with a byte order mark, CRLF line ends, a header row) and stores it for 24 hours. Poll `GET /v1/exports/{id}` until `status=succeeded`, then use `download_url`.
 
-        The caller also needs the read permission of the list (`asset:read`, `person:read` or `location:read`, `403` otherwise). Cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading apostrophe so spreadsheets never run them as formulas. Asset exports include one `cf:<key>` column per custom field. At most 100,000 rows. Requested and downloaded exports are audited (sensitive read).
+        The caller also needs the read permission of the list (`asset:read`, `person:read`, `location:read` or, for the items of a stocktake, `stocktake:read`; `403` otherwise). Cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading apostrophe so spreadsheets never run them as formulas. Asset exports include one `cf:<key>` column per custom field. At most 100,000 rows. Requested and downloaded exports are audited (sensitive read).
 
-        The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`.
+        The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `q`).
 
         Requires permission `export:run`. A location-scoped requester (ED-26) gets only the rows inside its scope: the scope at request time is stored with the export and applied by the worker.
       x-permission: export:run
@@ -12021,6 +12023,562 @@ paths:
           $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/stocktakes:
+    get:
+      tags:
+        - Stocktakes
+      operationId: listStocktakes
+      summary: List stocktakes
+      description: |-
+        Stocktakes, newest first, with their counts. A stocktake is inside a location-limited user's scope by its place (one without a place is outside every scope, ED-26); its items and counts cover only the assets inside the caller's locations.
+
+        Requires permission `stocktake:read`.
+      x-permission: stocktake:read
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: status
+          in: query
+          description: Only these statuses.
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - open
+                - in_progress
+                - completed
+                - cancelled
+        - name: location_id
+          in: query
+          description: Stocktakes of this place or a place below it.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: A page of stocktakes.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StocktakeList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    post:
+      tags:
+        - Stocktakes
+      operationId: createStocktake
+      summary: Start a stocktake
+      description: |-
+        Starts a stocktake and snapshots its expected set in the same transaction: the assets of the place (with its sublocations unless `include_sublocations=false`), of the saved view's filters, of the category, or of their intersection, inside the caller's locations. Archived assets, assets marked lost and assets checked out to a person or another asset are not expected (checked out to a place, they are). At most 10,000 assets (`422` `too-many` otherwise).
+
+        A location-limited user must give a `location_id` inside their locations (`422` `required`). `422` `not-found` for an unknown or archived place or category or a view the caller cannot see.
+
+        Requires permission `stocktake:manage`.
+      x-permission: stocktake:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StocktakeCreate"
+      responses:
+        "201":
+          description: The stocktake, with its expected count.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stocktake"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/stocktakes/{id}:
+    get:
+      tags:
+        - Stocktakes
+      operationId: getStocktake
+      summary: Get a stocktake
+      description: |-
+        One stocktake with its counts and progress (the web polls it for live progress). A stocktake is inside a location-limited user's scope by its place (one without a place is outside every scope, ED-26); its items and counts cover only the assets inside the caller's locations.
+
+        Requires permission `stocktake:read`.
+      x-permission: stocktake:read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The stocktake.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stocktake"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/stocktakes/{id}/cancel:
+    post:
+      tags:
+        - Stocktakes
+      operationId: cancelStocktake
+      summary: Cancel a stocktake
+      description: |-
+        Ends the stocktake without changing any asset; its counts stay readable.
+
+        Requires permission `stocktake:manage`.
+      x-permission: stocktake:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatchOptional"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StocktakeCancelRequest"
+      responses:
+        "200":
+          description: The cancelled stocktake.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stocktake"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The stocktake is completed or cancelled, or a request with the same Idempotency-Key is still running. Codes: `stocktake-closed`, `conflict`, `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/stocktake-closed
+                title: stocktake closed
+                status: 409
+                code: stocktake-closed
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - stocktake-closed
+            - conflict
+            - idempotency-key-in-flight
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/stocktakes/{id}/complete:
+    post:
+      tags:
+        - Stocktakes
+      operationId: completeStocktake
+      summary: Complete a stocktake with its resolutions
+      description: |-
+        Every expected asset not counted becomes `missing`. Then each item's resolution is applied: `mark_lost` (`POST /v1/assets/{id}/mark-lost`: lost status, an open custody period closed), `move` (to where it was counted: `POST /v1/assets/{id}/move`, or `mark-found` there for an asset marked lost), `ignore` (recorded only). The asset's history and the audit log say what changed, with the stocktake's name in the note.
+
+        Each resolution runs on its own: one that fails (the asset changed meanwhile) is recorded on the item (`resolution_status: failed`) and listed in `failures`; the others still apply. Marking lost or moving also needs `asset:update` (`403` otherwise: an Auditor completes with `ignore`), and acts only on assets inside that permission's scope.
+
+        Requires permission `stocktake:manage`.
+      x-permission: stocktake:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+        - $ref: "#/components/parameters/IfMatchOptional"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StocktakeCompleteRequest"
+      responses:
+        "200":
+          description: The completed stocktake and what the resolutions did.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StocktakeCompleteResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The stocktake is completed or cancelled, or a request with the same Idempotency-Key is still running. Codes: `stocktake-closed`, `conflict`, `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/stocktake-closed
+                title: stocktake closed
+                status: 409
+                code: stocktake-closed
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - stocktake-closed
+            - conflict
+            - idempotency-key-in-flight
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/stocktakes/{id}/items:
+    get:
+      tags:
+        - Stocktakes
+      operationId: listStocktakeItems
+      summary: List stocktake items
+      description: |-
+        The expected assets and the unexpected and unknown scans, by asset tag (unknown codes by code). A stocktake is inside a location-limited user's scope by its place (one without a place is outside every scope, ED-26); its items and counts cover only the assets inside the caller's locations.
+
+        Requires permission `stocktake:read`.
+      x-permission: stocktake:read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: result
+          in: query
+          description: Only these results.
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - pending
+                - found
+                - missing
+                - unexpected
+                - unknown
+        - name: variance
+          in: query
+          description: "Only what needs attention: missing, pending, unexpected, unknown, or found at another place."
+          schema:
+            type: boolean
+        - name: q
+          in: query
+          description: Part of the asset tag, name, serial or scanned code.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        "200":
+          description: A page of items.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StocktakeItemList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/stocktakes/{id}/items/{item_id}/mark:
+    post:
+      tags:
+        - Stocktakes
+      operationId: markStocktakeItem
+      summary: Mark an expected asset found or missing by hand
+      description: |-
+        The Found / Missing buttons of the not-yet-scanned list (`pending` takes a mark back). Only for an expected asset (`422` `not-expected`). A later scan of a missing asset makes it found.
+
+        Requires permission `stocktake:manage`.
+      x-permission: stocktake:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: item_id
+          in: path
+          required: true
+          description: Stocktake item id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StocktakeItemMark"
+      responses:
+        "200":
+          description: The item and the new counts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StocktakeMarkResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The stocktake is completed or cancelled, or a request with the same Idempotency-Key is still running. Codes: `stocktake-closed`, `conflict`, `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/stocktake-closed
+                title: stocktake closed
+                status: 409
+                code: stocktake-closed
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - stocktake-closed
+            - conflict
+            - idempotency-key-in-flight
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/stocktakes/{id}/scans:
+    post:
+      tags:
+        - Stocktakes
+      operationId: scanStocktake
+      summary: Count one scanned code
+      description: |-
+        Classifies one scan: an expected asset is `found`; an asset the caller may see that is not expected is `unexpected` (recorded once, with where it is registered); any other code is `unknown`, with the same answer whether no asset has it, another organisation's asset has it or an asset outside the caller's locations has it (ED-26). The first count moves the stocktake from `open` to `in_progress`.
+
+        Safe for several people scanning at once: a second scan of the same asset or code, by anyone and with any key, changes nothing and answers `duplicate: true`; counts never double. Replaying the same `Idempotency-Key` answers the stored result. Unknown codes count towards the scan-resolve throttle (`429`). A serial number shared by two assets is `409 conflict` (scan the label).
+
+        Requires permission `stocktake:manage`.
+      x-permission: stocktake:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StocktakeScanRequest"
+      responses:
+        "200":
+          description: The outcome, the item and the new counts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StocktakeScanResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The stocktake is completed or cancelled, or a request with the same Idempotency-Key is still running. Codes: `stocktake-closed`, `conflict`, `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/stocktake-closed
+                title: stocktake closed
+                status: 409
+                code: stocktake-closed
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - stocktake-closed
+            - conflict
+            - idempotency-key-in-flight
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/stocktakes/{id}/variance:
+    get:
+      tags:
+        - Stocktakes
+      operationId: getStocktakeVariance
+      summary: Variance summary
+      description: |-
+        The counts, the progress, how many items need attention and, once completed, what the resolutions did. The items themselves: `GET /v1/stocktakes/{id}/items?variance=true`.
+
+        Requires permission `stocktake:read`.
+      x-permission: stocktake:read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The variance summary.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StocktakeVariance"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/users:
     get:
       tags:
@@ -13466,6 +14024,7 @@ components:
         - import-quota-exceeded
         - loan-limit-reached
         - loaner-pool-inactive
+        - stocktake-closed
         - upload-missing
         - token-expired
         - invitation-expired
@@ -20051,6 +20610,7 @@ components:
             - assets
             - people
             - locations
+            - stocktake_items
         format:
           type: string
           enum:
@@ -20066,7 +20626,7 @@ components:
               - type: array
                 items:
                   type: string
-          description: 'The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`.'
+          description: 'The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `q`).'
       required:
         - resource
       additionalProperties: false
@@ -20082,6 +20642,7 @@ components:
             - assets
             - people
             - locations
+            - stocktake_items
         format:
           type: string
           enum:
@@ -21854,6 +22415,582 @@ components:
         - server_version
         - mobile
       description: What a client checks before it stores this server (M3-MOB-03). Contains no secret and no tenant data.
+    StocktakeCounts:
+      type: object
+      properties:
+        expected:
+          type: integer
+          minimum: 0
+          description: Assets in the snapshot taken at the start.
+        found:
+          type: integer
+          minimum: 0
+        missing:
+          type: integer
+          minimum: 0
+        pending:
+          type: integer
+          minimum: 0
+          description: Expected and not counted yet.
+        unexpected:
+          type: integer
+          minimum: 0
+        unknown:
+          type: integer
+          minimum: 0
+        misplaced:
+          type: integer
+          minimum: 0
+          description: Found, but counted at a place that is neither where the asset is registered nor above it.
+      required:
+        - expected
+        - found
+        - missing
+        - pending
+        - unexpected
+        - unknown
+        - misplaced
+      description: Counted inside the caller's locations (ED-26).
+    Stocktake:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 200
+        status:
+          type: string
+          enum:
+            - open
+            - in_progress
+            - completed
+            - cancelled
+          description: "`open` until the first count, then `in_progress`; `completed` and `cancelled` are final."
+        location_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The place counted (with its sublocations when `include_sublocations`). Null for a stocktake of a saved filter or a category only.
+        location_name:
+          type:
+            - string
+            - "null"
+        include_sublocations:
+          type: boolean
+        category_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        category_name:
+          type:
+            - string
+            - "null"
+        saved_view_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: "The saved view the filters came from (they were copied at the start: changing the view later changes nothing)."
+        saved_view_name:
+          type:
+            - string
+            - "null"
+          description: Named only when the caller may see the view (their own or a shared one).
+        filters:
+          type: object
+          additionalProperties: true
+          description: The asset-list filters the snapshot used (`GET /v1/assets` names).
+        note:
+          type:
+            - string
+            - "null"
+        counts:
+          $ref: "#/components/schemas/StocktakeCounts"
+        progress_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: "Counted share of the expected set: (found + missing) / expected, rounded down; 100 when nothing is expected."
+        started_at:
+          type: string
+          format: date-time
+        started_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        started_by_name:
+          type:
+            - string
+            - "null"
+        completed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        completed_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        completed_by_name:
+          type:
+            - string
+            - "null"
+        cancelled_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        cancelled_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - status
+        - location_id
+        - location_name
+        - include_sublocations
+        - category_id
+        - category_name
+        - saved_view_id
+        - saved_view_name
+        - filters
+        - note
+        - counts
+        - progress_percent
+        - started_at
+        - started_by
+        - started_by_name
+        - completed_at
+        - completed_by
+        - completed_by_name
+        - cancelled_at
+        - cancelled_by
+        - created_at
+        - updated_at
+    StocktakeList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Stocktake"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
+    StocktakeCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: "Default: the place, view or category name and today's date."
+        location_id:
+          type: string
+          format: uuid
+          description: Count this place (and, by default, everything below it). Required for a user limited to some locations (ED-26).
+        include_sublocations:
+          type: boolean
+          default: true
+        category_id:
+          type: string
+          format: uuid
+          description: Only assets of this category.
+        saved_view_id:
+          type: string
+          format: uuid
+          description: Start from the filters of this saved asset view (own or shared). With `location_id` / `category_id` those narrow it further.
+        note:
+          type: string
+          maxLength: 2000
+      additionalProperties: false
+      description: At least one of `location_id`, `saved_view_id` and `category_id`.
+    StocktakeItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        stocktake_id:
+          type: string
+          format: uuid
+        asset_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Null for an unknown code.
+        asset_tag:
+          type:
+            - string
+            - "null"
+        asset_name:
+          type:
+            - string
+            - "null"
+        asset_status_name:
+          type:
+            - string
+            - "null"
+          description: The asset's status now.
+        asset_state_type:
+          type:
+            - string
+            - "null"
+          description: The state type of that status (`lost` for an asset marked lost).
+        code:
+          type:
+            - string
+            - "null"
+          description: The code as scanned, for an unexpected or unknown scan.
+        expected:
+          type: boolean
+          description: Part of the expected set taken at the start.
+        result:
+          type: string
+          enum:
+            - pending
+            - found
+            - missing
+            - unexpected
+            - unknown
+          description: "`pending`: expected and not counted yet. `found`: an expected asset counted (scanned or marked by hand). `missing`: an expected asset marked missing by hand, or not counted when the stocktake was completed. `unexpected`: an asset the caller may see that was not in the expected set (registered elsewhere, or added after the start). `unknown`: a code of no asset the caller may see: no asset, another organisation's, or outside the caller's locations (all three look the same)."
+        method:
+          type:
+            - string
+            - "null"
+          enum:
+            - scan
+            - manual
+            - null
+          description: "How it was counted (`manual`: the Found / Missing buttons). Null when not counted, and for the expected assets nobody counted before completion."
+        expected_location_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: "Where the asset is registered: at the start for an expected asset, at the scan for an unexpected one."
+        expected_location_name:
+          type:
+            - string
+            - "null"
+        scanned_location_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: "Where it was counted: the location sent with the scan or mark, else the stocktake's place."
+        scanned_location_name:
+          type:
+            - string
+            - "null"
+        misplaced:
+          type: boolean
+          description: Found at a place that is neither where it is registered nor above it.
+        counted_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        counted_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        counted_by_name:
+          type:
+            - string
+            - "null"
+        resolution:
+          type:
+            - string
+            - "null"
+          enum:
+            - mark_lost
+            - move
+            - ignore
+            - null
+          description: What completing the stocktake did about the item.
+        resolution_status:
+          type:
+            - string
+            - "null"
+          enum:
+            - applied
+            - failed
+            - null
+        resolution_error:
+          type:
+            - string
+            - "null"
+          description: Why a resolution failed (the asset changed meanwhile, for example).
+        resolved_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - id
+        - stocktake_id
+        - asset_id
+        - asset_tag
+        - asset_name
+        - asset_status_name
+        - asset_state_type
+        - code
+        - expected
+        - result
+        - method
+        - expected_location_id
+        - expected_location_name
+        - scanned_location_id
+        - scanned_location_name
+        - misplaced
+        - counted_at
+        - counted_by
+        - counted_by_name
+        - resolution
+        - resolution_status
+        - resolution_error
+        - resolved_at
+    StocktakeItemList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/StocktakeItem"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
+    StocktakeScanRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The label code or label URL, the asset tag or the exact serial number, as `GET /v1/scan/resolve` reads them.
+        location_id:
+          type: string
+          format: uuid
+          description: "Where the scan happens when it is not the stocktake's own place (a room of the building being counted): inside that place and inside the caller's locations."
+      required:
+        - code
+      additionalProperties: false
+    StocktakeScanResult:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+            - found
+            - unexpected
+            - unknown
+        duplicate:
+          type: boolean
+          description: "The asset or code was already counted in this stocktake (by anyone): nothing changed."
+        item:
+          $ref: "#/components/schemas/StocktakeItem"
+        counts:
+          $ref: "#/components/schemas/StocktakeCounts"
+      required:
+        - outcome
+        - duplicate
+        - item
+        - counts
+    StocktakeItemMark:
+      type: object
+      properties:
+        result:
+          type: string
+          enum:
+            - found
+            - missing
+            - pending
+          description: "`pending` takes a mark back."
+        location_id:
+          type: string
+          format: uuid
+          description: "For `found`: where it is (as for a scan)."
+      required:
+        - result
+      additionalProperties: false
+    StocktakeMarkResult:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/StocktakeItem"
+        counts:
+          $ref: "#/components/schemas/StocktakeCounts"
+      required:
+        - item
+        - counts
+    StocktakeVariance:
+      type: object
+      properties:
+        stocktake_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - open
+            - in_progress
+            - completed
+            - cancelled
+        counts:
+          $ref: "#/components/schemas/StocktakeCounts"
+        progress_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        variance:
+          type: integer
+          minimum: 0
+          description: "Items that need attention: missing + pending + unexpected + unknown + misplaced (`GET .../items?variance=true` lists them)."
+        resolutions:
+          oneOf:
+            - type: object
+              properties:
+                marked_lost:
+                  type: integer
+                  minimum: 0
+                moved:
+                  type: integer
+                  minimum: 0
+                ignored:
+                  type: integer
+                  minimum: 0
+                failed:
+                  type: integer
+                  minimum: 0
+              required:
+                - marked_lost
+                - moved
+                - ignored
+                - failed
+            - type: "null"
+          description: What completion applied (null until completed). `moved` includes assets marked found at the counted place.
+      required:
+        - stocktake_id
+        - status
+        - counts
+        - progress_percent
+        - variance
+        - resolutions
+    StocktakeCompleteRequest:
+      type: object
+      properties:
+        missing_action:
+          type: string
+          enum:
+            - ignore
+            - mark_lost
+          default: ignore
+          description: For every missing (or never counted) expected asset not listed in `resolutions`.
+        unexpected_action:
+          type: string
+          enum:
+            - ignore
+            - move
+          default: ignore
+          description: "For every unexpected asset not listed in `resolutions` (`move`: to where it was counted, when the stocktake has a place)."
+        resolutions:
+          type: array
+          items:
+            type: object
+            properties:
+              item_id:
+                type: string
+                format: uuid
+              action:
+                type: string
+                enum:
+                  - mark_lost
+                  - move
+                  - ignore
+            required:
+              - item_id
+              - action
+            additionalProperties: false
+          maxItems: 10000
+          description: Per-item choices. `mark_lost` only for a missing asset; `move` only for an unexpected or misplaced asset with a counted place.
+        note:
+          type: string
+          maxLength: 2000
+      additionalProperties: false
+    StocktakeCompleteResult:
+      type: object
+      properties:
+        stocktake:
+          $ref: "#/components/schemas/Stocktake"
+        summary:
+          type: object
+          properties:
+            applied:
+              type: integer
+              minimum: 0
+            failed:
+              type: integer
+              minimum: 0
+            ignored:
+              type: integer
+              minimum: 0
+          required:
+            - applied
+            - failed
+            - ignored
+        failures:
+          type: array
+          items:
+            type: object
+            properties:
+              item_id:
+                type: string
+                format: uuid
+              action:
+                type: string
+                enum:
+                  - mark_lost
+                  - move
+                  - ignore
+              detail:
+                type: string
+            required:
+              - item_id
+              - action
+              - detail
+      required:
+        - stocktake
+        - summary
+        - failures
+    StocktakeCancelRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 2000
+      additionalProperties: false
 x-problem-codes:
   bad-request:
     status:
@@ -22028,6 +23165,10 @@ x-problem-codes:
     status:
       - 409
     description: "The loaner pool is switched off (`is_active = false`): it lends nothing until it is switched on again."
+  stocktake-closed:
+    status:
+      - 409
+    description: "The stocktake is completed or cancelled: it takes no more scans, marks or changes."
   upload-missing:
     status:
       - 409

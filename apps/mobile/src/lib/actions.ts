@@ -1,0 +1,158 @@
+import { ApiError, type TypedClient } from '@assettracker/api-client';
+import type { CustodyBody, CustodyKind } from './custody';
+import { explainFailure } from './custody';
+import { type CustodyDone, REQUEST_TIMEOUT_MS, sendCustody, withTimeout } from './custody-api';
+import { explainLoanFailure } from './loans';
+import { explainRepairFailure } from './repairs';
+import { explainCreateFailure } from './quick-create';
+
+/**
+ * Every write the phone makes goes through the one retry queue (`outbox.ts`, ED-47; 0.3.4 ED-49): the
+ * custody actions of 0.3.3 and, since 0.3.4, a loan (`quick-checkout` of one scanned device), a loan of
+ * the next available device, a return by scan, a repair logged or closed, and a quick-created asset.
+ * Each one is a single request with its own `Idempotency-Key` (made when the action was taken, reused by
+ * every retry), so the server applies it exactly once. This file turns a queued entry into its request.
+ */
+
+export type ActionKind =
+  | CustodyKind
+  /** `POST /v1/loaner-pools/{ref}/quick-checkout` with one scanned code. */
+  | 'loan'
+  /** `POST /v1/loaner-pools/{ref}/checkout` without a device: the pool picks the next available one. */
+  | 'loan-next'
+  /** `POST /v1/loans/return` with one scanned code. */
+  | 'return'
+  /** `POST /v1/repairs`. */
+  | 'repair'
+  /** `POST /v1/repairs/{ref}/complete` with `If-Match`. */
+  | 'repair-close'
+  /** `POST /v1/assets`. */
+  | 'create';
+
+/** The JSON body of a queued request (custody bodies, loan, repair and asset bodies alike). */
+export type ActionBody = Record<string, unknown>;
+
+/** What a non-custody action answered: the parsed body, the ETag, whether it was a replay. */
+export interface OtherDone {
+  other: true;
+  data: unknown;
+  etag: string | undefined;
+  replayed: boolean;
+}
+
+export type ActionDone = CustodyDone | OtherDone;
+
+export function isCustodyKind(kind: ActionKind): kind is CustodyKind {
+  return kind === 'checkout' || kind === 'checkin' || kind === 'transfer';
+}
+
+export function isOtherDone(done: ActionDone): done is OtherDone {
+  return (done as OtherDone).other === true;
+}
+
+/** What the queue needs of an entry to send it. */
+export interface Sendable {
+  kind: ActionKind;
+  assetId: string;
+  ref?: string | null;
+  body: ActionBody;
+  key: string;
+  ifMatch: string | null;
+}
+
+type LoosePoster = (
+  path: string,
+  init: {
+    params: { path?: Record<string, string>; header: Record<string, string> };
+    body: unknown;
+    signal?: AbortSignal;
+  },
+) => Promise<{ data?: unknown; response: Response }>;
+
+const OTHER_PATHS: Record<Exclude<ActionKind, CustodyKind>, string> = {
+  loan: '/v1/loaner-pools/{id}/quick-checkout',
+  'loan-next': '/v1/loaner-pools/{id}/checkout',
+  return: '/v1/loans/return',
+  repair: '/v1/repairs',
+  'repair-close': '/v1/repairs/{id}/complete',
+  create: '/v1/assets',
+};
+
+/** One item of a bulk answer (`quick-checkout`, `loans/return`). */
+export interface BulkItem {
+  index: number;
+  status: number;
+  code?: string;
+  data?: { asset: CustodyDone['asset']; assignment: CustodyDone['assignment'] };
+  error?: { code?: string; detail?: string; errors?: Array<{ pointer?: string; code?: string }> };
+}
+
+/**
+ * The device's own refusal inside a bulk answer, as the refusal of the whole action: the phone sends one
+ * code per request, so "this device could not be lent" IS the answer. Thrown as an `ApiError` with the
+ * item's status and problem body, so the queue treats it like any other refusal (never retried).
+ */
+export function itemRefusal(item: BulkItem | undefined): ApiError | null {
+  if (!item) return new ApiError('The server sent no result for the device.', 500, {});
+  if (item.status >= 200 && item.status < 300) return null;
+  return new ApiError(item.error?.detail ?? 'Refused.', item.status, item.error ?? {});
+}
+
+/**
+ * Sends one queued action. Throws `ApiError` for a refusal (including a refused device of a bulk
+ * answer) and `NetworkError` when nothing came back (no connection, a dropped connection, a timeout).
+ */
+export async function sendAction(
+  api: TypedClient,
+  entry: Sendable,
+  options: { timeoutMs?: number } = {},
+): Promise<ActionDone> {
+  if (isCustodyKind(entry.kind)) {
+    return sendCustody(api, entry.kind, entry.assetId, entry.body as CustodyBody, {
+      key: entry.key,
+      ...(entry.ifMatch ? { ifMatch: entry.ifMatch } : {}),
+      ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
+    });
+  }
+  const header: Record<string, string> = { 'Idempotency-Key': entry.key };
+  if (entry.ifMatch) header['If-Match'] = entry.ifMatch;
+  const post = api.POST as unknown as LoosePoster;
+  const path = OTHER_PATHS[entry.kind];
+  const { data, response } = await withTimeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS, (signal) =>
+    post(path, {
+      params: { ...(entry.ref ? { path: { id: entry.ref } } : {}), header },
+      body: entry.body,
+      signal,
+    }),
+  );
+  if (entry.kind === 'loan' || entry.kind === 'return') {
+    const refusal = itemRefusal((data as { results?: BulkItem[] } | undefined)?.results?.[0]);
+    if (refusal) throw refusal;
+  }
+  return {
+    other: true,
+    data,
+    etag: response.headers.get('etag') ?? undefined,
+    replayed: response.headers.get('idempotent-replayed') === 'true',
+  };
+}
+
+/** The words of the queue (and the screens) for a failed action, by what the action was. */
+export function explainAction(
+  kind: ActionKind,
+  err: unknown,
+): { title: string; body: string; conflict?: boolean } {
+  switch (kind) {
+    case 'loan':
+    case 'loan-next':
+    case 'return':
+      return explainLoanFailure(kind, err);
+    case 'repair':
+    case 'repair-close':
+      return explainRepairFailure(err);
+    case 'create':
+      return explainCreateFailure(err);
+    default:
+      return explainFailure(err);
+  }
+}

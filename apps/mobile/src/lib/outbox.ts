@@ -1,16 +1,11 @@
 import { AuthError, NetworkError } from './auth-client';
-import {
-  type CustodyBody,
-  type CustodyKind,
-  explainFailure,
-  isTransientRefusal,
-  onlyPhotosRefused,
-  refusedPhotoIndexes,
-} from './custody';
-import { type CustodyDone, PhotoError, type PhotoUpload } from './custody-api';
+import { type ActionBody, type ActionDone, type ActionKind, explainAction } from './actions';
+import { isTransientRefusal, onlyPhotosRefused, refusedPhotoIndexes } from './custody';
+import { PhotoError, type PhotoUpload } from './custody-api';
 
 /**
- * The retry queue of custody actions (M3-FLOW-03, wireframe MOB-10; ED-47). Online-first: an action
+ * The retry queue of the phone's writes (M3-FLOW-03, wireframe MOB-10; ED-47): custody actions since
+ * 0.3.3; loans, returns, repairs and quick-created assets since 0.3.4 (ED-49). Online-first: an action
  * is sent at once; only when no answer came back (no connection, a dropped connection, a timeout) is
  * it kept and sent again later, with the SAME `Idempotency-Key`, the same body and the same `If-Match`,
  * so the server applies it exactly once (a replay of a request it already applied answers the stored
@@ -43,15 +38,22 @@ export interface OutboxPhoto extends PhotoUpload {
 
 export interface OutboxEntry {
   id: string;
-  kind: CustodyKind;
+  kind: ActionKind;
+  /**
+   * The asset the action is for: its id, or `code:<scanned code>` for a loan or return sent before the
+   * device was looked up, `new:<tag or serial>` for an asset being created. Actions of the same
+   * `assetId` are sent in order, a later one waiting behind an earlier one.
+   */
   assetId: string;
+  /** The other id of the request's path: the pool of a loan, the repair being closed. */
+  ref?: string | null;
   assetTag: string;
   /** For "Open the asset" from the queue. */
   labelCode: string | null;
   /** "Check out AT-00123 to A. Chen". */
   summary: string;
   /** The request body; `attachment_ids` is added when the photos are resolved (`frozen`). */
-  body: CustodyBody;
+  body: ActionBody;
   key: string;
   ifMatch: string | null;
   photos: OutboxPhoto[];
@@ -91,7 +93,7 @@ export interface OutboxDeps {
   storage: OutboxStorage;
   owner: string;
   /** The custody request (`sendCustody` with the entry's kind, key and `If-Match`). */
-  send(entry: OutboxEntry): Promise<CustodyDone>;
+  send(entry: OutboxEntry): Promise<ActionDone>;
   /** One photo through the attachment pipeline; throws {@link PhotoError}. */
   upload(
     entry: OutboxEntry,
@@ -108,20 +110,21 @@ export interface OutboxDeps {
 }
 
 export type SubmitOutcome =
-  | { status: 'done'; done: CustodyDone; notes: string[] }
+  | { status: 'done'; done: ActionDone; notes: string[] }
   | { status: 'queued'; entry: OutboxEntry }
   | { status: 'refused'; error: unknown; notes: string[]; photos?: OutboxPhoto[] };
 
 export interface DraftAction {
-  kind: CustodyKind;
+  kind: ActionKind;
   assetId: string;
   assetTag: string;
   labelCode: string | null;
   summary: string;
-  body: CustodyBody;
+  body: ActionBody;
   key: string;
   ifMatch: string | null;
   photos: Array<PhotoUpload & { attachmentId?: string | null }>;
+  ref?: string | null;
 }
 
 export interface OutboxSnapshot {
@@ -223,6 +226,7 @@ export class Outbox {
       assetId: draft.assetId,
       assetTag: draft.assetTag,
       labelCode: draft.labelCode,
+      ...(draft.ref ? { ref: draft.ref } : {}),
       summary: draft.summary,
       body: draft.body,
       key: draft.key,
@@ -371,7 +375,7 @@ export class Outbox {
   }
 
   private async keepWaiting(entry: OutboxEntry, err: unknown): Promise<SubmitOutcome> {
-    const explained = explainFailure(err);
+    const explained = explainAction(entry.kind, err);
     entry.state = 'waiting';
     entry.error = {
       title: explained.title,
@@ -423,10 +427,8 @@ export class Outbox {
     const ids = entry.photos
       .filter((p) => p.attachmentId && !p.dropped)
       .map((p) => p.attachmentId!);
-    const { attachment_ids: _old, ...rest } = entry.body as CustodyBody & {
-      attachment_ids?: string[];
-    };
-    entry.body = (ids.length > 0 ? { ...rest, attachment_ids: ids } : rest) as CustodyBody;
+    const { attachment_ids: _old, ...rest } = entry.body;
+    entry.body = ids.length > 0 ? { ...rest, attachment_ids: ids } : rest;
     entry.frozen = true;
   }
 
@@ -469,7 +471,7 @@ export class Outbox {
           // Signed out meanwhile: the session wipes the queue.
           return this.keepWaiting(entry, err);
         }
-        const explained = explainFailure(err);
+        const explained = explainAction(entry.kind, err);
         if (fromSheet) {
           // Refused while the person is still at the sheet: never queued; the sheet shows why.
           await this.remove(entry, false);

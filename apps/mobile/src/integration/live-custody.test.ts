@@ -23,6 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { ApiError, createTypedClient, type TypedClient } from '@assettracker/api-client';
+import { sendAction } from '../lib/actions';
 import { AuthClient, AuthError, NetworkError } from '../lib/auth-client';
 import { type CustodyKind } from '../lib/custody';
 import {
@@ -235,11 +236,8 @@ async function queueFor(phone: { api: TypedClient; auth: AuthClient }, storage =
     storage,
     owner: `it ${await phone.auth.sessionId()}`,
     send: async (e) => {
-      const done = await sendCustody(phone.api, e.kind, e.assetId, e.body, {
-        key: e.key,
-        ...(e.ifMatch ? { ifMatch: e.ifMatch } : {}),
-        timeoutMs: 15_000,
-      });
+      // The provider's sender (custody kinds go to `sendCustody`).
+      const done = (await sendAction(phone.api, e, { timeoutMs: 15_000 })) as CustodyDone;
       answers.push(done);
       return done;
     },

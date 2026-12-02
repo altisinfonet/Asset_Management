@@ -12,7 +12,8 @@ import {
   useState,
 } from 'react';
 import { AppState } from 'react-native';
-import { type FileUploader, sendCustody, uploadPhoto } from './custody-api';
+import { sendAction } from './actions';
+import { type FileUploader, uploadPhoto } from './custody-api';
 import {
   type DraftAction,
   Outbox,
@@ -109,11 +110,7 @@ export function OutboxProvider({
       const opened = await Outbox.open({
         storage,
         owner: `${server.url} ${sessionId}`,
-        send: (e) =>
-          sendCustody(api, e.kind, e.assetId, e.body, {
-            key: e.key,
-            ...(e.ifMatch ? { ifMatch: e.ifMatch } : {}),
-          }),
+        send: (e) => sendAction(api, e),
         upload: async (e, photo, onProgress) => ({
           id: (await uploadPhoto(api, uploader, e.assetId, photo, onProgress)).id,
         }),

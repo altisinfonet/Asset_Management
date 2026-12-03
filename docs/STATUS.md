@@ -313,8 +313,7 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   AUDIT B.50): steps 1-6 and 8-17 OK through the real app on a fresh stack (airplane mode by a proxy, real photos, the
   web with Chrome); step 7 Not OK (the open pool's Overdue badge keeps its old count after a return); checklist text
   corrected (the demo pool lends 2 per borrower). Founder on the phone (2026-12-03): steps 18-20 (dark mode, larger
-  text, TalkBack) OK. 👤 Still to see on the phone: the camera, vibrations, real airplane mode and phone photos of the
-  other steps.
+  text, TalkBack) OK. **0.3.4 done on Android** (founder, 2026-12-03); 👤 an iPhone run is still open.
 - The run's three phone-UI findings are fixed (branch `phone-ui-fixes`, unreleased, in 0.3.6; AUDIT B.51): the loan
   desk's badges follow loans and returns (step 7), offline a scanned QR label reads "the scanned label" or its tag
   instead of its long code (0.3.4 step 8, 0.3.5 step 9), and the scanner drops its old answer after **Create asset**
@@ -365,10 +364,9 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   AUDIT B.50): steps 1-13 and 4a OK through the real app with a second phone (the app's code), a scan saved offline and
   counted once, the app restarted, the web steps and the CSV with Chrome; checklist text corrected (counts at step 7,
   the tenth label again offline, the summary). Founder on the phone (2026-12-03): steps 14-16 (dark mode, larger text,
-  TalkBack) OK. 👤 Still to see on the phone: two real phones, real airplane mode, a real restart of Expo Go and the
-  camera.
+  TalkBack) OK. **0.3.5 done on Android** (founder, 2026-12-03); 👤 an iPhone run is still open.
 
-### 0.3.6 — the app redesigned 🟡 (built on branch `mobile-redesign`, waiting for the founder's phone check)
+### 0.3.6 — the app redesigned 🟡 (merged into `main`, not yet released)
 
 - **Design**: the founder's dark redesign, added 2026-12-02 in
   [docs/design/mobile-dark-redesign](design/mobile-dark-redesign/README.md) (12 screens and a component sheet).
@@ -385,8 +383,9 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
     repair, from the new `GET /v1/assets/summary` (each count equals the total of an asset-list filter, so it matches
     the web); offline the last known counts or dashes;
   - the web's look does not change (the phone's palette is a separate token namespace).
-- 👤 Founder: the [0.3.6 section of m3-checklist.md](acceptance/m3-checklist.md#036-checklist-the-app-redesigned) on a
-  phone (light, dark and system; every accent; each screen; tabs; Assets; Home counts against the web's lists).
+- Founder's phone check of the [0.3.6 section of m3-checklist.md](acceptance/m3-checklist.md#036-checklist-the-app-redesigned)
+  (2026-12-03, Android): "more or less OK"; issues or design changes to be reported later. 👤 An iPhone run is still
+  open.
 
 ## 4. Waiting on the founder 👤
 

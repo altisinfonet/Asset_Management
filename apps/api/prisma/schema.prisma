@@ -1495,10 +1495,31 @@ model tenant {
   stock_movement          stock_movement[]
   stocktake               stocktake[]
   stocktake_item          stocktake_item[]
+  tenant_onboarding       tenant_onboarding?
   transfer                transfer[]
   user_account            user_account[]
   vendor                  vendor[]
   tenant_directory        tenant_directory?
+
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model tenant_onboarding {
+  tenant_id              String    @id @db.Uuid
+  guide_status           String    @default("not_offered")
+  steps                  Json      @default("{}")
+  guide_started_at       DateTime? @db.Timestamptz(6)
+  guide_completed_at     DateTime? @db.Timestamptz(6)
+  guide_dismissed_at     DateTime? @db.Timestamptz(6)
+  first_asset_at         DateTime? @db.Timestamptz(6)
+  hundred_assets_at      DateTime? @db.Timestamptz(6)
+  first_label_printed_at DateTime? @db.Timestamptz(6)
+  created_at             DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime  @default(now()) @db.Timestamptz(6)
+  version                Int       @default(1)
+  tenant                 tenant    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@schema("app")
 }
@@ -1933,17 +1954,24 @@ model tenant_directory {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model tenant_overview {
-  tenant_id        String            @id @db.Uuid
-  name             String
-  active_assets    Int               @default(0)
-  users            Int               @default(0)
-  owner_user_id    String?           @db.Uuid
-  owner_email      String?
-  owner_status     String?
-  created_by       String?           @db.Uuid
-  refreshed_at     DateTime          @default(now()) @db.Timestamptz(6)
-  operator_account operator_account? @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  tenant_directory tenant_directory  @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
+  tenant_id              String            @id @db.Uuid
+  name                   String
+  active_assets          Int               @default(0)
+  users                  Int               @default(0)
+  owner_user_id          String?           @db.Uuid
+  owner_email            String?
+  owner_status           String?
+  created_by             String?           @db.Uuid
+  refreshed_at           DateTime          @default(now()) @db.Timestamptz(6)
+  first_asset_at         DateTime?         @db.Timestamptz(6)
+  hundred_assets_at      DateTime?         @db.Timestamptz(6)
+  first_label_printed_at DateTime?         @db.Timestamptz(6)
+  guide_status           String?
+  guide_started_at       DateTime?         @db.Timestamptz(6)
+  guide_completed_at     DateTime?         @db.Timestamptz(6)
+  guide_dismissed_at     DateTime?         @db.Timestamptz(6)
+  operator_account       operator_account? @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tenant_directory       tenant_directory  @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@schema("identity")
 }

@@ -1604,6 +1604,25 @@ CREATE INDEX stocktake_item_result_idx ON app.stocktake_item (tenant_id, stockta
 -- "which stocktakes counted this asset" (the asset's own record, the FK)
 CREATE INDEX stocktake_item_asset_idx  ON app.stocktake_item (tenant_id, asset_id) WHERE asset_id IS NOT NULL;
 
+-- [M4] First-run set-up guide and activation events (0233, M4-TOPS-03, ED-60): one row per organisation.
+-- steps: {"details": {"state": "done"|"skipped", "at": "..."}, ...}; a missing key is a step still to do.
+-- The activation timestamps are written once (only while null) by the code path that causes them.
+CREATE TABLE app.tenant_onboarding (
+  tenant_id              uuid PRIMARY KEY REFERENCES app.tenant (id),
+  guide_status           text NOT NULL DEFAULT 'not_offered'
+                           CHECK (guide_status IN ('open','completed','dismissed','not_offered')),
+  steps                  jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(steps) = 'object'),
+  guide_started_at       timestamptz,
+  guide_completed_at     timestamptz,
+  guide_dismissed_at     timestamptz,
+  first_asset_at         timestamptz,
+  hundred_assets_at      timestamptz,
+  first_label_printed_at timestamptz,
+  created_at             timestamptz NOT NULL DEFAULT now(),
+  updated_at             timestamptz NOT NULL DEFAULT now(),
+  version                integer NOT NULL DEFAULT 1
+);
+
 -- -----------------------------------------------------------------------------
 -- B11. [M1] Technical tables: idempotency, outbox
 -- -----------------------------------------------------------------------------
@@ -2097,12 +2116,20 @@ CREATE TABLE identity.tenant_overview (          -- counts taken by the system u
   owner_email   text,
   owner_status  text CHECK (owner_status IS NULL OR owner_status IN ('invited','active','disabled')),
   created_by    uuid REFERENCES identity.operator_account (id),
-  refreshed_at  timestamptz NOT NULL DEFAULT now()
+  refreshed_at  timestamptz NOT NULL DEFAULT now(),
+  -- [0233, ED-60] copied by the system from app.tenant_onboarding when the counts are refreshed
+  first_asset_at         timestamptz,
+  hundred_assets_at      timestamptz,
+  first_label_printed_at timestamptz,
+  guide_status           text CHECK (guide_status IS NULL OR guide_status IN ('open','completed','dismissed','not_offered')),
+  guide_started_at       timestamptz,
+  guide_completed_at     timestamptz,
+  guide_dismissed_at     timestamptz
 );
 COMMENT ON TABLE identity.operator_account IS 'non-tenant: operator console accounts (our staff); created by the CLI only (ED-58)';
 COMMENT ON TABLE identity.operator_session IS 'non-tenant: operator console sessions (token hash only)';
 COMMENT ON TABLE identity.operator_audit   IS 'non-tenant: control-plane operator audit log; append-only';
-COMMENT ON TABLE identity.tenant_overview  IS 'non-tenant: operator console snapshot of an organisation (counts only)';
+COMMENT ON TABLE identity.tenant_overview  IS 'non-tenant: operator console snapshot of an organisation (counts and activation timestamps only)';
 
 -- API keys: Bearer secret = <prefix>.<secret>; lookup by prefix, compare SHA-256 of the secret.
 -- Scopes / expiry / revocation live in app.api_key (RLS); revoking also deletes this row.

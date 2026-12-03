@@ -82,7 +82,10 @@ To take a device out of the pool, press **Remove** (it must be back first).
 ## Part 2: The desk
 
 Open **Loaners** and press **Loaner desk** (or choose the **Desk** tab). It works with a USB barcode scanner from
-anywhere on the page, and with a keyboard.
+anywhere on the page, and with a keyboard. Without a scanner, **Scan with camera** next to the device field uses the
+computer's camera (0.3.7): it keeps reading, so hold up one label after another (a device or the borrower's card) and
+the window shows what each did; **Close** when you are done. The camera needs the web app on `https://` or
+`http://localhost` (see [guide 3](03-print-and-apply-labels.md), step 6).
 
 ### Lend devices
 

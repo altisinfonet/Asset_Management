@@ -15,7 +15,8 @@ This guide describes version **0.3.5**. It has no screenshots yet; the words in 
 ## Before you start
 
 - **The app on your phone.** Set it up with [guide 10](10-mobile-app-testing.md) and sign in. You can also count without
-  a phone: the web app has a scan field that works with a USB barcode scanner or by typing tags.
+  a phone: the web app has a scan field that works with a USB barcode scanner, by typing tags, or with the computer's
+  camera (**Scan with camera**, step 5).
 - **Labels on the assets.** A stocktake recognises the label's QR code or barcode, the asset tag, or the exact serial
   number. Assets without a label can be ticked by hand (step 5).
 - **Know what "expected" means.** When a stocktake starts, it writes down which assets should be there: that list is
@@ -113,6 +114,10 @@ bar and the counts. Open one: the counts refresh every few seconds while the pag
 
 - **Scan or type tag to confirm**: type a tag and press Enter, or scan with a USB scanner anywhere on the page. The last
   result is shown ("Found AT-00123 Dell Latitude", "Not expected here: …", "Unknown code: …").
+- **Scan with camera** (0.3.7) counts with the computer's or tablet's camera: hold up one label after another; each
+  answer shows in the camera window, a label left in view is counted once, and **Close** ends it. The camera needs the
+  web app on `https://` or `http://localhost`; on a phone, the app is the better tool. Open **Scan timings** in the
+  camera window to see how fast it reads (kept in the browser only).
 - The tabs **Expected**, **Not counted**, **Found**, **Missing**, **Unexpected**, **Checked out, found here**,
   **Unknown**, **Misplaced**, **Flagged** and **Needs attention** filter the items (a checked-out or flagged item needs
   attention). A checked-out row says "Checked out to Julie Dahl, due Dec 10, 2026" or shows **Overdue**; the search finds a tag, name, serial or code. **Misplaced** lists assets found,

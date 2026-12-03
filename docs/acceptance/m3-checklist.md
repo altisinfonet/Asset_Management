@@ -348,3 +348,52 @@ the 0.3.6 release bumps it (Me > **App version** shows which). To make the serve
 - [ ] Step 3: Home's numbers equal the web's (write both down)
 - [ ] Step 8: every accent readable in light and dark (note any that is hard to read)
 - [ ] Anything that differs from the design you want changed is written down for Claude
+
+## 0.3.7 checklist: web camera scanning
+
+Story M3-WEB-01 (ED-57): **Scan with camera** in the web app, beside the field of the **Scan assets** panel, in
+stocktake counting and at the loan desk. About 25 minutes on the PC with its webcam, plus 5 minutes with a phone.
+Guides [3](../guides/03-print-and-apply-labels.md) (step 6), [4](../guides/04-run-a-loaner-day.md) and
+[11](../guides/11-stocktake.md) describe the button.
+
+- Written for **version 0.3.7**. Before release (AUDIT B.53) the camera window was tested with unit tests (the choice
+  between the browser's detector and the ZXing fallback, every problem message, the camera stopped on Close, Escape,
+  a page change and after a single read, a label held in view counted once) and in Chrome against the mock API with a
+  painted picture as the camera: the real ZXing decoder read a QR from it in stocktake counting, the browser-detector
+  path opened an asset from the panel, and a blocked camera was explained. **A real webcam, a printed label, real
+  lighting, Firefox, and a phone browser** are not covered: that is this checklist.
+- **Before you start**: the stack and the web app running as usual, the web app open at **`http://localhost:3001`** on
+  the PC (the camera works only on `localhost` or `https://`; see step 11). A webcam (built in or USB). Print the labels
+  (QR) of **four** assets: two of them **checked out** to someone (steps 5), two **ready** and in one room (step 7),
+  plus the label of one loaner-pool device that is **available** (step 8). A product barcode (any packaging) for step 7.
+  Chrome or Edge; Firefox too if you have it (step 10).
+- Hold a label about 15 to 25 cm from a laptop webcam, flat and well lit; fixed-focus webcams blur closer than that.
+- Words in **bold** are labels on the screen, exactly as written there.
+
+| PC (model, Windows / macOS version) | Webcam | Browser and version | Date | Tester |
+| ----------------------------------- | ------ | ------------------- | ---- | ------ |
+|                                     |        |                     |      |        |
+
+| #   | Do | You should see | OK / Not OK, note |
+| --- | -- | -------------- | ----------------- |
+| 1   | Sign in as `admin@acme.example`; press the scan button in the top bar (**Scan assets**) | The panel **Scan assets** with the field and, beside it, **Scan with camera** |  |
+| 2   | **Scan with camera**; when the browser asks for the camera, choose **Block** (or **Don't allow**) | The window **Scan with camera** says **Camera access is blocked** with what to do and **Try again**; nothing else breaks (close it: the panel's field still takes typed tags) |  |
+| 3   | Allow the camera for the site (the camera icon in the address bar, **Allow**), then **Try again** | The live picture, **Point the camera at the label**, and under it **Looking for a code**; the webcam light is on |  |
+| 4   | Panel mode **Open each asset**. Hold one printed label in front of the webcam | Within a second or two the window closes, the asset's page opens (as when the tag is typed) and the **webcam light goes off** |  |
+| 5   | Open the panel again, mode **Check in**; **Scan with camera**; hold one checked-out asset's label for about 5 seconds, then the other | The window stays open; the first label shows "AT-… checked in." **once** although it stayed in view; the second at once. **Close**: the light goes off and the panel's **Scanned** list has both |  |
+| 6   | In the camera window open **Scan timings** | "Last 3: … ms", "Median of 3: … ms", and "Decoding a frame: median … ms with" **ZXing (WebAssembly)** (Chrome / Edge on Windows, Firefox) or **the browser's own detector** (Chrome on a Mac); the note says it is kept on this device only and never sent. Write down the median for the native-vs-web comparison |  |
+| 7   | **Stocktakes** > **New stocktake** of the room of the two ready assets; **Scan with camera**; hold one label 5 seconds, then the other, then the product barcode | Each label once: "Found AT-…" in the camera window and the counts go up (Found 2, not 3); the product barcode: "Unknown code: …". **Close**: the page's result line shows the last answer and the counts match |  |
+| 8   | **Loaners** > **Loaner desk** (Lend): **Scan with camera**, hold the pool device's label; **Close**. Then **Return**: **Scan with camera** on the same label after lending it | Lend: the device is in **Devices to lend** (lend it to someone as usual). Return: "… returned." in the camera window and in the desk's log |  |
+| 9   | Keyboard only: Tab to **Scan with camera**, Enter; Tab through the window; Escape | Every control is reached and named (**Close**, and **Scan timings**); Escape closes the window, the webcam light goes off, focus is back on **Scan with camera** |  |
+| 10  | (If installed) **Firefox** at `http://localhost:3001`: repeat step 4 | Firefox asks for the camera once; the label opens the asset (Firefox has no built-in detector: the ZXing decoder is downloaded the first time, about 1 MB) |  |
+| 11  | On a phone on the same Wi-Fi, open the web app at the PC's address (`http://192.168.x.x:3001`, see getting-started section 4), sign in, tap the top bar's scan button, **Scan with camera** | **The camera needs a secure address**: browsers only offer the camera on `https://` or `http://localhost`; it names the address and says to use the Asset Tracker app (or https). The phone is **not** asked for the camera. This is expected until the web app is served over https (M4 Cloud beta) |  |
+| 12  | Dark mode (the theme button in the top bar): open the camera window again | Readable in dark; the coloured answers (found, warning, unknown) still say in words what happened |  |
+
+### Wrap-up 0.3.7
+
+- [ ] Steps 1-12 done in Chrome or Edge (and step 10 in Firefox if you have it)
+- [ ] Step 5 and step 7: a label held in view counted once (write down the counts)
+- [ ] Step 6: the scan timings' median written down (for M3-QA-04, the comparison with the phone's Me > **Scan timings**)
+- [ ] Step 11: the phone browser on the LAN address explained the secure-address rule instead of failing silently
+- [ ] Not covered yet, when an https address exists (Cloud beta): an **iPhone in Safari** and an **Android phone in Chrome** (with **Turn the light on**) reading labels
+- [ ] Anything Not OK is written down for Claude

@@ -60,6 +60,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-54 | Stocktake, checked-out assets (0.3.5, founder report): an unexpected item says why (`unexpected_reason` checked_out with the holder and due date / elsewhere / in_place), read from the asset's open custody period, not stored, so items counted before the fix read correctly; never a Move to where an asset is registered; resolution `check_in` through the custody service (`asset:checkin`, scope-aware); Flag for review stored on the server and set or cleared from the phone or the web; counts checked_out / flagged / needs_attention; phone sheet and web tab "Checked out, found here" | M3 | migration 0231 (`schema.sql`, `data_model.md`); contract `flagStocktakeItem` and new item / count fields (API.md, api-client) |
 | ED-55 | The app redesigned (0.3.6): the phone's own palette `tokens.mobile` (dark from the design, a matching light scheme, AA-checked; the web untouched), System / Light / Dark and five accent presets chosen on Me and kept on the phone, Inter and JetBrains Mono bundled, five tabs (Home, Assets, raised Scan, Loaners, Me; Assets for `asset:read`, Loaners for `loaner:checkout`), the Assets tab on `GET /v1/assets`, Home counts and a 12-week trend from the new `GET /v1/assets/summary` (each count the total of an asset-list filter; the trend from `created_at` / `archived_at` with the current location's scope) | M3 | contract `getAssetSummary` (API.md, api-client), web mock; `tokens.json` namespace `mobile`; app deps @expo/vector-icons, expo-linear-gradient, react-native-svg, expo-font, @expo-google-fonts (in Expo Go or JavaScript only); no migration |
 | ED-56 | The minimum app version (0.3.6): the app sends `X-App-Version` on every request; the API answers `X-App-Min-Version` (`MOBILE_MIN_APP_VERSION`) and `X-App-Latest-Version` (new `MOBILE_LATEST_APP_VERSION`) on those responses and refuses an older app with `426 app-update-required` before authentication (capabilities, health, version exempt; requests without the header never checked); `GET /v1/capabilities` gains `latest_app_version`; the app shows Update required over everything (the retry queue kept and sent after the update) and a dismissable "newer version" banner; store, privacy and support links from app config | M3 | contract (problem code, 426 on every operation, two headers, `latest_app_version`; API.md, api-client), web mock; no migration, no new app module |
+| ED-57 | Web camera scanning (0.3.7): **Scan with camera** beside the scan panel's field, stocktake counting and the loan desk; the browser's `BarcodeDetector` when it reads QR, Code128 and DataMatrix, else the `barcode-detector` ponyfill on `zxing-wasm` loaded by dynamic import, its `.wasm` emitted by the bundler and served same-origin (never jsDelivr); the phone's five formats and 2 s repeat window; a read goes to the screen's own scan handler; single read in the panel's open mode, continuous elsewhere; scan-to-result and decode times in memory only; a future CSP needs `'wasm-unsafe-eval'` | M3 | web deps `barcode-detector` 3.2.5, `zxing-wasm` 3.1.8; no API change, no migration |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -1687,3 +1688,58 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   `ios.config.usesNonExemptEncryption: false`, `android.blockedPermissions`, reworded permission texts. No migration,
   no new app module (Expo Go). Tests: AUDIT B.52.
 - **Milestone.** M3 (0.3.6).
+
+## ED-57. Web camera scanning: the browser's detector, else ZXing WebAssembly served by us, through the scan field's own handler
+
+- **Decision** (0.3.7, M3-WEB-01; "Should" since 2026-11-17, architecture section 3).
+  - **Where.** A **Scan with camera** button beside every web scan field: the **Scan assets** panel (reachable from the
+    top bar on every width, so also from a phone or tablet browser), stocktake counting (`StocktakeScan`) and the loan
+    desk's Device and Return fields. Not beside the top bar's own field: that field is hidden below `sm` and the panel
+    is one click away on every width.
+  - **Same path as a typed code.** The dialog hands each decoded text to the screen's own scan handler:
+    `scan.scan(code, 'panel')` in the panel (so the open / check-out / check-in modes, the 800 ms duplicate rule, the
+    announcement and the batch log are the same), `send` in stocktake counting (a fresh `Idempotency-Key` per scan), the
+    desk's `onScan` (device first, else the borrower). The handlers now return what they did (`ScanResult` /
+    `{ ok, message, tone }`) so the camera window can show it while it covers the page.
+  - **One read or continuous.** The panel's **Open each asset** mode is single-read: the camera stops and the dialog
+    closes as soon as a code is read, then the asset opens. Everything else (stocktake, desk, panel check-in and
+    check-out) is continuous, with the phone's `ScanGate` copied to `apps/web/src/lib/scan/camera/gate.ts`: no new read
+    while one is being handled, the same code ignored for 2 s from its latest sighting, another code at once.
+  - **Decoder.** `createDecoder` uses `window.BarcodeDetector` when `getSupportedFormats()` includes `qr_code`,
+    `code_128` and `data_matrix` (Chrome / Edge on Android, macOS, ChromeOS), asking only for the phone's formats
+    (QR, Code128, DataMatrix, Code39, EAN-13) it has; otherwise the **`barcode-detector` ponyfill** (3.2.5, MIT) on
+    **`zxing-wasm`** (3.1.8, MIT), loaded by `import('barcode-detector/ponyfill')` on the first camera opening (its own
+    43 kB chunk; no page pays for it before). The ponyfill defaults to fetching `zxing_reader.wasm` from jsDelivr; we
+    override `locateFile` with `new URL('zxing-wasm/reader/zxing_reader.wasm', import.meta.url)`, which the bundler
+    emits as a hashed same-origin file under `/_next/static/media/` (immutable caching, works in the static export, no
+    third-party request, no copy script). `zxing-wasm` is therefore a direct web dependency pinned to the version
+    `barcode-detector` uses.
+  - **Camera.** `getUserMedia` with `facingMode: environment` (or the chosen `deviceId`), no audio, 1280x720 ideal;
+    the switcher only with more than one video input, the torch only when the track's capabilities say so. The stream
+    is stopped on Close / Escape, on unmount, on a pathname change, after a single read, and when a camera granted
+    after the dialog closed arrives late. Frames are decoded every 120 ms; 15 decoder failures in a row count as
+    "this browser cannot scan". Closing returns focus to the button (the dialog has no Radix trigger, so
+    `onCloseAutoFocus` does it).
+  - **Problems in plain words**, decided before asking where possible: an insecure page (`window.isSecureContext`
+    false, i.e. `http://` other than localhost, which is what a phone gets on the LAN address) says why and points to
+    the mobile app, https or `http://localhost`, and never calls `getUserMedia`; then denied (`NotAllowedError`, with
+    Try again), no camera (`NotFoundError` / `OverconstrainedError`), in use (`NotReadableError`), unsupported (no
+    `mediaDevices`, or no decoder could be loaded), failed.
+  - **Timings** (`src/lib/scan/camera/timings.ts`, the twin of the phone's `ScanTimings`, ED-45): per camera read the
+    time from the decoder reporting the code to the handler's result being on screen (the phone's measure), plus the
+    decoder's own time on that frame and which decoder it was. Memory only, last 20, no codes, never sent; logged to the
+    console in development; shown in a closed **Scan timings** section of the camera dialog (last five, median, decode
+    median and decoder).
+- **Rationale.** The ponyfill has the native detector's exact API, so one code path serves both; it is actively
+  maintained (both packages released in November 2026) and is what `expo-camera` already uses for the phone app's web
+  build, so the lockfile already held these versions; zxing-cpp (C++ to WebAssembly) reads DataMatrix and worn or
+  small codes better and faster than the JavaScript port. **`@zxing/browser` was rejected**: it needs no WebAssembly
+  (no CSP change), but `@zxing/library` underneath is in maintenance mode, slower on full frames and weaker on
+  DataMatrix, and its own reader API would have meant a second code path. Serving the `.wasm` ourselves keeps the app
+  working without access to a CDN and tells no third party who scans.
+- **Consequences.** No API change, no migration. **CSP:** none is deployed yet (Caddy and CloudFront set it from M4;
+  architecture section 9); compiling WebAssembly under a CSP needs `'wasm-unsafe-eval'` in `script-src` (not
+  `'unsafe-eval'`), and the `.wasm` fetch is same-origin (`connect-src 'self'` suffices); the architecture's CSP note
+  now says so. The loan desk's two fields wrap their buttons on narrow screens. iOS Safari still lacks
+  `BarcodeDetector` and uses the fallback. Not verified on real devices (checklist 0.3.7). Tests: AUDIT B.53.
+- **Milestone.** M3 (0.3.7).

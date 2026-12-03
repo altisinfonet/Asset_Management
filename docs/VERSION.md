@@ -44,6 +44,57 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.3.7) - Scan with the camera in the web app
+
+Story M3-WEB-01, branch from `main` (`1f85655`); not merged, not tagged. Decision ED-57. **No API change** (contract,
+`API.md` and migrations untouched). New web dependencies: `barcode-detector` 3.2.5 and `zxing-wasm` 3.1.8 (the
+WebAssembly decoder it uses; the same versions `expo-camera` already brings for the phone app's web build).
+Verification: [AUDIT.md](AUDIT.md) B.53.
+
+### Added
+
+- **Scan with camera** in the web app, next to every scan field: the **Scan assets** panel (from the top bar's scan
+  button, so also on a phone or tablet browser), **stocktake counting**, and the **loan desk** (Lend and Return). It
+  opens the laptop webcam or the device camera with a live preview and "Point the camera at the label", reads QR,
+  Code128, DataMatrix, Code39 and EAN-13 (the phone app's list), and sends the code exactly where a typed or
+  USB-scanned code goes: the asset opens, the batch check-in or check-out applies, the stocktake counts it, the desk adds
+  the device or finds the borrower.
+- **One read or continuous.** In the panel's **Open each asset** mode one read opens the asset and the camera goes off.
+  Stocktake counting, the loan desk and the panel's check-in and check-out modes keep scanning and show each answer in
+  the camera window ("Found AT-0042", "Unknown code: …"); a label held in view counts once, the same label again only
+  after 2 seconds (the phone's rule), another label at once.
+- **Camera controls where they exist**: a camera switcher when there is more than one camera, and **Turn the light on**
+  when the camera has a torch (Chrome on Android, mostly). Escape or **Close** ends it; the camera light goes off when
+  the window closes, the page changes, or after a single read.
+- **Plain messages** when the camera cannot be used: the page is not on a secure address (a phone browser on
+  `http://192.168.x.x` never gets the camera; the message says to use the Asset Tracker app, https, or `http://localhost`
+  on the computer itself), camera access blocked (with **Try again**), no camera, the camera in use by another app,
+  and a browser that cannot scan.
+- **Scan timings** in the camera window (a closed "Scan timings" section): the time from reading a code to its result on
+  screen for the last camera scans in the tab (at most 20), their median, the decoder's own time per frame and which
+  decoder it was, for the native-vs-web comparison with the phone (M3-QA-04). Kept in memory only, never sent, gone
+  on reload.
+
+### Changed
+
+- **The decoder**: the browser's own `BarcodeDetector` where it reads QR, Code128 and DataMatrix (Chrome and Edge on
+  Android, macOS, ChromeOS); everywhere else (iOS Safari, Firefox, Chrome on Windows and Linux) the ZXing WebAssembly
+  decoder, downloaded only the first time the camera opens on such a browser (about 43 kB of script and a 0.9 MB
+  `.wasm`, cached). The `.wasm` is served by the web app itself (`/_next/static/media/`), never from a CDN. A future
+  Content-Security-Policy must allow `'wasm-unsafe-eval'` in `script-src` for it (architecture section 9; no CSP is
+  set today).
+- **Loan desk**: the Device and Return fields wrap their buttons onto a second line on narrow screens to make room for
+  **Scan with camera**.
+
+### Not in this release
+
+- Not tried on real devices yet: iPhone Safari (the ZXing path), an Android phone's Chrome (the native path, torch), a
+  Windows or Mac webcam with a printed label, read rate in poor light. The founder's
+  [0.3.7 checklist](acceptance/m3-checklist.md#037-checklist-web-camera-scanning) covers them; the automated tests use a
+  painted canvas as the camera.
+
+---
+
 ## Unreleased (in 0.3.6) - The app redesigned
 
 Branch `mobile-redesign` from `main` (`6bc8dcc`, rebased on `f91a340`); not merged, not tagged. Decision ED-55. Contract:

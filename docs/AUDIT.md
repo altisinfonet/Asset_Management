@@ -153,6 +153,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.50 | 2026-12-03 | Automated run of the 0.3.4 and 0.3.5 phone checklists (no version) | The real app walked through both checklists on a fresh stack (both fetch variants, directly and through the web proxy), the web steps with Playwright and Chrome, a second phone, airplane mode by the chaos proxy, real photos; 0.3.4: 16 OK, 1 Not OK (the open pool's Overdue badge), 3 need the phone; 0.3.5: 14 OK, 3 need the phone; three phone-UI findings reported (not fixed), nine checklist texts corrected; no API, web or app change |
 | B.51 | 2026-12-03 | The three phone-UI findings of B.50 fixed (unreleased, in 0.3.6) | The loan desk's badges are read again after every loan and return, a saved one sent, the desk in front again; offline a scanned QR label reads "the scanned label" (or the tag an earlier answer named) on the desk, the stocktake and the queue, and the sent line names the tag; the scanner drops its old answer on every return; no API change; mobile unit 346, live 95 (+2 skipped) both fetch variants, turbo 24/24 |
 | B.52 | 2026-12-03 | The minimum app version and the store-readiness assessment (unreleased, in 0.3.6) | `X-App-Version` on every app request, `X-App-Min-Version` / `X-App-Latest-Version` on the answers, `426 app-update-required` for an older app (web never checked), Update required with the queue kept, the newer-version banner, Me > About; store-readiness.md (24 rows: 6 OK, 7 fixed, 12 founder, 2 at M6), permission texts, Android blockedPermissions, encryption answer; ED-56; API e2e 911 direct and pooled, mobile unit 363, live 99 (+2 skipped) both fetch variants, turbo 24/24 |
+| B.53 | 2026-12-03 | Web camera scanning (unreleased, in 0.3.7) | **Scan with camera** in the scan panel, stocktake counting and the loan desk; the browser's `BarcodeDetector` or the lazy ZXing WebAssembly fallback (`.wasm` same-origin), a read through the field's own handler, single or continuous with the 2 s repeat window, plain problem messages, timings in memory only; ED-57; no API change; web unit 1036, web mock e2e 913 (a real ZXing decode of a painted QR), turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2300,6 +2301,52 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Not verifiable here:** the screen on a real phone and in Expo Go, opening a real store page (no store links yet),
   `blockedPermissions` and the encryption key (they act only in EAS builds, M3-MOB-02): the 0.3.6 checklist steps
   18-21 and the first store build.
+
+### B.53 Web camera scanning - 2026-12-03 (unreleased, in 0.3.7)
+
+- **Scope:** M3-WEB-01, branch from `main` `1f85655`. Decision ED-57. Web only: **no API change** (contract,
+  `API.md`, api-client and migrations untouched), no mobile change. New web dependencies `barcode-detector` 3.2.5 and
+  `zxing-wasm` 3.1.8 (released 2026-11-24, both MIT; already in the lockfile through `expo-camera`, so the lockfile
+  gains only the two importer entries; no `minimumReleaseAgeExclude` entry added; `scripts/ci/audit.mjs` OK: 4
+  moderate advisories, all pre-existing and below the gate).
+- **Web:** `src/lib/scan/camera/` (`decoder.ts` native-or-ZXing choice and the lazy ponyfill with `locateFile` pointing
+  at the bundler-emitted `.wasm`; `camera.ts` secure-context check, `getUserMedia`, error mapping, torch, device list,
+  `stopStream`; `gate.ts` the phone's `ScanGate`; `timings.ts` the phone's `ScanTimings` plus decode time and decoder),
+  `src/components/scan/camera-scan.tsx` (`CameraScanDialog`, `CameraScanButton`, the timings disclosure) and the
+  messages `cameraScan.*`. Wired into the scan panel (`scan.scan(code, 'panel')`; `run` now returns `{ ok, message }`
+  for every outcome), `StocktakeScan` (`send` returns the answer with its tone) and the loan desk's Device and Return
+  fields (the last announcement). First version found a problem: closing the dialog left focus on the page body,
+  because the Radix dialog returns focus only to a `DialogTrigger`; the button is now handed to `onCloseAutoFocus`
+  (unit and e2e tests assert focus back on **Scan with camera**).
+- **Build check:** in the mock export the ponyfill is its own 43 kB chunk referenced by no HTML page (loaded only by
+  the dynamic import) and the reader is `/_next/static/media/zxing_reader.<hash>.wasm` (946 kB); the e2e test asserts
+  the browser fetched it from the app's origin with 200. The production build passed `check-static-export --built`
+  (no mock code in `out/`). **CSP:** none is set anywhere today (no Caddy or CloudFront yet); architecture section 9
+  now records that the future CSP needs `'wasm-unsafe-eval'` in `script-src` for the fallback.
+- **Tests:** web unit `lib/scan/camera/camera.test.ts` (14: decoder selection native / fallback / missing DataMatrix /
+  formats that cannot be listed, the phone's format list, insecure checked before anything, unsupported, error
+  mapping, constraints, `stopStream`, devices and torch, `ScanGate` window, timings store and median),
+  `components/scan/camera-scan.test.tsx` (17: insecure page never asks for the camera, denied then Try again, no
+  camera, in use, no camera API, no decoder (camera released), preview and axe, single read (handler once, camera
+  stopped, dialog closed, timing kept), continuous (same label once, next at once, answers shown, problem timing),
+  Close and Escape stop the camera, unmount, page change, a camera granted after closing stopped at once, no torch or
+  switcher with one plain camera, torch and switcher, the timings summary, the button and focus back to it),
+  `components/scan/camera-scan-screens.test.tsx` (4, real screens with the browser's camera and detector faked: panel
+  open mode opens the asset like a typed tag with the same announcement; panel check-in mode logs two check-ins;
+  stocktake counts a label held in view once and an unknown code; the desk queues a device). Mock e2e
+  `e2e/camera-scan.spec.ts` (3, the camera a painted canvas stream: stocktake counting with the **real ZXing
+  WebAssembly decoder** reading two QR labels made by `qrcode`, one held in view for a second and counted once, Found 2,
+  the timings, Escape stops the stream and focus returns, axe; the scan panel through the native-detector path opens
+  the asset and stops the camera; permission denied with Try again and axe), stable over 3 repeats.
+- **Results:** web unit **1036** (88 files; 1001 before, +35); web mock e2e **913/913** (910 before, +3); web lint,
+  typecheck and `format:check` clean; `pnpm install --frozen-lockfile`; turbo `lint typecheck test build --force`
+  **24/24** (0 cached; API unit 711, mobile unit 363, web unit 1036, schemas 19, api-client 15, ui-tokens 22; the web
+  build passed `check-static-export --built`, `out/` holds the `.wasm` and no mock code). No Docker stack was started (nothing here needs the API).
+- **Not verifiable here:** a real webcam and printed labels (focus, glare, label size, low light), Firefox, an
+  **iPhone in Safari** (the ZXing path on iOS) and an **Android phone in Chrome** (the native path, the torch, the
+  camera switcher with real devices), a phone browser on the LAN `http://` address (the insecure message is unit-tested
+  only), screen readers announcing the answers. The 0.3.7 section of the M3 checklist covers the PC part; the phones
+  need an https address (Cloud beta) or localhost on the device.
 
 ## C. Open items
 

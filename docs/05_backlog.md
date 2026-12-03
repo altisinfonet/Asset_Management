@@ -1210,8 +1210,8 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E3.5 Quality, store readiness and web scanning
 
 - **M3-WEB-01** - Web camera scanning (Should). Size: M - Owner: Claude - Deps: M2-LIFE-08
-  - [ ] `BarcodeDetector` with a ZXing-js fallback for iOS Safari in the web scan input; usable as a fallback if store review slips.
-  - [ ] Same decode-time logging as the mobile scanner for the native-vs-web comparison.
+  - [x] `BarcodeDetector` with a ZXing-js fallback for iOS Safari in the web scan input; usable as a fallback if store review slips. (0.3.7, ED-57, unreleased: **Scan with camera** beside the scan panel's field, stocktake counting and the loan desk; the browser's detector when it reads QR, Code128 and DataMatrix, else the `barcode-detector` ponyfill on zxing-wasm (zxing-cpp in WebAssembly rather than the JavaScript ZXing port), loaded on first use, `.wasm` served same-origin; a read goes through the field's own handler; single read in the panel's open mode, continuous with the phone's 2 s repeat window elsewhere; plain messages incl. the insecure LAN address. Tested with unit and mock e2e tests (a real ZXing decode in Chrome); **remains:** the founder's 0.3.7 checklist with a webcam and printed labels, and an iPhone / Android browser once an https address exists (AUDIT B.53))
+  - [x] Same decode-time logging as the mobile scanner for the native-vs-web comparison. (0.3.7: scan-to-result time as on the phone, plus the decoder's time per frame and which decoder; memory only, last 20, never sent; **Scan timings** in the camera window)
 - **M3-QA-01** - Device test matrix. Size: M - Owner: Both - Deps: M3-SCAN-01, M2-TAG-04, F-02
   - [ ] QR, Code128 and DataMatrix read-rate tested on a low-end Android, a mid-range Android and an older iPhone with printed M2 labels (sizes, glossy and matte, low light); results table committed to the docs.
   - [ ] Defects (for example Code128 on a specific device) become stories or documented limits.

@@ -96,6 +96,12 @@ scanner, or type the tag. The asset opens. A phone camera reads the QR code as a
 sign-in page first and then to the asset. The QR code holds a web address with an opaque code, never the asset's
 internal number.
 
+No scanner? Use the computer's camera (0.3.7): press the scan button at the top (**Scan assets**), then **Scan with
+camera**, allow the camera when the browser asks, and hold the label 15 to 25 cm from the camera. The asset opens
+and the camera goes off. The camera works when the web app is opened at an `https://` address or at
+`http://localhost` on the computer itself; a phone browser opening the computer's network address (`http://192.168…`)
+is not given the camera, so on a phone use the Asset Tracker app instead.
+
 Every printed asset gets a **Label printed** entry in its history.
 
 ## If something goes wrong

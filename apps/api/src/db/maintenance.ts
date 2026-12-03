@@ -147,5 +147,103 @@ export async function auditRoles(client: Queryable): Promise<string[]> {
   if (Number(owned.rows[0]?.n) > 0)
     violations.push('app_user owns objects in the application schemas');
 
+  violations.push(...(await auditOperatorRole(client)));
+  return violations;
+}
+
+/**
+ * What the operator console's role may touch (M4-TOPS-01, ED-58): exactly these tables with exactly these
+ * table-level privileges. `operator_account` additionally has column-level UPDATE on three columns (login
+ * bookkeeping); accounts are inserted only by the CLI as the owner.
+ */
+export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]>> = {
+  'identity.tenant_directory': ['SELECT'],
+  'identity.operator_account': ['SELECT'],
+  'identity.operator_session': ['SELECT', 'INSERT', 'UPDATE'],
+  'identity.operator_audit': ['SELECT', 'INSERT'],
+  'identity.tenant_overview': ['SELECT', 'INSERT', 'UPDATE'],
+};
+const OPERATOR_ACCOUNT_UPDATABLE = ['totp_last_used_step', 'last_login_at', 'updated_at'];
+const OPERATOR_TABLES = [
+  'identity.operator_account',
+  'identity.operator_session',
+  'identity.operator_audit',
+  'identity.tenant_overview',
+];
+const TABLE_PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'];
+
+/**
+ * Role audit of `app_operator` (ED-58): an ordinary login role (no CREATEROLE, CREATEDB, REPLICATION, no CREATE
+ * on the database, member of no role, owns nothing, no USAGE on schema `app`), whose privileges on the
+ * application schemas are exactly {@link OPERATOR_ROLE_PRIVILEGES}; and `app_user` has none on the operator
+ * tables. Together: the console cannot read tenant data, and a tenant request cannot read an operator session.
+ */
+async function auditOperatorRole(client: Queryable): Promise<string[]> {
+  const violations: string[] = [];
+  const role = await client.query(`
+    select r.rolcreaterole, r.rolcreatedb, r.rolreplication,
+           has_database_privilege(r.oid, current_database(), 'CREATE') as db_create,
+           has_schema_privilege(r.oid, 'app', 'USAGE') as app_usage,
+           (select count(*)::int from pg_auth_members m where m.member = r.oid) as memberships
+      from pg_roles r where r.rolname = 'app_operator'`);
+  const o = role.rows[0];
+  if (!o) {
+    violations.push('role app_operator does not exist (run docker/postgres/init/01-roles.sql)');
+    return violations;
+  }
+  if (o.rolcreaterole) violations.push('app_operator has CREATEROLE');
+  if (o.rolcreatedb) violations.push('app_operator has CREATEDB');
+  if (o.rolreplication) violations.push('app_operator has REPLICATION');
+  if (o.db_create) violations.push('app_operator has CREATE on the database');
+  if (o.app_usage) violations.push('app_operator has USAGE on schema app (tenant data)');
+  if (Number(o.memberships) > 0) violations.push('app_operator is a member of another role');
+
+  const owned = await client.query(`
+    select count(*)::int as n from pg_class c join pg_roles r on r.oid = c.relowner
+     where r.rolname = 'app_operator'`);
+  if (Number(owned.rows[0]?.n) > 0) violations.push('app_operator owns objects');
+
+  const grants = await client.query(
+    `select n.nspname || '.' || c.relname as rel, p.priv,
+            has_table_privilege('app_operator', c.oid, p.priv) as whole,
+            -- column privileges exist for SELECT, INSERT, UPDATE and REFERENCES only
+            case when p.priv in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+                 then has_any_column_privilege('app_operator', c.oid, p.priv)
+                 else has_table_privilege('app_operator', c.oid, p.priv) end as any_column,
+            case when p.priv in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+                 then has_any_column_privilege('app_user', c.oid, p.priv)
+                 else has_table_privilege('app_user', c.oid, p.priv) end as app_user_any
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+      cross join unnest($1::text[]) as p(priv)
+      where n.nspname in ('app', 'identity', 'public') and c.relkind in ('r', 'p', 'v', 'm', 'f')`,
+    [TABLE_PRIVILEGES],
+  );
+  for (const g of grants.rows) {
+    const rel = String(g.rel);
+    const priv = String(g.priv);
+    const allowed = OPERATOR_ROLE_PRIVILEGES[rel] ?? [];
+    if (g.whole && !allowed.includes(priv)) {
+      violations.push(`app_operator has ${priv} on ${rel}`);
+    } else if (
+      !g.whole &&
+      g.any_column &&
+      !(rel === 'identity.operator_account' && priv === 'UPDATE')
+    ) {
+      violations.push(`app_operator has column ${priv} on ${rel}`);
+    }
+    if (OPERATOR_TABLES.includes(rel) && g.app_user_any) {
+      violations.push(`app_user has ${priv} on ${rel} (operator table)`);
+    }
+  }
+  const accountColumns = await client.query(`
+    select a.attname from pg_attribute a
+     where a.attrelid = 'identity.operator_account'::regclass and a.attnum > 0 and not a.attisdropped
+       and has_column_privilege('app_operator', a.attrelid, a.attnum, 'UPDATE')`);
+  for (const c of accountColumns.rows) {
+    if (!OPERATOR_ACCOUNT_UPDATABLE.includes(String(c.attname))) {
+      violations.push(`app_operator may UPDATE identity.operator_account.${String(c.attname)}`);
+    }
+  }
   return violations;
 }

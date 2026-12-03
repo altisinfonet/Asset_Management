@@ -72,8 +72,12 @@ describe('shipped migrations', async () => {
     ]) {
       expect(tables).toContain(`app.${m1}`);
     }
-    // 13 through M2, plus mobile_auth_code and mobile_token (0210, M3-AUTH-01)
-    expect(tables.filter((t) => t.startsWith('identity.'))).toHaveLength(15);
+    // 13 through M2, plus mobile_auth_code and mobile_token (0210, M3-AUTH-01), plus the operator
+    // console's operator_account, operator_session, operator_audit and tenant_overview (0232, M4-TOPS-01)
+    expect(tables.filter((t) => t.startsWith('identity.'))).toHaveLength(19);
+    for (const operator of ['operator_account', 'operator_session', 'operator_audit', 'tenant_overview']) {
+      expect(tables).toContain(`identity.${operator}`);
+    }
   });
 
   it('every app table is passed through app.apply_tenant_conventions in the same migration', () => {

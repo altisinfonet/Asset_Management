@@ -14,6 +14,9 @@ x-api-env: &api-env
   LOG_LEVEL: ${LOG_LEVEL:-info}
   # Runtime role (non-owner `app_user`) goes THROUGH PgBouncer (transaction pooling).
   DATABASE_URL: postgres://app_user:dev@pgbouncer:6432/app
+  # Operator console (M4-TOPS-01, ED-58): its own role `app_operator` and pool, also through PgBouncer. The role can
+  # read and write only the control-plane tables, never tenant data. Used by the api role only; unset = console off.
+  OPERATOR_DATABASE_URL: postgres://app_operator:dev@pgbouncer:6432/app
   # Object storage (M2-FILE-01): MinIO, bucket created on first start. S3_PUBLIC_ENDPOINT is how the
   # BROWSER reaches MinIO (presigned URLs are signed for it); the containers use minio:9000.
   STORAGE_DRIVER: s3
@@ -116,6 +119,21 @@ services:
       pgbouncer:
         condition: service_healthy
 
+  # One-shot: (re)applies docker/postgres/init/01-roles.sql as the superuser on every `up`. The init directory runs
+  # only on an EMPTY data directory, so a volume created before a role existed (app_operator, ED-58) gets it here.
+  # Idempotent; DEV passwords only.
+  postgres-roles:
+    image: postgres:18
+    environment:
+      PGPASSWORD: dev
+    command: ['psql', '-h', 'postgres', '-U', 'postgres', '-d', 'app', '-v', 'ON_ERROR_STOP=1', '-q', '-f', '/init/01-roles.sql']
+    volumes:
+      - ./docker/postgres/init:/init:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
   migrate:
     build:
       context: .
@@ -135,6 +153,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-roles:
+        condition: service_completed_successfully
     restart: 'no'
 
   api:

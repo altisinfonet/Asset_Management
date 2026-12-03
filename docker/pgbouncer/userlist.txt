@@ -1,2 +1,3 @@
 "app_user" "dev"
+"app_operator" "dev"
 "pgbouncer_admin" "dev"

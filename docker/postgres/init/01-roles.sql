@@ -8,10 +8,16 @@
 --              Plain role (not superuser, no BYPASSRLS): FORCE RLS binds it too.
 --   app_user   runtime role (api / worker / scheduler, through PgBouncer): owns nothing, no DDL,
 --              NOBYPASSRLS, no default privileges; every grant is explicit in a migration.
+--   app_operator  the operator console's role (M4-TOPS-01, ED-58), its own pool through PgBouncer: owns
+--              nothing, no DDL, NOBYPASSRLS, member of nothing; granted ONLY the control-plane tables
+--              (operator accounts, sessions, audit, the organisation overview) by migration 0232. It has
+--              no privilege on any tenant table, so the console cannot read tenant data even by mistake.
 --
 -- Passwords default to the DEV value `dev`. Override with psql variables, never commit real ones:
---   -v app_owner_password=... -v app_user_password=...
--- Idempotent: safe to re-run (CI, BYO Postgres). Schemas `app` / `identity` and the grants on
+--   -v app_owner_password=... -v app_user_password=... -v app_operator_password=...
+-- Idempotent: safe to re-run (CI, BYO Postgres, and an existing dev volume that predates a role: compose runs
+-- this file on every `up` through the one-shot `postgres-roles` service). Schemas `app` / `identity`
+-- and the grants on
 -- them are created by the migrations (they run as app_owner), not here.
 
 \if :{?app_owner_password}
@@ -22,20 +28,29 @@
 \else
   \set app_user_password dev
 \endif
+\if :{?app_operator_password}
+\else
+  \set app_operator_password dev
+\endif
 
 select format('create role app_owner login password %L nosuperuser nobypassrls nocreatedb nocreaterole noreplication', :'app_owner_password')
  where not exists (select 1 from pg_roles where rolname = 'app_owner') \gexec
 select format('create role app_user login password %L nosuperuser nobypassrls nocreatedb nocreaterole noreplication noinherit', :'app_user_password')
  where not exists (select 1 from pg_roles where rolname = 'app_user') \gexec
 
+select format('create role app_operator login password %L nosuperuser nobypassrls nocreatedb nocreaterole noreplication noinherit', :'app_operator_password')
+ where not exists (select 1 from pg_roles where rolname = 'app_operator') \gexec
+
 select format('alter role app_owner password %L', :'app_owner_password') \gexec
 select format('alter role app_user password %L', :'app_user_password') \gexec
+select format('alter role app_operator password %L', :'app_operator_password') \gexec
 
 -- The owner owns the database (so it can create schemas and trusted extensions); nobody else
 -- connects by default.
 select format('alter database %I owner to app_owner', current_database()) \gexec
 select format('revoke all on database %I from public', current_database()) \gexec
 select format('grant connect on database %I to app_user', current_database()) \gexec
+select format('grant connect on database %I to app_operator', current_database()) \gexec
 
 -- Extension objects (gin_trgm_ops, ...) live in `public`; keep it readable but not writable.
 alter schema public owner to app_owner;
@@ -49,6 +64,7 @@ create extension if not exists btree_gin schema public;
 -- Unqualified names resolve to the application schemas first (the migrations still qualify).
 alter role app_owner set search_path = app, identity, public;
 alter role app_user  set search_path = app, identity, public;
+alter role app_operator set search_path = identity;
 
 -- NOTE: no ALTER DEFAULT PRIVILEGES anywhere. Defaults would also cover new partitions, which
 -- must never be granted to app_user (docs/03_system_architecture.md 5.3). Grants are explicit.

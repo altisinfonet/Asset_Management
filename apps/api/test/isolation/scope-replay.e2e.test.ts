@@ -905,6 +905,12 @@ describe.skipIf(!dbEnabled)(
       'post /v1/auth/mfa/enrol': "principal-scoped: the caller's own factor",
       'post /v1/auth/mfa/enrol/confirm': "principal-scoped: the caller's own factor",
       'post /v1/auth/mfa/recovery-codes/regenerate': "principal-scoped: the caller's own codes",
+      'get /v1/auth/organisations':
+        "principal-scoped: the caller's own logins; the target transaction drops the location scope (ED-59)",
+      'post /v1/auth/switch':
+        "principal-scoped: a new sign-in of the caller's own email; the target transaction drops the location scope (ED-59)",
+      'post /v1/auth/mobile/switch':
+        "principal-scoped: a new sign-in of the caller's own email; the target transaction drops the location scope (ED-59)",
     };
 
     beforeAll(async () => {

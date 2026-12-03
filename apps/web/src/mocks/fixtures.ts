@@ -77,6 +77,21 @@ export const MOCK_TENANTS = [
   { slug: 'globex-clinics', name: 'Globex Clinics' },
 ] as const;
 
+/**
+ * M4-TOPS-02 (ED-59): the organisations each email can be signed in to (Switch organisation). The
+ * multi-organisation account has TOTP on its Globex login only, so switching there asks for the code
+ * (123456) and switching back does not. Every other account has one organisation (no Switch entry).
+ */
+export const MOCK_ORGANISATION_LOGINS: Record<
+  string,
+  ReadonlyArray<{ slug: string; mfa: boolean }>
+> = {
+  [MOCK_ACCOUNTS.multiTenant]: [
+    { slug: MOCK_TENANTS[0].slug, mfa: false },
+    { slug: MOCK_TENANTS[1].slug, mfa: true },
+  ],
+};
+
 export const MOCK_INVITATIONS = {
   valid: 'inv-valid',
   /** The organisation requires MFA, so accepting leads to the enrolment screen. */

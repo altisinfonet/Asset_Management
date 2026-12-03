@@ -2,6 +2,7 @@
 
 import {
   ChevronRight,
+  ArrowLeftRight,
   Bell,
   History,
   Keyboard,
@@ -48,6 +49,11 @@ import { Kbd } from '@/components/ui/kbd';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { useScan } from '@/components/scan/scan-provider';
 import { NAV_ITEMS, normalizePathname, type NavItem } from './nav-config';
+import {
+  SwitchOrganisationDialog,
+  useOrganisations,
+  useReloadOnSwitchElsewhere,
+} from './organisation-switcher';
 import { ScopeIndicator } from './scope-indicator';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { WorkflowProviders } from './workflow-providers';
@@ -88,6 +94,11 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteSearch, setPaletteSearch] = useState('');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // M4-TOPS-02 (ED-59): Switch organisation, only for an email with logins in several organisations
+  const [switchOpen, setSwitchOpen] = useState(false);
+  const organisations = useOrganisations();
+  const canSwitch = (organisations.data?.length ?? 0) > 1;
+  useReloadOnSwitchElsewhere();
   const [recent, setRecent] = useState<RecentEntry[]>([]);
   const scanRef = useRef<HTMLInputElement>(null);
   // the scan provider sends focus back here after a scan opens an asset
@@ -513,8 +524,22 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
                   {auth.me?.user.display_name ?? t('topbar.userMenu')}
                 </span>
                 {auth.me ? <span className="text-xs text-muted">{auth.me.user.email}</span> : null}
+                {auth.me ? (
+                  <span className="text-xs text-muted">
+                    {t('orgSwitch.currentOrganisation', { name: auth.me.tenant.name })}
+                  </span>
+                ) : null}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {canSwitch ? (
+                <>
+                  <DropdownMenuItem onSelect={() => setSwitchOpen(true)}>
+                    <ArrowLeftRight aria-hidden className="size-4" />
+                    {t('orgSwitch.menuItem')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              ) : null}
               <DropdownMenuItem asChild>
                 <Link href={routes.security}>
                   <ShieldCheck aria-hidden className="size-4" />
@@ -554,6 +579,13 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
         onSearchChange={setPaletteSearch}
       />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      {canSwitch ? (
+        <SwitchOrganisationDialog
+          open={switchOpen}
+          onOpenChange={setSwitchOpen}
+          organisations={organisations.data ?? []}
+        />
+      ) : null}
     </div>
   );
 }

@@ -29,6 +29,7 @@ import { lifecycleHandlers } from './lifecycle-handlers';
 import { linkHandlers } from './link-handlers';
 import { m2Handlers } from './m2-handlers';
 import { modelStockHandlers } from './model-stock-handlers';
+import { orgSwitchHandlers, sessionOrganisation } from './org-switch-handlers';
 import { registryHandlers } from './registry-handlers';
 import { stocktakeHandlers } from './stocktake-handlers';
 import { w2Handlers } from './w2-handlers';
@@ -85,13 +86,15 @@ function buildMe(account: MockUser): Me {
   const session = state.session;
   // M2-LOC-03: effective permissions (a scoped grant drops the org-only ones) and the scope
   const user = withScope(account);
+  // M4-TOPS-02: a session moved to another organisation (Switch organisation, or the sign-in's choice)
+  const organisation = sessionOrganisation(session);
   return {
     user: toUser(user),
     tenant: {
-      id: '0190a6b2-0000-7000-8000-0000000000aa',
+      id: organisation?.id ?? '0190a6b2-0000-7000-8000-0000000000aa',
       // the organisation's slug (the real API reads it from the tenant directory; ED-44)
-      slug: 'acme',
-      name: user.tenantName,
+      slug: organisation?.slug ?? 'acme',
+      name: organisation?.name ?? user.tenantName,
       base_currency: 'USD',
       branding: { logo_url: null, accent_color: null },
     },
@@ -117,7 +120,7 @@ function buildMe(account: MockUser): Me {
 }
 
 /** Create the session for `user`; limited when the tenant requires MFA and the user has none. */
-function startSession(user: MockUser, mfaVerified: boolean): LoginResponse {
+function startSession(user: MockUser, mfaVerified: boolean, tenantSlug?: string): LoginResponse {
   const csrf = newId('csrf');
   updateState((state) => {
     state.session = {
@@ -127,6 +130,7 @@ function startSession(user: MockUser, mfaVerified: boolean): LoginResponse {
       mfaVerified,
       limited: !!user.mfaRequired && !user.mfa,
       createdAt: new Date().toISOString(),
+      ...(tenantSlug ? { tenantSlug } : {}),
     };
   });
   return { status: 'authenticated', csrf_token: csrf, user: toUser(user) };
@@ -289,6 +293,7 @@ export const handlers: HttpHandler[] = [
   ...w3Handlers,
   ...modelStockHandlers,
   ...stocktakeHandlers,
+  ...orgSwitchHandlers,
 
   http.get('/v1/health', () =>
     HttpResponse.json({
@@ -365,7 +370,7 @@ export const handlers: HttpHandler[] = [
         mfa: { challenge_id: challengeId, methods: ['totp', 'recovery_code'] },
       });
     }
-    return HttpResponse.json(startSession(user, false));
+    return HttpResponse.json(startSession(user, false, body.tenant_slug));
   }),
 
   http.post('/v1/auth/mfa/verify', async ({ request }) => {

@@ -10,8 +10,11 @@ import type {
   MfaEnrolmentResult,
   MfaRecoveryCodes,
   MfaVerifyRequest,
+  OrganisationChoice,
   ReauthRequest,
   SessionInfo,
+  SwitchOrganisationRequest,
+  SwitchOrganisationResponse,
 } from './types';
 
 /**
@@ -110,5 +113,25 @@ export const authApi = {
 
   async revokeSession(id: string): Promise<void> {
     await http().DELETE('/v1/auth/sessions/{id}', { params: { path: { id } } });
+  },
+
+  /** M4-TOPS-02 (ED-59): the current organisation first, then those a switch can reach. */
+  async listOrganisations(signal?: AbortSignal): Promise<OrganisationChoice[]> {
+    const { data } = await http().GET('/v1/auth/organisations', { signal });
+    return (data as { data: OrganisationChoice[] }).data;
+  },
+
+  /**
+   * M4-TOPS-02 (ED-59): a new session in another organisation (new cookie); this one ends. An
+   * `authenticated` answer carries the new CSRF token, stored here at once (the old one is dead).
+   */
+  async switchOrganisation(
+    request: SwitchOrganisationRequest,
+  ): Promise<SwitchOrganisationResponse> {
+    const { data } = await http().POST('/v1/auth/switch', { body: request });
+    const response = data as SwitchOrganisationResponse;
+    if (response.status === 'authenticated' && response.csrf_token)
+      setCsrfToken(response.csrf_token);
+    return response;
   },
 };

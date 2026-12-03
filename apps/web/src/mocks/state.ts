@@ -29,6 +29,8 @@ export interface MockSession {
   /** Authenticated, but blocked from everything except MFA enrolment and logout. */
   limited: boolean;
   createdAt: string;
+  /** M4-TOPS-02: the organisation the session is in (slug of MOCK_TENANTS); absent = the first one. */
+  tenantSlug?: string;
 }
 
 export interface MockState {

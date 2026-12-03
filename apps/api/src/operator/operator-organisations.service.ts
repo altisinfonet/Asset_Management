@@ -7,6 +7,7 @@ import { ControlPlaneService, type TenantStatus } from '../control-plane/index.j
 import { generateToken, hashToken } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { ApiProblem, problem } from '../platform/index.js';
+import type { GuideStatus } from '../onboarding/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
 import { asBytes, TenancyService, type Tx } from '../tenancy/index.js';
 import { type OperatorAction, OperatorAuditService } from './operator-audit.service.js';
@@ -27,12 +28,34 @@ interface Owner {
   status: 'invited' | 'active' | 'disabled';
 }
 
+/** The activation timestamps and the set-up guide's status (M4-TOPS-03, ED-60): timestamps only. */
+interface Activation {
+  first_asset_at: Date | null;
+  hundred_assets_at: Date | null;
+  first_label_printed_at: Date | null;
+  guide_status: string | null;
+  guide_started_at: Date | null;
+  guide_completed_at: Date | null;
+  guide_dismissed_at: Date | null;
+}
+
+const NO_ACTIVATION: Activation = {
+  first_asset_at: null,
+  hundred_assets_at: null,
+  first_label_printed_at: null,
+  guide_status: null,
+  guide_started_at: null,
+  guide_completed_at: null,
+  guide_dismissed_at: null,
+};
+
 interface Snapshot {
   tenantId: string;
   name: string;
   activeAssets: number;
   users: number;
   owner: Owner | null;
+  activation: Activation;
 }
 
 export interface CreateOrganisationInput {
@@ -48,15 +71,17 @@ type DirectoryRow = {
   slug: string;
   status: string;
   created_at: Date;
-  tenant_overview: {
-    name: string;
-    active_assets: number;
-    users: number;
-    owner_user_id: string | null;
-    owner_email: string | null;
-    owner_status: string | null;
-    refreshed_at: Date;
-  } | null;
+  tenant_overview:
+    | ({
+        name: string;
+        active_assets: number;
+        users: number;
+        owner_user_id: string | null;
+        owner_email: string | null;
+        owner_status: string | null;
+        refreshed_at: Date;
+      } & Activation)
+    | null;
 };
 
 /**
@@ -154,6 +179,17 @@ export class OperatorOrganisationsService {
       owner_status: (v?.owner_status ?? null) as Owner['status'] | null,
       created_at: row.created_at.toISOString(),
       counted_at: (v?.refreshed_at ?? row.created_at).toISOString(),
+      activation: {
+        first_asset_at: v?.first_asset_at?.toISOString() ?? null,
+        hundred_assets_at: v?.hundred_assets_at?.toISOString() ?? null,
+        first_label_printed_at: v?.first_label_printed_at?.toISOString() ?? null,
+      },
+      setup_guide: {
+        status: (v?.guide_status ?? null) as GuideStatus | null,
+        started_at: v?.guide_started_at?.toISOString() ?? null,
+        completed_at: v?.guide_completed_at?.toISOString() ?? null,
+        dismissed_at: v?.guide_dismissed_at?.toISOString() ?? null,
+      },
     };
   }
 
@@ -190,7 +226,8 @@ export class OperatorOrganisationsService {
 
   /**
    * The system's count of one organisation: application role, tenant transaction, RLS. Returns aggregate numbers,
-   * the organisation's name, and its first owner (by id, or the earliest administrator). Nothing else is read.
+   * the organisation's name, its first owner (by id, or the earliest administrator) and the activation timestamps and
+   * set-up guide status of its onboarding row (M4-TOPS-03, ED-60). Nothing else is read.
    */
   private count(tenantId: string, ownerUserId: string | null): Promise<Snapshot> {
     return this.tenancy.withTenantTx({ tenantId }, async (trx) => {
@@ -201,12 +238,17 @@ export class OperatorOrganisationsService {
       const [counts] = await trx.$queryRaw<Array<{ assets: number; users: number }>>`
         select (select count(*)::int from app.asset where archived_at is null) as assets,
                (select count(*)::int from app.user_account where archived_at is null) as users`;
+      const onboarding = await trx.tenant_onboarding.findUnique({
+        where: { tenant_id: tenantId },
+        select: ACTIVATION_SELECT,
+      });
       return {
         tenantId,
         name: tenant?.name ?? '(unnamed)',
         activeAssets: counts?.assets ?? 0,
         users: counts?.users ?? 0,
         owner: await findOwner(trx, ownerUserId),
+        activation: onboarding ?? NO_ACTIVATION,
       };
     });
   }
@@ -219,6 +261,7 @@ export class OperatorOrganisationsService {
       owner_user_id: s.owner?.id ?? null,
       owner_email: s.owner?.email ?? null,
       owner_status: s.owner?.status ?? null,
+      ...s.activation,
       refreshed_at: new Date(),
     };
     await trx.tenant_overview.upsert({
@@ -342,6 +385,7 @@ export class OperatorOrganisationsService {
               activeAssets: 0,
               users: 1,
               owner: { id: result.adminUserId, email: ownerEmail, status: 'invited' },
+              activation: { ...NO_ACTIVATION, guide_status: 'open' },
             },
             operator.operatorId,
           ),
@@ -532,8 +576,25 @@ const DIRECTORY_SELECT = {
       owner_email: true,
       owner_status: true,
       refreshed_at: true,
+      first_asset_at: true,
+      hundred_assets_at: true,
+      first_label_printed_at: true,
+      guide_status: true,
+      guide_started_at: true,
+      guide_completed_at: true,
+      guide_dismissed_at: true,
     },
   },
+} as const;
+
+const ACTIVATION_SELECT = {
+  first_asset_at: true,
+  hundred_assets_at: true,
+  first_label_printed_at: true,
+  guide_status: true,
+  guide_started_at: true,
+  guide_completed_at: true,
+  guide_dismissed_at: true,
 } as const;
 
 /** The first owner: the user the organisation was created with, else its earliest administrator. */

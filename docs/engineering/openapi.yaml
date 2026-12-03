@@ -109,6 +109,8 @@ tags:
     description: File metadata and presigned upload/download.
   - name: Audit
     description: Append-only audit log.
+  - name: Organisation
+    description: The organisation's own name and currency, and its first-run set-up guide with the activation events of the beta metrics (M4-TOPS-03, ED-60). Administrators only (`organisation:manage`).
   - name: Operator
     description: "Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a tenant login, MFA always), list organisations with aggregate counts only, create an organisation and invite its first owner, resend that invitation, suspend and reactivate, and read the operator audit log. No access to tenant data."
   - name: Notifications
@@ -10685,6 +10687,187 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/onboarding:
+    get:
+      tags:
+        - Organisation
+      operationId: getOnboarding
+      summary: The set-up guide and the activation events
+      description: |-
+        The first-run set-up guide of the organisation (shared by its administrators) and its activation events. A new organisation (operator console, `cli tenant:create`) starts with the guide `open`; the web shows it to people who hold `organisation:manage`.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      responses:
+        "200":
+          description: The guide.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Onboarding"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/onboarding/dismiss:
+    post:
+      tags:
+        - Organisation
+      operationId: dismissOnboarding
+      summary: Hide the set-up guide
+      description: |-
+        An `open` guide becomes `dismissed` (the dashboard card goes away; the first time is recorded as `dismissed_at`). Any other status is left as it is. Idempotent.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The guide.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Onboarding"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/onboarding/start:
+    post:
+      tags:
+        - Organisation
+      operationId: startOnboarding
+      summary: Open the set-up guide
+      description: |-
+        Status `open` from any status (Settings > Set-up guide opens a dismissed or completed guide again); the first opening is recorded as `started_at`. Idempotent; steps keep their state.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The guide.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Onboarding"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/onboarding/steps/{step}:
+    put:
+      tags:
+        - Organisation
+      operationId: setOnboardingStep
+      summary: Mark a set-up step done, skipped or pending
+      description: |-
+        Every step can be skipped. When no step is left the guide is `completed` (the first time is kept as `completed_at`); `pending` puts a step back and opens a completed guide again. Setting the state a step already has changes nothing. An unknown step is `404`. Audited (`onboarding.step_updated`).
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - name: step
+          in: path
+          required: true
+          description: The step.
+          schema:
+            type: string
+            enum:
+              - details
+              - currency
+              - team
+              - import
+              - labels
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnboardingStepUpdate"
+            example:
+              state: skipped
+      responses:
+        "200":
+          description: The guide.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Onboarding"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/operator/audit-events:
     get:
       tags:
@@ -13355,6 +13538,102 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FilesSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/settings/organisation:
+    get:
+      tags:
+        - Organisation
+      operationId: getOrganisationSettings
+      summary: Get the organisation's name and currency
+      description: |-
+        The name and the base currency, with the ETag of the organisation (every signed-in person also sees both in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      responses:
+        "200":
+          description: The organisation settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganisationSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      tags:
+        - Organisation
+      operationId: putOrganisationSettings
+      summary: Change the organisation's name and currency
+      description: |-
+        Replaces both. `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganisationSettingsUpdate"
+            example:
+              name: Acme Schools
+              base_currency: INR
+      responses:
+        "200":
+          description: The new settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganisationSettings"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -25076,6 +25355,150 @@ components:
           description: "For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet."
       required:
         - status
+    OrganisationSettings:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Shown in the app, in mails and on printed labels.
+        base_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - USD
+          description: "ISO 4217 code: what new costs and imports default to. Amounts already recorded keep their own currency and are never converted."
+      required:
+        - name
+        - base_currency
+    OrganisationSettingsUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Trimmed.
+        base_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          description: An ISO 4217 code the server knows (`422` otherwise).
+      required:
+        - name
+        - base_currency
+      additionalProperties: false
+    OnboardingStep:
+      type: object
+      properties:
+        key:
+          type: string
+          enum:
+            - details
+            - currency
+            - team
+            - import
+            - labels
+          description: "`details` organisation name, `currency`, `team` invite teammates, `import` spreadsheet import, `labels` print the first labels. Always all five, in this order."
+        state:
+          type: string
+          enum:
+            - pending
+            - done
+            - skipped
+        at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the step was marked done or skipped; null while pending.
+      required:
+        - key
+        - state
+        - at
+    OnboardingActivation:
+      type: object
+      properties:
+        first_asset_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "The organisation's first asset (any path: form, import, phone)."
+        hundred_assets_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the organisation reached 100 assets that are not archived.
+        first_label_printed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: The first label sheet rendered (a label batch became `ready`).
+      required:
+        - first_asset_at
+        - hundred_assets_at
+        - first_label_printed_at
+      description: Activation events of the beta metrics (plan decision 20), each recorded once. An organisation created before 0.4.0 records them from its next asset or label sheet on.
+    Onboarding:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - open
+            - completed
+            - dismissed
+            - not_offered
+          description: "`open`: offered (the dashboard shows the set-up card); `completed`: every step done or skipped; `dismissed`: hidden by an administrator; `not_offered`: the organisation never had the guide (created before 0.4.0, or the demo data). `POST /v1/onboarding/start` opens it from any status."
+        started_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: The first time the guide was opened or a step was marked.
+        completed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: The first time every step was done or skipped.
+        dismissed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: The first time the guide was hidden.
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnboardingStep"
+          minItems: 5
+          maxItems: 5
+        activation:
+          $ref: "#/components/schemas/OnboardingActivation"
+      required:
+        - status
+        - started_at
+        - completed_at
+        - dismissed_at
+        - steps
+        - activation
+    OnboardingStepUpdate:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - done
+            - skipped
+            - pending
+          description: "`pending` puts the step back on the list (a completed guide opens again)."
+      required:
+        - state
+      additionalProperties: false
     OperatorLoginRequest:
       type: object
       properties:
@@ -25206,6 +25629,43 @@ components:
           type: string
           format: date-time
           description: When the counts were taken (they are refreshed when older than a minute).
+        activation:
+          $ref: "#/components/schemas/OnboardingActivation"
+        setup_guide:
+          type: object
+          properties:
+            status:
+              type:
+                - string
+                - "null"
+              enum:
+                - open
+                - completed
+                - dismissed
+                - not_offered
+                - null
+              description: The first-run set-up guide (M4-TOPS-03); null before the first count of 0.4.0.
+            started_at:
+              type:
+                - string
+                - "null"
+              format: date-time
+            completed_at:
+              type:
+                - string
+                - "null"
+              format: date-time
+            dismissed_at:
+              type:
+                - string
+                - "null"
+              format: date-time
+          required:
+            - status
+            - started_at
+            - completed_at
+            - dismissed_at
+          description: Timestamps only, copied by the system with the counts (ED-60).
       required:
         - id
         - name
@@ -25218,6 +25678,8 @@ components:
         - owner_status
         - created_at
         - counted_at
+        - activation
+        - setup_guide
     OperatorOrganisationList:
       type: object
       properties:

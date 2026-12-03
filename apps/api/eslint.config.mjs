@@ -46,6 +46,8 @@ export const FACADE_MODULES = [
   'importer',
   // M4 operator console (ED-58)
   'operator',
+  // M4 first-run onboarding and activation events (ED-60)
+  'onboarding',
 ];
 /** Platform kernel directories (may import each other's facades, never domain/application code). */
 export const KERNEL_DIRS = [
@@ -91,6 +93,8 @@ export const DOMAIN_DIRS = [
   'notifications',
   'views',
   'exports',
+  // M4
+  'onboarding',
 ];
 /** Application-level code that wires modules together. */
 export const APP_DIRS = ['bootstrap', 'seed', 'cli', 'health', 'operator'];

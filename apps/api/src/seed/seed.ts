@@ -357,12 +357,17 @@ export async function seedDemoData(
 
   const tenants: Array<{ slug: string; tenantId: string; seeded: boolean }> = [];
   for (const spec of options.tenants ?? DEMO_TENANTS) {
-    const boot = await bootstrapTenant(tenancy, {
-      name: spec.name,
-      slug: spec.slug,
-      adminEmail: `owner@${spec.domain}`,
-      adminName: `${spec.name} Owner`,
-    });
+    const boot = await bootstrapTenant(
+      tenancy,
+      {
+        name: spec.name,
+        slug: spec.slug,
+        adminEmail: `owner@${spec.domain}`,
+        adminName: `${spec.name} Owner`,
+      },
+      // Demo organisations are already set up: no first-run guide (M4-TOPS-03).
+      { offerSetupGuide: false },
+    );
     const seeded = await tenancy.withTenantTx({ tenantId: boot.tenantId }, (trx) =>
       seedTenantData(trx, boot.tenantId, spec),
     );

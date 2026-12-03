@@ -327,6 +327,7 @@ Authorisation is deny by default: a route without a declared access rule is refu
 | `location:manage`     |      yes      |      yes      |     -      |    -    |   -    |
 | `location:read`       |      yes      |      yes      |    yes     |   yes   |  yes   |
 | `notification:manage` |      yes      |       -       |     -      |    -    |   -    |
+| `organisation:manage` |      yes      |       -       |     -      |    -    |   -    |
 | `person:manage`       |      yes      |      yes      |     -      |    -    |   -    |
 | `person:read`         |      yes      |      yes      |    yes     |   yes   |  yes   |
 | `repair:manage`       |      yes      |      yes      |    yes     |    -    |   -    |
@@ -353,9 +354,15 @@ This table is the catalogue in `apps/api/src/auth/permissions.ts`; a unit test f
   scope (`422` code `required` at `/location_id`, `/home_location_id` or `/parent_id`). The scope is computed per
   permission: an org-wide assignment that grants the same permission lifts it. A scoped assignment never grants the
   org-only permissions (`user:read`, `user:manage`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`,
-  `department:manage`, `notification:manage`), so a scoped "Administrator" is a location administrator. Exports,
+  `department:manage`, `notification:manage`, `organisation:manage`), so a scoped "Administrator" is a location administrator. Exports,
   imports and label batches of a scoped principal are its own only; exports and imports keep the requester's scope
   for the worker. `GET /v1/auth/me` returns `location_scope` (`null` when org-wide).
+- **Organisation and set-up guide (M4-TOPS-03, ED-60).** `organisation:manage` (the Administrator, organisation-wide)
+  covers the organisation's name and currency (`GET/PUT /v1/settings/organisation`, `If-Match` on the organisation's
+  version, which the custody and file settings share) and the first-run set-up guide (`GET /v1/onboarding`,
+  `POST /v1/onboarding/start|dismiss`, `PUT /v1/onboarding/steps/{step}`). Every guide call answers the whole guide
+  document, including the activation events (first asset, 100 assets not archived, first label sheet), each recorded
+  once by the server; clients never write them.
 - **Search** returns each entity type only when the caller may read it (per-type permission), never a `403`.
 - The `audit:read` permission is reserved for the audit log endpoint, which is specified but not built yet
   (see [AUDIT.md](AUDIT.md)).
@@ -366,7 +373,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **238 operations on 169 paths in 28 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **244 operations on 174 paths in 29 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -752,6 +759,19 @@ Append-only audit log.
 | Method | Path            | Permission   | Requires | Purpose             |
 | ------ | --------------- | ------------ | -------- | ------------------- |
 | GET    | `/v1/audit-log` | `audit:read` | -        | Query the audit log |
+
+### Organisation
+
+The organisation's own name and currency, and its first-run set-up guide with the activation events of the beta metrics (M4-TOPS-03, ED-60). Administrators only (`organisation:manage`).
+
+| Method | Path                          | Permission            | Requires | Purpose                                     |
+| ------ | ----------------------------- | --------------------- | -------- | ------------------------------------------- |
+| GET    | `/v1/onboarding`              | `organisation:manage` | -        | The set-up guide and the activation events  |
+| POST   | `/v1/onboarding/dismiss`      | `organisation:manage` | -        | Hide the set-up guide                       |
+| POST   | `/v1/onboarding/start`        | `organisation:manage` | -        | Open the set-up guide                       |
+| PUT    | `/v1/onboarding/steps/{step}` | `organisation:manage` | -        | Mark a set-up step done, skipped or pending |
+| GET    | `/v1/settings/organisation`   | `organisation:manage` | -        | Get the organisation's name and currency    |
+| PUT    | `/v1/settings/organisation`   | `organisation:manage` | If-Match | Change the organisation's name and currency |
 
 ### Operator
 

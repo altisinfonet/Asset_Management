@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AuthContext } from '../auth/index.js';
 import { locationScopeFor, permits } from '../auth/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
+import { recordAssetCreated } from '../onboarding/index.js';
 import {
   ApiProblem,
   type FieldError,
@@ -535,6 +536,8 @@ export class AssetsFacade extends RegistryBase {
         refs: { categoryId: row.category_id, statusId: row.status_id },
       });
     }
+    // M4-TOPS-03 (ED-60): the organisation's first and 100th asset, recorded once for the beta metrics.
+    await recordAssetCreated(trx, auth.tenantId);
     await writeAssetHistory(trx, auth, {
       assetId: id,
       eventType: 'created',

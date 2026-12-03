@@ -123,6 +123,7 @@ const tagDefs = {
   Imports: 'CSV/XLSX imports (assets, people, locations, departments; Google Admin ChromeOS preset) with a mandatory dry run.',
   Attachments: 'File metadata and presigned upload/download.',
   Audit: 'Append-only audit log.',
+  Organisation: 'The organisation\'s own name and currency, and its first-run set-up guide with the activation events of the beta metrics (M4-TOPS-03, ED-60). Administrators only (`organisation:manage`).',
   Operator: 'Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a tenant login, MFA always), list organisations with aggregate counts only, create an organisation and invite its first owner, resend that invitation, suspend and reactivate, and read the operator audit log. No access to tenant data.',
 };
 doc.tags = Object.entries(tagDefs).map(([name, description]) => ({ name, description }));
@@ -3463,6 +3464,76 @@ S_.Me.required.push('mfa_policy');
 }
 // [M4-TOPS-02] END
 
+// [M4-TOPS-03] BEGIN - first-run onboarding of an organisation (ED-60)
+{
+  const STEP_KEYS = ['details', 'currency', 'team', 'import', 'labels'];
+  const GUIDE_STATUS = ['open', 'completed', 'dismissed', 'not_offered'];
+  S_.OrganisationSettings = obj({
+    name: str({ minLength: 1, maxLength: 200, description: 'Shown in the app, in mails and on printed labels.' }),
+    base_currency: str({ pattern: '^[A-Z]{3}$', examples: ['USD'], description: 'ISO 4217 code: what new costs and imports default to. Amounts already recorded keep their own currency and are never converted.' }),
+  }, ['name', 'base_currency']);
+  S_.OrganisationSettingsUpdate = obj({
+    name: str({ minLength: 1, maxLength: 200, description: 'Trimmed.' }),
+    base_currency: str({ pattern: '^[A-Z]{3}$', description: 'An ISO 4217 code the server knows (`422` otherwise).' }),
+  }, ['name', 'base_currency'], { additionalProperties: false });
+  S_.OnboardingStep = obj({
+    key: en(STEP_KEYS, { description: '`details` organisation name, `currency`, `team` invite teammates, `import` spreadsheet import, `labels` print the first labels. Always all five, in this order.' }),
+    state: en(['pending', 'done', 'skipped']),
+    at: ndt({ description: 'When the step was marked done or skipped; null while pending.' }),
+  }, ['key', 'state', 'at']);
+  S_.OnboardingActivation = obj({
+    first_asset_at: ndt({ description: 'The organisation\'s first asset (any path: form, import, phone).' }),
+    hundred_assets_at: ndt({ description: 'When the organisation reached 100 assets that are not archived.' }),
+    first_label_printed_at: ndt({ description: 'The first label sheet rendered (a label batch became `ready`).' }),
+  }, ['first_asset_at', 'hundred_assets_at', 'first_label_printed_at'], { description: 'Activation events of the beta metrics (plan decision 20), each recorded once. An organisation created before 0.4.0 records them from its next asset or label sheet on.' });
+  S_.Onboarding = obj({
+    status: en(GUIDE_STATUS, { description: '`open`: offered (the dashboard shows the set-up card); `completed`: every step done or skipped; `dismissed`: hidden by an administrator; `not_offered`: the organisation never had the guide (created before 0.4.0, or the demo data). `POST /v1/onboarding/start` opens it from any status.' }),
+    started_at: ndt({ description: 'The first time the guide was opened or a step was marked.' }),
+    completed_at: ndt({ description: 'The first time every step was done or skipped.' }),
+    dismissed_at: ndt({ description: 'The first time the guide was hidden.' }),
+    steps: arr(S('OnboardingStep'), { minItems: 5, maxItems: 5 }),
+    activation: S('OnboardingActivation'),
+  }, ['status', 'started_at', 'completed_at', 'dismissed_at', 'steps', 'activation']);
+  S_.OnboardingStepUpdate = obj({
+    state: en(['done', 'skipped', 'pending'], { description: '`pending` puts the step back on the list (a completed guide opens again).' }),
+  }, ['state'], { additionalProperties: false });
+
+  addOp('/v1/settings/organisation', 'get', {
+    tag: 'Organisation', id: 'getOrganisationSettings', summary: 'Get the organisation\'s name and currency', perm: 'organisation:manage', hasId: false,
+    description: 'The name and the base currency, with the ETag of the organisation (every signed-in person also sees both in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).',
+    success: { 200: okResp(200, 'The organisation settings.', S('OrganisationSettings'), { etag: true, replay: false }) },
+  });
+  addOp('/v1/settings/organisation', 'put', {
+    tag: 'Organisation', id: 'putOrganisationSettings', summary: 'Change the organisation\'s name and currency', perm: 'organisation:manage', ifMatch: true, conflict: false, hasId: false,
+    description: 'Replaces both. `If-Match` is the ETag of `GET` (the organisation\'s version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide\'s first two steps and Settings > Organisation.',
+    body: jsonBody(S('OrganisationSettingsUpdate'), true, { name: 'Acme Schools', base_currency: 'INR' }),
+    success: { 200: okResp(200, 'The new settings.', S('OrganisationSettings'), { etag: true }) },
+  });
+  addOp('/v1/onboarding', 'get', {
+    tag: 'Organisation', id: 'getOnboarding', summary: 'The set-up guide and the activation events', perm: 'organisation:manage', hasId: false,
+    description: 'The first-run set-up guide of the organisation (shared by its administrators) and its activation events. A new organisation (operator console, `cli tenant:create`) starts with the guide `open`; the web shows it to people who hold `organisation:manage`.',
+    success: { 200: okResp(200, 'The guide.', S('Onboarding'), { replay: false }) },
+  });
+  addOp('/v1/onboarding/start', 'post', {
+    tag: 'Organisation', id: 'startOnboarding', summary: 'Open the set-up guide', perm: 'organisation:manage', hasId: false, conflict: false,
+    description: 'Status `open` from any status (Settings > Set-up guide opens a dismissed or completed guide again); the first opening is recorded as `started_at`. Idempotent; steps keep their state.',
+    success: { 200: okResp(200, 'The guide.', S('Onboarding')) },
+  });
+  addOp('/v1/onboarding/dismiss', 'post', {
+    tag: 'Organisation', id: 'dismissOnboarding', summary: 'Hide the set-up guide', perm: 'organisation:manage', hasId: false, conflict: false,
+    description: 'An `open` guide becomes `dismissed` (the dashboard card goes away; the first time is recorded as `dismissed_at`). Any other status is left as it is. Idempotent.',
+    success: { 200: okResp(200, 'The guide.', S('Onboarding')) },
+  });
+  addOp('/v1/onboarding/steps/{step}', 'put', {
+    tag: 'Organisation', id: 'setOnboardingStep', summary: 'Mark a set-up step done, skipped or pending', perm: 'organisation:manage', conflict: false,
+    params: [{ name: 'step', in: 'path', required: true, description: 'The step.', schema: en(STEP_KEYS) }],
+    description: 'Every step can be skipped. When no step is left the guide is `completed` (the first time is kept as `completed_at`); `pending` puts a step back and opens a completed guide again. Setting the state a step already has changes nothing. An unknown step is `404`. Audited (`onboarding.step_updated`).',
+    body: jsonBody(S('OnboardingStepUpdate'), true, { state: 'skipped' }),
+    success: { 200: okResp(200, 'The guide.', S('Onboarding')) },
+  });
+}
+// [M4-TOPS-03] END
+
 // [OPS] BEGIN - operator console (M4-TOPS-01, ED-58)
 {
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
@@ -3503,7 +3574,14 @@ S_.Me.required.push('mfa_policy');
     owner_status: { type: ['string', 'null'], enum: ['invited', 'active', 'disabled', null], description: '`invited`: the invitation has not been accepted yet (it can be resent).' },
     created_at: dt(),
     counted_at: dt({ description: 'When the counts were taken (they are refreshed when older than a minute).' }),
-  }, ['id', 'name', 'slug', 'status', 'plan', 'active_assets', 'users', 'owner_email', 'owner_status', 'created_at', 'counted_at']);
+    activation: S('OnboardingActivation'),
+    setup_guide: obj({
+      status: { type: ['string', 'null'], enum: ['open', 'completed', 'dismissed', 'not_offered', null], description: 'The first-run set-up guide (M4-TOPS-03); null before the first count of 0.4.0.' },
+      started_at: ndt(),
+      completed_at: ndt(),
+      dismissed_at: ndt(),
+    }, ['status', 'started_at', 'completed_at', 'dismissed_at'], { description: 'Timestamps only, copied by the system with the counts (ED-60).' }),
+  }, ['id', 'name', 'slug', 'status', 'plan', 'active_assets', 'users', 'owner_email', 'owner_status', 'created_at', 'counted_at', 'activation', 'setup_guide']);
   S_.OperatorOrganisationList = obj({ data: arr(S('OperatorOrganisation')) }, ['data']);
   S_.OperatorOrganisationCreate = obj({
     name: str({ minLength: 1, maxLength: 200 }),

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { generateToken, hashToken } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
+import { offerOnboarding } from '../onboarding/index.js';
 import { asBytes, isUniqueViolation, type TenancyService, type Tx } from '../tenancy/index.js';
 
 export const DEFAULT_CATEGORIES = [
@@ -50,6 +51,11 @@ export interface BootstrapTenantOptions {
    * does). Throwing rolls the whole bootstrap back.
    */
   onCreated?: (trx: Tx, result: BootstrapTenantResult) => Promise<void>;
+  /**
+   * M4-TOPS-03 (ED-60): whether the new organisation's administrators get the first-run set-up guide (default
+   * true). The demo seed passes false: its organisations are already set up.
+   */
+  offerSetupGuide?: boolean;
 }
 
 export function slugify(name: string): string {
@@ -115,6 +121,12 @@ async function bootstrapOnce(
     const admin = await ensureAdmin(trx, tenantId, input.adminEmail, input.adminName);
 
     if (created) {
+      // M4-TOPS-03 (ED-60): the set-up guide and the activation events start with the organisation.
+      await offerOnboarding(
+        trx,
+        tenantId,
+        options.offerSetupGuide === false ? 'not_offered' : 'open',
+      );
       // audit_log is a partitioned table: written with a tagged-template raw statement.
       const diff = JSON.stringify({
         after: { name: input.name, slug, adminEmail: input.adminEmail },

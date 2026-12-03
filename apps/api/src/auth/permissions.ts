@@ -40,6 +40,7 @@ export const PERMISSIONS = [
   'location:manage',
   'location:read',
   'notification:manage',
+  'organisation:manage',
   'person:manage',
   'person:read',
   'repair:manage',
@@ -160,7 +161,7 @@ export const ADMIN_MARKER_PERMISSIONS: readonly string[] = [WILDCARD, 'user:mana
 /**
  * Permissions a LOCATION-SCOPED role assignment never confers (M2-LOC-03, ED-26): they act on
  * tenant-wide records that a location subtree cannot bound (accounts and their roles, API keys, the
- * audit log, the shared catalogue, departments, tenant notification rules). A scoped "Administrator"
+ * audit log, the shared catalogue, departments, tenant notification rules, the organisation's own name, currency and set-up guide). A scoped "Administrator"
  * is therefore a location administrator. The same permissions held through an org-wide assignment
  * work as before.
  */
@@ -170,6 +171,7 @@ export const ORG_ONLY_PERMISSIONS: readonly string[] = [
   'catalog:manage',
   'department:manage',
   'notification:manage',
+  'organisation:manage',
   'role:read',
   'user:manage',
   'user:read',

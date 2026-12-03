@@ -1,0 +1,53 @@
+import { z } from 'zod';
+
+/** The steps of the first-run set-up guide, in the order the web shows them (M4-TOPS-03, ED-60). */
+export const ONBOARDING_STEPS = ['details', 'currency', 'team', 'import', 'labels'] as const;
+export type OnboardingStepKey = (typeof ONBOARDING_STEPS)[number];
+
+export const GUIDE_STATUSES = ['open', 'completed', 'dismissed', 'not_offered'] as const;
+export type GuideStatus = (typeof GUIDE_STATUSES)[number];
+
+export const stepKeySchema = z.enum(ONBOARDING_STEPS);
+
+/** `PUT /v1/onboarding/steps/{step}`: `pending` puts a step back on the list. */
+export const onboardingStepSchema = z.strictObject({
+  state: z.enum(['done', 'skipped', 'pending']),
+});
+export type OnboardingStepInput = z.output<typeof onboardingStepSchema>;
+
+/** What is stored per step in `app.tenant_onboarding.steps` (a missing key is a step still to do). */
+const storedStepSchema = z.object({
+  state: z.enum(['done', 'skipped']),
+  at: z.string(),
+});
+export type StoredStep = z.output<typeof storedStepSchema>;
+
+/** Reads the free-form jsonb defensively: anything unexpected counts as "still to do". */
+export function parseSteps(raw: unknown): Partial<Record<OnboardingStepKey, StoredStep>> {
+  const out: Partial<Record<OnboardingStepKey, StoredStep>> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const key of ONBOARDING_STEPS) {
+    const parsed = storedStepSchema.safeParse((raw as Record<string, unknown>)[key]);
+    if (parsed.success) out[key] = parsed.data;
+  }
+  return out;
+}
+
+/** Every ISO 4217 code the runtime knows (Node's ICU), e.g. USD, EUR, INR. */
+const CURRENCIES: ReadonlySet<string> = new Set(
+  typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('currency') : [],
+);
+
+export function isKnownCurrency(code: string): boolean {
+  return CURRENCIES.size === 0 ? /^[A-Z]{3}$/.test(code) : CURRENCIES.has(code);
+}
+
+/** `PUT /v1/settings/organisation`: the organisation's name and currency (both required). */
+export const organisationSettingsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(200),
+  base_currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/, 'Use a three-letter ISO 4217 code in capitals, for example USD.')
+    .refine(isKnownCurrency, 'This is not a currency code we know (ISO 4217).'),
+});
+export type OrganisationSettingsInput = z.output<typeof organisationSettingsSchema>;

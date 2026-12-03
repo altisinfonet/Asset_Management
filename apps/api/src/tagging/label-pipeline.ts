@@ -5,6 +5,7 @@ import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { type TenantJobContext, queueDefinition } from '../jobs/index.js';
+import { recordLabelPrinted } from '../onboarding/index.js';
 import {
   AUDIT_WRITER,
   JOB_QUEUE,
@@ -140,6 +141,8 @@ export class LabelPipeline {
       },
     });
     if (updated.count === 0) return;
+    // M4-TOPS-03 (ED-60): the organisation's first label sheet, recorded once for the beta metrics.
+    await recordLabelPrinted(tx, row.tenant_id);
 
     // "Reprint history per asset (who printed when)": one asset_history row per asset, in one statement.
     const ids = assets.map(() => uuidv7());

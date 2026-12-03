@@ -2801,6 +2801,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The set-up guide and the activation events
+         * @description The first-run set-up guide of the organisation (shared by its administrators) and its activation events. A new organisation (operator console, `cli tenant:create`) starts with the guide `open`; the web shows it to people who hold `organisation:manage`.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        get: operations["getOnboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide the set-up guide
+         * @description An `open` guide becomes `dismissed` (the dashboard card goes away; the first time is recorded as `dismissed_at`). Any other status is left as it is. Idempotent.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        post: operations["dismissOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the set-up guide
+         * @description Status `open` from any status (Settings > Set-up guide opens a dismissed or completed guide again); the first opening is recorded as `started_at`. Idempotent; steps keep their state.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        post: operations["startOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding/steps/{step}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a set-up step done, skipped or pending
+         * @description Every step can be skipped. When no step is left the guide is `completed` (the first time is kept as `completed_at`); `pending` puts a step back and opens a completed guide again. Setting the state a step already has changes nothing. An unknown step is `404`. Audited (`onboarding.step_updated`).
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        put: operations["setOnboardingStep"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/audit-events": {
         parameters: {
             query?: never;
@@ -3418,6 +3506,34 @@ export interface paths {
          *     Requires permission `catalog:manage`.
          */
         put: operations["putFilesSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/organisation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the organisation's name and currency
+         * @description The name and the base currency, with the ETag of the organisation (every signed-in person also sees both in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        get: operations["getOrganisationSettings"];
+        /**
+         * Change the organisation's name and currency
+         * @description Replaces both. `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        put: operations["putOrganisationSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8113,6 +8229,84 @@ export interface components {
                 methods: ("totp" | "recovery_code")[];
             };
         };
+        OrganisationSettings: {
+            /** @description Shown in the app, in mails and on printed labels. */
+            name: string;
+            /**
+             * @description ISO 4217 code: what new costs and imports default to. Amounts already recorded keep their own currency and are never converted.
+             * @example USD
+             */
+            base_currency: string;
+        };
+        OrganisationSettingsUpdate: {
+            /** @description Trimmed. */
+            name: string;
+            /** @description An ISO 4217 code the server knows (`422` otherwise). */
+            base_currency: string;
+        };
+        OnboardingStep: {
+            /**
+             * @description `details` organisation name, `currency`, `team` invite teammates, `import` spreadsheet import, `labels` print the first labels. Always all five, in this order.
+             * @enum {string}
+             */
+            key: "details" | "currency" | "team" | "import" | "labels";
+            /** @enum {string} */
+            state: "pending" | "done" | "skipped";
+            /**
+             * Format: date-time
+             * @description When the step was marked done or skipped; null while pending.
+             */
+            at: string | null;
+        };
+        /** @description Activation events of the beta metrics (plan decision 20), each recorded once. An organisation created before 0.4.0 records them from its next asset or label sheet on. */
+        OnboardingActivation: {
+            /**
+             * Format: date-time
+             * @description The organisation's first asset (any path: form, import, phone).
+             */
+            first_asset_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the organisation reached 100 assets that are not archived.
+             */
+            hundred_assets_at: string | null;
+            /**
+             * Format: date-time
+             * @description The first label sheet rendered (a label batch became `ready`).
+             */
+            first_label_printed_at: string | null;
+        };
+        Onboarding: {
+            /**
+             * @description `open`: offered (the dashboard shows the set-up card); `completed`: every step done or skipped; `dismissed`: hidden by an administrator; `not_offered`: the organisation never had the guide (created before 0.4.0, or the demo data). `POST /v1/onboarding/start` opens it from any status.
+             * @enum {string}
+             */
+            status: "open" | "completed" | "dismissed" | "not_offered";
+            /**
+             * Format: date-time
+             * @description The first time the guide was opened or a step was marked.
+             */
+            started_at: string | null;
+            /**
+             * Format: date-time
+             * @description The first time every step was done or skipped.
+             */
+            completed_at: string | null;
+            /**
+             * Format: date-time
+             * @description The first time the guide was hidden.
+             */
+            dismissed_at: string | null;
+            steps: components["schemas"]["OnboardingStep"][];
+            activation: components["schemas"]["OnboardingActivation"];
+        };
+        OnboardingStepUpdate: {
+            /**
+             * @description `pending` puts the step back on the list (a completed guide opens again).
+             * @enum {string}
+             */
+            state: "done" | "skipped" | "pending";
+        };
         OperatorLoginRequest: {
             /** Format: email */
             email: string;
@@ -8179,6 +8373,21 @@ export interface components {
              * @description When the counts were taken (they are refreshed when older than a minute).
              */
             counted_at: string;
+            activation: components["schemas"]["OnboardingActivation"];
+            /** @description Timestamps only, copied by the system with the counts (ED-60). */
+            setup_guide: {
+                /**
+                 * @description The first-run set-up guide (M4-TOPS-03); null before the first count of 0.4.0.
+                 * @enum {string|null}
+                 */
+                status: "open" | "completed" | "dismissed" | "not_offered" | null;
+                /** Format: date-time */
+                started_at: string | null;
+                /** Format: date-time */
+                completed_at: string | null;
+                /** Format: date-time */
+                dismissed_at: string | null;
+            };
         };
         OperatorOrganisationList: {
             data: components["schemas"]["OperatorOrganisation"][];
@@ -17330,6 +17539,151 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    getOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guide. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    dismissOnboarding: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guide. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    startOnboarding: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guide. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setOnboardingStep: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The step. */
+                step: "details" | "currency" | "team" | "import" | "labels";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "state": "skipped"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OnboardingStepUpdate"];
+            };
+        };
+        responses: {
+            /** @description The guide. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     listOperatorAuditEvents: {
         parameters: {
             query?: {
@@ -19609,6 +19963,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FilesSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getOrganisationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organisation settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganisationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    putOrganisationSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Acme Schools",
+                 *       "base_currency": "INR"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OrganisationSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The new settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganisationSettings"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -36,7 +36,11 @@ export function MeScreen({
   return (
     <Screen testID="me-screen">
       <Text variant="heading">Me</Text>
-      <View style={{ alignItems: 'center', gap: t.space[1] }}>
+      <View
+        accessible
+        accessibilityLabel={[name, me?.user.email].filter(Boolean).join(', ')}
+        style={{ alignItems: 'center', gap: t.space[1] }}
+      >
         <Avatar name={me?.user.display_name} size={84} ring />
         <Text variant="title" style={{ marginTop: t.space[2], textAlign: 'center' }}>
           {name}

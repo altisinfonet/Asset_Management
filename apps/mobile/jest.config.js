@@ -6,6 +6,7 @@ const transformed = [
   '@react-native(-community)?',
   'expo(nent)?',
   '@expo(nent)?/.*',
+  '@expo-google-fonts/.*',
   'expo-.*',
   'react-navigation',
   '@react-navigation/.*',

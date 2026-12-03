@@ -17,6 +17,7 @@ import { ImportModule } from './importer/index.js';
 import { ViewsModule } from './views/index.js';
 import { pinoHttpParams } from './logging/logger.js';
 import { OpenApiModule } from './openapi/index.js';
+import { OperatorModule } from './operator/index.js';
 import { PeopleModule } from './people/index.js';
 import { PlatformModule } from './platform/index.js';
 import { FilesModule } from './files/index.js';
@@ -73,6 +74,8 @@ export class AppModule {
               ImportModule,
               // M3: stocktake
               StocktakesModule,
+              // M4: the operator console (its own sign-in, guard and database role; ED-58)
+              OperatorModule,
             ]
           : []),
         HealthModule,

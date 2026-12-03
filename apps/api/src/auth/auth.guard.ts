@@ -55,6 +55,10 @@ export class AuthGuard implements CanActivate {
       throw problem.forbidden('This route has no declared access rule.');
     }
     if (rule.kind === 'public') return true;
+    // Operator console (ED-58): the operator module's guard authenticates these routes from the operator
+    // cookie only. Tenant credentials are not even read here, so none can reach an operator route, and no
+    // tenant principal is set (no tenant transaction, no idempotency scope).
+    if (rule.kind === 'operator') return true;
 
     if (
       this.reflector.getAllAndOverride<boolean | undefined>(NO_IDEMPOTENCY_KEY, targets) &&

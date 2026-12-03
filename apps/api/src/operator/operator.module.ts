@@ -1,0 +1,48 @@
+import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { PasswordService } from '../auth/index.js';
+import { APP_CONFIG } from '../config/config.module.js';
+import type { AppConfig } from '../config/env.js';
+import { TenancyService } from '../tenancy/index.js';
+import { OperatorAuditService } from './operator-audit.service.js';
+import { OperatorAuthService } from './operator-auth.service.js';
+import { OPERATOR_DB, type OperatorDb } from './operator-db.js';
+import { OperatorOrganisationsService } from './operator-organisations.service.js';
+import { OperatorController } from './operator.controller.js';
+import { OperatorGuard } from './operator.guard.js';
+
+/**
+ * Operator console (M4-TOPS-01, ED-58): our own staff manage the organisations of the Cloud beta. Registers the
+ * global {@link OperatorGuard} (routes declared `@OperatorOnly()`), and its own connection pool as role
+ * `app_operator` (`OPERATOR_DATABASE_URL`, api role only; without it the console answers 404). Needs (global)
+ * TenancyService, ControlPlaneService and the ports MAIL_SENDER and SECRET_BOX.
+ */
+@Module({
+  controllers: [OperatorController],
+  providers: [
+    {
+      provide: OPERATOR_DB,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig): OperatorDb =>
+        config.APP_ROLE === 'api' && config.OPERATOR_DATABASE_URL
+          ? new TenancyService({
+              connectionString: config.OPERATOR_DATABASE_URL,
+              poolMax: 3,
+              applicationName: 'assettracker-operator',
+            })
+          : null,
+    },
+    PasswordService,
+    OperatorAuditService,
+    OperatorAuthService,
+    OperatorOrganisationsService,
+    { provide: APP_GUARD, useClass: OperatorGuard },
+  ],
+})
+export class OperatorModule implements OnModuleDestroy {
+  constructor(@Inject(OPERATOR_DB) private readonly db: OperatorDb) {}
+
+  async onModuleDestroy(): Promise<void> {
+    await this.db?.onModuleDestroy();
+  }
+}

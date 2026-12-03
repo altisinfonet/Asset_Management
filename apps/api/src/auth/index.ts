@@ -11,9 +11,11 @@ export {
   AllowLimitedSession,
   Authenticated,
   NoIdempotencyKey,
+  OperatorOnly,
   Public,
   RequirePermission,
   SelfService,
+  accessRuleOf,
   decideAccess,
   type AccessDecision,
   type AccessRule,
@@ -21,7 +23,16 @@ export {
 } from './access.js';
 export { AuthModule } from './auth.module.js';
 export { ThrottleService } from './throttle.service.js';
-export { CurrentAuth, clientInfo, type AuthContext, type ClientInfo } from './auth-context.js';
+// The operator console (src/operator, ED-58) verifies its own passwords and TOTP codes with the same code.
+export { PasswordService } from './password.service.js';
+export { base32Encode, generateTotpSecret, matchTotp, otpauthUri } from './totp.js';
+export {
+  Client,
+  CurrentAuth,
+  clientInfo,
+  type AuthContext,
+  type ClientInfo,
+} from './auth-context.js';
 export {
   ADMIN_MARKER_PERMISSIONS,
   BUILTIN_ROLES,

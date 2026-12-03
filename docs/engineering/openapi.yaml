@@ -12,6 +12,7 @@ info:
     - **Integrations / scripts:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.
     - The tenant is derived **only** from the credential, never from a header or body field. A resource id that belongs to another tenant returns `404`, exactly like a missing id.
     - **Session lifetime:** every cookie session has an idle timeout and an absolute timeout (`GET /v1/auth/me` returns `session.idle_expires_at` and `session.absolute_expires_at`). A request on an expired or revoked session returns `401` with code `session-expired`.
+    - **Operator console** (`/v1/operator/*`, tag Operator, M4-TOPS-01, ED-58): our own staff, never a tenant login. Its own accounts (created by the CLI only), its own sign-in (email, password and an authenticator code, always), its own short session in the `__Host-at_operator` cookie (`at_operator` when `SESSION_COOKIE_SECURE=false`) with its own CSRF token, and its own database role that cannot read tenant data. A tenant session or API key is never accepted on an operator route, and an operator session is never accepted on a tenant route (`401`). Operations marked `x-operator: true` need the operator session.
     - **Unauthenticated endpoints** (login, MFA verify, password forgot/reset, password policy, invitation lookup/accept) take no cookie and no CSRF header, and are throttled per IP and per account (`429`, `Retry-After`). Invitation accept and password reset tokens are single-use and stored hashed.
 
     ## Account security
@@ -108,6 +109,8 @@ tags:
     description: File metadata and presigned upload/download.
   - name: Audit
     description: Append-only audit log.
+  - name: Operator
+    description: "Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a tenant login, MFA always), list organisations with aggregate counts only, create an organisation and invite its first owner, resend that invitation, suspend and reactivate, and read the operator audit log. No access to tenant data."
   - name: Notifications
     description: In-app notifications, per-user delivery preferences, tenant notification rules and the delivery log.
   - name: Views
@@ -10682,6 +10685,870 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/operator/audit-events:
+    get:
+      tags:
+        - Operator
+      operationId: listOperatorAuditEvents
+      summary: Operator audit log
+      description: Every operator action and sign-in attempt (operator, action, organisation, time, IP), newest first, cursor-paginated. `organisation_id` narrows it to one organisation.
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: organisation_id
+          in: query
+          description: Only the events about this organisation.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: A page of events.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorAuditEventList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/operator/auth/login:
+    post:
+      tags:
+        - Operator
+      operationId: operatorLogin
+      summary: Operator sign-in (password and authenticator code)
+      description: "Signs an operator in and sets the `__Host-at_operator` cookie (short session: 15 minutes idle, 4 hours at most by default). Email, password and the current authenticator code in one request; any wrong value answers the same `401 invalid-credentials`. Throttled like the tenant sign-in (per email and per IP, `429`); every attempt, failed or not, is written to the operator audit log. Never creates or accepts a tenant session."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorLoginRequest"
+      responses:
+        "200":
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "Wrong email, password or code (one answer for all, also for an unknown or disabled account). Codes: `invalid-credentials`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/invalid-credentials
+                title: invalid credentials
+                status: 401
+                code: invalid-credentials
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - invalid-credentials
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+  /v1/operator/auth/logout:
+    post:
+      tags:
+        - Operator
+      operationId: operatorLogout
+      summary: Operator sign-out
+      description: Ends the operator session and clears its cookie.
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Signed out.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+        "401":
+          description: "No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/operator/auth/me:
+    get:
+      tags:
+        - Operator
+      operationId: getOperatorMe
+      summary: Current operator
+      description: The signed-in operator, the session lifetime and the CSRF token. The console calls it first to decide between the sign-in screen and the console.
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The operator.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSession"
+        "401":
+          description: "No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/operator/organisations:
+    get:
+      tags:
+        - Operator
+      operationId: listOperatorOrganisations
+      summary: List organisations (aggregate counts only)
+      description: "Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name or slug."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Q"
+      responses:
+        "200":
+          description: The organisations.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorOrganisationList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    post:
+      tags:
+        - Operator
+      operationId: createOperatorOrganisation
+      summary: Create an organisation and invite its first owner
+      description: "Runs the tenant bootstrap (`bootstrapTenant`, the same code as the CLI: organisation, default company, built-in roles, status labels, categories, label templates, the owner as an invited administrator) and mails the owner an invitation, in one transaction. A slug that already exists is `409` (the console never silently reuses an organisation). Audited."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorOrganisationCreate"
+            example:
+              name: Acme Schools
+              owner_email: it-lead@acme-schools.example
+      responses:
+        "201":
+          description: Created; the invitation mail is queued.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorOrganisation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "An organisation with this slug already exists. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/operator/organisations/{id}/reactivate:
+    post:
+      tags:
+        - Operator
+      operationId: reactivateOperatorOrganisation
+      summary: Reactivate a suspended organisation
+      description: "Lifts a suspension: requests and jobs work again (sessions that have not expired meanwhile still work). Only from `suspended`. Audited."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorStatusChange"
+      responses:
+        "200":
+          description: The organisation, active again.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorOrganisation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "The organisation is not suspended. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/operator/organisations/{id}/resend-invitation:
+    post:
+      tags:
+        - Operator
+      operationId: resendOperatorOwnerInvitation
+      summary: Resend the first owner's invitation
+      description: A fresh single-use invitation link with a new expiry for the organisation's first owner; the previous link stops working. Only while the owner has not accepted. Audited (operator log and the organisation's own audit log, as the system).
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Invitation mail queued.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+        "401":
+          description: "No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "The owner has already accepted (or the organisation is not active, or has no owner to invite). Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/operator/organisations/{id}/suspend:
+    post:
+      tags:
+        - Operator
+      operationId: suspendOperatorOrganisation
+      summary: Suspend an organisation
+      description: Every request of the organisation (browser sessions, phone tokens, API keys, sign-in) is refused with `403` and its background jobs are skipped; nothing is deleted. Suspending a suspended organisation is `409`. Audited.
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorStatusChange"
+      responses:
+        "200":
+          description: The organisation, now suspended.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorOrganisation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "The organisation is not active. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/people:
     get:
       tags:
@@ -14323,6 +15190,11 @@ components:
       in: cookie
       name: __Host-at_session
       description: Browser session cookie issued by `POST /v1/auth/login`. Mutations also need the `X-CSRF-Token` header.
+    operatorSession:
+      type: apiKey
+      in: cookie
+      name: __Host-at_operator
+      description: Operator console session cookie issued by `POST /v1/operator/auth/login` (M4-TOPS-01, ED-58). Never a tenant credential. Mutations also need the `X-CSRF-Token` header (the operator session's own token).
     bearerApiKey:
       type: http
       scheme: bearer
@@ -24204,6 +25076,262 @@ components:
           description: "For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet."
       required:
         - status
+    OperatorLoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        code:
+          type: string
+          pattern: ^\d{6}$
+          description: "Current code of the operator's authenticator app (TOTP). Always required: an operator account has MFA from its creation."
+      required:
+        - email
+        - password
+        - code
+      additionalProperties: false
+    Operator:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+        last_login_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - id
+        - email
+        - display_name
+        - last_login_at
+    OperatorSession:
+      type: object
+      properties:
+        operator:
+          $ref: "#/components/schemas/Operator"
+        csrf_token:
+          type: string
+          description: Send as `X-CSRF-Token` on every operator mutation. Not the tenant CSRF token.
+        session:
+          type: object
+          properties:
+            idle_expires_at:
+              type: string
+              format: date-time
+            absolute_expires_at:
+              type: string
+              format: date-time
+          required:
+            - idle_expires_at
+            - absolute_expires_at
+      required:
+        - operator
+        - csrf_token
+        - session
+    OperatorPlan:
+      type: object
+      properties:
+        key:
+          type: string
+          examples:
+            - beta
+        name:
+          type: string
+          examples:
+            - Beta
+      required:
+        - key
+        - name
+      description: "Placeholder until billing (M6): every organisation of the Cloud beta is on `beta` with every module on."
+    OperatorOrganisation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Organisation (tenant) id.
+        name:
+          type: string
+        slug:
+          type: string
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+            - pending_deletion
+          description: "`suspended`: every request and job of the organisation is refused, its data kept."
+        plan:
+          $ref: "#/components/schemas/OperatorPlan"
+        active_assets:
+          type: integer
+          minimum: 0
+          description: Assets not archived. A count only.
+        users:
+          type: integer
+          minimum: 0
+          description: Login accounts not archived (invited, active or disabled). A count only.
+        owner_email:
+          type:
+            - string
+            - "null"
+          description: The first owner the organisation was created with (or its earliest administrator).
+        owner_status:
+          type:
+            - string
+            - "null"
+          enum:
+            - invited
+            - active
+            - disabled
+            - null
+          description: "`invited`: the invitation has not been accepted yet (it can be resent)."
+        created_at:
+          type: string
+          format: date-time
+        counted_at:
+          type: string
+          format: date-time
+          description: When the counts were taken (they are refreshed when older than a minute).
+      required:
+        - id
+        - name
+        - slug
+        - status
+        - plan
+        - active_assets
+        - users
+        - owner_email
+        - owner_status
+        - created_at
+        - counted_at
+    OperatorOrganisationList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorOrganisation"
+      required:
+        - data
+    OperatorOrganisationCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        owner_email:
+          type: string
+          format: email
+          maxLength: 320
+          description: "The first owner: invited by mail as the organisation's administrator."
+        owner_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: "Shown in the invitation; the owner can change it when accepting. Default: the part of the email before `@`."
+        slug:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$
+          description: "Default: derived from the name."
+        base_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          default: USD
+      required:
+        - name
+        - owner_email
+      additionalProperties: false
+    OperatorStatusChange:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          description: Recorded in the operator audit log.
+      additionalProperties: false
+    OperatorAuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        operator_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        operator_email:
+          type:
+            - string
+            - "null"
+          description: The operator, or for a failed sign-in the email that was tried.
+        action:
+          type: string
+          examples:
+            - operator.organisation.suspend
+          description: "`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`."
+        outcome:
+          type: string
+          enum:
+            - succeeded
+            - failed
+        organisation_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        organisation_name:
+          type:
+            - string
+            - "null"
+        ip:
+          type:
+            - string
+            - "null"
+        detail:
+          type: object
+          additionalProperties: true
+      required:
+        - id
+        - at
+        - operator_id
+        - operator_email
+        - action
+        - outcome
+        - organisation_id
+        - organisation_name
+        - ip
+        - detail
+    OperatorAuditEventList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorAuditEvent"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
 x-problem-codes:
   bad-request:
     status:

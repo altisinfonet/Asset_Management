@@ -3,6 +3,15 @@ import { bootstrapTenant } from '../bootstrap/bootstrap-tenant.js';
 import { loadConfig } from '../config/env.js';
 import { createStandaloneSecretBox } from '../crypto/index.js';
 import { auditRoles, ensurePartitions, schemaLint, withOwnerClient } from '../db/maintenance.js';
+import { PasswordService } from '../auth/index.js';
+import {
+  createOperatorAccount,
+  disableOperatorAccount,
+  type IssuedOperatorCredentials,
+  listOperatorAccounts,
+  type OperatorAccountDeps,
+  resetOperatorAccount,
+} from '../operator/index.js';
 import { seedDemoData } from '../seed/seed.js';
 import { TenancyService } from '../tenancy/index.js';
 
@@ -14,11 +23,49 @@ const USAGE = `usage: cli <command> [options]
       Who must enrol in MFA (settings.mfa_required): nobody, administrators (roles holding * or user:manage), everyone.
   seed
       Create the demo tenants Acme and Globex with demo logins (idempotent; refuses NODE_ENV=production). Uses DATABASE_URL.
+  operator:create --email <email> --name <name>
+      Create an operator account of the operator console (M4-TOPS-01, ED-58): a generated password and a TOTP
+      secret, printed ONCE. The only way an operator account comes to exist. Uses MIGRATOR_DATABASE_URL (owner)
+      and the api's master key (MASTER_KEY_FILE / MASTER_KEY), which encrypts the TOTP secret.
+  operator:reset --email <email>
+      New password and new TOTP secret (lost phone, leaked password); ends the operator's sessions. Same variables.
+  operator:disable --email <email>
+      The operator can no longer sign in; ends the sessions. Uses MIGRATOR_DATABASE_URL.
+  operator:list
+      The operator accounts (email, name, status, last sign-in). Uses MIGRATOR_DATABASE_URL.
   schema:lint
       Run app.schema_lint() and the role audit; exit 1 on any violation. Uses MIGRATOR_DATABASE_URL.
   db:ensure-partitions [--months 12]
       Create audit_log partitions for the next N months. Uses MIGRATOR_DATABASE_URL.
 `;
+
+/** What operator:create / operator:reset need: argon2id with the api's parameters, the api's master key. */
+function operatorDeps(): OperatorAccountDeps {
+  const config = loadConfig({
+    ...process.env,
+    APP_ROLE: 'api',
+    DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://unused@localhost/unused',
+  });
+  let ephemeral = false;
+  const secretBox = createStandaloneSecretBox(config, () => (ephemeral = true));
+  if (ephemeral) {
+    console.error(
+      'no MASTER_KEY / MASTER_KEY_FILE: the TOTP secret would be unreadable by the api. Set the same master key the api uses.',
+    );
+    process.exit(2);
+  }
+  return { passwords: new PasswordService(config), secretBox, totpIssuer: config.TOTP_ISSUER };
+}
+
+function printCredentials(c: IssuedOperatorCredentials): void {
+  console.log(`operator:  ${c.email} (${c.id})`);
+  console.log(`password:  ${c.password}`);
+  console.log(`TOTP key:  ${c.totpSecret}`);
+  console.log(`TOTP URI:  ${c.otpauthUri}`);
+  console.log(
+    'Shown ONCE: add the key (or the URI as a QR code) to an authenticator app and keep the password in a password manager.',
+  );
+}
 
 function need(name: string): string {
   const v = process.env[name];
@@ -130,6 +177,61 @@ async function main(): Promise<number> {
       } finally {
         await tenancy.onModuleDestroy();
       }
+    }
+
+    case 'operator:create':
+    case 'operator:reset':
+    case 'operator:disable': {
+      const { values } = parseArgs({
+        args: rest,
+        options: { email: { type: 'string' }, name: { type: 'string' } },
+      });
+      if (!values.email || (command === 'operator:create' && !values.name)) {
+        console.error(`${command} needs --email${command === 'operator:create' ? ' and --name' : ''}
+
+${USAGE}`);
+        return 2;
+      }
+      const url = need('MIGRATOR_DATABASE_URL');
+      if (command === 'operator:disable') {
+        const done = await withOwnerClient(
+          url,
+          (c) => disableOperatorAccount(c, { email: values.email! }),
+          'assettracker-cli',
+        );
+        console.log(
+          done
+            ? `${values.email}: disabled, sessions ended`
+            : `no operator with the email ${values.email}`,
+        );
+        return done ? 0 : 1;
+      }
+      const deps = operatorDeps();
+      const issued = await withOwnerClient(
+        url,
+        (c) =>
+          command === 'operator:create'
+            ? createOperatorAccount(c, deps, { email: values.email!, displayName: values.name! })
+            : resetOperatorAccount(c, deps, { email: values.email! }),
+        'assettracker-cli',
+      );
+      printCredentials(issued);
+      return 0;
+    }
+
+    case 'operator:list': {
+      const rows = await withOwnerClient(
+        need('MIGRATOR_DATABASE_URL'),
+        listOperatorAccounts,
+        'assettracker-cli',
+      );
+      if (rows.length === 0) console.log('no operator accounts (create one with operator:create)');
+      for (const r of rows) {
+        console.log(
+          `${r.email}	${r.display_name}	${r.status}	created ${r.created_at.toISOString()}	last sign-in ${r.last_login_at?.toISOString() ?? 'never'}`,
+        );
+      }
+      return 0;
     }
 
     case 'schema:lint': {

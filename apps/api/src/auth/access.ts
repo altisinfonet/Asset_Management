@@ -12,12 +12,16 @@ import { PolicyService, type PolicySubject } from './policy.service.js';
  *  - authenticated: any signed-in principal, session or API key (`/auth/me`, `/auth/logout`)
  *  - self-service:  a signed-in PERSON (browser session or mobile app token, not an API key), no permission needed (`x-self-service: true`)
  *  - permission:    a `resource:action` permission (`x-permission`)
+ *  - operator:      an OPERATOR session of the operator console (`x-operator`, M4-TOPS-01, ED-58). No tenant
+ *                   credential ever satisfies it: the auth guard leaves these routes to the operator module's
+ *                   guard, which reads only the operator cookie.
  */
 export type AccessRule =
   | { kind: 'public' }
   | { kind: 'authenticated' }
   | { kind: 'self-service' }
-  | { kind: 'permission'; permission: string };
+  | { kind: 'permission'; permission: string }
+  | { kind: 'operator' };
 
 export const ACCESS_RULE_KEY = 'auth:access-rule';
 export const LIMITED_SESSION_KEY = 'auth:allow-limited-session';
@@ -31,6 +35,9 @@ export const SelfService = () =>
 /** `@RequirePermission('asset:update')`: also what feeds the role matrix test. */
 export const RequirePermission = (permission: string) =>
   SetMetadata(ACCESS_RULE_KEY, { kind: 'permission', permission } satisfies AccessRule);
+/** Operator console route (ED-58): authenticated by the operator guard, never by a tenant credential. */
+export const OperatorOnly = () =>
+  SetMetadata(ACCESS_RULE_KEY, { kind: 'operator' } satisfies AccessRule);
 /** The route still works on a LIMITED session (MFA enrolment pending): `/auth/me`, logout, `/auth/mfa/enrol*`. */
 export const AllowLimitedSession = () => SetMetadata(LIMITED_SESSION_KEY, true);
 /** The response carries secrets: an `Idempotency-Key` would store it for replay, so the header is rejected. */
@@ -66,5 +73,8 @@ export function decideAccess(rule: AccessRule, subject: AccessSubject | null): A
       return subject.method === 'api_key' ? 'forbidden' : 'allow';
     case 'permission':
       return policy.can(subject, rule.permission) ? 'allow' : 'forbidden';
+    case 'operator':
+      // A tenant principal (session, phone token, API key) is never an operator.
+      return 'forbidden';
   }
 }

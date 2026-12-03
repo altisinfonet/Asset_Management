@@ -1,0 +1,127 @@
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
+import { Client, type ClientInfo, OperatorOnly, Public } from '../auth/index.js';
+import { ZodValidationPipe } from '../platform/index.js';
+import { OperatorAuditService } from './operator-audit.service.js';
+import { OperatorAuthService } from './operator-auth.service.js';
+import { CurrentOperator, type OperatorContext, operatorSessionDto } from './operator-context.js';
+import { OperatorOrganisationsService } from './operator-organisations.service.js';
+import {
+  type AuditListQuery,
+  auditListQuery,
+  type CreateOrganisationBody,
+  createOrganisationSchema,
+  type OperatorLoginBody,
+  operatorLoginSchema,
+  organisationIdParam,
+  organisationListQuery,
+  type StatusChangeBody,
+  statusChangeSchema,
+} from './operator.schemas.js';
+
+const NoStore = () => Header('Cache-Control', 'no-store');
+
+/**
+ * `/v1/operator/*` (tag Operator, M4-TOPS-01, ED-58). Every route but the sign-in is `@OperatorOnly()`: the
+ * operator guard authenticates it from the operator cookie; tenant credentials are never read here.
+ */
+@Controller('operator')
+export class OperatorController {
+  constructor(
+    private readonly auth: OperatorAuthService,
+    private readonly organisations: OperatorOrganisationsService,
+    private readonly audit: OperatorAuditService,
+  ) {}
+
+  @Post('auth/login')
+  @Public()
+  @HttpCode(200)
+  @NoStore()
+  async login(
+    @Body(new ZodValidationPipe(operatorLoginSchema)) body: OperatorLoginBody,
+    @Client() client: ClientInfo,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const { context, cookie } = await this.auth.login(body, client);
+    void reply.header('set-cookie', cookie);
+    return operatorSessionDto(context);
+  }
+
+  @Post('auth/logout')
+  @OperatorOnly()
+  @HttpCode(204)
+  async logout(
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    void reply.header('set-cookie', await this.auth.logout(operator, client));
+  }
+
+  @Get('auth/me')
+  @OperatorOnly()
+  @NoStore()
+  me(@CurrentOperator() operator: OperatorContext) {
+    return operatorSessionDto(operator);
+  }
+
+  @Get('organisations')
+  @OperatorOnly()
+  @NoStore()
+  list(@Query(new ZodValidationPipe(organisationListQuery, 'query')) query: { q?: string }) {
+    return this.organisations.list(query.q);
+  }
+
+  @Post('organisations')
+  @OperatorOnly()
+  @HttpCode(201)
+  create(
+    @Body(new ZodValidationPipe(createOrganisationSchema)) body: CreateOrganisationBody,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.organisations.create(body, operator, client);
+  }
+
+  @Post('organisations/:id/resend-invitation')
+  @OperatorOnly()
+  @HttpCode(204)
+  async resend(
+    @Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string },
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ): Promise<void> {
+    await this.organisations.resendInvitation(params.id, operator, client);
+  }
+
+  @Post('organisations/:id/suspend')
+  @OperatorOnly()
+  @HttpCode(200)
+  suspend(
+    @Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string },
+    @Body(new ZodValidationPipe(statusChangeSchema)) body: StatusChangeBody,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.organisations.suspend(params.id, body.reason, operator, client);
+  }
+
+  @Post('organisations/:id/reactivate')
+  @OperatorOnly()
+  @HttpCode(200)
+  reactivate(
+    @Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string },
+    @Body(new ZodValidationPipe(statusChangeSchema)) body: StatusChangeBody,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.organisations.reactivate(params.id, body.reason, operator, client);
+  }
+
+  @Get('audit-events')
+  @OperatorOnly()
+  @NoStore()
+  auditEvents(@Query(new ZodValidationPipe(auditListQuery, 'query')) query: AuditListQuery) {
+    return this.audit.list(query);
+  }
+}

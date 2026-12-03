@@ -43,6 +43,15 @@ export interface BootstrapTenantResult {
   invitationToken?: string;
 }
 
+export interface BootstrapTenantOptions {
+  /**
+   * Runs inside the bootstrap transaction, in the new tenant's context, only when this call CREATED the tenant
+   * (M4-TOPS-01: the operator console queues the owner's invitation mail here, so the mail exists iff the tenant
+   * does). Throwing rolls the whole bootstrap back.
+   */
+  onCreated?: (trx: Tx, result: BootstrapTenantResult) => Promise<void>;
+}
+
 export function slugify(name: string): string {
   const slug = name
     .toLowerCase()
@@ -65,6 +74,7 @@ export function slugify(name: string): string {
 export async function bootstrapTenant(
   tenancy: TenancyService,
   rawInput: BootstrapTenantInput,
+  options: BootstrapTenantOptions = {},
 ): Promise<BootstrapTenantResult> {
   const input = inputSchema.parse(rawInput);
   const slug = input.slug ?? slugify(input.name);
@@ -74,7 +84,7 @@ export async function bootstrapTenant(
 
   for (let attempt = 0; ; attempt++) {
     try {
-      return await bootstrapOnce(tenancy, input, slug);
+      return await bootstrapOnce(tenancy, input, slug, options);
     } catch (err) {
       // Two concurrent bootstraps of the same slug: the loser retries as "already exists".
       if (attempt === 0 && isUniqueViolation(err)) continue;
@@ -87,6 +97,7 @@ async function bootstrapOnce(
   tenancy: TenancyService,
   input: z.output<typeof inputSchema>,
   slug: string,
+  options: BootstrapTenantOptions,
 ): Promise<BootstrapTenantResult> {
   const existing = await tenancy.withPreTenantTx((trx) =>
     trx.tenant_directory.findUnique({ where: { slug }, select: { tenant_id: true } }),
@@ -124,7 +135,7 @@ async function bootstrapOnce(
       });
     }
 
-    return {
+    const result: BootstrapTenantResult = {
       tenantId,
       slug,
       created,
@@ -132,6 +143,8 @@ async function bootstrapOnce(
       adminEmail: input.adminEmail,
       ...(admin.invitationToken ? { invitationToken: admin.invitationToken } : {}),
     };
+    if (created && options.onCreated) await options.onCreated(trx, result);
+    return result;
   });
 }
 

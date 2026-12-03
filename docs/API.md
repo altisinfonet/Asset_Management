@@ -366,7 +366,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **229 operations on 161 paths in 27 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **238 operations on 169 paths in 28 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -752,6 +752,22 @@ Append-only audit log.
 | Method | Path            | Permission   | Requires | Purpose             |
 | ------ | --------------- | ------------ | -------- | ------------------- |
 | GET    | `/v1/audit-log` | `audit:read` | -        | Query the audit log |
+
+### Operator
+
+Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a tenant login, MFA always), list organisations with aggregate counts only, create an organisation and invite its first owner, resend that invitation, suspend and reactivate, and read the operator audit log. No access to tenant data.
+
+| Method | Path                                                | Permission               | Requires | Purpose                                            |
+| ------ | --------------------------------------------------- | ------------------------ | -------- | -------------------------------------------------- |
+| GET    | `/v1/operator/audit-events`                         | operator session (ED-58) | -        | Operator audit log                                 |
+| POST   | `/v1/operator/auth/login`                           | public                   | -        | Operator sign-in (password and authenticator code) |
+| POST   | `/v1/operator/auth/logout`                          | operator session (ED-58) | -        | Operator sign-out                                  |
+| GET    | `/v1/operator/auth/me`                              | operator session (ED-58) | -        | Current operator                                   |
+| GET    | `/v1/operator/organisations`                        | operator session (ED-58) | -        | List organisations (aggregate counts only)         |
+| POST   | `/v1/operator/organisations`                        | operator session (ED-58) | -        | Create an organisation and invite its first owner  |
+| POST   | `/v1/operator/organisations/{id}/reactivate`        | operator session (ED-58) | -        | Reactivate a suspended organisation                |
+| POST   | `/v1/operator/organisations/{id}/resend-invitation` | operator session (ED-58) | -        | Resend the first owner's invitation                |
+| POST   | `/v1/operator/organisations/{id}/suspend`           | operator session (ED-58) | -        | Suspend an organisation                            |
 
 ### Notifications
 

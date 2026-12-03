@@ -45,6 +45,7 @@ const doc = {
       '- **Integrations / scripts / mobile:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.',
       '- The tenant is derived **only** from the credential, never from a header or body field. A resource id that belongs to another tenant returns `404`, exactly like a missing id.',
       '- **Session lifetime:** every cookie session has an idle timeout and an absolute timeout (`GET /v1/auth/me` returns `session.idle_expires_at` and `session.absolute_expires_at`). A request on an expired or revoked session returns `401` with code `session-expired`.',
+      '- **Operator console** (`/v1/operator/*`, tag Operator, M4-TOPS-01, ED-58): our own staff, never a tenant login. Its own accounts (created by the CLI only), its own sign-in (email, password and an authenticator code, always), its own short session in the `__Host-at_operator` cookie (`at_operator` when `SESSION_COOKIE_SECURE=false`) with its own CSRF token, and its own database role that cannot read tenant data. A tenant session or API key is never accepted on an operator route, and an operator session is never accepted on a tenant route (`401`). Operations marked `x-operator: true` need the operator session.',
       '- **Unauthenticated endpoints** (login, MFA verify, password forgot/reset, password policy, invitation lookup/accept) take no cookie and no CSRF header, and are throttled per IP and per account (`429`, `Retry-After`). Invitation accept and password reset tokens are single-use and stored hashed.',
       '',
       '## Account security',
@@ -89,6 +90,7 @@ const doc = {
   components: {
     securitySchemes: {
       sessionCookie: { type: 'apiKey', in: 'cookie', name: '__Host-at_session', description: 'Browser session cookie issued by `POST /v1/auth/login`. Mutations also need the `X-CSRF-Token` header.' },
+      operatorSession: { type: 'apiKey', in: 'cookie', name: '__Host-at_operator', description: 'Operator console session cookie issued by `POST /v1/operator/auth/login` (M4-TOPS-01, ED-58). Never a tenant credential. Mutations also need the `X-CSRF-Token` header (the operator session\'s own token).' },
       bearerApiKey: { type: 'http', scheme: 'bearer', bearerFormat: 'at_<prefix>.<secret>', description: 'Scoped API key (also used by the mobile app after login). Send as `Authorization: Bearer <key>`.' },
     },
     parameters: {}, headers: {}, responses: {}, schemas: {},
@@ -121,6 +123,7 @@ const tagDefs = {
   Imports: 'CSV/XLSX imports (assets, people, locations, departments; Google Admin ChromeOS preset) with a mandatory dry run.',
   Attachments: 'File metadata and presigned upload/download.',
   Audit: 'Append-only audit log.',
+  Operator: 'Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a tenant login, MFA always), list organisations with aggregate counts only, create an organisation and invite its first owner, resend that invitation, suspend and reactivate, and read the operator audit log. No access to tenant data.',
 };
 doc.tags = Object.entries(tagDefs).map(([name, description]) => ({ name, description }));
 
@@ -3459,6 +3462,135 @@ S_.Me.required.push('mfa_policy');
   });
 }
 // [M4-TOPS-02] END
+
+// [OPS] BEGIN - operator console (M4-TOPS-01, ED-58)
+{
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential).' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset).' };
+  const orgStatus = en(['active', 'suspended', 'pending_deletion'], { description: '`suspended`: every request and job of the organisation is refused, its data kept.' });
+
+  S_.OperatorLoginRequest = obj({
+    email: str({ format: 'email', maxLength: 320 }),
+    password: str({ minLength: 1, maxLength: 1024 }),
+    code: str({ pattern: '^\\d{6}$', description: 'Current code of the operator\'s authenticator app (TOTP). Always required: an operator account has MFA from its creation.' }),
+  }, ['email', 'password', 'code'], { additionalProperties: false });
+  S_.Operator = obj({
+    id: uuid(),
+    email: str({ format: 'email' }),
+    display_name: str(),
+    last_login_at: ndt(),
+  }, ['id', 'email', 'display_name', 'last_login_at']);
+  S_.OperatorSession = obj({
+    operator: S('Operator'),
+    csrf_token: str({ description: 'Send as `X-CSRF-Token` on every operator mutation. Not the tenant CSRF token.' }),
+    session: obj({ idle_expires_at: dt(), absolute_expires_at: dt() }, ['idle_expires_at', 'absolute_expires_at']),
+  }, ['operator', 'csrf_token', 'session']);
+  S_.OperatorPlan = obj({
+    key: str({ examples: ['beta'] }),
+    name: str({ examples: ['Beta'] }),
+  }, ['key', 'name'], { description: 'Placeholder until billing (M6): every organisation of the Cloud beta is on `beta` with every module on.' });
+  S_.OperatorOrganisation = obj({
+    id: uuid('Organisation (tenant) id.'),
+    name: str(),
+    slug: str(),
+    status: orgStatus,
+    plan: S('OperatorPlan'),
+    active_assets: int({ minimum: 0, description: 'Assets not archived. A count only.' }),
+    users: int({ minimum: 0, description: 'Login accounts not archived (invited, active or disabled). A count only.' }),
+    owner_email: nstr({ description: 'The first owner the organisation was created with (or its earliest administrator).' }),
+    owner_status: { type: ['string', 'null'], enum: ['invited', 'active', 'disabled', null], description: '`invited`: the invitation has not been accepted yet (it can be resent).' },
+    created_at: dt(),
+    counted_at: dt({ description: 'When the counts were taken (they are refreshed when older than a minute).' }),
+  }, ['id', 'name', 'slug', 'status', 'plan', 'active_assets', 'users', 'owner_email', 'owner_status', 'created_at', 'counted_at']);
+  S_.OperatorOrganisationList = obj({ data: arr(S('OperatorOrganisation')) }, ['data']);
+  S_.OperatorOrganisationCreate = obj({
+    name: str({ minLength: 1, maxLength: 200 }),
+    owner_email: str({ format: 'email', maxLength: 320, description: 'The first owner: invited by mail as the organisation\'s administrator.' }),
+    owner_name: str({ minLength: 1, maxLength: 200, description: 'Shown in the invitation; the owner can change it when accepting. Default: the part of the email before `@`.' }),
+    slug: str({ pattern: '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$', description: 'Default: derived from the name.' }),
+    base_currency: str({ pattern: '^[A-Z]{3}$', default: 'USD' }),
+  }, ['name', 'owner_email'], { additionalProperties: false });
+  S_.OperatorStatusChange = obj({
+    reason: str({ maxLength: 500, description: 'Recorded in the operator audit log.' }),
+  }, [], { additionalProperties: false });
+  S_.OperatorAuditEvent = obj({
+    id: uuid(),
+    at: dt(),
+    operator_id: nuuid(),
+    operator_email: nstr({ description: 'The operator, or for a failed sign-in the email that was tried.' }),
+    action: str({ examples: ['operator.organisation.suspend'], description: '`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`.' }),
+    outcome: en(['succeeded', 'failed']),
+    organisation_id: nuuid(),
+    organisation_name: nstr(),
+    ip: nstr(),
+    detail: { type: 'object', additionalProperties: true },
+  }, ['id', 'at', 'operator_id', 'operator_email', 'action', 'outcome', 'organisation_id', 'organisation_name', 'ip', 'detail']);
+  S_.OperatorAuditEventList = obj({ data: arr(S('OperatorAuditEvent')), page: S('PageInfo') }, ['data', 'page']);
+
+  addOp('/v1/operator/auth/login', 'post', {
+    tag: 'Operator', id: 'operatorLogin', summary: 'Operator sign-in (password and authenticator code)', anon: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Signs an operator in and sets the `__Host-at_operator` cookie (short session: 15 minutes idle, 4 hours at most by default). Email, password and the current authenticator code in one request; any wrong value answers the same `401 invalid-credentials`. Throttled like the tenant sign-in (per email and per IP, `429`); every attempt, failed or not, is written to the operator audit log. Never creates or accepts a tenant session.',
+    body: jsonBody(S('OperatorLoginRequest')),
+    problems: { 401: { codes: ['invalid-credentials'], text: 'Wrong email, password or code (one answer for all, also for an unknown or disabled account).' }, 404: OP_404, 429: THROTTLED },
+    success: { 200: { description: 'Signed in.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('OperatorSession') } } } },
+  });
+  addOp('/v1/operator/auth/logout', 'post', {
+    tag: 'Operator', id: 'operatorLogout', summary: 'Operator sign-out', idem: 'none', conflict: false, hasId: false, extensions: OPERATOR,
+    description: 'Ends the operator session and clears its cookie.',
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404 },
+    success: { 204: okResp(204, 'Signed out.', null, { replay: false }) },
+  });
+  addOp('/v1/operator/auth/me', 'get', {
+    tag: 'Operator', id: 'getOperatorMe', summary: 'Current operator', hasId: false, extensions: OPERATOR,
+    description: 'The signed-in operator, the session lifetime and the CSRF token. The console calls it first to decide between the sign-in screen and the console.',
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'The operator.', S('OperatorSession'), { replay: false }) },
+  });
+  addOp('/v1/operator/organisations', 'get', {
+    tag: 'Operator', id: 'listOperatorOrganisations', summary: 'List organisations (aggregate counts only)', hasId: false, extensions: OPERATOR,
+    description: 'Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation\'s data (assets, people, files, audit) is readable through the console. `q` filters by name or slug.',
+    params: [P('Q')],
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'The organisations.', S('OperatorOrganisationList'), { replay: false }) },
+  });
+  addOp('/v1/operator/organisations', 'post', {
+    tag: 'Operator', id: 'createOperatorOrganisation', summary: 'Create an organisation and invite its first owner', idem: 'none', hasId: false, extensions: OPERATOR,
+    description: 'Runs the tenant bootstrap (`bootstrapTenant`, the same code as the CLI: organisation, default company, built-in roles, status labels, categories, label templates, the owner as an invited administrator) and mails the owner an invitation, in one transaction. A slug that already exists is `409` (the console never silently reuses an organisation). Audited.',
+    body: jsonBody(S('OperatorOrganisationCreate'), true, { name: 'Acme Schools', owner_email: 'it-lead@acme-schools.example' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'An organisation with this slug already exists.' } },
+    success: { 201: okResp(201, 'Created; the invitation mail is queued.', S('OperatorOrganisation'), { replay: false }) },
+  });
+  addOp('/v1/operator/organisations/{id}/resend-invitation', 'post', {
+    tag: 'Operator', id: 'resendOperatorOwnerInvitation', summary: 'Resend the first owner\'s invitation', params: [ID], idem: 'none', extensions: OPERATOR,
+    description: 'A fresh single-use invitation link with a new expiry for the organisation\'s first owner; the previous link stops working. Only while the owner has not accepted. Audited (operator log and the organisation\'s own audit log, as the system).',
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'The owner has already accepted (or the organisation is not active, or has no owner to invite).' } },
+    success: { 204: okResp(204, 'Invitation mail queued.', null, { replay: false }) },
+  });
+  addOp('/v1/operator/organisations/{id}/suspend', 'post', {
+    tag: 'Operator', id: 'suspendOperatorOrganisation', summary: 'Suspend an organisation', params: [ID], idem: 'none', extensions: OPERATOR,
+    description: 'Every request of the organisation (browser sessions, phone tokens, API keys, sign-in) is refused with `403` and its background jobs are skipped; nothing is deleted. Suspending a suspended organisation is `409`. Audited.',
+    body: jsonBody(S('OperatorStatusChange'), false),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is not active.' } },
+    success: { 200: okResp(200, 'The organisation, now suspended.', S('OperatorOrganisation'), { replay: false }) },
+  });
+  addOp('/v1/operator/organisations/{id}/reactivate', 'post', {
+    tag: 'Operator', id: 'reactivateOperatorOrganisation', summary: 'Reactivate a suspended organisation', params: [ID], idem: 'none', extensions: OPERATOR,
+    description: 'Lifts a suspension: requests and jobs work again (sessions that have not expired meanwhile still work). Only from `suspended`. Audited.',
+    body: jsonBody(S('OperatorStatusChange'), false),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is not suspended.' } },
+    success: { 200: okResp(200, 'The organisation, active again.', S('OperatorOrganisation'), { replay: false }) },
+  });
+  addOp('/v1/operator/audit-events', 'get', {
+    tag: 'Operator', id: 'listOperatorAuditEvents', summary: 'Operator audit log', hasId: false, extensions: OPERATOR,
+    description: 'Every operator action and sign-in attempt (operator, action, organisation, time, IP), newest first, cursor-paginated. `organisation_id` narrows it to one organisation.',
+    params: [P('Cursor'), P('Limit'), qp('organisation_id', uuid(), 'Only the events about this organisation.')],
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'A page of events.', S('OperatorAuditEventList'), { replay: false }) },
+  });
+}
+// [OPS] END
 
 // ---------------------------------------------------------------- prune unused components, order, emit
 const text =() => JSON.stringify({ paths: doc.paths, security: doc.security });

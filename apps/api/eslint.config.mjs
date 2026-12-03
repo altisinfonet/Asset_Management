@@ -44,6 +44,8 @@ export const FACADE_MODULES = [
   'exports',
   // M2 wave 3 (imports)
   'importer',
+  // M4 operator console (ED-58)
+  'operator',
 ];
 /** Platform kernel directories (may import each other's facades, never domain/application code). */
 export const KERNEL_DIRS = [
@@ -91,7 +93,7 @@ export const DOMAIN_DIRS = [
   'exports',
 ];
 /** Application-level code that wires modules together. */
-export const APP_DIRS = ['bootstrap', 'seed', 'cli', 'health'];
+export const APP_DIRS = ['bootstrap', 'seed', 'cli', 'health', 'operator'];
 
 export const DRIVER_PACKAGES = [
   '@prisma/client',

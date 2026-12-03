@@ -18,6 +18,8 @@ export interface ContractOperation {
   public: boolean;
   permission: string | null;
   selfService: boolean;
+  /** `x-operator: true`: needs an operator-console session (ED-58), never a tenant credential. */
+  operator: boolean;
   /** HTTP status codes the operation documents. */
   statuses: number[];
   /** `$ref` target (schema name) of the JSON body of each documented status, when there is one. */
@@ -41,6 +43,7 @@ interface RawOperation {
   security?: unknown[];
   'x-permission'?: string;
   'x-self-service'?: boolean;
+  'x-operator'?: boolean;
   responses?: Record<
     string,
     { content?: Record<string, { schema?: { $ref?: string } }>; $ref?: string }
@@ -88,6 +91,7 @@ export function loadContract(): { operations: ContractOperation[]; permissions: 
         public: Array.isArray(op.security) && op.security.length === 0,
         permission: op['x-permission'] ?? null,
         selfService: op['x-self-service'] === true,
+        operator: op['x-operator'] === true,
         statuses: Object.keys(op.responses ?? {}).map(Number),
         responseSchemas,
       });
@@ -102,6 +106,7 @@ export function loadContract(): { operations: ContractOperation[]; permissions: 
 /** The access rule the contract implies for an operation (what a controller must declare). */
 export function ruleOf(op: ContractOperation): AccessRule {
   if (op.public) return { kind: 'public' };
+  if (op.operator) return { kind: 'operator' };
   if (op.permission) return { kind: 'permission', permission: op.permission };
   if (op.selfService) return { kind: 'self-service' };
   return { kind: 'authenticated' };

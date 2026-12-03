@@ -238,6 +238,17 @@ const envSchema = z
     /** Issuer shown in authenticator apps. */
     TOTP_ISSUER: z.string().min(1).max(60).default('Asset Tracker'),
 
+    // --- operator console (M4-TOPS-01, ED-58, src/operator) -----------------------------------
+    /**
+     * The operator console's own role (`app_operator`: control-plane tables only, never tenant data) and pool,
+     * through PgBouncer like DATABASE_URL. `api` role only. Unset: the console is off (its routes answer 404).
+     */
+    OPERATOR_DATABASE_URL: postgresUrl.optional(),
+    /** An operator session ends after this long without activity (short on purpose)... */
+    OPERATOR_SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
+    /** ...and, regardless of activity, after this long. */
+    OPERATOR_SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(12).default(4),
+
     APP_VERSION: z.string().min(1).optional(),
     GIT_SHA: z.string().min(1).default('dev'),
   })

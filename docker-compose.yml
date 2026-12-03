@@ -126,7 +126,21 @@ services:
     image: postgres:18
     environment:
       PGPASSWORD: dev
-    command: ['psql', '-h', 'postgres', '-U', 'postgres', '-d', 'app', '-v', 'ON_ERROR_STOP=1', '-q', '-f', '/init/01-roles.sql']
+    command:
+      [
+        'psql',
+        '-h',
+        'postgres',
+        '-U',
+        'postgres',
+        '-d',
+        'app',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-q',
+        '-f',
+        '/init/01-roles.sql',
+      ]
     volumes:
       - ./docker/postgres/init:/init:ro
     depends_on:

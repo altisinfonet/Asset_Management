@@ -10,13 +10,25 @@ import { E2E_JOBS_SCHEMA } from './jobs-schema.js';
  *   POOLED_ONE_URL         app_user through the `app_one` (pool_size=1) PgBouncer alias: negative control
  *   ADMIN_DATABASE_URL     superuser (optional): only the BYPASSRLS / CREATEROLE lint fixtures
  *   ISOLATION_MODE         direct | pooled (default: pooled when POOLED_ONE_URL is set)
+ *   OPERATOR_DATABASE_URL  the operator console's role (app_operator, ED-58), same host and port as DATABASE_URL.
+ *                          Default: DATABASE_URL with the dev credentials app_operator:dev (CI sets it explicitly)
  */
 export const env = {
   databaseUrl: process.env.DATABASE_URL,
   migratorUrl: process.env.MIGRATOR_DATABASE_URL,
   pooledOneUrl: process.env.POOLED_ONE_URL,
   adminUrl: process.env.ADMIN_DATABASE_URL,
+  operatorUrl: process.env.OPERATOR_DATABASE_URL ?? devOperatorUrl(process.env.DATABASE_URL),
 };
+
+/** DATABASE_URL with the dev operator credentials (same host, port, pooler and database). */
+function devOperatorUrl(databaseUrl: string | undefined): string | undefined {
+  if (!databaseUrl) return undefined;
+  const url = new URL(databaseUrl);
+  url.username = 'app_operator';
+  url.password = 'dev';
+  return url.toString();
+}
 
 /**
  * pg-boss schema used by the e2e suite. vitest.e2e.config.ts sets JOBS_SCHEMA=pgboss_e2e and

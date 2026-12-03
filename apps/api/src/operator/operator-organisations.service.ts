@@ -1,0 +1,560 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { ClientInfo } from '../auth/index.js';
+import { bootstrapTenant, slugify } from '../bootstrap/bootstrap-tenant.js';
+import { APP_CONFIG } from '../config/config.module.js';
+import type { AppConfig } from '../config/env.js';
+import { ControlPlaneService, type TenantStatus } from '../control-plane/index.js';
+import { generateToken, hashToken } from '../identity/index.js';
+import { uuidv7 } from '../ids/uuidv7.js';
+import { ApiProblem, problem } from '../platform/index.js';
+import { MAIL_SENDER, type MailSender } from '../ports/index.js';
+import { asBytes, TenancyService, type Tx } from '../tenancy/index.js';
+import { type OperatorAction, OperatorAuditService } from './operator-audit.service.js';
+import type { OperatorContext } from './operator-context.js';
+import { OPERATOR_DB, type OperatorDb, operatorTx } from './operator-db.js';
+
+/** Counts older than this are taken again before the list is shown. */
+const OVERVIEW_MAX_AGE_SECONDS = 60;
+/** Most organisations counted by one list request (the rest keep their older counts until the next one). */
+const REFRESH_BATCH = 200;
+/** Most organisations one list shows (the Cloud beta has a handful; search narrows a longer list). */
+const LIST_MAX = 500;
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
+
+interface Owner {
+  id: string;
+  email: string;
+  status: 'invited' | 'active' | 'disabled';
+}
+
+interface Snapshot {
+  tenantId: string;
+  name: string;
+  activeAssets: number;
+  users: number;
+  owner: Owner | null;
+}
+
+export interface CreateOrganisationInput {
+  name: string;
+  owner_email: string;
+  owner_name?: string;
+  slug?: string;
+  base_currency?: string;
+}
+
+type DirectoryRow = {
+  tenant_id: string;
+  slug: string;
+  status: string;
+  created_at: Date;
+  tenant_overview: {
+    name: string;
+    active_assets: number;
+    users: number;
+    owner_user_id: string | null;
+    owner_email: string | null;
+    owner_status: string | null;
+    refreshed_at: Date;
+  } | null;
+};
+
+/**
+ * What the operator console does to organisations (M4-TOPS-01, ED-58). Two pools, two roles, on purpose:
+ *  - the operator pool (`app_operator`) reads and writes only the control-plane tables: the tenant directory
+ *    (read), the organisation overview and the operator audit log;
+ *  - everything that has to happen INSIDE an organisation runs as the system on the application pool
+ *    (`app_user`, a tenant transaction under RLS) through a fixed set of operations: the tenant bootstrap
+ *    (bootstrapTenant, the one code path of the CLI and the self-hosted first run), the owner's invitation, the
+ *    status change of M1-TEN-07, and the counts (`count(*)` only). No operator input becomes a query of tenant
+ *    data, and nothing but the counts and the first owner's email and status ever leaves an organisation.
+ * Every action, refused or not, is written to the operator audit log.
+ */
+@Injectable()
+export class OperatorOrganisationsService {
+  private readonly logger = new Logger(OperatorOrganisationsService.name);
+
+  constructor(
+    @Inject(OPERATOR_DB) private readonly db: OperatorDb,
+    private readonly tenancy: TenancyService,
+    private readonly controlPlane: ControlPlaneService,
+    private readonly audit: OperatorAuditService,
+    @Inject(MAIL_SENDER) private readonly mail: MailSender,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  // ------------------------------------------------------------------------------------- reads
+
+  async list(q?: string) {
+    // Organisations never counted yet first (newest first, bounded), so a search by name finds them too.
+    await this.refreshMissing();
+    const term = q?.trim();
+    const read = () =>
+      operatorTx(this.db, (trx) =>
+        trx.tenant_directory.findMany({
+          where: term
+            ? {
+                OR: [
+                  { slug: { contains: term.toLowerCase() } },
+                  { tenant_overview: { name: { contains: term, mode: 'insensitive' } } },
+                ],
+              }
+            : {},
+          select: DIRECTORY_SELECT,
+          orderBy: [{ created_at: 'desc' }, { tenant_id: 'desc' }],
+          take: LIST_MAX,
+        }),
+      );
+    let rows = await read();
+    // Then the counts of what is shown, when older than a minute.
+    const staleBefore = Date.now() - OVERVIEW_MAX_AGE_SECONDS * 1000;
+    const stale = rows.filter(
+      (r) => r.tenant_overview && r.tenant_overview.refreshed_at.getTime() < staleBefore,
+    );
+    if (stale.length > 0) {
+      for (const r of stale.slice(0, REFRESH_BATCH)) {
+        await this.tryRefresh(r.tenant_id, r.tenant_overview?.owner_user_id ?? null);
+      }
+      rows = await read();
+    }
+    return { data: await Promise.all(rows.map((r) => this.dto(r))) };
+  }
+
+  /** One organisation (404 when unknown), refreshing its overview first when it has none yet. */
+  async get(tenantId: string) {
+    let row = await this.directoryRow(tenantId);
+    if (!row.tenant_overview) {
+      await this.refresh(tenantId, null);
+      row = await this.directoryRow(tenantId);
+    }
+    return this.dto(row);
+  }
+
+  private async directoryRow(tenantId: string): Promise<DirectoryRow> {
+    const row = await operatorTx(this.db, (trx) =>
+      trx.tenant_directory.findUnique({ where: { tenant_id: tenantId }, select: DIRECTORY_SELECT }),
+    );
+    if (!row) throw problem.notFound('Organisation not found.');
+    return row;
+  }
+
+  private async dto(row: DirectoryRow) {
+    const { plan } = await this.controlPlane.entitlementsFor(row.tenant_id);
+    const v = row.tenant_overview;
+    return {
+      id: row.tenant_id,
+      name: v?.name ?? row.slug,
+      slug: row.slug,
+      status: row.status as TenantStatus,
+      plan: { key: plan.key, name: plan.name },
+      active_assets: v?.active_assets ?? 0,
+      users: v?.users ?? 0,
+      owner_email: v?.owner_email ?? null,
+      owner_status: (v?.owner_status ?? null) as Owner['status'] | null,
+      created_at: row.created_at.toISOString(),
+      counted_at: (v?.refreshed_at ?? row.created_at).toISOString(),
+    };
+  }
+
+  // ------------------------------------------------------------------------- counts (system side)
+
+  /** Counts the organisations that have no overview yet (created by the CLI, the seed or before 0232). */
+  private async refreshMissing(): Promise<void> {
+    const missing = await operatorTx(
+      this.db,
+      (trx) =>
+        trx.$queryRaw<Array<{ tenant_id: string }>>`
+        select d.tenant_id::text as tenant_id
+          from identity.tenant_directory d
+         where not exists (select 1 from identity.tenant_overview v where v.tenant_id = d.tenant_id)
+         order by d.created_at desc
+         limit ${REFRESH_BATCH}`,
+    );
+    for (const m of missing) await this.tryRefresh(m.tenant_id, null);
+  }
+
+  private async tryRefresh(tenantId: string, ownerUserId: string | null): Promise<void> {
+    try {
+      await this.refresh(tenantId, ownerUserId);
+    } catch (err) {
+      // One organisation that cannot be counted must not hide the others: it keeps its older numbers.
+      this.logger.warn(`could not refresh the overview of ${tenantId}: ${String(err)}`);
+    }
+  }
+
+  private async refresh(tenantId: string, ownerUserId: string | null): Promise<void> {
+    const snapshot = await this.count(tenantId, ownerUserId);
+    await operatorTx(this.db, (trx) => this.saveOverview(trx, snapshot));
+  }
+
+  /**
+   * The system's count of one organisation: application role, tenant transaction, RLS. Returns aggregate numbers,
+   * the organisation's name, and its first owner (by id, or the earliest administrator). Nothing else is read.
+   */
+  private count(tenantId: string, ownerUserId: string | null): Promise<Snapshot> {
+    return this.tenancy.withTenantTx({ tenantId }, async (trx) => {
+      const tenant = await trx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { name: true },
+      });
+      const [counts] = await trx.$queryRaw<Array<{ assets: number; users: number }>>`
+        select (select count(*)::int from app.asset where archived_at is null) as assets,
+               (select count(*)::int from app.user_account where archived_at is null) as users`;
+      return {
+        tenantId,
+        name: tenant?.name ?? '(unnamed)',
+        activeAssets: counts?.assets ?? 0,
+        users: counts?.users ?? 0,
+        owner: await findOwner(trx, ownerUserId),
+      };
+    });
+  }
+
+  private async saveOverview(trx: Tx, s: Snapshot, createdBy?: string): Promise<void> {
+    const values = {
+      name: s.name.slice(0, 200),
+      active_assets: s.activeAssets,
+      users: s.users,
+      owner_user_id: s.owner?.id ?? null,
+      owner_email: s.owner?.email ?? null,
+      owner_status: s.owner?.status ?? null,
+      refreshed_at: new Date(),
+    };
+    await trx.tenant_overview.upsert({
+      where: { tenant_id: s.tenantId },
+      create: { tenant_id: s.tenantId, ...values, ...(createdBy ? { created_by: createdBy } : {}) },
+      update: values,
+      select: { tenant_id: true },
+    });
+  }
+
+  // ------------------------------------------------------------------------------------ actions
+
+  /** Runs an operator action and writes it to the operator audit log, refused or not. */
+  private async audited<T>(
+    operator: OperatorContext,
+    client: ClientInfo,
+    action: OperatorAction,
+    tenantId: string | null,
+    detail: Record<string, unknown>,
+    fn: () => Promise<T & { tenantId?: string }>,
+  ): Promise<T> {
+    const info = { ip: client.ip, userAgent: client.userAgent };
+    try {
+      const result = await fn();
+      await this.audit.record({
+        action,
+        operatorId: operator.operatorId,
+        subject: operator.email,
+        tenantId: result.tenantId ?? tenantId,
+        client: info,
+        detail,
+      });
+      return result;
+    } catch (err) {
+      await this.audit
+        .record({
+          action,
+          outcome: 'failed',
+          operatorId: operator.operatorId,
+          subject: operator.email,
+          tenantId,
+          client: info,
+          detail: { ...detail, error: err instanceof ApiProblem ? err.code : 'internal' },
+        })
+        .catch((e: unknown) => this.logger.error(`operator audit write failed: ${String(e)}`));
+      throw err;
+    }
+  }
+
+  /**
+   * Creates an organisation through the tenant bootstrap and queues the first owner's invitation mail in the
+   * same transaction. An existing slug is a 409: the console never silently reuses an organisation.
+   */
+  async create(input: CreateOrganisationInput, operator: OperatorContext, client: ClientInfo) {
+    const ownerEmail = input.owner_email.trim().toLowerCase();
+    const slug = input.slug ?? slugify(input.name);
+    const detail = { name: input.name, slug, owner_email: ownerEmail };
+    const { tenantId } = await this.audited(
+      operator,
+      client,
+      'operator.organisation.create',
+      null,
+      detail,
+      async () => {
+        if (!SLUG_PATTERN.test(slug)) {
+          throw new ApiProblem({
+            code: 'validation',
+            detail: 'No valid slug can be derived from this name.',
+            errors: [
+              {
+                pointer: '/slug',
+                message: 'Choose a slug: 3-40 characters of a-z, 0-9 and -.',
+                code: 'pattern',
+              },
+            ],
+          });
+        }
+        const taken = await operatorTx(this.db, (trx) =>
+          trx.tenant_directory.findUnique({ where: { slug }, select: { tenant_id: true } }),
+        );
+        if (taken)
+          throw problem.conflict(`An organisation with the slug "${slug}" already exists.`);
+        const result = await bootstrapTenant(
+          this.tenancy,
+          {
+            name: input.name,
+            adminEmail: ownerEmail,
+            adminName: input.owner_name,
+            slug,
+            baseCurrency: input.base_currency,
+          },
+          {
+            // Inside the bootstrap transaction (ADR 0004): the invitation mail exists iff the organisation does.
+            onCreated: async (trx, created) => {
+              if (!created.invitationToken) return;
+              const invitation = await trx.invitation.findFirst({
+                where: { user_id: created.adminUserId, status: 'pending' },
+                orderBy: { created_at: 'desc' },
+                select: { expires_at: true },
+              });
+              await this.sendInvitation({
+                to: ownerEmail,
+                tenantName: input.name,
+                inviteeName: input.owner_name ?? ownerEmail.split('@')[0]!,
+                token: created.invitationToken,
+                expiresAt: invitation?.expires_at ?? new Date(Date.now() + 7 * 86_400_000),
+              });
+            },
+          },
+        );
+        if (!result.created) {
+          // Lost a race with a concurrent create of the same slug.
+          throw problem.conflict(`An organisation with the slug "${slug}" already exists.`);
+        }
+        await operatorTx(this.db, (trx) =>
+          this.saveOverview(
+            trx,
+            {
+              tenantId: result.tenantId,
+              name: input.name,
+              activeAssets: 0,
+              users: 1,
+              owner: { id: result.adminUserId, email: ownerEmail, status: 'invited' },
+            },
+            operator.operatorId,
+          ),
+        );
+        return { tenantId: result.tenantId };
+      },
+    );
+    return this.get(tenantId);
+  }
+
+  /** A fresh single-use invitation link for the first owner, while they have not accepted. */
+  async resendInvitation(
+    tenantId: string,
+    operator: OperatorContext,
+    client: ClientInfo,
+  ): Promise<void> {
+    await this.audited(
+      operator,
+      client,
+      'operator.organisation.resend_invitation',
+      tenantId,
+      {},
+      async () => {
+        const row = await this.directoryRow(tenantId);
+        if (row.status !== 'active') {
+          throw problem.conflict('The organisation is not active; reactivate it first.');
+        }
+        const ownerUserId = row.tenant_overview?.owner_user_id ?? null;
+        const owner = await this.tenancy.withTenantTx({ tenantId }, async (trx) => {
+          const found = await findOwner(trx, ownerUserId);
+          if (!found) throw problem.conflict('The organisation has no owner to invite.');
+          if (found.status !== 'invited') {
+            throw problem.conflict('The owner has already accepted the invitation.');
+          }
+          const previous = await trx.invitation.findMany({
+            where: { user_id: found.id, status: { in: ['pending', 'expired'] } },
+            orderBy: { created_at: 'desc' },
+            select: { id: true, role_id: true },
+          });
+          const ids = previous.map((p) => p.id);
+          if (ids.length > 0) {
+            // The old link dies; a fresh single-use token with a new expiry replaces it.
+            await trx.invitation_token.deleteMany({ where: { invitation_id: { in: ids } } });
+            await trx.invitation.updateMany({
+              where: { id: { in: ids } },
+              data: { status: 'revoked' },
+            });
+          }
+          const roleId =
+            previous[0]?.role_id ??
+            (
+              await trx.role.findFirstOrThrow({
+                where: { key: 'tenant_admin' },
+                select: { id: true },
+              })
+            ).id;
+          const token = generateToken();
+          const expiresAt = new Date(Date.now() + this.config.INVITATION_TTL_DAYS * 86_400_000);
+          const invitationId = uuidv7();
+          await trx.invitation.create({
+            data: {
+              id: invitationId,
+              tenant_id: tenantId,
+              user_id: found.id,
+              email: found.email,
+              role_id: roleId,
+              expires_at: expiresAt,
+            },
+          });
+          await trx.invitation_token.create({
+            data: {
+              token_hash: asBytes(hashToken(token)),
+              tenant_id: tenantId,
+              invitation_id: invitationId,
+              expires_at: expiresAt,
+            },
+          });
+          const tenant = await trx.tenant.findUniqueOrThrow({
+            where: { id: tenantId },
+            select: { name: true },
+          });
+          const user = await trx.user_account.findUniqueOrThrow({
+            where: { id: found.id },
+            select: { display_name: true },
+          });
+          // The organisation's own audit log, as the system (the operator is not a person of the organisation).
+          const diff = JSON.stringify({
+            after: { invitation_id: invitationId, replaced: ids, by: 'operator console' },
+          });
+          await trx.$executeRaw`
+          insert into app.audit_log (id, tenant_id, actor_type, action, entity_type, entity_id, diff)
+          values (${uuidv7()}::uuid, ${tenantId}::uuid, 'system', 'invitation.resent', 'user',
+                  ${found.id}::uuid, ${diff}::jsonb)`;
+          await this.sendInvitation({
+            to: found.email,
+            tenantName: tenant.name,
+            inviteeName: user.display_name,
+            token,
+            expiresAt,
+          });
+          return found;
+        });
+        return { owner_email: owner.email };
+      },
+    );
+  }
+
+  async suspend(
+    tenantId: string,
+    reason: string | undefined,
+    operator: OperatorContext,
+    client: ClientInfo,
+  ) {
+    return this.changeStatus(tenantId, 'active', 'suspended', reason, operator, client);
+  }
+
+  async reactivate(
+    tenantId: string,
+    reason: string | undefined,
+    operator: OperatorContext,
+    client: ClientInfo,
+  ) {
+    return this.changeStatus(tenantId, 'suspended', 'active', reason, operator, client);
+  }
+
+  /**
+   * Suspend / reactivate (M1-TEN-07 status): the registry row and the tenant row change together; the
+   * authentication of every request and the job runner read the registry, so a suspended organisation's
+   * requests and jobs are refused from the next one on. Nothing is deleted.
+   */
+  private async changeStatus(
+    tenantId: string,
+    from: TenantStatus,
+    to: TenantStatus,
+    reason: string | undefined,
+    operator: OperatorContext,
+    client: ClientInfo,
+  ) {
+    const action =
+      to === 'suspended' ? 'operator.organisation.suspend' : 'operator.organisation.reactivate';
+    await this.audited(operator, client, action, tenantId, reason ? { reason } : {}, async () => {
+      const row = await this.directoryRow(tenantId);
+      if (row.status !== from) {
+        throw problem.conflict(
+          to === 'suspended'
+            ? 'The organisation is not active.'
+            : 'The organisation is not suspended.',
+        );
+      }
+      await this.controlPlane.setTenantStatus(tenantId, to);
+      return {};
+    });
+    return this.get(tenantId);
+  }
+
+  private sendInvitation(input: {
+    to: string;
+    tenantName: string;
+    inviteeName: string;
+    token: string;
+    expiresAt: Date;
+  }): Promise<void> {
+    const base = this.config.WEB_BASE_URL.replace(/\/+$/, '');
+    return this.mail.send({
+      to: input.to,
+      template: 'auth.invitation',
+      data: {
+        tenantName: input.tenantName.slice(0, 120),
+        inviteeName: input.inviteeName.slice(0, 120),
+        acceptUrl: `${base}/invitation?token=${encodeURIComponent(input.token)}`,
+        expiresAt: input.expiresAt.toISOString(),
+      },
+    });
+  }
+}
+
+const DIRECTORY_SELECT = {
+  tenant_id: true,
+  slug: true,
+  status: true,
+  created_at: true,
+  tenant_overview: {
+    select: {
+      name: true,
+      active_assets: true,
+      users: true,
+      owner_user_id: true,
+      owner_email: true,
+      owner_status: true,
+      refreshed_at: true,
+    },
+  },
+} as const;
+
+/** The first owner: the user the organisation was created with, else its earliest administrator. */
+async function findOwner(trx: Tx, ownerUserId: string | null): Promise<Owner | null> {
+  if (ownerUserId) {
+    const user = await trx.user_account.findUnique({
+      where: { id: ownerUserId },
+      select: { id: true, email: true, status: true, archived_at: true },
+    });
+    if (user && !user.archived_at) {
+      return { id: user.id, email: user.email, status: user.status as Owner['status'] };
+    }
+  }
+  const [first] = await trx.$queryRaw<Array<{ id: string; email: string; status: string }>>`
+    select u.id::text as id, u.email, u.status
+      from app.user_account u
+     where u.archived_at is null
+       and exists (select 1 from app.role_assignment ra join app.role r on r.id = ra.role_id
+                    where ra.user_id = u.id and r.key = 'tenant_admin')
+     order by u.created_at asc, u.id asc
+     limit 1`;
+  return first
+    ? { id: first.id, email: first.email, status: first.status as Owner['status'] }
+    : null;
+}

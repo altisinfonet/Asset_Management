@@ -76,6 +76,7 @@ function permissionOf(op) {
     const base = `\`${op['x-permission']}\``;
     return op['x-permission-by-type'] ? `${base} (per type, see schema)` : base;
   }
+  if (op['x-operator']) return 'operator session (ED-58)';
   if (op['x-self-service']) return 'signed in (browser session)';
   if (Array.isArray(op.security) && op.security.length === 0) return 'public';
   return 'signed in';

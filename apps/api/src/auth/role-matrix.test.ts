@@ -39,7 +39,9 @@ describe('contract coverage', () => {
   });
 
   it('every operation is public, permissioned, self-service or explicitly "any signed-in principal"', () => {
-    const anySignedIn = operations.filter((o) => !o.public && !o.permission && !o.selfService);
+    const anySignedIn = operations.filter(
+      (o) => !o.public && !o.permission && !o.selfService && !o.operator,
+    );
     // Exactly these two: `GET /v1/auth/me` and `POST /v1/auth/logout`. A new one must be a conscious decision.
     expect(anySignedIn.map((o) => o.operationId).sort()).toEqual(['getMe', 'logout']);
   });
@@ -61,6 +63,7 @@ describe('contract coverage', () => {
         'getPasswordPolicy',
         'getVersion',
         'login',
+        'operatorLogin',
         'mobileAuthorize',
         'mobileAuthorizeMfa',
         'mobileRevoke',
@@ -86,7 +89,9 @@ describe('role x operation matrix', () => {
     for (const op of operations) {
       const decision = decideAccess(ruleOf(op), subject);
       let expected: string;
-      if (op.public || (!op.permission && !op.selfService)) expected = 'allow';
+      if (op.operator)
+        expected = 'forbidden'; // ED-58: no tenant principal is ever an operator
+      else if (op.public || (!op.permission && !op.selfService)) expected = 'allow';
       else if (op.selfService)
         expected = 'allow'; // any authenticated browser session
       else {
@@ -100,6 +105,41 @@ describe('role x operation matrix', () => {
         expected,
       );
     }
+  });
+
+  it('operator operations (ED-58) refuse every tenant principal: each role, by session, phone token or API key', () => {
+    const operatorOps = operations.filter((o) => o.operator);
+    expect(operatorOps.map((o) => o.operationId).sort()).toEqual(
+      [
+        'createOperatorOrganisation',
+        'getOperatorMe',
+        'listOperatorAuditEvents',
+        'listOperatorOrganisations',
+        'operatorLogout',
+        'reactivateOperatorOrganisation',
+        'resendOperatorOwnerInvitation',
+        'suspendOperatorOrganisation',
+      ].sort(),
+    );
+    for (const op of operatorOps) {
+      expect(op.path.startsWith('/v1/operator/'), op.operationId).toBe(true);
+      expect(op.permission, op.operationId).toBeNull();
+      expect(op.selfService, op.operationId).toBe(false);
+      for (const roleKey of roles) {
+        for (const method of ['session', 'mobile', 'api_key'] as const) {
+          expect(
+            decideAccess(ruleOf(op), subjectOf(roleKey, method)),
+            `${roleKey} ${method} ${op.operationId}`,
+          ).toBe('forbidden');
+        }
+      }
+    }
+    // Only the operator sign-in is public under /v1/operator; no tenant operation lives there.
+    expect(
+      operations
+        .filter((o) => o.path.startsWith('/v1/operator/') && !o.operator)
+        .map((o) => o.operationId),
+    ).toEqual(['operatorLogin']);
   });
 
   it('anonymous callers may only use public operations', () => {
@@ -136,8 +176,8 @@ describe('role x operation matrix', () => {
     }
   });
 
-  it('tenant_admin may do everything a signed-in user can do', () => {
-    for (const op of operations.filter((o) => !o.public)) {
+  it('tenant_admin may do everything a signed-in user can do (the operator console is not for users)', () => {
+    for (const op of operations.filter((o) => !o.public && !o.operator)) {
       expect(decideAccess(ruleOf(op), subjectOf('tenant_admin')), op.operationId).toBe('allow');
     }
   });

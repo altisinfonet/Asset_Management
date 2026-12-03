@@ -170,7 +170,15 @@ const OPERATOR_TABLES = [
   'identity.operator_audit',
   'identity.tenant_overview',
 ];
-const TABLE_PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'];
+const TABLE_PRIVILEGES = [
+  'SELECT',
+  'INSERT',
+  'UPDATE',
+  'DELETE',
+  'TRUNCATE',
+  'REFERENCES',
+  'TRIGGER',
+];
 
 /**
  * Role audit of `app_operator` (ED-58): an ordinary login role (no CREATEROLE, CREATEDB, REPLICATION, no CREATE

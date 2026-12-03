@@ -1,6 +1,7 @@
 import type { components } from '@assettracker/api-client';
 import { NetworkError } from './auth-client';
 import { dateAfter, isValidDay, today } from './custody';
+import { SCANNED_LABEL, sentenceStart } from './label-names';
 import { OFFLINE_TEXT, problemOf, type Problem } from './problem';
 
 /**
@@ -249,9 +250,9 @@ export function loanRefusalText(
   }
   switch (itemFailure(p)) {
     case 'not_found':
-      return `No device matches "${code}".`;
+      return `No device matches ${quoted(code)}.`;
     case 'ambiguous':
-      return `Several devices share "${code}". Scan the label or type the asset tag.`;
+      return `Several devices share ${quoted(code)}. Scan the label or type the asset tag.`;
     case 'not_in_pool':
       return kind === 'return'
         ? `${code} is not a loaner device.`
@@ -267,6 +268,13 @@ export function loanRefusalText(
     default:
       return p.detail ?? `${code}: that did not work.`;
   }
+}
+
+/** A code inside a sentence: quoted as typed, but "the scanned label" (B.51) reads as words. */
+function quoted(code: string): string {
+  return code === sentenceStart(SCANNED_LABEL) || code === SCANNED_LABEL
+    ? SCANNED_LABEL
+    : `"${code}"`;
 }
 
 /** The queue's words for a failed loan or return (MOB-10). */

@@ -7,6 +7,7 @@
  */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { NetworkError } from '@/lib/auth-client';
+import { forgetLabels } from '@/lib/label-names';
 import { type Call, json, queueFor, routedApi, wrap } from '@/test/routed';
 import { LoanDeskScreen } from './LoanDeskScreen';
 import { LoanersScreen } from './LoanersScreen';
@@ -40,44 +41,64 @@ const device = (tag: string, state = 'deployable', name = 'Ready') => ({
   current_assignment: null,
 });
 
+/** The 32-character code of AT-315's printed QR label (what its URL ends with). */
+const LABEL_315 = 'f65fd013a9c24b7e8d1f0e3c5b6e00ea';
+
 const DEVICES: Record<string, ReturnType<typeof device>> = {
   'AT-311': device('AT-311'),
   'AT-312': device('AT-312'),
   'AT-313': device('AT-313'),
   'AT-314': device('AT-314'),
+  'AT-315': { ...device('AT-315'), label_code: LABEL_315 },
   'AT-400': device('AT-400', 'undeployable', 'In repair'),
 };
+
+/** The device a sent code means (a tag or a label code), as the server finds it. */
+const deviceOf = (code: string) =>
+  DEVICES[code] ?? Object.values(DEVICES).find((d) => d.label_code === code);
+
+/** The pool's counts the server answers now (changed by a test as loans and returns happen). */
+let poolNow = { ...POOL };
 
 const item = (
   code: string,
   status: number,
   error?: Record<string, unknown>,
   due = '2026-12-05',
-) => ({
-  index: 0,
-  status,
-  code,
-  ...(error
-    ? { error }
-    : {
-        data: {
-          asset: { id: `id-${code}`, asset_tag: code },
-          assignment: { id: `as-${code}`, expected_return: due },
-        },
-      }),
-});
+) => {
+  const tag = deviceOf(code)?.asset_tag ?? code;
+  return {
+    index: 0,
+    status,
+    code,
+    ...(error
+      ? { error }
+      : {
+          data: {
+            asset: { id: `id-${tag}`, asset_tag: tag },
+            assignment: { id: `as-${tag}`, expected_return: due },
+          },
+        }),
+  };
+};
 
 function api(
-  opts: { refuse?: Record<string, Record<string, unknown>>; offline?: () => boolean } = {},
+  opts: {
+    refuse?: Record<string, Record<string, unknown>>;
+    offline?: () => boolean;
+    /** No answer at all (reads too): airplane mode. */
+    noNetwork?: () => boolean;
+  } = {},
 ) {
   return routedApi((c: Call) => {
+    if (opts.noNetwork?.()) throw new NetworkError();
     if (c.method === 'POST' && opts.offline?.()) throw new NetworkError();
     const code = c.query.get('code') ?? '';
     switch (`${c.method} ${c.path}`) {
       case 'GET /v1/loaner-pools':
-        return json(200, { data: [POOL], page: {} });
+        return json(200, { data: [poolNow], page: {} });
       case 'GET /v1/loaner-pools/pool-1':
-        return json(200, POOL);
+        return json(200, poolNow);
       case 'GET /v1/loans':
         return json(200, {
           data: [
@@ -110,7 +131,7 @@ function api(
           page: {},
         });
       case 'GET /v1/scan/resolve': {
-        const d = DEVICES[code];
+        const d = deviceOf(code);
         return d
           ? json(200, {
               match_type: 'asset_tag',
@@ -165,6 +186,8 @@ async function scan(code: string) {
 
 beforeEach(() => {
   camera.permission.granted = true;
+  poolNow = { ...POOL };
+  forgetLabels();
   jest.useFakeTimers({
     now: new Date('2026-12-02T09:00:00Z'),
     doNotFake: ['nextTick', 'setImmediate'],
@@ -361,6 +384,126 @@ describe('quick check-out (FLOW-04)', () => {
     );
     await fireEvent.press(screen.getByTestId('loan-AT-299-checkin'));
     await screen.findByText('AT-299 returned, 3 days late.');
+  });
+
+  it('the badges follow every Check in, loan and bulk check-in (B.51, 0.3.4 step 7)', async () => {
+    const f = api();
+    await openDesk(f);
+    expect(screen.getByText('Available 9')).toBeTruthy();
+    expect(screen.getByText('On loan 7')).toBeTruthy();
+    expect(screen.getByText('Overdue 3')).toBeTruthy();
+    const poolReads = () => f.calls.filter((c) => c.path === '/v1/loaner-pools/pool-1').length;
+    expect(poolReads()).toBe(1);
+
+    // the overdue loan comes back
+    poolNow = { ...POOL, available_count: 10, checked_out_count: 6, overdue_count: 2 };
+    await fireEvent.press(await screen.findByTestId('loan-AT-299-checkin'));
+    await screen.findByText('AT-299 returned, 3 days late.');
+    expect(await screen.findByText('Overdue 2')).toBeTruthy();
+    expect(screen.getByText('Available 10')).toBeTruthy();
+    expect(screen.getByText('On loan 6')).toBeTruthy();
+
+    // a device lent
+    await scan('B-100');
+    await screen.findByTestId('desk-borrower');
+    poolNow = { ...POOL, available_count: 9, checked_out_count: 7, overdue_count: 2 };
+    await scan('AT-311');
+    await screen.findByText('AT-311 lent to Ana Silva, due 5 Dec 2026.');
+    expect(await screen.findByText('On loan 7')).toBeTruthy();
+    expect(screen.getByText('Available 9')).toBeTruthy();
+
+    // a device scanned back in the pool's bulk check-in
+    await fireEvent.press(screen.getByTestId('desk-mode-return'));
+    await act(async () => {
+      jest.advanceTimersByTime(2500);
+    });
+    poolNow = { ...POOL, available_count: 10, checked_out_count: 6, overdue_count: 2 };
+    await scan('AT-312');
+    await screen.findByText('AT-312 returned, 3 days late.');
+    expect(await screen.findByText('On loan 6')).toBeTruthy();
+    expect(screen.getByText('Available 10')).toBeTruthy();
+    expect(poolReads()).toBe(4);
+  });
+
+  it('offline, a scanned QR label reads "the scanned label"; sent later, its line names the tag and the badges follow (B.51)', async () => {
+    let noNetwork = false;
+    const f = api({ noNetwork: () => noNetwork });
+    const { q } = await openDesk(f);
+    await scan('B-100');
+    await screen.findByTestId('desk-borrower');
+    noNetwork = true;
+    await scan(`http://192.168.1.101:3001/s/${LABEL_315}`);
+    const saved = await screen.findByText(
+      'No connection. Saved, will send: Lend the device of the scanned label to Ana Silva. Nothing is applied twice.',
+    );
+    expect(saved).toBeTruthy();
+    expect(screen.queryByText(new RegExp(LABEL_315.slice(0, 8)))).toBeNull();
+    // the queue's entry reads the same, no code in the tag font
+    const [entry] = q.value.snapshot.entries;
+    expect(entry!.summary).toBe('Lend the device of the scanned label to Ana Silva');
+    expect(entry!.assetTag).toBe('');
+    expect(entry!.labelCode).toBe(LABEL_315);
+    expect(entry!.body).toEqual({
+      person_id: 'p1',
+      codes: [LABEL_315],
+      expected_return: '2026-12-05',
+    });
+
+    poolNow = { ...POOL, available_count: 8, checked_out_count: 8 };
+    noNetwork = false;
+    await act(async () => {
+      await q.value.drain();
+    });
+    expect(await screen.findByText('AT-315 lent to Ana Silva, due 5 Dec 2026.')).toBeTruthy();
+    expect(screen.queryByText(/No connection/)).toBeNull();
+    expect(await screen.findByText('On loan 8')).toBeTruthy();
+    expect(screen.getByText('Available 8')).toBeTruthy();
+  });
+
+  it('a typed tag offline stays as typed', async () => {
+    let noNetwork = false;
+    const f = api({ noNetwork: () => noNetwork });
+    await openDesk(f);
+    await scan('B-100');
+    await screen.findByTestId('desk-borrower');
+    noNetwork = true;
+    await scan('AT-313');
+    await screen.findByText(
+      'No connection. Saved, will send: Lend AT-313 to Ana Silva. Nothing is applied twice.',
+    );
+  });
+});
+
+describe('a label the phone has seen (B.51)', () => {
+  it('bulk check-in offline: "the scanned label" at first; once an answer named it, its tag', async () => {
+    let noNetwork = true;
+    const f = api({ noNetwork: () => noNetwork });
+    const q = await queueFor(f.api);
+    await wrap(
+      <LoanDeskScreen api={f.api} initialMode="return" outbox={q.value} onBack={jest.fn()} />,
+    );
+    await scan(LABEL_315);
+    await screen.findByText(
+      'No connection. Saved, will send: Return the device of the scanned label. Nothing is applied twice.',
+    );
+    expect(q.value.snapshot.entries[0]!.summary).toBe('Return the device of the scanned label');
+
+    noNetwork = false;
+    await act(async () => {
+      await q.value.drain();
+    });
+    // the saved line now names the device the server returned
+    await screen.findByText('AT-315 returned, 3 days late.');
+
+    noNetwork = true;
+    await act(async () => {
+      jest.advanceTimersByTime(2500);
+    });
+    await scan(LABEL_315);
+    await screen.findByText(
+      'No connection. Saved, will send: Return AT-315. Nothing is applied twice.',
+    );
+    expect(q.value.snapshot.entries.at(-1)!.assetTag).toBe('AT-315');
   });
 });
 

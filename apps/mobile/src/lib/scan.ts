@@ -1,6 +1,7 @@
 import { ApiError, type components, type TypedClient } from '@assettracker/api-client';
 import { extractScanCode, isScannable } from '@assettracker/schemas';
 import { NetworkError } from './auth-client';
+import { rememberLabel } from './label-names';
 
 /**
  * Label scanning on the phone (M3-SCAN-01, M3-SCAN-02; ED-45): what the camera looks for, which reads
@@ -95,7 +96,12 @@ export async function resolveCode(api: TypedClient, raw: string): Promise<ScanOu
   try {
     const { data } = await api.GET('/v1/scan/resolve', { params: { query: { code } } });
     if (!data) return { kind: 'error', code, message: 'The server sent no answer.' };
-    if (data.entity_type === 'asset') return { kind: 'asset', code, result: data };
+    if (data.entity_type === 'asset') {
+      // Later offline scans of this label show the tag (B.51).
+      rememberLabel(data.asset.label_code, data.asset.asset_tag);
+      rememberLabel(code, data.asset.asset_tag);
+      return { kind: 'asset', code, result: data };
+    }
     if (data.entity_type === 'accessory') {
       return { kind: 'other', code, entity: 'accessory', name: data.accessory.name };
     }

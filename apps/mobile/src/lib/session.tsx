@@ -14,6 +14,7 @@ import {
 import { AppState, Platform } from 'react-native';
 import { clearHandoffs } from './asset-card';
 import { AuthClient, AuthError, type SignOutReason } from './auth-client';
+import { forgetLabels } from './label-names';
 import { scanTimings } from './scan-timings';
 import { createPkcePair } from './pkce';
 import {
@@ -109,6 +110,7 @@ export function SessionProvider({
         setMe(null);
         setApi(null);
         clearHandoffs();
+        forgetLabels();
         scanTimings.clear();
         setNotice(reason === 'user' ? null : NOTICES[reason]);
         setPhase('sign-in');

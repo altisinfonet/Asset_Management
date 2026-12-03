@@ -20,8 +20,10 @@ import {
   type Person,
   returnedText,
 } from '@/lib/loans';
+import { rememberLabel, sentenceStart } from '@/lib/label-names';
 import {
   type DeviceRef,
+  deviceName,
   findBorrower,
   getPool,
   itemOf,
@@ -29,8 +31,9 @@ import {
   loanDraft,
   nextDraft,
   returnDraft,
+  scannedDevice,
 } from '@/lib/loans-api';
-import type { DraftAction, SubmitOutcome } from '@/lib/outbox';
+import type { DraftAction, OutboxEntry, SubmitOutcome } from '@/lib/outbox';
 import type { OutboxValue } from '@/lib/outbox-context';
 import { problemText, resolveCode } from '@/lib/scan';
 import { Chip, Segmented } from '@/ui/controls';
@@ -52,7 +55,9 @@ import { useTheme } from '@/ui/theme';
  * this pool, already out, the borrower's limit, not eligible) are listed with the desk's words.
  * **Lend next available**: the pool picks the device. **Bulk check-in**: scan devices continuously,
  * each returned at once (`loans/return`), late ones say how late. The pool's open loans are listed with
- * overdue badges and a **Check in** each.
+ * overdue badges and a **Check in** each. The pool's counts and its open loans are read again after
+ * every loan or return, when a saved one is sent later, and when the desk is in front again (B.51).
+ * Offline, a scanned label is "the scanned label" until the answer names its tag.
  */
 
 type Mode = 'lend' | 'return';
@@ -62,6 +67,14 @@ interface Result {
   tone: 'success' | 'warning' | 'danger';
   text: string;
 }
+
+/** The words of one action's outcomes (kept for an action saved offline, used when it is sent). */
+interface Words {
+  done: (data: unknown) => string;
+  refused: (err: unknown) => string;
+}
+
+const DESK_KINDS: ReadonlySet<string> = new Set(['loan', 'loan-next', 'return']);
 
 interface Feedback {
   ok(): void;
@@ -115,6 +128,8 @@ export function LoanDeskScreen({
   const [nextBusy, setNextBusy] = useState(false);
   const counter = useRef(0);
   const live = useRef(true);
+  /** The actions saved offline in this session, by key: their line changes when they are sent. */
+  const saved = useRef(new Map<string, { line: number; words: Words }>());
 
   useEffect(() => {
     live.current = true;
@@ -133,6 +148,19 @@ export function LoanDeskScreen({
     }
   }, [api, poolId]);
 
+  /** The pool's counts again (the badges): a failed read keeps the ones shown. */
+  const loadPool = useCallback(async () => {
+    if (!api || !poolId) return;
+    const found = await getPool(api, poolId);
+    if (found && live.current) setPool(found);
+  }, [api, poolId]);
+
+  /** After a loan or a return: the badges and the open loans follow. */
+  const reload = useCallback(() => {
+    void loadPool();
+    void loadLoans();
+  }, [loadPool, loadLoans]);
+
   useEffect(() => {
     if (!api || !poolId) return;
     void (async () => {
@@ -148,23 +176,45 @@ export function LoanDeskScreen({
     void loadLoans();
   }, [api, poolId, loadLoans]);
 
-  const add = (tone: Result['tone'], text: string) => {
+  // In front again (back from the queue, another tab): the counts may have changed meanwhile.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) reload();
+    wasActive.current = active;
+  }, [active, reload]);
+
+  // Loans and returns saved offline and sent later by the queue: their line says what happened
+  // (with the tag the answer names), and the badges and open loans follow.
+  const onSettled = outbox.onSettled;
+  useEffect(() => {
+    if (!onSettled) return;
+    return onSettled((entry: OutboxEntry, outcome: SubmitOutcome) => {
+      if (!DESK_KINDS.has(entry.kind) || outcome.status === 'queued') return;
+      const mine = saved.current.get(entry.key);
+      saved.current.delete(entry.key);
+      if (outcome.status === 'done') reload();
+      if (!mine || !live.current) return;
+      const tone: Result['tone'] = outcome.status === 'done' ? 'success' : 'danger';
+      const text =
+        outcome.status === 'done'
+          ? mine.words.done(isOtherDone(outcome.done) ? outcome.done.data : null)
+          : mine.words.refused(outcome.error);
+      setResults((r) => r.map((x) => (x.id === mine.line ? { ...x, tone, text } : x)));
+    });
+  }, [onSettled, reload]);
+
+  const add = (tone: Result['tone'], text: string): number => {
     counter.current += 1;
     const id = counter.current;
-    if (!live.current) return;
+    if (!live.current) return id;
     setResults((r) => [{ id, tone, text }, ...r].slice(0, RESULT_LIMIT));
     if (tone === 'success') feedback.ok();
     else feedback.warn();
+    return id;
   };
 
   /** Submits one draft; the words of each outcome come from `words`. */
-  const send = async (
-    draft: DraftAction,
-    words: {
-      done: (data: unknown) => string;
-      refused: (err: unknown) => string;
-    },
-  ): Promise<SubmitOutcome | null> => {
+  const send = async (draft: DraftAction, words: Words): Promise<SubmitOutcome | null> => {
     let outcome: SubmitOutcome;
     try {
       outcome = await outbox.submit(draft);
@@ -174,12 +224,13 @@ export function LoanDeskScreen({
     }
     if (outcome.status === 'done') {
       add('success', words.done(isOtherDone(outcome.done) ? outcome.done.data : null));
-      void loadLoans();
+      reload();
     } else if (outcome.status === 'queued') {
-      add(
+      const line = add(
         'warning',
         `No connection. Saved, will send: ${draft.summary}. Nothing is applied twice.`,
       );
+      saved.current.set(draft.key, { line, words });
     } else {
       add('danger', words.refused(outcome.error));
     }
@@ -231,7 +282,9 @@ export function LoanDeskScreen({
   const lend = async (code: string) => {
     if (!pool || !borrower) return;
     if (!checkDue()) return;
-    let device: DeviceRef = { id: null, tag: code, labelCode: null };
+    let device: DeviceRef = scannedDevice(code);
+    // A typed code is quoted as typed; a label code reads "the scanned label" (B.51).
+    const named = device.tag === code ? `"${code}"` : deviceName(device);
     let statusName: string | null = null;
     let sendCode = code;
     if (api) {
@@ -250,13 +303,13 @@ export function LoanDeskScreen({
         device = { id: asset.id, tag: asset.asset_tag, labelCode: asset.label_code ?? null };
         sendCode = asset.asset_tag;
       } else if (outcome.kind === 'not-found') {
-        add('danger', `No device matches "${code}".`);
+        add('danger', `No device matches ${named}.`);
         return;
       } else if (outcome.kind === 'ambiguous') {
-        add('danger', `Several devices share "${code}". Scan the label or type the asset tag.`);
+        add('danger', `Several devices share ${named}. Scan the label or type the asset tag.`);
         return;
       } else if (outcome.kind !== 'offline') {
-        add('danger', `${code}: ${problemText(outcome).title}.`);
+        add('danger', `${sentenceStart(deviceName(device))}: ${problemText(outcome).title}.`);
         return;
       }
     }
@@ -274,13 +327,21 @@ export function LoanDeskScreen({
         done: (data) => {
           void outbox.rememberPerson({ id: borrower.id, label: borrower.label });
           const lent = itemOf(data);
+          rememberLabel(device.labelCode, lent?.asset.asset_tag);
           return lentText(
-            lent?.asset.asset_tag ?? device.tag,
+            lent?.asset.asset_tag ?? sentenceStart(deviceName(device)),
             borrower.label,
             formatDay(lent?.assignment.expected_return ?? due),
           );
         },
-        refused: (err) => loanRefusalText('loan', err, device.tag, borrower.label, statusName),
+        refused: (err) =>
+          loanRefusalText(
+            'loan',
+            err,
+            sentenceStart(deviceName(device)),
+            borrower.label,
+            statusName,
+          ),
       },
     );
   };
@@ -317,22 +378,24 @@ export function LoanDeskScreen({
 
   // ---- returning -----------------------------------------------------------------------------------
 
-  const giveBack = async (code: string, device?: DeviceRef) => {
+  const giveBack = async (code: string, known?: DeviceRef) => {
+    const device = known ?? scannedDevice(code);
     await send(
       returnDraft({
         code,
-        device: device ?? { id: null, tag: code, labelCode: null },
+        device,
         key: Crypto.randomUUID(),
       }),
       {
         done: (data) => {
           const back = itemOf(data);
+          rememberLabel(device.labelCode, back?.asset.asset_tag);
           return returnedText(
-            back?.asset.asset_tag ?? device?.tag ?? code,
+            back?.asset.asset_tag ?? sentenceStart(deviceName(device)),
             lateDays(back?.assignment.expected_return),
           );
         },
-        refused: (err) => loanRefusalText('return', err, device?.tag ?? code),
+        refused: (err) => loanRefusalText('return', err, sentenceStart(deviceName(device))),
       },
     );
   };

@@ -1,4 +1,5 @@
 import type { TypedClient } from '@assettracker/api-client';
+import { isLabelCode, knownTag, shownCode } from './label-names';
 import type { DraftAction } from './outbox';
 import type {
   CompleteBody,
@@ -138,9 +139,10 @@ export function scanDraft(args: {
     kind: 'stocktake-scan',
     ref: args.stocktakeId,
     assetId: stocktakeKey(args.stocktakeId),
-    assetTag: args.code,
+    // A label code is not shown (B.51): its tag if an answer told it, else "the scanned label".
+    assetTag: isLabelCode(args.code) ? (knownTag(args.code) ?? '') : args.code,
     labelCode: null,
-    summary: `Count ${args.code} in ${args.stocktakeName}`,
+    summary: `Count ${shownCode(args.code)} in ${args.stocktakeName}`,
     body: { code: args.code },
     key: args.key,
     ifMatch: null,

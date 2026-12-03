@@ -1,5 +1,6 @@
 import type { TypedClient } from '@assettracker/api-client';
 import type { BulkItem } from './actions';
+import { isLabelCode, knownTag, SCANNED_LABEL } from './label-names';
 import type { DraftAction } from './outbox';
 import { type Loan, type LoanerPool, type Person, pickBorrower } from './loans';
 
@@ -64,8 +65,28 @@ export async function findBorrower(
 export interface DeviceRef {
   /** The asset id when the scan was looked up, else null (sent by the code; queued offline). */
   id: string | null;
+  /** The asset tag; empty for a label code whose tag the phone does not know yet. */
   tag: string;
   labelCode: string | null;
+}
+
+/**
+ * A device scanned without an answer (offline): a typed tag or a barcode stays as is; a label code
+ * becomes its tag when an earlier answer told it, otherwise no tag (B.51).
+ */
+export function scannedDevice(code: string): DeviceRef {
+  if (!isLabelCode(code)) return { id: null, tag: code, labelCode: null };
+  return { id: null, tag: knownTag(code) ?? '', labelCode: code };
+}
+
+/** The device in a sentence: its tag, or "the scanned label" while the tag is not known. */
+export function deviceName(device: DeviceRef): string {
+  return device.tag || SCANNED_LABEL;
+}
+
+/** The device as the object of a queued action: "AT-00311", or "the device of the scanned label". */
+function deviceObject(device: DeviceRef): string {
+  return device.tag || `the device of ${SCANNED_LABEL}`;
 }
 
 /** One scanned device lent to the borrower (`quick-checkout`, one code, the key made at the scan). */
@@ -84,7 +105,7 @@ export function loanDraft(args: {
     assetId: args.device.id ?? `code:${args.code}`,
     assetTag: args.device.tag,
     labelCode: args.device.labelCode,
-    summary: `Lend ${args.device.tag} to ${args.personName}`,
+    summary: `Lend ${deviceObject(args.device)} to ${args.personName}`,
     body: { person_id: args.personId, codes: [args.code], expected_return: args.due },
     key: args.key,
     ifMatch: null,
@@ -122,7 +143,7 @@ export function returnDraft(args: { code: string; device: DeviceRef; key: string
     assetId: args.device.id ?? `code:${args.code}`,
     assetTag: args.device.tag,
     labelCode: args.device.labelCode,
-    summary: `Return ${args.device.tag}`,
+    summary: `Return ${deviceObject(args.device)}`,
     body: { codes: [args.code] },
     key: args.key,
     ifMatch: null,

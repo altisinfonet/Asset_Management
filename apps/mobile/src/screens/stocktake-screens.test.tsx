@@ -10,6 +10,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { type ReactElement, useEffect, useState } from 'react';
 import { NetworkError } from '@/lib/auth-client';
+import { forgetLabels } from '@/lib/label-names';
 import type { Me } from '@/lib/session';
 import type { StocktakeItem } from '@/lib/stocktake';
 import { memoryValue, type StocktakeMemoryValue } from '@/lib/stocktake-context';
@@ -37,6 +38,10 @@ const AUDITOR = ['asset:read', 'location:read', 'audit:read', 'stocktake:read', 
 const CHECKS_IN = [...TECHNICIAN, 'asset:checkin'];
 
 // ---- a small stocktake server ------------------------------------------------------------------------
+
+/** The printed QR label of AT-001: its 32-character code (what the label's URL ends with). */
+const LABEL_001 = '0afcfe71d2e94c3b8a5f6d7e1c2f907c';
+const LABELS: Record<string, string> = { [LABEL_001]: 'AT-001' };
 
 function stocktakeServer(
   opts: {
@@ -242,7 +247,7 @@ function stocktakeServer(
         });
       }
       case 'POST /v1/stocktakes/s1/scans':
-        return json(200, scan(String(c.body!.code)));
+        return json(200, scan(LABELS[String(c.body!.code)] ?? String(c.body!.code)));
       case 'POST /v1/stocktakes/s1/complete': {
         state.status = 'completed';
         const resolutions = (c.body!.resolutions as unknown[]) ?? [];
@@ -352,6 +357,7 @@ const settle = async () => {
 
 beforeEach(() => {
   camera.permission.granted = true;
+  forgetLabels();
   jest.useFakeTimers({
     now: new Date('2026-12-02T09:00:00Z'),
     doNotFake: ['nextTick', 'setImmediate'],
@@ -886,6 +892,53 @@ describe('counting a stocktake (MOB-06 session)', () => {
     expect(sent.slice(-2).map((c) => c.headers.get('idempotency-key'))).toEqual(keys);
     expect(new Set(sent.map((c) => c.headers.get('idempotency-key')))).toEqual(new Set(keys));
     expect(f.counts().found).toBe(2);
+  });
+
+  it('offline, a scanned QR label reads "the scanned label" until the answer names its tag; seen once, its tag (B.51)', async () => {
+    let offline = true;
+    const f = stocktakeServer({ offline: () => offline });
+    const { q } = await openSession(f);
+    await screen.findByTestId('item-item-001');
+    await scan(`http://192.168.1.101:3001/s/${LABEL_001}`);
+    await waitFor(() =>
+      expect(screen.getByTestId('stocktake-last')).toHaveTextContent(
+        /^Last: the scanned label\s*Saved$/,
+      ),
+    );
+    expect(screen.getByTestId('stocktake-last').props.accessibilityLabel).toBe(
+      'Last: the scanned label Saved. No connection: the scanned label is saved and will be counted when back online.',
+    );
+    const [entry] = q.value.snapshot.entries;
+    expect(entry!.summary).toBe('Count the scanned label in Library Q4 audit');
+    expect(entry!.assetTag).toBe('');
+    expect(entry!.body).toEqual({ code: LABEL_001 });
+
+    offline = false;
+    await act(async () => {
+      await q.value.drain();
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('stocktake-last')).toHaveTextContent(/^Last: AT-001\s*Found$/),
+    );
+
+    // the same label again offline: the phone knows its tag now
+    offline = true;
+    await act(async () => {
+      jest.advanceTimersByTime(2500);
+    });
+    await scan(`http://192.168.1.101:3001/s/${LABEL_001}`);
+    await waitFor(() =>
+      expect(screen.getByTestId('stocktake-last')).toHaveTextContent(/^Last: AT-001\s*Saved$/),
+    );
+    expect(q.value.snapshot.entries.at(-1)!.summary).toBe('Count AT-001 in Library Q4 audit');
+    // a typed tag or a barcode stays as is
+    await act(async () => {
+      jest.advanceTimersByTime(2500);
+    });
+    await scan('AT-002');
+    await waitFor(() =>
+      expect(screen.getByTestId('stocktake-last')).toHaveTextContent(/^Last: AT-002\s*Saved$/),
+    );
   });
 
   it('a closed stocktake refuses the scan (409): shown, never queued, scanning stops', async () => {

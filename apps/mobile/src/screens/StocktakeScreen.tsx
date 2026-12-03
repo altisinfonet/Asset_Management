@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { isOtherDone } from '@/lib/actions';
 import { NetworkError } from '@/lib/auth-client';
+import { rememberLabel, SCANNED_LABEL, sentenceStart, shownCode } from '@/lib/label-names';
 import type { OutboxEntry, SubmitOutcome } from '@/lib/outbox';
 import type { OutboxValue } from '@/lib/outbox-context';
 import { problemOf } from '@/lib/problem';
@@ -128,6 +129,8 @@ const haptics: Haptic = {
 
 interface Last {
   label: string;
+  /** The label is words ("the scanned label"), not a tag or code: not set in the code font. */
+  plain?: boolean;
   word: string;
   tone: 'success' | 'warning' | 'danger' | 'info';
   /** What the asset card opens with (none for an unknown code or a scan not sent yet). */
@@ -361,7 +364,9 @@ export function StocktakeScreen({
       if (entry.kind === 'stocktake-scan') {
         inFlight.current.delete(String(entry.body.code));
         if (outcome.status === 'done' && isOtherDone(outcome.done)) {
-          onScanAnswer(outcome.done.data as ScanResult, true);
+          const result = outcome.done.data as ScanResult;
+          rememberLabel(String(entry.body.code), result.item.asset_tag);
+          onScanAnswer(result, true);
         } else if (outcome.status === 'refused') refused(outcome.error);
       } else if (entry.kind === 'stocktake-mark' || entry.kind === 'stocktake-flag') {
         if (outcome.status === 'done' && isOtherDone(outcome.done) && live.current) {
@@ -396,19 +401,25 @@ export function StocktakeScreen({
         feedbackRef.current.error();
         return;
       }
+      // Until the answer names it, a label code reads "the scanned label" (or the tag an earlier
+      // answer told); a typed tag or a barcode stays as is (B.51).
+      const label = shownCode(code);
+      const plain = label === SCANNED_LABEL;
+      const start = sentenceStart(label);
       if (inFlight.current.has(code)) {
         setLast({
-          label: code,
+          label,
+          plain,
           word: 'Already saved',
           tone: 'info',
           code: null,
-          text: `${code} is already saved and is counted when it reaches the server.`,
+          text: `${start} is already saved and is counted when it reaches the server.`,
         });
         feedbackRef.current.warning();
         return;
       }
       inFlight.current.add(code);
-      setLast({ label: code, word: 'Sending…', tone: 'info', code: null, text: `${code} sent.` });
+      setLast({ label, plain, word: 'Sending…', tone: 'info', code: null, text: `${start} sent.` });
       void (async () => {
         let outcome: SubmitOutcome;
         try {
@@ -427,16 +438,21 @@ export function StocktakeScreen({
         }
         if (outcome.status === 'done') {
           inFlight.current.delete(code);
-          if (isOtherDone(outcome.done)) onScanAnswer(outcome.done.data as ScanResult, false);
+          if (isOtherDone(outcome.done)) {
+            const result = outcome.done.data as ScanResult;
+            rememberLabel(code, result.item.asset_tag);
+            onScanAnswer(result, false);
+          }
         } else if (outcome.status === 'queued') {
           // Kept with its key: counted (once) when the queue sends it.
           if (!live.current) return;
           setLast({
-            label: code,
+            label,
+            plain,
             word: 'Saved',
             tone: 'warning',
             code: null,
-            text: `No connection: ${code} is saved and will be counted when back online.`,
+            text: `No connection: ${label} is saved and will be counted when back online.`,
           });
           feedbackRef.current.warning();
           if (outcome.entry.error?.code === 'behind') kickDrain();
@@ -445,11 +461,12 @@ export function StocktakeScreen({
           if (!live.current) return;
           const explained = explainStocktakeFailure(outcome.error);
           setLast({
-            label: code,
+            label,
+            plain,
             word: explained.title,
             tone: 'danger',
             code: null,
-            text: `${code}: ${explained.body}`,
+            text: `${start}: ${explained.body}`,
           });
           refused(outcome.error);
         }
@@ -742,7 +759,9 @@ export function StocktakeScreen({
             >
               <RNText style={[t.text.body, t.font.regular, { color: t.colors.text }]}>
                 {'Last: '}
-                <RNText style={t.font.monoSemibold}>{last.label}</RNText>
+                <RNText style={last.plain ? t.font.semibold : t.font.monoSemibold}>
+                  {last.label}
+                </RNText>
                 {last.detail ? `: ${last.detail}` : ''}
               </RNText>
               <Badge

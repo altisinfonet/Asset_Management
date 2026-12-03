@@ -142,6 +142,24 @@ export function mobileContrastPairs(): Array<[string, string, ContrastKind]> {
   return pairs;
 }
 
+/**
+ * Every accent preset in every scheme (`tokens.mobile.accents`, ED-55): the preset's brand and accent
+ * replace the scheme's, then every mobile pair is checked; the result's `mode` is `preset/scheme`.
+ */
+export function checkMobileAccentContrast(
+  color: Record<string, ColorMode>,
+  accents: Record<string, Record<string, ColorMode>>,
+): ContrastResult[] {
+  const results: ContrastResult[] = [];
+  for (const [preset, schemes] of Object.entries(accents)) {
+    for (const [scheme, overlay] of Object.entries(schemes)) {
+      const merged = { [`${preset}/${scheme}`]: { ...color[scheme], ...overlay } };
+      results.push(...checkMobileContrast(merged));
+    }
+  }
+  return results;
+}
+
 /** Check every mobile pair in every scheme of `tokens.mobile.color`. */
 export function checkMobileContrast(color: Record<string, ColorMode>): ContrastResult[] {
   const results: ContrastResult[] = [];

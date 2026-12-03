@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TEXT_MIN_RATIO,
   UI_MIN_RATIO,
+  checkMobileAccentContrast,
   checkMobileContrast,
   checkTokenContrast,
   contrastPairs,
@@ -115,5 +116,53 @@ describe('mobile palette contrast (ED-55, WCAG 2.2 AA in both schemes)', () => {
     broken.light!.accent!.text = '#2DE1C2'; // the dark scheme's mint on white
     const failures = checkMobileContrast(broken).filter((r) => !r.pass);
     expect(failures.some((r) => r.mode === 'light' && r.fg === 'accent.text')).toBe(true);
+  });
+});
+
+describe('mobile accent presets (ED-55): every preset in both schemes is AA', () => {
+  const accents = tokens.mobile.accents as unknown as Record<
+    string,
+    Record<string, Record<string, unknown>>
+  >;
+  const results = checkMobileAccentContrast(
+    tokens.mobile.color as unknown as Record<string, Record<string, unknown>>,
+    accents,
+  );
+
+  it('has the five presets, violet-pink first and equal to the scheme defaults', () => {
+    expect(Object.keys(tokens.mobile.accents)).toEqual([
+      'violet-pink',
+      'teal',
+      'blue',
+      'orange',
+      'green',
+    ]);
+    for (const scheme of ['light', 'dark'] as const) {
+      expect(tokens.mobile.accents['violet-pink'][scheme].brand).toEqual(
+        tokens.mobile.color[scheme].brand,
+      );
+      expect(tokens.mobile.accents['violet-pink'][scheme].accent).toEqual(
+        tokens.mobile.color[scheme].accent,
+      );
+    }
+    expect(results).toHaveLength(5 * 2 * mobileContrastPairs().length);
+  });
+
+  it('white on every gradient stop and the accent on every surface pass in every preset and scheme', () => {
+    const failures = results
+      .filter((r) => !r.pass)
+      .map(
+        (r) =>
+          `${r.mode} ${r.fg} ${r.fgHex} on ${r.bg} ${r.bgHex}: ${r.ratio.toFixed(2)} < ${r.required}`,
+      );
+    expect(failures).toEqual([]);
+  });
+
+  it('status colours do not depend on the preset', () => {
+    for (const preset of Object.values(accents)) {
+      for (const scheme of Object.values(preset)) {
+        expect(Object.keys(scheme).sort()).toEqual(['accent', 'brand']);
+      }
+    }
   });
 });

@@ -116,6 +116,8 @@ export function buildModel(json) {
         light: nestedColors(json.mobile.color.light),
         dark: nestedColors(json.mobile.color.dark),
       },
+      // The accent presets a person picks on the phone: brand gradient and accent per scheme.
+      accents: nestedColors(json.mobile['accent-presets']),
       radius: mapGroup(json.mobile.radius, toNumber),
       size: mapGroup(json.mobile.size, toNumber),
     },
@@ -150,6 +152,7 @@ export type ThemeName = 'light' | 'dark';
 export type ColorName = keyof (typeof colorVars)['light'];
 export type ThemeColors = (typeof tokens)['color'][ThemeName];
 export type MobileColors = (typeof tokens)['mobile']['color'][ThemeName];
+export type MobileAccent = keyof (typeof tokens)['mobile']['accents'];
 `;
 }
 

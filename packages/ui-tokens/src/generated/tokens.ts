@@ -398,6 +398,178 @@ export const tokens = {
         }
       }
     },
+    "accents": {
+      "violet-pink": {
+        "dark": {
+          "brand": {
+            "start": "#7C3AED",
+            "mid": "#A62BB0",
+            "end": "#C8237A",
+            "on": "#FFFFFF",
+            "on-muted": "#FAF0FF",
+            "glow": "#EC4899"
+          },
+          "accent": {
+            "solid": "#2DE1C2",
+            "on": "#0B2B27",
+            "text": "#2DE1C2",
+            "subtle": "#2A4962"
+          }
+        },
+        "light": {
+          "brand": {
+            "start": "#7C3AED",
+            "mid": "#A62BB0",
+            "end": "#C8237A",
+            "on": "#FFFFFF",
+            "on-muted": "#FAF0FF",
+            "glow": "#EC4899"
+          },
+          "accent": {
+            "solid": "#0A7A69",
+            "on": "#FFFFFF",
+            "text": "#08705F",
+            "subtle": "#DDF5EF"
+          }
+        }
+      },
+      "teal": {
+        "dark": {
+          "brand": {
+            "start": "#0F766E",
+            "mid": "#0E7490",
+            "end": "#155E75",
+            "on": "#FFFFFF",
+            "on-muted": "#F0FDFA",
+            "glow": "#2DD4BF"
+          },
+          "accent": {
+            "solid": "#2DD4BF",
+            "on": "#042F2E",
+            "text": "#2DD4BF",
+            "subtle": "#2A4761"
+          }
+        },
+        "light": {
+          "brand": {
+            "start": "#0F766E",
+            "mid": "#0E7490",
+            "end": "#155E75",
+            "on": "#FFFFFF",
+            "on-muted": "#F0FDFA",
+            "glow": "#14B8A6"
+          },
+          "accent": {
+            "solid": "#0F766E",
+            "on": "#FFFFFF",
+            "text": "#0F766E",
+            "subtle": "#DDF3F0"
+          }
+        }
+      },
+      "blue": {
+        "dark": {
+          "brand": {
+            "start": "#2563EB",
+            "mid": "#1D4ED8",
+            "end": "#4338CA",
+            "on": "#FFFFFF",
+            "on-muted": "#EFF6FF",
+            "glow": "#60A5FA"
+          },
+          "accent": {
+            "solid": "#93C5FD",
+            "on": "#04152E",
+            "text": "#93C5FD",
+            "subtle": "#324069"
+          }
+        },
+        "light": {
+          "brand": {
+            "start": "#2563EB",
+            "mid": "#1D4ED8",
+            "end": "#4338CA",
+            "on": "#FFFFFF",
+            "on-muted": "#EFF6FF",
+            "glow": "#3B82F6"
+          },
+          "accent": {
+            "solid": "#1D4ED8",
+            "on": "#FFFFFF",
+            "text": "#1D4ED8",
+            "subtle": "#E0EAFF"
+          }
+        }
+      },
+      "orange": {
+        "dark": {
+          "brand": {
+            "start": "#C2410C",
+            "mid": "#B23A0E",
+            "end": "#9A3412",
+            "on": "#FFFFFF",
+            "on-muted": "#FFF7ED",
+            "glow": "#FB923C"
+          },
+          "accent": {
+            "solid": "#FB923C",
+            "on": "#2A1000",
+            "text": "#FDBA74",
+            "subtle": "#473E4F"
+          }
+        },
+        "light": {
+          "brand": {
+            "start": "#C2410C",
+            "mid": "#B23A0E",
+            "end": "#9A3412",
+            "on": "#FFFFFF",
+            "on-muted": "#FFF7ED",
+            "glow": "#F97316"
+          },
+          "accent": {
+            "solid": "#C2410C",
+            "on": "#FFFFFF",
+            "text": "#B23C0C",
+            "subtle": "#FFEDD5"
+          }
+        }
+      },
+      "green": {
+        "dark": {
+          "brand": {
+            "start": "#15803D",
+            "mid": "#157A3A",
+            "end": "#166534",
+            "on": "#FFFFFF",
+            "on-muted": "#F0FDF4",
+            "glow": "#4ADE80"
+          },
+          "accent": {
+            "solid": "#4ADE80",
+            "on": "#052E16",
+            "text": "#4ADE80",
+            "subtle": "#2F4858"
+          }
+        },
+        "light": {
+          "brand": {
+            "start": "#15803D",
+            "mid": "#157A3A",
+            "end": "#166534",
+            "on": "#FFFFFF",
+            "on-muted": "#F0FDF4",
+            "glow": "#22C55E"
+          },
+          "accent": {
+            "solid": "#15803D",
+            "on": "#FFFFFF",
+            "text": "#166534",
+            "subtle": "#DCFCE7"
+          }
+        }
+      }
+    },
     "radius": {
       "button": 12,
       "card": 16,
@@ -513,3 +685,4 @@ export type ThemeName = 'light' | 'dark';
 export type ColorName = keyof (typeof colorVars)['light'];
 export type ThemeColors = (typeof tokens)['color'][ThemeName];
 export type MobileColors = (typeof tokens)['mobile']['color'][ThemeName];
+export type MobileAccent = keyof (typeof tokens)['mobile']['accents'];

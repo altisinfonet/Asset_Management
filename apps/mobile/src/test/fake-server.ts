@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { versionAtLeast } from '@assettracker/schemas';
 
 /**
  * A small in-memory stand-in for the mobile sign-in of the API (M3-AUTH-01), close enough to test the
@@ -6,8 +7,17 @@ import { createHash } from 'node:crypto';
  */
 export class FakeServer {
   readonly base = 'https://assets.example.test';
-  calls: Array<{ method: string; path: string; body?: Record<string, unknown>; auth?: string }> =
-    [];
+  calls: Array<{
+    method: string;
+    path: string;
+    body?: Record<string, unknown>;
+    auth?: string;
+    appVersion?: string;
+  }> = [];
+  /** The minimum app version (ED-56): announced on answers to requests with `X-App-Version`, older refused. */
+  minAppVersion: string | null = null;
+  latestAppVersion: string | null = null;
+  private versionHeaders: Record<string, string> = {};
   password = 'correct horse';
   mfa = false;
   organisations: Array<{ slug: string; name: string }> | null = null;
@@ -22,7 +32,7 @@ export class FakeServer {
   private json(status: number, body: unknown): Response {
     return new Response(JSON.stringify(body), {
       status,
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...this.versionHeaders },
     });
   }
 
@@ -54,12 +64,29 @@ export class FakeServer {
     const text = await request.text();
     const body = text ? (JSON.parse(text) as Record<string, unknown>) : undefined;
     const auth = request.headers.get('authorization') ?? undefined;
+    const appVersion = request.headers.get('x-app-version') ?? undefined;
     this.calls.push({
       method: request.method,
       path: url.pathname,
       ...(body ? { body } : {}),
       ...(auth ? { auth } : {}),
+      ...(appVersion ? { appVersion } : {}),
     });
+    this.versionHeaders =
+      appVersion && this.minAppVersion
+        ? {
+            'x-app-min-version': this.minAppVersion,
+            ...(this.latestAppVersion ? { 'x-app-latest-version': this.latestAppVersion } : {}),
+          }
+        : {};
+    if (
+      appVersion &&
+      this.minAppVersion &&
+      !versionAtLeast(appVersion, this.minAppVersion) &&
+      url.pathname !== '/v1/capabilities'
+    ) {
+      return this.json(426, { status: 426, code: 'app-update-required' });
+    }
 
     switch (url.pathname) {
       case '/v1/auth/mobile/authorize': {

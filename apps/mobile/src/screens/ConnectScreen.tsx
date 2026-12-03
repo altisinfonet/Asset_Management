@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { appVersionGate } from '@/lib/app-update';
 import { ALLOW_HTTP, APP_VERSION } from '@/lib/config';
 import { checkServer, SERVER_MESSAGES } from '@/lib/server';
 import type { StoredServer } from '@/lib/storage';
@@ -45,7 +46,11 @@ export function ConnectScreen({
         ...(fetchFn ? { fetch: fetchFn } : {}),
       });
       if (!result.ok) {
-        setError(SERVER_MESSAGES[result.reason]);
+        setError(
+          result.reason === 'app-too-old' && result.minAppVersion
+            ? `This server needs version ${result.minAppVersion} or newer of the app; this app is ${APP_VERSION}. Update the app and try again.`
+            : SERVER_MESSAGES[result.reason],
+        );
         return;
       }
       await onConnected({
@@ -55,6 +60,8 @@ export function ConnectScreen({
         clientId: result.capabilities.mobile.client_id,
         redirectUri: result.capabilities.mobile.redirect_uris[0]!,
       });
+      // The newest release this server knows of (the "A newer version" banner; ED-56).
+      appVersionGate.fromCapabilities(result.capabilities);
     } finally {
       setBusy(false);
     }

@@ -30,6 +30,7 @@ import {
 } from '@/ui/kit';
 import { OutboxBanner } from '@/ui/OutboxBanner';
 import { type Theme, useTheme } from '@/ui/theme';
+import { UpdateAvailableBanner } from '@/ui/UpdateGate';
 
 type Asset = components['schemas']['Asset'];
 
@@ -199,6 +200,8 @@ export function HomeScreen({
           </Pressable>
         ) : null}
       </View>
+
+      <UpdateAvailableBanner />
 
       {outbox ? (
         <OutboxBanner

@@ -17,6 +17,8 @@ export const KEYS = {
   theme: 'at.theme.v1',
   /** Accent preset (`teal`, `blue`...); absent = violet-pink (ED-55). */
   accent: 'at.accent.v1',
+  /** The newest app release whose "A newer version is available" banner was dismissed (ED-56). */
+  updateDismissed: 'at.update-dismissed.v1',
 } as const;
 
 export interface StoredServer {

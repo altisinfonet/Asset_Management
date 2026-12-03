@@ -1,4 +1,4 @@
-import { AuthError, NetworkError } from './auth-client';
+import { AuthError, NetworkError, UpdateRequiredError } from './auth-client';
 import { type ActionBody, type ActionDone, type ActionKind, explainAction } from './actions';
 import { isTransientRefusal, onlyPhotosRefused, refusedPhotoIndexes } from './custody';
 import { PhotoError, type PhotoUpload } from './custody-api';
@@ -329,7 +329,12 @@ export class Outbox {
             continue;
           }
           blocked.add(entry.assetId);
-          if (outcome.status === 'queued' && entry.error?.code === 'network') break;
+          // No connection, or the server needs a newer app (ED-56): the rest waits too.
+          if (
+            outcome.status === 'queued' &&
+            (entry.error?.code === 'network' || entry.error?.code === 'app-update-required')
+          )
+            break;
         }
       } finally {
         this.draining = false;
@@ -425,8 +430,19 @@ export class Outbox {
   }
 
   private async keepWaiting(entry: OutboxEntry, err: unknown): Promise<SubmitOutcome> {
-    const explained = explainAction(entry.kind, err);
     entry.state = 'waiting';
+    if (err instanceof UpdateRequiredError) {
+      // Refused before anything was done (ED-56): kept with its key and body, sent after the update.
+      entry.error = {
+        title: 'Waiting for the app update',
+        body: 'This server needs a newer version of the app. The action is kept on this phone and sent after you update.',
+        status: 426,
+        code: 'app-update-required',
+      };
+      await this.persist();
+      return { status: 'queued', entry };
+    }
+    const explained = explainAction(entry.kind, err);
     entry.error = {
       title: explained.title,
       body: explained.body,

@@ -1,4 +1,5 @@
 import {
+  APP_VERSION_HEADER,
   type CapabilitiesResponse,
   capabilitiesResponseSchema,
   healthResponseSchema,
@@ -24,6 +25,20 @@ export type ServerCheck =
       minAppVersion?: string;
     };
 
+/** Fetches `GET /v1/capabilities` of a stored server (Update required's Check again); null when unreadable. */
+export async function fetchCapabilities(
+  url: string,
+  opts: { appVersion: string; fetch?: typeof fetch },
+): Promise<CapabilitiesResponse | null> {
+  try {
+    const res = await getJson(opts.fetch ?? fetch, `${url}/v1/capabilities`, opts.appVersion);
+    const parsed = capabilitiesResponseSchema.safeParse(res.body);
+    return res.status === 200 && parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
 /** What the connect screen says for each failure (plain language, no jargon beyond the URL). */
 export const SERVER_MESSAGES: Record<Exclude<ServerCheck, { ok: true }>['reason'], string> = {
   empty: 'Enter the address of your Asset Tracker server.',
@@ -44,12 +59,14 @@ const TIMEOUT_MS = 8000;
 async function getJson(
   fetchFn: typeof fetch,
   url: string,
+  appVersion: string,
 ): Promise<{ status: number; body: unknown }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const res = await fetchFn(url, {
-      headers: { accept: 'application/json' },
+      // The app's version (ED-56), as on every request to the server.
+      headers: { accept: 'application/json', [APP_VERSION_HEADER]: appVersion },
       signal: controller.signal,
     });
     let body: unknown = null;
@@ -80,7 +97,7 @@ export async function checkServer(
 
   let health: { status: number; body: unknown };
   try {
-    health = await getJson(fetchFn, `${url}/v1/health`);
+    health = await getJson(fetchFn, `${url}/v1/health`, opts.appVersion);
   } catch {
     return { ok: false, reason: 'unreachable', url };
   }
@@ -90,7 +107,7 @@ export async function checkServer(
 
   let caps: { status: number; body: unknown };
   try {
-    caps = await getJson(fetchFn, `${url}/v1/capabilities`);
+    caps = await getJson(fetchFn, `${url}/v1/capabilities`, opts.appVersion);
   } catch {
     return { ok: false, reason: 'unreachable', url };
   }

@@ -17,12 +17,13 @@ import { SessionProvider } from '@/lib/session';
 import { StocktakeMemoryProvider } from '@/lib/stocktake-context';
 import { useThemePreferenceState } from '@/lib/theme-preference';
 import { ThemeProvider, useTheme } from '@/ui/theme';
+import { UpdateGate } from '@/ui/UpdateGate';
 
 /**
  * Root: the theme of the person's choice (System / Light / Dark and the accent colour, ED-55) with Inter and JetBrains Mono
  * (bundled with the app, never fetched; the system font shows until they load), the session (server,
  * sign-in), the retry queue and the stocktake memory bound to it, and a header-less stack; each screen
- * draws its own header.
+ * draws its own header. Update required (ED-56) covers the stack while the server refuses this app version.
  */
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -60,12 +61,15 @@ function Root() {
   return (
     <>
       <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: t.colors.bg },
-        }}
-      />
+      {/* Update required over everything when the server no longer serves this version (ED-56). */}
+      <UpdateGate>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: t.colors.bg },
+          }}
+        />
+      </UpdateGate>
     </>
   );
 }

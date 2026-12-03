@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { AppState, Platform } from 'react-native';
+import { appVersionGate } from './app-update';
 import { clearHandoffs } from './asset-card';
 import { AuthClient, AuthError, type SignOutReason } from './auth-client';
 import { forgetLabels } from './label-names';
@@ -103,6 +104,7 @@ export function SessionProvider({
           platform: platform(),
         },
         createPkce: createPkcePair,
+        versionGate: appVersionGate,
         ...(fetchFn ? { fetch: fetchFn } : {}),
       });
       unsubscribe.current?.();
@@ -190,6 +192,7 @@ export function SessionProvider({
     auth,
     api,
     async connect(s) {
+      appVersionGate.reset();
       await servers.save(s);
       await tokens.clear();
       setServer(s);
@@ -200,6 +203,7 @@ export function SessionProvider({
     async forgetServer() {
       await auth?.signOut();
       await servers.clear();
+      appVersionGate.reset();
       setServer(null);
       setAuth(null);
       setPhase('connect');

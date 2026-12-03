@@ -1,3 +1,4 @@
+import { type AppVersionGate, versionedFetch } from './app-version';
 import type { PkcePair } from './pkce';
 import type { StoredTokens, TokenStore } from './storage';
 
@@ -48,6 +49,19 @@ export class NetworkError extends Error {
   }
 }
 
+/**
+ * The server no longer serves this app version (`426 app-update-required`, ED-56). Nothing was done on
+ * the server; to the retry queue it is "no answer": the action is kept and sent after the update. The
+ * app shows Update required meanwhile.
+ */
+export class UpdateRequiredError extends NetworkError {
+  readonly code = 'app-update-required';
+  constructor(message = 'This server needs a newer version of the app.') {
+    super(message);
+    this.name = 'UpdateRequiredError';
+  }
+}
+
 /** Codes after which the stored tokens are worthless: wipe and sign in again. */
 const ENDED = new Set([
   'device-signed-out',
@@ -73,6 +87,8 @@ export interface AuthClientDeps {
   createPkce: () => Promise<PkcePair>;
   fetch?: typeof fetch;
   now?: () => number;
+  /** Sends the app version and hears the server's minimum (ED-56): the app passes its one gate (`app-update.ts`). */
+  versionGate?: AppVersionGate;
 }
 
 export class AuthClient {
@@ -83,7 +99,8 @@ export class AuthClient {
   private readonly listeners = new Set<(reason: SignOutReason) => void>();
 
   constructor(private readonly deps: AuthClientDeps) {
-    this.fetchFn = deps.fetch ?? ((input, init) => fetch(input, init));
+    const base = deps.fetch ?? ((input, init) => fetch(input, init));
+    this.fetchFn = deps.versionGate ? versionedFetch(base, deps.versionGate) : base;
     this.now = deps.now ?? Date.now;
   }
 
@@ -255,10 +272,12 @@ export class AuthClient {
       }
     };
     let res = await attempt(await this.accessToken());
+    if (res.status === 426) throw new UpdateRequiredError();
     if (res.status !== 401) return res;
     const code = await problemCode(res.clone());
     if (code === 'access-token-expired') {
       res = await attempt((await this.refresh()).access);
+      if (res.status === 426) throw new UpdateRequiredError();
       if (res.status !== 401) return res;
     }
     const final = code === 'access-token-expired' ? await problemCode(res.clone()) : code;
@@ -306,6 +325,7 @@ export class AuthClient {
     } catch {
       throw new NetworkError();
     }
+    if (res.status === 426) throw new UpdateRequiredError();
     const text = await res.text();
     let json: Record<string, unknown> = {};
     try {
@@ -337,6 +357,8 @@ async function problemCode(res: Response): Promise<string | undefined> {
 
 /** The sentence the sign-in screen shows for a failed step. */
 export function signInMessage(err: unknown): string {
+  if (err instanceof UpdateRequiredError)
+    return 'This server needs a newer version of the app. Update the app, then sign in.';
   if (err instanceof NetworkError)
     return 'No connection to the server. Check the network and try again.';
   if (!(err instanceof AuthError)) return 'Something went wrong. Try again.';

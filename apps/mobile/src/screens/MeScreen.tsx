@@ -1,7 +1,9 @@
 import { tokens } from '@assettracker/ui-tokens';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Pressable, Text as RNText, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, Text as RNText, StyleSheet, View } from 'react-native';
+import { useAppUpdate } from '@/lib/app-update';
+import { APP_LINKS, type AppLinks } from '@/lib/config';
 import { roleLabel } from '@/lib/home';
 import { type ScanTiming, summarizeTimings } from '@/lib/scan-timings';
 import type { Me } from '@/lib/session';
@@ -14,7 +16,9 @@ import { useTheme, useThemePreference } from '@/ui/theme';
 /**
  * "Me" (navigation map, redesigned in 0.3.6): who, which organisation and server, the scan-to-result
  * times of this sign-in (M3-SCAN-01), the Appearance of the app on this phone (System / Light / Dark
- * and the accent colour, ED-55; applied at once, kept on the phone), sign out and change server.
+ * and the accent colour, ED-55; applied at once, kept on the phone), About (the app version and whether
+ * a newer one is out, the privacy policy and support pages from app config; ED-56, M3-QA-02), sign out
+ * and change server.
  */
 export function MeScreen({
   me,
@@ -22,14 +26,19 @@ export function MeScreen({
   scanTimings = [],
   onSignOut,
   onChangeServer,
+  links = APP_LINKS,
+  openLink = (url: string) => void Linking.openURL(url).catch(() => undefined),
 }: {
   me: Me | null;
   server: StoredServer | null;
   scanTimings?: readonly ScanTiming[];
   onSignOut: () => Promise<void>;
   onChangeServer: () => Promise<void>;
+  links?: AppLinks;
+  openLink?: (url: string) => void;
 }) {
   const t = useTheme();
+  const update = useAppUpdate();
   const appearance = useThemePreference();
   const [busy, setBusy] = useState(false);
   const name = me?.user.display_name ?? 'Signed in';
@@ -173,6 +182,51 @@ export function MeScreen({
           </View>
         </Card>
       ) : null}
+
+      <Card style={{ paddingVertical: t.space[1] }}>
+        <ListItem
+          title="App version"
+          subtitle={update.appVersion}
+          mono
+          icon="smartphone"
+          iconColor={t.colors.primary.text}
+          badge={
+            update.required
+              ? { label: 'Update required', tone: 'danger' }
+              : update.available && update.latestVersion
+                ? { label: `${update.latestVersion} available`, tone: 'info' }
+                : null
+          }
+          testID="about-version"
+        />
+        <ListItem
+          title="Privacy policy"
+          subtitle={links.privacy ? null : 'Not published yet'}
+          icon="lock"
+          iconColor={t.colors.violet.text}
+          {...(links.privacy
+            ? {
+                onPress: () => openLink(links.privacy!),
+                accessibilityHint: 'Opens the privacy policy in the browser',
+              }
+            : {})}
+          testID="about-privacy"
+        />
+        <ListItem
+          title="Help and support"
+          subtitle={links.support ? null : "Ask your organisation's administrator"}
+          icon="life-buoy"
+          iconColor={t.colors.info.text}
+          {...(links.support
+            ? {
+                onPress: () => openLink(links.support!),
+                accessibilityHint: 'Opens the support page in the browser',
+              }
+            : {})}
+          last
+          testID="about-support"
+        />
+      </Card>
 
       <Banner tone="info">
         This phone is listed under Security in the web app, where it can also be signed out.

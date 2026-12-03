@@ -8,17 +8,28 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "app.assettracker.mobile",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
-      "package": "app.assettracker.mobile"
+      "package": "app.assettracker.mobile",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "plugins": [
       "expo-router",
       [
         "expo-camera",
         {
-          "cameraPermission": "Asset Tracker uses the camera to scan the setup QR code and asset labels, and to photograph assets when you check them out or in.",
+          "cameraPermission": "Asset Tracker uses the camera to scan asset labels and the setup QR code, and to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -26,13 +37,21 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Asset Tracker lets you choose a photo of an asset to attach to a check-out or check-in.",
-          "cameraPermission": "Asset Tracker uses the camera to photograph assets when you check them out or in.",
+          "photosPermission": "Asset Tracker lets you choose photos from your library to attach to a check-out, check-in, repair or new asset. Only the photos you choose are uploaded.",
+          "cameraPermission": "Asset Tracker uses the camera to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
           "microphonePermission": false
         }
       ],
       "expo-secure-store"
     ],
+    "extra": {
+      "links": {
+        "storeIos": "",
+        "storeAndroid": "",
+        "privacy": "",
+        "support": ""
+      }
+    },
     "experiments": {
       "typedRoutes": false
     }

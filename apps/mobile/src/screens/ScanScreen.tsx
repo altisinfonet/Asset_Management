@@ -111,15 +111,20 @@ export function ScanScreen({
     };
   }, []);
 
-  // Back on the scanner (from the card, another tab): ready for the next label at once; the label
-  // just looked up, probably still in view, waits one repeat window.
+  // Back on the scanner (from the card, the create sheet, another tab): ready for the next label at
+  // once; the label just looked up, probably still in view, waits one repeat window. An answer left
+  // on screen ("No asset with that label") is old by then (the asset may have just been created), so
+  // it goes and the camera reads again (B.51).
+  const wasActive = useRef(active);
   useEffect(() => {
     if (active) {
       gate.current.resume(now());
       setBusy(false);
+      if (!wasActive.current) setProblem(null);
     } else {
       setTorch(false);
     }
+    wasActive.current = active;
   }, [active, now]);
 
   // Coming back from the phone's settings: read the camera permission again.

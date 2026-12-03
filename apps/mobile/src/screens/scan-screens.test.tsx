@@ -198,6 +198,82 @@ describe('ScanScreen: a read', () => {
     expect(onOpenAsset).not.toHaveBeenCalled();
   });
 
+  it('back from Create asset (cancelled, or the new card opened): the old answer goes and the camera reads again (B.51)', async () => {
+    let created = false;
+    const api = fakeApi((code) =>
+      created && code === 'AT-00950'
+        ? found(asset({ label_code: 'NEWLABEL', asset_tag: 'AT-00950' }))
+        : new ApiError('not found', 404),
+    );
+    const onOpenAsset = jest.fn();
+    const onCreate = jest.fn();
+    const ui = (active: boolean) => (
+      <ScanScreen
+        api={api}
+        active={active}
+        onOpenAsset={onOpenAsset}
+        onCreate={onCreate}
+        now={now}
+        feedback={feedback()}
+      />
+    );
+    const view = await wrap(ui(true));
+    await read('AT-00950');
+    expect(await screen.findByText('No asset with that label')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-asset'));
+    expect(onCreate).toHaveBeenCalledWith('AT-00950');
+
+    // the create sheet covers the scanner; Cancel brings it back
+    t = 3000;
+    await view.rerender(<SafeAreaProvider initialMetrics={metrics}>{ui(false)}</SafeAreaProvider>);
+    t = 4000;
+    await view.rerender(<SafeAreaProvider initialMetrics={metrics}>{ui(true)}</SafeAreaProvider>);
+    expect(screen.queryByText('No asset with that label')).toBeNull();
+    expect(screen.queryByTestId('scan-problem')).toBeNull();
+    // the label still in view waits one repeat window; then it is read again
+    await read('AT-00950');
+    expect(api.GET).toHaveBeenCalledTimes(1);
+    t = 6500;
+    await read('AT-00950');
+    await waitFor(() => expect(api.GET).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('No asset with that label')).toBeTruthy();
+
+    // this time the asset is created and its card opened; back from the card: ready again
+    await fireEvent.press(screen.getByTestId('create-asset'));
+    created = true;
+    t = 8000;
+    await view.rerender(<SafeAreaProvider initialMetrics={metrics}>{ui(false)}</SafeAreaProvider>);
+    t = 20_000;
+    await view.rerender(<SafeAreaProvider initialMetrics={metrics}>{ui(true)}</SafeAreaProvider>);
+    expect(screen.queryByText('No asset with that label')).toBeNull();
+    t = 22_500;
+    await read('AT-00950');
+    await waitFor(() => expect(onOpenAsset).toHaveBeenCalledWith('NEWLABEL'));
+  });
+
+  it('an answer on screen stays while the scanner stays in front (only Try again clears it)', async () => {
+    const api = fakeApi(() => new ApiError('not found', 404));
+    const ui = (subtitle: string) => (
+      <ScanScreen
+        api={api}
+        active
+        subtitle={subtitle}
+        onOpenAsset={jest.fn()}
+        now={now}
+        feedback={feedback()}
+      />
+    );
+    const view = await wrap(ui('Look up an asset'));
+    await read('ZZ99ZZ99');
+    expect(await screen.findByText('No asset with that label')).toBeTruthy();
+    await view.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        {ui('Scan the asset to check out')}
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByText('No asset with that label')).toBeTruthy();
+  });
+
   it.each([
     [new ApiError('conflict', 409), 'Several assets have this serial number'],
     [new ApiError('slow down', 429, {}, 120), 'Too many lookups found nothing'],
@@ -270,6 +346,35 @@ describe('ScanScreen: continuous scan', () => {
     await waitFor(() => expect(screen.getByTestId('last-chip')).toHaveTextContent(/T-CCCC3333/));
     await fireEvent.press(screen.getByTestId('last-chip'));
     await waitFor(() => expect(onOpenAsset).toHaveBeenCalledWith('CCCC3333'));
+  });
+
+  it('back on the scanner (B.51): still continuous, the Last line kept, the next label read', async () => {
+    const api = fakeApi((code) =>
+      found(asset({ label_code: code, asset_tag: `T-${code}`, name: `Asset ${code}` })),
+    );
+    const onOpenAsset = jest.fn();
+    const ui = (active: boolean) => (
+      <ScanScreen
+        api={api}
+        active={active}
+        onOpenAsset={onOpenAsset}
+        now={now}
+        feedback={feedback()}
+      />
+    );
+    const view = await wrap(ui(true));
+    await fireEvent(screen.getByTestId('continuous'), 'valueChange', true);
+    await read('AAAA1111');
+    await waitFor(() => expect(screen.getByTestId('last-chip')).toHaveTextContent(/T-AAAA1111/));
+    t = 2000;
+    await view.rerender(<SafeAreaProvider initialMetrics={metrics}>{ui(false)}</SafeAreaProvider>);
+    await view.rerender(<SafeAreaProvider initialMetrics={metrics}>{ui(true)}</SafeAreaProvider>);
+    expect(screen.getByTestId('last-chip')).toHaveTextContent(/T-AAAA1111/);
+    expect(screen.getByTestId('continuous').props.value).toBe(true);
+    t = 2100;
+    await read('BBBB2222');
+    await waitFor(() => expect(screen.getByTestId('last-chip')).toHaveTextContent(/T-BBBB2222/));
+    expect(onOpenAsset).not.toHaveBeenCalled();
   });
 });
 

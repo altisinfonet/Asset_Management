@@ -993,6 +993,24 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
 
   /** Routes with no tenant-owned resource id in the request, with the reason they are exempt. */
   const EXEMPT: Record<string, string> = {
+    'post /v1/operator/auth/login':
+      'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+    'post /v1/operator/auth/logout':
+      'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+    'get /v1/operator/auth/me':
+      'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+    'get /v1/operator/organisations':
+      'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+    'post /v1/operator/organisations':
+      'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+    'post /v1/operator/organisations/:id/resend-invitation':
+      'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+    'post /v1/operator/organisations/:id/suspend':
+      'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+    'post /v1/operator/organisations/:id/reactivate':
+      'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+    'get /v1/operator/audit-events':
+      'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
     'get /healthz': 'probe: no tenant data',
     'get /readyz': 'probe: no tenant data',
     'get /v1/health': 'probe: no tenant data',
@@ -1785,7 +1803,13 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
    * that has no row of A and is not listed here (a new table must get a fixture row, so it is probed),
    * and for a listed table that does have rows (a stale entry).
    */
-  const NO_ROWS_OF_A: Record<string, string> = {};
+  const NO_ROWS_OF_A: Record<string, string> = {
+    // ED-58: control-plane rows about an organisation exist only once an operator acted on it (test/operator)
+    'identity.operator_audit':
+      'operator console audit log: no operator acts on the tenants of this file',
+    'identity.tenant_overview':
+      'operator console snapshot: taken only when an operator lists organisations',
+  };
 
   // the probe reads each table's truth as the owner (ADMIN_DATABASE_URL); without it the test is skipped
   it.skipIf(!env.adminUrl)(

@@ -877,6 +877,24 @@ describe.skipIf(!dbEnabled)(
 
     /** Routes that carry no location-bound record, with the reason (the tenant replay exempts the same). */
     const EXEMPT: Record<string, string> = {
+      'post /v1/operator/auth/login':
+        'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      'post /v1/operator/auth/logout':
+        'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      'get /v1/operator/auth/me':
+        'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      'get /v1/operator/organisations':
+        'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      'post /v1/operator/organisations':
+        'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      'post /v1/operator/organisations/:id/resend-invitation':
+        'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      'post /v1/operator/organisations/:id/suspend':
+        'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      'post /v1/operator/organisations/:id/reactivate':
+        'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      'get /v1/operator/audit-events':
+        'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
       'get /healthz': 'probe: no tenant data',
       'get /readyz': 'probe: no tenant data',
       'get /v1/health': 'probe: no tenant data',

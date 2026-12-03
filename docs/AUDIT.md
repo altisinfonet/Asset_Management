@@ -154,6 +154,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.51 | 2026-12-03 | The three phone-UI findings of B.50 fixed (unreleased, in 0.3.6) | The loan desk's badges are read again after every loan and return, a saved one sent, the desk in front again; offline a scanned QR label reads "the scanned label" (or the tag an earlier answer named) on the desk, the stocktake and the queue, and the sent line names the tag; the scanner drops its old answer on every return; no API change; mobile unit 346, live 95 (+2 skipped) both fetch variants, turbo 24/24 |
 | B.52 | 2026-12-03 | The minimum app version and the store-readiness assessment (unreleased, in 0.3.6) | `X-App-Version` on every app request, `X-App-Min-Version` / `X-App-Latest-Version` on the answers, `426 app-update-required` for an older app (web never checked), Update required with the queue kept, the newer-version banner, Me > About; store-readiness.md (24 rows: 6 OK, 7 fixed, 12 founder, 2 at M6), permission texts, Android blockedPermissions, encryption answer; ED-56; API e2e 911 direct and pooled, mobile unit 363, live 99 (+2 skipped) both fetch variants, turbo 24/24 |
 | B.53 | 2026-12-03 | Web camera scanning (unreleased, in 0.3.7) | **Scan with camera** in the scan panel, stocktake counting and the loan desk; the browser's `BarcodeDetector` or the lazy ZXing WebAssembly fallback (`.wasm` same-origin), a read through the field's own handler, single or continuous with the 2 s repeat window, plain problem messages, timings in memory only; ED-57; no API change; web unit 1036, web mock e2e 913 (a real ZXing decode of a painted QR), turbo 24/24 |
+| B.54 | 2026-12-03 | The operator console (unreleased, in 0.4.0) | Separate operator sign-in (email, password, TOTP always; own cookie, session, CSRF; CLI-only accounts), own database role `app_operator` that cannot read tenant data, organisations with counts only, create through bootstrapTenant with the owner invitation, resend, suspend and reactivate (requests and jobs refused, data kept), operator audit log; migration 0232; ED-58; API unit 717, API e2e 901 direct and pooled (0 skipped), web unit 1025, web mock e2e 921, turbo 24/24 |
 | B.55 | 2026-12-03 | Switch organisation on web and phone (M4-TOPS-02, unreleased, in 0.4.0) | Only the person's own organisations; never one without a reachable login (none, disabled, never taken up, suspended); no password, the target login's own code; old sign-in revoked; audited in both organisations; the phone's queue blocks the switch and is bound to its sign-in; API e2e 920/920 direct and pooled, mobile unit 378, live 101 (+2 skipped), web unit 1007, web mock e2e 913 |
 
 ### B.1 Desk validation - 2026-11-17
@@ -2348,6 +2349,88 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   camera switcher with real devices), a phone browser on the LAN `http://` address (the insecure message is unit-tested
   only), screen readers announcing the answers. The 0.3.7 section of the M3 checklist covers the PC part; the phones
   need an https address (Cloud beta) or localhost on the device.
+### B.54 The operator console - 2026-12-03 (unreleased, in 0.4.0)
+
+- **Scope:** branch `worktree-agent-a49f9e1c9a16f0bcf`, built from `main` `1f85655` and rebased on `ebe6405` (camera scanning B.53, Switch organisation B.55). M4-TOPS-01 (first story of M4, the Cloud
+  beta). Decision ED-58. Migration 0232; new database role `app_operator`; contract tag Operator (9 operations, 238 in
+  all with Switch organisation). Built on a fresh compose project `atops` (postgres, pgbouncer, mailpit, minio on ports 55433, 56432, 51025,
+  58025, 59000-59001; no ClamAV), created BEFORE the new role existed, so the upgrade path of an existing database was
+  exercised too.
+- **Database:** `01-roles.sql` creates `app_operator` (login, NOINHERIT, nothing else); compose re-applies the script on
+  every `up` (one-shot `postgres-roles`, `migrate` depends on it); PgBouncer userlist. Migration 0232: four `identity`
+  tables (`operator_account`, `operator_session`, `operator_audit`, `tenant_overview`), all classified `non-tenant`;
+  grants to `app_operator` only (no USAGE on schema `app`). Migration 0232 on the database without the role failed with
+  the documented message; after `docker compose run --rm postgres-roles` it applied, and `schema:lint` + role audit
+  were clean. `auditRoles` now checks `app_operator`'s exact privilege set (table and column level) and that
+  `app_user` holds nothing on the operator tables. Prisma schema regenerated with `db:pull`.
+- **API:** `src/operator` (OperatorModule, own pool as `app_operator`, global OperatorGuard for the new access rule
+  `operator`; the tenant AuthGuard returns early on it without reading tenant credentials), sign-in (email + password
+  + TOTP, one 401, replay refused, throttled from the audit log), sessions (own cookie, SameSite=Strict, 15 min / 4 h,
+  own CSRF), organisations (list with counts taken by the system under RLS into `tenant_overview`, create through
+  `bootstrapTenant` with the new `onCreated` hook queueing the owner's invitation in the same transaction, resend,
+  suspend / reactivate through `ControlPlaneService.setTenantStatus`), audit log with a cursor; CLI
+  `operator:create|reset|disable|list` over the owner connection. `Entitlements.plan` (`beta`). Contract through
+  `gen.mjs` (`x-operator`, scheme `operatorSession`), `gen-api-md` labels operator operations; API.md and api-client
+  regenerated; CI passes `OPERATOR_DATABASE_URL` to both e2e steps.
+- **Web:** `/operator`, `/operator/login`, `/operator/audit` outside the app shell, own API client and CSRF memory (no
+  tenant sign-out on an operator 401), MSW handlers for the 9 operations (mock operator `operator@assettracker.test`,
+  password `operator console passphrase`, code `123456`); the tenant `safeNext` refuses `/operator`.
+- **Tests added:** API e2e `test/operator/operator-console.e2e.test.ts` (17, direct and through PgBouncer):
+  - the role: `app_operator` gets 42501 on `app.asset`, `person`, `user_account`, `attachment`, `audit_log`, `tenant`,
+    `location`, `invitation` (also with `app.tenant_id` set) and on `identity.session`, `credential`, `login_identity`,
+    `mfa_factor`, `invitation_token`, `api_key_lookup`, `security_event`; reads the directory and its own tables; cannot
+    change a tenant's status, delete or update the audit log; cannot insert an operator or change its password, key or
+    status (CLI only; no route creates one); `app_user` gets 42501 on the four operator tables; the role audit is clean
+    and reports three deliberately widened grants;
+  - sign-in: no code is 422; wrong code, wrong password, unknown email all `401 invalid-credentials` with the same body
+    and no cookie; success sets `__Host-at_operator` (HttpOnly, Secure, SameSite=Strict) with 15 min / 4 h; the same
+    code again is refused; a disabled operator is refused and its session ends; `operator:reset` issues new working
+    credentials; three failures lock the account (`429 account-locked`, Retry-After); sign-out, idle and absolute
+    expiry end the session;
+  - separation: the operator cookie (and its token planted in the tenant cookie) is 401 on `/v1/auth/me`, assets,
+    people, users, locations and a write; a tenant cookie, a tenant token in the operator cookie and an API key are 401
+    on operator routes; a mutation without the operator CSRF token, or with the tenant one, is `403 csrf-invalid`;
+  - organisations: plan Beta and exactly the documented fields, counts follow archiving after a refresh, the stored
+    overview has only counts, name and owner; create runs the bootstrap (roles, categories, currency) and sends one
+    invitation whose link works, a taken slug is 409; resend kills the old link, writes `invitation.resent` as `system`
+    in the organisation's audit log, is 409 after acceptance and on a suspended organisation, 404 for an unknown id;
+    suspend: the owner's session and sign-in 403, a real `JobWorker` skips the tenant's job, the scheduler's tenant list
+    drops it, data kept, a second suspend 409; reactivate restores session, job and listing;
+  - audit: create, resend, suspend, a refused suspend (`failed`), reactivate, each with operator, organisation, name, IP
+    and time; failed and successful sign-ins with the email tried; cursor paging; a bad cursor 400;
+  - the console off (no `OPERATOR_DATABASE_URL`): 404, tenant API untouched.
+  API unit: `operator-auth.service.test.ts` (4: cookie names never cross, cookie flags, distinct CSRF derivation, 404
+  without a pool); role matrix (every operator operation forbidden to every role by session, phone token and API key;
+  only `operatorLogin` public under `/v1/operator`); route rules (all 9 implemented, nothing else under the prefix);
+  migrations test (19 identity tables). Isolation harnesses: the 9 routes exempt from the tenant and scoped replays with
+  the reason, the two operator tables listed as having no rows of the fixture tenant. Web: 23 unit tests (sign-in,
+  organisations, audit, mock handlers) and `e2e/operator.spec.ts` (11, incl. axe light and dark).
+- **Found and fixed on the way:** the first full e2e run failed the two replay "every route registered" checks and the
+  catalogue probe (new tables carry `tenant_id`): registered as above. The second run failed the partition rotation
+  tests (lock timeout on `app.asset`, direct 1 and pooled 2) while the operator search counted every never-counted test
+  tenant (hundreds of tenant transactions per list request); a search now counts only the rows it shows, the full list
+  counts the missing ones. The third run was green.
+- **Results:** API unit **717** (60 files); API e2e **901/901 direct** and **901/901 through PgBouncer**, 0 skipped
+  (`assert-no-skips`; 302 suites; without ClamAV, so the clamd variants of `test/files` are not generated: B.52's 911
+  had them); web unit **1025** (89 files); web mock e2e **921/921**; mobile unit 363; turbo `lint typecheck test build
+  --force` **24/24**; `format:check`, `gen-api-md --check`, api-client `generate:check`, Redocly 2.79.0 valid,
+  `scripts/ci/audit.mjs` OK (one moderate advisory below the threshold, unchanged). The `atops` stack was removed
+  afterwards (`down -v`).
+- **Not verified:**
+  - `docs/engineering/tests/run_one.sh` (the schema.sql harness) could not be used: `schema.sql` fails at `app.ensure_partitions`
+    calling `app.tenant_guard()`, which `schema.sql` does not define. Pre-existing at `1f85655` (not caused here); the
+    operator tables and grants added to `schema.sql` applied before that point.
+  - The CLI inside the compose `migrate` image (`docker compose run --rm --entrypoint node migrate dist/cli/main.js
+    operator:create ...`) was not run: no image was built on this machine. The CLI was run from a checkout against `atops`:
+    `operator:create` (credentials printed once), `operator:list`, `operator:disable`, and a second create of the same
+    email refused; the e2e test runs the same functions. (The first try used `MASTER_KEY_FILE=docker/secrets/...`, which
+    `pnpm --filter` resolves from `apps/api`: the runbook now says `../../docker/secrets/master_key.dev`.) CI on GitHub (the new env variable in the e2e steps, compose smoke with
+    `postgres-roles`) was not run.
+  - The founder's 0.4.0 checklist on the real local stack ([m4-checklist.md](acceptance/m4-checklist.md)), including a
+    real authenticator app and the 15-minute idle timeout in a browser.
+  - Production concerns: the operator audit row is written after the action in a separate transaction (a crash in
+    between leaves an action unaudited, ED-58); no IP allow-list for the console yet.
+
 ### B.55 Switch organisation on web and phone - 2026-12-03 (unreleased, in 0.4.0)
 
 - **Scope:** branch `m4-switch-organisation` from `main` `1f85655`. M4-TOPS-02. Decision ED-59. **No migration** (the

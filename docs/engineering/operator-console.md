@@ -1,0 +1,122 @@
+# Operator console runbook
+
+The operator console (M4-TOPS-01, decision ED-58) is where **we**, the people who run the Cloud service, manage the
+organisations of the Cloud beta: create an organisation and invite its first owner, resend that invitation, suspend and
+reactivate, and read what every operator did. It is not a tenant login and it cannot read any organisation's data
+(assets, people, files, audit): it runs as its own database role, `app_operator`, which is granted only the operator
+tables and the list of organisations.
+
+- Web: `/operator` (organisations), `/operator/login`, `/operator/audit`. Locally: http://localhost:3001/operator.
+- API: `/v1/operator/*` (tag Operator in [API.md](../API.md)).
+- Sign-in: email, password **and** the 6-digit code of an authenticator app, every time. Sessions end after 15 minutes
+  without activity and after 4 hours at most.
+
+## 1. What the server needs
+
+| Setting                            | Value                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Role `app_operator`                | Created by `docker/postgres/init/01-roles.sql` (run as the database superuser). Docker Compose re-runs it on every `up` (service `postgres-roles`). |
+| Migration 0232                     | Creates the operator tables and the grants. It **refuses to run** while the role is missing.            |
+| `OPERATOR_DATABASE_URL` (api)      | `postgres://app_operator:<password>@<pgbouncer>:6432/app`. Compose sets it. Without it the console is off (its routes answer 404). |
+| PgBouncer `userlist.txt`           | An `app_operator` line (the repo's dev file has `"app_operator" "dev"`).                                 |
+| `OPERATOR_SESSION_IDLE_MINUTES`    | Default 15.                                                                                             |
+| `OPERATOR_SESSION_ABSOLUTE_HOURS`  | Default 4.                                                                                              |
+| Master key (`MASTER_KEY_FILE`)     | The CLI must use the **same** key as the api: it encrypts the operator's authenticator secret.          |
+
+Production (managed Postgres): run `01-roles.sql` once as the master user with real passwords
+(`psql ... -v app_owner_password=... -v app_user_password=... -v app_operator_password=... -f docker/postgres/init/01-roles.sql`),
+then migrate, add the role to PgBouncer, and set `OPERATOR_DATABASE_URL` on the api only (never on worker or scheduler).
+
+## 2. Create the first operator account (CLI only)
+
+Operator accounts exist only through the CLI. There is no screen or API that creates one, and the console's own
+database role cannot insert one. The CLI runs over the owner connection (`MIGRATOR_DATABASE_URL`).
+
+On the local Docker stack, use the `migrate` service's image, which already has the owner URL and the master key:
+
+```bash
+docker compose run --rm --entrypoint node migrate dist/cli/main.js operator:create --email you@example.com --name "Your Name"
+```
+
+From a checkout instead (after `pnpm --filter @assettracker/api build`; the command runs in `apps/api`, so a relative
+key path starts there):
+
+```bash
+MIGRATOR_DATABASE_URL=postgres://app_owner:dev@localhost:5433/app \
+MASTER_KEY_FILE=../../docker/secrets/master_key.dev \
+pnpm --filter @assettracker/api cli operator:create --email you@example.com --name "Your Name"
+```
+
+It prints, **once**:
+
+```
+operator:  you@example.com (0193…)
+password:  pB3…  (32 characters)
+TOTP key:  JBSW…
+TOTP URI:  otpauth://totp/Asset%20Tracker%20operator:you%40example.com?secret=…
+```
+
+1. Put the password in your password manager.
+2. In your authenticator app (Google Authenticator, Microsoft Authenticator, 1Password...), add an account by entering
+   the **TOTP key** by hand (or make a QR code of the URI). It shows a 6-digit code that changes every 30 seconds.
+3. Clear the terminal. Nothing of this is stored in clear anywhere.
+
+Other commands (same variables):
+
+| Command                                   | What it does                                                                                 |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `operator:list`                           | Who can sign in: email, name, status, last sign-in.                                           |
+| `operator:reset --email you@example.com`  | Lost phone or leaked password: a new password **and** a new TOTP key, all sessions ended.      |
+| `operator:disable --email you@example.com`| The operator can no longer sign in; all sessions ended. `operator:reset` makes it active again. |
+
+## 3. Sign in
+
+Open `/operator` (it sends you to `/operator/login`), enter the email, the password and the current 6-digit code.
+
+- Any wrong value answers the same "The email or password is incorrect" (the console never says which one).
+- A code is accepted once: if a sign-in fails right after a successful one, wait for the next code.
+- After 5 failed attempts for one email (30 for one address) sign-in is locked for 15 minutes.
+- Every attempt, failed or not, is in the audit log.
+
+## 4. Create an organisation and invite its owner
+
+1. **Organisations** > **New organisation**.
+2. Name (for example "Acme Schools"), the owner's email, optionally the owner's name, a slug (the short name used in
+   the organisation's address; derived from the name when empty) and the currency (default USD).
+3. **Create**. The organisation is created by the same bootstrap as `cli tenant:create` (roles, status labels,
+   categories, label templates) and the owner gets the same invitation mail an administrator's invitation sends, with a link valid for
+   7 days. Locally the mail is in Mailpit (http://localhost:8025).
+4. The list shows the owner as **Invitation pending** until they accept. **Resend invitation** sends a new link (the
+   old one stops working); it is offered only while the invitation is pending.
+
+A slug that already exists is refused ("An organisation with the slug … already exists"): the console never reuses an
+existing organisation.
+
+## 5. Suspend and reactivate
+
+**Suspend** (with an optional reason) stops the organisation at once: its people cannot sign in, open sessions, phone
+sign-ins and API keys are refused (403 "This workspace is not active"), and its background jobs are skipped. Nothing is
+deleted. **Reactivate** lifts it; sessions that have not expired meanwhile work again.
+
+## 6. What the counts mean
+
+- **Active assets**: assets not archived. **Users**: login accounts not archived (invited, active or disabled).
+- The counts are taken by the server inside each organisation and stored as numbers; they are refreshed when they are
+  older than a minute (the list shows when they were counted). The console never reads the rows themselves.
+- **Plan**: "Beta" for every organisation until billing (M6).
+
+## 7. Audit log
+
+**Audit log** lists every operator action and sign-in attempt, newest first: time, operator (or the email tried), what
+was done, the organisation, succeeded or failed, and the IP address. From an organisation's row, **Audit log** shows
+only that organisation. The log cannot be changed or deleted by the console's role.
+
+## 8. Troubleshooting
+
+| Symptom                                                         | Cause and fix                                                                                     |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `migrate` fails: "role app_operator does not exist"             | Run `01-roles.sql` as the superuser (Compose: `docker compose up` runs `postgres-roles` first).    |
+| The console says it is not enabled (404)                        | `OPERATOR_DATABASE_URL` is not set on the api.                                                     |
+| `password authentication failed for user "app_operator"` (pooled) | The PgBouncer `userlist.txt` lacks the role or has another password; restart PgBouncer after editing. |
+| The code is always refused                                      | The phone's clock is off, or the CLI used another master key than the api (run `operator:reset` with the right key). |
+| `schema:lint` reports `app_operator has …`                      | A grant was widened by hand; remove it. The role may touch only the operator tables and the directory. |

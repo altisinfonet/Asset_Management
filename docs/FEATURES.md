@@ -39,7 +39,7 @@ location scoping, people and logins, K-12 mapping, receiving stock, the mobile a
 | Mobile app                                    | 🟡 0.3.5: the app in Expo Go, connect, sign-in, home, scan a label and see the asset card, check out, check in and transfer with photos, Undo and a retry queue; loaner quick flows, the repair log and quick-create from a scan; stocktake (0.3.5); 0.3.6 unreleased: the redesign, System / Light / Dark and accent colours, five tabs with Assets, Home counts; store builds next (M3) |
 | Self-hosted edition                           | ⏳ later, on demand (postponed 2026-12-02; a development Compose stack exists)  |
 | Reports, webhooks, licences, audit log screen | ⏳ M5                                                                           |
-| Cloud SaaS                                    | ⏳ M4 Cloud beta, M6 Cloud launch                                               |
+| Cloud SaaS                                    | 🟡 M4 Cloud beta: operator console and Switch organisation built (0.4.0 unreleased); the rest of the beta and the M6 Cloud launch ⏳ |
 
 ---
 
@@ -293,6 +293,7 @@ location scoping, people and logins, K-12 mapping, receiving stock, the mobile a
 
 | Feature                                | What it does                                                                                                      | Status | Milestone | Stories                         |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | :----: | :-------: | ------------------------------- |
+| Operator console                       | Our staff (never a tenant login) sign in with email, password and authenticator code; list organisations with plan (Beta), active assets, users, first owner and creation date (counts only, no tenant data: own database role); create an organisation and invite its owner, resend the invitation, suspend and reactivate; every action in the operator audit log. Accounts created by the CLI only (ED-58) | 🟡 built, unreleased (0.4.0) | M4 | M4-TOPS-01 |
 | Cloud infrastructure                   | AWS baseline, data tier, application tier and delivery pipeline                                                   |   ⏳   |    M6     | M6-INF-01..05                   |
 | Switch organisation                    | One email in several organisations switches between them on web and phone (see section 1; ED-59)                 | 🟡 0.4.0 |    M4     | M4-TOPS-02                      |
 | Self-serve signup and tenant lifecycle | Sign up, onboarding wizard, suspend, export, delete; quotas and a support console                                 |   ⏳   |    M6     | M6-TOPS-01..04                  |

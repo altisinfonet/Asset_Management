@@ -88,3 +88,58 @@ The technician now has a login in Acme (demo password, no code) and one in Globe
 - [ ] Steps 14-24 done on an Android phone
 - [ ] Step 13: the technician re-activated in Globex afterwards
 - [ ] Anything Not OK is written down for Claude
+
+---
+
+## 0.4.0 checklist: operator console
+
+Story M4-TOPS-01, decision ED-58, runbook [engineering/operator-console.md](../engineering/operator-console.md). About
+20 minutes. You need an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password...).
+
+Before you start: update the stack (`git pull`, then `docker compose up -d --build`); unlike Switch organisation, this
+release adds a migration (0232) and a database role. The one-shot **postgres-roles**
+service adds the new database role to your existing database before the migration runs; `docker compose logs migrate`
+should end with the migrations applied (0232 among them).
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do                                                                                                                                                                                         | You should see                                                                                                                                                       | OK / Not OK, note |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| 1   | In a terminal in the repo: `docker compose run --rm --entrypoint node migrate dist/cli/main.js operator:create --email you@example.com --name "Your Name"` (your own email)              | `operator:`, `password:`, `TOTP key:`, `TOTP URI:` lines and "Shown ONCE"                                                                                            |                   |
+| 2   | Save the password in your password manager; in the authenticator app add an account by entering the **TOTP key** by hand                                                                  | The app shows a 6-digit code that changes every 30 seconds                                                                                                           |                   |
+| 3   | Run `docker compose run --rm --entrypoint node migrate dist/cli/main.js operator:list`                                                                                                     | Your email, your name, `active`, last sign-in `never`                                                                                                                |                   |
+| 4   | Open http://localhost:3001/operator                                                                                                                                                         | You land on the operator sign-in (**Operator console**), not on the normal sign-in                                                                                    |                   |
+| 5   | Enter your email, the password and a **wrong** code (for example `000000`), sign in                                                                                                       | "The email or password is incorrect." (the screen never says which value was wrong)                                                                                  |                   |
+| 6   | Enter the current code from the app, sign in                                                                                                                                              | **Organisations** with your name at the top; the demo organisations Acme and Globex, each with plan **Beta**, status **Active**, active assets, users, creation date |                   |
+| 7   | Open http://localhost:3001/ in the same browser                                                                                                                                            | The normal app's sign-in: the operator sign-in does not sign you in to any organisation                                                                              |                   |
+| 8   | Sign in there as `owner@acme.example` (demo password `Demo-Passw0rd-2026` and the demo code), then open http://localhost:3001/operator in another tab                                    | The operator console still shows your operator session (the two sign-ins are separate); signing out of one does not sign you out of the other                        |                   |
+| 9   | In the console type `acme` in the search box                                                                                                                                               | Only Acme is listed                                                                                                                                                  |                   |
+| 10  | **New organisation**: name `Beta Partner One`, owner email `partner@beta-one.example`, leave the slug empty, **Create**                                                                    | The organisation appears: **Active**, **Beta**, 0 active assets, 1 user, owner `partner@beta-one.example` **Invitation pending**                                    |                   |
+| 11  | Open Mailpit                                                                                                                                                                               | An invitation to `partner@beta-one.example` for "Beta Partner One" with an accept link                                                                              |                   |
+| 12  | **New organisation** again with the same name `Beta Partner One` (same slug)                                                                                                              | An error on the **Slug** field: an organisation with that slug already exists; nothing is created                                                                    |                   |
+| 13  | On Beta Partner One: **Resend invitation**                                                                                                                                                 | A confirmation that it was sent; a second mail in Mailpit. The first mail's link now says the invitation is no longer valid                                          |                   |
+| 14  | Open the second mail's link in a private window, choose a password and a name, accept                                                                                                     | The new owner is signed in to Beta Partner One (the normal app)                                                                                                       |                   |
+| 15  | Back in the console, wait a minute and reload                                                                                                                                              | Beta Partner One's owner shows **Active**; **Resend invitation** is no longer offered                                                                                |                   |
+| 16  | On Beta Partner One: **Suspend**, read the confirmation, type a reason (`checklist test`), confirm                                                                                         | Status **Suspended**                                                                                                                                                 |                   |
+| 17  | In the private window (the partner's session), reload any page; then sign out and sign in again                                                                                           | The app no longer lets the partner in (the session is refused), and signing in again is refused with "This workspace is not active"                                                                               |                   |
+| 18  | In the console: **Reactivate** Beta Partner One and confirm                                                                                                                                | Status **Active**; in the private window the partner can sign in again and sees the same data as before                                                              |                   |
+| 19  | Open **Audit log**                                                                                                                                                                         | Newest first: reactivate, suspend (with your reason), resend, create, your failed and successful sign-ins; each with your email, the organisation, the time and the IP |                   |
+| 20  | From Beta Partner One's row open its audit log                                                                                                                                             | Only the events of Beta Partner One                                                                                                                                  |                   |
+| 21  | Leave the console open 15 minutes without touching it, then click anything                                                                                                                | You are back on the operator sign-in (the session ended)                                                                                                             |                   |
+| 22  | Sign in again (a new code), then **Sign out**                                                                                                                                             | The operator sign-in; going to http://localhost:3001/operator asks you to sign in again                                                                              |                   |
+| 23  | `docker compose run --rm --entrypoint node migrate dist/cli/main.js operator:disable --email you@example.com`, then try to sign in                                                       | "The email or password is incorrect."                                                                                                                                |                   |
+| 24  | `docker compose run --rm --entrypoint node migrate dist/cli/main.js operator:reset --email you@example.com`, replace the account in the authenticator app with the new key, sign in with the new password and code | Signed in again                                                                                                                                                      |                   |
+
+Notes:
+
+- Step 15: the counts and the owner's status are refreshed when they are older than a minute.
+- Step 21 takes 15 minutes; skip it if you are short of time and say so in the note.
+- If step 6 shows "The operator console is not enabled on this server", the api has no `OPERATOR_DATABASE_URL`: run
+  `docker compose up -d --build api` after pulling.
+
+### Wrap-up 0.4.0 operator console
+
+- [ ] Steps 1-24 done in a browser on the local stack (step 21 may be skipped, with a note)
+- [ ] Anything Not OK is written down for Claude

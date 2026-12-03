@@ -57,11 +57,29 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
   of its recovery codes) is. The web opens a new session there (the previous one ends), forgets what the browser kept
   of the previous organisation, reloads its other tabs and starts at the dashboard; the phone takes a new sign-in for
   the same device, clears what it held in memory and lands on Home. The user menu now names the current organisation.
-- **API** (contract through `gen.mjs`, 229 operations): `GET /v1/auth/organisations`, `POST /v1/auth/switch` (browser
+- **API** (contract through `gen.mjs`): `GET /v1/auth/organisations`, `POST /v1/auth/switch` (browser
   session, new cookie and CSRF token), `POST /v1/auth/mobile/switch` (the phone's access token, a new token pair).
   Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the
   request id, neither naming the other organisation) and once in the control-plane security log. In the web mock
   too (the multi-organisation demo account: Acme Schools without, Globex Clinics with a code).
+- **Operator console** (M4-TOPS-01, ED-58; branch `worktree-agent-a49f9e1c9a16f0bcf`, [AUDIT.md](AUDIT.md) B.54, runbook
+  [engineering/operator-console.md](engineering/operator-console.md); web `/operator`): our own staff sign in apart from every organisation, with email, password and
+  the authenticator code every time, and get a short session (15 minutes idle, 4 hours at most). The list shows every
+  organisation with its plan (**Beta** until billing), status, active assets, users, first owner (invitation pending or
+  accepted) and creation date, with a search. **New organisation** creates it through the same bootstrap as the CLI
+  and mails the owner an invitation; **Resend invitation** while the owner has not accepted; **Suspend** (every
+  sign-in, request and background job of the organisation refused, nothing deleted) and **Reactivate**, both with a
+  confirmation; the **Audit log** lists every operator action and sign-in attempt with the operator, the organisation,
+  the time and the IP.
+- **No tenant data in the console**: it runs as its own database role, which may read only the operator tables and the
+  list of organisations; the counts are taken by the system and stored as numbers. Tests prove the role cannot read an
+  asset, a person, a file, an audit row or a session.
+- **CLI** `operator:create`, `operator:reset`, `operator:disable`, `operator:list`: the only way an operator account
+  comes to exist (a generated password and authenticator key, shown once).
+- **API** `/v1/operator/*` (tag Operator, 9 operations, scheme `operatorSession`; migration **0232**, database role
+  **`app_operator`**, variable **`OPERATOR_DATABASE_URL`**): sign-in, sign-out, me, organisations (list, create, resend invitation,
+  suspend, reactivate), audit events. A tenant session or API key is refused there, and an operator session on every
+  tenant route.
 
 ### Changed
 
@@ -71,12 +89,20 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
   signs it out of the new organisation.
 - Signing out of the phone now also forgets Home's last counts (kept per organisation before; now gone with the rest
   of the sign-in's memory).
+- **Database roles**: a third role, `app_operator`, created by `docker/postgres/init/01-roles.sql`, with its own
+  PgBouncer pool. Docker Compose now re-applies that script on every `up` (one-shot `postgres-roles` service), so an
+  existing local database gets the role before migration 0232, which refuses to run without it. Elsewhere: run the
+  script as the superuser first (runbook).
+- The role audit (`schema:lint`) checks the exact privileges of `app_operator` and that `app_user` has none on the
+  operator tables. `bootstrapTenant` takes an optional `onCreated` hook run in its transaction. Entitlements carry the
+  plan (`beta`). The tenant sign-in never redirects to `/operator`.
 
 ### Security
 
 - A switch reaches only a login of the same email that the person took up themselves (it has a password), whose user
   and organisation are active and that is not locked; everything else answers like an organisation that does not
   exist. The new sign-in keeps the end time of the one it replaces. Not available on an organisation's own hostname.
+
 ## Unreleased (in 0.3.7) - Scan with the camera in the web app
 
 Story M3-WEB-01, branch from `main` (`1f85655`); not merged, not tagged. Decision ED-57. **No API change** (contract,

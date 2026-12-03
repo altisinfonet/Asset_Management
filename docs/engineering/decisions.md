@@ -61,6 +61,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-55 | The app redesigned (0.3.6): the phone's own palette `tokens.mobile` (dark from the design, a matching light scheme, AA-checked; the web untouched), System / Light / Dark and five accent presets chosen on Me and kept on the phone, Inter and JetBrains Mono bundled, five tabs (Home, Assets, raised Scan, Loaners, Me; Assets for `asset:read`, Loaners for `loaner:checkout`), the Assets tab on `GET /v1/assets`, Home counts and a 12-week trend from the new `GET /v1/assets/summary` (each count the total of an asset-list filter; the trend from `created_at` / `archived_at` with the current location's scope) | M3 | contract `getAssetSummary` (API.md, api-client), web mock; `tokens.json` namespace `mobile`; app deps @expo/vector-icons, expo-linear-gradient, react-native-svg, expo-font, @expo-google-fonts (in Expo Go or JavaScript only); no migration |
 | ED-56 | The minimum app version (0.3.6): the app sends `X-App-Version` on every request; the API answers `X-App-Min-Version` (`MOBILE_MIN_APP_VERSION`) and `X-App-Latest-Version` (new `MOBILE_LATEST_APP_VERSION`) on those responses and refuses an older app with `426 app-update-required` before authentication (capabilities, health, version exempt; requests without the header never checked); `GET /v1/capabilities` gains `latest_app_version`; the app shows Update required over everything (the retry queue kept and sent after the update) and a dismissable "newer version" banner; store, privacy and support links from app config | M3 | contract (problem code, 426 on every operation, two headers, `latest_app_version`; API.md, api-client), web mock; no migration, no new app module |
 | ED-57 | Web camera scanning (0.3.7): **Scan with camera** beside the scan panel's field, stocktake counting and the loan desk; the browser's `BarcodeDetector` when it reads QR, Code128 and DataMatrix, else the `barcode-detector` ponyfill on `zxing-wasm` loaded by dynamic import, its `.wasm` emitted by the bundler and served same-origin (never jsDelivr); the phone's five formats and 2 s repeat window; a read goes to the screen's own scan handler; single read in the panel's open mode, continuous elsewhere; scan-to-result and decode times in memory only; a future CSP needs `'wasm-unsafe-eval'` | M3 | web deps `barcode-detector` 3.2.5, `zxing-wasm` 3.1.8; no API change, no migration |
+| ED-58 | The operator console (0.4.0, M4-TOPS-01): our staff sign in apart from every tenant (accounts created only by the CLI over the owner connection; email + password + TOTP always in one request, one `401` for any wrong value, replay refused, throttled per email and IP from the operator audit log; own `__Host-at_operator` cookie, `SameSite=Strict`, 15 min idle / 4 h absolute, own session table and CSRF); routes `/v1/operator/*` (`x-operator`, `@OperatorOnly`) never read tenant credentials and tenant routes never read the operator cookie; own login role `app_operator` with its own pool through PgBouncer, granted only the operator tables and SELECT on the tenant directory (no USAGE on schema `app`), checked by the role audit; counts taken by the system under RLS and stored in `identity.tenant_overview`; create through `bootstrapTenant` with the owner's invitation in the same transaction, resend, suspend / reactivate (M1-TEN-07 status); every action and sign-in attempt in the append-only operator audit log; plan from the entitlement stub (Beta) | M4 | migration 0232; role `app_operator` (01-roles.sql, compose `postgres-roles`, PgBouncer userlist); contract tag Operator, 9 operations (API.md, api-client); web `/operator`; CLI `operator:*` |
 | ED-59 | Switch organisation (0.4.0, M4-TOPS-02): from a live, full sign-in of a person (browser session or phone, never an API key) to a login of the **same email** in another organisation that is active, whose user and organisation are active, that has a password (taken up by the person from their mailbox) and is not locked (anything else `404`); **no password**, the target login's **own** TOTP or recovery code when it has one; a new session (web) or token pair for the same device (phone), the old sign-in revoked, its absolute end carried over; audited `auth.organisation.switched_out` / `switched_in` in both organisations (linked by the request id, neither naming the other) and once in the control-plane security log; the phone refuses while its retry queue holds anything, and the queue's requests are bound to their sign-in; not on a tenant hostname | M4 | contract `listMyOrganisations`, `switchOrganisation`, `mobileSwitchOrganisation` (API.md, api-client), web mock; no migration, no new app module |
 
 ## ED-01. `person` is separate from `user_account`
@@ -1744,6 +1745,74 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   now says so. The loan desk's two fields wrap their buttons on narrow screens. iOS Safari still lacks
   `BarcodeDetector` and uses the fallback. Not verified on real devices (checklist 0.3.7). Tests: AUDIT B.53.
 - **Milestone.** M3 (0.3.7).
+## ED-58. The operator console: a separate sign-in, a separate database role, counts only
+
+- **Decision** (0.4.0, M4-TOPS-01; plan decision 29: the Cloud beta is invite-only, so organisations are created by us).
+  - **Who.** Operators are our own staff, never a tenant login. Accounts live in `identity.operator_account` and are
+    created, reset (new password and new TOTP secret, sessions ended) and disabled **only by the CLI**
+    (`operator:create|reset|disable|list`), over the owner connection (`MIGRATOR_DATABASE_URL`). The console's own role
+    has no INSERT on that table and may update only `totp_last_used_step`, `last_login_at`, `updated_at`; there is no API
+    that creates an operator. The CLI generates the password (24 random bytes, base64url) and the TOTP secret and prints
+    both once, so neither is typed on a command line; the secret is envelope-encrypted with the api's master key
+    (context `operator-totp:<id>`).
+  - **Sign-in.** `POST /v1/operator/auth/login` takes email, password **and** the authenticator code in one request: MFA
+    is not optional and there is no enrolment step. Any wrong value, an unknown or a disabled account answer the same
+    `401 invalid-credentials` after one password verification of equal cost. A code's time step is accepted once
+    (replay). Throttling as the tenant sign-in (`LOGIN_MAX_FAILURES_PER_ACCOUNT` per email since its last success,
+    `LOGIN_MAX_FAILURES_PER_IP` per IP, both in `AUTH_THROTTLE_WINDOW_MINUTES`), counted from the operator audit log
+    where every attempt is written; no separate counter table. The breached-password check does not apply: the password
+    is generated (it is still passed through the policy by the CLI).
+  - **Session.** Its own table (`identity.operator_session`, token hash only), its own cookie `__Host-at_operator`
+    (`at_operator` with `SESSION_COOKIE_SECURE=false`), `SameSite=Strict`, 15 minutes idle and 4 hours absolute
+    (`OPERATOR_SESSION_IDLE_MINUTES`, `OPERATOR_SESSION_ABSOLUTE_HOURS`), its own CSRF token (a different derivation from
+    the tenant one), required on every mutation.
+  - **Routes.** `/v1/operator/*`, access rule `operator` (`@OperatorOnly()`, contract `x-operator: true`, scheme
+    `operatorSession`). The tenant `AuthGuard` returns early on that rule without reading any tenant credential and
+    without setting a tenant principal (so no tenant transaction, no idempotency scope); the global `OperatorGuard` acts
+    only on that rule and reads only the operator cookie. A tenant session, phone token or API key on an operator route
+    and an operator session on a tenant route are therefore both `401` (and a planted token fails the other table's
+    hash lookup). The role matrix test proves `decideAccess` forbids every operator operation to every tenant principal.
+  - **The database role.** A third login role, `app_operator` (01-roles.sql; the migrator cannot create roles), with
+    its own pool through PgBouncer (`OPERATOR_DATABASE_URL`, its own userlist entry; transaction pooling needs nothing
+    else since there is no session state). Migration 0232 grants it the four operator tables and SELECT on
+    `identity.tenant_directory`, nothing in schema `app` (not even USAGE) and no other identity table; `app_user` gets
+    nothing on the operator tables. `auditRoles` (schema:lint, migrate) checks the exact privilege set both ways. A
+    second `TenancyService` instance on that pool is used only through `withPreTenantTx`. Without the URL the console
+    is off (`404`).
+  - **Counts without tenant access.** The list shows name, status, plan, active assets (not archived), users (not
+    archived), the first owner's email and status, and the creation date. The counts are taken by the **system** on the
+    application pool: one tenant transaction per organisation under RLS, `count(*)` only, plus the owner row; the result
+    is stored in `identity.tenant_overview`, which is all the console reads. Refreshed when older than a minute: the full list first counts the organisations never
+    counted (newest first, at most 200 per request), a search counts only the rows it shows (so a search by name
+    finds a never-counted organisation only after a full list; its slug always matches). No SECURITY DEFINER function (banned by the schema lint, and the
+    owner is bound by FORCE RLS) and no policy for the role on tenant tables.
+  - **Actions.** Create runs `bootstrapTenant` (the one code path of the CLI and the seed) with a new `onCreated` hook
+    that queues the owner's invitation mail in the same transaction; an existing slug is `409` (never a silent reuse).
+    Resend replaces the owner's pending invitation with a fresh single-use link (only while the owner is `invited` and
+    the organisation active) and writes `invitation.resent` to the organisation's own audit log as `system`. Suspend /
+    reactivate use `ControlPlaneService.setTenantStatus` (M1-TEN-07): requests (session, phone token, API key, sign-in)
+    and jobs (worker skip, scheduler fan-out) of a suspended organisation were already refused by the existing checks;
+    the e2e test now proves it end to end, and that reactivation restores them. Nothing is deleted.
+  - **Audit.** `identity.operator_audit` (append-only for the role): operator, action, organisation, time, IP, user
+    agent, request id, outcome (`succeeded` / `failed`, a refused action too) and a small detail. Readable at
+    `GET /v1/operator/audit-events` (cursor). The operator audit row is written after the action in its own transaction
+    (another role, another connection): a crash between the two would leave an action unaudited; accepted for the beta.
+  - **Plan.** No billing before M6: `Entitlements` gains `plan`, the stub returns `beta` / "Beta".
+  - **Web.** `/operator`, `/operator/login`, `/operator/audit`, outside the app shell and the tenant session, with its
+    own API client and CSRF memory (an operator `401` never signs anybody out of the tenant app); a tenant `?next=` can
+    never point at `/operator`.
+- **Rationale.** The story's guarantee ("no access to tenant data") is only as strong as the weakest code path; with a
+  role that cannot even see schema `app`, a bug or injection in the console cannot read tenant rows. A separate login
+  role (rather than `SET LOCAL ROLE` from `app_user`) also keeps `app_user` away from operator sessions, because
+  `app_user` cannot switch into the operator role. The few things the console must do inside an organisation run as
+  fixed system operations, never as queries shaped by operator input.
+- **Consequences.** An existing database needs the role before migration 0232 (which refuses to run without it):
+  compose re-applies `01-roles.sql` on every `up` (one-shot `postgres-roles`); elsewhere run it as the superuser
+  (runbook `engineering/operator-console.md`). New env `OPERATOR_DATABASE_URL`, `OPERATOR_SESSION_*`; CI passes the URL.
+  ED-05 (a narrow role for `identity` lookups) is not done by this change; `app_user` still reads the tenant identity
+  tables. Tests: AUDIT B.54.
+- **Milestone.** M4 (0.4.0).
+
 ## ED-59. Switch organisation: same email, the target login's own second factor, a new sign-in, audited on both sides
 
 - **Context** (M4-TOPS-02, Cloud beta exit criterion "a person with logins in two organisations switches between

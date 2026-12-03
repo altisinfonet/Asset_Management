@@ -46,13 +46,17 @@ BEGIN
     -- runtime role used by api/worker/scheduler (through PgBouncer): not owner, no BYPASSRLS.
     CREATE ROLE app_user LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_operator') THEN
+    -- [0232, ED-58] the operator console's role, own pool: control-plane operator tables only, never tenant data.
+    CREATE ROLE app_operator LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT;
+  END IF;
 END
 $$;
 
 DO $$
 BEGIN
   EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
-  EXECUTE format('GRANT CONNECT ON DATABASE %I TO app_owner, app_user', current_database());
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO app_owner, app_user, app_operator', current_database());
 END
 $$;
 
@@ -2043,6 +2047,63 @@ CREATE TABLE identity.mobile_token (
 CREATE INDEX mobile_token_session_idx ON identity.mobile_token (session_id);
 CREATE INDEX mobile_token_expiry_idx ON identity.mobile_token (expires_at);
 
+-- [0232, M4-TOPS-01, ED-58] Operator console: our staff, never a tenant login. Reached only by role app_operator
+-- (its own pool), which has no USAGE on schema app. Accounts are inserted by the CLI as the owner only.
+CREATE TABLE identity.operator_account (
+  id                    uuid PRIMARY KEY,
+  email                 text NOT NULL UNIQUE CHECK (email = lower(email) AND length(email) BETWEEN 3 AND 320),
+  display_name          text NOT NULL CHECK (length(display_name) BETWEEN 1 AND 200),
+  password_hash         text NOT NULL,
+  totp_secret_encrypted bytea NOT NULL,
+  totp_last_used_step   bigint,
+  status                text NOT NULL DEFAULT 'active' CHECK (status IN ('active','disabled')),
+  created_at            timestamptz NOT NULL DEFAULT now(),
+  updated_at            timestamptz NOT NULL DEFAULT now(),
+  last_login_at         timestamptz
+);
+CREATE TABLE identity.operator_session (
+  id              uuid PRIMARY KEY,
+  token_hash      bytea NOT NULL UNIQUE,
+  operator_id     uuid NOT NULL REFERENCES identity.operator_account (id),
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  last_seen_at    timestamptz NOT NULL DEFAULT now(),
+  idle_expires_at timestamptz NOT NULL,
+  expires_at      timestamptz NOT NULL,
+  revoked_at      timestamptz,
+  ip              inet,
+  user_agent      text,
+  CHECK (idle_expires_at <= expires_at)
+);
+CREATE TABLE identity.operator_audit (           -- append-only for app_operator
+  id          uuid PRIMARY KEY,
+  at          timestamptz NOT NULL DEFAULT now(),
+  operator_id uuid REFERENCES identity.operator_account (id),
+  subject     text CHECK (subject IS NULL OR length(subject) <= 320),
+  action      text NOT NULL CHECK (action ~ '^operator\.[a-z_.]+$'),
+  outcome     text NOT NULL DEFAULT 'succeeded' CHECK (outcome IN ('succeeded','failed')),
+  tenant_id   uuid,                               -- no FK: the record outlives the organisation
+  ip          inet,
+  user_agent  text,
+  request_id  text,
+  detail      jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(detail) = 'object')
+);
+CREATE INDEX operator_audit_at_idx ON identity.operator_audit (at DESC, id DESC);
+CREATE TABLE identity.tenant_overview (          -- counts taken by the system under RLS; no tenant rows copied
+  tenant_id     uuid PRIMARY KEY REFERENCES identity.tenant_directory (tenant_id),
+  name          text NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
+  active_assets integer NOT NULL DEFAULT 0 CHECK (active_assets >= 0),
+  users         integer NOT NULL DEFAULT 0 CHECK (users >= 0),
+  owner_user_id uuid,
+  owner_email   text,
+  owner_status  text CHECK (owner_status IS NULL OR owner_status IN ('invited','active','disabled')),
+  created_by    uuid REFERENCES identity.operator_account (id),
+  refreshed_at  timestamptz NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE identity.operator_account IS 'non-tenant: operator console accounts (our staff); created by the CLI only (ED-58)';
+COMMENT ON TABLE identity.operator_session IS 'non-tenant: operator console sessions (token hash only)';
+COMMENT ON TABLE identity.operator_audit   IS 'non-tenant: control-plane operator audit log; append-only';
+COMMENT ON TABLE identity.tenant_overview  IS 'non-tenant: operator console snapshot of an organisation (counts only)';
+
 -- API keys: Bearer secret = <prefix>.<secret>; lookup by prefix, compare SHA-256 of the secret.
 -- Scopes / expiry / revocation live in app.api_key (RLS); revoking also deletes this row.
 CREATE TABLE identity.api_key_lookup (
@@ -2291,6 +2352,14 @@ GRANT SELECT, INSERT, DELETE         ON identity.invitation_token   TO app_user;
 GRANT SELECT, INSERT, DELETE         ON identity.external_identity  TO app_user;
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mobile_auth_code   TO app_user;  -- [0210, ED-44]
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mobile_token       TO app_user;  -- [0210, ED-44]
+-- [0232, ED-58] app_operator: the operator tables and the directory only; app_user nothing on the operator tables.
+GRANT USAGE ON SCHEMA identity TO app_operator;
+GRANT SELECT                 ON identity.tenant_directory TO app_operator;
+GRANT SELECT                 ON identity.operator_account TO app_operator;
+GRANT UPDATE (totp_last_used_step, last_login_at, updated_at) ON identity.operator_account TO app_operator;
+GRANT SELECT, INSERT, UPDATE ON identity.operator_session TO app_operator;
+GRANT SELECT, INSERT         ON identity.operator_audit   TO app_operator;
+GRANT SELECT, INSERT, UPDATE ON identity.tenant_overview  TO app_operator;
 
 -- -----------------------------------------------------------------------------
 -- B18. Schema lint (also usable in CI: SELECT * FROM app.schema_lint();). Returns violations.

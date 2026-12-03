@@ -340,10 +340,21 @@ the 0.3.6 release bumps it (Me > **App version** shows which). To make the serve
 | 20  | Replace that line with `MOBILE_MIN_APP_VERSION=9.0.0`, `docker compose up -d api`. On the phone: airplane mode on, check an asset in (it waits in the queue), airplane mode off, switch tabs | The whole screen is **Update required**: "This phone has version 0.3.x. The server needs version 9.0.0 or newer.", **Nothing is lost**: "1 action is kept on this phone and will be sent after you update.", the Expo Go instructions and **Check again**. The web app works as before |  |
 | 21  | Delete the line on the PC, `docker compose up -d api`; on the phone tap **Check again** | The app is back where it was, still signed in; the waiting check-in is sent (the queue is empty; on the web the asset is checked in exactly once) |  |
 
+**Eight accent colours and the splash screen** (founder's change request 2026-12-03; ED-55 note, AUDIT B.49). Tested
+before release with the contrast test (every preset in both schemes) and the app's unit tests (the grid, the stored
+choice, the launch screen with and without Reduce motion); the art is a **placeholder** until the brand (F-15). On the
+phone: about 10 minutes. Reload the project in Expo Go first (shake, **Reload**) so the new code is loaded.
+
+| #   | Do | You should see | OK / Not OK, note |
+| --- | -- | -------------- | ----------------- |
+| 22  | **Me** > **Appearance** > **Accent colour**, in dark and in light | Eight colours in **two full rows of four** equal tiles: Violet-pink, Teal, Blue, Orange / Green, **Rose**, **Purple**, **Graphite**; no tile alone on a row. Try each new one: buttons, the Scan button, the current tab and Home's card take it, white text stays easy to read, status pills keep their colours. The colour you had chosen before this update is still selected. With the largest text size (or on a small phone) the grid becomes four rows of two, still equal |  |
+| 23  | Close Expo Go completely and open the project again, once with the phone in dark mode and once in light (Theme **System**); then set Theme **Dark** with the phone in light mode and open it again | After Expo Go's own loading screen: the tag mark and **Asset Tracker** with a small spinner on the app's background (dark navy or light grey), then a short fade into the first screen; no white flash between them. With Theme **Dark** the launch screen is dark even though the phone is light |  |
+| 24  | Turn on **Reduce motion** (iPhone: Accessibility > Motion) or **Remove animations** (Android: Accessibility); with TalkBack / VoiceOver on, open the app again | The launch screen goes without a fade; the screen reader says "Asset Tracker, loading" once and then reads the first screen; focus never stays stuck on the launch screen |  |
+
 ### Wrap-up 0.3.6
 
-- [ ] Steps 1-21 done on an iPhone
-- [ ] Steps 1-21 done on an Android phone
+- [ ] Steps 1-24 done on an iPhone
+- [ ] Steps 1-24 done on an Android phone
 - [ ] Steps 19-21: the `.env` lines removed again afterwards
 - [ ] Step 3: Home's numbers equal the web's (write both down)
 - [ ] Step 8: every accent readable in light and dark (note any that is hard to read)

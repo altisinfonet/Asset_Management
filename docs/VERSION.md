@@ -105,6 +105,11 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
 
 ### Changed
 
+- Settings > Organisation shows the plan from the entitlements, the same as the operator console: **Beta** for every
+  organisation until billing (M6), instead of the stored placeholder "free" (`GET /v1/auth/me` `tenant.plan`).
+- Docker Compose: a one-shot `pgbouncer-reload` tells a running PgBouncer to re-read its config and user list on every
+  `up` (the api waits for it), so a new database role such as `app_operator` works without restarting PgBouncer by
+  hand (founder report 2026-12-03: "Something went wrong on our side" at the operator sign-in, SASL authentication failed).
 - The phone's retry queue sends only with the sign-in it was opened for: after a switch nothing queued in the
   previous organisation can go out with the new organisation's token; a switch is refused while anything waits
   ("N actions are waiting to be sent"). A request or token refresh still on its way when the phone switches never

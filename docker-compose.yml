@@ -94,6 +94,32 @@ services:
       timeout: 3s
       retries: 10
 
+  # One-shot: tells the running PgBouncer to re-read pgbouncer.ini and userlist.txt on every `up`. Both are mounted
+  # files, and a change to them (a new role such as app_operator, ED-58) does not recreate the container, so without
+  # this a long-running PgBouncer keeps the old list and refuses the new role ("SASL authentication failed").
+  pgbouncer-reload:
+    image: postgres:18
+    environment:
+      PGPASSWORD: dev
+    command:
+      [
+        'psql',
+        '-h',
+        'pgbouncer',
+        '-p',
+        '6432',
+        '-U',
+        'pgbouncer_admin',
+        '-d',
+        'pgbouncer',
+        '-c',
+        'RELOAD',
+      ]
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+    restart: 'no'
+
   # `pooling` profile: one-shot assertion of the PgBouncer settings the isolation suite relies on.
   #   docker compose --profile pooling run --rm pgbouncer-check
   pgbouncer-check:
@@ -189,6 +215,8 @@ services:
         condition: service_completed_successfully
       pgbouncer:
         condition: service_healthy
+      pgbouncer-reload:
+        condition: service_completed_successfully
       mailpit:
         condition: service_started
       minio:

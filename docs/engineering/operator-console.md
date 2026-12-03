@@ -124,5 +124,6 @@ only that organisation. The log cannot be changed or deleted by the console's ro
 | `migrate` fails: "role app_operator does not exist"             | Run `01-roles.sql` as the superuser (Compose: `docker compose up` runs `postgres-roles` first).    |
 | The console says it is not enabled (404)                        | `OPERATOR_DATABASE_URL` is not set on the api.                                                     |
 | `password authentication failed for user "app_operator"` (pooled) | The PgBouncer `userlist.txt` lacks the role or has another password; restart PgBouncer after editing. |
+| Sign-in says "Something went wrong on our side"; the api log has `SASL authentication failed` | PgBouncer was started before `app_operator` was added to `userlist.txt` and still has the old list. `docker compose up -d` runs `pgbouncer-reload`; or `docker compose restart pgbouncer`. |
 | The code is always refused                                      | The phone's clock is off, or the CLI used another master key than the api (run `operator:reset` with the right key). |
 | `schema:lint` reports `app_operator has …`                      | A grant was widened by hand; remove it. The role may touch only the operator tables and the directory. |

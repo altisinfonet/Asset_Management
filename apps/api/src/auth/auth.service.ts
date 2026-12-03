@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
+import { ControlPlaneService } from '../control-plane/index.js';
 import type { AppConfig } from '../config/env.js';
 import { IdentityLookupService, generateToken, hashToken } from '../identity/index.js';
 import { ApiProblem, problem } from '../platform/index.js';
@@ -72,6 +73,7 @@ export class AuthService {
     private readonly mfa: MfaService,
     private readonly mailer: AuthMailer,
     private readonly mobileTokens: MobileTokenService,
+    private readonly controlPlane: ControlPlaneService,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -525,6 +527,9 @@ export class AuthService {
         scope: await this.locationScopeOf(trx, auth),
       }),
     );
+    // The plan comes from the entitlements, as in the operator console (ED-58): "Beta" until billing (M6).
+    // `tenant.plan` is the stored column, not used for display while the stub decides every plan.
+    const { plan } = await this.controlPlane.entitlementsFor(auth.tenantId);
     return {
       user: userDto(
         {
@@ -548,7 +553,7 @@ export class AuthService {
         // M3-MOB-03: the setup QR of Settings > Organisation names the organisation by its slug.
         slug: auth.tenantSlug ?? '',
         name: tenant.name,
-        plan: tenant.plan,
+        plan: plan.name,
         base_currency: tenant.base_currency,
         cell: tenant.cell,
         branding: { logo_url: null, accent_color: null },

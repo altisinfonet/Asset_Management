@@ -1,14 +1,15 @@
 import type { TypedClient } from '@assettracker/api-client';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text as RNText, View } from 'react-native';
+import { View } from 'react-native';
 import { isOtherDone } from '@/lib/actions';
 import { type Choice, searchLocations } from '@/lib/custody-api';
 import type { OutboxValue } from '@/lib/outbox-context';
 import { explainStocktakeFailure, type Stocktake } from '@/lib/stocktake';
 import { listSavedFilters, type SavedFilter, startDraft } from '@/lib/stocktake-api';
 import { Segmented } from '@/ui/controls';
-import { Banner, Button, Card, Screen, Text, TextField } from '@/ui/kit';
+import { BackLink, Banner, Button, Card, Screen, Text, TextField } from '@/ui/kit';
+import { StepNumber } from '@/ui/ScanStrip';
 import { SearchPicker } from '@/ui/SearchPicker';
 import { useTheme } from '@/ui/theme';
 
@@ -105,90 +106,107 @@ export function NewStocktakeScreen({
 
   return (
     <Screen testID="new-stocktake-screen">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-        <Pressable
-          accessibilityRole="button"
+      <View style={{ gap: t.space[1] }}>
+        <BackLink
+          label="Back"
           accessibilityLabel="Back"
           onPress={onBack}
           testID="new-stocktake-back"
-          style={{ minHeight: t.size.touch, minWidth: t.size.touch, justifyContent: 'center' }}
-        >
-          <RNText
-            style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.semibold }]}
-          >
-            ‹ Back
-          </RNText>
-        </Pressable>
+        />
         <Text variant="heading">New stocktake</Text>
       </View>
 
-      <Card>
-        <Segmented
-          label="What to count"
-          options={[
-            { value: 'place', label: 'A place' },
-            { value: 'filter', label: 'A saved filter' },
-          ]}
-          value={by}
-          onChange={(v) => {
-            setBy(v);
-            setError(null);
-          }}
-          testID="new-stocktake-by"
-        />
+      <Card
+        style={{
+          flexDirection: 'row',
+          gap: t.space[3],
+          borderColor: ready ? t.colors.border : t.colors.brand.start,
+          borderWidth: ready ? 1 : 1.5,
+        }}
+      >
+        <StepNumber n={1} state={ready ? 'done' : 'current'} />
+        <View style={{ flex: 1, gap: t.space[3] }}>
+          <Segmented
+            label="What to count"
+            options={[
+              { value: 'place', label: 'A place' },
+              { value: 'filter', label: 'A saved filter' },
+            ]}
+            value={by}
+            onChange={(v) => {
+              setBy(v);
+              setError(null);
+            }}
+            testID="new-stocktake-by"
+          />
 
-        {needsPlace ? (
-          <>
-            <SearchPicker
-              label={by === 'filter' ? 'Place (your role is limited to some locations)' : 'Place'}
-              value={place}
-              onChange={setPlace}
-              search={(q) => (api ? searchLocations(api, q) : Promise.reject(new Error('offline')))}
-              placeholder="Search locations"
-              testID="new-stocktake-place"
-            />
-            <Segmented
-              label="Rooms and shelves below it"
-              options={[
-                { value: 'yes', label: 'Include them' },
-                { value: 'no', label: 'This place only' },
-              ]}
-              value={below}
-              onChange={setBelow}
-              testID="new-stocktake-below"
-            />
-          </>
-        ) : null}
+          {needsPlace ? (
+            <>
+              <SearchPicker
+                label={by === 'filter' ? 'Place (your role is limited to some locations)' : 'Place'}
+                value={place}
+                onChange={setPlace}
+                search={(q) =>
+                  api ? searchLocations(api, q) : Promise.reject(new Error('offline'))
+                }
+                placeholder="Search locations"
+                testID="new-stocktake-place"
+              />
+              <Segmented
+                label="Rooms and shelves below it"
+                options={[
+                  { value: 'yes', label: 'Include them' },
+                  { value: 'no', label: 'This place only' },
+                ]}
+                value={below}
+                onChange={setBelow}
+                testID="new-stocktake-below"
+              />
+            </>
+          ) : null}
 
-        {by === 'filter' ? (
-          filters === null ? (
-            <Text muted>Loading the saved filters…</Text>
-          ) : filters.length === 0 ? (
-            <Text muted testID="new-stocktake-no-filters">
-              There is no saved filter. Save a filter of the asset list in the web app first.
-            </Text>
-          ) : (
-            <Segmented
-              label="Saved filter"
-              options={filters.map((f) => ({
-                value: f.id,
-                label: f.shared ? `${f.name} (shared)` : f.name,
-              }))}
-              value={filter}
-              onChange={setFilter}
-              testID="new-stocktake-filter"
-            />
-          )
-        ) : null}
+          {by === 'filter' ? (
+            filters === null ? (
+              <Text muted>Loading the saved filters…</Text>
+            ) : filters.length === 0 ? (
+              <Text muted testID="new-stocktake-no-filters">
+                There is no saved filter. Save a filter of the asset list in the web app first.
+              </Text>
+            ) : (
+              <Segmented
+                label="Saved filter"
+                options={filters.map((f) => ({
+                  value: f.id,
+                  label: f.shared ? `${f.name} (shared)` : f.name,
+                }))}
+                value={filter}
+                onChange={setFilter}
+                testID="new-stocktake-filter"
+              />
+            )
+          ) : null}
+        </View>
+      </Card>
 
-        <TextField
-          label="Name (optional)"
-          hint="By default: the place or filter and today's date."
-          value={name}
-          onChangeText={setName}
-          maxLength={200}
-          testID="new-stocktake-name"
-        />
+      <Card
+        style={{
+          flexDirection: 'row',
+          gap: t.space[3],
+          borderColor: ready ? t.colors.brand.start : t.colors.border,
+          borderWidth: ready ? 1.5 : 1,
+        }}
+      >
+        <StepNumber n={2} state={ready ? 'current' : 'next'} />
+        <View style={{ flex: 1 }}>
+          <TextField
+            label="Name (optional)"
+            hint="By default: the place or filter and today's date."
+            value={name}
+            onChangeText={setName}
+            maxLength={200}
+            testID="new-stocktake-name"
+          />
+        </View>
       </Card>
 
       {error ? (
@@ -199,6 +217,7 @@ export function NewStocktakeScreen({
 
       <Button
         label="Start"
+        icon="play"
         onPress={() => void start()}
         disabled={!ready}
         loading={busy}

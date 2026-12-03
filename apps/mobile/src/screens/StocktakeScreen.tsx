@@ -1,6 +1,7 @@
 import type { TypedClient } from '@assettracker/api-client';
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -63,7 +64,19 @@ import {
   stocktakeKey,
 } from '@/lib/stocktake-api';
 import { Segmented } from '@/ui/controls';
-import { Badge, Banner, Button, Card, Screen, Text, TextField } from '@/ui/kit';
+import {
+  alpha,
+  BackLink,
+  Badge,
+  Banner,
+  Button,
+  Card,
+  IconTile,
+  Screen,
+  SectionLabel,
+  Text,
+  TextField,
+} from '@/ui/kit';
 import { OutboxBanner } from '@/ui/OutboxBanner';
 import { ScanStrip } from '@/ui/ScanStrip';
 import { type Theme, useTheme } from '@/ui/theme';
@@ -558,25 +571,11 @@ export function StocktakeScreen({
   const progress = stocktake ? progressOf(counts) : 0;
 
   const backBar = (title: string, onPress: () => void, testID: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        onPress={onPress}
-        testID={testID}
-        style={{ minHeight: t.size.touch, minWidth: t.size.touch, justifyContent: 'center' }}
-      >
-        <RNText
-          style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.semibold }]}
-        >
-          ‹ Back
-        </RNText>
-      </Pressable>
-      <View style={{ flex: 1 }}>
-        <Text variant="title" testID="stocktake-title">
-          {title}
-        </Text>
-      </View>
+    <View style={{ gap: t.space[1] }}>
+      <BackLink label="Back" accessibilityLabel="Back" onPress={onPress} testID={testID} />
+      <Text variant="heading" testID="stocktake-title">
+        {title}
+      </Text>
     </View>
   );
 
@@ -648,28 +647,32 @@ export function StocktakeScreen({
     <View style={{ gap: t.space[3], paddingBottom: t.space[3] }}>
       {backBar(stocktake?.name ?? 'Stocktake', leave, 'stocktake-back')}
       {stocktake ? (
-        <View style={{ gap: t.space[1] }}>
+        <Card style={{ gap: t.space[2] }}>
           <View
             accessible
             accessibilityLabel={`${progress} percent. ${foundLine(counts)}.`}
             style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.space[2] }}
             testID="stocktake-progress"
           >
-            <RNText
-              style={[t.text.heading, { color: t.colors.text, fontWeight: t.weight.semibold }]}
-            >
+            <RNText style={[t.text.heading, t.font.bold, { color: t.colors.text }]}>
               {`${progress}%`}
             </RNText>
-            <RNText style={[t.text.body, { color: t.colors.text }]}>{foundLine(counts)}</RNText>
+            <RNText style={[t.text.body, t.font.medium, { color: t.colors.muted }]}>
+              {foundLine(counts)}
+            </RNText>
           </View>
+          <ProgressBar percent={progress} />
           {scopeLine(stocktake) ? (
             <Text muted variant="caption">
               {scopeLine(stocktake)}
             </Text>
           ) : null}
-        </View>
+        </Card>
       ) : (
-        <ActivityIndicator accessibilityLabel="Loading the stocktake" />
+        <ActivityIndicator
+          accessibilityLabel="Loading the stocktake"
+          color={t.colors.primary.solid}
+        />
       )}
 
       <View
@@ -737,8 +740,10 @@ export function StocktakeScreen({
                 gap: t.space[2],
               }}
             >
-              <RNText style={[t.text.body, { color: t.colors.text }]}>
-                {`Last: ${last.label}${last.detail ? `: ${last.detail}` : ''}`}
+              <RNText style={[t.text.body, t.font.regular, { color: t.colors.text }]}>
+                {'Last: '}
+                <RNText style={t.font.monoSemibold}>{last.label}</RNText>
+                {last.detail ? `: ${last.detail}` : ''}
               </RNText>
               <Badge
                 label={last.word}
@@ -771,7 +776,7 @@ export function StocktakeScreen({
         />
       ) : null}
 
-      <Text variant="title">
+      <SectionLabel>
         {
           {
             pending: 'Expected, not yet scanned',
@@ -780,7 +785,7 @@ export function StocktakeScreen({
             unexpected: 'Unexpected and unknown',
           }[list]
         }
-      </Text>
+      </SectionLabel>
     </View>
   );
 
@@ -825,7 +830,10 @@ export function StocktakeScreen({
         }
         ListEmptyComponent={
           listState === 'loading' ? (
-            <ActivityIndicator accessibilityLabel="Loading the list" />
+            <ActivityIndicator
+              accessibilityLabel="Loading the list"
+              color={t.colors.primary.solid}
+            />
           ) : listState === 'failed' ? (
             <Text muted testID="stocktake-list-failed">
               The list could not be read. Scanning still works: scans are saved and counted when the
@@ -846,7 +854,11 @@ export function StocktakeScreen({
         }
         ListFooterComponent={
           next && listState === 'ready' ? (
-            <ActivityIndicator accessibilityLabel="Loading more" style={{ margin: t.space[3] }} />
+            <ActivityIndicator
+              accessibilityLabel="Loading more"
+              color={t.colors.primary.solid}
+              style={{ margin: t.space[3] }}
+            />
           ) : undefined
         }
       />
@@ -875,6 +887,39 @@ export function StocktakeScreen({
 
 const keyOf = (item: StocktakeItem) => item.id;
 
+// ---- progress bar -----------------------------------------------------------------------------------
+
+/**
+ * The progress bar of the component sheet (0.3.6): mint to sky on a hairline track. Graphical: the
+ * percent and "34 of 55 found" next to it say the same, so it is hidden from the screen reader.
+ */
+export function ProgressBar({ percent }: { percent: number }) {
+  const t = useTheme();
+  const share = Math.max(0, Math.min(100, percent));
+  return (
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={{
+        height: 10,
+        borderRadius: t.radius.full,
+        backgroundColor: t.colors.border,
+        overflow: 'hidden',
+      }}
+    >
+      {share > 0 ? (
+        <LinearGradient
+          colors={[t.colors.primary.solid, t.colors.info.solid]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={{ width: `${share}%`, height: '100%', borderRadius: t.radius.full }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 // ---- counters ---------------------------------------------------------------------------------------
 
 function Counter({
@@ -901,25 +946,24 @@ function Counter({
       testID={testID}
       style={({ pressed }) => ({
         minHeight: t.size.touch,
-        paddingHorizontal: t.space[3],
-        borderRadius: t.radius.lg,
+        paddingHorizontal: 14,
+        borderRadius: t.radius.full,
         justifyContent: 'center',
-        borderWidth: selected ? 2 : 1,
+        borderWidth: 1.5,
         borderColor: selected ? t.colors.primary.solid : t.colors.borderStrong,
-        backgroundColor: selected ? t.colors.primary.subtle : t.colors.surface,
+        backgroundColor: selected ? t.colors.primary.subtle : 'transparent',
         opacity: pressed ? 0.8 : 1,
       })}
     >
       <RNText
         style={[
-          t.text.body,
-          {
-            color: selected ? t.colors.primary.text : t.colors.text,
-            fontWeight: selected ? t.weight.semibold : t.weight.regular,
-          },
+          t.text.caption,
+          selected ? t.font.semibold : t.font.medium,
+          { fontSize: 14, color: selected ? t.colors.primary.text : t.colors.text },
         ]}
       >
-        {`${label} ${value}`}
+        {`${label} `}
+        <RNText style={t.font.bold}>{String(value)}</RNText>
       </RNText>
     </Pressable>
   );
@@ -980,7 +1024,7 @@ const ItemRow = memo(function ItemRow({
       <View
         style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], flexWrap: 'wrap' }}
       >
-        <RNText style={[t.text.body, { color: t.colors.text, fontWeight: t.weight.medium }]}>
+        <RNText style={[t.text.body, t.font.monoSemibold, { color: t.colors.text, fontSize: 15 }]}>
           {label}
         </RNText>
         {item.result === 'unknown' ? <Badge label="Unknown" tone="danger" /> : null}
@@ -994,7 +1038,9 @@ const ItemRow = memo(function ItemRow({
         {item.method === 'manual' ? <Badge label="By hand" tone="neutral" /> : null}
       </View>
       {detail ? (
-        <RNText style={[t.text.caption, { color: t.colors.muted }]}>{detail}</RNText>
+        <RNText style={[t.text.caption, t.font.regular, { color: t.colors.muted }]}>
+          {detail}
+        </RNText>
       ) : null}
     </View>
   );
@@ -1040,6 +1086,7 @@ const ItemRow = memo(function ItemRow({
               <Button
                 label={b.label}
                 variant={b.variant}
+                icon={b.result === 'found' ? 'check' : b.result === 'missing' ? 'x' : 'rotate-ccw'}
                 onPress={() => onMark(item, b.result)}
                 accessibilityHint={`Marks ${label} ${b.result === 'pending' ? 'not counted' : b.result}`}
                 testID={`item-${item.id}-${b.result}`}
@@ -1079,22 +1126,53 @@ function UnexpectedSheet({
   const chosen = decided && offered.includes(decided.action) ? decided.action : null;
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'flex-end',
+          backgroundColor: alpha(t.colors.scrim, 0.6),
+        }}
+      >
         <View
           accessibilityViewIsModal
           testID="unexpected-sheet"
           style={{
-            backgroundColor: t.colors.surface,
-            borderTopLeftRadius: t.radius.xl,
-            borderTopRightRadius: t.radius.xl,
-            padding: t.space[4],
+            backgroundColor: t.colors.sunken,
+            borderTopLeftRadius: t.radius.sheet,
+            borderTopRightRadius: t.radius.sheet,
+            borderTopWidth: 1,
+            borderColor: t.colors.border,
+            paddingHorizontal: t.space[5],
+            paddingTop: 10,
             paddingBottom: t.space[6],
             gap: t.space[3],
           }}
         >
-          <Text variant="title">
-            {item.unexpected_reason === 'checked_out' ? 'Checked out' : 'Unexpected'}
-          </Text>
+          {/* The sheet's grab handle (decorative). */}
+          <View
+            style={{
+              alignSelf: 'center',
+              width: 44,
+              height: 5,
+              borderRadius: 3,
+              backgroundColor: t.colors.borderStrong,
+            }}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+            <IconTile
+              name={item.unexpected_reason === 'checked_out' ? 'user' : 'help-circle'}
+              color={
+                item.unexpected_reason === 'checked_out'
+                  ? t.colors.violet.text
+                  : t.colors.warning.text
+              }
+            />
+            <View style={{ flex: 1 }}>
+              <Text variant="title">
+                {item.unexpected_reason === 'checked_out' ? 'Checked out' : 'Unexpected'}
+              </Text>
+            </View>
+          </View>
           <Text testID="unexpected-question">{unexpectedQuestion(item)}</Text>
           {out?.overdue ? (
             <View
@@ -1152,6 +1230,7 @@ function UnexpectedSheet({
           <Button
             label="Flag for review"
             variant="secondary"
+            icon="flag"
             onPress={() => onDecide('flag')}
             accessibilityHint="Flags it at once; someone decides on the web"
             testID="unexpected-flag"
@@ -1217,6 +1296,7 @@ function FinishView({
   const [confirmCancel, setConfirmCancel] = useState(false);
   const live = useRef(true);
   const open = isOpen(stocktake);
+  const t = useTheme();
 
   useEffect(() => {
     live.current = true;
@@ -1367,19 +1447,30 @@ function FinishView({
     <View
       accessible
       accessibilityLabel={`${label}: ${value}`}
-      style={{ flexDirection: 'row', justifyContent: 'space-between', minHeight: 32 }}
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: t.space[2],
+        minHeight: 36,
+        borderBottomColor: t.colors.border,
+        borderBottomWidth: 1,
+      }}
       testID={testID}
     >
-      <Text>{label}</Text>
-      <Text>{String(value)}</Text>
+      <Text muted>{label}</Text>
+      <Text style={t.font.bold}>{String(value)}</Text>
     </View>
   );
 
   return (
     <Screen testID="stocktake-finish-screen">
       {header}
-      <Card>
+      <Card style={{ gap: t.space[1] }}>
         <Text variant="title">{open ? 'Before you submit' : 'Summary'}</Text>
+        <View style={{ paddingVertical: t.space[1] }}>
+          <ProgressBar percent={progressOf(counts)} />
+        </View>
         {line('Found', counts.found, 'finish-found')}
         {line('Missing', counts.missing, 'finish-missing')}
         {counts.pending > 0 ? line('Not counted yet', counts.pending, 'finish-pending') : null}
@@ -1459,6 +1550,7 @@ function FinishView({
           />
           <Button
             label="Submit"
+            icon="send"
             onPress={() => void submit()}
             loading={busy}
             accessibilityHint="Completes the stocktake with these choices"
@@ -1472,7 +1564,7 @@ function FinishView({
             testID="finish-keep-open"
           />
           {confirmCancel ? (
-            <Card>
+            <Card style={{ gap: t.space[3], borderColor: alpha(t.colors.danger.text, 0.45) }}>
               <Text>Cancel this stocktake? Its counts are kept but nothing is applied.</Text>
               <Button
                 label="Yes, cancel the stocktake"

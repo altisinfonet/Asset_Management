@@ -10,6 +10,7 @@ import { type Tone, useTheme } from './theme';
  * MOB-10 / design system M6: the retry queue's banner on Home and on the asset card. Waiting
  * (warning, **Retry now**, **View**), sending (info), failed (danger, the action and why, **View**),
  * all sent (success, gone after a few seconds). Announced politely. Nothing when the queue is empty.
+ * 0.3.6: each state with its icon (no connection, sending, failed, all sent), the reason in caption.
  */
 export function OutboxBanner({
   snapshot,
@@ -63,6 +64,7 @@ export function OutboxBanner({
     return (
       <Banner
         tone="info"
+        icon="refresh-cw"
         title={`Sending ${waitingText(waiting.length).replace(' waiting to send', '')}…`}
         testID="outbox-banner"
       >
@@ -75,6 +77,7 @@ export function OutboxBanner({
     return (
       <Banner
         tone="warning"
+        icon={offline ? 'wifi-off' : 'clock'}
         title={offline ? 'No connection' : 'Waiting to send'}
         testID="outbox-banner"
       >
@@ -91,5 +94,9 @@ export function OutboxBanner({
 
 function BodyText({ tone, children }: { tone: Tone; children: string }) {
   const t = useTheme();
-  return <RNText style={[t.text.body, { color: t.colors[tone].text }]}>{children}</RNText>;
+  return (
+    <RNText style={[t.text.caption, t.font.medium, { color: t.colors[tone].text }]}>
+      {children}
+    </RNText>
+  );
 }

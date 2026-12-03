@@ -3,12 +3,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
 import { NetworkError } from '@/lib/auth-client';
 import type { OutboxSnapshot } from '@/lib/outbox';
-import { foundLine, scopeLine, type Stocktake, statusLabel } from '@/lib/stocktake';
+import { foundLine, isOpen, scopeLine, type Stocktake, statusLabel } from '@/lib/stocktake';
 import { listStocktakes } from '@/lib/stocktake-api';
 import { Chip } from '@/ui/controls';
-import { Badge, Banner, Card, Screen, Text } from '@/ui/kit';
+import {
+  BackLink,
+  Badge,
+  Banner,
+  Card,
+  Icon,
+  IconTile,
+  Screen,
+  SectionLabel,
+  Text,
+} from '@/ui/kit';
 import { OutboxBanner } from '@/ui/OutboxBanner';
 import { useTheme } from '@/ui/theme';
+import { ProgressBar } from './StocktakeScreen';
 
 /**
  * MOB-06, the list of sessions (M3-STK-02): **In progress** (open and in progress, with their
@@ -63,7 +74,7 @@ export function StocktakesScreen({
 
   const starting = outbox?.snapshot.entries.filter((e) => e.kind === 'stocktake-start') ?? [];
 
-  const row = (s: Stocktake) => (
+  const row = (s: Stocktake, i: number, all: Stocktake[]) => (
     <Pressable
       key={s.id}
       accessibilityRole="button"
@@ -73,30 +84,44 @@ export function StocktakesScreen({
       testID={`stocktake-${s.id}`}
       style={({ pressed }) => ({
         minHeight: t.size.touch,
-        paddingVertical: t.space[2],
+        paddingVertical: t.space[3],
         borderBottomColor: t.colors.border,
-        borderBottomWidth: 1,
+        borderBottomWidth: i === all.length - 1 ? 0 : 1,
         opacity: pressed ? 0.7 : 1,
-        gap: 2,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: t.space[3],
       })}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-        <RNText
-          style={[t.text.body, { flex: 1, color: t.colors.text, fontWeight: t.weight.medium }]}
-        >
-          {s.name}
+      <IconTile
+        name={isOpen(s) ? 'clipboard' : s.status === 'completed' ? 'check-square' : 'x-square'}
+        color={
+          isOpen(s)
+            ? t.colors.info.text
+            : s.status === 'completed'
+              ? t.colors.success.text
+              : t.colors.muted
+        }
+      />
+      <View style={{ flex: 1, gap: t.space[1] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+          <RNText style={[t.text.body, t.font.semibold, { flex: 1, color: t.colors.text }]}>
+            {s.name}
+          </RNText>
+          <Badge
+            label={statusLabel(s)}
+            tone={
+              s.status === 'completed' ? 'success' : s.status === 'cancelled' ? 'neutral' : 'info'
+            }
+            testID={`stocktake-${s.id}-status`}
+          />
+        </View>
+        <RNText style={[t.text.caption, t.font.regular, { color: t.colors.muted }]}>
+          {[scopeLine(s), foundLine(s.counts)].filter(Boolean).join(' · ')}
         </RNText>
-        <Badge
-          label={statusLabel(s)}
-          tone={
-            s.status === 'completed' ? 'success' : s.status === 'cancelled' ? 'neutral' : 'primary'
-          }
-          testID={`stocktake-${s.id}-status`}
-        />
+        {isOpen(s) ? <ProgressBar percent={s.progress_percent} /> : null}
       </View>
-      <RNText style={[t.text.caption, { color: t.colors.muted }]}>
-        {[scopeLine(s), foundLine(s.counts)].filter(Boolean).join(' · ')}
-      </RNText>
+      <Icon name="chevron-right" size={18} color={t.colors.muted} />
     </Pressable>
   );
 
@@ -109,29 +134,24 @@ export function StocktakesScreen({
         void load().finally(() => setRefreshing(false));
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-        <Pressable
-          accessibilityRole="button"
+      <View style={{ gap: t.space[1] }}>
+        <BackLink
+          label="Back"
           accessibilityLabel="Back"
           onPress={onBack}
           testID="stocktakes-back"
-          style={{ minHeight: t.size.touch, minWidth: t.size.touch, justifyContent: 'center' }}
-        >
-          <RNText
-            style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.semibold }]}
-          >
-            ‹ Back
-          </RNText>
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          <Text variant="heading">Stocktakes</Text>
-        </View>
-        <Chip
-          label="+ New"
-          onPress={onNew}
-          accessibilityHint="Starts a new stocktake"
-          testID="stocktakes-new"
         />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="heading">Stocktakes</Text>
+          </View>
+          <Chip
+            label="+ New"
+            onPress={onNew}
+            accessibilityHint="Starts a new stocktake"
+            testID="stocktakes-new"
+          />
+        </View>
       </View>
 
       {outbox ? (
@@ -166,23 +186,27 @@ export function StocktakesScreen({
       ) : null}
 
       {active ? (
-        <Card>
-          <Text variant="title">In progress</Text>
-          {active.length === 0 ? (
-            <Text muted testID="stocktakes-none-active">
-              No stocktake is being counted. Start one with + New.
-            </Text>
-          ) : (
-            active.map(row)
-          )}
-        </Card>
+        <View style={{ gap: t.space[2] }}>
+          <SectionLabel>In progress</SectionLabel>
+          <Card style={{ paddingVertical: t.space[1], gap: 0 }}>
+            {active.length === 0 ? (
+              <View style={{ paddingVertical: t.space[3] }}>
+                <Text muted testID="stocktakes-none-active">
+                  No stocktake is being counted. Start one with + New.
+                </Text>
+              </View>
+            ) : (
+              active.map(row)
+            )}
+          </Card>
+        </View>
       ) : null}
 
       {closed && closed.length > 0 ? (
-        <Card>
-          <Text variant="title">Completed</Text>
-          {closed.map(row)}
-        </Card>
+        <View style={{ gap: t.space[2] }}>
+          <SectionLabel>Completed</SectionLabel>
+          <Card style={{ paddingVertical: t.space[1], gap: 0 }}>{closed.map(row)}</Card>
+        </View>
       ) : null}
     </Screen>
   );

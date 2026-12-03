@@ -2,7 +2,7 @@ import type { TypedClient } from '@assettracker/api-client';
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, Text as RNText, View } from 'react-native';
+import { View } from 'react-native';
 import { isOtherDone } from '@/lib/actions';
 import { formatDay } from '@/lib/asset-card';
 import { type Choice, searchPeople } from '@/lib/custody-api';
@@ -34,9 +34,9 @@ import type { DraftAction, SubmitOutcome } from '@/lib/outbox';
 import type { OutboxValue } from '@/lib/outbox-context';
 import { problemText, resolveCode } from '@/lib/scan';
 import { Chip, Segmented } from '@/ui/controls';
-import { Badge, Banner, Button, Card, ListItem, Screen, Text, TextField } from '@/ui/kit';
+import { BackLink, Badge, Banner, Button, Card, ListItem, Screen, Text, TextField } from '@/ui/kit';
 import { OutboxBanner } from '@/ui/OutboxBanner';
-import { ScanStrip } from '@/ui/ScanStrip';
+import { ScanStrip, StepNumber } from '@/ui/ScanStrip';
 import { SearchPicker } from '@/ui/SearchPicker';
 import { useTheme } from '@/ui/theme';
 
@@ -340,31 +340,31 @@ export function LoanDeskScreen({
   // ---- render --------------------------------------------------------------------------------------
 
   const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        onPress={onBack}
-        testID="desk-back"
-        style={{ minHeight: t.size.touch, minWidth: t.size.touch, justifyContent: 'center' }}
-      >
-        <RNText
-          style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.semibold }]}
-        >
-          ‹ Back
-        </RNText>
-      </Pressable>
-      <Text variant="title" testID="desk-title">
+    <View style={{ gap: t.space[1] }}>
+      <BackLink label="Back" accessibilityLabel="Back" onPress={onBack} testID="desk-back" />
+      <Text variant="heading" testID="desk-title">
         {poolId ? (pool?.name ?? 'Loaner pool') : 'Bulk check-in'}
       </Text>
     </View>
   );
 
+  /** The current step's card: outlined in the brand colour, as in the design. */
+  const currentStep = {
+    borderColor: t.colors.brand.start,
+    borderWidth: 1.5,
+    gap: t.space[3],
+  };
+
   const resultList =
     results.length > 0 ? (
       <Card>
         <View
-          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: t.space[2],
+          }}
         >
           <Text variant="title">This session</Text>
           <Chip label="Clear list" onPress={() => setResults([])} testID="desk-clear" />
@@ -401,7 +401,7 @@ export function LoanDeskScreen({
       {pool ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
           <Badge label={`Available ${pool.available_count}`} tone="success" />
-          <Badge label={`On loan ${pool.checked_out_count}`} tone="primary" />
+          <Badge label={`On loan ${pool.checked_out_count}`} tone="info" />
           <Badge
             label={`Overdue ${pool.overdue_count}`}
             tone={pool.overdue_count > 0 ? 'danger' : 'neutral'}
@@ -425,10 +425,11 @@ export function LoanDeskScreen({
       {mode === 'lend' && pool ? (
         <>
           {!borrower ? (
-            <Card>
+            <Card style={currentStep}>
               <ScanStrip
                 key="borrower"
-                label="1. The borrower"
+                step={1}
+                label="The borrower"
                 hint="Scan the borrower's badge (or type their email or badge number), or search below."
                 manualLabel="Badge number or email"
                 onCode={scanBorrower}
@@ -464,18 +465,21 @@ export function LoanDeskScreen({
             </Card>
           ) : (
             <>
-              <Card>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: t.space[2],
-                  }}
-                >
-                  <Text testID="desk-borrower">{`Borrower: ${borrower.label}`}</Text>
-                  <Chip
+              <Card style={{ gap: t.space[3] }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <StepNumber n={1} state="done" />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text muted variant="caption">
+                      1. The borrower
+                    </Text>
+                    <Text testID="desk-borrower" style={{ ...t.font.semibold, fontSize: 15 }}>
+                      {`Borrower: ${borrower.label}`}
+                    </Text>
+                  </View>
+                  <Button
                     label="Change"
+                    variant="ghost"
+                    size="regular"
                     onPress={() => setBorrower(null)}
                     accessibilityHint="Choose another borrower"
                     testID="desk-borrower-change"
@@ -513,10 +517,11 @@ export function LoanDeskScreen({
                 </View>
                 {due ? <Text muted variant="caption">{`Due ${formatDay(due)}`}</Text> : null}
               </Card>
-              <Card>
+              <Card style={currentStep}>
                 <ScanStrip
                   key="devices"
-                  label="2. Scan the devices"
+                  step={2}
+                  label="Scan the devices"
                   hint="Each device is lent as soon as it is scanned."
                   manualLabel="Device tag"
                   onCode={lend}
@@ -525,7 +530,6 @@ export function LoanDeskScreen({
                 />
                 <Button
                   label="Lend next available device"
-                  variant="secondary"
                   loading={nextBusy}
                   onPress={() => void lendNext()}
                   accessibilityHint="The pool picks the device idle the longest and lends it at once"
@@ -538,7 +542,7 @@ export function LoanDeskScreen({
       ) : null}
 
       {mode === 'return' ? (
-        <Card>
+        <Card style={currentStep}>
           <ScanStrip
             key="returns"
             label="Scan each device as it comes back"
@@ -560,32 +564,50 @@ export function LoanDeskScreen({
       ) : null}
 
       {poolId && loans && loans.length > 0 ? (
-        <Card>
+        <Card style={{ gap: 0 }}>
           <Text variant="title">Out now</Text>
-          {loans.map((loan) => {
+          {loans.map((loan, i) => {
             const badge = loanBadge(loan);
             return (
-              <View key={loan.id} style={{ gap: t.space[1] }} testID={`loan-${loan.asset_tag}`}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    gap: t.space[2],
-                    alignItems: 'center',
-                  }}
-                >
-                  <Text mono>{loan.asset_tag}</Text>
-                  <Badge
-                    label={badge.label}
-                    tone={badge.tone}
-                    testID={`loan-${loan.asset_tag}-badge`}
-                  />
+              <View
+                key={loan.id}
+                testID={`loan-${loan.asset_tag}`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  paddingVertical: t.space[3],
+                  borderBottomColor: t.colors.border,
+                  borderBottomWidth: i === loans.length - 1 ? 0 : 1,
+                }}
+              >
+                <View style={{ flex: 1, gap: t.space[1] }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      flexWrap: 'wrap',
+                      gap: t.space[2],
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text mono style={{ ...t.font.monoSemibold, fontSize: 14 }}>
+                      {loan.asset_tag}
+                    </Text>
+                    <Badge
+                      label={badge.label}
+                      tone={badge.tone === 'primary' ? 'info' : badge.tone}
+                      testID={`loan-${loan.asset_tag}-badge`}
+                    />
+                  </View>
+                  <Text
+                    muted
+                    variant="caption"
+                  >{`${loan.person_name ?? 'Not held by a person'} · due ${formatDay(loan.expected_return)} · ${badge.line}`}</Text>
                 </View>
-                <Text
-                  muted
-                >{`${loan.person_name ?? 'Not held by a person'} · due ${formatDay(loan.expected_return)} · ${badge.line}`}</Text>
-                <Chip
+                <Button
                   label="Check in"
+                  variant="secondary"
+                  size="regular"
                   onPress={() =>
                     void giveBack(loan.asset_tag, {
                       id: loan.asset_id,

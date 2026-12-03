@@ -488,12 +488,7 @@ export function CameraScanButton({
   const button = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <Button
-        ref={button}
-        variant={variant}
-        className={className}
-        onClick={() => setOpen(true)}
-      >
+      <Button ref={button} variant={variant} className={className} onClick={() => setOpen(true)}>
         <Camera aria-hidden className="size-4" />
         {t('cameraScan.open')}
       </Button>

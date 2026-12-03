@@ -83,6 +83,8 @@ export async function saveAccent(
 export function useThemePreferenceState(store: KeyValueStore = secureStore) {
   const [preference, setPreferenceState] = useState<ThemePreference>('system');
   const [accent, setAccentState] = useState<AccentName>(DEFAULT_ACCENT);
+  // The store has answered (the launch screen waits for it so the first frame has the right theme).
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let cancelled = false;
     void Promise.all([loadThemePreference(store), loadAccent(store)]).then(([p, a]) => {
@@ -90,6 +92,7 @@ export function useThemePreferenceState(store: KeyValueStore = secureStore) {
       // A choice made before the store answered wins.
       setPreferenceState((current) => (current === 'system' ? p : current));
       setAccentState((current) => (current === DEFAULT_ACCENT ? a : current));
+      setLoaded(true);
     });
     return () => {
       cancelled = true;
@@ -109,5 +112,5 @@ export function useThemePreferenceState(store: KeyValueStore = secureStore) {
     },
     [store],
   );
-  return { preference, setPreference, accent, setAccent };
+  return { preference, setPreference, accent, setAccent, loaded };
 }

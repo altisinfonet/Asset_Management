@@ -50,6 +50,28 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
 
 ### Added
 
+- **First-run set-up guide** (M4-TOPS-03, ED-60; branch `worktree-agent-a9aa1e3a25dee26d1`, [AUDIT.md](AUDIT.md) B.56): when the
+  invited owner of a new organisation signs in for the first time, the web takes them to **Settings > Set-up guide**:
+  five short steps (organisation name, currency, invite your team, import your spreadsheet, print your first labels),
+  each one skippable, in any order. The name and currency are saved there; **Invite a teammate** is the invitation form
+  of Settings > Users; the import and label steps lead into the import wizard (with its templates) and the asset list.
+  The dashboard shows a **Finish setting up** card with the progress while the guide is open, with **Hide**; Settings >
+  Set-up guide opens it again at any time. Administrators of the whole organisation only (the new permission
+  `organisation:manage`, held by the Administrator role); other roles and location administrators never see it.
+  Organisations that existed before 0.4.0 and the demo data are not offered the guide (an administrator can still
+  open it).
+- **Settings > Organisation**: an Administrator now changes the organisation's **name** and **currency** there
+  (amounts already entered keep their currency; nothing is converted).
+- **Activation events** for the beta metrics (plan decision 20): the organisation's first asset, its 100th asset (not
+  archived) and its first label sheet are recorded once, by whatever path causes them (form, import, phone, quick
+  create; the label worker), together with when the guide was started, completed or hidden. The operator console's
+  organisation list shows them in a new **Activation** column (set-up status and the dates reached); the console still
+  reads only control-plane tables: the system copies the timestamps with the counts.
+- **API** (contract through `gen.mjs`, tag Organisation, 6 operations; migration **0233**): `GET /v1/onboarding`,
+  `POST /v1/onboarding/start`, `POST /v1/onboarding/dismiss`, `PUT /v1/onboarding/steps/{step}`,
+  `GET/PUT /v1/settings/organisation` (`If-Match`, audited `tenant.updated`); the operator organisation gains
+  `activation` and `setup_guide`. In the web mock too (the owner invitation `inv-owner` of the fresh organisation
+  "Riverside School").
 - **Switch organisation** (M4-TOPS-02, ED-59; branch `m4-switch-organisation`, [AUDIT.md](AUDIT.md) B.55): a person
   whose email has sign-ins in several organisations switches between them from the web's user menu and from the
   phone's Me tab (the Organisation row). Only their own organisations are listed; with one organisation there is no
@@ -93,6 +115,9 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
   PgBouncer pool. Docker Compose now re-applies that script on every `up` (one-shot `postgres-roles` service), so an
   existing local database gets the role before migration 0232, which refuses to run without it. Elsewhere: run the
   script as the superuser first (runbook).
+- `bootstrapTenant` (operator console, `cli tenant:create`) now opens the set-up guide of every organisation it
+  creates; the demo seed passes `offerSetupGuide: false`. The custody and file settings share the organisation's
+  version with its name and currency: a rename makes their old ETag stale (`412`, re-read and retry).
 - The role audit (`schema:lint`) checks the exact privileges of `app_operator` and that `app_user` has none on the
   operator tables. `bootstrapTenant` takes an optional `onCreated` hook run in its transaction. Entitlements carry the
   plan (`beta`). The tenant sign-in never redirects to `/operator`.

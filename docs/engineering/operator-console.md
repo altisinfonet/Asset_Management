@@ -84,7 +84,8 @@ Open `/operator` (it sends you to `/operator/login`), enter the email, the passw
 2. Name (for example "Acme Schools"), the owner's email, optionally the owner's name, a slug (the short name used in
    the organisation's address; derived from the name when empty) and the currency (default USD).
 3. **Create**. The organisation is created by the same bootstrap as `cli tenant:create` (roles, status labels,
-   categories, label templates) and the owner gets the same invitation mail an administrator's invitation sends, with a link valid for
+   categories, label templates, the first-run set-up guide that the owner meets on the first sign-in, guide
+   [12](../guides/12-set-up-your-organisation.md)) and the owner gets the same invitation mail an administrator's invitation sends, with a link valid for
    7 days. Locally the mail is in Mailpit (http://localhost:8025).
 4. The list shows the owner as **Invitation pending** until they accept. **Resend invitation** sends a new link (the
    old one stops working); it is offered only while the invitation is pending.
@@ -104,6 +105,11 @@ deleted. **Reactivate** lifts it; sessions that have not expired meanwhile work 
 - The counts are taken by the server inside each organisation and stored as numbers; they are refreshed when they are
   older than a minute (the list shows when they were counted). The console never reads the rows themselves.
 - **Plan**: "Beta" for every organisation until billing (M6).
+
+- **Activation** (M4-TOPS-03, ED-60): the set-up guide's status (in progress, finished, hidden, not offered) and the
+  dates the organisation reached its first asset, 100 active assets and its first label sheet. Recorded once inside the
+  organisation and copied by the system with the counts: dates only. An organisation created before 0.4.0 shows "not
+  offered" and records its dates from its next asset or label sheet on.
 
 ## 7. Audit log
 

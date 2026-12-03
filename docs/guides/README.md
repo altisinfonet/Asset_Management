@@ -5,7 +5,7 @@ office administrators. No technical knowledge is assumed. Each guide has the sam
 **Steps** with screenshots, **If something goes wrong**, and links to related guides.
 
 These are **drafts** (backlog story M2-DOC-01). They describe the web app as of **version 0.2.8** (add and remove access, the ED-29 fixes, the
-console-style dashboard, the teal colours and the top-bar Theme menu), guide 9 as of **version 0.2.12** (model stock and receiving), guide 11 as of **version 0.3.5** (stocktake; no screenshots yet), and use the real button and label texts. The screenshots come from the demo data and are made by a script, so they can be remade after the
+console-style dashboard, the teal colours and the top-bar Theme menu), guide 9 as of **version 0.2.12** (model stock and receiving), guide 11 as of **version 0.3.5** (stocktake; no screenshots yet), guide 12 as of **version 0.4.0** (the set-up guide; no screenshots yet), and use the real button and label texts. The screenshots come from the demo data and are made by a script, so they can be remade after the
 screens change: see [`tools/README.md`](tools/README.md).
 
 ## The guides
@@ -23,8 +23,9 @@ screens change: see [`tools/README.md`](tools/README.md).
 | 9   | [Receive stock](09-receive-stock.md)                                       | receive a delivery by serial number, print its labels, read the counts of each model, set a minimum and get the low-stock alert |
 | 10  | [Try the mobile app on your phone (Expo Go)](10-mobile-app-testing.md)     | run the mobile app on an iPhone or Android phone with Expo Go, connect it with the setup QR, sign in, sign a phone out (0.3.1) |
 | 11  | [Run a stocktake](11-stocktake.md)                                         | count a room or a saved filter with the phone or the web, decide about unexpected assets, finish with mark lost or move, export the variance (0.3.5) |
+| 12  | [Set up your organisation](12-set-up-your-organisation.md)                 | accept the owner invitation and walk the set-up guide: name, currency, team, import, first labels; skip, hide and come back (0.4.0) |
 
-A good order for a school that starts from nothing: 8 (decide what goes where), 1 and 2 (bring the data in), 3 (labels),
+A good order for a school that starts from nothing: 12 (the set-up guide of the first sign-in), 8 (decide what goes where), 1 and 2 (bring the data in), 3 (labels),
 4 (carts), then 5, 6, 7 and 9 as they come up (9 when the next delivery arrives), and 11 at the end of each term.
 
 ## Good to know

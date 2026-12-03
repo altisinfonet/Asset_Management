@@ -63,6 +63,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-57 | Web camera scanning (0.3.7): **Scan with camera** beside the scan panel's field, stocktake counting and the loan desk; the browser's `BarcodeDetector` when it reads QR, Code128 and DataMatrix, else the `barcode-detector` ponyfill on `zxing-wasm` loaded by dynamic import, its `.wasm` emitted by the bundler and served same-origin (never jsDelivr); the phone's five formats and 2 s repeat window; a read goes to the screen's own scan handler; single read in the panel's open mode, continuous elsewhere; scan-to-result and decode times in memory only; a future CSP needs `'wasm-unsafe-eval'` | M3 | web deps `barcode-detector` 3.2.5, `zxing-wasm` 3.1.8; no API change, no migration |
 | ED-58 | The operator console (0.4.0, M4-TOPS-01): our staff sign in apart from every tenant (accounts created only by the CLI over the owner connection; email + password + TOTP always in one request, one `401` for any wrong value, replay refused, throttled per email and IP from the operator audit log; own `__Host-at_operator` cookie, `SameSite=Strict`, 15 min idle / 4 h absolute, own session table and CSRF); routes `/v1/operator/*` (`x-operator`, `@OperatorOnly`) never read tenant credentials and tenant routes never read the operator cookie; own login role `app_operator` with its own pool through PgBouncer, granted only the operator tables and SELECT on the tenant directory (no USAGE on schema `app`), checked by the role audit; counts taken by the system under RLS and stored in `identity.tenant_overview`; create through `bootstrapTenant` with the owner's invitation in the same transaction, resend, suspend / reactivate (M1-TEN-07 status); every action and sign-in attempt in the append-only operator audit log; plan from the entitlement stub (Beta) | M4 | migration 0232; role `app_operator` (01-roles.sql, compose `postgres-roles`, PgBouncer userlist); contract tag Operator, 9 operations (API.md, api-client); web `/operator`; CLI `operator:*` |
 | ED-59 | Switch organisation (0.4.0, M4-TOPS-02): from a live, full sign-in of a person (browser session or phone, never an API key) to a login of the **same email** in another organisation that is active, whose user and organisation are active, that has a password (taken up by the person from their mailbox) and is not locked (anything else `404`); **no password**, the target login's **own** TOTP or recovery code when it has one; a new session (web) or token pair for the same device (phone), the old sign-in revoked, its absolute end carried over; audited `auth.organisation.switched_out` / `switched_in` in both organisations (linked by the request id, neither naming the other) and once in the control-plane security log; the phone refuses while its retry queue holds anything, and the queue's requests are bound to their sign-in; not on a tenant hostname | M4 | contract `listMyOrganisations`, `switchOrganisation`, `mobileSwitchOrganisation` (API.md, api-client), web mock; no migration, no new app module |
+| ED-60 | First-run onboarding (0.4.0, M4-TOPS-03): one tenant row per organisation, `app.tenant_onboarding` (FORCE RLS), holds the set-up guide (status `open` / `completed` / `dismissed` / `not_offered`, started / completed / dismissed times, five step states) and the activation events (first asset, 100 assets not archived, first label sheet rendered), each written **once**, in the transaction that causes it, never waiting on another writer (`for update skip locked`); bootstrapTenant opens the guide for new organisations, the demo seed and pre-0.4.0 organisations are `not_offered`; the operator console sees the timestamps only through `identity.tenant_overview`, copied by the system with the counts (no new grant); new permission `organisation:manage` (org-only) for the guide and the new `PUT /v1/settings/organisation` (name, currency); the web: Settings > Set-up guide, the first dashboard visit of an administrator of a new organisation lands there, a dashboard card while open | M4 | migration 0233; contract tag Organisation (6 operations), `OperatorOrganisation.activation` / `setup_guide`; web mock |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -1886,4 +1887,71 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   that came from an organisation's identity provider must not switch without the target's own credential (an
   organisation's IdP could assert any address); the switch then needs the target's password or its own IdP. Tests:
   AUDIT B.55.
+- **Milestone.** M4 (0.4.0, Cloud beta).
+
+## ED-60. First-run onboarding: one row per organisation, activation events written once, timestamps only for the operator
+
+- **Context** (M4-TOPS-03; plan decision 20, the beta metrics; decision 29, invite-only Cloud beta). The operator
+  console (ED-58) creates an organisation and invites its first owner. That owner needs a short set-up (organisation
+  details, currency, invite teammates, import, first labels), every step skippable and reachable again; and we need
+  the activation events of the beta (first asset, 100 assets, first label printed) per organisation, in a form the
+  operator console may show without breaking its "no tenant data" rule.
+- **Decision** (0.4.0).
+  - **Where the state lives.** A tenant table, `app.tenant_onboarding` (migration 0233): primary key `tenant_id`, FORCE
+    RLS and the standard policy like every tenant table, so it is covered by the isolation harnesses (catalogue probe,
+    route replay, scoped replay). It holds the guide (`guide_status` `open` / `completed` / `dismissed` /
+    `not_offered`; `guide_started_at`, `guide_completed_at`, `guide_dismissed_at`; `steps` jsonb
+    `{"<step>": {"state": "done"|"skipped", "at": ...}}`, a missing key is a step to do) and the activation timestamps
+    (`first_asset_at`, `hundred_assets_at`, `first_label_printed_at`). Not `app.tenant.settings`: that row's version is
+    the ETag of the custody and file settings, and an asset created on the hot path must not make an administrator's
+    settings form stale.
+  - **Who gets the guide.** `bootstrapTenant` (operator console, `cli tenant:create`) creates the row with the guide
+    `open`, in its transaction; the demo seed passes `offerSetupGuide: false` (`not_offered`). An organisation created
+    before 0233 has no row: the first activation event creates it `not_offered`, so an organisation already in use is
+    never pushed into a guide; an administrator can still open it from Settings. No backfill (the owner is bound by
+    FORCE RLS, and history is not a recorded event): such an organisation records its activation events from the next
+    asset or label sheet on.
+  - **Activation events, once.** Written in the transaction of the change that causes them: the registry facade's
+    `createInTx` (every asset creation path: form, API, import, receipt units, clone, phone quick-create) and the label
+    worker when a batch becomes `ready` (the "first label printed"; we cannot know when paper leaves the printer). Each
+    timestamp is set only while null and only when no other open transaction holds the row (`update ... where ... is
+    null and exists (select ... for update skip locked)`): the hot path never waits (that other transaction is setting
+    the same timestamp; if it rolls back, the next event sets it). Once both asset milestones are set an asset creation
+    costs one primary-key read. "100 assets" counts assets not archived (the operator console's "active assets") and
+    includes the asset just written.
+  - **Guide API** (tag Organisation): `GET /v1/onboarding`, `POST /v1/onboarding/start` (status `open` from any status,
+    the first opening recorded), `POST /v1/onboarding/dismiss` (only from `open`, the first time kept),
+    `PUT /v1/onboarding/steps/{step}` (`done` / `skipped` / `pending`; no step left completes the guide, the first
+    completion kept; `pending` reopens a completed guide). The row is locked for each change (two administrators never
+    lose a step); audited (`onboarding.step_updated`, `onboarding.dismissed`, `onboarding.opened`). The guide is shared by
+    the organisation's administrators.
+  - **Name and currency.** `GET/PUT /v1/settings/organisation` (`If-Match` on the tenant version, like the other
+    settings; audited `tenant.updated` with an outbox event). The currency must be an ISO 4217 code the runtime knows
+    (`Intl.supportedValuesOf('currency')`); amounts already recorded keep their own currency and are never converted.
+  - **Permission.** New `organisation:manage`, in `ORG_ONLY_PERMISSIONS` (a location-scoped Administrator is a location
+    administrator and never gets it); only the Administrator role (`*`) holds it, so no role bundle or provisioning
+    changed. All six operations need it.
+  - **The operator console sees timestamps only.** When the system refreshes an organisation's counts (ED-58: one tenant
+    transaction under RLS as `app_user`), it also reads the onboarding row and copies the seven timestamps and the
+    guide status into new columns of `identity.tenant_overview`; the console reads only that table, as before. No new
+    grant, `app_operator` still has nothing in schema `app` (tested), and the role audit is unchanged. The list shows
+    them in an **Activation** column; `OperatorOrganisation` gains `activation` and `setup_guide`.
+  - **Web.** Settings > **Set-up guide** (a settings section, permission `organisation:manage`): five steps, each with
+    Skip; the name and currency steps save through the organisation settings, **Invite your team** opens the
+    invitation form of Settings > Users, the import and label steps link into the import wizard (its first screen has
+    the templates) and the asset list (Print labels). The first visit records the start. The dashboard shows a card
+    while the guide is `open`, with Hide; **the first time** (open, never started) the dashboard takes the administrator
+    to the guide with `router.replace`: that is the invited owner's first sign-in (the invitation lands on the
+    dashboard). Other roles never request the guide. Settings > Organisation lets the Administrator change the name and
+    currency. The phone is unchanged (owners set up on the web).
+- **Rationale.** A tenant table keeps the organisation's own facts where RLS and the isolation harnesses already guard
+  them, and the operator keeps reading only control-plane tables, as ED-58 requires; the price is that the console's
+  dates are up to a minute old. Recording at the source (rather than deriving dates from the assets later) gives
+  "recorded once" without scanning history and survives archiving; the skip-locked update keeps the asset hot path free
+  of a per-organisation lock.
+- **Consequences.** Migration 0233 (tenant table, seven `tenant_overview` columns); contract: 6 operations, schemas
+  `OrganisationSettings`, `OrganisationSettingsUpdate`, `Onboarding`, `OnboardingStep`, `OnboardingStepUpdate`,
+  `OnboardingActivation`, and two `OperatorOrganisation` members (244 operations); the custody and file settings share
+  the tenant version with the name and currency (a rename makes their ETag stale). **Later:** M6 public sign-up
+  (M6-TOPS-01) reuses the same guide; funnel events of sign-up itself stay there. Tests: AUDIT B.56.
 - **Milestone.** M4 (0.4.0, Cloud beta).

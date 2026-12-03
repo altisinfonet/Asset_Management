@@ -156,6 +156,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.53 | 2026-12-03 | Web camera scanning (unreleased, in 0.3.7) | **Scan with camera** in the scan panel, stocktake counting and the loan desk; the browser's `BarcodeDetector` or the lazy ZXing WebAssembly fallback (`.wasm` same-origin), a read through the field's own handler, single or continuous with the 2 s repeat window, plain problem messages, timings in memory only; ED-57; no API change; web unit 1036, web mock e2e 913 (a real ZXing decode of a painted QR), turbo 24/24 |
 | B.54 | 2026-12-03 | The operator console (unreleased, in 0.4.0) | Separate operator sign-in (email, password, TOTP always; own cookie, session, CSRF; CLI-only accounts), own database role `app_operator` that cannot read tenant data, organisations with counts only, create through bootstrapTenant with the owner invitation, resend, suspend and reactivate (requests and jobs refused, data kept), operator audit log; migration 0232; ED-58; API unit 717, API e2e 901 direct and pooled (0 skipped), web unit 1025, web mock e2e 921, turbo 24/24; after the rebase on Switch organisation: API e2e 910, web unit 1066, web mock e2e 927, mobile 378 |
 | B.55 | 2026-12-03 | Switch organisation on web and phone (M4-TOPS-02, unreleased, in 0.4.0) | Only the person's own organisations; never one without a reachable login (none, disabled, never taken up, suspended); no password, the target login's own code; old sign-in revoked; audited in both organisations; the phone's queue blocks the switch and is bound to its sign-in; API e2e 920/920 direct and pooled, mobile unit 378, live 101 (+2 skipped), web unit 1007, web mock e2e 913 |
+| B.56 | 2026-12-03 | First-run onboarding of an invited organisation (M4-TOPS-03, unreleased, in 0.4.0) | Settings > Set-up guide (name, currency, team, import, labels; every step skippable, reachable again, dashboard card, first-visit redirect), organisation name and currency editable, activation events (first asset, 100 assets, first label sheet) recorded once per organisation and shown in the operator console as timestamps only; migration 0233; ED-60; API unit 722, API e2e 925/925 direct and pooled (0 skipped), web unit 1073, web mock e2e 931, turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2498,6 +2499,68 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   (not set on any stack today; the refusal is in code, not covered by a test); the switch from an SSO session (no SSO
   yet; ED-59 records the rule for M6); `npx expo install --check` fails on `main` for an unrelated Expo patch release
   (not run as a gate).
+
+### B.56 First-run onboarding of an invited organisation - 2026-12-03 (unreleased, in 0.4.0)
+
+- **Scope:** branch `worktree-agent-a9aa1e3a25dee26d1` from `main` `605def7` (operator console B.54 and Switch
+  organisation B.55 already in). M4-TOPS-03. Decision ED-60. Migration 0233; new permission `organisation:manage`;
+  contract tag Organisation (6 operations, 244 in all). Built and tested on a fresh compose project `atonb` (postgres,
+  pgbouncer, mailpit, minio on ports 55633, 56632, 51225/58225, 59200-59201; no ClamAV, no api/worker containers), removed
+  afterwards (`down -v`).
+- **Database:** `app.tenant_onboarding` (primary key `tenant_id`, FORCE RLS through `apply_tenant_conventions`): the
+  guide's status, step states (jsonb), started / completed / dismissed times, and the activation timestamps (first
+  asset, 100 assets not archived, first label sheet). `identity.tenant_overview` gains the same seven timestamps and the
+  guide status (no grant changed; the role audit expectations are unchanged and clean). `schema:lint` and role audit
+  clean after migrating; Prisma schema regenerated with `db:pull`; `schema.sql` updated.
+- **API:** module `src/onboarding` (facade; domain module in the lint lists): `OnboardingService` (get, start, dismiss,
+  setStep; the row locked per change; audited `onboarding.opened` / `onboarding.dismissed` / `onboarding.step_updated`),
+  `OrganisationSettingsService` (`GET/PUT /v1/settings/organisation`, If-Match on the tenant version, ISO 4217 checked
+  against `Intl.supportedValuesOf('currency')`, audited `tenant.updated`, outbox), `recordAssetCreated` (registry
+  `createInTx`, every creation path) and `recordLabelPrinted` (label worker, batch `ready`), each timestamp set only while
+  null and only when no other transaction holds the row (`for update skip locked`). `bootstrapTenant` opens the guide
+  (`offerSetupGuide: false` for the demo seed). The operator refresh copies the timestamps into the overview;
+  `OperatorOrganisation` gains `activation` and `setup_guide`. Contract through `gen.mjs`; openapi.yaml, API.md
+  (catalogue plus the permissions section by hand), api-client regenerated.
+- **Web:** Settings > **Set-up guide** (settings section `setup`, permission `organisation:manage`), the dashboard card
+  and the first-visit redirect, Settings > Organisation editable for the Administrator (`OrganisationForm`, shared with
+  the guide), `InviteDialog` of Settings > Users exported and reused, the operator console's Activation column; mock
+  handlers for the 6 operations (owner invitation `inv-owner`, organisation "Riverside School" with the guide open; the
+  seeded organisations `not_offered`), `organisation:manage` in the mock's org-only list.
+- **Tests added:** API e2e `test/onboarding/onboarding.e2e.test.ts` (14, direct and through PgBouncer): a new
+  organisation's guide is open with five pending steps; every other role and a location-scoped Administrator get 403 on
+  all six operations; every step skippable, the last one completes once, the same state again changes nothing, pending
+  and start reopen, the first completion time kept; dismiss idempotent, start keeps the steps; unknown step 404, bad
+  state 422; the demo seed and an organisation without a row are not offered, the first asset creates the row without
+  offering it; name and currency: ETag, 428, 412, unknown currency and blank name 422, trimmed, `/v1/auth/me` follows,
+  audit and outbox, the custody ETag goes stale; first asset recorded once; 100th asset recorded once whatever path made
+  the 99 before it, archived assets not counted; first label sheet recorded once through the real label job; isolation:
+  B's guide and activation untouched by A's, in B's RLS context only B's row, no row without a context, an update of A's
+  row from B's context changes nothing and an insert is refused by the policy; an invited owner's first sign-in finds the
+  guide open. Operator console e2e (+1): the activation and guide status in the list after the owner's first asset and a
+  skipped step, the stored overview columns, `app_operator` still denied on `app.tenant_onboarding`. Route replay (B's
+  own guide and settings, A's ETag and guide document unchanged) and scoped replay (all six org-only 403) know the routes.
+  API unit (+5): `onboarding.test.ts` (dto, defensive step parsing, schemas, currency, org-only permission). Web unit
+  (+7): `setup-screen.test.tsx` (6: steps, start recorded, skip all to completion, save name and currency, put back,
+  hide and show, card redirect the first time, card progress and Hide, nothing for a set-up organisation and for other
+  roles, axe) and the organisation screen (rename, empty name refused); the operator list's Activation column. Web mock
+  e2e `e2e/setup-guide.spec.ts` (4, axe): the invited owner lands in the guide, names the organisation (the shell
+  follows), picks INR, invites a teammate through the dialog, skips the rest, completed, no card and no redirect
+  afterwards; skip, card, Hide, Settings, Show again; a set-up organisation sees no card; an Asset manager sees no card,
+  no Settings entry and the 403 page.
+- **Results:** API unit **722** (61 files; 717 before); API e2e **925/925 direct** and **925/925 through PgBouncer**
+  (82 files, 0 skipped by `assert-no-skips`; 910 before, +15; without ClamAV, so the clamd variants of `test/files` are
+  not generated); web unit **1073** (94 files; 1066 before); web mock e2e **931/931** (927 before, +4); turbo `lint typecheck test build --force` **24/24**;
+  `format:check`, `gen-api-md --check`, api-client `generate:check`, Redocly 2.79.0 valid.
+- **Not verified:**
+  - The founder's [0.4.0 first-run set-up checklist](acceptance/m4-checklist.md) on the real local stack (a real
+    invitation from Mailpit, the real worker rendering the first label sheet, the operator console refreshing the
+    dates); `e2e-real` (the Playwright real-stack project) was not run (no api/web containers built here); the seeded
+    Acme owner is `not_offered`, so it should be unaffected.
+  - The phone app is unchanged and was not run (owners set up on the web).
+  - Concurrency under load: the skip-locked activation writes were proven correct functionally, not measured under a
+    concurrent import; an organisation created before 0233 whose very first event comes from two transactions at once
+    waits once on the row's insert (ON CONFLICT on an uncommitted row).
+  - CI on GitHub was not run.
 
 ## C. Open items
 

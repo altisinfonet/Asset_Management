@@ -1,0 +1,97 @@
+# Set up your organisation
+
+When we create your organisation on the Asset Tracker Cloud beta, you (the first owner) get an email invitation. The
+first time you sign in, the app opens a short **set-up guide**: five steps that take your organisation from empty to
+ready, in about fifteen minutes. Every step can be skipped, and the guide stays in **Settings** for later. The example
+is Riverside School, whose owner signs in for the first time.
+
+**Who can do this:** Administrators of the whole organisation (the first owner is one). Other roles, and an
+Administrator limited to one site, do not see the guide.
+**How long it takes:** five minutes for the first three steps; the import and the labels as long as your data and
+printer need.
+
+This guide describes version **0.4.0**. It has no screenshots yet; the words in **bold** are the labels on the screen.
+
+## Before you start
+
+- **The invitation mail.** It comes from the Asset Tracker and says "You have been invited to Riverside School". The
+  link works for 7 days and only once. If it expired, ask us to send a new one.
+- **Your equipment list**, if you keep one (a spreadsheet, or an export from Google Admin). You can also add assets one
+  by one later.
+- **A printer and label sheets** for step 5, if you want to print labels today (guide [3](03-print-and-apply-labels.md)
+  lists the sheets).
+
+## Steps
+
+### 1. Accept the invitation
+
+Open the link in the mail. On **Accept your invitation** check your name, choose a password (at least 12 characters)
+and choose **Create account**. You are signed in, and the app opens **Settings**, **Set-up guide**, with
+"0 of 5 steps finished".
+
+The guide opens by itself this one time. Afterwards the dashboard shows a card **Finish setting up ...** with
+**Continue set-up** until you finish or hide the guide.
+
+### 2. Organisation details
+
+Check the **Organisation name**: it appears in the app, in the emails your team receives and on printed labels. Change
+it if needed and choose **Save and continue**. The new name shows at once in the sidebar.
+
+### 3. Currency
+
+Choose the currency you buy things in, for example **INR - Indian Rupee**, and choose **Save and continue**. New costs
+and imports use it unless you say otherwise. Amounts you already entered keep their own currency; nothing is
+converted.
+
+### 4. Invite your team
+
+Choose **Invite a teammate**, enter the person's name and email, pick their role (guide [7](07-people-and-logins.md)
+explains the roles) and choose **Send invitation**. Each person gets their own invitation mail. The step is marked
+**Done** after the first invitation; invite more people at any time from **Settings**, **Users and roles** (**Open
+Users and roles**).
+
+### 5. Import your spreadsheet
+
+Choose **Start an import**: the import wizard opens, and its first screen offers a template (CSV or Excel) to fill in.
+The import shows a preview and changes nothing until you confirm (guides [1](01-import-your-spreadsheet.md) and
+[2](02-import-from-google-admin.md)). Back in the guide choose **Mark as done**, or **Skip this step** if you will add
+assets by hand.
+
+### 6. Print your first labels
+
+Choose **Choose assets to label**: the **Assets** page opens. Tick the assets, choose **Print labels** and follow guide
+[3](03-print-and-apply-labels.md). Back in the guide the step says "Your first labels were printed on ..."; choose
+**Mark as done**.
+
+When every step is done or skipped the guide says **Your organisation is set up**, and the dashboard card goes away.
+
+## Skip, hide and come back
+
+- **Skip this step** marks a step **Skipped**; it counts as finished. **Put back on the list** (open the step by
+  clicking its title) makes it a step to do again.
+- **Hide the guide** (or **Hide** on the dashboard card) takes the card off the dashboard. Nothing is lost.
+- **Settings**, **Set-up guide** opens the guide at any time. When it is hidden, **Show it on the dashboard again**
+  brings the card back.
+- The name and the currency can also be changed later in **Settings**, **Organisation**.
+- The guide is shared by all Administrators of the organisation: a step one of them finishes is finished for everybody.
+
+## What we see
+
+To learn how the beta is going, we record when your organisation reached a few milestones: the first asset, 100
+assets, the first label sheet, and when the set-up guide was started, finished or hidden. We see only these dates and
+the counts of assets and users, never your assets, people, files or history.
+
+## If something goes wrong
+
+| What you see                                                 | What to do                                                                                                                         |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| "This invitation has expired" or "is not valid"             | The link is older than 7 days or was already used. Ask us for a new invitation.                                                    |
+| "Someone else changed the organisation meanwhile"           | Another Administrator saved the name or currency at the same time. The form now shows their version: check it and save again.      |
+| No **Set-up guide** in Settings                              | Your role is not an organisation-wide Administrator. Ask the owner.                                                                |
+| The dashboard does not show the card                         | The guide was hidden or is finished. Open **Settings**, **Set-up guide**.                                                          |
+| "We could not save that. Try again."                         | The connection dropped. Try again; nothing was changed.                                                                            |
+
+## Related guides
+
+[1 Import your spreadsheet](01-import-your-spreadsheet.md) · [3 Print and apply labels](03-print-and-apply-labels.md) ·
+[7 People and logins](07-people-and-logins.md) · [10 Try the mobile app](10-mobile-app-testing.md)

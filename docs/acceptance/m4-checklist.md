@@ -143,3 +143,60 @@ Notes:
 
 - [ ] Steps 1-24 done in a browser on the local stack (step 21 may be skipped, with a note)
 - [ ] Anything Not OK is written down for Claude
+
+---
+
+## 0.4.0 checklist: first-run set-up
+
+Story M4-TOPS-03, decision ED-60, user guide [12](../guides/12-set-up-your-organisation.md). The owner of a new
+organisation signs in for the first time and is guided through five short steps; the operator console shows how far
+each organisation got. About 20 minutes. You need your operator account from the operator console checklist above.
+
+- Written for **version 0.4.0** (unreleased). Before release (AUDIT B.56) the API was tested end to end, directly and
+  through PgBouncer: a new organisation starts with the guide open, only Administrators of the whole organisation can
+  read or change it, every step can be skipped, the guide completes once and opens again, the first asset, the 100th
+  asset and the first label sheet are recorded once and only in their own organisation, and the operator console sees
+  only the dates. The screens are covered by unit and browser tests against the mock API. **How it looks and feels
+  with a real invitation mail** is this checklist.
+- Before you start: update the stack (`git pull`, then `docker compose up -d --build`); this release adds migration
+  0233. `docker compose logs migrate` should end with the migrations applied (0233 among them). The demo organisations
+  Acme and Globex were already set up, so they never get the guide.
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do | You should see | OK / Not OK, note |
+| --- | -- | -------------- | ----------------- |
+| 1   | Sign in to the operator console at http://localhost:3001/operator. **New organisation**: name `Riverside School`, owner email `owner@riverside.example`, currency `USD`, **Create** | Riverside School is listed: **Active**, **Beta**, owner **Invitation pending**; **Activation** says "Set-up: in progress" and "No activity yet" | |
+| 2   | Open Mailpit at http://localhost:8025, open the invitation to `owner@riverside.example`, open its link in a **private window** | **Accept your invitation** for Riverside School, role Administrator | |
+| 3   | Choose a password (for example `Riverside-Owner-2026`), accept | You land on **Settings**, **Set-up guide**: "0 of 5 steps finished" and five steps; **Organisation details** is open | |
+| 4   | Change the name to `Riverside Primary School`, **Save and continue** | Step 1 shows **Done**; the sidebar shows the new name; **Currency** opens | |
+| 5   | Choose **INR - Indian Rupee**, **Save and continue** | Step 2 **Done**; **Invite your team** opens | |
+| 6   | **Skip this step** | Step 3 **Skipped**; "3 of 5 steps finished"; **Import your spreadsheet** opens | |
+| 7   | Open the **Dashboard** (sidebar) | The dashboard (no jump back to the guide) with a card **Finish setting up Riverside Primary School**, "3 of 5 steps finished", **Continue set-up** and **Hide** | |
+| 8   | **Hide** | "Guide hidden. You can open it again from Settings, Set-up guide."; the card is gone | |
+| 9   | **Settings**, **Set-up guide** in the list on the left | "The set-up guide is hidden from your dashboard." with **Show it on the dashboard again**; steps 1-3 keep their state | |
+| 10  | **Show it on the dashboard again** | **Hide the guide** appears; the dashboard card is back | |
+| 11  | In the guide open **Invite your team** (click its title), **Put back on the list**, then **Invite a teammate**: name `Tom Teacher`, email `tom@riverside.example`, **Send invitation** | The invitation is sent and step 3 shows **Done**; Mailpit has an invitation to `tom@riverside.example` | |
+| 12  | **Import your spreadsheet**: **Start an import** | The import wizard, with the template to download for assets. Import a few assets if you like (guide [01](../guides/01-import-your-spreadsheet.md)), or go back | |
+| 13  | Back in **Settings**, **Set-up guide**: on **Import your spreadsheet** choose **Mark as done** (or **Skip this step**) | "4 of 5 steps finished"; **Print your first labels** opens | |
+| 14  | **Choose assets to label**; if the organisation has no assets yet add one (**Assets**, **New asset**); tick an asset, **Print labels**, print the sheet (or just open the PDF) | A label PDF | |
+| 15  | Back in the guide on **Print your first labels** | "Your first labels were printed on ..." with today's date; choose **Mark as done** | |
+| 16  | (after step 15) | **Your organisation is set up**, "5 of 5 steps finished", **Go to the dashboard**; the dashboard has no card any more | |
+| 17  | **Settings**, **Organisation** | The name and the currency can be changed here too (the Administrator); **Save** says "Organisation saved" | |
+| 18  | Sign out; in the normal window sign in as `technician@acme.example` (demo password) and look at the dashboard and Settings | No set-up card and no **Set-up guide** entry (only Administrators see it). Acme's owner does not get the card either (Acme was already set up) | |
+| 19  | Back in the operator console, wait a minute and reload | Riverside Primary School: **Activation** "Set-up: finished", "First asset ..." (if you added one) and "First labels ..." with today's date | |
+
+Notes:
+
+- Step 3: the guide opens by itself only the first time an Administrator of a new organisation reaches the dashboard.
+  After that it waits on the dashboard card or in Settings.
+- Step 19: the console refreshes an organisation's numbers and dates when they are older than a minute.
+- "100 assets" appears in the console once the organisation has 100 assets that are not archived (an import of a
+  spreadsheet with 100 rows does it).
+
+### Wrap-up 0.4.0 first-run set-up
+
+- [ ] Steps 1-19 done in a browser on the local stack
+- [ ] Anything Not OK is written down for Claude

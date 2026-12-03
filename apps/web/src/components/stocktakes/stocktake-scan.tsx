@@ -3,6 +3,7 @@
 import { CircleAlert, CircleCheck, CircleHelp, Info, ScanLine } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { LocationPicker } from '@/components/registry/location-picker';
+import { CameraScanButton, type CameraScanResult } from '@/components/scan/camera-scan';
 import { useScanTarget } from '@/components/scan/scan-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -109,9 +110,10 @@ export function StocktakeScan({
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const byRoom = !!stocktake.location_id && stocktake.include_sublocations;
 
-  const send = async (raw: string) => {
+  /** One scan of this stocktake, typed, wedge-scanned or read by the camera: the same path for all. */
+  const send = async (raw: string): Promise<CameraScanResult | undefined> => {
     const code = raw.trim();
-    if (!code) return;
+    if (!code) return undefined;
     try {
       const result = await stocktakesApi.scan(
         stocktake.id,
@@ -122,23 +124,24 @@ export function StocktakeScan({
       setFeedback(next);
       beep(next.tone === 'success' || next.tone === 'info' ? 'ok' : 'error');
       onScanned(result);
+      return { ok: next.tone !== 'danger', message: next.text, tone: next.tone };
     } catch (err) {
       const ui = getApi().toUiError(err);
       beep('error');
-      if (ui.code === 'stocktake-closed') {
-        setFeedback({ tone: 'danger', text: t('stocktakes.scan.closed') });
-        onClosed();
-      } else {
-        setFeedback({
-          tone: 'danger',
-          text: t('stocktakes.scan.failed', { reason: uiErrorText(t, ui) }),
-        });
-      }
+      const text =
+        ui.code === 'stocktake-closed'
+          ? t('stocktakes.scan.closed')
+          : t('stocktakes.scan.failed', { reason: uiErrorText(t, ui) });
+      setFeedback({ tone: 'danger', text });
+      if (ui.code === 'stocktake-closed') onClosed();
+      return { ok: false, message: text };
     }
   };
 
   // a scanner's burst while nothing editable has focus is a scan of this stocktake
-  useScanTarget((code) => send(code));
+  useScanTarget(async (code) => {
+    await send(code);
+  });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -194,6 +197,8 @@ export function StocktakeScan({
           </div>
         ) : null}
         <Button type="submit">{t('stocktakes.scan.submit')}</Button>
+        {/* M3-WEB-01: counting with the camera keeps scanning, the same label once per moment */}
+        <CameraScanButton continuous onCode={send} />
       </form>
       <p id="stocktake-scan-hint" className="text-sm text-muted">
         {t('stocktakes.scan.hint')}

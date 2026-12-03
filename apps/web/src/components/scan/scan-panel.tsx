@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useAuth } from '@/lib/auth/auth-context';
 import { useI18n } from '@/i18n';
+import { CameraScanButton } from './camera-scan';
 import { useScan, type ScanMode } from './scan-provider';
 
 /**
@@ -123,21 +124,28 @@ export function ScanPanel() {
           <label htmlFor="scan-panel-input" className="text-base font-medium">
             {t('topbar.scanLabel')}
           </label>
-          <div className="relative flex items-center">
-            <ScanLine
-              aria-hidden
-              className="pointer-events-none absolute left-2.5 size-4 text-muted"
-            />
-            <Input
-              ref={input}
-              id="scan-panel-input"
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              value={text}
-              placeholder={t('topbar.scanPlaceholder')}
-              onChange={(event) => setText(event.target.value)}
-              className="pl-8 font-tag"
+          <div className="flex flex-wrap gap-2">
+            <div className="relative flex min-w-0 flex-1 basis-56 items-center">
+              <ScanLine
+                aria-hidden
+                className="pointer-events-none absolute left-2.5 size-4 text-muted"
+              />
+              <Input
+                ref={input}
+                id="scan-panel-input"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                value={text}
+                placeholder={t('topbar.scanPlaceholder')}
+                onChange={(event) => setText(event.target.value)}
+                className="pl-8 font-tag"
+              />
+            </div>
+            {/* M3-WEB-01: a camera read takes the same path as a code typed here */}
+            <CameraScanButton
+              continuous={batch.mode !== 'open'}
+              onCode={(code) => scan.scan(code, 'panel')}
             />
           </div>
           <p className="text-sm text-muted">{t('scan.panel.hint')}</p>

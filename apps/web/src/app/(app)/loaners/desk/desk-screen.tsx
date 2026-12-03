@@ -16,6 +16,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
+import { CameraScanButton, type CameraScanResult } from '@/components/scan/camera-scan';
 import { useScanTarget } from '@/components/scan/scan-provider';
 import { Button, IconButton } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -154,8 +155,11 @@ export function DeskScreen() {
     setLog((current) => [{ id: counter.current, ok, message }, ...current].slice(0, LOG_LIMIT));
   }, []);
 
+  /** What the last scan said, for the camera dialog (it covers the page while it is open). */
+  const lastSaid = useRef<Feedback | null>(null);
   const announce = useCallback(
     (next: Feedback) => {
+      lastSaid.current = next;
       setFeedback(next);
       remember(next.kind === 'ok', next.message);
       if (soundRef.current) beep(next.kind === 'ok' ? 'ok' : 'error');
@@ -499,6 +503,17 @@ export function DeskScreen() {
   );
   useScanTarget(onScan);
 
+  /** M3-WEB-01: a camera read is the same scan, and its answer is shown in the camera dialog too. */
+  const onCameraCode = useCallback(
+    async (code: string): Promise<CameraScanResult> => {
+      lastSaid.current = null;
+      await onScan(code);
+      const said = lastSaid.current as Feedback | null;
+      return said ? { ok: said.kind === 'ok', message: said.message } : { ok: true };
+    },
+    [onScan],
+  );
+
   // ---- focus: the next field the flow needs ----------------------------------------------------------
 
   const hasQueue = queue.length > 0;
@@ -605,7 +620,7 @@ export function DeskScreen() {
               <label htmlFor="desk-device" className="text-base font-medium text-text">
                 {t('loanerDesk.device.label')}
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Input
                   id="desk-device"
                   ref={deviceInput}
@@ -615,7 +630,7 @@ export function DeskScreen() {
                   spellCheck={false}
                   placeholder={t('loanerDesk.device.placeholder')}
                   aria-describedby="desk-device-hint"
-                  className="min-h-12 flex-1 font-tag text-lg"
+                  className="min-h-12 min-w-0 flex-1 basis-48 font-tag text-lg"
                   onChange={(event) => setDeviceText(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key !== 'Enter') return;
@@ -641,6 +656,7 @@ export function DeskScreen() {
                   <ScanLine aria-hidden className="size-4" />
                   {t('loanerDesk.device.find')}
                 </Button>
+                <CameraScanButton continuous className="min-h-12" onCode={onCameraCode} />
               </div>
               <p id="desk-device-hint" className="text-sm text-muted">
                 {t('loanerDesk.device.hint')}
@@ -896,7 +912,7 @@ export function DeskScreen() {
             <label htmlFor="desk-return" className="text-base font-medium text-text">
               {t('loanerDesk.returnMode.label')}
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Input
                 id="desk-return"
                 ref={returnInput}
@@ -905,7 +921,7 @@ export function DeskScreen() {
                 autoCapitalize="characters"
                 spellCheck={false}
                 placeholder={t('loanerDesk.returnMode.placeholder')}
-                className="min-h-12 flex-1 font-tag text-lg"
+                className="min-h-12 min-w-0 flex-1 basis-48 font-tag text-lg"
                 onChange={(event) => setDeviceText(event.target.value)}
               />
               <Button
@@ -917,6 +933,7 @@ export function DeskScreen() {
               >
                 {t('loanerDesk.returnMode.submit')}
               </Button>
+              <CameraScanButton continuous className="min-h-12" onCode={onCameraCode} />
             </div>
             <p className="text-base font-medium text-text" data-testid="desk-return-summary">
               {t('loanerDesk.returnMode.summary', { count: okCount })}

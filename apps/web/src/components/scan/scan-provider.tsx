@@ -45,12 +45,21 @@ export interface ScanBatch {
   log: ScanLogEntry[];
 }
 
+/**
+ * What one scan did, in the words shown or announced for it (the camera dialog shows it while it stays
+ * open). `undefined` from `scan`: nothing was done (empty, or the same code again at once).
+ */
+export interface ScanResult {
+  ok: boolean;
+  message: string;
+}
+
 /** A page that takes over wedge scans (the loaner desk): it gets the scanned text instead of the default handling. */
 export type ScanTarget = (code: string) => void | Promise<void>;
 
 interface ScanContextValue {
   /** Handle scanned or typed text: open the asset, or apply the batch action. */
-  scan: (raw: string, source: ScanSource) => Promise<void>;
+  scan: (raw: string, source: ScanSource) => Promise<ScanResult | undefined>;
   /**
    * Route wedge scans to `target` while a page is mounted (pass null to release). Scans typed into a
    * field never reach it; only the bursts of a scanner while nothing editable has focus.
@@ -146,7 +155,7 @@ export function ScanProvider({ children }: { children: ReactNode }) {
   /** What the last scan opened, for screen readers (the page changes under the scan field). */
   const [announcement, setAnnouncement] = useState('');
 
-  const log = useCallback((entry: Omit<ScanLogEntry, 'id'>) => {
+  const log = useCallback((entry: Omit<ScanLogEntry, 'id'>): ScanResult => {
     // a scan that failed may be tried again at once (after fixing what was missing)
     if (!entry.ok) last.current = null;
     counter.current += 1;
@@ -155,6 +164,7 @@ export function ScanProvider({ children }: { children: ReactNode }) {
       log: [{ ...entry, id: counter.current }, ...current.log].slice(0, LOG_LIMIT),
     }));
     if (batchRef.current.sound) beep(entry.ok ? 'ok' : 'error');
+    return { ok: entry.ok, message: entry.message };
   }, []);
 
   const refresh = useCallback(async () => {
@@ -166,12 +176,12 @@ export function ScanProvider({ children }: { children: ReactNode }) {
   }, [client]);
 
   const run = useCallback(
-    async (raw: string, source: ScanSource) => {
+    async (raw: string, source: ScanSource): Promise<ScanResult | undefined> => {
       const text = raw.trim();
-      if (!text) return;
+      if (!text) return undefined;
       const now = Date.now();
       if (last.current && last.current.code === text && now - last.current.at < DUPLICATE_MS)
-        return;
+        return undefined;
       last.current = { code: text, at: now };
 
       const current = batchRef.current;
@@ -183,13 +193,11 @@ export function ScanProvider({ children }: { children: ReactNode }) {
             outcome.kind === 'ambiguous'
               ? t('scan.ambiguous', { code: outcome.code })
               : t('scan.notFound', { code: outcome.code });
-          if (batching) log({ code: text, ok: false, message });
-          else {
-            last.current = null;
-            toast({ variant: 'danger', title: message });
-            if (batchRef.current.sound) beep('error');
-          }
-          return;
+          if (batching) return log({ code: text, ok: false, message });
+          last.current = null;
+          toast({ variant: 'danger', title: message });
+          if (batchRef.current.sound) beep('error');
+          return { ok: false, message };
         }
         const { asset } = outcome;
         const tag = asset.asset_tag;
@@ -205,21 +213,28 @@ export function ScanProvider({ children }: { children: ReactNode }) {
             if (!active || active === document.body || !isTypingTarget(active))
               field.current.focus();
           }
-          setAnnouncement(
-            asset.name ? t('scan.opened', { tag, name: asset.name }) : t('scan.openedTag', { tag }),
-          );
+          const opened = asset.name
+            ? t('scan.opened', { tag, name: asset.name })
+            : t('scan.openedTag', { tag });
+          setAnnouncement(opened);
           if (batchRef.current.sound) beep('ok');
-          return;
+          return { ok: true, message: opened };
         }
+
+        let done: ScanResult;
 
         if (current.mode === 'checkout') {
           if (!current.person) {
-            log({ code: text, tag, ok: false, message: t('scan.batch.choosePersonFirst') });
-            return;
+            return log({
+              code: text,
+              tag,
+              ok: false,
+              message: t('scan.batch.choosePersonFirst'),
+            });
           }
           if (!outcome.allowed.includes('checkout')) {
             const holder = holderOf(asset);
-            log({
+            return log({
               code: text,
               tag,
               ok: false,
@@ -227,7 +242,6 @@ export function ScanProvider({ children }: { children: ReactNode }) {
                 ? t('scan.batch.alreadyOut', { holder: holder.name })
                 : t('scan.batch.cannotCheckOut'),
             });
-            return;
           }
           const key = createKeyKeeper().keyFor({ asset: asset.id, person: current.person.id });
           await custodyApi.checkout(
@@ -235,7 +249,7 @@ export function ScanProvider({ children }: { children: ReactNode }) {
             { person_id: current.person.id },
             { idempotencyKey: key },
           );
-          log({
+          done = log({
             code: text,
             tag,
             ok: true,
@@ -243,22 +257,21 @@ export function ScanProvider({ children }: { children: ReactNode }) {
           });
         } else {
           if (!outcome.allowed.includes('checkin')) {
-            log({ code: text, tag, ok: false, message: t('scan.batch.notOut') });
-            return;
+            return log({ code: text, tag, ok: false, message: t('scan.batch.notOut') });
           }
           const key = createKeyKeeper().keyFor({ asset: asset.id, checkin: true });
           await custodyApi.checkin(asset.id, {}, { idempotencyKey: key });
-          log({ code: text, tag, ok: true, message: t('scan.batch.checkedIn', { tag }) });
+          done = log({ code: text, tag, ok: true, message: t('scan.batch.checkedIn', { tag }) });
         }
         await refresh();
+        return done;
       } catch (err) {
         const ui = getApi().toUiError(err);
         const message = uiErrorText(t, ui);
-        if (batching) log({ code: text, ok: false, message });
-        else {
-          last.current = null;
-          toast({ variant: 'danger', title: message, requestId: ui.requestId });
-        }
+        if (batching) return log({ code: text, ok: false, message });
+        last.current = null;
+        toast({ variant: 'danger', title: message, requestId: ui.requestId });
+        return { ok: false, message };
       }
     },
     [log, refresh, router, t, toast],
@@ -275,7 +288,10 @@ export function ScanProvider({ children }: { children: ReactNode }) {
   const scan = useCallback(
     (raw: string, source: ScanSource) => {
       const next = queue.current.then(() => run(raw, source));
-      queue.current = next.catch(() => undefined);
+      queue.current = next.then(
+        () => undefined,
+        () => undefined,
+      );
       return next;
     },
     [run],

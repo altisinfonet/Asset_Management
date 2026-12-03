@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parseTrustProxy } from './trust-proxy.js';
+import { versionAtLeast } from './app-version.js';
 
 export const APP_ROLES = ['api', 'worker', 'scheduler', 'migrate'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
@@ -226,6 +227,14 @@ const envSchema = z
       .string()
       .regex(/^\d+\.\d+\.\d+$/)
       .default('0.3.1'),
+    /**
+     * Newest app version released (ED-56): an app older than this (but not older than the minimum) shows a
+     * gentle "A newer version is available" banner. Unset: no banner.
+     */
+    MOBILE_LATEST_APP_VERSION: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/)
+      .optional(),
     /** Issuer shown in authenticator apps. */
     TOTP_ISSUER: z.string().min(1).max(60).default('Asset Tracker'),
 
@@ -233,6 +242,16 @@ const envSchema = z
     GIT_SHA: z.string().min(1).default('dev'),
   })
   .superRefine((env, ctx) => {
+    if (
+      env.MOBILE_LATEST_APP_VERSION &&
+      !versionAtLeast(env.MOBILE_LATEST_APP_VERSION, env.MOBILE_MIN_APP_VERSION)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MOBILE_LATEST_APP_VERSION'],
+        message: 'must not be older than MOBILE_MIN_APP_VERSION',
+      });
+    }
     if (env.NODE_ENV === 'production' && !env.SESSION_COOKIE_SECURE) {
       ctx.addIssue({
         code: 'custom',

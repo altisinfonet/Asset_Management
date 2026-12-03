@@ -1,4 +1,5 @@
 import { ApiError } from '@assettracker/api-client';
+import { capabilitiesResponseSchema } from '@assettracker/schemas';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getApi } from '@/lib/api';
 import {
@@ -448,5 +449,17 @@ describe('mock asset summary (GET /v1/assets/summary, the mobile Home counts)', 
       delete state.session;
     });
     expect((await fetch('/v1/assets/summary')).status).toBe(401);
+  });
+});
+
+describe('mock capabilities (GET /v1/capabilities, the mobile app; ED-56)', () => {
+  it('matches the shared schema, with the minimum and the latest app version', async () => {
+    const plain = await fetch('/v1/capabilities');
+    expect(plain.status).toBe(200);
+    expect(plain.headers.get('x-app-min-version')).toBeNull();
+    const body = capabilitiesResponseSchema.parse(await plain.json());
+    expect(body.mobile).toMatchObject({ min_app_version: '0.3.1', latest_app_version: null });
+    const app = await fetch('/v1/capabilities', { headers: { 'x-app-version': '0.3.6' } });
+    expect(app.headers.get('x-app-min-version')).toBe('0.3.1');
   });
 });

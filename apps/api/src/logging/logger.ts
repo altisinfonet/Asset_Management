@@ -65,6 +65,7 @@ export function correlationFields(): Record<string, string> {
   if (requestId) out.request_id = requestId;
   if (tenantId) out.tenant_id = tenantId;
   if (actorId) out.actor_id = actorId;
+  if (ctx?.appVersion) out.app_version = ctx.appVersion;
   return out;
 }
 

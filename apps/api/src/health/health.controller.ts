@@ -110,6 +110,7 @@ export class HealthController {
       server_version: getVersionInfo(this.config).version,
       mobile: {
         min_app_version: this.config.MOBILE_MIN_APP_VERSION,
+        latest_app_version: this.config.MOBILE_LATEST_APP_VERSION ?? null,
         client_id: this.config.MOBILE_CLIENT_ID,
         redirect_uris: this.config.MOBILE_REDIRECT_URIS.split(',')
           .map((s) => s.trim())

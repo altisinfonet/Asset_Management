@@ -19,6 +19,8 @@ export interface RequestContext {
   /** Client address (after trust-proxy resolution); recorded on audit rows. */
   ip?: string;
   userAgent?: string;
+  /** The mobile app's version from its `X-App-Version` header (ED-56); absent for the web and scripts. */
+  appVersion?: string;
   /** Set by authentication / the job wrapper. Absent = anonymous request. */
   tenantId?: string;
   actorId?: string;

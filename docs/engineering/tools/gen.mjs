@@ -68,6 +68,9 @@ const doc = {
       '## Errors',
       'Errors are RFC 9457 `application/problem+json` with a stable machine `code`, the `request_id` (also in the `X-Request-Id` header) and, for validation failures, an `errors[]` array of JSON-pointer + message. The catalogue of codes is the `x-problem-codes` extension at the root of this document (code, HTTP status, meaning) and the `ProblemCode` schema; every error response lists the codes it can carry in its own `x-problem-codes` array. The set grows over time: clients must branch on `code` for the ones they know and fall back to the HTTP status for the rest.',
       '',
+      '## Mobile app version',
+      'The mobile app sends its own version in an `X-App-Version` header (`a.b.c`) on every request (ED-56). A response to such a request carries `X-App-Min-Version` (the oldest app version the server serves, `MOBILE_MIN_APP_VERSION`) and, when the server knows a newer release, `X-App-Latest-Version` (`MOBILE_LATEST_APP_VERSION`), so a signed-in app learns of a raised minimum on its next request. A request whose `X-App-Version` is below the minimum is refused with `426` (`app-update-required`; the problem document also carries `min_app_version`) before authentication, for every operation except `GET /v1/capabilities`, `/v1/health` and `/v1/version`; nothing is read or written. Requests without the header (the web app, scripts, integrations) are never checked. `GET /v1/capabilities` returns the same two versions for the Connect screen.',
+      '',
       '## Rate limits',
       'Per tenant by plan tier. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; `429` adds `Retry-After`.',
       '',
@@ -132,6 +135,8 @@ C.headers = {
   RetryAfter: { description: 'Seconds to wait before retrying.', schema: int() },
   IdempotentReplayed: { description: '`true` when the response is a replay of an earlier request with the same Idempotency-Key.', schema: bool() },
   SetCookie: { description: 'Session cookie `__Host-at_session`.', schema: str() },
+  AppMinVersion: { description: 'Oldest mobile app version the server serves (`a.b.c`); only on responses to requests that sent `X-App-Version` (ED-56).', schema: str({ pattern: '^\\d+\\.\\d+\\.\\d+$' }) },
+  AppLatestVersion: { description: 'Newest mobile app release the server knows of; only with `X-App-Min-Version` and only when configured (ED-56).', schema: str({ pattern: '^\\d+\\.\\d+\\.\\d+$' }) },
 };
 
 C.parameters = {
@@ -212,6 +217,8 @@ const PROBLEM_CODES = {
   'unsupported-media-type': [[415], 'The Content-Type is not supported. For attachments: the file type is not on the allow-list (images, PDF, Office documents, CSV; never SVG or HTML), or its content does not match the declared type or extension.'],
   validation: [[422], 'Validation failed; see errors[] (JSON pointer + message + field code).'],
   'idempotency-key-reuse': [[422], 'The Idempotency-Key was already used with a different request body.'],
+  // [M3-QA-03, ED-56] minimum mobile app version
+  'app-update-required': [[426], 'The request\'s `X-App-Version` is older than the oldest app version this server serves (`min_app_version` in the problem and in `GET /v1/capabilities`). Nothing was done: update the app, then send the request again.'],
   'precondition-required': [[428], '`If-Match` is required for this operation.'],
   'account-locked': [[429], 'Too many failed sign-in or re-authentication attempts; locked until Retry-After elapses.'],
   'too-many-requests': [[429], 'Rate limit exceeded; wait for Retry-After.'],
@@ -236,6 +243,7 @@ C.responses = {
   PreconditionFailed: problemResponse('`If-Match` does not match the current version; re-read and retry.', undefined, ['precondition-failed']),
   PreconditionRequired: problemResponse('`If-Match` header is required for this operation.', undefined, ['precondition-required']),
   Unprocessable: problemResponse('Validation failed (see `errors[]`), or an Idempotency-Key was reused with a different body.', { type: 'https://api.assettracker.test/problems/validation', title: 'Validation failed', status: 422, code: 'validation', errors: [{ pointer: '/asset_tag', message: 'must not contain whitespace', code: 'pattern' }], request_id: '01JABCDEF0123456789' }, ['validation', 'idempotency-key-reuse']),
+  AppUpdateRequired: { ...problemResponse('The mobile app that sent `X-App-Version` is older than the server serves; nothing was done (ED-56).', { type: 'https://api.assettracker.test/problems/app-update-required', title: 'Update the app', status: 426, code: 'app-update-required', detail: 'This server needs version 0.4.0 or newer of the app; this app is 0.3.6. Update the app.', min_app_version: '0.4.0', request_id: '01JABCDEF0123456789' }, ['app-update-required']), headers: { 'X-Request-Id': H('RequestId'), 'X-App-Min-Version': H('AppMinVersion'), 'X-App-Latest-Version': H('AppLatestVersion') } },
   TooManyRequests: { ...problemResponse('Rate limit exceeded.', undefined, ['too-many-requests']), headers: { 'X-Request-Id': H('RequestId'), 'Retry-After': H('RetryAfter'), 'RateLimit-Limit': H('RateLimitLimit'), 'RateLimit-Remaining': H('RateLimitRemaining'), 'RateLimit-Reset': H('RateLimitReset') } },
 };
 
@@ -318,6 +326,8 @@ S_.Problem = obj({
   request_id: str(),
   errors: arr(S('FieldError')),
   usage: { type: 'object', description: 'Extension member of a `409` that refuses to delete or change something still in use: what references it (for example `{"assets": 12, "models": 3}`).', additionalProperties: int() },
+  min_app_version: str({ description: 'Extension member of `426 app-update-required` (ED-56): the oldest app version the server serves.' }),
+  latest_app_version: str({ description: 'Extension member of `426 app-update-required`, when the server knows the newest release.' }),
 }, ['type', 'title', 'status'], { description: 'RFC 9457 problem details.' });
 S_.ProblemCode = str({
   description: 'Stable machine-readable problem code. The set is open (new codes may appear): branch on codes you know and fall back to the HTTP status. The full catalogue (code, HTTP status, meaning) is the root `x-problem-codes` extension of this document; each error response lists its own subset in `x-problem-codes`.',
@@ -1337,6 +1347,7 @@ function addOp(path, method, o) {
   if (ifMatchOptional) responses['412'] = R('PreconditionFailed');
   if (body) responses['422'] = R('Unprocessable');
   for (const e of extraErrors) responses[String(e)] = R({ 404: 'NotFound', 409: 'Conflict', 422: 'Unprocessable' }[e]);
+  responses['426'] = R('AppUpdateRequired');
   responses['429'] = R('TooManyRequests');
   if (noAuthError) delete responses['401'];
   for (const [st, spec] of Object.entries(problems)) {
@@ -3128,7 +3139,8 @@ S_.Me.required.push('mfa_policy');
     api_version: en(['v1']),
     server_version: str({ description: 'Version of the running build (as `GET /v1/version`).' }),
     mobile: obj({
-      min_app_version: str({ pattern: '^\\d+\\.\\d+\\.\\d+$', description: 'Oldest mobile app version this server works with; an older app asks the user to update.' }),
+      min_app_version: str({ pattern: '^\\d+\\.\\d+\\.\\d+$', description: 'Oldest mobile app version this server works with (`MOBILE_MIN_APP_VERSION`); an older app shows Update required, and its requests are refused with `426 app-update-required` (ED-56).' }),
+      latest_app_version: nstr({ pattern: '^\\d+\\.\\d+\\.\\d+$', description: 'Newest app release (`MOBILE_LATEST_APP_VERSION`); an app between the minimum and this shows a dismissable "A newer version is available". `null` when not configured.' }),
       client_id: str(),
       redirect_uris: arr(str()),
       pkce_methods: arr(en(['S256'])),
@@ -3136,7 +3148,7 @@ S_.Me.required.push('mfa_policy');
       sign_in_methods: arr(en(['password'])),
       mfa_methods: arr(en(['totp', 'recovery_code'])),
       access_token_ttl_seconds: int(),
-    }, ['min_app_version', 'client_id', 'redirect_uris', 'pkce_methods', 'grant_types', 'sign_in_methods', 'mfa_methods', 'access_token_ttl_seconds']),
+    }, ['min_app_version', 'latest_app_version', 'client_id', 'redirect_uris', 'pkce_methods', 'grant_types', 'sign_in_methods', 'mfa_methods', 'access_token_ttl_seconds']),
   }, ['product', 'api_version', 'server_version', 'mobile'], { description: 'What a client checks before it stores this server (M3-MOB-03). Contains no secret and no tenant data.' });
 
   const noCookie = { description: 'The result of the step.', headers: { 'X-Request-Id': H('RequestId') } };

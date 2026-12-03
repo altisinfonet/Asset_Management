@@ -12,6 +12,12 @@ export const capabilitiesResponseSchema = z.object({
   server_version: z.string(),
   mobile: z.object({
     min_app_version: z.string().regex(/^\d+\.\d+\.\d+$/),
+    /** Newest app release the server knows of (ED-56); null or absent (servers before 0.3.6): none. */
+    latest_app_version: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/)
+      .nullable()
+      .optional(),
     client_id: z.string(),
     redirect_uris: z.array(z.string()).min(1),
     pkce_methods: z.array(z.literal('S256')).min(1),
@@ -22,6 +28,16 @@ export const capabilitiesResponseSchema = z.object({
   }),
 });
 export type CapabilitiesResponse = z.infer<typeof capabilitiesResponseSchema>;
+
+/**
+ * Minimum app version (ED-56): the app sends its version on every request; the server answers the
+ * oldest version it serves (and the newest release, when set) on those responses and refuses an older
+ * app with `426 app-update-required` (header names in lower case, as `Headers.get` takes them).
+ */
+export const APP_VERSION_HEADER = 'x-app-version';
+export const APP_MIN_VERSION_HEADER = 'x-app-min-version';
+export const APP_LATEST_VERSION_HEADER = 'x-app-latest-version';
+export const APP_UPDATE_REQUIRED = 'app-update-required';
 
 /** The scheme the setup QR uses. Scanned inside the app, never opened by the phone's camera app. */
 export const SETUP_LINK_PREFIX = 'assettracker://setup';

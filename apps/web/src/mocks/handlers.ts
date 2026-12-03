@@ -297,6 +297,31 @@ export const handlers: HttpHandler[] = [
       uptimeSeconds: 120,
     }),
   ),
+  // The mobile app's discovery document (M3-MOB-03, ED-44; ED-56 versions). The web never calls it; kept for
+  // contract parity, with the version headers a request carrying `X-App-Version` gets.
+  http.get('/v1/capabilities', ({ request }) =>
+    HttpResponse.json(
+      {
+        product: 'assettracker',
+        api_version: 'v1',
+        server_version: '0.0.0-mock',
+        mobile: {
+          min_app_version: '0.3.1',
+          latest_app_version: null,
+          client_id: 'assettracker-mobile',
+          redirect_uris: ['assettracker://auth/callback'],
+          pkce_methods: ['S256'],
+          grant_types: ['authorization_code', 'refresh_token'],
+          sign_in_methods: ['password'],
+          mfa_methods: ['totp', 'recovery_code'],
+          access_token_ttl_seconds: 900,
+        },
+      },
+      request.headers.get('x-app-version')
+        ? { headers: { 'x-app-min-version': '0.3.1' } }
+        : undefined,
+    ),
+  ),
   http.get('/v1/version', () =>
     HttpResponse.json({
       name: 'asset-tracker-api',

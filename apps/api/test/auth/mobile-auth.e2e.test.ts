@@ -85,6 +85,7 @@ describe.skipIf(!dbEnabled)(`mobile sign-in (${mode})`, () => {
         pkce_methods: ['S256'],
         access_token_ttl_seconds: 900,
         min_app_version: '0.3.1',
+        latest_app_version: null,
       },
     });
     expect(res.body.mobile.redirect_uris).toContain(MOBILE_REDIRECT);

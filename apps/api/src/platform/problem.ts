@@ -101,6 +101,7 @@ export const PROBLEM_CATALOG = {
     status: 422,
     title: 'Idempotency-Key reused with a different request',
   },
+  'app-update-required': { status: 426, title: 'Update the app' },
   'precondition-required': { status: 428, title: 'Precondition required' },
   'too-many-requests': { status: 429, title: 'Too many requests' },
   'account-locked': { status: 429, title: 'Account locked' },

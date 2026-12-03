@@ -7,6 +7,7 @@ import { AppModule, type AppModuleOptions } from './app.module.js';
 import type { AppConfig } from './config/env.js';
 import { toFastifyTrustProxy } from './config/trust-proxy.js';
 import { registerHttpObservability } from './observability/index.js';
+import { registerAppVersionCheck } from './platform/app-version-check.js';
 import { REQUEST_ID_HEADER, resolveRequestId } from './platform/index.js';
 
 /** Routes served outside the `/v1` prefix: orchestrator probes (liveness, readiness). */
@@ -68,6 +69,12 @@ export async function createApiApp(
   // documents, `app.request_id`, audit rows; plus RED metrics and a trace span per request.
   registerHttpObservability(fastify);
   registerFileBodyParser(fastify);
+  // The minimum mobile app version (ED-56): announced on every app request, older apps refused.
+  registerAppVersionCheck(fastify, {
+    min: config.MOBILE_MIN_APP_VERSION,
+    latest: config.MOBILE_LATEST_APP_VERSION,
+    problemTypeBase: config.PROBLEM_TYPE_BASE,
+  });
   fastify.addHook('onSend', async (request, reply) => {
     reply.header(REQUEST_ID_HEADER, request.id);
   });

@@ -35,6 +35,9 @@ info:
     ## Errors
     Errors are RFC 9457 `application/problem+json` with a stable machine `code`, the `request_id` (also in the `X-Request-Id` header) and, for validation failures, an `errors[]` array of JSON-pointer + message. The catalogue of codes is the `x-problem-codes` extension at the root of this document (code, HTTP status, meaning) and the `ProblemCode` schema; every error response lists the codes it can carry in its own `x-problem-codes` array. The set grows over time: clients must branch on `code` for the ones they know and fall back to the HTTP status for the rest.
 
+    ## Mobile app version
+    The mobile app sends its own version in an `X-App-Version` header (`a.b.c`) on every request (ED-56). A response to such a request carries `X-App-Min-Version` (the oldest app version the server serves, `MOBILE_MIN_APP_VERSION`) and, when the server knows a newer release, `X-App-Latest-Version` (`MOBILE_LATEST_APP_VERSION`), so a signed-in app learns of a raised minimum on its next request. A request whose `X-App-Version` is below the minimum is refused with `426` (`app-update-required`; the problem document also carries `min_app_version`) before authentication, for every operation except `GET /v1/capabilities`, `/v1/health` and `/v1/version`; nothing is read or written. Requests without the header (the web app, scripts, integrations) are never checked. `GET /v1/capabilities` returns the same two versions for the Connect screen.
+
     ## Rate limits
     Per tenant by plan tier. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; `429` adds `Retry-After`.
 
@@ -186,6 +189,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -236,6 +241,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/accessories/{id}:
@@ -272,6 +279,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -342,6 +351,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -400,6 +411,8 @@ paths:
             - conflict
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -452,6 +465,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/accessories/{id}/checkin:
@@ -521,6 +536,8 @@ paths:
             - idempotency-key-in-flight
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/accessories/{id}/checkout:
@@ -597,6 +614,8 @@ paths:
             - idempotency-key-in-flight
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/api-keys:
@@ -633,6 +652,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -684,6 +705,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/api-keys/{id}:
@@ -723,6 +746,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/asset-receipts:
@@ -800,6 +825,8 @@ paths:
             - idempotency-key-in-flight
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/asset-receipts/check:
@@ -845,6 +872,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets:
@@ -1118,6 +1147,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -1179,6 +1210,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}:
@@ -1232,6 +1265,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -1289,6 +1324,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -1332,6 +1369,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -1375,6 +1414,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}/checkin:
@@ -1450,6 +1491,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}/checkout:
@@ -1532,6 +1575,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}/clone:
@@ -1587,6 +1632,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}/dispose:
@@ -1665,6 +1712,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}/history:
@@ -1742,6 +1791,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}/mark-found:
@@ -1815,6 +1866,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}/mark-lost:
@@ -1890,6 +1943,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}/move:
@@ -1966,6 +2021,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}/repair-summary:
@@ -2003,6 +2060,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}/restore:
@@ -2048,6 +2107,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -2127,6 +2188,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/{id}/undo-custody:
@@ -2208,6 +2271,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -2262,6 +2327,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/bulk-move:
@@ -2314,6 +2381,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/bulk-restore:
@@ -2366,6 +2435,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/bulk-update:
@@ -2418,6 +2489,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/assets/summary:
@@ -2453,6 +2526,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/attachments:
@@ -2520,6 +2595,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -2607,6 +2684,8 @@ paths:
             - unsupported-media-type
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/attachments/{id}:
@@ -2644,6 +2723,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     delete:
@@ -2682,6 +2763,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/attachments/{id}/complete:
@@ -2791,6 +2874,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/audit-log:
@@ -2865,6 +2950,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/auth/invitations/{token}:
@@ -2934,6 +3021,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - invitation-expired
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -3054,6 +3143,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -3134,6 +3225,8 @@ paths:
             - invalid-credentials
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -3185,6 +3278,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/auth/me:
@@ -3234,6 +3329,8 @@ paths:
             - session-expired
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/auth/mfa:
@@ -3325,6 +3422,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -3414,6 +3513,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - mfa-already-enrolled
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/auth/mfa/enrol/confirm:
@@ -3506,6 +3607,8 @@ paths:
           x-problem-codes:
             - mfa-invalid-code
             - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -3621,6 +3724,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -3699,6 +3804,8 @@ paths:
             - mfa-challenge-expired
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -3805,6 +3912,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -3881,6 +3990,8 @@ paths:
             - mfa-challenge-expired
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -3949,6 +4060,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled; see `Retry-After`. Codes: `too-many-requests`."
           headers:
@@ -4041,6 +4154,8 @@ paths:
             - device-signed-out
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Too many failed attempts from this address; see `Retry-After`. Codes: `too-many-requests`."
           headers:
@@ -4090,6 +4205,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PasswordPolicy"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -4178,6 +4295,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -4298,6 +4417,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
           headers:
@@ -4367,6 +4488,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - forbidden
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     delete:
@@ -4415,6 +4538,8 @@ paths:
             - csrf-invalid
         "409":
           $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/auth/sessions/{id}:
@@ -4497,6 +4622,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - cannot-revoke-current
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/capabilities:
@@ -4585,6 +4712,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -4635,6 +4764,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/categories/{id}:
@@ -4671,6 +4802,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -4725,6 +4858,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -4768,6 +4903,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -4818,6 +4955,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -4853,6 +4992,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/consumables:
@@ -4929,6 +5070,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -4982,6 +5125,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/consumables/{id}:
@@ -5018,6 +5163,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -5072,6 +5219,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -5130,6 +5279,8 @@ paths:
             - conflict
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -5194,6 +5345,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -5270,6 +5423,8 @@ paths:
             - idempotency-key-in-flight
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/custom-fields:
@@ -5335,6 +5490,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -5385,6 +5542,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/custom-fields/{id}:
@@ -5421,6 +5580,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -5475,6 +5636,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -5518,6 +5681,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -5576,6 +5741,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -5626,6 +5793,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/departments/{id}:
@@ -5662,6 +5831,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -5716,6 +5887,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -5766,6 +5939,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -5836,6 +6011,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     get:
@@ -5888,6 +6065,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/exports/{id}:
@@ -5925,6 +6104,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/files/{token}:
@@ -6059,6 +6240,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - unsupported-media-type
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     get:
@@ -6135,6 +6318,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - token-expired
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/health:
@@ -6209,6 +6394,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -6260,6 +6447,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/import-templates/{id}:
@@ -6296,6 +6485,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -6350,6 +6541,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -6388,6 +6581,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -6459,6 +6654,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -6514,6 +6711,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/imports/{id}:
@@ -6550,6 +6749,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -6624,6 +6825,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -6693,6 +6896,8 @@ paths:
             - conflict
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Too many imports are running at once (`import-quota-exceeded`, see `Retry-After`) or the general rate limit. Codes: `import-quota-exceeded`, `too-many-requests`."
           headers:
@@ -6788,6 +6993,8 @@ paths:
             - conflict
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/imports/{id}/cancel:
@@ -6845,6 +7052,8 @@ paths:
             - import-wrong-state
             - import-stale-dry-run
             - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/imports/{id}/commit:
@@ -6930,6 +7139,8 @@ paths:
             - conflict
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Too many imports are running at once (`import-quota-exceeded`, see `Retry-After`) or the general rate limit. Codes: `import-quota-exceeded`, `too-many-requests`."
           headers:
@@ -7030,6 +7241,8 @@ paths:
             - conflict
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           description: "Too many imports are running at once (`import-quota-exceeded`, see `Retry-After`) or the general rate limit. Codes: `import-quota-exceeded`, `too-many-requests`."
           headers:
@@ -7089,6 +7302,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/imports/{id}/rows:
@@ -7160,6 +7375,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/imports/{id}/values:
@@ -7218,6 +7435,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/imports/presets:
@@ -7251,6 +7470,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/imports/presets/{key}/template:
@@ -7306,6 +7527,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/labels/batches:
@@ -7373,6 +7596,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     get:
@@ -7439,6 +7664,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/labels/batches/{id}:
@@ -7476,6 +7703,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/labels/templates:
@@ -7509,6 +7738,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/labels/templates/{id}:
@@ -7545,6 +7776,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -7602,6 +7835,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -7669,6 +7904,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -7719,6 +7956,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loaner-pools/{id}:
@@ -7755,6 +7994,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -7809,6 +8050,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -7849,6 +8092,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -7929,6 +8174,8 @@ paths:
             - idempotency-key-in-flight
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loaner-pools/{id}/members:
@@ -7975,6 +8222,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -8067,6 +8316,8 @@ paths:
             - idempotency-key-in-flight
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loaner-pools/{id}/members/{asset_id}:
@@ -8107,6 +8358,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loaner-pools/{id}/members/bulk-add:
@@ -8158,6 +8411,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loaner-pools/{id}/members/bulk-remove:
@@ -8209,6 +8464,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loaner-pools/{id}/quick-checkout:
@@ -8310,6 +8567,8 @@ paths:
           x-problem-codes:
             - validation
             - idempotency-key-reuse
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loaners/dashboard:
@@ -8343,6 +8602,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loans:
@@ -8438,6 +8699,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loans/{id}:
@@ -8475,6 +8738,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loans/{id}/extend:
@@ -8528,6 +8793,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loans/overdue:
@@ -8594,6 +8861,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loans/return:
@@ -8675,6 +8944,8 @@ paths:
           x-problem-codes:
             - validation
             - idempotency-key-reuse
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/locations:
@@ -8774,6 +9045,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -8824,6 +9097,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/locations/{id}:
@@ -8860,6 +9135,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -8914,6 +9191,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -8954,6 +9233,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -9013,6 +9294,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -9063,6 +9346,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/manufacturers/{id}:
@@ -9099,6 +9384,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -9153,6 +9440,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -9196,6 +9485,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -9255,6 +9546,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/models:
@@ -9324,6 +9617,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -9374,6 +9669,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/models/{id}:
@@ -9410,6 +9707,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -9464,6 +9763,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -9507,6 +9808,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -9546,6 +9849,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/notification-deliveries:
@@ -9630,6 +9935,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/notification-preferences:
@@ -9675,6 +9982,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - forbidden
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/notification-preferences/{type}:
@@ -9746,6 +10055,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/notification-rules:
@@ -9779,6 +10090,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/notification-rules/{type}:
@@ -9834,6 +10147,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/notifications:
@@ -9889,6 +10204,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - forbidden
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/notifications/{id}/read:
@@ -9943,6 +10260,8 @@ paths:
             - csrf-invalid
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/notifications/read-all:
@@ -9994,6 +10313,8 @@ paths:
           x-problem-codes:
             - forbidden
             - csrf-invalid
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/notifications/unread-count:
@@ -10039,6 +10360,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - forbidden
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/people:
@@ -10142,6 +10465,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -10192,6 +10517,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/people/{id}:
@@ -10228,6 +10555,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -10282,6 +10611,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -10322,6 +10653,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -10374,6 +10707,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/people/{id}/history:
@@ -10415,6 +10750,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/people/{id}/link-user:
@@ -10494,6 +10831,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     delete:
@@ -10557,6 +10896,8 @@ paths:
             - idempotency-key-in-flight
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/people/{id}/stock-movements:
@@ -10613,6 +10954,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/repairs:
@@ -10721,6 +11064,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -10795,6 +11140,8 @@ paths:
             - idempotency-key-in-flight
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/repairs/{id}:
@@ -10831,6 +11178,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -10885,6 +11234,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -10928,6 +11279,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -10988,6 +11341,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -11023,6 +11378,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/saved-views:
@@ -11089,6 +11446,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - forbidden
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -11155,6 +11514,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/saved-views/{id}:
@@ -11206,6 +11567,8 @@ paths:
             - forbidden
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -11276,6 +11639,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -11330,6 +11695,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -11390,6 +11757,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -11455,6 +11824,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/search:
@@ -11530,6 +11901,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/settings/asset-tag-template:
@@ -11567,6 +11940,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     put:
@@ -11619,6 +11994,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -11656,6 +12033,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     put:
@@ -11708,6 +12087,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -11745,6 +12126,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     put:
@@ -11797,6 +12180,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -11871,6 +12256,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -11921,6 +12308,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/status-labels/{id}:
@@ -11957,6 +12346,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -12011,6 +12402,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -12054,6 +12447,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -12114,6 +12509,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -12167,6 +12564,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/stocktakes/{id}:
@@ -12206,6 +12605,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/stocktakes/{id}/cancel:
@@ -12281,6 +12682,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/stocktakes/{id}/complete:
@@ -12358,6 +12761,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/stocktakes/{id}/items:
@@ -12441,6 +12846,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/stocktakes/{id}/items/{item_id}/flag:
@@ -12518,6 +12925,8 @@ paths:
             - idempotency-key-in-flight
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/stocktakes/{id}/items/{item_id}/mark:
@@ -12595,6 +13004,8 @@ paths:
             - idempotency-key-in-flight
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/stocktakes/{id}/scans:
@@ -12667,6 +13078,8 @@ paths:
             - idempotency-key-in-flight
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/stocktakes/{id}/variance:
@@ -12704,6 +13117,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/users:
@@ -12777,6 +13192,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -12830,6 +13247,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/users/{id}:
@@ -12866,6 +13285,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -12923,6 +13344,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -12966,6 +13389,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -13007,6 +13432,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/users/{id}/invitation/resend:
@@ -13046,6 +13473,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/users/{id}/mfa:
@@ -13085,6 +13514,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/users/{id}/role-assignments:
@@ -13143,6 +13574,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -13200,6 +13633,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -13239,6 +13674,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/users/{id}/sessions/{session_id}:
@@ -13285,6 +13722,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/vendors:
@@ -13342,6 +13781,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -13392,6 +13833,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/vendors/{id}:
@@ -13428,6 +13871,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     patch:
@@ -13482,6 +13927,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -13525,6 +13972,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
         "429":
@@ -13708,6 +14157,16 @@ components:
       description: Session cookie `__Host-at_session`.
       schema:
         type: string
+    AppMinVersion:
+      description: Oldest mobile app version the server serves (`a.b.c`); only on responses to requests that sent `X-App-Version` (ED-56).
+      schema:
+        type: string
+        pattern: ^\d+\.\d+\.\d+$
+    AppLatestVersion:
+      description: Newest mobile app release the server knows of; only with `X-App-Min-Version` and only when configured (ED-56).
+      schema:
+        type: string
+        pattern: ^\d+\.\d+\.\d+$
   responses:
     BadRequest:
       description: "Malformed request (bad JSON, bad query parameter, invalid cursor). Codes: `bad-request`, `idempotency-key-required`, `idempotency-key-invalid`."
@@ -13827,6 +14286,29 @@ components:
       x-problem-codes:
         - validation
         - idempotency-key-reuse
+    AppUpdateRequired:
+      description: "The mobile app that sent `X-App-Version` is older than the server serves; nothing was done (ED-56). Codes: `app-update-required`."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+        X-App-Min-Version:
+          $ref: "#/components/headers/AppMinVersion"
+        X-App-Latest-Version:
+          $ref: "#/components/headers/AppLatestVersion"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://api.assettracker.test/problems/app-update-required
+            title: Update the app
+            status: 426
+            code: app-update-required
+            detail: This server needs version 0.4.0 or newer of the app; this app is 0.3.6. Update the app.
+            min_app_version: 0.4.0
+            request_id: 01JABCDEF0123456789
+      x-problem-codes:
+        - app-update-required
     TooManyRequests:
       description: "Rate limit exceeded. Codes: `too-many-requests`."
       headers:
@@ -14094,6 +14576,12 @@ components:
           description: 'Extension member of a `409` that refuses to delete or change something still in use: what references it (for example `{"assets": 12, "models": 3}`).'
           additionalProperties:
             type: integer
+        min_app_version:
+          type: string
+          description: "Extension member of `426 app-update-required` (ED-56): the oldest app version the server serves."
+        latest_app_version:
+          type: string
+          description: Extension member of `426 app-update-required`, when the server knows the newest release.
       required:
         - type
         - title
@@ -14160,6 +14648,7 @@ components:
         - unsupported-media-type
         - validation
         - idempotency-key-reuse
+        - app-update-required
         - precondition-required
         - account-locked
         - too-many-requests
@@ -22559,7 +23048,13 @@ components:
             min_app_version:
               type: string
               pattern: ^\d+\.\d+\.\d+$
-              description: Oldest mobile app version this server works with; an older app asks the user to update.
+              description: Oldest mobile app version this server works with (`MOBILE_MIN_APP_VERSION`); an older app shows Update required, and its requests are refused with `426 app-update-required` (ED-56).
+            latest_app_version:
+              type:
+                - string
+                - "null"
+              pattern: ^\d+\.\d+\.\d+$
+              description: Newest app release (`MOBILE_LATEST_APP_VERSION`); an app between the minimum and this shows a dismissable "A newer version is available". `null` when not configured.
             client_id:
               type: string
             redirect_uris:
@@ -22596,6 +23091,7 @@ components:
               type: integer
           required:
             - min_app_version
+            - latest_app_version
             - client_id
             - redirect_uris
             - pkce_methods
@@ -23494,6 +23990,10 @@ x-problem-codes:
     status:
       - 422
     description: The Idempotency-Key was already used with a different request body.
+  app-update-required:
+    status:
+      - 426
+    description: "The request's `X-App-Version` is older than the oldest app version this server serves (`min_app_version` in the problem and in `GET /v1/capabilities`). Nothing was done: update the app, then send the request again."
   precondition-required:
     status:
       - 428

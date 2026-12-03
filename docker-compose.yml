@@ -40,6 +40,10 @@ x-api-env: &api-env
   # Session cookie: true = __Host-at_session with Secure (default). false = at_session without Secure so sign-in
   # works over plain HTTP from a LAN address. DEV ONLY: the api refuses false when NODE_ENV=production (ED-30).
   SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+  # ED-56: the oldest mobile app version the server serves (older apps see Update required) and the newest release
+  # (a "newer version" banner; empty = none). Set them in .env, then `docker compose up -d api`.
+  MOBILE_MIN_APP_VERSION: ${MOBILE_MIN_APP_VERSION:-0.3.1}
+  MOBILE_LATEST_APP_VERSION: ${MOBILE_LATEST_APP_VERSION:-}
   # Internal ops server (/metrics, and /healthz /readyz on worker and scheduler). Not published.
   OPS_PORT: '9464'
 

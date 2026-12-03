@@ -58,6 +58,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-52 | Stocktake on the phone (0.3.5): Home's Stocktake for `stocktake:manage`; the sessions, a new stocktake of a place or a saved filter, the counting screen with the continuous scanner strip and haptics, the unexpected sheet (Move / Ignore / Flag kept on the phone), Finish with the missing marked lost only for `asset:update`; every write through the retry queue in strict order per stocktake (`inOrder`); the open session reopened after the app is killed (M3-STK-02) | M3 | no contract or schema change; no new app module (Expo Go) |
 | ED-53 | Stocktake on the web (0.3.5): **Stocktakes** in the sidebar for `stocktake:read`; the list, New stocktake by place, saved filter or category; one stocktake with live counts, scan or type to confirm (a key per scan), the filter tabs incl. Misplaced, Found / Missing / Undo, per-item and bulk resolutions kept in the tab until Finish, Finish with defaults and overrides, Cancel, the variance CSV; no `If-Match` on complete and cancel (M3-STK-03) | M3 | API filter `misplaced=true` on the items and their CSV (contract, API.md, api-client); web only otherwise |
 | ED-54 | Stocktake, checked-out assets (0.3.5, founder report): an unexpected item says why (`unexpected_reason` checked_out with the holder and due date / elsewhere / in_place), read from the asset's open custody period, not stored, so items counted before the fix read correctly; never a Move to where an asset is registered; resolution `check_in` through the custody service (`asset:checkin`, scope-aware); Flag for review stored on the server and set or cleared from the phone or the web; counts checked_out / flagged / needs_attention; phone sheet and web tab "Checked out, found here" | M3 | migration 0231 (`schema.sql`, `data_model.md`); contract `flagStocktakeItem` and new item / count fields (API.md, api-client) |
+| ED-55 | The app redesigned (0.3.6): the phone's own palette `tokens.mobile` (dark from the design, a matching light scheme, AA-checked; the web untouched), System / Light / Dark and five accent presets chosen on Me and kept on the phone, Inter and JetBrains Mono bundled, five tabs (Home, Assets, raised Scan, Loaners, Me; Assets for `asset:read`, Loaners for `loaner:checkout`), the Assets tab on `GET /v1/assets`, Home counts and a 12-week trend from the new `GET /v1/assets/summary` (each count the total of an asset-list filter; the trend from `created_at` / `archived_at` with the current location's scope) | M3 | contract `getAssetSummary` (API.md, api-client), web mock; `tokens.json` namespace `mobile`; app deps @expo/vector-icons, expo-linear-gradient, react-native-svg, expo-font, @expo-google-fonts (in Expo Go or JavaScript only); no migration |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -1571,3 +1572,66 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   regenerated. API: `StocktakesModule` imports `LifecycleModule` (custody check-in). Tests: see AUDIT B.48, note
   "Checked-out assets found during a stocktake".
 - **Milestone.** M3 (0.3.5).
+
+## ED-55. The app redesigned: the phone's palette, System / Light / Dark and accent presets, five tabs, the Assets tab, Home counts and trend
+
+- **Decision** (0.3.6, founder-approved redesign of 2026-12-02 with the accent addition of 2026-12-03;
+  `docs/design/mobile-dark-redesign/`).
+  - **A visual change.** Every phone screen follows the design: navy surfaces, the violet-to-pink gradient for primary
+    actions and highlight cards, mint for the accent, pills for statuses, line icons. Wording, behaviour, status rules,
+    permissions, accessibility labels and the retry queue are unchanged. Screens without a design (Stocktakes, New
+    stocktake, the counting screen and its sheets, Quick create, Setup QR, Repair) use the same system. Where the design
+    is stale the app wins (Home's Stocktake is a working, permission-gated action since 0.3.5, not "soon").
+  - **The phone's own palette.** `docs/design/tokens.json` has a namespace `mobile` (colours per scheme, the accent
+    presets, radii, sizes) that only `tokens.ts` carries; `tokens.css` and the Tailwind theme are generated exactly as
+    before, so the web does not change. The dark scheme uses the design's values except where they fail WCAG AA:
+    muted text `#A1AACD` (the design's `#9AA3C7` is 4.32:1 on the raised fill), input and secondary-button outlines
+    `#737EAE` (the design's `#4C5585` is under 3:1), secondary text on the gradient `#FAF0FF` (`#F5E8FF` is 4.49:1 on
+    the end stop). The light scheme keeps the layout, the gradient and the status roles on light surfaces (bg
+    `#F4F5FB`, surface `#FFFFFF`, text `#191E3A`, muted `#545C80`), with darker shades where the dark values fail on
+    white (mint accent `#0A7A69` / text `#08705F`; status text ready `#08705F`, checked out `#6D28D9`, on loan
+    `#075985`, in repair `#8A4B08`, overdue `#B4123A`, each on its own tint). The ui-tokens contrast test checks 59
+    pairs per scheme (text and muted on every surface, the accent, white on every gradient stop, each status on its
+    pill and on the surfaces, the text on each solid fill, outlines and focus at 3:1).
+  - **Appearance on Me.** **Theme**: System (default, follows the phone), Light, Dark. **Accent colour**: Violet-pink
+    (the design, default), Teal, Blue, Orange, Green; each preset is a brand gradient and an accent per scheme and
+    drives the primary buttons, the raised Scan button, the active tab, the highlight cards, avatars, links,
+    switches and selections; status colours never change. Both choices apply at once (status bar included) and are
+    kept on the phone in the store the app already uses (expo-secure-store, keys `at.theme.v1` and `at.accent.v1`;
+    the defaults store nothing); signing out or changing server keeps them; no API or web change. Every preset passes
+    AA in both schemes (the contrast test runs all 59 pairs for each of the 10 preset-scheme combinations).
+  - **Fonts and icons.** Inter (400-700) and JetBrains Mono (asset tags) bundled through expo-font and
+    `@expo-google-fonts/*` (in the app, never fetched); the system font shows until they load. Icons are Feather from
+    `@expo/vector-icons`; gradients `expo-linear-gradient`; the trend line and the gauges `react-native-svg`. All are
+    in Expo Go (`check:expo-go`).
+  - **Five tabs.** Home, Assets, the raised gradient Scan button, Loaners, Me, with icons and labels, in the layout (the
+    screens end above the bar, which keeps clear of the home indicator). Assets needs `asset:read`; Loaners needs
+    `loaner:checkout` (the rule of Home's Loaner pool); a tab a role cannot use is neither shown nor reachable. The
+    loaner pools became the Loaners tab (no Back link); a tab switch still checks the sign-in.
+  - **Assets tab.** The existing `GET /v1/assets` (tenant, role and location scope on the server): newest change
+    first, 25 a page with the cursor, the search `q`, chips All / Available / On loan / Overdue / In repair (the
+    filters of the Home counts), pull to refresh, a tap opens the card; an error says so with Try again. No API was
+    needed.
+  - **Home counts and trend: `GET /v1/assets/summary`** (`getAssetSummary`, `asset:read`, no parameters). Each count is
+    the `page.total` of `GET /v1/assets?include_total=true` with a list filter, built from the list's own conditions
+    (location scope included), so the numbers match the web's lists: `total` no filter (archived assets excluded, as
+    the list's default), `available` `state_type=deployable`, `on_loan` `assigned=true` (any open custody period, loans
+    included), `overdue` `overdue=true` (open custody with `expected_return` before today UTC; included in on_loan),
+    `in_repair` `state_type=undeployable` (opening a repair moves an asset there; other undeployable statuses count
+    too: open repairs have no list filter). **Trend**: 12 weekly points, oldest first, `points[i].end` = today minus
+    7 x (11 - i) days; `points[i].total` = assets with `created_at` before the end of that day (UTC) and not archived at
+    that instant (`archived_at` empty or later). The last point equals `total`. Approximations: the location scope of a
+    past week uses the asset's current location; an asset archived and later restored counts as never archived. One
+    scan of the tenant's assets with `count(*) filter` columns in the request's tenant transaction; no migration or
+    index. Home shows the total on the highlight card with the line, the four counts as tiles; offline it shows the
+    last answer of this sign-in marked "Last known counts", or dashes before the first; a role without `asset:read`
+    sees neither and the server is not asked.
+- **Rationale.** The founder tests on a phone through Expo Go, so only modules Expo Go ships are used. A separate token
+  namespace keeps the web byte-for-byte unchanged. Counts defined as list filters can be checked on the web and cannot
+  drift from the lists; a trend from `created_at` / `archived_at` needs no new history table.
+- **Consequences.** Contract `getAssetSummary`, schemas `AssetSummary` / `AssetSummaryPoint` (226 operations), API.md
+  and api-client regenerated; web mock handler (the web does not call it). `tokens.json` `mobile`, ui-tokens
+  `checkMobileContrast` / `checkMobileAccentContrast`. App dependencies @expo/vector-icons 15.1.1, expo-linear-gradient
+  58.0.4, react-native-svg 15.16.0, expo-font 58.0.12, @expo-google-fonts/inter 0.4.2 and jetbrains-mono 0.4.1. Tests:
+  AUDIT B.49.
+- **Milestone.** M3 (0.3.6).

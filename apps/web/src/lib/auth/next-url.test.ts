@@ -36,6 +36,9 @@ describe('safeNext (post-login redirect target)', () => {
       '/forgot-password/',
       '/mfa/enroll',
       '/invitation?token=x',
+      // the operator console (ED-58) is never a tenant destination
+      '/operator',
+      '/operator/audit?organisation=x',
     ]) {
       expect(safeNext(blocked)).toBe('/');
     }

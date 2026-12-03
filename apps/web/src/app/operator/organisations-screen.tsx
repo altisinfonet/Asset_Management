@@ -1,0 +1,646 @@
+'use client';
+
+import {
+  Building2,
+  CircleCheck,
+  CirclePause,
+  Hourglass,
+  Mail,
+  Plus,
+  Search,
+  type LucideIcon,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { FormError } from '@/components/auth/form-error';
+import { PageHeader } from '@/components/page-header';
+import { PageTitle } from '@/components/page-title';
+import { Badge } from '@/components/ui/badge';
+import { Banner } from '@/components/ui/banner';
+import { Button } from '@/components/ui/button';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Field } from '@/components/ui/field';
+import { Input, Textarea } from '@/components/ui/input';
+import { useToast } from '@/components/ui/toast';
+import { useI18n } from '@/i18n';
+import type { UiError } from '@/lib/api';
+import { uiErrorText } from '@/lib/error-text';
+import { operatorApi, toOperatorError, type OperatorOrganisation } from '@/lib/operator/api';
+import { useOperatorSession } from '@/lib/operator/session';
+import { routes } from '@/lib/routes';
+import { useDebounced } from '@/lib/use-debounced';
+
+type Status = OperatorOrganisation['status'];
+
+const STATUS_STYLE: Record<Status, { tone: 'success' | 'danger' | 'warning'; icon: LucideIcon }> = {
+  active: { tone: 'success', icon: CircleCheck },
+  suspended: { tone: 'danger', icon: CirclePause },
+  pending_deletion: { tone: 'warning', icon: Hourglass },
+};
+
+/**
+ * Operator console -> Organisations (M4-TOPS-01): every organisation with its plan and counts only
+ * (never tenant data), a debounced search on name and slug, "New organisation" (creates it and
+ * invites the first owner), and per row: resend the owner's invitation while it is pending, suspend
+ * or reactivate (with a confirmation), and the organisation's operator audit log.
+ */
+export function OrganisationsScreen() {
+  const { t, formatNumber, formatDate } = useI18n();
+  const { toast } = useToast();
+  const { ended } = useOperatorSession();
+  const [search, setSearch] = useState('');
+  const q = useDebounced(search.trim(), 300);
+  const [rows, setRows] = useState<OperatorOrganisation[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [changing, setChanging] = useState<OperatorOrganisation | null>(null);
+  const [resending, setResending] = useState<string | null>(null);
+
+  /** A 401 means the operator session ended: back to the sign-in. Returns whether it was one. */
+  const sessionEnded = useCallback(
+    (ui: UiError) => {
+      if (ui.status !== 401) return false;
+      ended();
+      return true;
+    },
+    [ended],
+  );
+
+  useEffect(() => {
+    // The previous rows stay on screen while a new search loads.
+    const controller = new AbortController();
+    operatorApi
+      .organisations(q, controller.signal)
+      .then((data) => {
+        setRows(data);
+        setLoadError(false);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (!sessionEnded(toOperatorError(err))) setLoadError(true);
+      });
+    return () => controller.abort();
+  }, [q, reload, sessionEnded]);
+
+  const replaceRow = (updated: OperatorOrganisation) =>
+    setRows((current) => current?.map((r) => (r.id === updated.id ? updated : r)) ?? current);
+
+  const resend = useCallback(
+    async (org: OperatorOrganisation) => {
+      setResending(org.id);
+      try {
+        await operatorApi.resendInvitation(org.id);
+        toast({
+          variant: 'success',
+          title: t('operator.organisations.resent', { email: org.owner_email ?? '' }),
+        });
+      } catch (err) {
+        const ui = toOperatorError(err);
+        if (!sessionEnded(ui)) {
+          toast({ variant: 'danger', title: uiErrorText(t, ui), requestId: ui.requestId });
+        }
+      } finally {
+        setResending(null);
+      }
+    },
+    [t, toast, sessionEnded],
+  );
+
+  const columns = useMemo<DataTableColumn<OperatorOrganisation>[]>(
+    () => [
+      {
+        id: 'name',
+        header: t('operator.organisations.columns.name'),
+        sticky: true,
+        cell: (row) => (
+          <span className="flex flex-col">
+            <span className="font-medium">{row.name}</span>
+            <span className="font-tag text-sm text-muted">{row.slug}</span>
+          </span>
+        ),
+      },
+      {
+        id: 'status',
+        header: t('operator.organisations.columns.status'),
+        cell: (row) => {
+          const style = STATUS_STYLE[row.status];
+          return (
+            <Badge tone={style.tone} icon={style.icon} data-testid={`status-${row.slug}`}>
+              {t(`operator.organisations.status.${row.status}`)}
+            </Badge>
+          );
+        },
+      },
+      {
+        id: 'plan',
+        header: t('operator.organisations.columns.plan'),
+        cell: (row) => row.plan.name,
+      },
+      {
+        id: 'assets',
+        header: t('operator.organisations.columns.assets'),
+        align: 'end',
+        cell: (row) => formatNumber(row.active_assets),
+      },
+      {
+        id: 'users',
+        header: t('operator.organisations.columns.users'),
+        align: 'end',
+        cell: (row) => formatNumber(row.users),
+      },
+      {
+        id: 'owner',
+        header: t('operator.organisations.columns.owner'),
+        cell: (row) =>
+          row.owner_email ? (
+            <span className="flex flex-col">
+              <span>{row.owner_email}</span>
+              {row.owner_status ? (
+                <span className="text-sm text-muted">
+                  {t(`operator.organisations.ownerStatus.${row.owner_status}`)}
+                </span>
+              ) : null}
+            </span>
+          ) : (
+            <span className="text-muted">{t('operator.organisations.noOwner')}</span>
+          ),
+      },
+      {
+        id: 'created',
+        header: t('operator.organisations.columns.created'),
+        cell: (row) => formatDate(row.created_at),
+      },
+      {
+        id: 'actions',
+        header: t('operator.organisations.columns.actions'),
+        srOnlyHeader: true,
+        align: 'end',
+        cell: (row) => (
+          <span className="inline-flex flex-wrap justify-end gap-1">
+            {row.owner_status === 'invited' && row.status === 'active' ? (
+              <Button
+                size="sm"
+                loading={resending === row.id}
+                onClick={() => void resend(row)}
+                aria-label={t('operator.organisations.actions.resendNamed', { name: row.name })}
+              >
+                <Mail aria-hidden className="size-4" />
+                {t('operator.organisations.actions.resend')}
+              </Button>
+            ) : null}
+            {row.status === 'active' ? (
+              <Button
+                size="sm"
+                onClick={() => setChanging(row)}
+                aria-label={t('operator.organisations.actions.suspendNamed', { name: row.name })}
+              >
+                {t('operator.organisations.actions.suspend')}
+              </Button>
+            ) : row.status === 'suspended' ? (
+              <Button
+                size="sm"
+                onClick={() => setChanging(row)}
+                aria-label={t('operator.organisations.actions.reactivateNamed', {
+                  name: row.name,
+                })}
+              >
+                {t('operator.organisations.actions.reactivate')}
+              </Button>
+            ) : null}
+            <Button size="sm" variant="ghost" asChild>
+              <Link
+                href={routes.operatorAudit(row.id)}
+                aria-label={t('operator.organisations.actions.auditNamed', { name: row.name })}
+              >
+                {t('operator.organisations.actions.audit')}
+              </Link>
+            </Button>
+          </span>
+        ),
+      },
+    ],
+    [t, formatNumber, formatDate, resend, resending],
+  );
+
+  const searching = q.length > 0;
+
+  return (
+    <>
+      <PageTitle title={t('operator.organisations.title')} />
+      <PageHeader
+        title={t('operator.organisations.title')}
+        description={t('operator.organisations.description')}
+        actions={
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            <Plus aria-hidden className="size-4" />
+            {t('operator.organisations.new')}
+          </Button>
+        }
+      />
+      <div role="search" className="mb-4 max-w-sm">
+        <label className="relative flex items-center">
+          <span className="sr-only">{t('operator.organisations.search')}</span>
+          <Search aria-hidden className="pointer-events-none absolute left-2.5 size-4 text-muted" />
+          <Input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t('operator.organisations.searchPlaceholder')}
+            className="pl-8"
+          />
+        </label>
+      </div>
+      {loadError && !rows ? (
+        <Banner
+          tone="danger"
+          action={<Button onClick={() => setReload((n) => n + 1)}>{t('common.retry')}</Button>}
+        >
+          {t('operator.organisations.loadFailed')}
+        </Banner>
+      ) : (
+        <DataTable
+          label={t('operator.organisations.tableLabel')}
+          columns={columns}
+          rows={rows ?? []}
+          getRowId={(row) => row.id}
+          loading={rows === null}
+          empty={
+            <EmptyState
+              icon={Building2}
+              title={
+                searching
+                  ? t('operator.organisations.noResultsTitle')
+                  : t('operator.organisations.emptyTitle')
+              }
+              description={
+                searching
+                  ? t('operator.organisations.noResultsDescription')
+                  : t('operator.organisations.emptyDescription')
+              }
+            />
+          }
+        />
+      )}
+
+      <CreateOrganisationDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        onSessionEnded={sessionEnded}
+        onCreated={(org) => {
+          toast({
+            variant: 'success',
+            title: t('operator.organisations.created', { name: org.name }),
+          });
+          setCreating(false);
+          setReload((n) => n + 1);
+        }}
+      />
+
+      <StatusChangeDialog
+        organisation={changing}
+        onClose={() => setChanging(null)}
+        onSessionEnded={sessionEnded}
+        onChanged={(org) => {
+          replaceRow(org);
+          toast({
+            variant: 'success',
+            title:
+              org.status === 'suspended'
+                ? t('operator.organisations.suspended', { name: org.name })
+                : t('operator.organisations.reactivated', { name: org.name }),
+          });
+          setChanging(null);
+        }}
+      />
+    </>
+  );
+}
+
+const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type CreateField = 'name' | 'owner_email' | 'owner_name' | 'slug' | 'base_currency';
+const EMPTY = { name: '', owner_email: '', owner_name: '', slug: '', base_currency: 'USD' };
+
+/** New organisation: name, the first owner's email (and name), optional slug, base currency. */
+function CreateOrganisationDialog({
+  open,
+  onClose,
+  onCreated,
+  onSessionEnded,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreated: (org: OperatorOrganisation) => void;
+  onSessionEnded: (ui: UiError) => boolean;
+}) {
+  const { t } = useI18n();
+  const [values, setValues] = useState(EMPTY);
+  const [errors, setErrors] = useState<Partial<Record<CreateField, string>>>({});
+  const [formError, setFormError] = useState<UiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const refs = {
+    name: useRef<HTMLInputElement>(null),
+    owner_email: useRef<HTMLInputElement>(null),
+    owner_name: useRef<HTMLInputElement>(null),
+    slug: useRef<HTMLInputElement>(null),
+    base_currency: useRef<HTMLInputElement>(null),
+  };
+
+  const reset = () => {
+    setValues(EMPTY);
+    setErrors({});
+    setFormError(null);
+    setBusy(false);
+  };
+
+  const set = (field: CreateField, value: string) =>
+    setValues((current) => ({ ...current, [field]: value }));
+
+  const focusFirst = (found: Partial<Record<CreateField, string>>) => {
+    const order: CreateField[] = ['name', 'owner_email', 'owner_name', 'slug', 'base_currency'];
+    const first = order.find((f) => found[f]);
+    if (first) refs[first].current?.focus();
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const found: Partial<Record<CreateField, string>> = {};
+    const name = values.name.trim();
+    const email = values.owner_email.trim();
+    const slug = values.slug.trim();
+    const currency = values.base_currency.trim().toUpperCase();
+    if (!name) found.name = t('operator.organisations.create.errors.nameRequired');
+    if (!email) found.owner_email = t('operator.organisations.create.errors.emailRequired');
+    else if (!EMAIL_SHAPE.test(email)) {
+      found.owner_email = t('operator.organisations.create.errors.emailInvalid');
+    }
+    if (slug && !SLUG.test(slug))
+      found.slug = t('operator.organisations.create.errors.slugInvalid');
+    if (currency && !/^[A-Z]{3}$/.test(currency)) {
+      found.base_currency = t('operator.organisations.create.errors.currencyInvalid');
+    }
+    setErrors(found);
+    setFormError(null);
+    if (Object.keys(found).length > 0) {
+      focusFirst(found);
+      return;
+    }
+    setBusy(true);
+    try {
+      const created = await operatorApi.createOrganisation({
+        name,
+        owner_email: email,
+        ...(values.owner_name.trim() ? { owner_name: values.owner_name.trim() } : {}),
+        ...(slug ? { slug } : {}),
+        ...(currency ? { base_currency: currency } : {}),
+      });
+      reset();
+      onCreated(created);
+    } catch (err) {
+      setBusy(false);
+      const ui = toOperatorError(err);
+      if (onSessionEnded(ui)) return;
+      if (ui.status === 409) {
+        const taken = { slug: t('operator.organisations.create.slugTaken') };
+        setErrors(taken);
+        focusFirst(taken);
+        return;
+      }
+      const byField: Partial<Record<CreateField, string>> = {};
+      const rest: typeof ui.fieldErrors = [];
+      for (const fe of ui.fieldErrors) {
+        const field = fe.pointer.replace(/^\//, '') as CreateField;
+        if (field in refs) byField[field] ??= fe.message;
+        else rest.push(fe);
+      }
+      setErrors(byField);
+      focusFirst(byField);
+      if (Object.keys(byField).length === 0 || rest.length > 0) setFormError(ui);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          reset();
+          onClose();
+        }
+      }}
+    >
+      <DialogContent size="lg">
+        <DialogHeader>
+          <DialogTitle>{t('operator.organisations.create.title')}</DialogTitle>
+          <DialogDescription>{t('operator.organisations.create.description')}</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
+          <Field label={t('operator.organisations.create.name')} required error={errors.name}>
+            {(control) => (
+              <Input
+                ref={refs.name}
+                name="name"
+                autoComplete="organization"
+                value={values.name}
+                onChange={(e) => set('name', e.target.value)}
+                {...control}
+              />
+            )}
+          </Field>
+          <Field
+            label={t('operator.organisations.create.ownerEmail')}
+            required
+            error={errors.owner_email}
+          >
+            {(control) => (
+              <Input
+                ref={refs.owner_email}
+                type="email"
+                name="owner_email"
+                autoComplete="off"
+                value={values.owner_email}
+                onChange={(e) => set('owner_email', e.target.value)}
+                {...control}
+              />
+            )}
+          </Field>
+          <Field
+            label={t('operator.organisations.create.ownerName')}
+            hint={t('operator.organisations.create.ownerNameHint')}
+            error={errors.owner_name}
+          >
+            {(control) => (
+              <Input
+                ref={refs.owner_name}
+                name="owner_name"
+                autoComplete="off"
+                value={values.owner_name}
+                onChange={(e) => set('owner_name', e.target.value)}
+                {...control}
+              />
+            )}
+          </Field>
+          <Field
+            label={t('operator.organisations.create.slug')}
+            hint={t('operator.organisations.create.slugHint')}
+            error={errors.slug}
+          >
+            {(control) => (
+              <Input
+                ref={refs.slug}
+                name="slug"
+                autoComplete="off"
+                spellCheck={false}
+                className="font-tag"
+                value={values.slug}
+                onChange={(e) => set('slug', e.target.value)}
+                {...control}
+              />
+            )}
+          </Field>
+          <Field
+            label={t('operator.organisations.create.currency')}
+            hint={t('operator.organisations.create.currencyHint')}
+            error={errors.base_currency}
+          >
+            {(control) => (
+              <Input
+                ref={refs.base_currency}
+                name="base_currency"
+                autoComplete="off"
+                maxLength={3}
+                className="w-28 font-tag uppercase"
+                value={values.base_currency}
+                onChange={(e) => set('base_currency', e.target.value.toUpperCase())}
+                {...control}
+              />
+            )}
+          </Field>
+          <FormError
+            message={formError ? uiErrorText(t, formError) : null}
+            requestId={formError?.requestId}
+          />
+          <DialogFooter>
+            <Button
+              onClick={() => {
+                reset();
+                onClose();
+              }}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" variant="primary" loading={busy}>
+              {t('operator.organisations.create.submit')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** "Suspend X?" / "Reactivate X?" with what it means and an optional reason for the audit log. */
+function StatusChangeDialog({
+  organisation,
+  onClose,
+  onChanged,
+  onSessionEnded,
+}: {
+  organisation: OperatorOrganisation | null;
+  onClose: () => void;
+  onChanged: (org: OperatorOrganisation) => void;
+  onSessionEnded: (ui: UiError) => boolean;
+}) {
+  const { t } = useI18n();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<UiError | null>(null);
+  // The last organisation keeps the title and wording while the dialog animates closed.
+  const [shown, setShown] = useState(organisation);
+  if (organisation && organisation !== shown) setShown(organisation);
+  const suspending = shown?.status === 'active';
+  const name = shown?.name ?? '';
+
+  const close = () => {
+    setReason('');
+    setError(null);
+    setBusy(false);
+    onClose();
+  };
+
+  const confirm = async () => {
+    if (!organisation) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const text = reason.trim() || undefined;
+      const updated = suspending
+        ? await operatorApi.suspend(organisation.id, text)
+        : await operatorApi.reactivate(organisation.id, text);
+      setReason('');
+      setBusy(false);
+      onChanged(updated);
+    } catch (err) {
+      setBusy(false);
+      const ui = toOperatorError(err);
+      if (!onSessionEnded(ui)) setError(ui);
+    }
+  };
+
+  return (
+    <Dialog open={organisation !== null} onOpenChange={(next) => !next && close()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {suspending
+              ? t('operator.organisations.confirm.suspendTitle', { name })
+              : t('operator.organisations.confirm.reactivateTitle', { name })}
+          </DialogTitle>
+          <DialogDescription>
+            {suspending
+              ? t('operator.organisations.confirm.suspendDescription')
+              : t('operator.organisations.confirm.reactivateDescription')}
+          </DialogDescription>
+        </DialogHeader>
+        <Field
+          label={t('operator.organisations.confirm.reason')}
+          hint={t('operator.organisations.confirm.reasonHint')}
+        >
+          {(control) => (
+            <Textarea
+              name="reason"
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              {...control}
+            />
+          )}
+        </Field>
+        <FormError message={error ? uiErrorText(t, error) : null} requestId={error?.requestId} />
+        <DialogFooter>
+          <Button onClick={close}>{t('common.cancel')}</Button>
+          <Button
+            variant={suspending ? 'danger' : 'primary'}
+            loading={busy}
+            onClick={() => void confirm()}
+          >
+            {suspending
+              ? t('operator.organisations.actions.suspend')
+              : t('operator.organisations.actions.reactivate')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

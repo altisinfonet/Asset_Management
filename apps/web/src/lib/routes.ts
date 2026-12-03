@@ -121,6 +121,17 @@ export const routes = {
   personView: (id: string, tab?: string) =>
     `/people/view?id=${encodeURIComponent(id)}${tab ? `&tab=${tab}` : ''}`,
   settings: (section: SettingsSection = 'organisation') => `/settings/${section}`,
+  /**
+   * Operator console (M4-TOPS-01, ED-58): our own staff, outside the tenant app (own session and
+   * CSRF token, never the tenant sign-in). The organisations list is the console's home.
+   */
+  operator: '/operator',
+  operatorLogin: '/operator/login',
+  /** The operator audit log, optionally narrowed to one organisation (`?organisation=`). */
+  operatorAudit: (organisation?: string) =>
+    organisation
+      ? `/operator/audit?organisation=${encodeURIComponent(organisation)}`
+      : '/operator/audit',
 } as const;
 
 /** Settings sections that exist in M1. Keep in sync with `generateStaticParams` in settings/[section]. */

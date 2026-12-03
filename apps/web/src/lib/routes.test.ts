@@ -8,6 +8,13 @@ describe('routes', () => {
     expect(routes.settings('users')).toBe('/settings/users');
   });
 
+  it('builds the operator console routes outside the tenant app', () => {
+    expect(routes.operator).toBe('/operator');
+    expect(routes.operatorLogin).toBe('/operator/login');
+    expect(routes.operatorAudit()).toBe('/operator/audit');
+    expect(routes.operatorAudit('a b')).toBe('/operator/audit?organisation=a%20b');
+  });
+
   it('parses QR deep links', () => {
     expect(parseQrPath('/s/AB12CD34')).toBe('AB12CD34');
     expect(parseQrPath('/s/AB12CD34/')).toBe('AB12CD34');

@@ -106,3 +106,15 @@ export const MOCK_RESET_TOKENS = {
 
 /** A password the mock rejects as breached (server-side validation example). */
 export const MOCK_BREACHED_PASSWORD = 'password1234';
+
+/**
+ * The operator console's account (M4-TOPS-01): our own staff, never a tenant login. The mock accepts
+ * `code` as the authenticator code; `lockedEmail` answers 429 with `Retry-After: 90`.
+ */
+export const MOCK_OPERATOR = {
+  email: 'operator@assettracker.test',
+  password: 'operator console passphrase',
+  code: '123456',
+  displayName: 'Olivia Operator',
+  lockedEmail: 'locked.operator@assettracker.test',
+} as const;

@@ -30,6 +30,7 @@ import { linkHandlers } from './link-handlers';
 import { m2Handlers } from './m2-handlers';
 import { modelStockHandlers } from './model-stock-handlers';
 import { orgSwitchHandlers, sessionOrganisation } from './org-switch-handlers';
+import { operatorHandlers } from './operator-handlers';
 import { registryHandlers } from './registry-handlers';
 import { stocktakeHandlers } from './stocktake-handlers';
 import { w2Handlers } from './w2-handlers';
@@ -294,6 +295,7 @@ export const handlers: HttpHandler[] = [
   ...modelStockHandlers,
   ...stocktakeHandlers,
   ...orgSwitchHandlers,
+  ...operatorHandlers,
 
   http.get('/v1/health', () =>
     HttpResponse.json({

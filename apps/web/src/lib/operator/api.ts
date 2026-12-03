@@ -1,0 +1,120 @@
+import { createTypedClient, type components, type TypedClient } from '@assettracker/api-client';
+import { toUiError, type UiError } from '@/lib/api';
+
+/**
+ * The operator console's own API wrapper (M4-TOPS-01, ED-58). Deliberately separate from the tenant
+ * client in `lib/api.ts`:
+ *
+ *  - its own CSRF token memory: the operator session's `csrf_token`, never the tenant one;
+ *  - no `reportUnauthorized` on a `401`: an operator session ending must not sign anybody out of
+ *    the tenant app (the operator screens handle their own 401 by going back to the sign-in);
+ *  - errors are still `UiError`s through the shared `toUiError`.
+ */
+export type Operator = components['schemas']['Operator'];
+export type OperatorSession = components['schemas']['OperatorSession'];
+export type OperatorOrganisation = components['schemas']['OperatorOrganisation'];
+export type OperatorOrganisationCreate = components['schemas']['OperatorOrganisationCreate'];
+export type OperatorAuditEvent = components['schemas']['OperatorAuditEvent'];
+export type OperatorAuditEventList = components['schemas']['OperatorAuditEventList'];
+
+let operatorCsrf: string | undefined;
+
+/** Remember the operator CSRF token (sign-in, `me`); cleared on sign-out. */
+export function setOperatorCsrfToken(token: string | undefined): void {
+  operatorCsrf = token;
+}
+
+export function getOperatorCsrfToken(): string | undefined {
+  return operatorCsrf;
+}
+
+let failedRequestId: string | undefined;
+let client: TypedClient | undefined;
+
+function http(): TypedClient {
+  client ??= createTypedClient({
+    getCsrfToken: getOperatorCsrfToken,
+    onResponse: ({ response }) => {
+      failedRequestId = response.ok
+        ? undefined
+        : (response.headers.get('x-request-id') ?? undefined);
+    },
+  });
+  return client;
+}
+
+/** Any thrown value of an operator call as a `UiError` (with the request id of the failed answer). */
+export function toOperatorError(err: unknown): UiError {
+  return toUiError(err, failedRequestId);
+}
+
+export const operatorApi = {
+  async me(signal?: AbortSignal): Promise<OperatorSession> {
+    const { data } = await http().GET('/v1/operator/auth/me', { signal });
+    const session = data as OperatorSession;
+    setOperatorCsrfToken(session.csrf_token);
+    return session;
+  },
+
+  async login(body: { email: string; password: string; code: string }): Promise<OperatorSession> {
+    const { data } = await http().POST('/v1/operator/auth/login', { body });
+    const session = data as OperatorSession;
+    setOperatorCsrfToken(session.csrf_token);
+    return session;
+  },
+
+  async logout(): Promise<void> {
+    try {
+      await http().POST('/v1/operator/auth/logout');
+    } finally {
+      setOperatorCsrfToken(undefined);
+    }
+  },
+
+  async organisations(q?: string, signal?: AbortSignal): Promise<OperatorOrganisation[]> {
+    const term = q?.trim();
+    const { data } = await http().GET('/v1/operator/organisations', {
+      params: { query: term ? { q: term } : {} },
+      signal,
+    });
+    return (data as { data: OperatorOrganisation[] }).data;
+  },
+
+  async createOrganisation(body: OperatorOrganisationCreate): Promise<OperatorOrganisation> {
+    const { data } = await http().POST('/v1/operator/organisations', { body });
+    return data as OperatorOrganisation;
+  },
+
+  async resendInvitation(id: string): Promise<void> {
+    await http().POST('/v1/operator/organisations/{id}/resend-invitation', {
+      params: { path: { id } },
+    });
+  },
+
+  async suspend(id: string, reason?: string): Promise<OperatorOrganisation> {
+    const { data } = await http().POST('/v1/operator/organisations/{id}/suspend', {
+      params: { path: { id } },
+      body: reason ? { reason } : {},
+    });
+    return data as OperatorOrganisation;
+  },
+
+  async reactivate(id: string, reason?: string): Promise<OperatorOrganisation> {
+    const { data } = await http().POST('/v1/operator/organisations/{id}/reactivate', {
+      params: { path: { id } },
+      body: reason ? { reason } : {},
+    });
+    return data as OperatorOrganisation;
+  },
+
+  async auditEvents(
+    query: { cursor?: string; limit?: number; organisation_id?: string } = {},
+    signal?: AbortSignal,
+  ): Promise<OperatorAuditEventList> {
+    const { data } = await http().GET('/v1/operator/audit-events', {
+      params: { query },
+      signal,
+    });
+    return data as OperatorAuditEventList;
+  },
+};

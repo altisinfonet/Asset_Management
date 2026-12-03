@@ -19,6 +19,7 @@ import { photoMessages } from './photo';
 import { custodyPhotosMessages } from './custody-photos';
 import { cameraScanMessages } from './camera-scan';
 import { orgSwitchMessages } from './org-switch';
+import { operatorMessages } from './operator';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -551,6 +552,7 @@ export const en = {
   ...stocktakesMessages,
   ...cameraScanMessages,
   ...orgSwitchMessages,
+  ...operatorMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

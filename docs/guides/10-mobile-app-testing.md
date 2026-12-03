@@ -1,9 +1,11 @@
 # 10. Try the mobile app on your phone (Expo Go)
 
-For: the founder and anybody testing the mobile app before it is in the App Store or Google Play. Version **0.3.4**
+For: the founder and anybody testing the mobile app before it is in the App Store or Google Play. Version **0.3.6**
 (connect to a server, sign in, the home screen since 0.3.1; **scan a label and see the asset** since 0.3.2; **check out,
 check in and transfer with photos**, and actions kept and sent later when there is no connection, since 0.3.3; **loans and
-returns by scanning, the repair log and creating an asset from an unknown label** since 0.3.4). You run the
+returns by scanning, the repair log and creating an asset from an unknown label** since 0.3.4; stocktake since 0.3.5;
+**the new look, five tabs with an Assets list, Home counts, and Light / Dark / System with an accent colour** since
+0.3.6). You run the
 app's code on this PC and open it on your phone with **Expo Go**, Expo's free test app. No developer account, cable or
 emulator is needed.
 
@@ -58,11 +60,17 @@ emulator is needed.
    Plain `http://` works here because Expo Go runs the app in development mode; the store app will need `https://`.
 
 4. **Sign in as the technician**: `technician@acme.example`, password `Demo-Passw0rd-2026`, **Sign in**. The home screen
-   says **Hello, …**, **Acme … · Technician**, lists **What you can do** (Scan a label, Check out, Check in, Transfer, …;
-   the later ones say when they arrive) and **Recently changed** assets.
+   says **Hello, …**, **Acme … · Technician**, shows **Assets in your scope** on a coloured card with a line of the last
+   12 weeks, the **Available**, **On loan**, **Overdue** and **In repair** counts under it (0.3.6; each is the same number
+   as the web's asset list with that filter), **What you can do** as tiles (Scan a label, Check out, Check in,
+   Transfer, …) and **Recently changed** assets. The cloud button at the top right opens the actions waiting to send.
 
-5. **Look around.** The tabs at the bottom are **Home**, **Scan** (the label scanner, below) and **Me** (who you are,
-   the organisation, the server, **Scan timings**, **Sign out**, **Use another server**).
+5. **Look around.** The tabs at the bottom are **Home**, **Assets** (search and filter the assets you may see; tap one
+   to open its card), the raised **Scan** button in the middle (the label scanner, below), **Loaners** (the loaner pools;
+   only for roles that lend) and **Me** (who you are, the organisation, the server, **Scan timings**, **Appearance**,
+   **Sign out**, **Use another server**). Under **Appearance**, **Theme** is **System** (follows the phone), **Light**
+   or **Dark**, and **Accent colour** is **Violet-pink**, **Teal**, **Blue**, **Orange** or **Green**: the app changes at
+   once and remembers it on this phone; status colours (Ready, Checked out, On loan, In repair, Overdue) stay the same.
 
 6. **Get a few labels to scan** (0.3.2). In the web app on the PC, signed in as `owner@acme.example` (or
    `admin@acme.example`): open **Assets**, tick three or four assets, press **Print labels (n)**, choose any sheet
@@ -110,7 +118,7 @@ emulator is needed.
    sure there is a loaner pool with a few devices (**Loaners > Pools**; the demo data has a Chromebook cart) and that a
    person has a **badge number** (the person's **Employee ref**, for example `E-1001`; print it as a barcode or just
    type it).
-   - **Loaner pool** on Home lists the pools with **Available**, **On loan** and **Overdue**. Tap a pool.
+   - **Loaner pool** on Home (or the **Loaners** tab) lists the pools with **Available**, **On loan** and **Overdue**. Tap a pool.
    - **Quick check-out**: **1. The borrower**: scan their badge with the camera window (or type the badge number or the
      email under it), or search a name under **Or search people**. **Due date** is filled in with the pool's loan length;
      **Tomorrow**, **In a week** and **Pool default** change it (never later than the pool allows). **2. Scan the
@@ -206,8 +214,12 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
   the person, Edit); the person must be active and inside your locations. Search by name instead.
 - **No "Create asset" under "No asset with that label"**: only an Asset manager or Administrator may create assets; a
   scanned Asset Tracker QR label is never used for a new asset.
-- **"Loaner pool" is missing on Home**: your role cannot lend (a Viewer or Auditor); sign in as the technician or the
-  asset manager.
+- **"Loaner pool" is missing on Home, and there is no Loaners tab**: your role cannot lend (a Viewer or Auditor); sign
+  in as the technician or the asset manager.
+- **Home shows dashes instead of counts, or "Last known counts"** (0.3.6): the server could not be reached; pull Home
+  down to try again. Dashes mean no counts were read since you signed in.
+- **The app is dark although the phone is light** (0.3.6): **Me**, **Appearance**, **Theme** is set to **Dark**; choose
+  **System** to follow the phone.
 
 ## Good to know
 
@@ -222,6 +234,8 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
   app again. On an iPhone a photo upload continues for a while in the background; if the app is closed it is sent again
   on the next start.
 - Stocktake arrived in 0.3.5: see [guide 11](11-stocktake.md).
+- The theme and accent colour are kept on the phone only (not in your account): another phone, or the app after it is
+  deleted and installed again, starts with System and Violet-pink.
 - Not in 0.3.4: extending a loan (web only), a forced check-in to open a repair (web only too), a beep on a scan (the phone vibrates instead), unlocking with Face ID or a fingerprint (later,
   optional), store builds and MDM pre-set server addresses (with the first store build).
 

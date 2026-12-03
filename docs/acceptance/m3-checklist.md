@@ -278,3 +278,55 @@ web. Follow [guide 11](../guides/11-stocktake.md) for what each screen does.
 - [ ] Step 11: the assets marked lost and moved show it in their History
 - [ ] Step 4a: the checked-out asset said who holds it, offered no Move, and was checked in once (its History has one "Checked in")
 - [ ] Anything Not OK is written down for Claude
+
+## 0.3.6 checklist: the app redesigned
+
+The redesign of [docs/design/mobile-dark-redesign](../design/mobile-dark-redesign/README.md) (ED-55): every screen in
+the new look, **Appearance** on Me (Theme and Accent colour), five tabs with **Assets**, Home counts and trend. About 40
+minutes per phone, plus 5 minutes on the web. [Guide 10](../guides/10-mobile-app-testing.md) step 5 describes the tabs
+and Appearance.
+
+- Written for **version 0.3.6**. Before release (AUDIT B.49) the new `GET /v1/assets/summary` was tested end to end
+  (each count equal to the web list's total with the same filter, another organisation never counted, a site-limited
+  user, the roles, the 12-week trend with backdated and archived assets), directly and through PgBouncer, with a
+  performance check. The app's unit tests cover every screen in light and dark, the theme and accent choices and their
+  memory, the tab rules, the Assets list and Home's counts with their offline states; the real app was walked against a
+  fresh stack with both fetch variants (Home's counts, the Assets tab, the Loaners tab). Every colour pair was checked
+  for WCAG AA in both schemes and every accent. **How it looks and feels on a real screen, the fonts, the icons, the
+  status bar, switching the phone's own dark mode, the tab bar over the home indicator, and scrolling** need the
+  phone: that is this checklist.
+- **Before you start**: as for 0.3.5 (Expo Go connected to your server). Know how to switch the phone's own dark mode.
+  In the web app as `technician@acme.example`, note the asset totals of `/assets` (no filter), `/assets?state_type=deployable`, `/assets?assigned=yes`, `/assets?overdue=1` and `/assets?state_type=undeployable` (the dashboard's tiles open the same lists) for step 3.
+- Words in **bold** are labels on the screen, exactly as written there.
+
+| Phone (model, iOS / Android version) | Expo Go version | Date | Tester |
+| ------------------------------------ | --------------- | ---- | ------ |
+|                                      |                 |      |        |
+
+| #   | Do                                                                                                                       | You should see                                                                                                                                                                                                                     | OK / Not OK, note |
+| --- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| 1   | Phone in **light** mode. Open the app: **Connect** (use another server if needed), **Sign in** with the two-step code    | Light screens in the new look: the gradient **Continue** and **Sign in** buttons, **‹ Change server** at the top, the code field; Inter text (not the phone's own font) after a moment                                            |                   |
+| 2   | Sign in as `technician@acme.example`; look at **Home**                                                                   | **Hello, …**, the coloured card **Assets in your scope** with a number and a line, four tiles **Available**, **On loan**, **Overdue**, **In repair**, **What you can do** as tiles, **Recently changed** with status pills         |                   |
+| 3   | Compare Home's numbers with the web totals noted before you started                                                      | Total = no filter; **Available** = `state_type=deployable`; **On loan** = `assigned=yes`; **Overdue** = `overdue=1`; **In repair** = `state_type=undeployable`. Check an asset out in the web, pull Home down: **On loan** goes up by one                            |                   |
+| 4   | The tab bar: tap **Home**, **Assets**, the raised **Scan** button, **Loaners**, **Me**                                   | Five tabs with icons; the current one is coloured; the Scan button sits raised in the middle; the bar is above the phone's home indicator or buttons and covers no content (scroll each tab to its end)                            |                   |
+| 5   | **Assets**: type part of a name or a tag; tap the chips **Available**, **On loan**, **Overdue**, **In repair**, **All**; scroll to the end; pull down; tap an asset | The list narrows as you type; each chip shows only those assets (their pills agree); more assets load as you scroll; pull down refreshes; a tap opens the asset card, **Back** returns to the list                       |                   |
+| 6   | **Me** > **Appearance** > **Theme**: **Dark**, then **Light**, then **System**                                           | The whole app changes at once, the status bar too (light icons on dark, dark icons on light); with **System** it follows the phone                                                                                                 |                   |
+| 7   | With **System** chosen, switch the phone's own dark mode on and off (app open, then app in the background)               | The app follows the phone each time, without a restart                                                                                                                                                                             |                   |
+| 8   | **Me** > **Appearance** > **Accent colour**: try **Teal**, **Blue**, **Orange**, **Green**, then **Violet-pink**, in light and in dark | Buttons, the Scan button, the current tab, Home's card and links take the colour at once; white text on buttons stays easy to read; **status pills keep their colours** (Ready, Checked out, On loan, In repair, Overdue) |                   |
+| 9   | Close Expo Go completely and open the app again                                                                          | The theme and accent you chose last are still set                                                                                                                                                                                  |                   |
+| 10  | Walk the screens in **dark**: Scan (camera), an asset's card, **Check out** sheet, the done screen with **Undo**, **Check in** with a condition, **Log a repair** | Each in the new look as in the design; tags in a monospaced font; wording and buttons as before 0.3.6; the camera view stays black with white text                                                                       |                   |
+| 11  | Same in **light**: **Loaners** tab, a pool's quick check-out, **Bulk check-in**, the retry queue (airplane mode, check something in, open **Waiting to send**) | Readable in light; the pool gauges show Available, On loan, Overdue; the queue's cards and banners have icons; airplane mode off sends the action as before                                                                 |                   |
+| 12  | **Stocktake** (Home), **+ New**, start one, scan, **Finish…**; then a scan of an unknown code (Quick create as `admin@acme.example`) | The screens without a design use the same look (cards, pills, the progress bar, the sheet); behaviour as in 0.3.5                                                                                                     |                   |
+| 13  | Airplane mode on, open **Home** and pull down; sign out and in again with airplane mode still on                         | First: the last counts with **Last known counts: the server cannot be reached.**; after signing in again offline: dashes and **Counts not available**; no crash                                                                    |                   |
+| 14  | Sign in as `viewer@acme.example`                                                                                         | No **Loaners** tab; **Assets** is there; Home has the counts but no Stocktake or custody tiles                                                                                                                                     |                   |
+| 15  | Larger text (phone setting) on Home, Assets and Me                                                                       | Text and icons grow; nothing is cut off; the four count tiles and the action tiles stay readable                                                                                                                                   |                   |
+| 16  | TalkBack / VoiceOver on: the tab bar, Home's counts, **Appearance**                                                      | Tabs read by name and whether selected (the middle one is **Scan**); the counts read as "Available: 842"; Theme and Accent colour options read as radio buttons with their state                                                   |                   |
+| 17  | In the web app: open the dashboard and the asset list                                                                    | The web looks exactly as before (0.3.6 changes only the phone)                                                                                                                                                                      |                   |
+
+### Wrap-up 0.3.6
+
+- [ ] Steps 1-17 done on an iPhone
+- [ ] Steps 1-17 done on an Android phone
+- [ ] Step 3: Home's numbers equal the web's (write both down)
+- [ ] Step 8: every accent readable in light and dark (note any that is hard to read)
+- [ ] Anything that differs from the design you want changed is written down for Claude

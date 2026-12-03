@@ -149,6 +149,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.46 | 2026-12-02 | Release 0.3.4: loans, repairs and quick-create on the phone (ED-49, ED-50) | Loaner pools and quick flows with the web desk's rules (borrower by badge, devices scanned and lent one per request, refusals in the desk's words, next available, bulk check-in, overdue), the repair log (cost, in-repair status, photos, close with the ETag), quick-create from an unknown code for `asset:create` (a label never adopted; tag, serial or neither; photo set after the create), the card's repairs and custody photos; every write through the retry queue; no API change. Proven live: a quick loan whose answer was lost is replayed into exactly one loan; viewer, technician (no create) and a site-limited technician; mobile unit 252, live 73/73 (+2 skipped) with both fetch variants, turbo 24/24 |
 | B.47 | 2026-12-02 | A picture picked in the asset form but never saved is deleted (ED-48; unreleased, in 0.3.5) | Founder report: unsaved Photo-field uploads stayed under Attachments. The form deletes every upload of its session that is not saved (a replaced pick at once; Cancel, leaving, closing the tab with a keepalive DELETE); uploads go with `purpose: picture`, marked `pending_picture` (migration 0220, CHECK: only an asset's or model's photo), cleared when set as the picture; the sweep archives and purges marked uploads older than 24 h that are no picture, never Attachments-tab files, custody photos or import files; API e2e 877/877 direct and pooled (new `pending-picture` 14 = 7 x local and MinIO), web unit 946, mock 852/852, real-stack 94/94 (+1 sweep case skipped there, run alone with a 120 s age: 4/4), turbo 24/24 |
 | B.48 | 2026-12-02 | Release 0.3.5: stocktake (M3-STK-01..03; ED-51, ED-52, ED-53) | Migration 0230 (`stocktake`, `stocktake_item`, `stocktake:read`/`stocktake:manage` for technician, asset manager, auditor; never a viewer), 9 operations under Stocktakes, problem `stocktake-closed`, export resource `stocktake_items`; scans classified found / unexpected / unknown (another organisation's or out-of-scope asset reads unknown), no double counting under concurrency, completion through the asset services; phone (MOB-06, every write through the retry queue in order) and web (WEB-18); API e2e 892/892 direct and pooled (new stocktakes 14), perf 2,000 assets / 200 scans p95 27 ms, web unit 984, mock 898/898, real-stack 99/99 (+1 skipped), mobile unit 296, live 85 (+2 skipped), turbo 24/24. Note: checked-out assets found during a stocktake (founder report; ED-54, migration 0231, `flagStocktakeItem`): API e2e 899/899 direct and pooled, web unit 998, mock 910/910, real-stack 102 (+1 skipped), mobile unit 306, live 91 (+2 skipped), turbo 24/24 |
+| B.49 | 2026-12-03 | The app redesigned (ED-55; unreleased, in 0.3.6) | Every phone screen in the founder's design with a light scheme, System / Light / Dark and five accent presets on Me (kept on the phone), five tabs with the Assets list, Home counts and a 12-week trend from the new `GET /v1/assets/summary` (each count equal to an asset-list total in scope); the phone's palette in `tokens.mobile`, the web unchanged; WCAG AA over 59 pairs per scheme and every preset; API e2e 906/906 direct and pooled (new summary 7), perf 50,000 assets p95 184 ms, API unit 705, web unit 1000, mock 910/910, real-stack 102 (+1 skipped), mobile unit 332, live 91 (+2 skipped), turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2114,6 +2115,69 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   changes are read on each asset's History tab; the device e2e and store builds wait for M3-MOB-02.
 
 ---
+
+### B.49 The app redesigned (ED-55) - 2026-12-03 (unreleased, in 0.3.6)
+
+- **Scope:** branch `mobile-redesign` from `main` (`6bc8dcc`), rebased on `main` (`f91a340`, STATUS only). The founder's
+  dark redesign (`docs/design/mobile-dark-redesign`) on every phone screen, a matching light scheme, **Appearance** on
+  Me (System / Light / Dark and five accent presets, the accent added by the founder on 2026-12-03), five tabs with a
+  new Assets list, Home counts and a 12-week trend from the new `GET /v1/assets/summary`. No migration. Not merged, not
+  tagged; the version stays 0.3.5 until the release.
+- **What was built:**
+  - **Contract and API:** `getAssetSummary` (`GET /v1/assets/summary`, `asset:read`, 200/401/403/429; schemas
+    `AssetSummary`, `AssetSummaryPoint`; 226 operations) through `gen.mjs`, `openapi.yaml`, API.md and the api-client
+    regenerated. `apps/api/src/registry/asset-summary.ts`: one scan of the tenant's assets with `count(*) filter`
+    columns built from the asset list's own `assetConditions` (location scope included) in the request's tenant
+    transaction, so each count equals the list's `page.total` with the filter (ED-55); the trend from `created_at` /
+    `archived_at`. Static route registered before `/v1/assets/:id` (which validates a uuid: `PATCH
+    /v1/assets/summary` is 400). Web mock handler with the same rules (the web does not call it).
+  - **Tokens:** `tokens.json` namespace `mobile` (colours per scheme, five accent presets, radii, sizes) emitted only in
+    `tokens.ts`; `tokens.css` and the Tailwind theme are byte-identical to before (the generator test and the web's
+    unchanged unit and e2e runs). `checkMobileContrast` (59 pairs per scheme) and `checkMobileAccentContrast` (the 59
+    pairs for each of 5 presets x 2 schemes, 590 checks).
+  - **Phone:** `src/ui/theme.ts` (theme from `tokens.mobile`, `ThemeProvider` with the preference and the accent,
+    fonts per weight), `src/lib/theme-preference.ts` (`at.theme.v1`, `at.accent.v1` in expo-secure-store), the kit and
+    controls restyled, `TabBar` (five tabs, the raised Scan button, permission rules), `AssetsScreen` on `GET
+    /v1/assets`, `HomeScreen` with the summary (kept answer offline, dashes before the first), `MeScreen` with
+    Appearance, the Loaners tab, and every other screen restyled (Connect, Sign in, Setup QR, Scan, Asset card, Quick
+    create, the custody sheets and done state, Repair, Loan desk, Queue and its banner, the scanner strip, Stocktakes,
+    New stocktake, the counting screen). Wording, testIDs, accessibility labels and behaviour kept; the few test
+    changes are deliberate (below). New dependencies, all in Expo Go or JavaScript only (`check:expo-go`):
+    @expo/vector-icons 15.1.1, expo-linear-gradient 58.0.4, react-native-svg 15.16.0, expo-font 58.0.12,
+    @expo-google-fonts/inter 0.4.2, @expo-google-fonts/jetbrains-mono 0.4.1; `check:react` one copy of React.
+- **Contrast (WCAG 2.2 AA, ui-tokens test):** 0 failures. Dark: text on bg 13.84, muted on surface 5.57, lowest text
+  pair muted on raised 4.69 (the design's `#9AA3C7` was 4.32, changed to `#A1AACD`), lowest UI pair the input outline on
+  surface 3.24 (the design's `#4C5585` was under 3:1, changed to `#737EAE`); white on the gradient 5.28-5.84; status
+  pills 5.21 (violet) to 6.91. Light: text on surface 16.30, muted on bg 5.99, lowest text pair white on the danger
+  button 4.70, lowest UI pair the input outline on bg 3.46; status pills 5.26 (ready) to 6.59. Accent presets, lowest
+  white-on-gradient / lowest accent text: violet-pink 5.28 / 5.20, teal 5.36 / 4.73, blue 5.17 / 5.55, orange 5.18 /
+  5.12, green 5.02 / 5.51 (both schemes each).
+- **Tests changed on purpose:** the theme tests of the 0.3.1 and 0.3.3 checklists compare with `tokens.mobile` and
+  the primary button's gradient (its own background is the first gradient stop) instead of the web's teal;
+  `stateTone('deployed')` is `violet`; Home's Stocktake tile shows the title and reads the subtitle (accessibility
+  label); the live walk goes from the loan desk back to the Loaners tab, then Home (no Back on a tab), and checks Home's
+  counts and the Assets tab. New: `src/ui/theme.test.tsx` (palette, fonts, System / Light / Dark, the stored choices,
+  the tab rules and the tab bar's accessibility), `src/screens/assets-screens.test.tsx`, `src/screens/redesign-screens.test.tsx`
+  (Home's counts, trend, offline states and queue button; Me's Appearance; the presets never touch status colours;
+  Loaners as a tab), the API's `asset-summary` unit and e2e files, the web mock tests.
+- **Results:**
+  - API e2e **906/906** direct and **906/906** through PgBouncer, each on fresh volumes, 0 skipped (was 899; new
+    `asset-summary.e2e.test.ts` 7: seeded counts equal the list totals, tenant isolation, a site-limited viewer, every
+    role reads / an API key without `asset:read` 403 / 401, no clash with `:id`, trend shape, backdated and archived
+    assets in the right weeks, also scoped); route and scope replays and the contract walk include the operation.
+  - Performance (`registry-perf.e2e.test.ts`, 120 samples through the full pipeline, 2 tenants): 3,000 assets p50 / p95
+    14.4 / 21.0 ms org-wide, 11.1 / 15.9 ms scoped to a site; 50,000 assets 166 / 184 ms org-wide (p99 209), 75 / 83 ms
+    site, 35 / 43 ms room; inside the list's 500 ms budget.
+  - API unit 705, web unit 1000, web mock e2e 910/910 (the web's look unchanged), web real-stack e2e 102 (+1 skipped),
+    api-client 15, schemas 19, ui-tokens 22.
+  - Mobile unit **332** (33 suites; was 306); `test:live` against a fresh `atred` stack **91 passed (+2 skipped)**, each case with
+    Node's fetch and an Expo-like fetch.
+  - Contract: `gen.mjs` output equal to the committed `openapi.yaml`, `gen-api-md --check` up to date, api-client
+    `generate:check` up to date, Redocly 2.79.0 valid. `pnpm install --frozen-lockfile`, `pnpm format:check`, `turbo run
+    lint typecheck test build --force` **24/24**, `check:expo-go` and `check:react` pass.
+- **Not verifiable here:** the look on a real screen, the fonts and icons in Expo Go, the status bar, following the
+  phone's dark mode live, the tab bar over a real home indicator, larger text and the screen readers on a phone: the
+  [0.3.6 section of m3-checklist.md](acceptance/m3-checklist.md#036-checklist-the-app-redesigned) 👤.
 
 ## C. Open items
 

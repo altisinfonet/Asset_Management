@@ -44,6 +44,40 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.3.6) - The app redesigned
+
+Branch `mobile-redesign` from `main` (`6bc8dcc`, rebased on `f91a340`); not merged, not tagged. Decision ED-55. Contract:
+`GET /v1/assets/summary` (`getAssetSummary`, 226 operations). No migration. The app still runs in **Expo Go** (new
+modules are all in Expo Go or JavaScript only). Verification: [AUDIT.md](AUDIT.md) B.49.
+
+### Added
+
+- **Five tabs on the phone**: Home, Assets, a raised gradient **Scan** button, Loaners, Me, with icons and labels. Assets
+  shows for `asset:read`, Loaners for `loaner:checkout`; a tab a role cannot use is not there (ED-55).
+- **Assets tab**: the assets in your scope, newest change first, a search (name, tag, serial), chips All / Available /
+  On loan / Overdue / In repair, more loaded as you scroll, pull to refresh; a tap opens the asset card.
+- **Home counts and trend**: the assets in your scope on a highlight card with a 12-week line, and the Available /
+  On loan / Overdue / In repair counts. Offline, the last known counts (marked) or dashes.
+- **`GET /v1/assets/summary`** (API, `asset:read`): `total`, `available`, `on_loan`, `overdue`, `in_repair` (each equal
+  to the total of a `GET /v1/assets` filter inside the caller's scope) and `trend.points` (12 weeks of the total).
+  In the web mock too; the web does not use it.
+- **Appearance on Me**: Theme System / Light / Dark, and an accent colour (Violet-pink, Teal, Blue, Orange, Green).
+  Applied at once, kept on the phone; status colours never change.
+- **Design tokens for the phone** (`tokens.json` namespace `mobile`): the dark palette of the design, a matching light
+  scheme and the five accent presets, with a WCAG AA contrast test over every pair, scheme and preset. The web's
+  tokens and look are unchanged.
+
+### Changed
+
+- **Every phone screen in the new design**: Connect, Sign in and the two-step step, Home, Scan, the asset card, the
+  check-out, check-in and transfer sheets and their done state, the repair sheet, the loaner pools and the loan desk,
+  the retry queue and its banner, Me, Stocktakes, New stocktake and the counting screen, Quick create, Setup QR. Navy
+  surfaces, the violet-to-pink gradient for primary actions, mint accent, status pills, line icons, Inter with
+  JetBrains Mono for tags. Wording, behaviour, permissions and accessibility are unchanged.
+- **Status colours on the phone**: Checked out is violet (was teal), On loan sky, In repair amber, Overdue and lost
+  rose, Ready mint.
+- **The loaner pools are the Loaners tab** (no Back link); each pool shows gauges for Available, On loan and Overdue.
+
 ## 0.3.5 - 2026-12-02 - Stocktake
 
 The fifth M3 release (stories M3-STK-01, M3-STK-02, M3-STK-03), together with the picture clean-up merged to `main`

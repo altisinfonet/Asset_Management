@@ -4,7 +4,8 @@ A visual refresh of the Expo technician app (`apps/mobile`).
 
 - **Look:** dark navy surfaces, violet-to-pink gradient for primary actions, mint accent.
 - **Screens:** the same screens, wording and status rules as the current code.
-- **Status:** design only. No app code has changed yet.
+- **Status:** built in 0.3.6 on branch `mobile-redesign` (ED-55, AUDIT B.49), with a matching light scheme and accent
+  colour presets; see **Built in 0.3.6** below for what differs from these drawings.
 
 Live canvas (open it to pan and zoom, or press Play to tap through the screens): https://claude.ai/artifact/JUofQT1RMnHc1frjArBqxQ
 
@@ -59,11 +60,37 @@ The `.dc.html` files here are the canvas's own source. They render on the canvas
 - **Corners:** cards 16 px, highlight cards 20 px, buttons 12 px.
 - **Sizes:** primary buttons 52 px tall; all touch targets at least 44 px.
 
-## Needs app or API work
+## Needs app or API work (all built in 0.3.6)
 
-These are design additions that the current app does not support yet:
+These were design additions that the app did not support before 0.3.6:
 
-1. **Home counts and trend line.** The total, the trend line and the four counts (Available / On loan / Overdue / In repair) need an API endpoint for counts within the user's scope.
-2. **Five-tab bar.** The design has Home, Assets, a raised Scan button, Loaners and Me. Today the app has three text-only tabs (`app/(app)/(tabs)/_layout.tsx`).
-3. **Icons.** The app has no icon library, so one is needed (e.g. `lucide-react-native`).
-4. **Dark palette.** The new colours need adding to `docs/design/tokens.json` / `packages/ui-tokens`, then wiring through `src/ui/theme.ts`.
+1. **Home counts and trend line.** Built: `GET /v1/assets/summary` (ED-55). Each count is the total of an asset-list
+   filter inside the user's scope (Available = `state_type=deployable`, On loan = `assigned=true`, Overdue =
+   `overdue=true`, In repair = `state_type=undeployable`); the line is the total at the end of each of the last 12 weeks.
+2. **Five-tab bar.** Built: Home, Assets (a new list with search and status chips), the raised Scan button, Loaners,
+   Me. Assets needs `asset:read`, Loaners `loaner:checkout`.
+3. **Icons.** Built with Feather from `@expo/vector-icons` (in Expo Go; lucide would need a native SVG icon package
+   outside Expo Go's set), the same line style as the drawings.
+4. **Dark palette.** Built: `docs/design/tokens.json` namespace `mobile`, read through `src/ui/theme.ts`; the web's
+   tokens are unchanged.
+
+## Built in 0.3.6: differences from the drawings
+
+- **Light scheme and accent colours** (not drawn): Me has **Appearance** with Theme System / Light / Dark and an Accent
+  colour (Violet-pink as drawn, Teal, Blue, Orange, Green). The light scheme keeps the layout and the gradient on light
+  surfaces, with darker status and accent shades so they pass WCAG AA on white.
+- **Contrast fixes in dark**: muted text `#A1AACD` (drawn `#9AA3C7`, 4.32:1 on the raised fill), input and
+  outline-button borders `#737EAE` (drawn `#4C5585`, under 3:1), secondary text on the gradient `#FAF0FF` (drawn
+  `#F5E8FF`, 4.49:1 on its pink end). KPI numbers use the status text colours (drawn `#38BDF8` / `#FB7185` /
+  `#FBBF24`) so they read at AA on the tiles.
+- **The app's real behaviour and words win** where a drawing differs: Home's Stocktake is a working action for roles
+  that may count (never a Viewer), not "soon"; there is no "Outbox" tile (the queue is the button at Home's top right
+  and its banner); no Remember-this-phone switch and a single 6-digit code field at sign-in; no scan-mode chips; no
+  "More" button on the asset card and no "14 days late" text; condition has five choices (with Not recorded); the
+  repair is logged from the done screen after a check-in, not inline; Status after check-in and Location now stay a
+  segmented control and a search; the expected-return date keeps its typed field with the chips; back links say
+  "Back" where the app did; the queue page shows its cards and Retry now (the offline / sending / all-sent banners are
+  the queue banner on other screens); the Me two-step row is a status (turned on in the web), not a switch.
+- **Small things**: the scan line does not move; the grab handle on sheets shows on iOS only; the loaner gauges keep
+  the number in the label ("Available 9"); the Home action tiles show the title and read the description to the
+  screen reader.

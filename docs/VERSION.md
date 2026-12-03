@@ -44,6 +44,39 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.4.0) - Cloud beta
+
+Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries collect here as the M4 branches land.
+
+### Added
+
+- **Switch organisation** (M4-TOPS-02, ED-59; branch `m4-switch-organisation`, [AUDIT.md](AUDIT.md) B.55): a person
+  whose email has sign-ins in several organisations switches between them from the web's user menu and from the
+  phone's Me tab (the Organisation row). Only their own organisations are listed; with one organisation there is no
+  Switch. No password is asked; when the other organisation's sign-in has two-step verification, its own code (or one
+  of its recovery codes) is. The web opens a new session there (the previous one ends), forgets what the browser kept
+  of the previous organisation, reloads its other tabs and starts at the dashboard; the phone takes a new sign-in for
+  the same device, clears what it held in memory and lands on Home. The user menu now names the current organisation.
+- **API** (contract through `gen.mjs`, 229 operations): `GET /v1/auth/organisations`, `POST /v1/auth/switch` (browser
+  session, new cookie and CSRF token), `POST /v1/auth/mobile/switch` (the phone's access token, a new token pair).
+  Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the
+  request id, neither naming the other organisation) and once in the control-plane security log. In the web mock
+  too (the multi-organisation demo account: Acme Schools without, Globex Clinics with a code).
+
+### Changed
+
+- The phone's retry queue sends only with the sign-in it was opened for: after a switch nothing queued in the
+  previous organisation can go out with the new organisation's token; a switch is refused while anything waits
+  ("N actions are waiting to be sent"). A request or token refresh still on its way when the phone switches never
+  signs it out of the new organisation.
+- Signing out of the phone now also forgets Home's last counts (kept per organisation before; now gone with the rest
+  of the sign-in's memory).
+
+### Security
+
+- A switch reaches only a login of the same email that the person took up themselves (it has a password), whose user
+  and organisation are active and that is not locked; everything else answers like an organisation that does not
+  exist. The new sign-in keeps the end time of the one it replaces. Not available on an organisation's own hostname.
 ## Unreleased (in 0.3.7) - Scan with the camera in the web app
 
 Story M3-WEB-01, branch from `main` (`1f85655`); not merged, not tagged. Decision ED-57. **No API change** (contract,

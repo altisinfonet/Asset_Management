@@ -139,6 +139,33 @@ roles**.
 | The linked person was renamed unexpectedly                   | Renaming a login account renames the linked person. Rename it back from the person's page, or change the login's name. |
 | You want to remove a person who has a login                  | A person with a login cannot be archived. Unlink or deactivate the login first.                                        |
 
+## One e-mail in several organisations: Switch organisation
+
+Some people work for more than one organisation (a technician who looks after two schools, a consultant). Each
+organisation invites the same e-mail address; the person accepts each invitation and chooses a password there (it may be
+the same or a different one). Each organisation still sees only its own login: its roles, its two-step verification,
+its sessions.
+
+To move between them without signing out (since 0.4.0):
+
+1. Open the user menu (the person icon at the top right). It says which organisation you are in.
+2. Choose **Switch organisation**. It is only there when your e-mail has a login in two or more organisations.
+3. Pick the organisation and choose **Switch**. Only your own organisations are listed.
+4. If your login there uses two-step verification, enter its code (from the authenticator you set up for **that**
+   organisation), or one of its recovery codes. No password is asked.
+5. The app starts again on the dashboard of the other organisation. Other tabs of the same browser reload too.
+
+What happens: you get a new session in the other organisation and the previous one ends. Nothing of the previous
+organisation stays on screen or in the browser (lists, recent assets in the command palette, the loaner desk's pool).
+Both organisations' audit logs record the switch, without naming the other organisation. On the phone the same is on
+the **Me** tab: tap **Organisation** (see [the mobile app guide](10-mobile-app-testing.md)).
+
+| What you see                                                 | What to do                                                                                                             |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| There is no **Switch organisation** in the menu              | Your e-mail has a login in one organisation only, or the other login is not active (not accepted yet, deactivated, or the organisation is suspended). |
+| "That organisation is no longer available to you"            | The other organisation deactivated your login, or was suspended, since the list was shown. Ask its administrator.      |
+| "That code is not right"                                     | Use the code of the authenticator entry for the organisation you are switching **to**, not the one you are in.         |
+
 ## Related guides
 
 - [Limit a user to a site](06-limit-a-user-to-a-site.md): the role of a login.

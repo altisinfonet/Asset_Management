@@ -154,6 +154,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.51 | 2026-12-03 | The three phone-UI findings of B.50 fixed (unreleased, in 0.3.6) | The loan desk's badges are read again after every loan and return, a saved one sent, the desk in front again; offline a scanned QR label reads "the scanned label" (or the tag an earlier answer named) on the desk, the stocktake and the queue, and the sent line names the tag; the scanner drops its old answer on every return; no API change; mobile unit 346, live 95 (+2 skipped) both fetch variants, turbo 24/24 |
 | B.52 | 2026-12-03 | The minimum app version and the store-readiness assessment (unreleased, in 0.3.6) | `X-App-Version` on every app request, `X-App-Min-Version` / `X-App-Latest-Version` on the answers, `426 app-update-required` for an older app (web never checked), Update required with the queue kept, the newer-version banner, Me > About; store-readiness.md (24 rows: 6 OK, 7 fixed, 12 founder, 2 at M6), permission texts, Android blockedPermissions, encryption answer; ED-56; API e2e 911 direct and pooled, mobile unit 363, live 99 (+2 skipped) both fetch variants, turbo 24/24 |
 | B.53 | 2026-12-03 | Web camera scanning (unreleased, in 0.3.7) | **Scan with camera** in the scan panel, stocktake counting and the loan desk; the browser's `BarcodeDetector` or the lazy ZXing WebAssembly fallback (`.wasm` same-origin), a read through the field's own handler, single or continuous with the 2 s repeat window, plain problem messages, timings in memory only; ED-57; no API change; web unit 1036, web mock e2e 913 (a real ZXing decode of a painted QR), turbo 24/24 |
+| B.55 | 2026-12-03 | Switch organisation on web and phone (M4-TOPS-02, unreleased, in 0.4.0) | Only the person's own organisations; never one without a reachable login (none, disabled, never taken up, suspended); no password, the target login's own code; old sign-in revoked; audited in both organisations; the phone's queue blocks the switch and is bound to its sign-in; API e2e 920/920 direct and pooled, mobile unit 378, live 101 (+2 skipped), web unit 1007, web mock e2e 913 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2347,6 +2348,68 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   camera switcher with real devices), a phone browser on the LAN `http://` address (the insecure message is unit-tested
   only), screen readers announcing the answers. The 0.3.7 section of the M3 checklist covers the PC part; the phones
   need an https address (Cloud beta) or localhost on the device.
+### B.55 Switch organisation on web and phone - 2026-12-03 (unreleased, in 0.4.0)
+
+- **Scope:** branch `m4-switch-organisation` from `main` `1f85655`. M4-TOPS-02. Decision ED-59. **No migration** (the
+  control-plane record uses the existing security event type `other`, so no change to the event-type check another
+  branch may also extend). The app still runs in Expo Go (no new module, no package bumped; `check:expo-go`,
+  `check:react` clean).
+- **API:** `OrganisationSwitchService` (`src/auth/organisation-switch.service.ts`): `GET /v1/auth/organisations`,
+  `POST /v1/auth/switch` (browser session, CSRF, new cookie), `POST /v1/auth/mobile/switch` (mobile access token, a
+  new token pair for the same device through `MobileTokenService.signInBySwitch`). Target rules: same email
+  (`login_identity` active), user active and not archived, organisation active (directory and control plane), a
+  `credential` exists and is not locked; else `404`; `409` for the current organisation; `403` on a tenant hostname,
+  for an API key or the other client kind. No password; the target login's own TOTP / recovery code (replay
+  protection of the sign-in; `mfa:acct` / `mfa:ip` throttle buckets; `mfa_failed` logged). The target's half (checks,
+  factor, new session, `auth.organisation.switched_in`) is one transaction of the target tenant with
+  `locationScope: null`; then the source session is revoked with `auth.organisation.switched_out` in the source
+  tenant; neither row names the other tenant; both carry the request id; the control plane gets one security event
+  (`other`, `organisation_switched`, both tenant ids). The new sign-in keeps the source's absolute end
+  (`SessionService.createMobile` takes `notAfter`).
+- **Contract:** `gen.mjs` block `[M4-TOPS-02]`: operations `listMyOrganisations`, `switchOrganisation`,
+  `mobileSwitchOrganisation` (229 operations, 161 paths), schemas `OrganisationChoice`, `OrganisationList`,
+  `SwitchOrganisationRequest`, `SwitchOrganisationResponse`, `MobileSwitchOrganisationResponse`; no new problem code;
+  openapi.yaml, API.md (catalogue regenerated, section 2.3 item 5 by hand), api-client regenerated; the route-replay
+  suite lists the three routes as principal-scoped.
+- **Web:** Switch organisation in the user menu (only with two or more organisations; the menu names the current one),
+  `SwitchOrganisationDialog` (radio list of the other organisations, the target's code step with authenticator /
+  recovery code); after a switch `forgetOrganisationData` (recent items, loaner desk pool, stocktake plans),
+  `queryClient.clear()`, a `storage` signal that reloads the browser's other tabs, `location.replace('/')`. Mock API:
+  `org-switch-handlers.ts` (the multi-organisation account: Acme Schools without, Globex Clinics with TOTP), the
+  session's organisation in `buildMe`.
+- **Phone:** the Me tab's Organisation row offers **Switch** (`SwitchOrganisationCard`); refused while the retry queue
+  holds anything (the decision: block, not per-organisation queues; ED-59); `session.switchOrganisation` → phase
+  `switching` (the signed-in stack replaced by a wait screen), the memory caches wiped (asset card hand-off and cards,
+  label names, scan timings, Home's counts; the last one now also on sign-out), `generation` bumped so the retry queue
+  and the stocktake memory reopen bound to the new sign-in (their files of the previous one wiped by the owner check),
+  then Home. `AuthClient.fetchFor(sessionId)` (the queue's API) refuses to send once the tokens belong to another
+  sign-in (`SessionChangedError`, a `NetworkError`: "no answer" to the queue); a request or refresh that left with the
+  old token never signs out or overwrites the new sign-in (`stillSession` checks); a switch waits for a refresh in
+  flight. The switch request carries `X-App-Version` like every request (ED-56).
+- **Tests:** API e2e `test/auth/organisation-switch.e2e.test.ts` (9): only own organisations listed and a single one
+  lists itself; a browser switch (new cookie and CSRF, the old session `401 session-expired`, the absolute end carried
+  over, the other organisation's data only, a write lands in the target, and back); audit rows in both tenants with
+  the same request id and neither naming the other, the control-plane event; no login / unknown / current (404, 404
+  with the same detail, 409) with the refusals logged; a disabled login, a login never taken up and a suspended
+  organisation (not listed, 404) and the organisation reachable again when reactivated; the target's TOTP (`mfa_required`
+  changes nothing, a wrong code 422 changes nothing, method without code 422, the right code with `mfa_verified`, a
+  recovery code); CSRF, API key and the wrong client kind refused; a phone switch (new pair for the same device in the
+  session list, old access and refresh tokens `device-signed-out`, the new refresh rotates, audit `client: mobile`) and
+  a phone's MFA and no-login cases. Mobile unit: `auth-client.test.ts` (+6: switch, MFA, 404, the bound fetch, a late
+  request, a refresh in flight), `session.test.tsx` (+1: memory wiped, `generation`, `me` read with the new token),
+  `outbox-context.test.tsx` (+1: reopened for the new sign-in, nothing queued in the previous organisation ever sent),
+  `screens/switch-organisation.test.tsx` (7: the Me row, the card, the code step, a stale list, the queue block, 404).
+  Live: `integration/live-switch.test.ts` (both fetch variants): one new address invited by the Acme and the Globex
+  owners (read from Mailpit, two different passwords, TOTP turned on for the Globex login), the app's AuthClient lists
+  the two organisations, gets `mfa`, a wrong code refused, switches with the Globex code, the old token refused and the
+  bound fetch silent, back to Acme without a code, an unknown organisation 404. Web unit
+  `organisation-switcher.test.tsx` (6) and mock e2e `switch-organisation.spec.ts` (3, axe on the dialog).
+- **Results:** API unit 711 (59 files, unchanged); API e2e **920/920 direct** and **920/920 through PgBouncer** (80 files, 0 skipped by `assert-no-skips`; 911 before, +9) on the fresh compose project `atswitch` (ports 47000-47901), with its worker and scheduler stopped for the two final runs. A first direct run had two failures: the scoped replay did not yet list the three new routes (fixed: added as principal-scoped), and `model-stock`'s low-stock notification counted one notification too many while the stack's own worker was relaying outbox events (passed on its own and in the full runs with the worker stopped; not caused by this change, noted as a test-environment hazard). Mobile unit **378** (37 suites; 363 before); `test:live` against `atswitch` **101 passed, 2 skipped** (99 before, +2: the switch in both fetch variants; the 2 skipped are the real 15-minute expiry); typecheck, lint, `check:react`, `check:expo-go` clean. Web unit **1007** (1001 before), web mock e2e **913/913** (910 before, +3). Contract: `gen.mjs` output committed, `gen-api-md --check` clean, api-client regenerated, Redocly 2.79.0 valid. `pnpm install --frozen-lockfile`, `format:check`; turbo `lint typecheck test build --force`: 23/24, the web unit run timed out once in `w3-import-handlers.test.ts` (a 15 s mock-import cancel test, untouched here, under the parallel load of all 24 tasks; it passes alone and in the standalone web run), and **24/24** on the re-run (23 from cache, the web tests run again). The stack was removed afterwards (`down -v`, its images deleted).
+- **Not verifiable here:** a real phone in Expo Go and a real browser by a person (the founder's
+  [0.4.0 checklist](acceptance/m4-checklist.md#040-checklist-switch-organisation)); `TENANT_HOST_SUFFIX` hostnames
+  (not set on any stack today; the refusal is in code, not covered by a test); the switch from an SSO session (no SSO
+  yet; ED-59 records the rule for M6); `npx expo install --check` fails on `main` for an unrelated Expo patch release
+  (not run as a gate).
 
 ## C. Open items
 

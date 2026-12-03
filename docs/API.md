@@ -91,6 +91,21 @@ Used by scripts and integrations. Send `Authorization: Bearer <prefix>.<secret>`
    _limited_: `GET /v1/auth/me` returns `mfa_enrolment_required: true` and every other endpoint except logout and
    `/v1/auth/mfa/enrol*` answers `403 mfa-enrolment-required` until enrolment is confirmed. `GET /v1/auth/me` also exposes the
    tenant's `mfa_policy` so a client can explain it up front.
+5. **Switch organisation** (0.4.0, ED-59). An email with logins in several tenants moves a live sign-in from one to
+   another without signing out. `GET /v1/auth/organisations` lists the caller's own organisations (`slug`, `name`,
+   `current`, `mfa_required`), the current one first; one entry means nothing to switch to. `POST /v1/auth/switch`
+   (browser session with `X-CSRF-Token`) or `POST /v1/auth/mobile/switch` (the mobile access token) with
+   `{ tenant_slug }`:
+   - `authenticated`: a new session cookie and `csrf_token` (browser), or `tokens`, a `MobileTokenResponse` for the same
+     device (phone); the previous session or phone sign-in is revoked; the new one keeps its absolute end time;
+   - `mfa_required`: the target login has its own TOTP factor; send the same request again with `method` (`totp` or
+     `recovery_code`) and `code` of **that** login. A wrong code is `422 mfa-invalid-code` (throttled like the sign-in);
+     nothing changes until it is right. No password is asked.
+   - `404 not-found` for any organisation the switch cannot reach: no login of this email there, the login disabled
+     or never taken up (no password set), locked, the organisation suspended or unknown; `409 conflict` for the current
+     one; `403` for an API key, for the other client kind, a limited session, or on an organisation's own hostname.
+   Each switch is audited in both tenants' audit logs (`auth.organisation.switched_out`, `auth.organisation.switched_in`,
+   same `request_id`, neither naming the other tenant). No `Idempotency-Key` (the answer carries secrets).
 
 ### 2.4 Endpoints that need no credential
 

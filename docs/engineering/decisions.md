@@ -61,6 +61,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-55 | The app redesigned (0.3.6): the phone's own palette `tokens.mobile` (dark from the design, a matching light scheme, AA-checked; the web untouched), System / Light / Dark and five accent presets chosen on Me and kept on the phone, Inter and JetBrains Mono bundled, five tabs (Home, Assets, raised Scan, Loaners, Me; Assets for `asset:read`, Loaners for `loaner:checkout`), the Assets tab on `GET /v1/assets`, Home counts and a 12-week trend from the new `GET /v1/assets/summary` (each count the total of an asset-list filter; the trend from `created_at` / `archived_at` with the current location's scope) | M3 | contract `getAssetSummary` (API.md, api-client), web mock; `tokens.json` namespace `mobile`; app deps @expo/vector-icons, expo-linear-gradient, react-native-svg, expo-font, @expo-google-fonts (in Expo Go or JavaScript only); no migration |
 | ED-56 | The minimum app version (0.3.6): the app sends `X-App-Version` on every request; the API answers `X-App-Min-Version` (`MOBILE_MIN_APP_VERSION`) and `X-App-Latest-Version` (new `MOBILE_LATEST_APP_VERSION`) on those responses and refuses an older app with `426 app-update-required` before authentication (capabilities, health, version exempt; requests without the header never checked); `GET /v1/capabilities` gains `latest_app_version`; the app shows Update required over everything (the retry queue kept and sent after the update) and a dismissable "newer version" banner; store, privacy and support links from app config | M3 | contract (problem code, 426 on every operation, two headers, `latest_app_version`; API.md, api-client), web mock; no migration, no new app module |
 | ED-57 | Web camera scanning (0.3.7): **Scan with camera** beside the scan panel's field, stocktake counting and the loan desk; the browser's `BarcodeDetector` when it reads QR, Code128 and DataMatrix, else the `barcode-detector` ponyfill on `zxing-wasm` loaded by dynamic import, its `.wasm` emitted by the bundler and served same-origin (never jsDelivr); the phone's five formats and 2 s repeat window; a read goes to the screen's own scan handler; single read in the panel's open mode, continuous elsewhere; scan-to-result and decode times in memory only; a future CSP needs `'wasm-unsafe-eval'` | M3 | web deps `barcode-detector` 3.2.5, `zxing-wasm` 3.1.8; no API change, no migration |
+| ED-59 | Switch organisation (0.4.0, M4-TOPS-02): from a live, full sign-in of a person (browser session or phone, never an API key) to a login of the **same email** in another organisation that is active, whose user and organisation are active, that has a password (taken up by the person from their mailbox) and is not locked (anything else `404`); **no password**, the target login's **own** TOTP or recovery code when it has one; a new session (web) or token pair for the same device (phone), the old sign-in revoked, its absolute end carried over; audited `auth.organisation.switched_out` / `switched_in` in both organisations (linked by the request id, neither naming the other) and once in the control-plane security log; the phone refuses while its retry queue holds anything, and the queue's requests are bound to their sign-in; not on a tenant hostname | M4 | contract `listMyOrganisations`, `switchOrganisation`, `mobileSwitchOrganisation` (API.md, api-client), web mock; no migration, no new app module |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -1743,3 +1744,77 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   now says so. The loan desk's two fields wrap their buttons on narrow screens. iOS Safari still lacks
   `BarcodeDetector` and uses the fallback. Not verified on real devices (checklist 0.3.7). Tests: AUDIT B.53.
 - **Milestone.** M3 (0.3.7).
+## ED-59. Switch organisation: same email, the target login's own second factor, a new sign-in, audited on both sides
+
+- **Context** (M4-TOPS-02, Cloud beta exit criterion "a person with logins in two organisations switches between
+  them on web and phone"). A login is per organisation: `identity.login_identity` (email, tenant, user), its own
+  `credential` (password), its own MFA factor and recovery codes. The same email may have logins in several
+  organisations (the sign-in's choose-organisation step, which lists only the organisations whose password matched).
+- **Decision** (0.4.0).
+  - **API.** `GET /v1/auth/organisations` (self-service): the current organisation first, then every organisation a
+    switch can reach, by name, each with `mfa_required`. `POST /v1/auth/switch` (browser session; CSRF; no
+    `Idempotency-Key`, the answer carries secrets): a new session cookie and `csrf_token`. `POST /v1/auth/mobile/switch`
+    (the phone's access token): a new token pair (`MobileTokenResponse`) for the same device and client. Both answer
+    `mfa_required` (nothing changed yet) when the target login has a factor and no code was sent. No migration.
+  - **Who may switch, to what.** Only a signed-in person (session or mobile, never an API key; the browser endpoint
+    refuses a phone token and the reverse), from a **full** session (a session limited by a pending MFA enrolment is
+    refused by the guard), and never on an organisation's own hostname (`TENANT_HOST_SUFFIX`: a session of another
+    organisation would not work there; the list then shows only the current one and a switch is `403`). The target is
+    a login of the **same email** (`login_identity.email_lower`) that is `active`, whose user is active and not
+    archived, whose organisation is `active` in the directory and the control plane, that **has a password**
+    (`credential` exists: the person accepted the invitation or reset the password from their own mailbox; a login an
+    administrator created but nobody took up is not reachable) and is not locked (`locked_until`). Anything else is
+    `404 not-found`, the same answer as an organisation that does not exist (and a control-plane security event
+    `other` / `organisation_switch_refused`); the current organisation is `409 conflict`.
+  - **Re-authentication.** **No password** is asked: the live sign-in of the same email is the proof, and every
+    password of that email can be reset from the same mailbox anyway. The **target login's own second factor** is
+    asked when it has one (TOTP or one of ITS recovery codes, with the replay protection of the sign-in); passing MFA
+    in the source organisation proves nothing in the target. A wrong code is `422 mfa-invalid-code` (never `401`,
+    which the clients read as "signed out"), throttled on the same per-account and per-IP buckets as the sign-in's
+    second step and logged `mfa_failed`. If the target organisation requires MFA and the login has not enrolled, the new
+    session is limited exactly as after a sign-in (enrol first). The new sign-in keeps the **absolute end** of the one
+    it replaces, so switching back and forth never keeps a person signed in longer than one sign-in.
+  - **The old sign-in ends.** The target's half (checks, factor, new session or mobile session and tokens, audit) is
+    one transaction of the target tenant; then the source's session is revoked in a transaction of the source tenant.
+    Each half runs under its own tenant's RLS context (FORCE RLS, PgBouncer transaction pooling unchanged); the
+    target's transaction passes `locationScope: null` explicitly, so a location-scoped source never narrows (or leaks
+    its scope into) the target.
+  - **Audit.** Each organisation's audit log gets its half: `auth.organisation.switched_out` (source; the old session
+    id, the client) and `auth.organisation.switched_in` (target; the new session id, the client, whether and how MFA was
+    verified). **Neither row names the other organisation**: an organisation's administrators must not learn which other
+    organisations their people belong to. The two rows carry the same `request_id`, and the control-plane security log
+    (`identity.security_event`, event type `other`, `detail.event = organisation_switched`) records both tenant ids,
+    so the operator can link them without reading either tenant's data. A phone's switch also writes
+    `session.mobile.created` (`via: organisation-switch`) in the target.
+  - **Web.** **Switch organisation** in the user menu only when the list has two or more entries; the user menu now
+    names the current organisation. The dialog lists only the other organisations, then the target's code when it
+    asks for one. After a switch the browser forgets what it kept of the previous organisation (the query cache, the
+    command palette's recent assets, the loaner desk's pool, the stocktake count plans; preferences such as the theme
+    stay), writes a signal that makes **its other tabs reload** (their screens show the previous organisation and
+    their CSRF token died with its session, so they could not change anything anyway), and loads the app again at the
+    dashboard with `location.replace` (Back does not return to the previous organisation's page).
+  - **Phone.** **Switch** on the Me tab's Organisation row only with two or more organisations. **The switch is refused
+    while the retry queue holds anything** ("N actions are waiting to be sent; send them first", with Open the queue):
+    a queued action belongs to the sign-in it was taken in (ED-47 binds the queue file to server + sign-in), and per
+    organisation queues would mean a queue the person cannot see or send until they switch back. As a second line, the
+    queue's requests go through `AuthClient.fetchFor(sessionId)`: once the phone holds another sign-in they are not
+    sent (`SessionChangedError`, "no answer" to the queue), so an action can never leave with another organisation's
+    token. After a switch the session wipes the memory caches (asset card hand-off, label names, scan timings, Home's
+    counts), replaces the signed-in stack with a wait screen (every screen and its state of the previous organisation
+    unmounts) and lands on Home; the retry queue and the stocktake memory close and reopen bound to the new sign-in
+    (their files of the previous one are wiped on reopen; a stocktake itself stays on the server). A request or a
+    token refresh still on its way with the old token never signs the phone out of the new sign-in nor stores the old
+    sign-in's tokens over the new ones. The minimum-version header (ED-56) is sent on the switch like on every request.
+- **Rationale.** Asking for the password again would be safe but clumsy (and the passwords may differ per
+  organisation: the person would need to remember which). The live sign-in of the same mailbox owner is as strong as a
+  password-reset link; what it cannot prove is a second factor that belongs to another login, so that is asked.
+  Requiring a credential on the target stops an organisation's administrator from creating a login for someone
+  else's address and having it appear as a switch target. Blocking the switch with a waiting queue keeps ED-47's
+  "exactly once, to the right place" without a second queue model.
+- **Consequences.** Contract: three operations, schemas `OrganisationChoice`, `OrganisationList`,
+  `SwitchOrganisationRequest`, `SwitchOrganisationResponse`, `MobileSwitchOrganisationResponse` (API.md, api-client);
+  web mock; no migration; no new app module (Expo Go). **Later:** when OIDC / SAML sign-in arrives (M6), a session
+  that came from an organisation's identity provider must not switch without the target's own credential (an
+  organisation's IdP could assert any address); the switch then needs the target's password or its own IdP. Tests:
+  AUDIT B.55.
+- **Milestone.** M4 (0.4.0, Cloud beta).

@@ -86,9 +86,10 @@ export class OperatorOrganisationsService {
   // ------------------------------------------------------------------------------------- reads
 
   async list(q?: string) {
-    // Organisations never counted yet first (newest first, bounded), so a search by name finds them too.
-    await this.refreshMissing();
     const term = q?.trim();
+    // The full list first counts the organisations never counted yet (newest first, bounded), so that a later
+    // search by name finds them too. A search only counts what it shows (the slug always matches).
+    if (!term) await this.refreshMissing();
     const read = () =>
       operatorTx(this.db, (trx) =>
         trx.tenant_directory.findMany({
@@ -109,7 +110,7 @@ export class OperatorOrganisationsService {
     // Then the counts of what is shown, when older than a minute.
     const staleBefore = Date.now() - OVERVIEW_MAX_AGE_SECONDS * 1000;
     const stale = rows.filter(
-      (r) => r.tenant_overview && r.tenant_overview.refreshed_at.getTime() < staleBefore,
+      (r) => !r.tenant_overview || r.tenant_overview.refreshed_at.getTime() < staleBefore,
     );
     if (stale.length > 0) {
       for (const r of stale.slice(0, REFRESH_BATCH)) {

@@ -1473,10 +1473,12 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 
 - **M6-TOPS-01** - Self-serve signup and onboarding. Size: L - Owner: Both - Deps: M1-TEN-09, M6-INF-05
   - [ ] Signup with email verification, bot/abuse controls and rate limits; tenant bootstrapped in seconds; onboarding wizard (organisation type templates, import prompt, invite teammates, print first labels).
+  - [ ] One Free organisation per person (plan decision 30, 2026-12-03): a verified email that already created a Free organisation can create another only on a paid plan or after an operator approves it in the operator console; invitations into other organisations are never limited.
   - [ ] Funnel events captured (signup, first asset, 100 assets, first label printed) for the activation metric.
   - _Re-plan 2026-12-02:_ the onboarding wizard pieces for invited organisations moved to the Cloud beta as M4-TOPS-03; this story keeps public self-serve sign-up (anyone creates an organisation) with email verification, bot/abuse controls and rate limits, and the sign-up funnel events.
 - **M6-TOPS-03** - Quotas and noisy-neighbour controls. Size: M - Owner: Claude - Deps: M5-API-02
   - [ ] Per-tenant concurrency limits for jobs, import/export quotas, storage quotas by tier; per-tenant usage and error views from logs/traces to find noisy tenants.
+  - [ ] A daily limit on organisations created per email and per IP address (plan decision 30), with the refusals in the security log.
 - **M6-TOPS-04** - Support console and impersonation. Size: M - Owner: Claude - Deps: M1-TEN-07
   - [ ] Time-boxed, tenant-approved, fully audited impersonation; staff access protected by SSO + MFA; no standing production access.
 

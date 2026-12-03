@@ -688,14 +688,17 @@ function RolesTable({ roles, loading }: { roles: Role[]; loading: boolean }) {
   );
 }
 
-function InviteDialog({
+/** The invitation form of Settings > Users (also used by the set-up guide's "Invite your team", M4-TOPS-03). */
+export function InviteDialog({
   open,
   onOpenChange,
   roles,
+  onInvited,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   roles: Role[];
+  onInvited?: () => void | Promise<void>;
 }) {
   const { t } = useI18n();
   const { toast } = useToast();
@@ -727,6 +730,7 @@ function InviteDialog({
         });
         await refresh();
         toast({ variant: 'success', title: t('users.invited', { email: user.email }) });
+        await onInvited?.();
       }}
     />
   );

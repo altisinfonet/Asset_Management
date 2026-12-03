@@ -15,6 +15,7 @@ import { DepartmentsScreen } from './departments-screen';
 import { FieldsScreen } from './fields-screen';
 import { NotificationRulesScreen } from './notification-rules-screen';
 import { OrganisationScreen } from './organisation-screen';
+import { SetupScreen } from './setup-screen';
 import { UsersScreen } from './users-screen';
 
 /** The body of a settings page: each section has its own screen. */
@@ -41,6 +42,8 @@ export function SettingsSectionScreen({ section }: { section: SettingsSection })
         <DepartmentsScreen />
       ) : section === 'notifications' ? (
         <NotificationRulesScreen />
+      ) : section === 'setup' ? (
+        <SetupScreen />
       ) : (
         <OrganisationScreen />
       )}

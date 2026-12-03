@@ -97,7 +97,15 @@ export const MOCK_INVITATIONS = {
   /** The organisation requires MFA, so accepting leads to the enrolment screen. */
   mfaRequired: 'inv-mfa',
   expired: 'inv-expired',
+  /**
+   * M4-TOPS-03: the first owner of a fresh organisation ("Riverside School"), invited by the operator
+   * console. After accepting, the dashboard takes them to the set-up guide.
+   */
+  owner: 'inv-owner',
 } as const;
+
+/** The organisation of `MOCK_INVITATIONS.owner`: brand new, so its set-up guide is open. */
+export const MOCK_FRESH_TENANT = 'Riverside School';
 
 export const MOCK_RESET_TOKENS = {
   valid: 'reset-valid',

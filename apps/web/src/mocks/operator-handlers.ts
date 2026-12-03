@@ -75,6 +75,17 @@ function view(org: MockOperatorOrganisation) {
     owner_status: org.owner_status,
     created_at: org.created_at,
     counted_at: new Date().toISOString(),
+    activation: org.activation ?? {
+      first_asset_at: null,
+      hundred_assets_at: null,
+      first_label_printed_at: null,
+    },
+    setup_guide: org.setup_guide ?? {
+      status: 'open' as const,
+      started_at: null,
+      completed_at: null,
+      dismissed_at: null,
+    },
   };
 }
 

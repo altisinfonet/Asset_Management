@@ -176,6 +176,40 @@ export function OrganisationsScreen() {
           ),
       },
       {
+        // M4-TOPS-03 (ED-60): the set-up guide and the activation events (timestamps only)
+        id: 'activation',
+        header: t('operator.organisations.columns.activation'),
+        cell: (row) => {
+          const a = row.activation;
+          const milestones = [
+            ['firstAsset', a.first_asset_at],
+            ['hundredAssets', a.hundred_assets_at],
+            ['firstLabels', a.first_label_printed_at],
+          ] as const;
+          const reached = milestones.filter(([, at]) => at);
+          return (
+            <span className="flex flex-col text-sm" data-testid={`activation-${row.slug}`}>
+              <span>
+                {t('operator.organisations.activation.guide', {
+                  status: t(
+                    `operator.organisations.activation.guideStatus.${row.setup_guide.status ?? 'unknown'}`,
+                  ),
+                })}
+              </span>
+              {reached.length === 0 ? (
+                <span className="text-muted">{t('operator.organisations.activation.none')}</span>
+              ) : (
+                reached.map(([key, at]) => (
+                  <span key={key} className="text-muted">
+                    {t(`operator.organisations.activation.${key}`, { date: formatDate(at!) })}
+                  </span>
+                ))
+              )}
+            </span>
+          );
+        },
+      },
+      {
         id: 'created',
         header: t('operator.organisations.columns.created'),
         cell: (row) => formatDate(row.created_at),

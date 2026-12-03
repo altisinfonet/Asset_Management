@@ -9,6 +9,8 @@ import { isSettingsSection, type SettingsSection } from '@/lib/routes';
 /** Permission each settings page needs; anything not listed falls back to catalogue management. */
 export const SECTION_PERMISSION: Record<SettingsSection, string | readonly string[]> = {
   organisation: SETTINGS_PERMISSIONS,
+  // M4-TOPS-03 (ED-60): organisation-wide Administrators only
+  setup: 'organisation:manage',
   users: 'user:read',
   categories: 'catalog:manage',
   models: 'catalog:manage',

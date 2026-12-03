@@ -21,6 +21,18 @@ export interface MockOperatorOrganisation {
   owner_status: 'invited' | 'active' | 'disabled' | null;
   base_currency: string;
   created_at: string;
+  /** M4-TOPS-03 (ED-60): activation timestamps and the set-up guide (absent: none yet, guide open). */
+  activation?: {
+    first_asset_at: string | null;
+    hundred_assets_at: string | null;
+    first_label_printed_at: string | null;
+  };
+  setup_guide?: {
+    status: 'open' | 'completed' | 'dismissed' | 'not_offered' | null;
+    started_at: string | null;
+    completed_at: string | null;
+    dismissed_at: string | null;
+  };
 }
 
 export interface OperatorMockState {
@@ -69,6 +81,17 @@ function seed(): OperatorMockState {
       owner_status: 'active',
       base_currency: 'EUR',
       created_at: daysAgo(40),
+      activation: {
+        first_asset_at: daysAgo(38),
+        hundred_assets_at: null,
+        first_label_printed_at: daysAgo(30),
+      },
+      setup_guide: {
+        status: 'completed',
+        started_at: daysAgo(39),
+        completed_at: daysAgo(30),
+        dismissed_at: null,
+      },
     },
     {
       id: MOCK_ORGANISATIONS.acme,
@@ -81,6 +104,17 @@ function seed(): OperatorMockState {
       owner_status: 'active',
       base_currency: 'USD',
       created_at: daysAgo(90),
+      activation: {
+        first_asset_at: daysAgo(88),
+        hundred_assets_at: daysAgo(80),
+        first_label_printed_at: daysAgo(85),
+      },
+      setup_guide: {
+        status: 'not_offered',
+        started_at: null,
+        completed_at: null,
+        dismissed_at: null,
+      },
     },
   ];
   const event = (

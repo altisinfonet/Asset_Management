@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { SectionHeader } from '@/components/registry/section-header';
+import { OrganisationForm } from '@/components/onboarding/organisation-form';
 import { CustodyDefaults } from '@/components/settings/custody-defaults';
 import { MobileAppConnect } from '@/components/settings/mobile-app-connect';
 import { Banner } from '@/components/ui/banner';
@@ -23,7 +24,8 @@ const MB = 1024 * 1024;
 
 /**
  * Settings > Organisation (v0.2.8): what the API exposes about the organisation. The name, plan and
- * currency come from `GET /v1/auth/me` (there is no endpoint to change them); the check-out defaults
+ * currency come from `GET /v1/auth/me`; an organisation-wide Administrator (`organisation:manage`)
+ * changes the name and currency here (`PUT /v1/settings/organisation`, M4-TOPS-03). The check-out defaults
  * (`GET/PUT /v1/settings/custody`, also on the loaner pools page) and the file settings
  * (`GET/PUT /v1/settings/files`) need `catalog:read` to see and `catalog:manage` to change.
  */
@@ -31,6 +33,8 @@ export function OrganisationScreen() {
   const { t } = useI18n();
   const { me, can } = useAuth();
   const tenant = me?.tenant;
+  const toastSaved = useToast().toast;
+  const canEdit = can('organisation:manage');
 
   return (
     <div className="flex flex-col gap-4">
@@ -46,26 +50,23 @@ export function OrganisationScreen() {
         <h2 id="org-about" className="text-lg font-semibold text-text">
           {t('organisation.about.heading')}
         </h2>
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[max-content_1fr]">
-          <dt className="text-sm text-muted">{t('organisation.about.name')}</dt>
-          <dd className="text-base text-text" data-testid="org-name">
-            {tenant?.name ?? ''}
-          </dd>
-          {tenant?.plan ? (
-            <>
-              <dt className="text-sm text-muted">{t('organisation.about.plan')}</dt>
-              <dd className="text-base text-text">{tenant.plan}</dd>
-            </>
-          ) : null}
-          <dt className="text-sm text-muted">{t('organisation.about.currency')}</dt>
-          <dd className="text-base text-text">
-            <span className="font-tag" data-testid="org-currency">
-              {tenant?.base_currency ?? ''}
-            </span>
-            <span className="block text-sm text-muted">{t('organisation.about.currencyHint')}</span>
-          </dd>
-        </dl>
-        <p className="text-sm text-muted">{t('organisation.about.readOnly')}</p>
+        {canEdit ? (
+          <>
+            <OrganisationForm
+              fields="both"
+              onSaved={() => {
+                toastSaved({ variant: 'success', title: t('organisationEdit.saved') });
+              }}
+            />
+            {tenant?.plan ? (
+              <p className="text-sm text-muted">
+                {t('organisation.about.plan')}: {tenant.plan}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <ReadOnlyAbout />
+        )}
       </section>
       <MobileAppConnect slug={tenant?.slug} />
       {can('catalog:read') ? (
@@ -78,6 +79,37 @@ export function OrganisationScreen() {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** The name, plan and currency for people who cannot change them. */
+function ReadOnlyAbout() {
+  const { t } = useI18n();
+  const { me } = useAuth();
+  const tenant = me?.tenant;
+  return (
+    <>
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[max-content_1fr]">
+        <dt className="text-sm text-muted">{t('organisation.about.name')}</dt>
+        <dd className="text-base text-text" data-testid="org-name">
+          {tenant?.name ?? ''}
+        </dd>
+        {tenant?.plan ? (
+          <>
+            <dt className="text-sm text-muted">{t('organisation.about.plan')}</dt>
+            <dd className="text-base text-text">{tenant.plan}</dd>
+          </>
+        ) : null}
+        <dt className="text-sm text-muted">{t('organisation.about.currency')}</dt>
+        <dd className="text-base text-text">
+          <span className="font-tag" data-testid="org-currency">
+            {tenant?.base_currency ?? ''}
+          </span>
+          <span className="block text-sm text-muted">{t('organisation.about.currencyHint')}</span>
+        </dd>
+      </dl>
+      <p className="text-sm text-muted">{t('organisation.about.editHint')}</p>
+    </>
   );
 }
 

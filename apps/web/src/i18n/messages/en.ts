@@ -20,6 +20,7 @@ import { custodyPhotosMessages } from './custody-photos';
 import { cameraScanMessages } from './camera-scan';
 import { orgSwitchMessages } from './org-switch';
 import { operatorMessages } from './operator';
+import { onboardingMessages } from './onboarding';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -292,6 +293,7 @@ export const en = {
     subnav: 'Settings sections',
     sections: {
       organisation: 'Organisation',
+      setup: 'Set-up guide',
       users: 'Users and roles',
       categories: 'Categories',
       models: 'Models',
@@ -553,6 +555,7 @@ export const en = {
   ...cameraScanMessages,
   ...orgSwitchMessages,
   ...operatorMessages,
+  ...onboardingMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

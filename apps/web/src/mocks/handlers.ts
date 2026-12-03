@@ -12,6 +12,7 @@ import type {
 import {
   MOCK_BREACHED_PASSWORD,
   MOCK_ACCOUNTS,
+  MOCK_FRESH_TENANT,
   MOCK_INVITATIONS,
   MOCK_NEW_RECOVERY_CODES,
   MOCK_REGENERATED_RECOVERY_CODES,
@@ -31,6 +32,11 @@ import { m2Handlers } from './m2-handlers';
 import { modelStockHandlers } from './model-stock-handlers';
 import { orgSwitchHandlers, sessionOrganisation } from './org-switch-handlers';
 import { operatorHandlers } from './operator-handlers';
+import {
+  currentOrganisationKey,
+  onboardingHandlers,
+  organisationOverride,
+} from './onboarding-handlers';
 import { registryHandlers } from './registry-handlers';
 import { stocktakeHandlers } from './stocktake-handlers';
 import { w2Handlers } from './w2-handlers';
@@ -89,14 +95,17 @@ function buildMe(account: MockUser): Me {
   const user = withScope(account);
   // M4-TOPS-02: a session moved to another organisation (Switch organisation, or the sign-in's choice)
   const organisation = sessionOrganisation(session);
+  // M4-TOPS-03: a name or currency changed through Settings > Organisation or the set-up guide
+  const key = currentOrganisationKey();
+  const override = key ? organisationOverride(key) : undefined;
   return {
     user: toUser(user),
     tenant: {
       id: organisation?.id ?? '0190a6b2-0000-7000-8000-0000000000aa',
       // the organisation's slug (the real API reads it from the tenant directory; ED-44)
       slug: organisation?.slug ?? 'acme',
-      name: organisation?.name ?? user.tenantName,
-      base_currency: 'USD',
+      name: override?.name ?? organisation?.name ?? user.tenantName,
+      base_currency: override?.base_currency ?? 'USD',
       branding: { logo_url: null, accent_color: null },
     },
     permissions: user.permissions,
@@ -179,6 +188,18 @@ function invitationFor(token: string): InvitationRecord | 'expired' | undefined 
       mfa_enrolment_required: false,
       role: 'asset_manager',
       permissions: ['asset:*', 'catalog:read', 'location:read'],
+    };
+  }
+  if (token === MOCK_INVITATIONS.owner) {
+    return {
+      email: 'olivia.owner@example.org',
+      display_name: 'Olivia Owner',
+      tenant_name: MOCK_FRESH_TENANT,
+      role_name: 'Administrator',
+      expires_at: FAR_FUTURE,
+      mfa_enrolment_required: false,
+      role: 'tenant_admin',
+      permissions: ['*'],
     };
   }
   if (token === MOCK_INVITATIONS.mfaRequired) {
@@ -296,6 +317,7 @@ export const handlers: HttpHandler[] = [
   ...stocktakeHandlers,
   ...orgSwitchHandlers,
   ...operatorHandlers,
+  ...onboardingHandlers,
 
   http.get('/v1/health', () =>
     HttpResponse.json({

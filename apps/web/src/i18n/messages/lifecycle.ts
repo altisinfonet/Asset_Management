@@ -91,6 +91,7 @@ export const lifecycleMessages = {
       currency: 'Currency',
       currencyHint: 'Costs and repair amounts are kept in this currency.',
       readOnly: 'The name, plan and currency are set when the organisation is created.',
+      editHint: 'An administrator can change the name and currency.',
     },
     custody: {
       heading: 'Check-out defaults',

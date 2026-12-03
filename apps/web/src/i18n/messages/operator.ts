@@ -53,6 +53,7 @@ export const operatorMessages = {
         assets: 'Active assets',
         users: 'Users',
         owner: 'Owner',
+        activation: 'Activation',
         created: 'Created',
         actions: 'Actions',
       },
@@ -67,6 +68,20 @@ export const operatorMessages = {
         disabled: 'Disabled',
       },
       noOwner: 'No owner',
+      activation: {
+        guide: 'Set-up: {status}',
+        guideStatus: {
+          open: 'in progress',
+          completed: 'finished',
+          dismissed: 'hidden',
+          not_offered: 'not offered',
+          unknown: 'not counted yet',
+        },
+        none: 'No activity yet',
+        firstAsset: 'First asset {date}',
+        hundredAssets: '100 assets {date}',
+        firstLabels: 'First labels {date}',
+      },
       actions: {
         resend: 'Resend invitation',
         resendNamed: 'Resend invitation for {name}',

@@ -137,6 +137,8 @@ export const routes = {
 /** Settings sections that exist in M1. Keep in sync with `generateStaticParams` in settings/[section]. */
 export const SETTINGS_SECTIONS = [
   'organisation',
+  // M4-TOPS-03: the first-run set-up guide, reachable again at any time (organisation:manage)
+  'setup',
   'users',
   'categories',
   'models',

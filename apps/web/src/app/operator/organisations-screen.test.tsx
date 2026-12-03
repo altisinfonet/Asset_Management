@@ -59,6 +59,14 @@ describe('OrganisationsScreen', () => {
     expect(within(row('Initech Labs')).getByText('Beta')).toBeVisible();
     expect(within(row('Globex Clinics')).getByText('Suspended')).toBeVisible();
     expect(within(row('Acme Schools')).getByText('212')).toBeVisible();
+    // M4-TOPS-03: the set-up guide and the activation dates (timestamps only)
+    expect(screen.getByTestId('activation-initech-labs')).toHaveTextContent(
+      'Set-up: in progressNo activity yet',
+    );
+    const acme = screen.getByTestId('activation-acme-schools');
+    expect(acme).toHaveTextContent('Set-up: not offered');
+    expect(acme).toHaveTextContent(/First asset .*100 assets .*First labels /);
+    expect(screen.getByTestId('activation-globex-clinics')).toHaveTextContent('Set-up: finished');
     // only a pending invitation of an active organisation can be resent
     expect(
       screen.getByRole('button', { name: 'Resend invitation for Initech Labs' }),

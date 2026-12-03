@@ -228,10 +228,10 @@ describe('step 11: dark mode', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it.each(['light', 'dark'] as const)(
-    'every screen in %s uses the web’s tokens for that scheme (background, text, teal)',
+    'every screen in %s uses the phone palette of that scheme (background, text, the gradient button)',
     async (scheme) => {
       jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
-      const c = tokens.color[scheme];
+      const c = tokens.mobile.color[scheme];
       // The camera views are black with white text in both schemes (like the phone's camera app).
       for (const [, ui] of SCREENS.filter(([name]) => name !== 'setup-qr' && name !== 'scan')) {
         const { unmount, toJSON } = await wrap(ui());
@@ -241,15 +241,15 @@ describe('step 11: dark mode', () => {
         expect(backgrounds).toContain(c.bg);
         expect(colors).toContain(c.text);
         // Nothing of the other scheme leaks in.
-        const other = tokens.color[scheme === 'dark' ? 'light' : 'dark'];
+        const other = tokens.mobile.color[scheme === 'dark' ? 'light' : 'dark'];
         expect(backgrounds).not.toContain(other.bg);
         expect(colors).not.toContain(other.text);
         await unmount();
       }
-      // The primary button is the web's teal of that scheme.
+      // The primary button is the brand gradient (its own background is the gradient's first stop).
       const { toJSON, unmount } = await wrap(SCREENS[0]![1]());
       const button = nodes(toJSON()).find((n) => n.props.accessibilityLabel === 'Continue')!;
-      expect(flat(button.props.style).backgroundColor).toBe(c.primary.solid);
+      expect(flat(button.props.style).backgroundColor).toBe(c.brand.start);
       await unmount();
     },
   );

@@ -298,15 +298,18 @@ export function formatDay(day: string): string {
   return `${d} ${months[m - 1] ?? ''} ${y}`;
 }
 
-/** Badge tone for a state type (the web's `STATE_TYPE_STYLE`). */
+/**
+ * Badge tone for a state type (the redesign's rule, ED-55): deployable mint, deployed violet,
+ * pending / loaned sky, undeployable amber, lost / overdue rose, anything else neutral.
+ */
 export function stateTone(
   stateType: string,
-): 'success' | 'primary' | 'info' | 'warning' | 'danger' | 'neutral' {
+): 'success' | 'violet' | 'info' | 'warning' | 'danger' | 'neutral' {
   switch (stateType) {
     case 'deployable':
       return 'success';
     case 'deployed':
-      return 'primary';
+      return 'violet';
     case 'pending':
     case 'loaned':
       return 'info';

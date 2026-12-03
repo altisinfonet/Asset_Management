@@ -13,6 +13,8 @@ export const KEYS = {
   server: 'at.server.v1',
   tokens: 'at.tokens.v1',
   deviceId: 'at.device-id.v1',
+  /** Appearance: `light` or `dark`; absent = follow the phone (ED-55). */
+  theme: 'at.theme.v1',
 } as const;
 
 export interface StoredServer {

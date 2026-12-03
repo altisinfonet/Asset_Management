@@ -1,10 +1,11 @@
-import { Pressable, Text as RNText, StyleSheet, View } from 'react-native';
+import { Pressable, Text as RNText, StyleSheet, Switch, View } from 'react-native';
 import { useTheme } from './theme';
 
 /**
- * Choice controls of the custody sheets (design system M11: segmented control, chips): every option
- * at least 44 pt tall, labelled for VoiceOver and TalkBack, its selection said by the state and not
- * only by colour (a check mark and the bold label).
+ * Choice controls of the sheets (design system M11, restyled in 0.3.6): the segmented control (a
+ * track with the chosen option lifted out in the text colour), chips (pills, the chosen one mint) and
+ * a switch. Every option at least 44 pt tall, labelled for VoiceOver and TalkBack, its selection said
+ * by the state and not only by colour (a check mark and the bold label).
  */
 
 export interface Option<T extends string> {
@@ -28,15 +29,22 @@ export function Segmented<T extends string>({
 }) {
   const t = useTheme();
   return (
-    <View style={{ gap: t.space[1] }}>
-      <RNText style={[t.text.caption, { color: t.colors.text, fontWeight: t.weight.medium }]}>
-        {label}
-      </RNText>
+    <View style={{ gap: t.space[2] }}>
+      <RNText style={[t.text.caption, t.font.medium, { color: t.colors.muted }]}>{label}</RNText>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
         testID={testID}
-        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: t.space[1],
+          padding: t.space[1],
+          borderRadius: t.radius.tile,
+          backgroundColor: t.colors.sunken,
+          borderWidth: 1,
+          borderColor: t.colors.border,
+        }}
       >
         {options.map((o) => {
           const selected = o.value === value;
@@ -51,12 +59,11 @@ export function Segmented<T extends string>({
               style={({ pressed }) => [
                 styles.option,
                 {
+                  flexGrow: 1,
                   minHeight: t.size.touch,
                   paddingHorizontal: t.space[3],
-                  borderRadius: t.radius.lg,
-                  backgroundColor: selected ? t.colors.primary.subtle : t.colors.surface,
-                  borderColor: selected ? t.colors.primary.solid : t.colors.borderStrong,
-                  borderWidth: selected ? 2 : StyleSheet.hairlineWidth * 2,
+                  borderRadius: 10,
+                  backgroundColor: selected ? t.colors.text : 'transparent',
                   opacity: pressed ? 0.8 : 1,
                 },
               ]}
@@ -64,10 +71,8 @@ export function Segmented<T extends string>({
               <RNText
                 style={[
                   t.text.body,
-                  {
-                    color: selected ? t.colors.primary.text : t.colors.text,
-                    fontWeight: selected ? t.weight.semibold : t.weight.regular,
-                  },
+                  selected ? t.font.semibold : t.font.medium,
+                  { color: selected ? t.colors.bg : t.colors.text, fontSize: 15 },
                 ]}
               >
                 {selected ? `✓ ${o.label}` : o.label}
@@ -80,7 +85,7 @@ export function Segmented<T extends string>({
   );
 }
 
-/** A small secondary button (quick dates, "Change"), still 44 pt tall. */
+/** A small secondary button (quick dates, "Change"), a pill still 44 pt tall. */
 export function Chip({
   label,
   onPress,
@@ -107,19 +112,68 @@ export function Chip({
         styles.option,
         {
           minHeight: t.size.touch,
-          paddingHorizontal: t.space[3],
-          borderRadius: t.radius.lg,
+          paddingHorizontal: t.space[4],
+          borderRadius: t.radius.full,
           borderColor: selected ? t.colors.primary.solid : t.colors.borderStrong,
-          borderWidth: StyleSheet.hairlineWidth * 2,
-          backgroundColor: selected ? t.colors.primary.subtle : t.colors.surface,
+          borderWidth: 1.5,
+          backgroundColor: selected ? t.colors.primary.subtle : 'transparent',
           opacity: pressed ? 0.8 : 1,
         },
       ]}
     >
-      <RNText style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.medium }]}>
+      <RNText
+        style={[
+          t.text.caption,
+          t.font.semibold,
+          { color: selected ? t.colors.primary.text : t.colors.text, fontSize: 14 },
+        ]}
+      >
         {label}
       </RNText>
     </Pressable>
+  );
+}
+
+/** A labelled on/off switch row (Continuous scan, Remember this phone), mint when on. */
+export function ToggleRow({
+  label,
+  detail,
+  value,
+  onValueChange,
+  testID,
+}: {
+  label: string;
+  detail?: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  testID?: string;
+}) {
+  const t = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: t.space[3],
+        minHeight: t.size.touch,
+      }}
+    >
+      <RNText style={[t.text.body, t.font.medium, { color: t.colors.text, flex: 1 }]}>
+        {label}
+        {detail ? (
+          <RNText style={[t.font.regular, { color: t.colors.muted }]}>{` ${detail}`}</RNText>
+        ) : null}
+      </RNText>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{ false: t.colors.borderStrong, true: t.colors.primary.solid }}
+        thumbColor={value ? t.colors.primary.on : t.colors.surface}
+        ios_backgroundColor={t.colors.borderStrong}
+        testID={testID}
+      />
+    </View>
   );
 }
 

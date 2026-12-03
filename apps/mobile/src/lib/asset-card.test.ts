@@ -236,7 +236,7 @@ describe('formatDay and stateTone', () => {
 
   it('colours as the web badge does', () => {
     expect(stateTone('deployable')).toBe('success');
-    expect(stateTone('deployed')).toBe('primary');
+    expect(stateTone('deployed')).toBe('violet');
     expect(stateTone('pending')).toBe('info');
     expect(stateTone('undeployable')).toBe('warning');
     expect(stateTone('lost')).toBe('danger');

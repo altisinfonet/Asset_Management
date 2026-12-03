@@ -719,8 +719,8 @@ describe('0.3.3 checklist: dark mode, larger text, screen reader on the sheets',
 
   it.each(['light', 'dark'] as const)('the sheets use the %s tokens only', async (scheme) => {
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
-    const c = tokens.color[scheme];
-    const other = tokens.color[scheme === 'dark' ? 'light' : 'dark'];
+    const c = tokens.mobile.color[scheme];
+    const other = tokens.mobile.color[scheme === 'dark' ? 'light' : 'dark'];
     for (const kind of ['checkout', 'checkin'] as const) {
       const s = server({
         asset: asset(kind === 'checkin' ? { current_assignment: OUT } : {}),
@@ -736,7 +736,7 @@ describe('0.3.3 checklist: dark mode, larger text, screen reader on the sheets',
       expect(backgrounds).not.toContain(other.bg);
       expect(colors).not.toContain(other.text);
       const submit = all.find((n) => n.props.testID === 'custody-submit')!;
-      expect(flat(submit.props.style).backgroundColor).toBe(c.primary.solid);
+      expect(flat(submit.props.style).backgroundColor).toBe(c.brand.start);
       await view.unmount();
     }
   });

@@ -5,8 +5,11 @@ import * as ReactNative from 'react-native';
 import { Text as RNText } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
+  loadAccent,
   loadThemePreference,
+  parseAccent,
   parsePreference,
+  saveAccent,
   saveThemePreference,
   useThemePreferenceState,
 } from '@/lib/theme-preference';
@@ -151,6 +154,32 @@ describe('the stored choice', () => {
     await act(async () => api!.setPreference('dark'));
     expect(api!.preference).toBe('dark');
     expect(store.map.get(KEYS.theme)).toBe('dark');
+  });
+});
+
+describe('the stored accent colour', () => {
+  it('defaults to Violet-pink; keeps another preset; Violet-pink removes the key', async () => {
+    const store = memoryStore();
+    expect(await loadAccent(store)).toBe('violet-pink');
+    await saveAccent('teal', store);
+    expect(store.map.get(KEYS.accent)).toBe('teal');
+    expect(await loadAccent(store)).toBe('teal');
+    await saveAccent('violet-pink', store);
+    expect(store.map.has(KEYS.accent)).toBe(false);
+    expect(parseAccent('magenta')).toBe('violet-pink');
+  });
+
+  it('the hook picks up the stored accent and writes a change', async () => {
+    const store = memoryStore({ [KEYS.accent]: 'green' });
+    let api: ReturnType<typeof useThemePreferenceState> | null = null;
+    function Probe() {
+      api = useThemePreferenceState(store);
+      return null;
+    }
+    await render(<Probe />);
+    await waitFor(() => expect(api!.accent).toBe('green'));
+    await act(async () => api!.setAccent('orange'));
+    expect(store.map.get(KEYS.accent)).toBe('orange');
   });
 });
 

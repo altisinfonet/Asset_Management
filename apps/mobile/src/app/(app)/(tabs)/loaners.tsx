@@ -3,7 +3,7 @@ import { useOutbox } from '@/lib/outbox-context';
 import { useSession } from '@/lib/session';
 import { LoanersScreen } from '@/screens/LoanersScreen';
 
-/** The loaner pools (MOB-07): `/loaners`. */
+/** The loaner pools (MOB-07): `/loaners`, the Loaners tab since 0.3.6 (ED-55; no Back link). */
 export default function LoanersRoute() {
   const { api } = useSession();
   const outbox = useOutbox();
@@ -12,7 +12,6 @@ export default function LoanersRoute() {
       api={api}
       outbox={outbox}
       onViewQueue={() => router.push('/queue')}
-      onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
       onOpenPool={(pool) =>
         router.push({ pathname: '/loan-desk', params: { pool: pool.id, mode: 'lend' } })
       }

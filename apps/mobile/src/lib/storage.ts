@@ -15,6 +15,8 @@ export const KEYS = {
   deviceId: 'at.device-id.v1',
   /** Appearance: `light` or `dark`; absent = follow the phone (ED-55). */
   theme: 'at.theme.v1',
+  /** Accent preset (`teal`, `blue`...); absent = violet-pink (ED-55). */
+  accent: 'at.accent.v1',
 } as const;
 
 export interface StoredServer {

@@ -994,8 +994,10 @@ describe("Home's Stocktake entry", () => {
       />,
     );
     const entry = screen.getByTestId('action-stocktake');
-    expect(entry).toHaveTextContent(/Audit a room by scanning/);
-    expect(entry).not.toHaveTextContent(/coming in/);
+    // 0.3.6: the tile shows the title; the subtitle is read with it (ED-55).
+    expect(entry).toHaveTextContent(/Stocktake/);
+    expect(entry.props.accessibilityLabel).toMatch(/Audit a room by scanning/);
+    expect(entry.props.accessibilityLabel).not.toMatch(/coming in/);
     await fireEvent.press(entry);
     expect(onStocktake).toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('home-resume-stocktake'));

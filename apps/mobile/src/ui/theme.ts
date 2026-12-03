@@ -9,11 +9,15 @@ import { type TextStyle, useColorScheme } from 'react-native';
  * and the touch sizes still come from the shared tokens: body text 16, controls at least 44 pt,
  * primary actions 52 pt.
  *
- * The scheme follows the person's choice on the Me screen (System / Light / Dark, `ThemeProvider`);
+ * The scheme follows the person's choice on the Me screen (System / Light / Dark, `ThemeProvider`),
+ * and so does the accent preset (the brand gradient and the accent; status colours never change);
  * without a provider (unit tests of a single screen) it follows the phone's appearance.
  */
 export type SchemeName = 'light' | 'dark';
 export type ThemePreference = 'system' | SchemeName;
+/** The accent colour presets (Me, Appearance): the brand gradient and the accent; status colours stay. */
+export type AccentName = 'violet-pink' | 'teal' | 'blue' | 'orange' | 'green';
+export const DEFAULT_ACCENT: AccentName = 'violet-pink';
 
 type Weight = 'regular' | 'medium' | 'semibold' | 'bold';
 
@@ -56,8 +60,13 @@ function fontStyles(loaded: boolean) {
   };
 }
 
-export function themeFor(scheme: SchemeName, fontsLoaded = false) {
-  const c = tokens.mobile.color[scheme];
+export function themeFor(
+  scheme: SchemeName,
+  fontsLoaded = false,
+  accent: AccentName = DEFAULT_ACCENT,
+) {
+  const preset = tokens.mobile.accents[accent][scheme];
+  const c = { ...tokens.mobile.color[scheme], brand: preset.brand, accent: preset.accent };
   const tone = (k: 'success' | 'violet' | 'info' | 'warning' | 'danger' | 'neutral') => ({
     solid: c[k].solid,
     on: c[k].on,
@@ -66,6 +75,7 @@ export function themeFor(scheme: SchemeName, fontsLoaded = false) {
   });
   return {
     scheme,
+    accent,
     colors: {
       bg: c.bg,
       surface: c.surface,
@@ -164,6 +174,8 @@ export interface ThemeValue {
   theme: Theme;
   preference: ThemePreference;
   setPreference: (p: ThemePreference) => void;
+  accent: AccentName;
+  setAccent: (a: AccentName) => void;
 }
 
 const ThemeContext = createContext<ThemeValue | null>(null);
@@ -175,20 +187,24 @@ const ThemeContext = createContext<ThemeValue | null>(null);
 export function ThemeProvider({
   preference,
   setPreference,
+  accent = DEFAULT_ACCENT,
+  setAccent = () => undefined,
   fontsLoaded = false,
   children,
 }: {
   preference: ThemePreference;
   setPreference: (p: ThemePreference) => void;
+  accent?: AccentName;
+  setAccent?: (a: AccentName) => void;
   fontsLoaded?: boolean;
   children: ReactNode;
 }) {
   const system = useColorScheme();
   const scheme = resolveScheme(preference, system);
-  const theme = useMemo(() => themeFor(scheme, fontsLoaded), [scheme, fontsLoaded]);
+  const theme = useMemo(() => themeFor(scheme, fontsLoaded, accent), [scheme, fontsLoaded, accent]);
   const value = useMemo(
-    () => ({ theme, preference, setPreference }),
-    [theme, preference, setPreference],
+    () => ({ theme, preference, setPreference, accent, setAccent }),
+    [theme, preference, setPreference, accent, setAccent],
   );
   return createElement(ThemeContext.Provider, { value }, children);
 }
@@ -201,8 +217,15 @@ export function useTheme(): Theme {
   return system === 'dark' ? fallback.dark : fallback.light;
 }
 
-/** The System / Light / Dark choice and its setter (Me screen); `null` outside a provider. */
+/** The System / Light / Dark and accent choices with their setters (Me); `null` outside a provider. */
 export function useThemePreference(): Omit<ThemeValue, 'theme'> | null {
   const ctx = useContext(ThemeContext);
-  return ctx ? { preference: ctx.preference, setPreference: ctx.setPreference } : null;
+  return ctx
+    ? {
+        preference: ctx.preference,
+        setPreference: ctx.setPreference,
+        accent: ctx.accent,
+        setAccent: ctx.setAccent,
+      }
+    : null;
 }

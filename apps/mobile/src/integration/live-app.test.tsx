@@ -53,7 +53,7 @@ async function signIn(email: string, password = PASSWORD) {
   await fireEvent.press(screen.getByTestId('sign-in'));
 }
 
-async function tab(name: 'Home' | 'Scan' | 'Me') {
+async function tab(name: 'Home' | 'Assets' | 'Scan' | 'Loaners' | 'Me') {
   await fireEvent.press(screen.getByLabelText(name));
 }
 
@@ -180,6 +180,17 @@ async function walk() {
   expect(screen.getByText('Recently changed')).toBeTruthy();
   await waitFor(() => expect(screen.queryAllByTestId(/^recent-/).length).toBeGreaterThan(0));
   expect(screen.queryAllByTestId(/^recent-/).length).toBeLessThanOrEqual(5);
+  // 0.3.6 (ED-55): the counts of GET /v1/assets/summary on the highlight card, and the Assets tab.
+  await waitFor(
+    () => expect(screen.getByTestId('home-total-count')).toHaveTextContent(/^[\d,]+$/),
+    { timeout: 8000 },
+  );
+  expect(screen.getByLabelText(/^Available: [\d,]+$/)).toBeTruthy();
+  await tab('Assets');
+  await waitFor(() => expect(screen.queryAllByTestId(/^asset-row-/).length).toBeGreaterThan(0), {
+    timeout: 8000,
+  });
+  await tab('Home');
 
   // Step 10: Scan a label opens the scanner (0.3.2), then the Me tab.
   await fireEvent.press(screen.getByTestId('action-scan'));
@@ -257,7 +268,9 @@ async function walk() {
     await screen.findByText(`${pool.device.asset_tag} returned.`, {}, { timeout: 10_000 }),
   ).toBeTruthy();
   await fireEvent.press(screen.getByTestId('desk-back'));
-  await fireEvent.press(await screen.findByTestId('loaners-back', {}, { timeout: 5000 }));
+  // Loaners is a tab since 0.3.6: back on it, then Home.
+  expect(await screen.findByTestId('loaners-screen', {}, { timeout: 5000 })).toBeTruthy();
+  await tab('Home');
   await fireEvent.press(await screen.findByTestId('action-repairs', {}, { timeout: 5000 }));
   expect(
     await screen.findByText('Scan the asset to log a repair', {}, { timeout: 5000 }),

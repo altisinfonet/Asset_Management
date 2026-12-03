@@ -1,26 +1,47 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ThemePreference } from '@/ui/theme';
+import { type AccentName, DEFAULT_ACCENT, type ThemePreference } from '@/ui/theme';
 import { KEYS, type KeyValueStore, secureStore } from './storage';
 
 /**
- * The appearance choice of the Me screen (System / Light / Dark, ED-55), kept on the phone in the same
- * store as the server address (expo-secure-store, works in Expo Go). System is the default and follows
- * the phone. Not tied to the server or the sign-in: changing server or signing out keeps it.
+ * The appearance choices of the Me screen (ED-55): System / Light / Dark and the accent colour preset,
+ * kept on the phone in the same store as the server address (expo-secure-store, works in Expo Go).
+ * System and Violet-pink are the defaults (nothing stored). Not tied to the server or the sign-in:
+ * changing server or signing out keeps them.
  */
-export const THEME_PREFERENCES: readonly ThemePreference[] = ['system', 'light', 'dark'];
+export const THEME_PREFERENCES: ReadonlyArray<{ value: ThemePreference; label: string }> = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+export const ACCENTS: ReadonlyArray<{ value: AccentName; label: string }> = [
+  { value: 'violet-pink', label: 'Violet-pink' },
+  { value: 'teal', label: 'Teal' },
+  { value: 'blue', label: 'Blue' },
+  { value: 'orange', label: 'Orange' },
+  { value: 'green', label: 'Green' },
+];
 
 export function parsePreference(raw: string | null | undefined): ThemePreference {
   return raw === 'light' || raw === 'dark' ? raw : 'system';
 }
 
+export function parseAccent(raw: string | null | undefined): AccentName {
+  return ACCENTS.find((a) => a.value === raw)?.value ?? DEFAULT_ACCENT;
+}
+
+async function read(store: KeyValueStore, key: string): Promise<string | null> {
+  try {
+    return await store.get(key);
+  } catch {
+    return null;
+  }
+}
+
 export async function loadThemePreference(
   store: KeyValueStore = secureStore,
 ): Promise<ThemePreference> {
-  try {
-    return parsePreference(await store.get(KEYS.theme));
-  } catch {
-    return 'system';
-  }
+  return parsePreference(await read(store, KEYS.theme));
 }
 
 export async function saveThemePreference(
@@ -31,16 +52,32 @@ export async function saveThemePreference(
   else await store.set(KEYS.theme, preference);
 }
 
+export async function loadAccent(store: KeyValueStore = secureStore): Promise<AccentName> {
+  return parseAccent(await read(store, KEYS.accent));
+}
+
+export async function saveAccent(
+  accent: AccentName,
+  store: KeyValueStore = secureStore,
+): Promise<void> {
+  if (accent === DEFAULT_ACCENT) await store.remove(KEYS.accent);
+  else await store.set(KEYS.accent, accent);
+}
+
 /**
- * The stored choice as state: `system` until the store answers, then the stored value; a change
+ * The stored choices as state: the defaults until the store answers, then the stored values; a change
  * applies at once and is written in the background (a failed write only loses the memory of it).
  */
 export function useThemePreferenceState(store: KeyValueStore = secureStore) {
-  const [preference, setState] = useState<ThemePreference>('system');
+  const [preference, setPreferenceState] = useState<ThemePreference>('system');
+  const [accent, setAccentState] = useState<AccentName>(DEFAULT_ACCENT);
   useEffect(() => {
     let cancelled = false;
-    void loadThemePreference(store).then((p) => {
-      if (!cancelled) setState((current) => (current === 'system' ? p : current));
+    void Promise.all([loadThemePreference(store), loadAccent(store)]).then(([p, a]) => {
+      if (cancelled) return;
+      // A choice made before the store answered wins.
+      setPreferenceState((current) => (current === 'system' ? p : current));
+      setAccentState((current) => (current === DEFAULT_ACCENT ? a : current));
     });
     return () => {
       cancelled = true;
@@ -48,10 +85,17 @@ export function useThemePreferenceState(store: KeyValueStore = secureStore) {
   }, [store]);
   const setPreference = useCallback(
     (p: ThemePreference) => {
-      setState(p);
+      setPreferenceState(p);
       void saveThemePreference(p, store).catch(() => undefined);
     },
     [store],
   );
-  return { preference, setPreference };
+  const setAccent = useCallback(
+    (a: AccentName) => {
+      setAccentState(a);
+      void saveAccent(a, store).catch(() => undefined);
+    },
+    [store],
+  );
+  return { preference, setPreference, accent, setAccent };
 }

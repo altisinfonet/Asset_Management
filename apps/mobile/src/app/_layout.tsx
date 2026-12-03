@@ -19,7 +19,7 @@ import { useThemePreferenceState } from '@/lib/theme-preference';
 import { ThemeProvider, useTheme } from '@/ui/theme';
 
 /**
- * Root: the theme of the person's choice (System / Light / Dark, ED-55) with Inter and JetBrains Mono
+ * Root: the theme of the person's choice (System / Light / Dark and the accent colour, ED-55) with Inter and JetBrains Mono
  * (bundled with the app, never fetched; the system font shows until they load), the session (server,
  * sign-in), the retry queue and the stocktake memory bound to it, and a header-less stack; each screen
  * draws its own header.
@@ -33,12 +33,14 @@ export default function RootLayout() {
     JetBrainsMono_500Medium,
     JetBrainsMono_600SemiBold,
   });
-  const { preference, setPreference } = useThemePreferenceState();
+  const { preference, setPreference, accent, setAccent } = useThemePreferenceState();
   return (
     <SafeAreaProvider>
       <ThemeProvider
         preference={preference}
         setPreference={setPreference}
+        accent={accent}
+        setAccent={setAccent}
         fontsLoaded={fontsLoaded}
       >
         <SessionProvider>

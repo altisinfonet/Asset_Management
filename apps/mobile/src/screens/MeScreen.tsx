@@ -1,12 +1,20 @@
+import { tokens } from '@assettracker/ui-tokens';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
+import { Pressable, Text as RNText, StyleSheet, View } from 'react-native';
+import { roleLabel } from '@/lib/home';
 import { type ScanTiming, summarizeTimings } from '@/lib/scan-timings';
 import type { Me } from '@/lib/session';
 import type { StoredServer } from '@/lib/storage';
-import { Banner, Button, Card, ListItem, Screen, Text } from '@/ui/kit';
+import { ACCENTS, THEME_PREFERENCES } from '@/lib/theme-preference';
+import { Segmented } from '@/ui/controls';
+import { Avatar, Badge, Banner, Button, Card, Icon, ListItem, Screen, Text } from '@/ui/kit';
+import { useTheme, useThemePreference } from '@/ui/theme';
 
 /**
- * "Me" (navigation map): who, which organisation and server, sign out, change server, and the
- * scan-to-result times of this sign-in (M3-SCAN-01, for the beta comparison).
+ * "Me" (navigation map, redesigned in 0.3.6): who, which organisation and server, the scan-to-result
+ * times of this sign-in (M3-SCAN-01), the Appearance of the app on this phone (System / Light / Dark
+ * and the accent colour, ED-55; applied at once, kept on the phone), sign out and change server.
  */
 export function MeScreen({
   me,
@@ -21,13 +29,36 @@ export function MeScreen({
   onSignOut: () => Promise<void>;
   onChangeServer: () => Promise<void>;
 }) {
+  const t = useTheme();
+  const appearance = useThemePreference();
   const [busy, setBusy] = useState(false);
+  const name = me?.user.display_name ?? 'Signed in';
   return (
     <Screen testID="me-screen">
       <Text variant="heading">Me</Text>
-      <Card>
-        <ListItem title={me?.user.display_name ?? 'Signed in'} subtitle={me?.user.email ?? null} />
-        <ListItem title="Organisation" subtitle={me?.tenant.name ?? null} />
+      <View style={{ alignItems: 'center', gap: t.space[1] }}>
+        <Avatar name={me?.user.display_name} size={84} ring />
+        <Text variant="title" style={{ marginTop: t.space[2], textAlign: 'center' }}>
+          {name}
+        </Text>
+        {me?.user.email ? (
+          <Text muted variant="caption" style={{ textAlign: 'center' }}>
+            {me.user.email}
+          </Text>
+        ) : null}
+        {me ? (
+          <View style={{ marginTop: t.space[1] }}>
+            <Badge label={roleLabel(me.permissions)} tone="primary" />
+          </View>
+        ) : null}
+      </View>
+      <Card style={{ paddingVertical: t.space[1] }}>
+        <ListItem
+          title="Organisation"
+          subtitle={me?.tenant.name ?? null}
+          icon="briefcase"
+          iconColor={t.colors.violet.text}
+        />
         <ListItem
           title="Server"
           subtitle={
@@ -35,37 +66,137 @@ export function MeScreen({
               ? `${server.url}${server.serverVersion ? ` (v${server.serverVersion})` : ''}`
               : null
           }
+          mono
+          icon="server"
+          iconColor={t.colors.info.text}
         />
         <ListItem
           title="Two-step sign-in"
           subtitle={me?.user.mfa_enabled ? 'On' : 'Off (turn it on in the web app)'}
+          icon="shield"
+          iconColor={t.colors.success.text}
         />
         <ListItem
           title="Scan timings"
           subtitle={summarizeTimings(scanTimings) ?? 'No scans yet'}
+          icon="clock"
+          iconColor={t.colors.warning.text}
+          last
           testID="scan-timings"
         />
       </Card>
+
+      {appearance ? (
+        <Card style={{ gap: t.space[4] }}>
+          <Text variant="title" style={{ fontSize: 16 }}>
+            Appearance
+          </Text>
+          <Segmented
+            label="Theme"
+            options={THEME_PREFERENCES.map((o) => ({ value: o.value, label: o.label }))}
+            value={appearance.preference}
+            onChange={appearance.setPreference}
+            testID="theme"
+          />
+          <View style={{ gap: t.space[2] }}>
+            <RNText style={[t.text.caption, t.font.medium, { color: t.colors.muted }]}>
+              Accent colour
+            </RNText>
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Accent colour"
+              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}
+            >
+              {ACCENTS.map((a) => {
+                const selected = a.value === appearance.accent;
+                const brand = tokens.mobile.accents[a.value][t.scheme].brand;
+                return (
+                  <Pressable
+                    key={a.value}
+                    accessibilityRole="radio"
+                    accessibilityLabel={a.label}
+                    accessibilityState={{ checked: selected, selected }}
+                    onPress={() => appearance.setAccent(a.value)}
+                    testID={`accent-${a.value}`}
+                    style={({ pressed }) => ({
+                      minHeight: 72,
+                      minWidth: 60,
+                      flexGrow: 1,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: t.space[1],
+                      borderRadius: t.radius.tile,
+                      borderWidth: selected ? 2 : 1,
+                      borderColor: selected ? t.colors.text : t.colors.border,
+                      opacity: pressed ? 0.8 : 1,
+                    })}
+                  >
+                    <View
+                      style={{
+                        width: 32,
+                        aspectRatio: 1,
+                        borderRadius: 16,
+                        overflow: 'hidden',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: brand.start,
+                      }}
+                    >
+                      <LinearGradient
+                        colors={[brand.start, brand.end]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                        pointerEvents="none"
+                      />
+                      {selected ? <Icon name="check" size={18} color={brand.on} /> : null}
+                    </View>
+                    <RNText
+                      style={[
+                        selected ? t.font.semibold : t.font.medium,
+                        { color: t.colors.text, fontSize: 12, lineHeight: 16 },
+                      ]}
+                    >
+                      {a.label}
+                    </RNText>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text muted variant="caption">
+              Kept on this phone. Status colours stay the same.
+            </Text>
+          </View>
+        </Card>
+      ) : null}
+
       <Banner tone="info">
         This phone is listed under Security in the web app, where it can also be signed out.
       </Banner>
-      <Button
-        label="Sign out"
-        variant="secondary"
-        loading={busy}
-        onPress={() => {
-          setBusy(true);
-          void onSignOut().finally(() => setBusy(false));
-        }}
-        testID="sign-out"
-      />
-      <Button
-        label="Use another server"
-        variant="ghost"
-        onPress={() => void onChangeServer()}
-        accessibilityHint="Signs out and goes back to the server address"
-        testID="change-server"
-      />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[3] }}>
+        <View style={{ flexGrow: 1, flexBasis: 140 }}>
+          <Button
+            label="Sign out"
+            variant="secondary"
+            icon="log-out"
+            loading={busy}
+            onPress={() => {
+              setBusy(true);
+              void onSignOut().finally(() => setBusy(false));
+            }}
+            testID="sign-out"
+          />
+        </View>
+        <View style={{ flexGrow: 1, flexBasis: 140 }}>
+          <Button
+            label="Use another server"
+            variant="ghost"
+            onPress={() => void onChangeServer()}
+            accessibilityHint="Signs out and goes back to the server address"
+            testID="change-server"
+          />
+        </View>
+      </View>
     </Screen>
   );
 }

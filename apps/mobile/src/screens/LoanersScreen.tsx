@@ -5,14 +5,16 @@ import { NetworkError } from '@/lib/auth-client';
 import type { LoanerPool } from '@/lib/loans';
 import { listPools } from '@/lib/loans-api';
 import type { OutboxSnapshot } from '@/lib/outbox';
-import { Badge, Banner, Button, Card, Screen, Text } from '@/ui/kit';
+import { BackLink, Banner, Button, Card, Icon, IconTile, Ring, Screen, Text } from '@/ui/kit';
 import { OutboxBanner } from '@/ui/OutboxBanner';
 import { useTheme } from '@/ui/theme';
 
 /**
  * MOB-07, the loaner pools (M3-FLOW-04): every active pool this user can lend from, with its live
  * Available / On loan / Overdue counts (the server's, within the user's locations). A pool opens its
- * quick check-out; **Bulk check-in** returns devices of any pool by scanning them.
+ * quick check-out; **Bulk check-in** returns devices of any pool by scanning them. Since 0.3.6 a tab
+ * (ED-55): each pool is a card with gauges for the three counts; the Back link shows only when the
+ * screen was opened on top of another (`onBack`).
  */
 export function LoanersScreen({
   api,
@@ -23,7 +25,7 @@ export function LoanersScreen({
   onViewQueue,
 }: {
   api: TypedClient | null;
-  onBack: () => void;
+  onBack?: (() => void) | null;
   onOpenPool: (pool: LoanerPool) => void;
   onBulkReturn: () => void;
   outbox?: { snapshot: OutboxSnapshot; drain: () => Promise<void> };
@@ -60,21 +62,12 @@ export function LoanersScreen({
         void load().finally(() => setRefreshing(false));
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={onBack}
-          testID="loaners-back"
-          style={{ minHeight: t.size.touch, minWidth: t.size.touch, justifyContent: 'center' }}
-        >
-          <RNText
-            style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.semibold }]}
-          >
-            ‹ Back
-          </RNText>
-        </Pressable>
+      {onBack ? <BackLink label="Back" onPress={onBack} testID="loaners-back" /> : null}
+      <View style={{ gap: 2 }}>
         <Text variant="heading">Loaner pools</Text>
+        <Text muted variant="caption">
+          Quick loans and returns
+        </Text>
       </View>
 
       {outbox ? (
@@ -88,6 +81,7 @@ export function LoanersScreen({
       <Button
         label="Bulk check-in: scan returns"
         variant="secondary"
+        icon="maximize"
         onPress={onBulkReturn}
         accessibilityHint="Scan each device as it comes back"
         testID="loaners-bulk-return"
@@ -125,18 +119,52 @@ export function LoanersScreen({
           onPress={() => onOpenPool(pool)}
           testID={`pool-${pool.id}`}
         >
-          <Card>
-            <Text variant="title">{pool.name}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-              <Badge label={`Available ${pool.available_count}`} tone="success" />
-              <Badge label={`On loan ${pool.checked_out_count}`} tone="primary" />
-              <Badge
-                label={`Overdue ${pool.overdue_count}`}
-                tone={pool.overdue_count > 0 ? 'danger' : 'neutral'}
-                testID={`pool-${pool.id}-overdue`}
-              />
+          <Card style={{ gap: t.space[4], borderRadius: t.radius.hero }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+              <IconTile name="repeat" gradient size={44} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="title" style={{ fontSize: 16, lineHeight: 22 }}>
+                  {pool.name}
+                </Text>
+                <Text muted variant="caption">
+                  {`${pool.member_count} ${pool.member_count === 1 ? 'device' : 'devices'}`}
+                </Text>
+              </View>
+              <Icon name="chevron-right" size={20} color={t.colors.muted} />
             </View>
-            <Text muted variant="caption">
+            <View style={{ flexDirection: 'row', justifyContent: 'space-around', gap: t.space[2] }}>
+              {(
+                [
+                  ['Available', pool.available_count, t.colors.success.text, 'available'],
+                  ['On loan', pool.checked_out_count, t.colors.info.text, 'on-loan'],
+                  [
+                    'Overdue',
+                    pool.overdue_count,
+                    pool.overdue_count > 0 ? t.colors.danger.text : t.colors.neutral.text,
+                    'overdue',
+                  ],
+                ] as const
+              ).map(([label, n, color, key]) => (
+                <View key={key} style={{ alignItems: 'center', gap: t.space[1] }}>
+                  <Ring value={n} max={pool.member_count} color={color} />
+                  <RNText
+                    testID={`pool-${pool.id}-${key}`}
+                    style={[t.text.caption, t.font.semibold, { color: t.colors.text }]}
+                  >
+                    {`${label} ${n}`}
+                  </RNText>
+                </View>
+              ))}
+            </View>
+            <Text
+              muted
+              variant="caption"
+              style={{
+                borderTopWidth: 1,
+                borderTopColor: t.colors.border,
+                paddingTop: t.space[3],
+              }}
+            >
               {`Lends for ${pool.effective_default_loan_days} ${pool.effective_default_loan_days === 1 ? 'day' : 'days'}${pool.max_loan_days ? `, ${pool.max_loan_days} at most` : ''}${pool.max_loans_per_person ? `; up to ${pool.max_loans_per_person} per borrower` : ''}`}
             </Text>
           </Card>

@@ -568,6 +568,108 @@ export const tokens = {
             "subtle": "#DCFCE7"
           }
         }
+      },
+      "rose": {
+        "dark": {
+          "brand": {
+            "start": "#BE123C",
+            "mid": "#B3123F",
+            "end": "#9F1239",
+            "on": "#FFFFFF",
+            "on-muted": "#FFF1F2",
+            "glow": "#FB7185"
+          },
+          "accent": {
+            "solid": "#FB7185",
+            "on": "#2A0611",
+            "text": "#FDA4BC",
+            "subtle": "#473959"
+          }
+        },
+        "light": {
+          "brand": {
+            "start": "#BE123C",
+            "mid": "#B3123F",
+            "end": "#9F1239",
+            "on": "#FFFFFF",
+            "on-muted": "#FFF1F2",
+            "glow": "#F43F5E"
+          },
+          "accent": {
+            "solid": "#BE123C",
+            "on": "#FFFFFF",
+            "text": "#9F1239",
+            "subtle": "#FFE4E6"
+          }
+        }
+      },
+      "purple": {
+        "dark": {
+          "brand": {
+            "start": "#9333EA",
+            "mid": "#7E22CE",
+            "end": "#6B21A8",
+            "on": "#FFFFFF",
+            "on-muted": "#FAF5FF",
+            "glow": "#C084FC"
+          },
+          "accent": {
+            "solid": "#C084FC",
+            "on": "#2A0A4A",
+            "text": "#D8B4FE",
+            "subtle": "#3F3C6A"
+          }
+        },
+        "light": {
+          "brand": {
+            "start": "#9333EA",
+            "mid": "#7E22CE",
+            "end": "#6B21A8",
+            "on": "#FFFFFF",
+            "on-muted": "#FAF5FF",
+            "glow": "#A855F7"
+          },
+          "accent": {
+            "solid": "#7E22CE",
+            "on": "#FFFFFF",
+            "text": "#6B21A8",
+            "subtle": "#F3E8FF"
+          }
+        }
+      },
+      "graphite": {
+        "dark": {
+          "brand": {
+            "start": "#475569",
+            "mid": "#3E4A5D",
+            "end": "#334155",
+            "on": "#FFFFFF",
+            "on-muted": "#F1F5F9",
+            "glow": "#94A3B8"
+          },
+          "accent": {
+            "solid": "#CBD5E1",
+            "on": "#0F172A",
+            "text": "#CBD5E1",
+            "subtle": "#414766"
+          }
+        },
+        "light": {
+          "brand": {
+            "start": "#475569",
+            "mid": "#3E4A5D",
+            "end": "#334155",
+            "on": "#FFFFFF",
+            "on-muted": "#F1F5F9",
+            "glow": "#64748B"
+          },
+          "accent": {
+            "solid": "#475569",
+            "on": "#FFFFFF",
+            "text": "#334155",
+            "subtle": "#E2E8F0"
+          }
+        }
       }
     },
     "radius": {

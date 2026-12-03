@@ -66,6 +66,7 @@ export {
   type ProblemCode,
 } from './problem.js';
 export { ProblemFilter, PROBLEM_TYPE_BASE } from './problem.filter.js';
+export { registerAppVersionCheck } from './app-version-check.js';
 export { REQUEST_ID_HEADER, resolveRequestId } from './request-id.js';
 export {
   ZodValidationPipe,

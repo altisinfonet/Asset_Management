@@ -7,8 +7,7 @@ import { AppModule, type AppModuleOptions } from './app.module.js';
 import type { AppConfig } from './config/env.js';
 import { toFastifyTrustProxy } from './config/trust-proxy.js';
 import { registerHttpObservability } from './observability/index.js';
-import { registerAppVersionCheck } from './platform/app-version-check.js';
-import { REQUEST_ID_HEADER, resolveRequestId } from './platform/index.js';
+import { registerAppVersionCheck, REQUEST_ID_HEADER, resolveRequestId } from './platform/index.js';
 
 /** Routes served outside the `/v1` prefix: orchestrator probes (liveness, readiness). */
 export const UNVERSIONED_ROUTES = ['healthz', 'readyz'];

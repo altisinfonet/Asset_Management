@@ -1057,6 +1057,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/mobile/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch organisation (mobile app)
+         * @description The phone's sign-in moves to another organisation of the caller's email: a new access and refresh token for the same device and client, and every token of the current sign-in stops working. Needs the mobile access token. A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation's own hostname (`403`). ED-59. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         */
+        post: operations["mobileSwitchOrganisation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/mobile/token": {
         parameters: {
             query?: never;
@@ -1071,6 +1091,26 @@ export interface paths {
          * @description `grant_type=authorization_code`: redeems the code with the PKCE verifier, the same client, redirect URI and device; the code is spent by the first attempt, right or wrong, and a second redemption revokes the sign-in the first one created. A new sign-in on a device ends the previous sign-in of that device. `grant_type=refresh_token`: rotates the refresh token (the presented one is spent) and returns a new access token; a spent refresh token presented again revokes the whole sign-in (`401 refresh-token-reused`), and a refresh token from another device does too (`400 invalid-grant`). Failed attempts are throttled per IP.
          */
         post: operations["mobileToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/organisations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my organisations
+         * @description The organisations the caller's email can be signed in to (M4-TOPS-02): the current one, then those `POST /v1/auth/switch` (browser) or `POST /v1/auth/mobile/switch` (phone) can reach. Only the caller's own logins; one entry means there is nothing to switch to. On an organisation's own hostname only the current one is listed.
+         */
+        get: operations["listMyOrganisations"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1176,6 +1216,26 @@ export interface paths {
          * @description Revokes one of the caller's own sessions. The current session cannot be revoked here (use `POST /v1/auth/logout`). An unknown id, or one that belongs to another user, is `404`. Phones signed in to the mobile app are listed and revoked here too (ED-44): revoking one ends all of its tokens at once.
          */
         delete: operations["revokeMySession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch organisation (browser)
+         * @description Opens a new browser session in another organisation of the caller's email and ends the current one (new cookie, new `csrf_token`). Browser sessions only; the mobile app uses `POST /v1/auth/mobile/switch`. A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation's own hostname (`403`). ED-59. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         */
+        post: operations["switchOrganisation"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7843,6 +7903,52 @@ export interface components {
         StocktakeCancelRequest: {
             note?: string;
         };
+        OrganisationChoice: {
+            /** @description The organisation's short name (as `tenant_slug` of the sign-in). */
+            slug: string;
+            name: string;
+            /** @description The organisation this sign-in is in (always the first entry). */
+            current: boolean;
+            /** @description Switching there asks for that login's own second factor (a TOTP code or one of its recovery codes). Always false for the current one. */
+            mfa_required: boolean;
+        };
+        OrganisationList: {
+            /** @description The current organisation first, then every organisation a switch can reach, by name. One entry: nothing to switch to (clients hide Switch organisation). */
+            data: components["schemas"]["OrganisationChoice"][];
+        };
+        SwitchOrganisationRequest: {
+            /** @description The organisation to switch to (`slug` of `GET /v1/auth/organisations`). */
+            tenant_slug: string;
+            /**
+             * @description With `code`: answers an `mfa_required` step with the TARGET login's second factor.
+             * @enum {string}
+             */
+            method?: "totp" | "recovery_code";
+            /** @description The 6-digit TOTP code or a recovery code of the target login. Sent with `method`, or not at all. */
+            code?: string;
+        };
+        SwitchOrganisationResponse: {
+            /** @enum {string} */
+            status: "authenticated" | "mfa_required";
+            /** @description For `authenticated`: the new session's CSRF token (the old one died with the old session). */
+            csrf_token?: string;
+            user?: components["schemas"]["User"];
+            tenant?: components["schemas"]["TenantChoice"];
+            /** @description For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet; the current session still works. */
+            mfa?: {
+                methods: ("totp" | "recovery_code")[];
+            };
+        };
+        MobileSwitchOrganisationResponse: {
+            /** @enum {string} */
+            status: "authenticated" | "mfa_required";
+            /** @description For `authenticated`: the token pair of the new sign-in (same shape as `POST /v1/auth/mobile/token`). The old access and refresh tokens no longer work. */
+            tokens?: components["schemas"]["MobileTokenResponse"];
+            /** @description For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet. */
+            mfa?: {
+                methods: ("totp" | "recovery_code")[];
+            };
+        };
     };
     responses: {
         /** @description Malformed request (bad JSON, bad query parameter, invalid cursor). Codes: `bad-request`, `idempotency-key-required`, `idempotency-key-invalid`. */
@@ -11386,6 +11492,144 @@ export interface operations {
             };
         };
     };
+    mobileSwitchOrganisation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "tenant_slug": "globex"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SwitchOrganisationRequest"];
+            };
+        };
+        responses: {
+            /** @description Switched (with the new tokens), or the target login's second factor is needed. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobileSwitchOrganisationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Not a signed-in person of the right kind (an API key, or the other client), a bad CSRF token, a limited session, or an organisation's own hostname. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No reachable login of this email in that organisation (none, disabled, never taken up, locked, organisation suspended or unknown). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description That is the organisation this sign-in is already in. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed body (`method` without `code` or the reverse), or the target login's code is wrong or was already used. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     mobileToken: {
         parameters: {
             query?: never;
@@ -11474,6 +11718,52 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listMyOrganisations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organisations. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganisationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Needs a signed-in person (browser session or phone), not an API key, and a full session. Codes: `forbidden`, `mfa-enrolment-required`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getPasswordPolicy: {
@@ -11929,6 +12219,142 @@ export interface operations {
             };
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    switchOrganisation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "tenant_slug": "globex"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SwitchOrganisationRequest"];
+            };
+        };
+        responses: {
+            /** @description Switched (with the new session cookie), or the target login's second factor is needed. */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SetCookie"];
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchOrganisationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Not a signed-in person of the right kind (an API key, or the other client), a bad CSRF token, a limited session, or an organisation's own hostname. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No reachable login of this email in that organisation (none, disabled, never taken up, locked, organisation suspended or unknown). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description That is the organisation this sign-in is already in. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed body (`method` without `code` or the reverse), or the target login's code is wrong or was already used. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getCapabilities: {

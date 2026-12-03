@@ -4087,6 +4087,143 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - too-many-requests
+  /v1/auth/mobile/switch:
+    post:
+      tags:
+        - Auth
+      operationId: mobileSwitchOrganisation
+      summary: Switch organisation (mobile app)
+      description: "The phone's sign-in moves to another organisation of the caller's email: a new access and refresh token for the same device and client, and every token of the current sign-in stops working. Needs the mobile access token. A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation's own hostname (`403`). ED-59. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted."
+      x-self-service: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SwitchOrganisationRequest"
+            example:
+              tenant_slug: globex
+      responses:
+        "200":
+          description: Switched (with the new tokens), or the target login's second factor is needed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileSwitchOrganisationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not a signed-in person of the right kind (an API key, or the other client), a bad CSRF token, a limited session, or an organisation's own hostname. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+        "404":
+          description: "No reachable login of this email in that organisation (none, disabled, never taken up, locked, organisation suspended or unknown). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "That is the organisation this sign-in is already in. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          description: "A malformed body (`method` without `code` or the reverse), or the target login's code is wrong or was already used. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
   /v1/auth/mobile/token:
     post:
       tags:
@@ -4181,6 +4318,54 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - too-many-requests
+  /v1/auth/organisations:
+    get:
+      tags:
+        - Auth
+      operationId: listMyOrganisations
+      summary: List my organisations
+      description: "The organisations the caller's email can be signed in to (M4-TOPS-02): the current one, then those `POST /v1/auth/switch` (browser) or `POST /v1/auth/mobile/switch` (phone) can reach. Only the caller's own logins; one entry means there is nothing to switch to. On an organisation's own hostname only the current one is listed."
+      x-self-service: true
+      responses:
+        "200":
+          description: The organisations.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganisationList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Needs a signed-in person (browser session or phone), not an API key, and a full session. Codes: `forbidden`, `mfa-enrolment-required`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - mfa-enrolment-required
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/auth/password-policy:
     get:
       tags:
@@ -4626,6 +4811,139 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/auth/switch:
+    post:
+      tags:
+        - Auth
+      operationId: switchOrganisation
+      summary: Switch organisation (browser)
+      description: Opens a new browser session in another organisation of the caller's email and ends the current one (new cookie, new `csrf_token`). Browser sessions only; the mobile app uses `POST /v1/auth/mobile/switch`. A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation's own hostname (`403`). ED-59. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+      x-self-service: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SwitchOrganisationRequest"
+            example:
+              tenant_slug: globex
+      responses:
+        "200":
+          description: Switched (with the new session cookie), or the target login's second factor is needed.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SwitchOrganisationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not a signed-in person of the right kind (an API key, or the other client), a bad CSRF token, a limited session, or an organisation's own hostname. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+        "404":
+          description: "No reachable login of this email in that organisation (none, disabled, never taken up, locked, organisation suspended or unknown). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "That is the organisation this sign-in is already in. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          description: "A malformed body (`method` without `code` or the reverse), or the target login's code is wrong or was already used. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
   /v1/capabilities:
     get:
       tags:
@@ -23780,6 +24098,112 @@ components:
           type: string
           maxLength: 2000
       additionalProperties: false
+    OrganisationChoice:
+      type: object
+      properties:
+        slug:
+          type: string
+          description: The organisation's short name (as `tenant_slug` of the sign-in).
+        name:
+          type: string
+        current:
+          type: boolean
+          description: The organisation this sign-in is in (always the first entry).
+        mfa_required:
+          type: boolean
+          description: Switching there asks for that login's own second factor (a TOTP code or one of its recovery codes). Always false for the current one.
+      required:
+        - slug
+        - name
+        - current
+        - mfa_required
+    OrganisationList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganisationChoice"
+          description: "The current organisation first, then every organisation a switch can reach, by name. One entry: nothing to switch to (clients hide Switch organisation)."
+      required:
+        - data
+    SwitchOrganisationRequest:
+      type: object
+      properties:
+        tenant_slug:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$
+          description: The organisation to switch to (`slug` of `GET /v1/auth/organisations`).
+        method:
+          type: string
+          enum:
+            - totp
+            - recovery_code
+          description: "With `code`: answers an `mfa_required` step with the TARGET login's second factor."
+        code:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The 6-digit TOTP code or a recovery code of the target login. Sent with `method`, or not at all.
+      required:
+        - tenant_slug
+      additionalProperties: false
+    SwitchOrganisationResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - authenticated
+            - mfa_required
+        csrf_token:
+          type: string
+          description: "For `authenticated`: the new session's CSRF token (the old one died with the old session)."
+        user:
+          $ref: "#/components/schemas/User"
+        tenant:
+          $ref: "#/components/schemas/TenantChoice"
+        mfa:
+          type: object
+          properties:
+            methods:
+              type: array
+              items:
+                type: string
+                enum:
+                  - totp
+                  - recovery_code
+          required:
+            - methods
+          description: "For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet; the current session still works."
+      required:
+        - status
+    MobileSwitchOrganisationResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - authenticated
+            - mfa_required
+        tokens:
+          $ref: "#/components/schemas/MobileTokenResponse"
+          description: "For `authenticated`: the token pair of the new sign-in (same shape as `POST /v1/auth/mobile/token`). The old access and refresh tokens no longer work."
+        mfa:
+          type: object
+          properties:
+            methods:
+              type: array
+              items:
+                type: string
+                enum:
+                  - totp
+                  - recovery_code
+          required:
+            - methods
+          description: "For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet."
+      required:
+        - status
 x-problem-codes:
   bad-request:
     status:

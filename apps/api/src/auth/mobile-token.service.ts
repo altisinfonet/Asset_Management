@@ -197,6 +197,68 @@ export class MobileTokenService {
     return { code, expiresIn: CODE_TTL_MS / 1000 };
   }
 
+  // ------------------------------------------------------------------------- organisation switch
+
+  /**
+   * M4-TOPS-02 (ED-59): a phone's sign-in in another organisation of the same email, made from its live
+   * sign-in (`POST /v1/auth/mobile/switch`) instead of a code: inside the target tenant's transaction,
+   * after the target login's checks. Same device and client as the sign-in it replaces, and never
+   * lasting longer than it would have.
+   */
+  async signInBySwitch(
+    trx: Tx,
+    input: {
+      tenantId: string;
+      userId: string;
+      mfaVerified: boolean;
+      clientId: string;
+      device: { id: string; name: string | null; platform: 'ios' | 'android' | 'other' };
+      client: ClientInfo;
+      notAfter: Date;
+    },
+  ): Promise<{
+    sessionId: string;
+    idleExpiresAt: Date;
+    pair: { access: string; refresh: string; accessExpiresAt: Date };
+  }> {
+    const session = await this.sessions.createMobile(trx, {
+      tenantId: input.tenantId,
+      userId: input.userId,
+      mfaVerified: input.mfaVerified,
+      clientId: input.clientId,
+      device: input.device,
+      ip: input.client.ip,
+      userAgent: input.client.userAgent,
+      idleMs: this.refreshIdleMs,
+      absoluteMs: this.absoluteMs,
+      notAfter: input.notAfter,
+    });
+    const pair = await this.issuePair(trx, session.id, session.idleExpiresAt);
+    await this.audit.write(trx, {
+      action: 'session.mobile.created',
+      entityType: 'session',
+      entityId: session.id,
+      meta: {
+        user_id: input.userId,
+        device_name: input.device.name,
+        device_platform: input.device.platform,
+        replaced_sessions: session.replaced,
+        via: 'organisation-switch',
+      },
+    });
+    return { sessionId: session.id, idleExpiresAt: session.idleExpiresAt, pair };
+  }
+
+  /** The token response of a switch (the same shape as `POST /v1/auth/mobile/token`). */
+  tokenResponse(
+    pair: { access: string; refresh: string; accessExpiresAt: Date },
+    sessionId: string,
+    refreshExpiresAt: Date,
+    who: { user: UserDto; tenant: { id: string; slug: string; name: string } },
+  ): MobileTokenResponse {
+    return this.response(pair, sessionId, refreshExpiresAt, { ...who, tenantId: who.tenant.id });
+  }
+
   // ------------------------------------------------------------------------------ token grant
 
   async token(body: MobileTokenBody, client: ClientInfo): Promise<MobileTokenResponse> {

@@ -1026,6 +1026,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     'post /v1/auth/mfa/enrol': "principal-scoped: the caller's own factor",
     'post /v1/auth/mfa/enrol/confirm': "principal-scoped: the caller's own factor",
     'post /v1/auth/mfa/recovery-codes/regenerate': "principal-scoped: the caller's own codes",
+    'get /v1/auth/organisations':
+      "principal-scoped: the caller's own logins only (test/auth/organisation-switch, ED-59)",
+    'post /v1/auth/switch':
+      "principal-scoped: only to a login of the caller's own email (test/auth/organisation-switch, ED-59)",
+    'post /v1/auth/mobile/switch':
+      "principal-scoped: only to a login of the caller's own email (test/auth/organisation-switch, ED-59)",
   };
 
   const b = () => B.admin;

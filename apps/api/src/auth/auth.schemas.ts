@@ -95,7 +95,24 @@ export const apiKeyCreateSchema = z.strictObject({
   expires_at: z.iso.datetime({ offset: true }).nullish(),
 });
 
+/**
+ * M4-TOPS-02 (ED-59): switch to another organisation of the same email (`POST /v1/auth/switch` and
+ * `/v1/auth/mobile/switch`). `method` and `code` answer an `mfa_required` step: the target login's
+ * own second factor, sent together or not at all.
+ */
+export const switchOrganisationSchema = z
+  .strictObject({
+    tenant_slug: slug,
+    method: z.enum(['totp', 'recovery_code']).optional(),
+    code: z.string().min(1).max(256).optional(),
+  })
+  .refine((v) => (v.method === undefined) === (v.code === undefined), {
+    message: 'Send method and code together.',
+    path: ['code'],
+  });
+
 export type LoginBody = z.output<typeof loginSchema>;
+export type SwitchOrganisationBody = z.output<typeof switchOrganisationSchema>;
 export type MfaVerifyBody = z.output<typeof mfaVerifySchema>;
 export type ReauthBody = z.output<typeof reauthSchema>;
 export type RoleAssignmentBody = z.output<typeof roleAssignmentSchema>;

@@ -11,6 +11,7 @@ import { AuthenticationService } from './authentication.service.js';
 import { MfaService } from './mfa.service.js';
 import { MobileAuthController } from './mobile-auth.controller.js';
 import { MobileTokenService } from './mobile-token.service.js';
+import { OrganisationSwitchService } from './organisation-switch.service.js';
 import { PasswordService } from './password.service.js';
 import { PolicyService } from './policy.service.js';
 import { SecurityLogService } from './security-log.service.js';
@@ -43,6 +44,7 @@ import { UsersService } from './users.service.js';
     UsersService,
     ApiKeysService,
     AuthenticationService,
+    OrganisationSwitchService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
   exports: [PolicyService, AuthService, ThrottleService, MobileTokenService],

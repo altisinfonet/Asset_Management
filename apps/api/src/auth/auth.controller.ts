@@ -19,12 +19,15 @@ import {
   mfaVerifySchema,
   reauthSchema,
   resetPasswordSchema,
+  switchOrganisationSchema,
   uuidParam,
   type LoginBody,
   type MfaVerifyBody,
   type ReauthBody,
+  type SwitchOrganisationBody,
 } from './auth.schemas.js';
 import { AuthService } from './auth.service.js';
+import { OrganisationSwitchService } from './organisation-switch.service.js';
 
 const NoStore = () => Header('Cache-Control', 'no-store');
 
@@ -38,6 +41,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly account: AccountSecurityService,
+    private readonly switcher: OrganisationSwitchService,
   ) {}
 
   // ----------------------------------------------------------------------------- unauthenticated
@@ -141,6 +145,33 @@ export class AuthController {
   @NoStore()
   me(@CurrentAuth() auth: AuthContext) {
     return this.auth.me(auth);
+  }
+
+  // ------------------------------------------------------------------------ switch organisation
+
+  /** M4-TOPS-02 (ED-59): the caller's organisations (the current one and those a switch can reach). */
+  @Get('organisations')
+  @SelfService()
+  @NoStore()
+  listOrganisations(@CurrentAuth() auth: AuthContext, @Client() client: ClientInfo) {
+    return this.switcher.list(auth, client);
+  }
+
+  /** M4-TOPS-02 (ED-59): a new browser session in another organisation of the same email; this one ends. */
+  @Post('switch')
+  @SelfService()
+  @NoIdempotencyKey()
+  @HttpCode(200)
+  @NoStore()
+  async switchOrganisation(
+    @CurrentAuth() auth: AuthContext,
+    @Client() client: ClientInfo,
+    @Body(new ZodValidationPipe(switchOrganisationSchema)) body: SwitchOrganisationBody,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const result = await this.switcher.switchBrowser(auth, body, client);
+    withCookie(reply, result.cookie);
+    return result.body;
   }
 
   // ------------------------------------------------------------------------------------- MFA

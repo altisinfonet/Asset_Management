@@ -249,6 +249,8 @@ export class SessionService {
       userAgent: string | null;
       idleMs: number;
       absoluteMs: number;
+      /** M4-TOPS-02 (ED-59): a switch keeps the end of the sign-in it replaces (never later than `absoluteMs`). */
+      notAfter?: Date;
     },
   ): Promise<{ id: string; idleExpiresAt: Date; absoluteExpiresAt: Date; replaced: number }> {
     const now = Date.now();
@@ -262,7 +264,9 @@ export class SessionService {
       },
       data: { revoked_at: new Date(now) },
     });
-    const absoluteExpiresAt = new Date(now + input.absoluteMs);
+    const absoluteExpiresAt = new Date(
+      Math.min(now + input.absoluteMs, input.notAfter?.getTime() ?? Number.POSITIVE_INFINITY),
+    );
     const idleExpiresAt = new Date(Math.min(now + input.idleMs, absoluteExpiresAt.getTime()));
     const id = uuidv7();
     await trx.session.create({

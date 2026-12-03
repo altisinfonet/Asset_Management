@@ -3399,6 +3399,67 @@ S_.Me.required.push('mfa_policy');
 }
 // [STK] END
 
+// [M4-TOPS-02] BEGIN - switch organisation on web and phone (ED-59)
+{
+  const MFA_METHODS = arr(en(['totp', 'recovery_code']));
+  S_.OrganisationChoice = obj({
+    slug: str({ description: 'The organisation\'s short name (as `tenant_slug` of the sign-in).' }),
+    name: str(),
+    current: bool({ description: 'The organisation this sign-in is in (always the first entry).' }),
+    mfa_required: bool({ description: 'Switching there asks for that login\'s own second factor (a TOTP code or one of its recovery codes). Always false for the current one.' }),
+  }, ['slug', 'name', 'current', 'mfa_required']);
+  S_.OrganisationList = obj({
+    data: arr(S('OrganisationChoice'), { description: 'The current organisation first, then every organisation a switch can reach, by name. One entry: nothing to switch to (clients hide Switch organisation).' }),
+  }, ['data']);
+  S_.SwitchOrganisationRequest = obj({
+    tenant_slug: str({ pattern: '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$', description: 'The organisation to switch to (`slug` of `GET /v1/auth/organisations`).' }),
+    method: en(['totp', 'recovery_code'], { description: 'With `code`: answers an `mfa_required` step with the TARGET login\'s second factor.' }),
+    code: str({ minLength: 1, maxLength: 256, description: 'The 6-digit TOTP code or a recovery code of the target login. Sent with `method`, or not at all.' }),
+  }, ['tenant_slug'], { additionalProperties: false });
+  S_.SwitchOrganisationResponse = obj({
+    status: en(['authenticated', 'mfa_required']),
+    csrf_token: str({ description: 'For `authenticated`: the new session\'s CSRF token (the old one died with the old session).' }),
+    user: S('User'),
+    tenant: S('TenantChoice'),
+    mfa: obj({ methods: MFA_METHODS }, ['methods'], { description: 'For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet; the current session still works.' }),
+  }, ['status']);
+  S_.MobileSwitchOrganisationResponse = obj({
+    status: en(['authenticated', 'mfa_required']),
+    tokens: { ...S('MobileTokenResponse'), description: 'For `authenticated`: the token pair of the new sign-in (same shape as `POST /v1/auth/mobile/token`). The old access and refresh tokens no longer work.' },
+    mfa: obj({ methods: MFA_METHODS }, ['methods'], { description: 'For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet.' }),
+  }, ['status']);
+
+  const RULES = 'A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation\'s own hostname (`403`). ED-59.';
+  const SWITCH_ERRORS = {
+    403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required'], text: 'Not a signed-in person of the right kind (an API key, or the other client), a bad CSRF token, a limited session, or an organisation\'s own hostname.' },
+    404: { codes: ['not-found'], text: 'No reachable login of this email in that organisation (none, disabled, never taken up, locked, organisation suspended or unknown).' },
+    409: { codes: ['conflict'], text: 'That is the organisation this sign-in is already in.' },
+    422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed body (`method` without `code` or the reverse), or the target login\'s code is wrong or was already used.' },
+    429: THROTTLED,
+  };
+  addOp('/v1/auth/organisations', 'get', {
+    tag: 'Auth', id: 'listMyOrganisations', summary: 'List my organisations', selfService: true, hasId: false,
+    description: 'The organisations the caller\'s email can be signed in to (M4-TOPS-02): the current one, then those `POST /v1/auth/switch` (browser) or `POST /v1/auth/mobile/switch` (phone) can reach. Only the caller\'s own logins; one entry means there is nothing to switch to. On an organisation\'s own hostname only the current one is listed.',
+    problems: { 403: { codes: ['forbidden', 'mfa-enrolment-required'], text: 'Needs a signed-in person (browser session or phone), not an API key, and a full session.' } },
+    success: { 200: okResp(200, 'The organisations.', S('OrganisationList'), { replay: false }) },
+  });
+  addOp('/v1/auth/switch', 'post', {
+    tag: 'Auth', id: 'switchOrganisation', summary: 'Switch organisation (browser)', selfService: true, idem: 'none', hasId: false,
+    description: 'Opens a new browser session in another organisation of the caller\'s email and ends the current one (new cookie, new `csrf_token`). Browser sessions only; the mobile app uses `POST /v1/auth/mobile/switch`. ' + RULES + SECRET_NOTE,
+    body: jsonBody(S('SwitchOrganisationRequest'), true, { tenant_slug: 'globex' }),
+    problems: SWITCH_ERRORS,
+    success: { 200: { description: 'Switched (with the new session cookie), or the target login\'s second factor is needed.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('SwitchOrganisationResponse') } } } },
+  });
+  addOp('/v1/auth/mobile/switch', 'post', {
+    tag: 'Auth', id: 'mobileSwitchOrganisation', summary: 'Switch organisation (mobile app)', selfService: true, idem: 'none', hasId: false,
+    description: 'The phone\'s sign-in moves to another organisation of the caller\'s email: a new access and refresh token for the same device and client, and every token of the current sign-in stops working. Needs the mobile access token. ' + RULES + SECRET_NOTE,
+    body: jsonBody(S('SwitchOrganisationRequest'), true, { tenant_slug: 'globex' }),
+    problems: SWITCH_ERRORS,
+    success: { 200: okResp(200, 'Switched (with the new tokens), or the target login\'s second factor is needed.', S('MobileSwitchOrganisationResponse'), { replay: false }) },
+  });
+}
+// [M4-TOPS-02] END
+
 // ---------------------------------------------------------------- prune unused components, order, emit
 const text =() => JSON.stringify({ paths: doc.paths, security: doc.security });
 function prune() {

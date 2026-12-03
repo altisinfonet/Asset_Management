@@ -1,7 +1,8 @@
 import { Body, Controller, Header, HttpCode, Post } from '@nestjs/common';
 import { ZodValidationPipe } from '../platform/index.js';
-import { NoIdempotencyKey, Public } from './access.js';
-import { Client, type ClientInfo } from './auth-context.js';
+import { NoIdempotencyKey, Public, SelfService } from './access.js';
+import { type AuthContext, Client, type ClientInfo, CurrentAuth } from './auth-context.js';
+import { switchOrganisationSchema, type SwitchOrganisationBody } from './auth.schemas.js';
 import { AuthService } from './auth.service.js';
 import {
   type MobileAuthorizeBody,
@@ -13,6 +14,7 @@ import {
   mobileTokenSchema,
 } from './mobile-auth.schemas.js';
 import { MobileTokenService } from './mobile-token.service.js';
+import { OrganisationSwitchService } from './organisation-switch.service.js';
 
 const NoStore = () => Header('Cache-Control', 'no-store');
 
@@ -25,6 +27,7 @@ export class MobileAuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly tokens: MobileTokenService,
+    private readonly switcher: OrganisationSwitchService,
   ) {}
 
   @Post('authorize')
@@ -88,5 +91,22 @@ export class MobileAuthController {
     @Client() client: ClientInfo,
   ): Promise<void> {
     await this.tokens.revoke(body.token, body.client_id, client);
+  }
+
+  /**
+   * M4-TOPS-02 (ED-59): the phone's sign-in moves to another organisation of the same email: a new
+   * token pair for the same device, and the current sign-in ends. Needs the phone's access token.
+   */
+  @Post('switch')
+  @SelfService()
+  @NoIdempotencyKey()
+  @HttpCode(200)
+  @NoStore()
+  switchOrganisation(
+    @CurrentAuth() auth: AuthContext,
+    @Client() client: ClientInfo,
+    @Body(new ZodValidationPipe(switchOrganisationSchema)) body: SwitchOrganisationBody,
+  ) {
+    return this.switcher.switchMobile(auth, body, client);
   }
 }

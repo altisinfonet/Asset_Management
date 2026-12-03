@@ -59,6 +59,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-53 | Stocktake on the web (0.3.5): **Stocktakes** in the sidebar for `stocktake:read`; the list, New stocktake by place, saved filter or category; one stocktake with live counts, scan or type to confirm (a key per scan), the filter tabs incl. Misplaced, Found / Missing / Undo, per-item and bulk resolutions kept in the tab until Finish, Finish with defaults and overrides, Cancel, the variance CSV; no `If-Match` on complete and cancel (M3-STK-03) | M3 | API filter `misplaced=true` on the items and their CSV (contract, API.md, api-client); web only otherwise |
 | ED-54 | Stocktake, checked-out assets (0.3.5, founder report): an unexpected item says why (`unexpected_reason` checked_out with the holder and due date / elsewhere / in_place), read from the asset's open custody period, not stored, so items counted before the fix read correctly; never a Move to where an asset is registered; resolution `check_in` through the custody service (`asset:checkin`, scope-aware); Flag for review stored on the server and set or cleared from the phone or the web; counts checked_out / flagged / needs_attention; phone sheet and web tab "Checked out, found here" | M3 | migration 0231 (`schema.sql`, `data_model.md`); contract `flagStocktakeItem` and new item / count fields (API.md, api-client) |
 | ED-55 | The app redesigned (0.3.6): the phone's own palette `tokens.mobile` (dark from the design, a matching light scheme, AA-checked; the web untouched), System / Light / Dark and five accent presets chosen on Me and kept on the phone, Inter and JetBrains Mono bundled, five tabs (Home, Assets, raised Scan, Loaners, Me; Assets for `asset:read`, Loaners for `loaner:checkout`), the Assets tab on `GET /v1/assets`, Home counts and a 12-week trend from the new `GET /v1/assets/summary` (each count the total of an asset-list filter; the trend from `created_at` / `archived_at` with the current location's scope) | M3 | contract `getAssetSummary` (API.md, api-client), web mock; `tokens.json` namespace `mobile`; app deps @expo/vector-icons, expo-linear-gradient, react-native-svg, expo-font, @expo-google-fonts (in Expo Go or JavaScript only); no migration |
+| ED-56 | The minimum app version (0.3.6): the app sends `X-App-Version` on every request; the API answers `X-App-Min-Version` (`MOBILE_MIN_APP_VERSION`) and `X-App-Latest-Version` (new `MOBILE_LATEST_APP_VERSION`) on those responses and refuses an older app with `426 app-update-required` before authentication (capabilities, health, version exempt; requests without the header never checked); `GET /v1/capabilities` gains `latest_app_version`; the app shows Update required over everything (the retry queue kept and sent after the update) and a dismissable "newer version" banner; store, privacy and support links from app config | M3 | contract (problem code, 426 on every operation, two headers, `latest_app_version`; API.md, api-client), web mock; no migration, no new app module |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -1634,4 +1635,55 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   `checkMobileContrast` / `checkMobileAccentContrast`. App dependencies @expo/vector-icons 15.1.1, expo-linear-gradient
   58.0.4, react-native-svg 15.16.0, expo-font 58.0.12, @expo-google-fonts/inter 0.4.2 and jetbrains-mono 0.4.1. Tests:
   AUDIT B.49.
+- **Milestone.** M3 (0.3.6).
+
+## ED-56. The minimum app version: `X-App-Version`, `426 app-update-required`, Update required
+
+- **Decision** (0.3.6, M3-QA-03 minimum-version part; F-08 keeps over-the-air updates and their signing for M6).
+  - **Where the server says it.** Both in `GET /v1/capabilities` (`mobile.min_app_version` as before, new
+    `mobile.latest_app_version`, `null` when not configured), which the Connect screen already reads, and on **every
+    answer to a request that carried `X-App-Version`**: `X-App-Min-Version` and, when configured,
+    `X-App-Latest-Version`. A signed-in app therefore learns a raised minimum on its next request (a tab switch, the
+    app back to the front, a drain of the queue), without a restart and without an extra call. No credential is needed
+    to read either, and both are the same for every tenant (environment, not tenant settings).
+  - **Enforcement.** A request whose `X-App-Version` (`a.b.c`) is below the minimum is refused with **`426`**, problem
+    `app-update-required` (extension `min_app_version`, and `latest_app_version` when set), by a Fastify `onRequest`
+    hook that runs before routing and authentication, so nothing is read or written and an old app's queued write can
+    never be applied with a semantic the server no longer has. Exempt: `/v1/capabilities`, `/v1/health`,
+    `/v1/version`, `/v1/openapi.json`, `/healthz`, `/readyz`. A request without the header (the web app, scripts,
+    integrations, apps up to 0.3.5) or with a malformed one is never checked, so the web is unaffected. The status is
+    426 although no protocol `Upgrade` is offered: a distinct status lets every client (and a proxy log) tell "update
+    the app" from a refusal without reading the body; the contract documents it on every operation.
+  - **Configuration.** `MOBILE_MIN_APP_VERSION` (default `0.3.1`, unchanged) and new `MOBILE_LATEST_APP_VERSION`
+    (default unset: no banner); a latest older than the minimum is refused at start-up. The app version is also put on
+    the request context, so every log line of the request carries `app_version`.
+  - **The phone.** `src/lib/app-version.ts` (plain TypeScript, also run by the live tests in Node): the
+    `AppVersionGate` and a `fetch` wrapper; `src/lib/app-update.ts`: the app's one gate (reset when the server
+    changes), passed to the `AuthClient` by the session. The wrapper adds `X-App-Version` (app config `expo.version` through expo-constants) to every request to the server (sign-in,
+    tokens, API calls, the Connect checks; never the presigned photo upload, another host) and reads the headers and
+    the 426. The `AuthClient` turns a 426 into `UpdateRequiredError`, a kind of `NetworkError`: to the retry queue it
+    is "no answer", so the action stays queued with its key and body (state waiting, "Waiting for the app update") and a
+    drain stops at the first refusal; photos waiting for upload are kept the same way. The sign-in and the queue
+    survive: nothing is wiped. **Update required** (`UpdateRequiredScreen`, in the 0.3.6 design system, `accessibilityViewIsModal`, the
+    screens underneath hidden from screen readers but kept mounted) says the version the phone has and the one
+    needed, how many actions are kept, and how to update: **Update the app** opens the store page of the platform
+    from `expo.extra.links.storeIos` / `storeAndroid`; in Expo Go (no store page for this app) or while no store link
+    is set it explains how to load the newer version. **Check again** reads the capabilities and, if the minimum was
+    lowered, lets the app go on and sends the queue. Between the minimum and the latest release Home shows "A newer
+    version is available" with **Not now**, remembered per version (`at.update-dismissed.v1`); Me > About shows the
+    version and "x.y.z available" / "Update required". The Connect screen's "app too old" names both versions.
+  - **Links from app config.** `expo.extra.links` (`storeIos`, `storeAndroid`, `privacy`, `support`; HTTPS only, empty
+    until the founder publishes them, F-24 / F-11 / F-27) feed Update required and Me's new **About** rows (App version,
+    Privacy policy, Help and support), the in-app links the stores require (store-readiness.md).
+- **Rationale.** The capabilities alone are read only at Connect; a header on every answer reaches a phone that stays
+  signed in for weeks, at no cost and with no polling. Refusing on the server protects data from an app that no longer
+  matches the API even if the app's own check failed; keeping refused writes in the queue honours ED-47 ("nothing the
+  person did is lost"). Store pages belong to the one store app, not to a tenant, so they live in app config.
+- **Consequences.** Contract: problem code `app-update-required` (426), response `AppUpdateRequired` on every operation
+  built by `addOp`, headers `AppMinVersion` / `AppLatestVersion`, `Problem.min_app_version` / `latest_app_version`,
+  `CapabilitiesResponse.mobile.latest_app_version` (required, nullable), a "Mobile app version" section in the
+  description; API.md and api-client regenerated; shared schema and header names in `@assettracker/schemas`; web mock
+  `GET /v1/capabilities` (the web never calls it). `app.json`: `extra.links`, and from the store-readiness assessment
+  `ios.config.usesNonExemptEncryption: false`, `android.blockedPermissions`, reworded permission texts. No migration,
+  no new app module (Expo Go). Tests: AUDIT B.52.
 - **Milestone.** M3 (0.3.6).

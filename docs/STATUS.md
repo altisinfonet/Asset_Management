@@ -386,6 +386,19 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
 - Founder's phone check of the [0.3.6 section of m3-checklist.md](acceptance/m3-checklist.md#036-checklist-the-app-redesigned)
   (2026-12-03, Android): "more or less OK"; issues or design changes to be reported later. 👤 An iPhone run is still
   open.
+- **Update required and store readiness** (branch `m3-store-minversion`, unreleased, in 0.3.6; ED-56, AUDIT B.52):
+  - the app sends its version with every request; when the server needs a newer one (`MOBILE_MIN_APP_VERSION`) a
+    full-screen **Update required** appears (the queue is kept and sent after the update), and a dismissable "A newer
+    version is available" on Home (`MOBILE_LATEST_APP_VERSION`); the API refuses an older app with `426
+    app-update-required`; the web is never checked (M3-QA-03, minimum-version part);
+  - [store-readiness.md](engineering/store-readiness.md) (M3-QA-02): 24 App Store / Play rules with status, evidence
+    and owner (6 OK, 7 fixed now, 12 founder tasks, 2 at M6); fixed in the app: permission texts, unused Android
+    permissions removed, the encryption answer, Me > About with Privacy policy and Help and support links;
+  - 👤 Founder: steps 6-9 of the 0.3.6 checklist (Update required on the phone by setting the variable on the stack);
+    the founder's store list in store-readiness.md section 4 (F-11, F-15, F-24, F-27, F-30).
+- **M3 remaining:** store builds (M3-MOB-02, needs F-06 / F-07 / F-08 / F-30), the device test matrix (M3-QA-01),
+  web camera scanning (M3-WEB-01, Should), the founder's field acceptance (M3-QA-04); EAS Update and its signing
+  decide at M6 (F-08).
 
 ## 4. Waiting on the founder 👤
 

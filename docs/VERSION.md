@@ -66,9 +66,27 @@ modules are all in Expo Go or JavaScript only). Verification: [AUDIT.md](AUDIT.m
 - **Design tokens for the phone** (`tokens.json` namespace `mobile`): the dark palette of the design, a matching light
   scheme and the five accent presets, with a WCAG AA contrast test over every pair, scheme and preset. The web's
   tokens and look are unchanged.
+- **Update required** (M3-QA-03, ED-56; branch `m3-store-minversion`, [AUDIT.md](AUDIT.md) B.52): the app sends its
+  version (`X-App-Version`) with every request; when the server needs a newer app it shows a full-screen **Update
+  required** with the version the phone has and the one needed, a button to the store page (in Expo Go: how to load the
+  newer version) and **Check again**. Actions waiting in the retry queue are kept and sent after the update. A gentle
+  **"A newer version is available"** banner on Home (Not now, remembered per version) when the server knows a newer
+  release.
+- **API: the minimum app version on every app request.** Answers to a request with `X-App-Version` carry
+  `X-App-Min-Version` and `X-App-Latest-Version`; an older app gets `426 app-update-required` before anything runs
+  (capabilities, health and version stay open). New setting `MOBILE_LATEST_APP_VERSION`; `GET /v1/capabilities` gains
+  `latest_app_version`. Requests without the header (the web, scripts) are unaffected. In the web mock too.
+- **Me > About**: the app version (with "x.y.z available" or "Update required"), **Privacy policy** and **Help and
+  support**, opening the links set in the app's configuration ("Not published yet" until the founder publishes them).
+- **Store-readiness assessment** ([engineering/store-readiness.md](engineering/store-readiness.md), M3-QA-02): every
+  App Store and Google Play rule that applies, with status, evidence and owner, the draft privacy answers and the
+  founder's list.
 
 ### Changed
 
+- **App permissions for the store builds** (M3-QA-02): the camera and photo texts name every place a photo is attached
+  (check-out, check-in, repair, new asset); Android removes the media, storage and microphone permissions the app
+  never uses (photos are chosen with the system picker); iOS declares no non-exempt encryption. No change in Expo Go.
 - **Every phone screen in the new design**: Connect, Sign in and the two-step step, Home, Scan, the asset card, the
   check-out, check-in and transfer sheets and their done state, the repair sheet, the loaner pools and the loan desk,
   the retry queue and its banner, Me, Stocktakes, New stocktake and the counting screen, Quick create, Setup QR. Navy

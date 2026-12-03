@@ -1,0 +1,124 @@
+# Store readiness (M3-QA-02)
+
+What the App Store and Google Play require of this app, where the app stands today, and who does what before the
+store submission (M6-MOBL-02). Written 2026-12-03 for 0.3.6, while the app still runs only in Expo Go on the founder's
+phones (no store build yet: M3-MOB-02 waits for F-06 / F-07 / F-08).
+
+Status legend: **OK** (meets the rule today), **Fixed** (fixed in the app in 0.3.6 by this assessment), **Founder**
+(needs a founder account, legal text, an asset or a decision; the F-task is named), **M6** (built at the store
+submission, M6-MOBL-01 / 02 / 04).
+
+Guidelines checked on **2026-12-03** (sources at the end). Guideline numbers change; check them again at submission.
+
+## 1. What the app is, for the reviewers' questions
+
+- A business tool for an organisation's IT or facilities staff: scan asset labels, check assets out and in, transfer,
+  loans, repairs, stocktakes, photos. Sign-in is required; there is no content without an account.
+- Accounts are created by the organisation's administrator in the web app (invitation by email). **The app cannot
+  create an account**; it only signs in (email and password, optional TOTP; ED-44). No third-party or social login.
+- No ads, no tracking, no analytics or crash-reporting SDK, no in-app purchase, no payments. HTTPS only in release
+  builds (plain `http://` is accepted only in development, `apps/mobile/src/lib/config.ts` `ALLOW_HTTP`).
+
+## 2. Checklist
+
+| # | Requirement (store, rule) | Status | Evidence (file) | Who / next step |
+|---|---|---|---|---|
+| 1 | Demo account for review (Apple 2.1(a); Play "App access" sign-in details) | **M6** | A Cloud demo tenant with a non-expiring, no-MFA reviewer account is M6-MOBL-01; the review notes also need the server address and a printed sample label QR | Claude builds M6-MOBL-01; founder enters the credentials in App Store Connect and Play Console (F-24) |
+| 2 | Account deletion in the app (Apple 5.1.1(v); Play account-deletion policy, in-app path **and** a web link) | **Founder** (decision) | The app creates no accounts; an administrator can disable and archive a user (`DELETE /v1/users/{id}`), but nothing erases a user, and a user cannot ask for it in the app or on the web | Founder decision with the lawyer (F-11, F-31), recorded as an ADR at M6-MOBL-02. Both rules are worded for apps that **support account creation**, which this app does not, and neither page says anything about accounts an organisation creates. Recommendation: still add a "Delete my account" row on Me that opens a public web page ("ask your administrator, or write to support"), and give the same URL in Play's Data safety form. Say in the review notes that accounts are created and deleted by the organisation's administrator. |
+| 3 | Privacy policy URL in the store listing **and** inside the app (Apple 5.1.1(i); Play privacy policy: public, no login, not a PDF) | **Fixed** (in-app link) / **Founder** (text) | Me > About > Privacy policy opens `expo.extra.links.privacy` (`apps/mobile/app.json`, `src/screens/MeScreen.tsx`); until it is set the row says "Not published yet" | Founder: the policy text with the lawyer (F-11, India DPDP Act F-31), published at a public HTTPS URL on the product domain (F-03); then one line in `app.json` |
+| 4 | Support URL / contact (Apple 1.5; Play contact details) | **Fixed** (in-app link) / **Founder** (page) | Me > About > Help and support opens `expo.extra.links.support`; until set it says "Ask your organisation's administrator" | Founder: support@ mailbox and a support page (F-27), then one line in `app.json` |
+| 5 | Apple App Privacy details ("nutrition label") | **Founder** (form) | Draft answers in section 3 below, derived from what the app sends | Founder fills App Store Connect (F-24); Claude re-checks the draft against the build at M6 |
+| 6 | Google Play Data safety form | **Founder** (form) | Draft answers in section 3 below | Founder fills Play Console (F-24) |
+| 7 | Permission purpose strings (Apple 5.1.1(ii)/(iii); Play permissions policy) | **Fixed** | `app.json` plugin options: camera ("scan asset labels and the setup QR code, and take photos of assets that you attach to a check-out, check-in, repair or new asset"), photo library ("choose photos ... Only the photos you choose are uploaded"); microphone off | Done. The strings now name every place a photo is attached (repairs and new assets were missing) |
+| 8 | Play photo and video permissions (only the system photo picker unless core use) | **Fixed** | The app picks photos with `ImagePicker.launchImageLibraryAsync` (the system picker; `src/lib/photos.ts`) and takes photos in-app with the camera; `android.blockedPermissions` now removes `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` and `RECORD_AUDIO` from the store build | Done (takes effect in EAS builds; Expo Go has its own manifest). Verify the merged manifest of the first build (M3-MOB-02) |
+| 9 | Over-the-air updates only for fixes (Apple 2.5.2: no downloaded code that adds or changes features) | **OK** (policy) / **Founder** (plan) | No EAS Update is configured yet. Policy: an OTA update carries bug fixes and wording only; anything a reviewer would call a feature goes through a store build and review. The minimum-version check (ED-56) is server code and makes a forced store update possible without OTA | Founder decision at M6 on signed updates (F-08: free/Starter unsigned, Production $199/month signed, own server, or none); Claude writes the release checklist line at M6-MOBL-04 |
+| 10 | Minimum app version ("please update") | **Fixed** | ED-56: `X-App-Version` on every request, `426 app-update-required`, the Update required screen, the "newer version" banner | Done in 0.3.6 |
+| 11 | Encryption export compliance (`ITSAppUsesNonExemptEncryption`) | **Fixed** | `ios.config.usesNonExemptEncryption: false` in `app.json`. The app uses only the operating system's TLS (HTTPS), the Keychain / Keystore (expo-secure-store) and hashing / random numbers for PKCE (expo-crypto); no own or bundled encryption library | Done. Founder confirms the answer in App Store Connect at the first upload (it is the developer's legal declaration); re-check if a crypto library is ever added |
+| 12 | Sign in with Apple (Apple 4.8) | **OK** (not required) | The phone signs in only with the organisation's own accounts (email and password, TOTP); 4.8 applies to apps that offer a third-party or social login, and business apps that need an existing enterprise account are exempt | Re-assess when SSO (OIDC / SAML, M6) reaches the phone: an organisation's own identity provider falls under the enterprise exemption; a consumer login (Google, Microsoft personal) would not. Record in the M6 ADR |
+| 13 | Age rating (Apple questionnaire, ratings 4+ / 9+ / 13+ / 16+ / 18+; Play IARC questionnaire) | **Founder** (form) | No objectionable content, no user-to-user chat, no web browsing in the app; expected 4+ and "Everyone" | Founder answers both questionnaires (F-24) |
+| 14 | Play target API level (new apps and updates: Android 16 / API 36 since 2026-08-31) | **OK** | Expo SDK 58 targets API 36 (compile 37) | None; re-check at each SDK upgrade |
+| 15 | Minimum OS versions | **OK** (recorded) | Expo SDK 58: iOS 16.4 or newer, Android 7 (API 24) or newer; build with Xcode 26.4+ (Apple requires Xcode 26 / iOS 26 SDK for uploads since 2026-04-28) | State "iOS 16.4 or later, Android 7 or later" in the listing and the guides; F-02 test phones must be within this |
+| 16 | App icon and splash | **Founder** (assets) | `app.json` has no `icon`, `android.adaptiveIcon` or splash yet (Expo's default icon) | Founder: brand assets (F-15): a 1024 x 1024 PNG without transparency (iOS), an adaptive-icon foreground and background (Android), a 512 x 512 Play icon, a 1024 x 500 Play feature graphic, a splash image. Claude wires them into `app.json` (one change) |
+| 17 | Screenshots per device size | **Founder** (assets) | Apple: iPhone 6.9" (1320 x 2868, 1290 x 2796 or 1260 x 2736 portrait) and, because `ios.supportsTablet` is `true`, iPad 13" (2064 x 2752 or 2048 x 2732); 1 to 10 each. Play: 2 to 8 phone screenshots (each side 320 to 3840 px), tablets 4 or more only if tablets are targeted | Founder decides whether the iPad is supported (keeping `supportsTablet: true` means iPad screenshots and an iPad layout review; `false` runs the app in iPhone mode on iPads); screenshots from the founder's phones or the demo tenant (F-24, F-15). Suggested set: Home, Scan with a card, Check out sheet, Loan desk, Stocktake counting, Queue |
+| 18 | App name, subtitle, keywords, description | **Founder** | Placeholder "Asset Tracker" (`app.json` `name`), bundle id `app.assettracker.mobile` | Founder: product name and colour (F-30), then listing texts (F-24): name (30 characters), subtitle (30), keywords (100, Apple), short description (80, Play), full description |
+| 19 | Minimum functionality (Apple 4.2) | **OK** | Native camera scanning, a retry queue that keeps work without a connection, custody, loans, repairs, stocktakes, photos | None |
+| 20 | Apple privacy manifest (`PrivacyInfo.xcprivacy`, required-reason APIs) | **M6** (check) | Expo SDK packages ship their own manifests; the app adds no tracking and no own required-reason API use | Claude checks the generated manifest of the first EAS build (M3-MOB-02) and adds `ios.privacyManifests` entries only if App Store Connect asks |
+| 21 | Distribution: public or unlisted, not Apple Custom Apps | **Founder** (decision) | One store app serves every organisation and the self-hosted edition (decision 28) | Founder decides public or unlisted at M6-MOBL-02 |
+| 22 | Play closed testing for new developer accounts (12 testers for 14 days, personal accounts created after 2023-11-13) | **Founder** (check) | The plan uses an organisation account (F-07); the policy page does not say that organisation accounts are exempt (not confirmed) | Founder checks in Play Console when the account exists (F-07) and plans 14 days if it applies |
+| 23 | Release builds refuse plain HTTP | **OK** | `ALLOW_HTTP` is `__DEV__` only (`src/lib/config.ts`) | None |
+| 24 | Accessibility of the new Update required screen | **Fixed** | `src/screens/UpdateRequiredScreen.tsx`: a heading, plain sentences, labelled buttons of 48 dp or more, `accessibilityViewIsModal`, the screens underneath hidden from screen readers (`src/ui/UpdateGate.tsx`) | Done (unit tests in `update-screens.test.tsx`) |
+
+**Summary.** OK 6 (rows 9 for the policy, 12, 14, 15, 19, 23), fixed now 7 (rows 3 and 4 in-app links, 7, 8, 10, 11,
+24), founder tasks 12 (rows 2, 3 text, 4 page, 5, 6, 9 plan, 13, 16, 17, 18, 21, 22), at M6 2 (rows 1, 20). Nothing blocks the M3 TestFlight / Play internal-testing builds except the founder's accounts (F-06, F-07, F-08)
+and the name (F-30); the store **submission** (M6) needs rows 1 to 6, 13 and 16 to 18.
+
+## 3. Draft privacy answers (from what the app actually sends)
+
+What leaves the phone, and why. The app has no analytics, advertising or crash-reporting SDK.
+
+| Data | Where it goes | Kept | Linked to the person | Purpose |
+|---|---|---|---|---|
+| Email address, password (sign-in) | The organisation's server | Email as the account (created by the administrator); the password is checked, never stored by the app | Yes | Sign-in |
+| Name, email, role (from the server) | Shown in the app, kept in memory | Memory only on the phone | Yes | App functionality |
+| Access and refresh tokens | Phone's secure store (Keychain / Keystore) | Until sign-out | Yes | Sign-in |
+| A random device id the app makes, the phone's name and platform | The server (the phone in the Security page's session list) | While signed in | Yes | Security (sign-in list, revoke) |
+| Photos the person takes or chooses | The server's file storage, attached to an asset or an action | As the organisation keeps its records | Yes (who uploaded) | App functionality |
+| Asset actions, notes, scans, stocktake counts | The server, with the audit log (who, when, IP address, user agent) | As the organisation keeps its records | Yes | App functionality, security |
+| App version (`X-App-Version`) | The server, in its logs | Log retention | With the request | Compatibility (ED-56) |
+| Scan-to-result timings | **Memory only on the phone**, never sent; wiped at sign-out | No | No | Not collected |
+| Theme, accent, dismissed update banner | Phone only | Until changed | No | Not collected |
+
+**Apple App Privacy (draft).** Data used to track you: none. Data linked to you: Contact Info (Name, Email Address),
+Identifiers (User ID, Device ID), User Content (Photos or Videos, Other User Content), all for **App Functionality**.
+Diagnostics: not collected (no crash or performance SDK; server logs are the organisation's operational records; check
+with the lawyer whether IP address in the audit log needs a line).
+
+**Google Play Data safety (draft).** Collected, not shared, encrypted in transit (HTTPS: yes): Personal info (Name,
+Email address, User IDs), Photos and videos (Photos), Device or other IDs, App activity (Other user-generated content).
+Purposes: App functionality, Account management, Security. Optional or required: required for sign-in; photos
+optional. Deletion: "users can request that data is deleted" with the URL of row 2.
+
+These drafts are not legal advice; the lawyer (F-11, F-31) confirms them with the privacy policy.
+
+## 4. What the founder must provide (in plain words)
+
+1. **Product name and colour** (F-30): before the first TestFlight / Play build.
+2. **Store accounts** (F-06 Apple, F-07 Google, F-08 Expo free account): before the first build.
+3. **Privacy policy** (F-11 with F-31): the text, published at a public HTTPS page on your domain; send Claude the URL.
+4. **Support page and mailbox** (F-27): a public page and support@ address; send Claude the URL.
+5. **Account deletion decision** (row 2): agree with the lawyer how a person asks for their account to be deleted, and
+   publish that page; Claude adds the "Delete my account" row and records the ADR.
+6. **Brand assets** (F-15): app icon 1024 x 1024 without transparency, Android adaptive icon (foreground and
+   background), Play icon 512 x 512, Play feature graphic 1024 x 500, splash image.
+7. **iPad or not** (row 17), **public or unlisted** (row 21): two decisions.
+8. **Store forms** (F-24): App Privacy, Data safety, age rating questionnaires (drafts in section 3), screenshots,
+   listing texts, reviewer notes with the demo account (M6-MOBL-01).
+9. **Store page links**: once the app is live in each store, its App Store and Play URLs go into `app.json`
+   `expo.extra.links.storeIos` / `storeAndroid`, so Update required opens the right page.
+
+## 5. Sources (checked 2026-12-03)
+
+- App Store Review Guidelines: https://developer.apple.com/app-store/review/guidelines/
+- Offering account deletion in your app: https://developer.apple.com/support/offering-account-deletion-in-your-app
+- App privacy details: https://developer.apple.com/app-store/app-privacy-details/
+- Age ratings values: https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions
+- Upcoming requirements (Xcode 26 since 2026-04-28; age-rating questionnaire): https://developer.apple.com/news/upcoming-requirements/
+- Screenshot specifications: https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications
+- Export compliance: https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations
+- Google Play target API level: https://support.google.com/googleplay/android-developer/answer/11926878
+- Play account deletion: https://support.google.com/googleplay/android-developer/answer/13327111
+- Play privacy policy and app access: https://support.google.com/googleplay/android-developer/answer/9859455
+- Play Data safety: https://support.google.com/googleplay/android-developer/answer/10787469
+- Play photo and video permissions: https://support.google.com/googleplay/android-developer/answer/14115180
+- Play testing requirements for new personal accounts: https://support.google.com/googleplay/android-developer/answer/14151465
+- Play content ratings: https://support.google.com/googleplay/android-developer/answer/9859655
+- Play graphic assets: https://support.google.com/googleplay/android-developer/answer/9866151
+- Expo SDK 58 platform versions: https://docs.expo.dev/versions/v58.0.0/ and https://expo.dev/changelog/sdk-58
+- Expo app config (`ios.config.usesNonExemptEncryption`, `android.blockedPermissions`): https://docs.expo.dev/versions/v58.0.0/config/app/
+- Expo and Apple privacy manifests: https://docs.expo.dev/guides/apple-privacy/
+- EAS Update code signing (F-08): https://docs.expo.dev/eas-update/code-signing
+
+Not confirmed from an official page on 2026-12-03 (check at submission): whether Apple 5.1.1(v) and Play's deletion
+policy apply to accounts an organisation creates; whether Play organisation accounts are exempt from the 12-tester
+closed test; the exact required iPhone screenshot set (6.9" vs 6.1"); Apple's icon page (1024 x 1024 without alpha is
+the long-standing rule).

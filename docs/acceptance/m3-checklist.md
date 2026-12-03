@@ -325,10 +325,26 @@ and Appearance.
 | 16  | TalkBack / VoiceOver on: the tab bar, Home's counts, **Appearance**                                                      | Tabs read by name and whether selected (the middle one is **Scan**); the counts read as "Available: 842"; Theme and Accent colour options read as radio buttons with their state                                                   |                   |
 | 17  | In the web app: open the dashboard and the asset list                                                                    | The web looks exactly as before (0.3.6 changes only the phone)                                                                                                                                                                      |                   |
 
+**Update required and Me > About** (ED-56, M3-QA-02 / M3-QA-03; added 2026-12-03, AUDIT B.52). Tested before release
+with API unit and e2e tests (direct and through PgBouncer), the app's unit tests and the live tests with an app older
+than the server's minimum (both fetch variants). On the phone: about 15 minutes. Your app is version **0.3.5** until
+the 0.3.6 release bumps it (Me > **App version** shows which). To make the server need a newer app, add a line to the
+`.env` next to `docker-compose.yml` on the PC and restart only the API: `MOBILE_MIN_APP_VERSION=9.0.0`, then
+`docker compose up -d api` (undo: delete the line, run `docker compose up -d api` again). For the banner:
+`MOBILE_LATEST_APP_VERSION=9.0.0` (without the minimum line).
+
+| #   | Do | You should see | OK / Not OK, note |
+| --- | -- | -------------- | ----------------- |
+| 18  | **Me**: scroll to the card under the scan timings | **App version** with the number, **Privacy policy** "Not published yet", **Help and support** "Ask your organisation's administrator" (both become links once the pages are published) |  |
+| 19  | On the PC add `MOBILE_LATEST_APP_VERSION=9.0.0`, `docker compose up -d api`; on the phone switch tabs, then open **Home** | **A newer version is available**: "Version 9.0.0 is out; this phone has 0.3.x. Load the newer version of the project in Expo Go." with **Not now**; Me > **App version** shows **9.0.0 available**. Tap **Not now**: the banner goes, and stays away after closing and reopening the app |  |
+| 20  | Replace that line with `MOBILE_MIN_APP_VERSION=9.0.0`, `docker compose up -d api`. On the phone: airplane mode on, check an asset in (it waits in the queue), airplane mode off, switch tabs | The whole screen is **Update required**: "This phone has version 0.3.x. The server needs version 9.0.0 or newer.", **Nothing is lost**: "1 action is kept on this phone and will be sent after you update.", the Expo Go instructions and **Check again**. The web app works as before |  |
+| 21  | Delete the line on the PC, `docker compose up -d api`; on the phone tap **Check again** | The app is back where it was, still signed in; the waiting check-in is sent (the queue is empty; on the web the asset is checked in exactly once) |  |
+
 ### Wrap-up 0.3.6
 
-- [ ] Steps 1-17 done on an iPhone
-- [ ] Steps 1-17 done on an Android phone
+- [ ] Steps 1-21 done on an iPhone
+- [ ] Steps 1-21 done on an Android phone
+- [ ] Steps 19-21: the `.env` lines removed again afterwards
 - [ ] Step 3: Home's numbers equal the web's (write both down)
 - [ ] Step 8: every accent readable in light and dark (note any that is hard to read)
 - [ ] Anything that differs from the design you want changed is written down for Claude

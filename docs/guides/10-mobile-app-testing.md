@@ -153,7 +153,15 @@ emulator is needed.
    enter the current code from your authenticator app (setup key `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP`, as in the web
    walk-through). The code is sent by itself after the sixth digit. **Use a recovery code** is there too.
 
-12. **Sign out** on the **Me** tab. The app goes back to **Sign in**; the web app's Security page no longer lists the phone.
+12. **"Update required"** (0.3.6). The app tells the server its version with every request. When the server needs a
+    newer app, the whole screen becomes **Update required** with the version the phone has and the one needed; actions
+    waiting to send are kept and go out after the update. In Expo Go there is no store page: the screen explains how to
+    load the newer version (close Expo Go and open the project again). To see it, add `MOBILE_MIN_APP_VERSION=9.0.0` to
+    the `.env` on the PC and run `docker compose up -d api`; delete the line and run the command again to go back, then
+    tap **Check again**. `MOBILE_LATEST_APP_VERSION=9.0.0` instead shows the gentle **A newer version is available** on
+    Home (**Not now** hides it for that version). **App version**, **Privacy policy** and **Help and support** are at
+    the bottom of **Me** (the two links say "Not published yet" until the pages exist).
+13. **Sign out** on the **Me** tab. The app goes back to **Sign in**; the web app's Security page no longer lists the phone.
 
 13. When you are done, stop Metro with **Ctrl+C** in the terminal.
 

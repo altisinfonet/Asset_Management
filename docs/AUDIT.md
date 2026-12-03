@@ -152,6 +152,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.49 | 2026-12-03 | The app redesigned (ED-55; unreleased, in 0.3.6) | Every phone screen in the founder's design with a light scheme, System / Light / Dark and five accent presets on Me (kept on the phone), five tabs with the Assets list, Home counts and a 12-week trend from the new `GET /v1/assets/summary` (each count equal to an asset-list total in scope); the phone's palette in `tokens.mobile`, the web unchanged; WCAG AA over 59 pairs per scheme and every preset; API e2e 906/906 direct and pooled (new summary 7), perf 50,000 assets p95 184 ms, API unit 705, web unit 1000, mock 910/910, real-stack 102 (+1 skipped), mobile unit 332, live 91 (+2 skipped), turbo 24/24 |
 | B.50 | 2026-12-03 | Automated run of the 0.3.4 and 0.3.5 phone checklists (no version) | The real app walked through both checklists on a fresh stack (both fetch variants, directly and through the web proxy), the web steps with Playwright and Chrome, a second phone, airplane mode by the chaos proxy, real photos; 0.3.4: 16 OK, 1 Not OK (the open pool's Overdue badge), 3 need the phone; 0.3.5: 14 OK, 3 need the phone; three phone-UI findings reported (not fixed), nine checklist texts corrected; no API, web or app change |
 | B.51 | 2026-12-03 | The three phone-UI findings of B.50 fixed (unreleased, in 0.3.6) | The loan desk's badges are read again after every loan and return, a saved one sent, the desk in front again; offline a scanned QR label reads "the scanned label" (or the tag an earlier answer named) on the desk, the stocktake and the queue, and the sent line names the tag; the scanner drops its old answer on every return; no API change; mobile unit 346, live 95 (+2 skipped) both fetch variants, turbo 24/24 |
+| B.52 | 2026-12-03 | The minimum app version and the store-readiness assessment (unreleased, in 0.3.6) | `X-App-Version` on every app request, `X-App-Min-Version` / `X-App-Latest-Version` on the answers, `426 app-update-required` for an older app (web never checked), Update required with the queue kept, the newer-version banner, Me > About; store-readiness.md (24 rows: 6 OK, 7 fixed, 12 founder, 2 at M6), permission texts, Android blockedPermissions, encryption answer; ED-56; API e2e 911 direct and pooled, mobile unit 363, live 99 (+2 skipped) both fetch variants, turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2247,6 +2248,58 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Results:** mobile unit 346 (34 suites; 332 before), lint and typecheck clean; on a fresh compose project `atfix` (ports 48000-48999, demo seed) every live suite with both walks, both fetch variants, directly on the API: **95 passed, 2 skipped** (the real 15-minute expiry), as in B.50; `check:expo-go` and `check:react` clean; `format:check` clean; turbo `lint typecheck test build --force` 24/24. The stack was removed afterwards (`down -v`, its images and `.env` deleted).
 - **Docs:** the checklist expects the fixed behaviour again (0.3.4 steps 7, 8, 13, 14; 0.3.5 step 9); the run file marks
   the findings fixed with their commits; VERSION "Unreleased (in 0.3.6)" Fixed; STATUS.
+
+### B.52 The minimum app version and the store-readiness assessment - 2026-12-03 (unreleased, in 0.3.6)
+
+- **Scope:** branch `m3-store-minversion` from `main` `a266d9a`, rebased on `c0c5578` (docs only). M3-QA-03 (the
+  minimum-version part; EAS Update and its signing stay for M6, F-08) and M3-QA-02. Decision ED-56. No migration; the
+  app still runs in Expo Go (no new module; `check:expo-go`, `check:react` clean).
+- **API:** `src/platform/app-version-check.ts`, a Fastify `onRequest` hook registered in `createApiApp`: a request with
+  a well-formed `X-App-Version` gets `X-App-Min-Version` (and `X-App-Latest-Version` when set); below the minimum it is
+  answered `426` problem `app-update-required` (extensions `min_app_version`, `latest_app_version`) before routing,
+  authentication and any database access, except `/v1/capabilities`, `/v1/health`, `/v1/version`, `/v1/openapi.json`,
+  `/healthz`, `/readyz`. No header (web, scripts) or a malformed one: never checked. `MOBILE_LATEST_APP_VERSION`
+  (optional, never older than `MOBILE_MIN_APP_VERSION`, refused at start-up otherwise); `GET /v1/capabilities`
+  `mobile.latest_app_version`; `app_version` on every log line of the request. Compose and `.env.example` pass both
+  variables (the founder's stack needs them to try the screen).
+- **Contract:** `gen.mjs`: problem code `app-update-required` (426), response `AppUpdateRequired` on every `addOp`
+  operation (226 operations), headers `AppMinVersion` / `AppLatestVersion`, `Problem.min_app_version` /
+  `latest_app_version` (the example was refused by Redocly without them), `CapabilitiesResponse.mobile.latest_app_version`
+  (required, nullable), a "Mobile app version" section; openapi.yaml, API.md, api-client regenerated; shared schema and
+  header names in `@assettracker/schemas`; web mock `GET /v1/capabilities` (contract parity; the web never calls it).
+- **Phone:** `lib/app-version.ts` (gate, `versionedFetch`; plain TypeScript, so the live tests run it in Node) and
+  `lib/app-update.ts` (the app's gate, the hook, the banner memory `at.update-dismissed.v1`); the session passes the gate
+  to `AuthClient`, which turns a 426 into `UpdateRequiredError` (a `NetworkError`), so the retry queue keeps the action
+  ("Waiting for the app update"), a drain stops at the first refusal and photos wait too; the Connect checks send the
+  header and name both versions when the app is too old. `UpdateRequiredScreen` over the whole app (`UpdateGate` in the
+  root layout; the stack stays mounted and hidden from screen readers), `UpdateAvailableBanner` on Home, Me > About.
+  First version found a problem: importing the gate into `auth-client.ts` pulled `expo-constants` into the Node live
+  tests (every `live-js` suite failed to load); split into the two modules, the gate injected by the session. The first turbo run failed the API lint (`app.ts` imported the hook from inside `platform`); it is exported through the platform facade.
+- **Store readiness:** `docs/engineering/store-readiness.md`, guidelines checked on the web on 2026-12-03 (sources
+  listed; what could not be confirmed is said). Fixed in the app: camera and photo texts name every place a photo is
+  attached (repairs and new assets were missing), `android.blockedPermissions` (media, storage, microphone; the system
+  photo picker needs none), `ios.config.usesNonExemptEncryption: false`, Privacy policy and Help and support on Me
+  from `expo.extra.links`, the update screen's accessibility. Founder tasks folded into F-24 (no new F number).
+- **Tests:** API unit `app-version-check.test.ts` (6: compare, header parsing, 426 body and headers, exempt path, no
+  header, config); API e2e `test/auth/app-version.e2e.test.ts` (5: capabilities and probes to an old app, sign-in
+  refused before the password, a signed-in phone told on its next request and its write refused and not applied, web
+  and malformed header unchecked, numeric compare) and `mobile-auth` expects `latest_app_version: null`; the contract
+  observer saw no undocumented status. Mobile unit: `lib/app-version.test.ts` (gate, fetch wrapper, AuthClient and
+  sign-in refused, the queue kept and sent once after, links) and `screens/update-screens.test.tsx` (the screen, store
+  vs Expo Go, the overlay and Check again, the banner and its memory, Me > About). Live:
+  `integration/live-app-version.test.ts`, an app **0.3.0 against the server's minimum 0.3.1** (the same as raising the
+  minimum above the app): Connect says app-too-old with the version, the sign-in is refused, a signed-in phone's
+  check-out is kept in the queue (key unchanged, nothing applied on the server), and after the "update" (0.3.6 over the
+  same queue file and tokens) it is sent exactly once. Web mock unit test of the capabilities.
+- **Results:** API unit 711 (59 files); API e2e **911/911 direct** and **911/911 through PgBouncer** on the fresh
+  compose project `atstore` (ports 49000-49999; one fresh stack, the pooled run after the direct one), 0 skipped (906
+  before; +5); mobile unit **363** (36 suites; 346 before); `test:live` against `atstore` **99 passed, 2 skipped** (95 before; +4; the 2 are the real 15-minute expiry), both fetch
+  variants; web unit 1001, web mock e2e **910/910**; contract: `gen.mjs` output committed, `gen-api-md --check`, api-client
+  `generate:check`, Redocly 2.79.0 valid (0 warnings); `pnpm install --frozen-lockfile`, `format:check`, turbo `lint
+  typecheck test build --force` **24/24**. The stack was removed afterwards (`down -v`, its images deleted).
+- **Not verifiable here:** the screen on a real phone and in Expo Go, opening a real store page (no store links yet),
+  `blockedPermissions` and the encryption key (they act only in EAS builds, M3-MOB-02): the 0.3.6 checklist steps
+  18-21 and the first store build.
 
 ## C. Open items
 

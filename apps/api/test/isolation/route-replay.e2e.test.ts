@@ -543,6 +543,30 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         notFound('POST', `/v1/loans/${c.loanId}/extend`, { expected_return: '2099-01-01' }),
       ],
       'get /v1/loaners/dashboard': [list('/v1/loaners/dashboard')],
+      // ---- M4-TOPS-03 (ED-60): the organisation's name and currency and its set-up guide are B's own; A's are
+      // checked untouched at the end (ETag of the organisation, the whole guide document)
+      'get /v1/settings/organisation': [list('/v1/settings/organisation')],
+      'put /v1/settings/organisation': [
+        {
+          method: 'PUT',
+          url: '/v1/settings/organisation',
+          body: { name: 'B renamed by the replay', base_currency: 'EUR' },
+          expect: [200],
+        },
+      ],
+      'get /v1/onboarding': [list('/v1/onboarding')],
+      'post /v1/onboarding/start': [{ method: 'POST', url: '/v1/onboarding/start', expect: [200] }],
+      'post /v1/onboarding/dismiss': [
+        { method: 'POST', url: '/v1/onboarding/dismiss', expect: [200] },
+      ],
+      'put /v1/onboarding/steps/:step': [
+        {
+          method: 'PUT',
+          url: '/v1/onboarding/steps/details',
+          body: { state: 'done' },
+          expect: [200],
+        },
+      ],
       'get /v1/settings/custody': [list('/v1/settings/custody')],
       'put /v1/settings/custody': [
         // B changes ITS settings; A's are checked untouched at the end
@@ -1604,6 +1628,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         ),
       ),
       custodySettings: await etag('/v1/settings/custody'),
+      organisation: await etag('/v1/settings/organisation'),
+      onboarding: JSON.stringify((await A.admin.get('/v1/onboarding')).body),
       // custody of A's asset is untouched: the same open assignment and the same history
       assignments: JSON.stringify(
         (await A.admin.get(`/v1/assets/${fx.assetId}/assignments`)).body.data.map(

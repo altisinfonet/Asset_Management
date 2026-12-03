@@ -244,6 +244,17 @@ describe.skipIf(!dbEnabled)(
         'put /v1/settings/files': [
           orgOnly('PUT', '/v1/settings/files', { strip_exif_original: true }),
         ],
+        // M4-TOPS-03 (ED-60): organisation-wide only (`organisation:manage` is never granted by a scoped role)
+        'get /v1/settings/organisation': [orgOnly('GET', '/v1/settings/organisation')],
+        'put /v1/settings/organisation': [
+          orgOnly('PUT', '/v1/settings/organisation', { name: 'Scoped', base_currency: 'EUR' }),
+        ],
+        'get /v1/onboarding': [orgOnly('GET', '/v1/onboarding')],
+        'post /v1/onboarding/start': [orgOnly('POST', '/v1/onboarding/start')],
+        'post /v1/onboarding/dismiss': [orgOnly('POST', '/v1/onboarding/dismiss')],
+        'put /v1/onboarding/steps/:step': [
+          orgOnly('PUT', '/v1/onboarding/steps/details', { state: 'done' }),
+        ],
         'get /v1/settings/custody': [list('/v1/settings/custody')],
         'put /v1/settings/custody': [
           orgOnly('PUT', '/v1/settings/custody', { default_expected_return_days: 3 }),

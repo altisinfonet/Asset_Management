@@ -551,6 +551,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         expect(Object.keys(org).sort()).toEqual(
           [
             'active_assets',
+            'activation',
             'counted_at',
             'created_at',
             'id',
@@ -558,6 +559,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
             'owner_email',
             'owner_status',
             'plan',
+            'setup_guide',
             'slug',
             'status',
             'users',
@@ -578,7 +580,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
           `/v1/operator/organisations?q=${encodeURIComponent(t.slug)}`,
         );
         expect(again.body.data[0].active_assets).toBe(3);
-        // the stored overview holds counts, a name and the first owner, nothing else
+        // the stored overview holds counts, a name, the first owner and the activation timestamps (ED-60), nothing else
         const { rows } = await ownerSql(
           'select * from identity.tenant_overview where tenant_id = $1',
           [t.id],
@@ -587,6 +589,13 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
           [
             'active_assets',
             'created_by',
+            'first_asset_at',
+            'first_label_printed_at',
+            'guide_completed_at',
+            'guide_dismissed_at',
+            'guide_started_at',
+            'guide_status',
+            'hundred_assets_at',
             'name',
             'owner_email',
             'owner_status',
@@ -644,6 +653,68 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
           slug,
         });
         expect([dup.status, dup.body.code]).toEqual([409, 'conflict']);
+      });
+
+      it("shows the activation events and the set-up guide's status, copied by the system with the counts (M4-TOPS-03, ED-60)", async () => {
+        const slug = `op-act-${uniq()}`;
+        const ownerEmail = `owner-${uniq()}@${slug}.example`;
+        const before = testPorts.mail.sent.length;
+        const created = await operator.post('/v1/operator/organisations', {
+          name: 'Activation Org',
+          owner_email: ownerEmail,
+          slug,
+        });
+        expect(created.status, created.raw).toBe(201);
+        expect(created.body.activation).toEqual({
+          first_asset_at: null,
+          hundred_assets_at: null,
+          first_label_printed_at: null,
+        });
+        expect(created.body.setup_guide).toEqual({
+          status: 'open',
+          started_at: null,
+          completed_at: null,
+          dismissed_at: null,
+        });
+        // the invited owner accepts, opens the guide, skips a step and creates the first asset
+        const mail = testPorts.mail.sent
+          .slice(before)
+          .find((m) => m.to === ownerEmail && m.template === 'auth.invitation');
+        const owner = new Client(app);
+        const accepted = await owner.post('/v1/auth/invitations/accept', {
+          token: mailToken(mail!),
+          password: `Pw-${uniq()}-operator-ok`,
+          display_name: 'Owner',
+        });
+        expect(accepted.status, accepted.raw).toBe(200);
+        owner.csrf = accepted.body.csrf_token;
+        expect((await owner.post('/v1/onboarding/start', {})).status).toBe(200);
+        expect((await owner.put('/v1/onboarding/steps/team', { state: 'skipped' })).status).toBe(
+          200,
+        );
+        const categories = await owner.get('/v1/categories');
+        const asset = await owner.post('/v1/assets', {
+          category_id: categories.body.data[0].id,
+          name: 'First laptop',
+        });
+        expect(asset.status, asset.raw).toBe(201);
+        await ownerSql(
+          `update identity.tenant_overview set refreshed_at = now() - interval '2 minutes' where tenant_id = $1`,
+          [created.body.id],
+        );
+        const listed = await operator.get(
+          `/v1/operator/organisations?q=${encodeURIComponent(slug)}`,
+        );
+        const org = listed.body.data[0];
+        expect(org.active_assets).toBe(1);
+        expect(org.activation.first_asset_at).not.toBeNull();
+        expect(org.activation.hundred_assets_at).toBeNull();
+        expect(org.setup_guide.status).toBe('open');
+        expect(org.setup_guide.started_at).not.toBeNull();
+        // the operator role read only its own table: still nothing in schema app
+        await expect(
+          withClient(env.operatorUrl!, (c) => c.query('select * from app.tenant_onboarding')),
+        ).rejects.toThrow(/permission denied/);
       });
 
       it('resends the owner invitation (the old link dies) until the owner accepts; then 409', async () => {

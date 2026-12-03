@@ -309,6 +309,11 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
 - **No API change**; Expo Go only (no new module). AUDIT B.46.
 - 👤 Founder: run the [0.3.4 phone checklist](acceptance/m3-checklist.md#034-checklist-loans-repairs-quick-create),
   including airplane mode during a loan.
+- Automated run of the 0.3.4 checklist (2026-12-03, on the 0.3.6 code; [run file](acceptance/m3-checklist-run-2026-12-03.md),
+  AUDIT B.50): steps 1-6 and 8-17 OK through the real app on a fresh stack (airplane mode by a proxy, real photos, the
+  web with Chrome); step 7 Not OK (the open pool's Overdue badge keeps its old count after a return; reported, not
+  fixed); checklist text corrected (the demo pool lends 2 per borrower). 👤 Steps 18-20 and the camera, vibrations,
+  real airplane mode and phone photos of the others need the phone.
 
 ### v0.3.5 — stocktake ✅ (2026-12-02)
 
@@ -351,6 +356,11 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   airplane mode, a restart of Expo Go), then finish it on the web and look at the CSV; [guide 11](guides/11-stocktake.md)
   explains each screen. Step 4a checks your "Test" stocktake: its 14 checked-out items show as **Checked out, found
   here** once 0.3.5 is deployed on your stack.
+- Automated run of the 0.3.5 checklist (2026-12-03, on the 0.3.6 code; [run file](acceptance/m3-checklist-run-2026-12-03.md),
+  AUDIT B.50): steps 1-13 and 4a OK through the real app with a second phone (the app's code), a scan saved offline and
+  counted once, the app restarted, the web steps and the CSV with Chrome; checklist text corrected (counts at step 7,
+  the tenth label again offline, the summary). 👤 Steps 14-16 and two real phones, real airplane mode, a real restart
+  of Expo Go and the camera need the phone.
 
 ### 0.3.6 — the app redesigned 🟡 (built on branch `mobile-redesign`, waiting for the founder's phone check)
 

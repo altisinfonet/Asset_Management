@@ -150,6 +150,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.47 | 2026-12-02 | A picture picked in the asset form but never saved is deleted (ED-48; unreleased, in 0.3.5) | Founder report: unsaved Photo-field uploads stayed under Attachments. The form deletes every upload of its session that is not saved (a replaced pick at once; Cancel, leaving, closing the tab with a keepalive DELETE); uploads go with `purpose: picture`, marked `pending_picture` (migration 0220, CHECK: only an asset's or model's photo), cleared when set as the picture; the sweep archives and purges marked uploads older than 24 h that are no picture, never Attachments-tab files, custody photos or import files; API e2e 877/877 direct and pooled (new `pending-picture` 14 = 7 x local and MinIO), web unit 946, mock 852/852, real-stack 94/94 (+1 sweep case skipped there, run alone with a 120 s age: 4/4), turbo 24/24 |
 | B.48 | 2026-12-02 | Release 0.3.5: stocktake (M3-STK-01..03; ED-51, ED-52, ED-53) | Migration 0230 (`stocktake`, `stocktake_item`, `stocktake:read`/`stocktake:manage` for technician, asset manager, auditor; never a viewer), 9 operations under Stocktakes, problem `stocktake-closed`, export resource `stocktake_items`; scans classified found / unexpected / unknown (another organisation's or out-of-scope asset reads unknown), no double counting under concurrency, completion through the asset services; phone (MOB-06, every write through the retry queue in order) and web (WEB-18); API e2e 892/892 direct and pooled (new stocktakes 14), perf 2,000 assets / 200 scans p95 27 ms, web unit 984, mock 898/898, real-stack 99/99 (+1 skipped), mobile unit 296, live 85 (+2 skipped), turbo 24/24. Note: checked-out assets found during a stocktake (founder report; ED-54, migration 0231, `flagStocktakeItem`): API e2e 899/899 direct and pooled, web unit 998, mock 910/910, real-stack 102 (+1 skipped), mobile unit 306, live 91 (+2 skipped), turbo 24/24 |
 | B.49 | 2026-12-03 | The app redesigned (ED-55; unreleased, in 0.3.6) | Every phone screen in the founder's design with a light scheme, System / Light / Dark and five accent presets on Me (kept on the phone), five tabs with the Assets list, Home counts and a 12-week trend from the new `GET /v1/assets/summary` (each count equal to an asset-list total in scope); the phone's palette in `tokens.mobile`, the web unchanged; WCAG AA over 59 pairs per scheme and every preset; API e2e 906/906 direct and pooled (new summary 7), perf 50,000 assets p95 184 ms, API unit 705, web unit 1000, mock 910/910, real-stack 102 (+1 skipped), mobile unit 332, live 91 (+2 skipped), turbo 24/24 |
+| B.50 | 2026-12-03 | Automated run of the 0.3.4 and 0.3.5 phone checklists (no version) | The real app walked through both checklists on a fresh stack (both fetch variants, directly and through the web proxy), the web steps with Playwright and Chrome, a second phone, airplane mode by the chaos proxy, real photos; 0.3.4: 16 OK, 1 Not OK (the open pool's Overdue badge), 3 need the phone; 0.3.5: 14 OK, 3 need the phone; three phone-UI findings reported (not fixed), nine checklist texts corrected; no API, web or app change |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2178,6 +2179,44 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Not verifiable here:** the look on a real screen, the fonts and icons in Expo Go, the status bar, following the
   phone's dark mode live, the tab bar over a real home indicator, larger text and the screen readers on a phone: the
   [0.3.6 section of m3-checklist.md](acceptance/m3-checklist.md#036-checklist-the-app-redesigned) 👤.
+
+### B.50 Automated run of the 0.3.4 and 0.3.5 phone checklists - 2026-12-03 (no version)
+
+- **Scope:** branch `m3-checklist-run-034-035` from `main` (`f91a340`), moved onto `main` `93b70d2` (the 0.3.6 redesign,
+  B.49) and every walk re-run there. The [0.3.4](acceptance/m3-checklist.md#034-checklist-loans-repairs-quick-create)
+  and [0.3.5](acceptance/m3-checklist.md#035-checklist-stocktake) sections run as far as they can be without a phone,
+  by the method of the 0.3.1 run (B.41); [run file](acceptance/m3-checklist-run-2026-12-03.md). No API, web or app
+  code changed.
+- **Method:** a fresh compose project `atchk` (ports 47000-47999, demo seed, `down -v` and `up` before each run), the
+  production web export served with `--proxy` on 47080. Two new `live-screens` walks render the real expo-router app
+  with React Native Testing Library: `live-checklist-034.test.tsx` (the demo pool **Chromebook cart**, a badge, three
+  devices, bulk check-in, an overdue return, a loan in "airplane mode" (the chaos proxy refusing every request) sent
+  by **Retry now**, a repair logged and closed, quick-create, the technician, the viewer and a location-limited
+  technician) and `live-checklist-035.test.tsx` (a room with ten printed assets, two never scanned, one from another
+  room and one checked out to a person; the second phone is the app's own stocktake code on another device; the app
+  closed and started again). A picture chosen from the gallery is a real JPEG put with the presigned URL, so ClamAV
+  passes it and the web shows it. Playwright with Chrome checks the web at the moment of the step (a hand-off file):
+  0.3.4 step 4, 0.3.5 step 7 and, after Submit, steps 11 and 13 (the CSV opened), then 0.3.4 steps 8, 10, 11, 13 and
+  the viewer's sidebar.
+- **Results:** directly on the API the walks 4/4 (both checklists, both fetch variants), the browser run 5/5, the other
+  live suites 91 passed (+2 skipped, the real 15-minute expiry); through the web proxy on a second fresh stack every
+  live suite with the walks 95 passed (+2 skipped). 0.3.4: **16 OK, 1 Not OK, 3 need the phone**; 0.3.5 (with 4a): **14 OK, 3 need the phone**.
+- **Found (phone UI, reported, not fixed: the redesign owned those files):** (1) 0.3.4 step 7: after a return on the
+  loan desk the pool's **Overdue** badge keeps the count read when the desk opened (`LoanDeskScreen.tsx` reads the
+  pool once, lines 139-145; `send` re-reads only the loans, line 177); (2) offline, a scanned QR label shows its
+  32-character code instead of the tag in the queued line ("Saved, will send: Lend <code> to …", "Last: <code>
+  Saved"; `LoanDeskScreen.tsx` line 234, `lib/loans-api.ts` line 87, `StocktakeScreen.tsx` lines 411 and 434-439);
+  sent later, the right asset is lent / counted once; (3) back on the scanner from **Create asset** (or its
+  **Cancel**) the old "No asset with that label" stays until **Try again** (`ScanScreen.tsx` lines 116-123 keep
+  `problem`). Suggested fixes are in the run file.
+- **Checklist text corrected:** the demo pool's 2 loans per borrower (0.3.4 steps 4 and 8), the open pool's badges
+  (step 7), the label code offline (0.3.4 step 8, 0.3.5 step 9), **Completed** shown once there is one (0.3.5 step 1),
+  the unexpected sheet's words (step 4), the web's counts at step 7 (Not counted 2, Unexpected 2, Checked out, found
+  here 1), the tenth label scanned again offline (step 9), the finish summary (step 11).
+- **Not verifiable here:** the camera reading badges and labels, vibrations, real airplane mode, photos taken with the
+  phone, two real phones, a real swipe-away of Expo Go, dark mode, larger text and the screen readers: 0.3.4 steps
+  18-20 and 0.3.5 steps 14-16, and the phone parts listed per step in the run file 👤.
+- The stack was removed afterwards (`down -v`, the images and `.env` deleted).
 
 ## C. Open items
 

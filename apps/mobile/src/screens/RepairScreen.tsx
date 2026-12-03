@@ -2,7 +2,7 @@ import type { TypedClient } from '@assettracker/api-client';
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { type AssetCard, cardFromResolve, formatDay } from '@/lib/asset-card';
 import { dateAfter, today } from '@/lib/custody';
 import { type FileUploader, listStatuses, type StatusLabel } from '@/lib/custody-api';
@@ -24,8 +24,15 @@ import {
 } from '@/lib/repairs';
 import { closeDraft, readRepair, repairDraft } from '@/lib/repairs-api';
 import { resolveCode } from '@/lib/scan';
+import {
+  AssetSummary,
+  DoneGlow,
+  DoneMark,
+  SheetHeader,
+  SheetScreen,
+} from '@/screens/CustodyScreen';
 import { Chip, Segmented } from '@/ui/controls';
-import { Banner, Button, Card, Screen, Text, TextField } from '@/ui/kit';
+import { Banner, Button, Screen, Text, TextField } from '@/ui/kit';
 import { PhotoField } from '@/ui/PhotoField';
 import { useTheme } from '@/ui/theme';
 import { usePhotos } from '@/ui/usePhotos';
@@ -39,7 +46,8 @@ import { usePhotos } from '@/ui/usePhotos';
  * checked-out asset cannot open a repair (the server's rule; the web has no forced check-in either):
  * check it in first. **Close**: the finishing date, what was done, the final cost, the status the
  * asset goes back to (the one it had before by default, or a ready status), photos; sent with the
- * repair's ETag. Both go through the retry queue with the key made when the sheet opened.
+ * repair's ETag. Both go through the retry queue with the key made when the sheet opened. Restyled in
+ * 0.3.6 (ED-55) with the custody sheet's surface, header, asset row and done check.
  */
 
 type Mode = 'open' | 'close';
@@ -237,41 +245,32 @@ export function RepairScreen({
     setStep({ kind: 'form' });
   };
 
-  const title =
-    mode === 'open' ? `Log repair ${card?.tag ?? code}` : `Close repair ${card?.tag ?? code}`;
   const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Cancel"
-        onPress={onClose}
-        testID="repair-cancel"
-        style={{ minHeight: t.size.touch, minWidth: t.size.touch, justifyContent: 'center' }}
-      >
-        <RNText
-          style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.semibold }]}
-        >
-          Cancel
-        </RNText>
-      </Pressable>
-      <Text variant="title" testID="repair-title">
-        {title}
-      </Text>
-    </View>
+    <SheetHeader
+      title={mode === 'open' ? 'Log repair' : 'Close repair'}
+      tag={card?.tag ?? code}
+      onCancel={onClose}
+      cancelTestID="repair-cancel"
+      titleTestID="repair-title"
+    />
   );
 
   if (step.kind === 'done') {
     return (
       <Screen testID="repair-done">
-        <View style={{ alignItems: 'center', gap: t.space[2], marginTop: t.space[6] }}>
-          <Text variant="heading" testID="repair-done-title">
-            {mode === 'open' ? 'Repair logged' : 'Repair closed'}
-          </Text>
-          <Text testID="repair-done-line">
-            {mode === 'open'
-              ? `Repair logged for ${card?.tag ?? code}.`
-              : `The repair of ${card?.tag ?? code} is closed.`}
-          </Text>
+        <View style={{ alignItems: 'center', gap: t.space[5], marginTop: t.space[8] }}>
+          <DoneGlow />
+          <DoneMark />
+          <View style={{ alignItems: 'center', gap: t.space[2] }}>
+            <Text variant="display" testID="repair-done-title" style={{ textAlign: 'center' }}>
+              {mode === 'open' ? 'Repair logged' : 'Repair closed'}
+            </Text>
+            <Text testID="repair-done-line" style={{ textAlign: 'center' }}>
+              {mode === 'open'
+                ? `Repair logged for ${card?.tag ?? code}.`
+                : `The repair of ${card?.tag ?? code} is closed.`}
+            </Text>
+          </View>
         </View>
         {step.notes.map((n) => (
           <Banner key={n} tone="warning">
@@ -281,6 +280,7 @@ export function RepairScreen({
         {photos.photos.some((p) => p.status === 'scanning') ? (
           <Text muted>The photo is being checked for viruses; it shows once it is clean.</Text>
         ) : null}
+        <View style={{ flexGrow: 1 }} />
         <Button label="Done" onPress={onClose} testID="repair-close-done" />
       </Screen>
     );
@@ -299,7 +299,12 @@ export function RepairScreen({
             {entry.error?.body ?? ''}
           </Banner>
         ) : (
-          <Banner tone="warning" title="Could not reach the server" testID="repair-queued-banner">
+          <Banner
+            tone="warning"
+            title="Could not reach the server"
+            icon="wifi-off"
+            testID="repair-queued-banner"
+          >
             {`Saved, will retry: ${step.summary}. It is sent when the connection is back; nothing is applied twice.`}
           </Banner>
         )}
@@ -307,11 +312,13 @@ export function RepairScreen({
           <Button
             label="Retry now"
             variant="secondary"
+            icon="refresh-cw"
             onPress={() => void outbox.drain()}
             loading={outbox.snapshot.draining}
             testID="repair-retry"
           />
         ) : null}
+        <View style={{ flexGrow: 1 }} />
         <Button label="Done" variant="secondary" onPress={onClose} testID="repair-close-done" />
       </Screen>
     );
@@ -319,7 +326,7 @@ export function RepairScreen({
 
   if (!card || (!fresh && loadFailed !== 'offline') || (mode === 'close' && !repair)) {
     return (
-      <Screen testID="repair-screen">
+      <SheetScreen testID="repair-screen">
         {header}
         {loadFailed === 'offline' ? (
           <Banner tone="warning" title="No connection to the server" testID="repair-offline">
@@ -334,7 +341,7 @@ export function RepairScreen({
         ) : (
           <ActivityIndicator accessibilityLabel="Loading" color={t.colors.primary.solid} />
         )}
-      </Screen>
+      </SheetScreen>
     );
   }
 
@@ -344,18 +351,27 @@ export function RepairScreen({
   const sending = step.kind === 'sending';
 
   return (
-    <Screen testID="repair-screen">
+    <SheetScreen testID="repair-screen">
       {header}
-      <Card>
-        <Text>{card.title}</Text>
-        {card.status ? <Text muted>{`Status: ${card.status.name}`}</Text> : null}
-        {mode === 'close' && repair ? (
-          <Text
-            muted
-            testID="repair-what"
-          >{`${repair.repair.title} · reported ${formatDay((repair.repair.reported_at ?? '').slice(0, 10))}${repair.repair.cost ? ` · quoted ${formatMoney(repair.repair.cost)}` : ''}`}</Text>
-        ) : null}
-      </Card>
+      <AssetSummary
+        card={card}
+        icon="tool"
+        badge={false}
+        line={
+          <>
+            {card.status ? (
+              <Text variant="caption" muted>{`Status: ${card.status.name}`}</Text>
+            ) : null}
+            {mode === 'close' && repair ? (
+              <Text
+                variant="caption"
+                muted
+                testID="repair-what"
+              >{`${repair.repair.title} · reported ${formatDay((repair.repair.reported_at ?? '').slice(0, 10))}${repair.repair.cost ? ` · quoted ${formatMoney(repair.repair.cost)}` : ''}`}</Text>
+            ) : null}
+          </>
+        }
+      />
 
       {failure ? (
         <Banner
@@ -481,6 +497,7 @@ export function RepairScreen({
               Waiting for the photo to finish
             </Text>
           ) : null}
+          <View style={{ flexGrow: 1 }} />
           <Button
             label={sending ? 'Saving…' : mode === 'open' ? 'Save' : 'Close repair'}
             onPress={() => void submit()}
@@ -490,6 +507,6 @@ export function RepairScreen({
           />
         </>
       )}
-    </Screen>
+    </SheetScreen>
   );
 }

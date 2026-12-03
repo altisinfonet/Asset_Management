@@ -1,8 +1,18 @@
 import type { TypedClient } from '@assettracker/api-client';
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  Text as RNText,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { type AssetCard, cardFromResolve, formatDay, stateTone } from '@/lib/asset-card';
 import {
   CONDITION_LABELS,
@@ -56,7 +66,21 @@ import { removeFile } from '@/lib/outbox-files';
 import { type Picture, pickFromGallery, preparePhoto } from '@/lib/photos';
 import { resolveCode } from '@/lib/scan';
 import { Chip, Segmented } from '@/ui/controls';
-import { Badge, Banner, Button, Card, Screen, Text, TextField } from '@/ui/kit';
+import {
+  Avatar,
+  alpha,
+  Badge,
+  Banner,
+  badgeColors,
+  Button,
+  Card,
+  Icon,
+  type IconName,
+  IconTile,
+  Screen,
+  Text,
+  TextField,
+} from '@/ui/kit';
 import { PhotoField, type SheetPhoto } from '@/ui/PhotoField';
 import { SearchPicker } from '@/ui/SearchPicker';
 import { useTheme } from '@/ui/theme';
@@ -68,7 +92,8 @@ import { useTheme } from '@/ui/theme';
  * with the `Idempotency-Key` made when this screen opened (reused by every retry) and `If-Match` with
  * the asset's ETag. **Done**: the result, **Undo** for 10 seconds (ED-23), **Scan next**, **Done**; or,
  * when no answer came back, "Saved, will retry" with **Retry now**. A conflict (`409`, `412`) reloads
- * the asset and says what changed.
+ * the asset and says what changed. Restyled in 0.3.6 to the dark redesign (ED-55): the sheet surface,
+ * condition tiles, the "Needs a repair?" section, the done state's check and the Undo countdown pill.
  */
 
 type Step =
@@ -465,29 +490,18 @@ export function CustodyScreen({
   }
 
   const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Cancel"
-        onPress={onClose}
-        testID="custody-cancel"
-        style={{ minHeight: t.size.touch, minWidth: t.size.touch, justifyContent: 'center' }}
-      >
-        <RNText
-          style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.semibold }]}
-        >
-          Cancel
-        </RNText>
-      </Pressable>
-      <Text variant="title" testID="custody-title">
-        {`${TITLES[kind]} ${ctx?.card.tag ?? code}`}
-      </Text>
-    </View>
+    <SheetHeader
+      title={TITLES[kind]}
+      tag={ctx?.card.tag ?? code}
+      onCancel={onClose}
+      cancelTestID="custody-cancel"
+      titleTestID="custody-title"
+    />
   );
 
   if (!ctx) {
     return (
-      <Screen testID="custody-screen">
+      <SheetScreen testID="custody-screen">
         {header}
         {loadFailed === 'offline' ? (
           <Banner tone="warning" title="No connection to the server">
@@ -506,7 +520,7 @@ export function CustodyScreen({
             <Text muted>Loading…</Text>
           </View>
         )}
-      </Screen>
+      </SheetScreen>
     );
   }
 
@@ -527,7 +541,7 @@ export function CustodyScreen({
             api ? searchAssets(api, q, card.id) : Promise.reject(new Error('offline'));
 
   const targetPicker = (legend: string) => (
-    <View style={{ gap: t.space[2] }}>
+    <View style={{ gap: t.space[3] }}>
       <Segmented
         label={legend}
         options={TARGET_TYPES}
@@ -554,6 +568,7 @@ export function CustodyScreen({
               ? 'Search locations'
               : 'Search by tag or name'
         }
+        icon={TARGET_ICONS[targetType]}
         error={errors.target ?? errors.person_id ?? errors.location_id ?? errors.target_asset_id}
         testID="custody-target"
       />
@@ -584,7 +599,14 @@ export function CustodyScreen({
           />
         ))}
       </View>
-      {expected ? <Text variant="caption" muted>{`Due ${formatDay(expected)}`}</Text> : null}
+      {expected ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+          <Icon name="calendar" size={16} color={t.colors.muted} />
+          <Text variant="caption" style={{ ...t.font.semibold }}>
+            {`Due ${formatDay(expected)}`}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 
@@ -613,25 +635,23 @@ export function CustodyScreen({
   );
 
   return (
-    <Screen testID="custody-screen">
+    <SheetScreen testID="custody-screen">
       {header}
 
-      <Card>
-        <View
-          style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], alignItems: 'center' }}
-        >
-          <Text mono>{card.tag}</Text>
-          <Text>{card.title}</Text>
-          {card.status ? (
-            <Badge label={card.status.name} tone={stateTone(card.status.stateType)} />
-          ) : null}
-        </View>
-        {card.holder ? (
-          <Text muted testID="custody-holder">{`From ${card.holder.name}`}</Text>
-        ) : ctx.locationLabel ? (
-          <Text muted>{ctx.locationLabel}</Text>
-        ) : null}
-      </Card>
+      <AssetSummary
+        card={card}
+        line={
+          card.holder ? (
+            <Text variant="caption" muted testID="custody-holder">
+              {`From ${card.holder.name}`}
+            </Text>
+          ) : ctx.locationLabel ? (
+            <Text variant="caption" muted>
+              {ctx.locationLabel}
+            </Text>
+          ) : null
+        }
+      />
 
       {ctx.stale && (!api || loadFailed === 'offline') ? (
         <Banner tone="warning" title="Offline">
@@ -685,22 +705,17 @@ export function CustodyScreen({
             </>
           ) : kind === 'checkin' ? (
             <>
-              <Segmented
-                label="Condition"
-                options={[
-                  { value: '' as const, label: 'Not recorded' },
-                  ...CONDITIONS.map((c) => ({ value: c, label: CONDITION_LABELS[c] })),
-                ]}
+              <ConditionTiles
                 value={condition}
-                onChange={(v) => setCondition(v as Condition | '')}
+                onChange={setCondition}
                 testID="custody-condition"
               />
               {mayNeedRepair(condition) ? (
-                <Banner tone="info" title="Needs a repair?" testID="custody-repair-hint">
+                <RepairHint testID="custody-repair-hint">
                   {onLogRepair
                     ? 'Check it in here, then press Log a repair on the next screen: the repair can move it to a status such as In repair.'
                     : 'Check it in here (choose a status such as In repair if your organisation has one). Someone who manages repairs can log the repair.'}
-                </Banner>
+                </RepairHint>
               ) : null}
               {returnable.length > 0 ? (
                 <Segmented
@@ -725,6 +740,7 @@ export function CustodyScreen({
                   api ? searchLocations(api, q) : Promise.reject(new Error('offline'))
                 }
                 placeholder="Search locations"
+                icon="map-pin"
                 error={errors.checkin_location_id ?? null}
                 testID="custody-location"
               />
@@ -743,6 +759,7 @@ export function CustodyScreen({
                 }
                 placeholder="Only if it differs from where the new holder is"
                 clearLabel="None"
+                icon="map-pin"
                 error={errors.to_location_id ?? null}
                 testID="custody-to-location"
               />
@@ -760,6 +777,7 @@ export function CustodyScreen({
             </>
           )}
 
+          <View style={{ flexGrow: 1 }} />
           {uploading || busyPhoto ? (
             <Text muted testID="custody-waiting-photo">
               Waiting for the photo to finish
@@ -774,11 +792,363 @@ export function CustodyScreen({
           />
         </>
       )}
-    </Screen>
+    </SheetScreen>
+  );
+}
+
+const TARGET_ICONS: Record<TargetType, IconName> = {
+  person: 'user',
+  location: 'map-pin',
+  asset: 'package',
+};
+
+// ------------------------------------------------------------------------------- the sheet
+
+/**
+ * The sheet surface of the custody and repair modals (CheckOut.dc.html, 0.3.6): the sunken surface
+ * with 28 pt top corners over the app background and, on iOS, where the modal is swiped down to
+ * close, the grab handle.
+ */
+export function SheetScreen({ children, testID }: { children: ReactNode; testID?: string }) {
+  const t = useTheme();
+  return (
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={{ flex: 1, backgroundColor: t.colors.bg }}
+      testID={testID}
+    >
+      <View
+        style={{
+          flex: 1,
+          marginTop: t.space[2],
+          backgroundColor: t.colors.sunken,
+          borderTopLeftRadius: t.radius.sheet,
+          borderTopRightRadius: t.radius.sheet,
+          borderWidth: 1,
+          borderBottomWidth: 0,
+          borderColor: t.colors.borderStrong,
+          overflow: 'hidden',
+        }}
+      >
+        {Platform.OS === 'ios' ? (
+          <View
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            style={{
+              alignSelf: 'center',
+              width: 44,
+              height: 5,
+              borderRadius: 3,
+              marginTop: 10,
+              backgroundColor: t.colors.borderStrong,
+            }}
+          />
+        ) : null}
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+          <View
+            style={{
+              paddingHorizontal: t.space[5],
+              paddingTop: t.space[2],
+              paddingBottom: t.space[8],
+              gap: t.space[4],
+              flexGrow: 1,
+            }}
+          >
+            {children}
+          </View>
+        </ScrollView>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+/** The sheet's header: Cancel on the left, the title with the asset tag (mono) in the middle. */
+export function SheetHeader({
+  title,
+  tag,
+  onCancel,
+  cancelTestID,
+  titleTestID,
+}: {
+  title: string;
+  tag: string;
+  onCancel: () => void;
+  cancelTestID: string;
+  titleTestID: string;
+}) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Cancel"
+        onPress={onCancel}
+        testID={cancelTestID}
+        style={({ pressed }) => ({
+          minHeight: t.size.touch,
+          minWidth: 64,
+          justifyContent: 'center',
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <RNText style={[t.text.body, t.font.semibold, { color: t.colors.primary.text }]}>
+          Cancel
+        </RNText>
+      </Pressable>
+      <View style={{ flex: 1 }}>
+        <Text
+          variant="title"
+          testID={titleTestID}
+          style={{ ...t.font.bold, fontSize: 17, textAlign: 'center' }}
+        >
+          {`${title} `}
+          <RNText style={t.font.monoSemibold}>{tag}</RNText>
+        </Text>
+      </View>
+      {/* Balances the Cancel link so the title stays centred. */}
+      <View style={{ minWidth: 64 }} />
+    </View>
+  );
+}
+
+/** The asset at the top of a sheet: its icon (or the holder's initials), name, a line, the status. */
+export function AssetSummary({
+  card,
+  line,
+  icon = 'package',
+  badge = true,
+}: {
+  card: AssetCard;
+  line?: ReactNode;
+  icon?: IconName;
+  /** The status pill at the end (off where the line already says the status). */
+  badge?: boolean;
+}) {
+  const t = useTheme();
+  const tone = card.status ? stateTone(card.status.stateType) : 'neutral';
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: t.space[3],
+        padding: t.space[3],
+        borderRadius: t.radius.tile,
+        backgroundColor: t.colors.surface,
+        borderWidth: 1,
+        borderColor: t.colors.border,
+      }}
+    >
+      {card.holder?.type === 'person' ? (
+        <Avatar name={card.holder.name} size={40} plain />
+      ) : (
+        <IconTile name={icon} color={badgeColors(t, tone).text} size={40} />
+      )}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ ...t.font.semibold }}>{card.title}</Text>
+        {line}
+      </View>
+      {badge && card.status ? <Badge label={card.status.name} tone={tone} /> : null}
+    </View>
+  );
+}
+
+// ------------------------------------------------------------------------------- condition
+
+/**
+ * The check-in's condition (CheckIn.dc.html): tiles with a coloured dot, a radio group; "Not
+ * recorded" stays a choice. The chosen tile is outlined and its dot becomes a check mark, so the
+ * choice is never said by colour alone.
+ */
+function ConditionTiles({
+  value,
+  onChange,
+  testID,
+}: {
+  value: Condition | '';
+  onChange: (value: Condition | '') => void;
+  testID: string;
+}) {
+  const t = useTheme();
+  const dots: Record<Condition, string> = {
+    good: t.colors.success.solid,
+    fair: t.colors.info.solid,
+    poor: t.colors.warning.solid,
+    damaged: t.colors.danger.solid,
+  };
+  const options: Array<{ value: Condition | ''; label: string }> = [
+    { value: '', label: 'Not recorded' },
+    ...CONDITIONS.map((c) => ({ value: c, label: CONDITION_LABELS[c] })),
+  ];
+  return (
+    <View style={{ gap: t.space[2] }}>
+      <RNText style={[t.text.caption, t.font.medium, { color: t.colors.muted }]}>Condition</RNText>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Condition"
+        testID={testID}
+        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}
+      >
+        {options.map((o) => {
+          const selected = o.value === value;
+          const dot = o.value ? dots[o.value] : t.colors.muted;
+          return (
+            <Pressable
+              key={o.value}
+              accessibilityRole="radio"
+              accessibilityLabel={o.label}
+              accessibilityState={{ checked: selected, selected }}
+              onPress={() => onChange(o.value)}
+              testID={`${testID}-${o.value}`}
+              style={({ pressed }) => ({
+                flexGrow: 1,
+                flexBasis: 56,
+                minHeight: 64,
+                paddingHorizontal: t.space[1],
+                paddingVertical: t.space[2],
+                gap: t.space[1],
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: t.radius.tile,
+                borderWidth: 1.5,
+                borderColor: selected ? t.colors.text : t.colors.border,
+                backgroundColor: selected ? t.colors.raised : t.colors.surface,
+                opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              {selected ? (
+                <Icon name="check" size={14} color={o.value ? dot : t.colors.text} />
+              ) : (
+                <View
+                  style={{
+                    width: 10,
+                    aspectRatio: 1,
+                    borderRadius: 5,
+                    marginVertical: 2,
+                    backgroundColor: o.value ? dot : 'transparent',
+                    borderWidth: o.value ? 0 : 1.5,
+                    borderColor: dot,
+                  }}
+                />
+              )}
+              <RNText
+                style={[
+                  t.text.caption,
+                  selected ? t.font.semibold : t.font.medium,
+                  { color: selected ? t.colors.text : t.colors.muted, textAlign: 'center' },
+                ]}
+              >
+                {o.label}
+              </RNText>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** "Needs a repair?" (CheckIn.dc.html's amber section): what to do about a poor or damaged return. */
+function RepairHint({ children, testID }: { children: string; testID: string }) {
+  const t = useTheme();
+  return (
+    <View
+      accessibilityRole="summary"
+      accessibilityLiveRegion="polite"
+      testID={testID}
+      style={{
+        borderRadius: t.radius.card,
+        borderWidth: 1,
+        borderColor: alpha(t.colors.warning.text, 0.35),
+        backgroundColor: t.colors.surface,
+        overflow: 'hidden',
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          paddingVertical: t.space[3],
+          paddingHorizontal: 14,
+          backgroundColor: t.colors.warning.subtle,
+        }}
+      >
+        <Icon name="tool" size={20} color={t.colors.warning.text} />
+        <RNText style={[t.text.body, t.font.semibold, { color: t.colors.warning.text, flex: 1 }]}>
+          Needs a repair?
+        </RNText>
+      </View>
+      <RNText style={[t.text.body, t.font.regular, { color: t.colors.text, padding: 14 }]}>
+        {children}
+      </RNText>
+    </View>
   );
 }
 
 // ------------------------------------------------------------------------------- done
+
+/** The big mint check of the done state (Done.dc.html). */
+export function DoneMark() {
+  const t = useTheme();
+  const size = 140;
+  const c = size / 2;
+  return (
+    <View
+      accessible
+      accessibilityLabel="Success"
+      style={{ width: size, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <View
+        style={StyleSheet.absoluteFill}
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Svg width={size} height={size}>
+          <Circle
+            cx={c}
+            cy={c}
+            r={c - 6}
+            fill="none"
+            stroke={t.colors.primary.solid}
+            strokeWidth={9}
+          />
+          <Circle cx={c} cy={c} r={c - 22} fill={t.colors.primary.solid} />
+        </Svg>
+      </View>
+      <Icon name="check" size={56} color={t.colors.primary.on} />
+    </View>
+  );
+}
+
+/** A soft mint glow behind the done state's check (decorative). */
+export function DoneGlow() {
+  const t = useTheme();
+  return (
+    <View
+      pointerEvents="none"
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      style={{ position: 'absolute', left: -24, right: -24, top: -48, height: 320 }}
+    >
+      <Svg width="100%" height="100%">
+        <Defs>
+          <RadialGradient id="done-glow" cx="50%" cy="45%" rx="60%" ry="50%">
+            <Stop offset="0" stopColor={t.colors.primary.solid} stopOpacity={0.22} />
+            <Stop offset="1" stopColor={t.colors.primary.solid} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#done-glow)" />
+      </Svg>
+    </View>
+  );
+}
+
+const AFTER: Record<CustodyKind, string> = {
+  checkout: 'check-out',
+  checkin: 'check-in',
+  transfer: 'transfer',
+};
 
 function DoneView({
   api,
@@ -818,6 +1188,7 @@ function DoneView({
 
   const holder = done.asset.current_assignment?.target_name ?? null;
   const due = done.asset.current_assignment?.expected_return ?? null;
+  const statusAfter = done.asset.status ?? null;
   const canUndo = !!api && !!done.etag && left > 0 && undo === 'idle' && !done.replayed;
 
   const runUndo = async () => {
@@ -833,35 +1204,47 @@ function DoneView({
 
   return (
     <Screen testID="custody-done">
-      <View style={{ alignItems: 'center', gap: t.space[2], marginTop: t.space[6] }}>
-        <View
-          accessible
-          accessibilityLabel="Success"
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: 32,
-            backgroundColor: t.colors.success.subtle,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <RNText style={{ fontSize: 32, color: t.colors.success.text }}>✓</RNText>
+      <View style={{ alignItems: 'center', gap: t.space[5], marginTop: t.space[8] }}>
+        <DoneGlow />
+        <DoneMark />
+        <View style={{ alignItems: 'center', gap: t.space[2] }}>
+          <Text variant="display" testID="custody-done-title" style={{ textAlign: 'center' }}>
+            {undo === 'done' ? 'Undone' : doneTitle(kind)}
+          </Text>
+          <Text testID="custody-done-line" style={{ textAlign: 'center' }}>
+            {undo === 'done' ? (
+              `${card.tag} is back as it was.`
+            ) : kind === 'checkin' ? (
+              `${card.tag} is back.`
+            ) : (
+              <>
+                <RNText style={t.font.monoSemibold}>{card.tag}</RNText>
+                <RNText style={{ color: t.colors.primary.text }}>{' → '}</RNText>
+                {holder ?? ''}
+              </>
+            )}
+          </Text>
+          {undo !== 'done' && due && kind !== 'checkin' ? (
+            <Text muted testID="custody-done-due">{`Due ${formatDay(due)}`}</Text>
+          ) : null}
         </View>
-        <Text variant="heading" testID="custody-done-title">
-          {undo === 'done' ? 'Undone' : doneTitle(kind)}
-        </Text>
-        <Text testID="custody-done-line">
-          {undo === 'done'
-            ? `${card.tag} is back as it was.`
-            : kind === 'checkin'
-              ? `${card.tag} is back.`
-              : `${card.tag} → ${holder ?? ''}`}
-        </Text>
-        {undo !== 'done' && due && kind !== 'checkin' ? (
-          <Text muted testID="custody-done-due">{`Due ${formatDay(due)}`}</Text>
-        ) : null}
       </View>
+
+      {undo !== 'done' && statusAfter ? (
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+          <IconTile
+            name="package"
+            color={badgeColors(t, stateTone(statusAfter.state_type)).text}
+            size={40}
+          />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ ...t.font.semibold }}>{card.title}</Text>
+            <Text variant="caption" muted>
+              {`Status after ${AFTER[kind]}: ${statusAfter.name}`}
+            </Text>
+          </View>
+        </Card>
+      ) : null}
 
       {step.notes.map((n) => (
         <Banner key={n} tone="warning">
@@ -880,18 +1263,19 @@ function DoneView({
       ) : null}
 
       {canUndo || undo === 'busy' ? (
-        <Button
-          label={`Undo (${left}s)`}
-          variant="secondary"
+        <UndoPill
+          left={left}
+          busy={undo === 'busy'}
           onPress={() => void runUndo()}
-          loading={undo === 'busy'}
-          accessibilityHint={`You can undo this for ${UNDO_SECONDS} seconds`}
           testID="custody-undo"
         />
       ) : null}
+
+      <View style={{ flexGrow: 1 }} />
       {onLogRepair && undo !== 'done' ? (
         <Button
           label="Log a repair"
+          icon="tool"
           onPress={onLogRepair}
           accessibilityHint="Opens the repair sheet for this asset"
           testID="custody-log-repair"
@@ -899,12 +1283,92 @@ function DoneView({
       ) : null}
       <Button
         label="Scan next"
+        icon="maximize"
         variant={onLogRepair ? 'secondary' : 'primary'}
         onPress={onScanNext}
         testID="custody-scan-next"
       />
       <Button label="Done" variant="secondary" onPress={onClose} testID="custody-close" />
     </Screen>
+  );
+}
+
+/** Undo with its countdown (Done.dc.html): a pill with a ring that empties as the seconds run out. */
+function UndoPill({
+  left,
+  busy,
+  onPress,
+  testID,
+}: {
+  left: number;
+  busy: boolean;
+  onPress: () => void;
+  testID: string;
+}) {
+  const t = useTheme();
+  const label = `Undo (${left}s)`;
+  const size = 30;
+  const r = 12;
+  const circumference = 2 * Math.PI * r;
+  const share = Math.max(0, Math.min(1, left / UNDO_SECONDS));
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={`You can undo this for ${UNDO_SECONDS} seconds`}
+      accessibilityState={{ disabled: busy, busy }}
+      disabled={busy}
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => ({
+        alignSelf: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        minHeight: t.size.touch,
+        paddingLeft: t.space[2],
+        paddingRight: 18,
+        borderRadius: t.radius.full,
+        borderWidth: 1.5,
+        borderColor: t.colors.borderStrong,
+        backgroundColor: t.colors.surface,
+        opacity: busy ? 0.55 : pressed ? 0.8 : 1,
+      })}
+    >
+      {busy ? (
+        <View style={{ width: size, aspectRatio: 1, justifyContent: 'center' }}>
+          <ActivityIndicator color={t.colors.text} />
+        </View>
+      ) : (
+        <View accessible={false} importantForAccessibility="no-hide-descendants">
+          <Svg width={size} height={size}>
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              fill="none"
+              stroke={t.colors.border}
+              strokeWidth={3}
+            />
+            {share > 0 ? (
+              <Circle
+                cx={size / 2}
+                cy={size / 2}
+                r={r}
+                fill="none"
+                stroke={t.colors.brand.glow}
+                strokeWidth={3}
+                strokeLinecap="round"
+                strokeDasharray={`${circumference} ${circumference}`}
+                strokeDashoffset={circumference * (1 - share)}
+                transform={`rotate(-90 ${size / 2} ${size / 2})`}
+              />
+            ) : null}
+          </Svg>
+        </View>
+      )}
+      <RNText style={[t.text.body, t.font.semibold, { color: t.colors.text }]}>{label}</RNText>
+    </Pressable>
   );
 }
 
@@ -934,7 +1398,12 @@ function QueuedView({
           {entry.error?.body ?? ''}
         </Banner>
       ) : (
-        <Banner tone="warning" title="Could not reach the server" testID="custody-queued-banner">
+        <Banner
+          tone="warning"
+          title="Could not reach the server"
+          icon="wifi-off"
+          testID="custody-queued-banner"
+        >
           {`Saved, will retry: ${step.summary}. It is sent when the connection is back; nothing is applied twice.`}
         </Banner>
       )}
@@ -942,12 +1411,14 @@ function QueuedView({
         <Button
           label="Retry now"
           variant="secondary"
+          icon="refresh-cw"
           onPress={() => void outbox.drain()}
           loading={outbox.snapshot.draining}
           testID="custody-retry"
         />
       ) : null}
-      <Button label="Scan next" onPress={onScanNext} testID="custody-scan-next" />
+      <View style={{ flexGrow: 1 }} />
+      <Button label="Scan next" icon="maximize" onPress={onScanNext} testID="custody-scan-next" />
       <Button label="Done" variant="secondary" onPress={onClose} testID="custody-close" />
     </Screen>
   );

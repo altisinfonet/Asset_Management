@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text as RNText, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text as RNText, TextInput, View } from 'react-native';
 import type { Choice } from '@/lib/custody-api';
 import { Chip } from './controls';
-import { ListItem, Text, TextField } from './kit';
+import { Avatar, Icon, type IconName, ListItem, Text } from './kit';
 import { useTheme } from './theme';
 
 /**
  * A type-ahead picker (the check-out's assignee, a location, another asset): a search field, the
  * matches as 44 pt rows, and, before anything is typed, the recent choices (MOB-04 "recent"). The
  * search runs against the API under the caller's permissions and location scope; a failed search
- * says so instead of showing an empty list.
+ * says so instead of showing an empty list. Restyled in 0.3.6 (ED-55): a search field with its icon,
+ * the matches in a card, the recent people as avatar buttons, the chosen value in a select-like box.
  */
 export function SearchPicker({
   label,
@@ -21,6 +22,7 @@ export function SearchPicker({
   error,
   emptyText = 'Nothing matches.',
   clearLabel,
+  icon,
   testID,
 }: {
   label: string;
@@ -33,6 +35,8 @@ export function SearchPicker({
   emptyText?: string;
   /** Offer a "keep / none" choice that sets the value to null (shown when a value is chosen). */
   clearLabel?: string;
+  /** A line icon for the result rows (a person, a place, an asset). */
+  icon?: IconName;
   testID?: string;
 }) {
   const t = useTheme();
@@ -79,17 +83,35 @@ export function SearchPicker({
     return () => clearTimeout(timer);
   }, [query, editing]);
 
+  const caption = (
+    <RNText style={[t.text.caption, t.font.medium, { color: t.colors.muted }]}>{label}</RNText>
+  );
+
   if (value && !editing) {
     return (
-      <View style={{ gap: t.space[1] }} testID={testID}>
-        <RNText style={[t.text.caption, { color: t.colors.text, fontWeight: t.weight.medium }]}>
-          {label}
-        </RNText>
+      <View style={{ gap: t.space[2] }} testID={testID}>
+        {caption}
         <View
-          style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], flexWrap: 'wrap' }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: t.space[2],
+            flexWrap: 'wrap',
+            minHeight: t.size.input,
+            paddingLeft: t.space[4],
+            paddingRight: t.space[1],
+            paddingVertical: t.space[1],
+            backgroundColor: t.colors.sunken,
+            borderColor: t.colors.borderStrong,
+            borderWidth: 1.5,
+            borderRadius: t.radius.button,
+          }}
         >
-          <View style={{ flex: 1, minWidth: 140 }}>
-            <Text testID={testID ? `${testID}-value` : undefined}>{value.label}</Text>
+          {icon ? <Icon name={icon} size={18} color={t.colors.muted} /> : null}
+          <View style={{ flex: 1, minWidth: 120 }}>
+            <Text testID={testID ? `${testID}-value` : undefined} style={t.font.medium}>
+              {value.label}
+            </Text>
             {value.detail ? (
               <Text variant="caption" muted>
                 {value.detail}
@@ -122,19 +144,55 @@ export function SearchPicker({
     : results && results.length > 0 && recent.length === 0
       ? results
       : null;
+  const pick = (c: Choice) => {
+    onChange(c);
+    setEditing(false);
+  };
   return (
     <View style={{ gap: t.space[2] }} testID={testID}>
-      <TextField
-        label={label}
-        value={query}
-        onChangeText={setQuery}
-        placeholder={placeholder}
-        autoCorrect={false}
-        autoCapitalize="none"
-        returnKeyType="search"
-        error={error ?? null}
-        testID={testID ? `${testID}-search` : undefined}
-      />
+      {caption}
+      <View style={{ justifyContent: 'center' }}>
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={t.colors.muted}
+          selectionColor={t.colors.focus}
+          keyboardAppearance={t.scheme}
+          value={query}
+          onChangeText={setQuery}
+          placeholder={placeholder}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          testID={testID ? `${testID}-search` : undefined}
+          style={[
+            t.text.body,
+            t.font.medium,
+            {
+              minHeight: t.size.input,
+              color: t.colors.text,
+              backgroundColor: t.colors.sunken,
+              borderColor: error ? t.colors.danger.text : t.colors.borderStrong,
+              borderWidth: 1.5,
+              borderRadius: t.radius.button,
+              paddingLeft: 44,
+              paddingRight: t.space[4],
+              paddingVertical: t.space[3],
+            },
+          ]}
+        />
+        <View pointerEvents="none" style={{ position: 'absolute', left: 14 }}>
+          <Icon name="search" size={20} color={t.colors.muted} />
+        </View>
+      </View>
+      {error ? (
+        <RNText
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[t.text.caption, t.font.medium, { color: t.colors.danger.text }]}
+        >
+          {error}
+        </RNText>
+      ) : null}
       {value ? (
         <Chip
           label={`Keep ${value.label}`}
@@ -143,22 +201,40 @@ export function SearchPicker({
         />
       ) : null}
       {!query.trim() && recent.length > 0 ? (
-        <View>
+        <View style={{ gap: t.space[2] }}>
           <Text variant="caption" muted>
             Recent
           </Text>
-          {recent.map((c) => (
-            <ListItem
-              key={`recent-${c.id}`}
-              title={c.label}
-              subtitle={c.detail ?? 'Recent'}
-              onPress={() => {
-                onChange(c);
-                setEditing(false);
-              }}
-              testID={testID ? `${testID}-recent-${c.id}` : undefined}
-            />
-          ))}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+            {recent.map((c) => (
+              <Pressable
+                key={`recent-${c.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${c.label}, ${c.detail ?? 'Recent'}`}
+                onPress={() => pick(c)}
+                testID={testID ? `${testID}-recent-${c.id}` : undefined}
+                style={({ pressed }) => ({
+                  width: 76,
+                  minHeight: t.size.touch,
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingVertical: t.space[1],
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <Avatar name={c.label} size={48} plain />
+                <RNText
+                  style={[
+                    t.text.caption,
+                    t.font.medium,
+                    { color: t.colors.text, fontSize: 12, textAlign: 'center' },
+                  ]}
+                >
+                  {c.label}
+                </RNText>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
       {loading ? (
@@ -170,18 +246,29 @@ export function SearchPicker({
         </Text>
       ) : null}
       {shown?.length === 0 && !loading && !failed ? <Text muted>{emptyText}</Text> : null}
-      {shown?.map((c) => (
-        <ListItem
-          key={c.id}
-          title={c.label}
-          subtitle={c.detail ?? null}
-          onPress={() => {
-            onChange(c);
-            setEditing(false);
+      {shown && shown.length > 0 ? (
+        <View
+          style={{
+            backgroundColor: t.colors.surface,
+            borderColor: t.colors.border,
+            borderWidth: 1,
+            borderRadius: t.radius.card,
+            paddingHorizontal: t.space[3],
           }}
-          testID={testID ? `${testID}-option-${c.id}` : undefined}
-        />
-      ))}
+        >
+          {shown.map((c, i) => (
+            <ListItem
+              key={c.id}
+              title={c.label}
+              subtitle={c.detail ?? null}
+              {...(icon ? { icon, iconColor: t.colors.muted } : {})}
+              last={i === shown.length - 1}
+              onPress={() => pick(c)}
+              testID={testID ? `${testID}-option-${c.id}` : undefined}
+            />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

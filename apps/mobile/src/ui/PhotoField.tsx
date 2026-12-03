@@ -11,14 +11,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Picture } from '@/lib/photos';
-import { Button, Text } from './kit';
+import { Button, Icon, type IconName, Text } from './kit';
 import { Chip } from './controls';
 import { useTheme } from './theme';
 
 /**
  * Photos of a custody action (design system M7, wireframes MOB-04 / MOB-05 "[Photo +]"): take one with
  * the camera or choose one from the gallery, see each upload's progress and its virus scan, retry or
- * remove it. Optional: a photo that cannot be sent never blocks the action.
+ * remove it. Optional: a photo that cannot be sent never blocks the action. Restyled in 0.3.6 (ED-55):
+ * 64 pt photo tiles and dashed add tiles, as in the redesign's check-in.
  */
 export type PhotoStatus =
   'preparing' | 'uploading' | 'scanning' | 'ready' | 'later' | 'kept' | 'failed' | 'rejected';
@@ -76,7 +77,7 @@ export function PhotoField({
   const [camera, setCamera] = useState(false);
   return (
     <View style={{ gap: t.space[2] }}>
-      <RNText style={[t.text.caption, { color: t.colors.text, fontWeight: t.weight.medium }]}>
+      <RNText style={[t.text.caption, t.font.medium, { color: t.colors.muted }]}>
         Photos (optional)
       </RNText>
       {photos.map((p, i) => (
@@ -89,10 +90,12 @@ export function PhotoField({
             source={{ uri: p.uri }}
             accessibilityLabel={`Photo ${i + 1}`}
             style={{
-              width: 56,
-              height: 56,
-              borderRadius: t.radius.md,
-              backgroundColor: t.colors.sunken,
+              width: TILE,
+              height: TILE,
+              borderRadius: t.radius.button,
+              borderWidth: 1,
+              borderColor: t.colors.borderStrong,
+              backgroundColor: t.colors.raised,
             }}
           />
           <View style={{ flex: 1, gap: t.space[1] }}>
@@ -126,9 +129,14 @@ export function PhotoField({
         </View>
       ))}
       {photos.length < max ? (
-        <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
-          <Chip label="Take photo" onPress={() => setCamera(true)} testID="photo-take" />
-          <Chip label="Choose from gallery" onPress={onPick} testID="photo-pick" />
+        <View style={{ flexDirection: 'row', gap: t.space[3], flexWrap: 'wrap' }}>
+          <AddTile
+            label="Take photo"
+            icon="camera"
+            onPress={() => setCamera(true)}
+            testID="photo-take"
+          />
+          <AddTile label="Choose from gallery" icon="image" onPress={onPick} testID="photo-pick" />
         </View>
       ) : null}
       <CameraModal
@@ -141,6 +149,58 @@ export function PhotoField({
         {...(takePicture ? { takePicture } : {})}
       />
     </View>
+  );
+}
+
+/** The 64 pt photo tile size of the design (CheckIn.dc.html). */
+const TILE = 64;
+
+/** A dashed 64 pt tile that adds a photo (the camera or the gallery). */
+function AddTile({
+  label,
+  icon,
+  onPress,
+  testID,
+}: {
+  label: string;
+  icon: IconName;
+  onPress: () => void;
+  testID: string;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => ({
+        minWidth: TILE,
+        minHeight: TILE,
+        maxWidth: 140,
+        paddingHorizontal: t.space[3],
+        paddingVertical: t.space[2],
+        borderRadius: t.radius.button,
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        borderColor: t.colors.borderStrong,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 2,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon name={icon} size={20} color={t.colors.muted} />
+      <RNText
+        style={[
+          t.text.caption,
+          t.font.semibold,
+          { color: t.colors.text, fontSize: 12, textAlign: 'center' },
+        ]}
+      >
+        {label}
+      </RNText>
+    </Pressable>
   );
 }
 
@@ -213,7 +273,10 @@ function CameraModal({
             <CameraView ref={ref} style={{ flex: 1 }} facing="back" mode="picture" />
             <View style={{ padding: t.space[4], gap: t.space[3], backgroundColor: '#000' }}>
               {failed ? (
-                <RNText style={[t.text.body, { color: '#fff' }]} accessibilityRole="alert">
+                <RNText
+                  style={[t.text.body, t.font.regular, { color: '#fff' }]}
+                  accessibilityRole="alert"
+                >
                   The picture could not be taken. Try again.
                 </RNText>
               ) : null}
@@ -228,7 +291,7 @@ function CameraModal({
                     justifyContent: 'center',
                   }}
                 >
-                  <RNText style={[t.text.body, { color: '#fff' }]}>Cancel</RNText>
+                  <RNText style={[t.text.body, t.font.semibold, { color: '#fff' }]}>Cancel</RNText>
                 </Pressable>
                 <View style={{ flex: 1 }}>
                   <Button

@@ -160,11 +160,12 @@ same with the next borrower and devices.
 - Airplane mode itself (here the chaos proxy refused every request) and Wi-Fi coming back by itself.
 - Photos taken with the phone's camera (here "Choose from gallery" with a real JPEG), their real upload.
 - Two real phones on one stocktake (here the second is the app's code), a real swipe-away of Expo Go.
-- Dark mode, larger text, TalkBack / VoiceOver (0.3.4 steps 18-20, 0.3.5 steps 14-16), the 0.3.6 look.
+- Dark mode, larger text, TalkBack / VoiceOver (0.3.4 steps 18-20, 0.3.5 steps 14-16: OK by the founder on the phone,
+  2026-12-03), the 0.3.6 look.
 
 ## Wrap-up
 
-**0.3.4** (20 steps): **16 OK**, **1 Not OK** (step 7, bug 1), **3 Need the phone** (18-20).
+**0.3.4** (20 steps): **16 OK**, **1 Not OK** (step 7, bug 1), **3 Need the phone** (18-20): **OK by the founder on the phone** (2026-12-03).
 
 - [ ] Steps 1-20 done on an iPhone: not yet.
 - [ ] Steps 1-20 done on an Android phone: 1-6 and 8-17 by this run (the camera, the vibrations, real airplane mode and
@@ -173,7 +174,7 @@ same with the next borrower and devices.
       one new assignment each.
 - [x] Anything Not OK is written down: bugs 1-3 above (reported, not fixed by this run; all three fixed since, B.51).
 
-**0.3.5** (16 steps and 4a): **14 OK**, **0 Not OK**, **3 Need the phone** (14-16).
+**0.3.5** (16 steps and 4a): **14 OK**, **0 Not OK**, **3 Need the phone** (14-16): **OK by the founder on the phone** (2026-12-03).
 
 - [ ] Steps 1-16 done on an iPhone: not yet.
 - [ ] Steps 1-16 done on an Android phone: 1-13 and 4a by this run (two real phones, real airplane mode, a real

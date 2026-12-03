@@ -26,8 +26,32 @@ export class FakeServer {
   expiredAccess = new Set<string>();
   refresh = new Map<string, 'live' | 'spent'>();
   revoked = false;
+  /**
+   * M4-TOPS-02 (ED-59): the other organisations of the email (Switch organisation). `mfa`: that sign-in
+   * asks for its code (`123456`, or `recovery-1`).
+   */
+  switchTargets: Array<{ slug: string; name: string; mfa: boolean }> = [];
+  /** The organisation the current sign-in is in. */
+  tenant = { id: 't', slug: 'acme', name: 'Acme' };
+  /** Tokens of sign-ins ended by a switch: refused with `device-signed-out`. */
+  ended = new Set<string>();
+  private held: { path: string; gate: Promise<void>; arrived: () => void } | null = null;
   private codes = new Map<string, string>();
   private n = 0;
+  private session = 1;
+
+  /**
+   * The next request to `path` waits (before any check) until `release()`: a request still on its way
+   * while the phone switches organisation. `reached` resolves once it arrived.
+   */
+  holdNext(path: string): { reached: Promise<void>; release: () => void } {
+    let release!: () => void;
+    let arrived!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const reached = new Promise<void>((r) => (arrived = r));
+    this.held = { path, gate, arrived };
+    return { reached, release };
+  }
 
   private json(status: number, body: unknown): Response {
     return new Response(JSON.stringify(body), {
@@ -47,9 +71,9 @@ export class FakeServer {
       expires_in: 900,
       refresh_token: refresh,
       refresh_expires_in: 2_592_000,
-      session_id: '00000000-0000-7000-8000-000000000001',
+      session_id: `00000000-0000-7000-8000-${String(this.session).padStart(12, '0')}`,
       user: { email: 'tech@example.org' },
-      tenant: { id: 't', slug: 'acme', name: 'Acme' },
+      tenant: { ...this.tenant },
     };
   }
 
@@ -88,7 +112,64 @@ export class FakeServer {
       return this.json(426, { status: 426, code: 'app-update-required' });
     }
 
+    if (this.held?.path === url.pathname) {
+      const held = this.held;
+      this.held = null;
+      held.arrived();
+      await held.gate;
+    }
+
     switch (url.pathname) {
+      case '/v1/auth/organisations': {
+        const token = auth?.replace(/^Bearer /, '') ?? '';
+        if (!this.access.has(token) || this.ended.has(token)) {
+          return this.json(401, { code: 'device-signed-out' });
+        }
+        return this.json(200, {
+          data: [
+            { slug: this.tenant.slug, name: this.tenant.name, current: true, mfa_required: false },
+            ...this.switchTargets.map((o) => ({
+              slug: o.slug,
+              name: o.name,
+              current: false,
+              mfa_required: o.mfa,
+            })),
+          ],
+        });
+      }
+      case '/v1/auth/mobile/switch': {
+        const token = auth?.replace(/^Bearer /, '') ?? '';
+        if (this.revoked || this.ended.has(token) || !this.access.has(token)) {
+          return this.json(401, { code: 'device-signed-out' });
+        }
+        if (body!.tenant_slug === this.tenant.slug) return this.json(409, { code: 'conflict' });
+        const target = this.switchTargets.find((o) => o.slug === body!.tenant_slug);
+        if (!target) {
+          return this.json(404, {
+            code: 'not-found',
+            detail: 'You have no sign-in in that organisation.',
+          });
+        }
+        if (target.mfa) {
+          if (!body!.code) {
+            return this.json(200, {
+              status: 'mfa_required',
+              mfa: { methods: ['totp', 'recovery_code'] },
+            });
+          }
+          if (body!.code !== '123456' && body!.code !== 'recovery-1') {
+            return this.json(422, { code: 'mfa-invalid-code', detail: 'wrong' });
+          }
+        }
+        // the current sign-in ends: every token of it
+        for (const a of this.access) this.ended.add(a);
+        for (const [r, state] of this.refresh) if (state === 'live') this.ended.add(r);
+        const previous = { slug: this.tenant.slug, name: this.tenant.name, mfa: false };
+        this.switchTargets = [...this.switchTargets.filter((o) => o !== target), previous];
+        this.tenant = { id: `t-${target.slug}`, slug: target.slug, name: target.name };
+        this.session += 1;
+        return this.json(200, { status: 'authenticated', tokens: this.issue() });
+      }
       case '/v1/auth/mobile/authorize': {
         if (body!.password !== this.password) {
           return this.json(401, {
@@ -132,7 +213,9 @@ export class FakeServer {
             return this.json(400, { code: 'invalid-grant' });
           return this.json(200, this.issue());
         }
-        if (this.revoked) return this.json(401, { code: 'device-signed-out' });
+        if (this.revoked || this.ended.has(String(body!.refresh_token))) {
+          return this.json(401, { code: 'device-signed-out' });
+        }
         const state = this.refresh.get(String(body!.refresh_token));
         if (state === 'spent') {
           this.revoked = true;
@@ -147,7 +230,9 @@ export class FakeServer {
         return new Response(null, { status: 204 });
       default: {
         const token = auth?.replace(/^Bearer /, '') ?? '';
-        if (this.revoked) return this.json(401, { code: 'device-signed-out' });
+        if (this.revoked || this.ended.has(token)) {
+          return this.json(401, { code: 'device-signed-out' });
+        }
         if (this.expiredAccess.has(token)) return this.json(401, { code: 'access-token-expired' });
         if (!this.access.has(token)) return this.json(401, { code: 'unauthorized' });
         return this.json(200, { ok: true, path: url.pathname });

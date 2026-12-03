@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Linking, Pressable, Text as RNText, StyleSheet, View } from 'react-native';
 import { useAppUpdate } from '@/lib/app-update';
+import type { Organisation, SwitchResult } from '@/lib/auth-client';
 import { APP_LINKS, type AppLinks } from '@/lib/config';
 import { roleLabel } from '@/lib/home';
 import { type ScanTiming, summarizeTimings } from '@/lib/scan-timings';
@@ -12,13 +13,15 @@ import { ACCENTS, THEME_PREFERENCES } from '@/lib/theme-preference';
 import { Segmented } from '@/ui/controls';
 import { Avatar, Badge, Banner, Button, Card, Icon, ListItem, Screen, Text } from '@/ui/kit';
 import { useTheme, useThemePreference } from '@/ui/theme';
+import { SwitchOrganisationCard } from './SwitchOrganisationCard';
 
 /**
  * "Me" (navigation map, redesigned in 0.3.6): who, which organisation and server, the scan-to-result
  * times of this sign-in (M3-SCAN-01), the Appearance of the app on this phone (System / Light / Dark
  * and the accent colour, ED-55; applied at once, kept on the phone), About (the app version and whether
  * a newer one is out, the privacy policy and support pages from app config; ED-56, M3-QA-02), sign out
- * and change server.
+ * and change server. Switch organisation (M4-TOPS-02, ED-59) on the Organisation row, only for an email
+ * with sign-ins in several organisations.
  */
 export function MeScreen({
   me,
@@ -28,6 +31,11 @@ export function MeScreen({
   onChangeServer,
   links = APP_LINKS,
   openLink = (url: string) => void Linking.openURL(url).catch(() => undefined),
+  organisations = null,
+  queued = 0,
+  onSwitchOrganisation,
+  onOpenQueue = () => undefined,
+  onRefreshOrganisations = () => undefined,
 }: {
   me: Me | null;
   server: StoredServer | null;
@@ -36,11 +44,23 @@ export function MeScreen({
   onChangeServer: () => Promise<void>;
   links?: AppLinks;
   openLink?: (url: string) => void;
+  /** M4-TOPS-02 (ED-59): the organisations of this email (current first); Switch only with two or more. */
+  organisations?: Organisation[] | null;
+  /** Actions in the retry queue: a switch waits until they are sent. */
+  queued?: number;
+  onSwitchOrganisation?: (
+    slug: string,
+    mfa?: { method: 'totp' | 'recovery_code'; code: string },
+  ) => Promise<SwitchResult>;
+  onOpenQueue?: () => void;
+  onRefreshOrganisations?: () => void;
 }) {
   const t = useTheme();
   const update = useAppUpdate();
   const appearance = useThemePreference();
   const [busy, setBusy] = useState(false);
+  const [switchOpen, setSwitchOpen] = useState(false);
+  const canSwitch = !!onSwitchOrganisation && (organisations?.length ?? 0) > 1;
   const name = me?.user.display_name ?? 'Signed in';
   return (
     <Screen testID="me-screen">
@@ -71,6 +91,14 @@ export function MeScreen({
           subtitle={me?.tenant.name ?? null}
           icon="briefcase"
           iconColor={t.colors.violet.text}
+          {...(canSwitch
+            ? {
+                trailing: 'Switch',
+                onPress: () => setSwitchOpen((open) => !open),
+                accessibilityHint: 'Shows your other organisations',
+              }
+            : {})}
+          testID="me-organisation"
         />
         <ListItem
           title="Server"
@@ -98,6 +126,17 @@ export function MeScreen({
           testID="scan-timings"
         />
       </Card>
+
+      {canSwitch && switchOpen && organisations && onSwitchOrganisation ? (
+        <SwitchOrganisationCard
+          organisations={organisations}
+          queued={queued}
+          onSwitch={onSwitchOrganisation}
+          onOpenQueue={onOpenQueue}
+          onRefresh={onRefreshOrganisations}
+          onClose={() => setSwitchOpen(false)}
+        />
+      ) : null}
 
       {appearance ? (
         <Card style={{ gap: t.space[4] }}>

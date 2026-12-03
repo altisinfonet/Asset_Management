@@ -1,6 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 import { FakeServer } from '../test/fake-server';
+import { knownTag, rememberLabel } from './label-names';
+import { scanTimings } from './scan-timings';
 import { SessionProvider, useSession } from './session';
 import type { KeyValueStore } from './storage';
 
@@ -90,6 +92,30 @@ describe('SessionProvider: an open app notices a sign-in ended elsewhere (checkl
       '/v1/auth/me',
     ]);
     expect(screen.getByTestId('phase')).toHaveTextContent('signed-in|');
+  });
+
+  it('switching organisation (ED-59) forgets what the phone held of the previous one and loads the new one', async () => {
+    const server = new FakeServer();
+    server.switchTargets = [{ slug: 'globex', name: 'Globex', mfa: false }];
+    await signedInApp(server);
+    scanTimings.record({ ms: 400, outcome: 'card', source: 'camera' });
+    rememberLabel('0123456789abcdef0123456789abcdef', 'AT-00001');
+    const before = session.generation;
+    expect(await act(() => session.organisations())).toEqual([
+      { slug: 'acme', name: 'Acme', current: true, mfa_required: false },
+      { slug: 'globex', name: 'Globex', current: false, mfa_required: false },
+    ]);
+    server.calls = [];
+    await act(async () => {
+      expect((await session.switchOrganisation('globex')).status).toBe('switched');
+    });
+    expect(screen.getByTestId('phase')).toHaveTextContent('signed-in|');
+    expect(session.generation).toBe(before + 1);
+    expect(scanTimings.list()).toEqual([]);
+    expect(knownTag('0123456789abcdef0123456789abcdef')).toBeNull();
+    // the new sign-in's `me` was read with the new token
+    expect(server.calls.map((c) => c.path)).toEqual(['/v1/auth/mobile/switch', '/v1/auth/me']);
+    expect(server.calls[1]!.auth).not.toBe(server.calls[0]!.auth);
   });
 
   it('check() offline keeps the app as it is', async () => {

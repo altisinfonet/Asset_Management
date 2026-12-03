@@ -55,10 +55,15 @@ function Probe() {
 async function app(server: FakeServer, storage: ReturnType<typeof queueStorage>) {
   const removeAll = jest.fn(async () => undefined);
   let offline = false;
+  const checkouts: string[] = [];
   const fetchFn = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
     if (url.includes('/checkout')) {
       if (offline) return Promise.reject(new TypeError('Network request failed'));
+      const headers = new Headers(
+        init?.headers ?? (input instanceof Request ? input.headers : undefined),
+      );
+      checkouts.push(headers.get('authorization') ?? '');
       return Promise.resolve(
         new Response(JSON.stringify({ asset: { id: 'a1' }, assignment: { id: 'as1' } }), {
           status: 201,
@@ -90,6 +95,7 @@ async function app(server: FakeServer, storage: ReturnType<typeof queueStorage>)
   await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('signed-in|true|0'));
   return {
     removeAll,
+    checkouts,
     setOffline: (v: boolean) => {
       offline = v;
     },
@@ -155,5 +161,31 @@ describe('OutboxProvider', () => {
     await act(() => session.signOut());
     await waitFor(() => expect(storage.text).toBeNull());
     expect(ctl.removeAll).toHaveBeenCalled();
+  });
+
+  it('switching organisation (ED-59) reopens it for the new sign-in; nothing kept of the previous one is ever sent to the other organisation', async () => {
+    const storage = queueStorage();
+    const server = new FakeServer();
+    server.switchTargets = [{ slug: 'globex', name: 'Globex', mfa: false }];
+    const ctl = await app(server, storage);
+    ctl.setOffline(true);
+    await act(async () => {
+      expect((await outbox.submit(draft)).status).toBe('queued');
+      await outbox.rememberPerson({ id: 'p1', label: 'Ana' });
+    });
+    // (the Me tab refuses the switch while anything waits; this goes around it on purpose)
+    await act(async () => {
+      expect((await session.switchOrganisation('globex')).status).toBe('switched');
+    });
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('signed-in|true|0'));
+    expect(JSON.parse(storage.text ?? '{"owner":""}').owner).not.toContain('000000000001');
+    expect(outbox.recentPeople()).toEqual([]);
+    ctl.setOffline(false);
+    await act(async () => {
+      network.emit({ isConnected: true, isInternetReachable: true });
+      await outbox.drain();
+    });
+    // the check-out taken in Acme never went out, least of all with Globex's token
+    expect(ctl.checkouts).toEqual([]);
   });
 });

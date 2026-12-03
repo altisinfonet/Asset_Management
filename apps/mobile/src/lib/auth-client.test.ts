@@ -1,5 +1,11 @@
 import { FakeServer } from '../test/fake-server';
-import { AuthClient, AuthError, signInMessage } from './auth-client';
+import {
+  AuthClient,
+  AuthError,
+  NetworkError,
+  SessionChangedError,
+  signInMessage,
+} from './auth-client';
 import { createPkcePair } from './pkce';
 import { type KeyValueStore, TokenStore } from './storage';
 
@@ -174,5 +180,112 @@ describe('AuthClient tokens', () => {
     });
     await offline.signOut();
     expect(await tokens.load()).toBeNull();
+  });
+});
+
+/** M4-TOPS-02 (ED-59): Switch organisation. */
+describe('AuthClient switch organisation', () => {
+  const GLOBEX = { slug: 'globex', name: 'Globex', mfa: false };
+  const INITECH = { slug: 'initech', name: 'Initech', mfa: true };
+
+  it("replaces the tokens with the other organisation's; the old ones are over", async () => {
+    const { server, client, tokens, reasons } = setup();
+    server.switchTargets = [GLOBEX];
+    await client.signIn('tech@example.org', 'correct horse');
+    const before = (await tokens.load())!;
+    const result = await client.switchOrganisation('globex');
+    expect(result).toEqual({
+      status: 'switched',
+      organisation: { slug: 'globex', name: 'Globex' },
+    });
+    const after = (await tokens.load())!;
+    expect(after.sessionId).not.toBe(before.sessionId);
+    expect(after.access).not.toBe(before.access);
+    const call = server.calls.find((c) => c.path === '/v1/auth/mobile/switch')!;
+    expect(call.auth).toBe(`Bearer ${before.access}`);
+    expect(call.body).toEqual({ tenant_slug: 'globex' });
+    expect((await client.authorizedFetch(`${server.base}/v1/assets`)).status).toBe(200);
+    expect(reasons).toEqual([]);
+  });
+
+  it("asks for the other sign-in's code; a wrong code changes nothing", async () => {
+    const { server, client, tokens } = setup();
+    server.switchTargets = [INITECH];
+    await client.signIn('tech@example.org', 'correct horse');
+    const before = (await tokens.load())!;
+    expect(await client.switchOrganisation('initech')).toEqual({ status: 'mfa' });
+    await expect(
+      client.switchOrganisation('initech', { method: 'totp', code: '000000' }),
+    ).rejects.toMatchObject({ status: 422, code: 'mfa-invalid-code' });
+    expect((await tokens.load())!.sessionId).toBe(before.sessionId);
+    const done = await client.switchOrganisation('initech', { method: 'totp', code: '123 456' });
+    expect(done.status).toBe('switched');
+    expect(server.calls.filter((c) => c.path === '/v1/auth/mobile/switch').at(-1)!.body).toEqual({
+      tenant_slug: 'initech',
+      method: 'totp',
+      code: '123456',
+    });
+  });
+
+  it('an organisation without a sign-in: refused, the phone stays where it was', async () => {
+    const { client, tokens, reasons } = setup();
+    await client.signIn('tech@example.org', 'correct horse');
+    const before = (await tokens.load())!;
+    await expect(client.switchOrganisation('umbrella')).rejects.toMatchObject({
+      status: 404,
+      code: 'not-found',
+    });
+    expect(await tokens.load()).toEqual(before);
+    expect(reasons).toEqual([]);
+  });
+
+  it('a fetch bound to the previous sign-in sends nothing after the switch (the retry queue)', async () => {
+    const { server, client, tokens } = setup();
+    server.switchTargets = [GLOBEX];
+    await client.signIn('tech@example.org', 'correct horse');
+    const bound = client.fetchFor((await tokens.load())!.sessionId);
+    const ok = await bound(`${server.base}/v1/custody/check-out`, { method: 'POST' });
+    expect(ok.status).toBe(200);
+    await client.switchOrganisation('globex');
+    const sent = server.calls.length;
+    await expect(
+      bound(`${server.base}/v1/custody/check-out`, { method: 'POST' }),
+    ).rejects.toBeInstanceOf(SessionChangedError);
+    // to the retry queue it is "no answer": the action stays queued, never sent elsewhere
+    await expect(bound(`${server.base}/v1/custody/check-out`)).rejects.toBeInstanceOf(NetworkError);
+    expect(server.calls.length).toBe(sent);
+  });
+
+  it('a request still on its way with the old token does not sign out the new sign-in', async () => {
+    const { server, client, tokens, reasons } = setup();
+    server.switchTargets = [GLOBEX];
+    await client.signIn('tech@example.org', 'correct horse');
+    const held = server.holdNext('/v1/assets');
+    const late = client.authorizedFetch(`${server.base}/v1/assets`);
+    await held.reached;
+    await client.switchOrganisation('globex');
+    const after = (await tokens.load())!;
+    held.release();
+    expect((await late).status).toBe(401);
+    expect(await tokens.load()).toEqual(after);
+    expect(reasons).toEqual([]);
+  });
+
+  it("a refresh on its way when the phone switches never stores the old sign-in's tokens", async () => {
+    let now = 1_000_000;
+    const { server, client, tokens, reasons } = setup(() => now);
+    server.switchTargets = [GLOBEX];
+    await client.signIn('tech@example.org', 'correct horse');
+    now += 899_000;
+    const held = server.holdNext('/v1/auth/mobile/token');
+    const refreshing = client.refresh();
+    await held.reached;
+    // the switch waits for the refresh in flight, then switches with the fresh token
+    const switching = client.switchOrganisation('globex');
+    held.release();
+    await refreshing;
+    expect((await switching).status).toBe('switched');
+    expect((await tokens.load())!.sessionId).toBe('00000000-0000-7000-8000-000000000002');
+    expect(reasons).toEqual([]);
   });
 });

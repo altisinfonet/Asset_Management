@@ -69,7 +69,7 @@ export function StocktakeMemoryProvider({
   children: ReactNode;
   storage?: OutboxStorage;
 }) {
-  const { phase, auth, server } = useSession();
+  const { phase, auth, server, generation } = useSession();
   const [memory, setMemory] = useState<StocktakeMemory | null>(null);
   const [snap, setSnap] = useState<MemorySnapshot>(EMPTY);
   const ref = useRef<StocktakeMemory | null>(null);
@@ -83,6 +83,14 @@ export function StocktakeMemoryProvider({
       setMemory(null);
       setSnap(EMPTY);
       void (previous ? previous.wipe() : storage.clear());
+      return;
+    }
+    if (phase === 'switching') {
+      // Switch organisation (ED-59): closed; it reopens bound to the new sign-in, which wipes the file of
+      // the previous one (another owner).
+      ref.current = null;
+      setMemory(null);
+      setSnap(EMPTY);
       return;
     }
     if (phase !== 'signed-in' || !auth || !server) return;
@@ -100,7 +108,7 @@ export function StocktakeMemoryProvider({
       cancelled = true;
       unsubscribe?.();
     };
-  }, [phase, auth, server, storage]);
+  }, [phase, auth, server, generation, storage]);
 
   const value = useMemo(() => memoryValue(memory, snap), [memory, snap]);
   return <Context.Provider value={value}>{children}</Context.Provider>;

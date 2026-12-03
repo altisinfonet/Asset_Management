@@ -79,7 +79,7 @@ export function OutboxProvider({
   network?: NetworkWatcher;
   removeAll?: () => Promise<void>;
 }) {
-  const { phase, auth, server } = useSession();
+  const { phase, auth, server, generation } = useSession();
   const [box, setBox] = useState<Outbox | null>(null);
   const [snapshot, setSnapshot] = useState<OutboxSnapshot>(EMPTY);
   const boxRef = useRef<Outbox | null>(null);
@@ -102,13 +102,23 @@ export function OutboxProvider({
       })();
       return;
     }
+    if (phase === 'switching') {
+      // Switch organisation (ED-59; refused while anything waits): close this queue without wiping it.
+      // It reopens for the new sign-in, and a queue file of the previous one is then wiped (owner).
+      boxRef.current = null;
+      setBox(null);
+      setSnapshot(EMPTY);
+      return;
+    }
     if (phase !== 'signed-in' || !auth || !server) return;
     void (async () => {
       const sessionId = await auth.sessionId();
       if (cancelled || !sessionId) return;
+      // Bound to THIS sign-in: after a switch of organisation nothing of this queue is sent with the
+      // other organisation's token (SessionChangedError: kept as "no answer").
       const api: TypedClient = createTypedClient({
         baseUrl: server.url,
-        fetch: auth.authorizedFetch,
+        fetch: auth.fetchFor(sessionId),
       });
       const opened = await Outbox.open({
         storage,
@@ -132,7 +142,7 @@ export function OutboxProvider({
       cancelled = true;
       unsubscribe?.();
     };
-  }, [phase, auth, server, storage, uploader, removeAll]);
+  }, [phase, auth, server, generation, storage, uploader, removeAll]);
 
   const drain = useCallback(async () => {
     await boxRef.current?.drain();

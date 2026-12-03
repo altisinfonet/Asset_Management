@@ -62,6 +62,31 @@ export class UpdateRequiredError extends NetworkError {
   }
 }
 
+/**
+ * A request bound to one sign-in found the phone signed in to another one (Switch organisation, ED-59):
+ * it was not sent. To the retry queue it is "no answer" (the action stays queued); it is never sent with
+ * the other organisation's token.
+ */
+export class SessionChangedError extends NetworkError {
+  readonly code = 'session-changed';
+  constructor(message = 'This phone is now signed in to another organisation.') {
+    super(message);
+    this.name = 'SessionChangedError';
+  }
+}
+
+/** An organisation of the signed-in email (`GET /v1/auth/organisations`, ED-59). */
+export interface Organisation {
+  slug: string;
+  name: string;
+  current: boolean;
+  /** Switching there asks for that sign-in's own code. */
+  mfa_required: boolean;
+}
+
+export type SwitchResult =
+  { status: 'switched'; organisation: { slug: string; name: string } } | { status: 'mfa' };
+
 /** Codes after which the stored tokens are worthless: wipe and sign in again. */
 const ENDED = new Set([
   'device-signed-out',
@@ -78,6 +103,7 @@ interface TokenResponse {
   expires_in: number;
   refresh_token: string;
   session_id: string;
+  tenant?: { id: string; slug: string; name: string };
 }
 
 export interface AuthClientDeps {
@@ -214,10 +240,28 @@ export class AuthClient {
 
   /** A valid access token, refreshed first when it is about to run out. */
   async accessToken(): Promise<string> {
+    return (await this.currentAccess()).access;
+  }
+
+  /**
+   * The access token with the sign-in it belongs to. With `expect` (a request bound to one sign-in), a
+   * phone now signed in elsewhere throws {@link SessionChangedError} instead of lending its new token.
+   */
+  private async currentAccess(expect?: string): Promise<{ access: string; sessionId: string }> {
     const tokens = await this.deps.tokens.load();
     if (!tokens) throw new AuthError(401, 'signed-out', 'Not signed in.');
-    if (tokens.accessExpiresAt - REFRESH_MARGIN_MS > this.now()) return tokens.access;
-    return (await this.refresh()).access;
+    if (expect !== undefined && tokens.sessionId !== expect) throw new SessionChangedError();
+    if (tokens.accessExpiresAt - REFRESH_MARGIN_MS > this.now()) {
+      return { access: tokens.access, sessionId: tokens.sessionId };
+    }
+    const fresh = await this.refresh();
+    if (expect !== undefined && fresh.sessionId !== expect) throw new SessionChangedError();
+    return { access: fresh.access, sessionId: fresh.sessionId };
+  }
+
+  /** True while the stored tokens are still those of `sessionId` (not signed out, not switched since). */
+  private async stillSession(sessionId: string): Promise<boolean> {
+    return (await this.deps.tokens.load())?.sessionId === sessionId;
   }
 
   /** One refresh at a time: concurrent callers share the same request. */
@@ -238,9 +282,16 @@ export class AuthClient {
         client_id: this.deps.server.clientId,
         device_id: this.deps.device.id,
       })) as unknown as TokenResponse;
+      // The phone switched organisation while this refresh was on its way: keep the new sign-in.
+      if (!(await this.stillSession(tokens.sessionId))) throw new SessionChangedError();
       return await this.store(body);
     } catch (err) {
-      if (err instanceof AuthError && err.code && ENDED.has(err.code)) {
+      if (
+        err instanceof AuthError &&
+        err.code &&
+        ENDED.has(err.code) &&
+        (await this.stillSession(tokens.sessionId))
+      ) {
         await this.endLocally(err.code === 'refresh-token-reused' ? 'reused' : 'revoked');
       }
       throw err;
@@ -251,10 +302,24 @@ export class AuthClient {
    * `fetch` for API calls: the bearer token on every request, one refresh and retry after
    * `access-token-expired`, and a local sign-out when the server says the sign-in is over.
    */
-  readonly authorizedFetch = async (
+  readonly authorizedFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
+    this.fetchAs(input, init);
+
+  /**
+   * `fetch` bound to one sign-in (the retry queue's; ED-47, ED-59): once the phone is signed in to
+   * another organisation it sends nothing and throws {@link SessionChangedError}, so an action queued
+   * in one organisation never goes out with another organisation's token.
+   */
+  fetchFor(sessionId: string): typeof fetch {
+    return ((input: RequestInfo | URL, init?: RequestInit) =>
+      this.fetchAs(input, init, sessionId)) as typeof fetch;
+  }
+
+  private async fetchAs(
     input: RequestInfo | URL,
-    init?: RequestInit,
-  ): Promise<Response> => {
+    init: RequestInit | undefined,
+    expect?: string,
+  ): Promise<Response> {
     const attempt = async (token: string) => {
       const headers = new Headers(
         init?.headers ?? (input instanceof Request ? input.headers : undefined),
@@ -271,19 +336,71 @@ export class AuthClient {
         throw new NetworkError();
       }
     };
-    let res = await attempt(await this.accessToken());
+    const first = await this.currentAccess(expect);
+    let res = await attempt(first.access);
     if (res.status === 426) throw new UpdateRequiredError();
     if (res.status !== 401) return res;
     const code = await problemCode(res.clone());
     if (code === 'access-token-expired') {
-      res = await attempt((await this.refresh()).access);
+      const fresh = await this.refresh();
+      if (expect !== undefined && fresh.sessionId !== expect) throw new SessionChangedError();
+      res = await attempt(fresh.access);
       if (res.status === 426) throw new UpdateRequiredError();
       if (res.status !== 401) return res;
     }
     const final = code === 'access-token-expired' ? await problemCode(res.clone()) : code;
-    if (final && ENDED.has(final)) await this.endLocally('revoked');
+    // A request that left with the previous sign-in's token (the phone switched organisation meanwhile)
+    // must not sign out the new one.
+    if (final && ENDED.has(final) && (await this.stillSession(first.sessionId))) {
+      await this.endLocally('revoked');
+    }
     return res;
-  };
+  }
+
+  // ------------------------------------------------------------------------- organisations
+
+  /**
+   * Switch organisation (M4-TOPS-02, ED-59): the server ends this sign-in and returns a token pair of the
+   * same email's sign-in in `slug` (no password; that sign-in's own code when it has one: `mfa`, then
+   * call again with `mfa`). The new tokens replace the old ones here; the session wipes what the phone
+   * held of the previous organisation.
+   */
+  async switchOrganisation(
+    slug: string,
+    mfa?: { method: 'totp' | 'recovery_code'; code: string },
+  ): Promise<SwitchResult> {
+    // A refresh on its way would store the old sign-in's tokens over the new ones: let it land first.
+    if (this.refreshing) await this.refreshing.catch(() => undefined);
+    const before = await this.deps.tokens.load();
+    if (!before) throw new AuthError(401, 'signed-out', 'Not signed in.');
+    const code = mfa
+      ? mfa.method === 'totp'
+        ? mfa.code.replace(/\s+/g, '')
+        : mfa.code.trim()
+      : '';
+    const res = await this.fetchAs(
+      `${this.deps.server.url}/v1/auth/mobile/switch`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ tenant_slug: slug, ...(mfa ? { method: mfa.method, code } : {}) }),
+      },
+      before.sessionId,
+    );
+    const json = await readJson(res);
+    if (!res.ok) throw problemError(res, json);
+    if (json.status === 'mfa_required') return { status: 'mfa' };
+    const tokens = json.tokens as TokenResponse | undefined;
+    if (json.status !== 'authenticated' || !tokens?.access_token) {
+      throw new AuthError(0, 'unexpected', 'The server answered in a way this app does not know.');
+    }
+    this.pending = null;
+    await this.store(tokens);
+    return {
+      status: 'switched',
+      organisation: { slug: tokens.tenant?.slug ?? slug, name: tokens.tenant?.name ?? slug },
+    };
+  }
 
   // ------------------------------------------------------------------------------- sign-out
 
@@ -326,24 +443,30 @@ export class AuthClient {
       throw new NetworkError();
     }
     if (res.status === 426) throw new UpdateRequiredError();
-    const text = await res.text();
-    let json: Record<string, unknown> = {};
-    try {
-      json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
-    } catch {
-      json = {};
-    }
-    if (!res.ok) {
-      const retry = Number(res.headers.get('retry-after'));
-      throw new AuthError(
-        res.status,
-        typeof json.code === 'string' ? json.code : undefined,
-        typeof json.detail === 'string' ? json.detail : `The server answered ${res.status}.`,
-        Number.isFinite(retry) && retry > 0 ? retry : undefined,
-      );
-    }
+    const json = await readJson(res);
+    if (!res.ok) throw problemError(res, json);
     return json;
   }
+}
+
+async function readJson(res: Response): Promise<Record<string, unknown>> {
+  const text = await res.text();
+  try {
+    return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The problem document of a refusal as an {@link AuthError} (code, detail, `Retry-After`). */
+function problemError(res: Response, json: Record<string, unknown>): AuthError {
+  const retry = Number(res.headers.get('retry-after'));
+  return new AuthError(
+    res.status,
+    typeof json.code === 'string' ? json.code : undefined,
+    typeof json.detail === 'string' ? json.detail : `The server answered ${res.status}.`,
+    Number.isFinite(retry) && retry > 0 ? retry : undefined,
+  );
 }
 
 async function problemCode(res: Response): Promise<string | undefined> {

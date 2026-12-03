@@ -14,7 +14,14 @@ import {
 import { AppState, Platform } from 'react-native';
 import { appVersionGate } from './app-update';
 import { clearHandoffs } from './asset-card';
-import { AuthClient, AuthError, type SignOutReason } from './auth-client';
+import {
+  AuthClient,
+  AuthError,
+  type Organisation,
+  type SignOutReason,
+  type SwitchResult,
+} from './auth-client';
+import { forgetSummaries } from './home-summary';
 import { forgetLabels } from './label-names';
 import { scanTimings } from './scan-timings';
 import { createPkcePair } from './pkce';
@@ -29,7 +36,23 @@ import {
 
 export type Me = components['schemas']['Me'];
 
-export type Phase = 'loading' | 'connect' | 'sign-in' | 'signed-in';
+/**
+ * `switching`: the phone holds a new sign-in in another organisation (M4-TOPS-02, ED-59) and is loading
+ * it; the signed-in area shows nothing of the previous one meanwhile, and the retry queue and the
+ * stocktake memory close (they reopen bound to the new sign-in).
+ */
+export type Phase = 'loading' | 'connect' | 'sign-in' | 'signed-in' | 'switching';
+
+/**
+ * Everything the app keeps in memory about the people, assets and scans of a sign-in: the asset card
+ * hand-off, the label names, the scan timings and Home's counts. Wiped on sign-out and on a switch.
+ */
+function forgetSignInMemory(): void {
+  clearHandoffs();
+  forgetLabels();
+  scanTimings.clear();
+  forgetSummaries();
+}
 
 interface SessionValue {
   phase: Phase;
@@ -39,6 +62,11 @@ interface SessionValue {
   notice: string | null;
   auth: AuthClient | null;
   api: TypedClient | null;
+  /**
+   * Changes with every organisation switch (ED-59): what is bound to the sign-in (the retry queue, the
+   * stocktake memory) reopens for the new one even when the phase never visibly left `signed-in`.
+   */
+  generation: number;
   connect(server: StoredServer): Promise<void>;
   forgetServer(): Promise<void>;
   signedIn(): Promise<void>;
@@ -51,6 +79,17 @@ interface SessionValue {
    * background is refreshed. Never throws; offline keeps what is shown.
    */
   check(): Promise<void>;
+  /** The organisations of the signed-in email (M4-TOPS-02): the current one first. Null offline. */
+  organisations(): Promise<Organisation[] | null>;
+  /**
+   * Switch organisation (M4-TOPS-02, ED-59): a new sign-in in `slug` for this phone, or `mfa` when that
+   * sign-in has two-step verification (call again with its code). On success nothing of the previous
+   * organisation stays in memory, and the app shows the new one. Throws `AuthError` for a refusal.
+   */
+  switchOrganisation(
+    slug: string,
+    mfa?: { method: 'totp' | 'recovery_code'; code: string },
+  ): Promise<SwitchResult>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -90,6 +129,7 @@ export function SessionProvider({
   const [notice, setNotice] = useState<string | null>(null);
   const [auth, setAuth] = useState<AuthClient | null>(null);
   const [api, setApi] = useState<TypedClient | null>(null);
+  const [generation, setGeneration] = useState(0);
   const unsubscribe = useRef<(() => void) | null>(null);
 
   const build = useCallback(
@@ -111,9 +151,7 @@ export function SessionProvider({
       unsubscribe.current = client.onSignedOut((reason) => {
         setMe(null);
         setApi(null);
-        clearHandoffs();
-        forgetLabels();
-        scanTimings.clear();
+        forgetSignInMemory();
         setNotice(reason === 'user' ? null : NOTICES[reason]);
         setPhase('sign-in');
       });
@@ -191,6 +229,7 @@ export function SessionProvider({
     notice,
     auth,
     api,
+    generation,
     async connect(s) {
       appVersionGate.reset();
       await servers.save(s);
@@ -220,6 +259,37 @@ export function SessionProvider({
       if (auth && server) await loadMe(auth, server);
     },
     check,
+    async organisations() {
+      if (phase !== 'signed-in' || !auth || !server) return null;
+      try {
+        const typed =
+          api ?? createTypedClient({ baseUrl: server.url, fetch: auth.authorizedFetch });
+        const { data } = await typed.GET('/v1/auth/organisations');
+        return data?.data ?? null;
+      } catch {
+        return null;
+      }
+    },
+    async switchOrganisation(slug, mfa) {
+      if (!auth || !server) throw new AuthError(401, 'signed-out', 'Not signed in.');
+      const result = await auth.switchOrganisation(slug, mfa);
+      if (result.status !== 'switched') return result;
+      // The phone now holds the other organisation's sign-in: drop everything shown or kept of the
+      // previous one before anything of the new one loads.
+      setPhase('switching');
+      setGeneration((g) => g + 1);
+      setMe(null);
+      setApi(null);
+      forgetSignInMemory();
+      try {
+        await loadMe(auth, server);
+      } catch (err) {
+        // Offline right after the switch: the new tokens are kept; the next check or start loads it.
+        const status = err instanceof AuthError ? err.status : (err as { status?: number }).status;
+        if (status !== 401) setPhase('signed-in');
+      }
+      return result;
+    },
   };
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

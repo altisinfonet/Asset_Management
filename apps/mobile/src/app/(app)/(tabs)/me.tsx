@@ -1,16 +1,47 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { AuthError, type Organisation } from '@/lib/auth-client';
+import { useOutbox } from '@/lib/outbox-context';
 import { useScanTimings } from '@/lib/scan-timings';
 import { useSession } from '@/lib/session';
 import { MeScreen } from '@/screens/MeScreen';
 
 export default function MeTab() {
   const session = useSession();
+  const outbox = useOutbox();
   const timings = useScanTimings();
+  const [organisations, setOrganisations] = useState<Organisation[] | null>(null);
+  // The session's functions are new on every render: read the latest one through a ref, so the focus
+  // effect below runs once per visit of the tab, not once per render.
+  const load = useRef(session.organisations);
+  load.current = session.organisations;
+
+  const refresh = useCallback(() => {
+    void load.current().then((list) => {
+      if (list) setOrganisations(list);
+    });
+  }, []);
+  // M4-TOPS-02: read the person's organisations each time the tab is opened.
+  useFocusEffect(refresh);
+
   return (
     <MeScreen
       me={session.me}
       server={session.server}
       scanTimings={timings}
+      organisations={organisations}
+      queued={outbox.snapshot.entries.length}
+      onOpenQueue={() => router.push('/queue')}
+      onRefreshOrganisations={refresh}
+      onSwitchOrganisation={async (slug, mfa) => {
+        // ED-59: an action is only ever sent to the organisation it was taken in.
+        if (outbox.snapshot.entries.length > 0 || outbox.snapshot.draining) {
+          throw new AuthError(0, 'queue-not-empty', 'Send the waiting actions first, then switch.');
+        }
+        const result = await session.switchOrganisation(slug, mfa);
+        if (result.status === 'switched') router.replace('/home');
+        return result;
+      }}
       onSignOut={async () => {
         await session.signOut();
         router.replace('/sign-in');

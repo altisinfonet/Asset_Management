@@ -404,9 +404,15 @@ async function walk(variant: string, proxy: ChaosProxy, seen: Record<string, unk
       expect(sessionLines()[0]).toMatch(new RegExp(`^${lateTag} returned, \\d+ days? late\\.$`)),
     15_000,
   );
-  expect((await pool()).overdue_count).toBe(overdueBefore - 1);
+  const after7 = await pool();
+  expect(after7.overdue_count).toBe(overdueBefore - 1);
   await until(() => expect(screen.queryByTestId(`loan-${lateTag}`)).toBeNull());
-  // the pool's badge at the top of the desk (read when the desk opened)
+  // the pool's badges at the top of the desk follow the return (B.51; they kept the opening count)
+  await until(() => {
+    expect(screen.getByText(`Overdue ${after7.overdue_count}`)).toBeTruthy();
+    expect(screen.getByText(`On loan ${after7.checked_out_count}`)).toBeTruthy();
+    expect(screen.getByText(`Available ${after7.available_count}`)).toBeTruthy();
+  }, 10_000);
   const deskOverdue = screen.getAllByText(/^Overdue \d+$/).map((t) => String(t.props.children));
   seen.step7 = {
     line: sessionLines()[0],
@@ -427,6 +433,13 @@ async function walk(variant: string, proxy: ChaosProxy, seen: Record<string, unk
     30_000,
   );
   const offlineLine = sessionLines()[0]!;
+  // never the label's 32-character code: the tag the phone learned when it read this label in step 4
+  // (B.51; a label it never read online would be "the device of the scanned label")
+  expect(offlineLine).toBe(
+    `No connection. Saved, will send: Lend ${c.asset_tag} to ${borrower.name}. Nothing is applied twice.`,
+  );
+  expect(offlineLine).not.toContain(c.label_code);
+  const onLoanBefore8 = (await pool()).checked_out_count;
   await until(() =>
     expect(screen.getByTestId('outbox-banner')).toHaveTextContent(/1 action waiting to send/),
   );
@@ -439,7 +452,22 @@ async function walk(variant: string, proxy: ChaosProxy, seen: Record<string, unk
   // exactly one new loan, open
   expect(cLoans).toHaveLength(loansBefore + 1);
   expect(cLoans.filter((l) => !l.checked_in_at)).toHaveLength(1);
-  seen.step8 = { line: offlineLine, loansBefore, loansAfter: cLoans.length, tag: c.asset_tag };
+  // sent: the saved line says what the server did, and the badges follow (B.51)
+  await until(
+    () =>
+      expect(sessionLines()[0]).toBe(
+        `${c.asset_tag} lent to ${borrower.name}, due ${formatDay(day(7))}.`,
+      ),
+    15_000,
+  );
+  await until(() => expect(screen.getByText(`On loan ${onLoanBefore8 + 1}`)).toBeTruthy(), 10_000);
+  seen.step8 = {
+    line: offlineLine,
+    sent: sessionLines()[0],
+    loansBefore,
+    loansAfter: cLoans.length,
+    tag: c.asset_tag,
+  };
 
   // ---- 9. An in-stock asset's card (scanned on the Scan tab): Log a repair.
   const repaired = await post<Made>(fx.admin!.api, '/v1/assets', {
@@ -656,12 +684,12 @@ async function walk(variant: string, proxy: ChaosProxy, seen: Record<string, unk
   // ---- 14. A serial number barcode: Serial number selected; an Asset Tracker QR that matches nothing.
   const serial = `5CD${run.toUpperCase()}X`;
   await screen.findByTestId('scan-screen', {}, { timeout: 5000 });
-  // back from the new asset's card: the scanner may still show the step-12 answer for its code
-  const stale = screen.queryByTestId('try-again');
-  seen.step13back = stale
-    ? `scanner still shows: ${String(screen.queryByTestId('scan-problem') ? 'No asset with that label' : '?')}`
-    : 'camera';
-  if (stale) await fireEvent.press(stale);
+  // back from the new asset's card: the camera, not the step-12 answer for its code (B.51)
+  await until(() => {
+    expect(screen.queryByTestId('try-again')).toBeNull();
+    expect(screen.queryByTestId('scan-problem')).toBeNull();
+  });
+  seen.step13back = 'camera';
   await showToCamera(serial);
   await screen.findByText('No asset with that label', {}, { timeout: 8000 });
   await tap('create-asset');
@@ -669,9 +697,9 @@ async function walk(variant: string, proxy: ChaosProxy, seen: Record<string, unk
   expect(screen.getByTestId('create-use-serial')).toBeSelected();
   await tap('create-cancel');
   await screen.findByTestId('scan-screen', {}, { timeout: 8000 });
-  // Cancel goes back to the scanner's answer for the serial; Try again for the camera
-  seen.step14cancel = screen.queryByTestId('try-again') ? 'answer still shown' : 'camera';
-  if (screen.queryByTestId('try-again')) await tap('try-again');
+  // Cancel goes back to the camera, ready for the next label (B.51)
+  await until(() => expect(screen.queryByTestId('try-again')).toBeNull());
+  seen.step14cancel = 'camera';
   await showToCamera(`http://192.168.1.101:3001/s/${'0f'.repeat(16)}`);
   await screen.findByText('No asset with that label', {}, { timeout: 8000 });
   expect(screen.getByTestId('scan-label-not-creatable')).toHaveTextContent(

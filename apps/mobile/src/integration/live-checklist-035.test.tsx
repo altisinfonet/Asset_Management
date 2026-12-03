@@ -484,10 +484,12 @@ async function walk(
       }),
     30_000,
   );
-  expect(screen.getByTestId('stocktake-last')).toHaveTextContent(
-    `Last: ${r.printed[9]!.label_code}`,
-    { exact: false },
+  // not the label's 32-character code (B.51): this phone never had an answer for the tenth label
+  // (the second phone counted it), so it is "the scanned label" until the answer names it
+  expect(await lastLine()).toBe(
+    'Last: the scanned label Saved. No connection: the scanned label is saved and will be counted when back online.',
   );
+  expect(await lastLine()).not.toContain(r.printed[9]!.label_code);
   expect(screen.getByTestId('stocktake-waiting')).toHaveTextContent(
     '1 scan saved on this phone: counted when back online.',
     { exact: false },
@@ -501,6 +503,8 @@ async function walk(
       exact: false,
     }),
   );
+  // the answer names the tag
+  expect(await lastLine()).toMatch(new RegExp(`^Last: ${tags[9]} Already counted\\.`));
   expect(screen.getByTestId('stocktake-progress')).toHaveTextContent(`10 of ${N} found`, {
     exact: false,
   });

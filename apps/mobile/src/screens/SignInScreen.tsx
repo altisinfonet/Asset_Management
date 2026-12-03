@@ -1,7 +1,18 @@
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Text as RNText, View } from 'react-native';
 import { type AuthClient, signInMessage } from '@/lib/auth-client';
-import { Banner, Button, ListItem, Screen, Text, TextField } from '@/ui/kit';
+import {
+  BackLink,
+  Banner,
+  Button,
+  Card,
+  IconTile,
+  ListItem,
+  Screen,
+  Text,
+  TextField,
+} from '@/ui/kit';
+import { useTheme } from '@/ui/theme';
 
 type Step =
   | { kind: 'credentials' }
@@ -28,6 +39,7 @@ export function SignInScreen({
   onSignedIn: () => Promise<void> | void;
   onChangeServer: () => void;
 }) {
+  const t = useTheme();
   const [step, setStep] = useState<Step>({ kind: 'credentials' });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -77,9 +89,23 @@ export function SignInScreen({
 
   return (
     <Screen testID="sign-in-screen">
-      <View style={{ gap: 4, marginTop: 24 }}>
-        <Text variant="heading">Sign in</Text>
-        <Text muted>{`to ${serverUrl}`}</Text>
+      {step.kind === 'credentials' ? (
+        <BackLink label="Change server" onPress={onChangeServer} testID="change-server" />
+      ) : null}
+      <View
+        style={{
+          gap: t.space[1],
+          marginTop: step.kind === 'credentials' ? 0 : t.space[6],
+          alignItems: 'center',
+        }}
+      >
+        <Text variant="heading" style={{ textAlign: 'center' }}>
+          Sign in
+        </Text>
+        <RNText style={[t.text.caption, t.font.regular, { color: t.colors.muted, fontSize: 14 }]}>
+          {'to '}
+          <RNText style={[t.font.mono, { color: t.colors.text }]}>{serverUrl}</RNText>
+        </RNText>
       </View>
       {notice ? <Banner tone="warning">{notice}</Banner> : null}
       {error ? (
@@ -119,36 +145,45 @@ export function SignInScreen({
             disabled={!email.trim() || !password}
             testID="sign-in"
           />
-          <Button
-            label="Change server"
-            variant="ghost"
-            onPress={onChangeServer}
-            testID="change-server"
-          />
         </>
       ) : null}
 
       {step.kind === 'organisation' ? (
-        <View style={{ gap: 8 }}>
+        <Card style={{ gap: t.space[2] }}>
           <Text variant="title">Choose your organisation</Text>
           <Text muted>This email address belongs to more than one organisation.</Text>
-          {step.organisations.map((o) => (
-            <ListItem
-              key={o.slug}
-              title={o.name}
-              subtitle={o.slug}
-              onPress={() => void submitCredentials(o.slug)}
-              testID={`org-${o.slug}`}
-            />
-          ))}
+          <View>
+            {step.organisations.map((o, i) => (
+              <ListItem
+                key={o.slug}
+                title={o.name}
+                subtitle={o.slug}
+                mono
+                icon="briefcase"
+                iconColor={t.colors.violet.text}
+                last={i === step.organisations.length - 1}
+                onPress={() => void submitCredentials(o.slug)}
+                testID={`org-${o.slug}`}
+              />
+            ))}
+          </View>
           <Button label="Back" variant="ghost" onPress={() => setStep({ kind: 'credentials' })} />
-        </View>
+        </Card>
       ) : null}
 
       {step.kind === 'code' ? (
-        <View style={{ gap: 16 }}>
-          <Text variant="title">Two-step sign-in</Text>
-          <Text muted>{email.trim()}</Text>
+        <Card style={{ gap: t.space[4], borderRadius: t.radius.hero, padding: t.space[5] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+            <IconTile name="shield" color={t.colors.violet.text} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="title" style={{ fontSize: 16, lineHeight: 22 }}>
+                Two-step sign-in
+              </Text>
+              <Text muted variant="caption">
+                {email.trim()}
+              </Text>
+            </View>
+          </View>
           {step.recovery ? (
             <>
               <TextField
@@ -158,6 +193,7 @@ export function SignInScreen({
                 onChangeText={setCode}
                 autoCapitalize="none"
                 autoCorrect={false}
+                style={t.font.mono}
                 testID="recovery-code"
               />
               <Button
@@ -184,32 +220,40 @@ export function SignInScreen({
                 autoComplete="one-time-code"
                 maxLength={6}
                 editable={!busy}
+                style={{
+                  ...t.font.monoSemibold,
+                  fontSize: 24,
+                  letterSpacing: 8,
+                  textAlign: 'center',
+                }}
                 testID="totp"
               />
               {busy ? <Text muted>Checking the code…</Text> : null}
             </>
           )}
-          <Button
-            label={step.recovery ? 'Use the 6-digit code instead' : 'Use a recovery code'}
-            variant="ghost"
-            onPress={() => {
-              setCode('');
-              setError(null);
-              setStep({ ...step, recovery: !step.recovery });
-            }}
-            testID="toggle-recovery"
-          />
-          <Button
-            label="Not you? Start again"
-            variant="ghost"
-            onPress={() => {
-              setPassword('');
-              setCode('');
-              setError(null);
-              setStep({ kind: 'credentials' });
-            }}
-          />
-        </View>
+          <View style={{ alignItems: 'center' }}>
+            <Button
+              label={step.recovery ? 'Use the 6-digit code instead' : 'Use a recovery code'}
+              variant="ghost"
+              onPress={() => {
+                setCode('');
+                setError(null);
+                setStep({ ...step, recovery: !step.recovery });
+              }}
+              testID="toggle-recovery"
+            />
+            <Button
+              label="Not you? Start again"
+              variant="ghost"
+              onPress={() => {
+                setPassword('');
+                setCode('');
+                setError(null);
+                setStep({ kind: 'credentials' });
+              }}
+            />
+          </View>
+        </Card>
       ) : null}
     </Screen>
   );

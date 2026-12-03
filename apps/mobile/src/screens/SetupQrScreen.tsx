@@ -2,8 +2,10 @@ import { parseSetupLink, type SetupLink } from '@assettracker/schemas';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import { Banner, Button, Screen, Text } from '@/ui/kit';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Banner, Button, IconTile, Screen, Text } from '@/ui/kit';
 import { useTheme } from '@/ui/theme';
+import { CameraButton, CameraFrame } from './ScanScreen';
 
 /**
  * Scans the setup QR of the web app (M3-MOB-03). Only `assettracker://setup?...` codes count; anything
@@ -26,7 +28,12 @@ export function SetupQrScreen({
   if (!permission.granted) {
     return (
       <Screen testID="qr-permission">
-        <Text variant="title">Camera access</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+          <IconTile name="camera" gradient size={48} />
+          <Text variant="title" style={{ flex: 1 }}>
+            Camera access
+          </Text>
+        </View>
         <Text muted>The camera is needed to scan the setup code. Nothing is recorded.</Text>
         {permission.canAskAgain ? (
           <Button label="Allow camera" onPress={() => void requestPermission()} />
@@ -36,10 +43,14 @@ export function SetupQrScreen({
               Camera access is turned off for this app. Turn it on in the phone&apos;s settings, or
               type the server address instead.
             </Banner>
-            <Button label="Open settings" onPress={() => void Linking.openSettings()} />
+            <Button
+              label="Open settings"
+              icon="settings"
+              onPress={() => void Linking.openSettings()}
+            />
           </>
         )}
-        <Button label="Type the address instead" variant="ghost" onPress={onCancel} />
+        <Button label="Type the address instead" variant="ghost" icon="edit-3" onPress={onCancel} />
       </Screen>
     );
   }
@@ -61,17 +72,26 @@ export function SetupQrScreen({
           onScanned(link);
         }}
       />
-      <View style={{ position: 'absolute', left: 16, right: 16, bottom: 48, gap: t.space[3] }}>
-        {wrongCode ? (
-          <Banner tone="warning">
-            That is not a setup code. Scan the code under Settings, Organisation, Connect the mobile
-            app.
-          </Banner>
-        ) : (
-          <Banner tone="info">Point the camera at the setup QR in the web app.</Banner>
-        )}
-        <Button label="Cancel" variant="secondary" onPress={onCancel} testID="qr-cancel" />
-      </View>
+      {/* Black and white over the picture in both schemes, with the scanner's frame and buttons. */}
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+        <View
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+          pointerEvents="none"
+        >
+          <CameraFrame />
+        </View>
+        <View style={{ padding: t.space[4], paddingBottom: t.space[6], gap: t.space[3] }}>
+          {wrongCode ? (
+            <Banner tone="warning">
+              That is not a setup code. Scan the code under Settings, Organisation, Connect the
+              mobile app.
+            </Banner>
+          ) : (
+            <Banner tone="info">Point the camera at the setup QR in the web app.</Banner>
+          )}
+          <CameraButton label="Cancel" icon="x" onPress={onCancel} testID="qr-cancel" />
+        </View>
+      </SafeAreaView>
     </View>
   );
 }

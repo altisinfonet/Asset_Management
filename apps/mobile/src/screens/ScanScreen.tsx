@@ -2,6 +2,7 @@ import type { TypedClient } from '@assettracker/api-client';
 import { extractScanCode } from '@assettracker/schemas';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -18,8 +19,19 @@ import { handOff } from '@/lib/asset-card';
 import { classifyScannedCode, LABEL_NOT_CREATABLE } from '@/lib/quick-create';
 import { BARCODE_TYPES, problemText, resolveCode, ScanGate, type ScanOutcome } from '@/lib/scan';
 import { clock, scanTimings, type ScanTimings, type TimingOutcome } from '@/lib/scan-timings';
-import { Banner, Button, Card, Screen, Text, TextField } from '@/ui/kit';
-import { useTheme } from '@/ui/theme';
+import {
+  alpha,
+  Banner,
+  Button,
+  Card,
+  Icon,
+  type IconName,
+  IconTile,
+  Screen,
+  Text,
+  TextField,
+} from '@/ui/kit';
+import { themeFor, useTheme } from '@/ui/theme';
 
 /** Haptic feedback of a scan result (design system section 7: haptic feedback on scan result). */
 export interface ScanFeedback {
@@ -227,6 +239,7 @@ export function ScanScreen({
         </Text>
         <TextField
           label="Asset tag or label code"
+          style={t.font.mono}
           value={typed}
           onChangeText={setTyped}
           autoFocus
@@ -242,6 +255,7 @@ export function ScanScreen({
           label="Look up"
           loading={busy}
           disabled={!typed.trim()}
+          icon="search"
           onPress={() => void lookUp(typed, 'manual')}
           testID="manual-submit"
         />
@@ -257,6 +271,7 @@ export function ScanScreen({
           <Button
             label="Back to the camera"
             variant="ghost"
+            icon="camera"
             onPress={() => {
               setManual(false);
               setProblem(null);
@@ -287,7 +302,12 @@ export function ScanScreen({
     return (
       <Screen testID="scan-permission">
         <Text variant="heading">Scan</Text>
-        <Text variant="title">Camera access</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+          <IconTile name="camera" gradient size={48} />
+          <Text variant="title" style={{ flex: 1 }}>
+            Camera access
+          </Text>
+        </View>
         <Text muted>
           The camera reads asset labels: QR codes and barcodes. Nothing is recorded or uploaded.
         </Text>
@@ -299,6 +319,7 @@ export function ScanScreen({
             </Banner>
             <Button
               label="Open settings"
+              icon="settings"
               onPress={() => void Linking.openSettings()}
               testID="open-settings"
             />
@@ -318,6 +339,7 @@ export function ScanScreen({
         <Button
           label="Enter tag manually"
           variant="secondary"
+          icon="type"
           onPress={openManual}
           testID="enter-manually"
         />
@@ -326,7 +348,9 @@ export function ScanScreen({
   }
 
   // ------------------------------------------------------------------ the camera
-  const overlayText = { color: '#FFFFFF' };
+  // Black and white over the picture in both schemes (like the phone's camera app), with the dark
+  // redesign's frame and cards.
+  const overlayText = { color: CAMERA.text };
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }} testID="scan-screen">
       {active && !cameraError ? (
@@ -342,15 +366,20 @@ export function ScanScreen({
       ) : null}
 
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-        <View style={[styles.topBar, { paddingHorizontal: t.space[4] }]}>
-          <View>
-            <RNText
-              accessibilityRole="header"
-              style={[t.text.title, overlayText, { fontWeight: t.weight.semibold }]}
-            >
+        <View style={[styles.topBar, { paddingHorizontal: t.space[5] }]}>
+          <LinearGradient
+            colors={['rgba(0,0,0,0.6)', 'rgba(0,0,0,0)']}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+          <View style={{ flex: 1 }}>
+            <RNText accessibilityRole="header" style={[t.text.title, t.font.bold, overlayText]}>
               Scan
             </RNText>
-            <RNText style={[t.text.caption, overlayText]} testID="scan-subtitle">
+            <RNText
+              style={[t.text.caption, t.font.regular, { color: CAMERA.neutral.text, fontSize: 14 }]}
+              testID="scan-subtitle"
+            >
               {subtitle}
             </RNText>
           </View>
@@ -361,28 +390,31 @@ export function ScanScreen({
             accessibilityState={{ checked: torch }}
             onPress={() => setTorch((on) => !on)}
             testID="torch"
-            style={[
+            style={({ pressed }) => [
               styles.roundButton,
               {
-                minHeight: t.size.touch,
-                minWidth: t.size.touch,
+                minHeight: 48,
+                minWidth: 48,
+                gap: t.space[1],
                 backgroundColor: torch ? '#FFFFFF' : 'rgba(0,0,0,0.55)',
+                opacity: pressed ? 0.8 : 1,
               },
             ]}
           >
-            <RNText style={[t.text.caption, { color: torch ? '#000' : '#FFF', fontWeight: '600' }]}>
+            <Icon
+              name={torch ? 'zap' : 'zap-off'}
+              size={20}
+              color={torch ? '#000000' : '#FFFFFF'}
+            />
+            <RNText style={[t.text.caption, t.font.semibold, { color: torch ? '#000' : '#FFF' }]}>
               {torch ? 'Light on' : 'Light'}
             </RNText>
           </Pressable>
         </View>
 
         <View style={styles.center} pointerEvents="none">
-          <View
-            style={styles.reticle}
-            accessible={false}
-            importantForAccessibility="no-hide-descendants"
-          />
-          <RNText style={[t.text.body, overlayText, styles.hint]}>
+          <CameraFrame />
+          <RNText style={[t.text.body, t.font.medium, overlayText, styles.hint]}>
             {busy ? 'Looking up…' : 'Point at a QR code or barcode'}
           </RNText>
         </View>
@@ -404,63 +436,163 @@ export function ScanScreen({
           ) : null}
           {busy ? <ActivityIndicator accessibilityLabel="Looking up" color="#FFFFFF" /> : null}
           {last ? (
-            <Pressable
-              accessibilityRole={last.kind === 'asset' ? 'button' : 'text'}
-              accessibilityLabel={`Last: ${last.kind === 'asset' ? `${last.tag}, ${last.title}` : `${last.code}, ${last.title}`}`}
-              accessibilityHint={last.kind === 'asset' ? 'Opens the asset' : undefined}
-              accessibilityLiveRegion="polite"
-              disabled={last.kind !== 'asset' || busy}
-              onPress={openLast}
-              testID="last-chip"
-              style={[
-                styles.chip,
-                {
+            // The icons sit beside the pressable line (decorative, outside it), so the line reads
+            // and is tested as its text alone.
+            <View style={[styles.cameraCard, { borderRadius: t.radius.card }]}>
+              <Pressable
+                accessibilityRole={last.kind === 'asset' ? 'button' : 'text'}
+                accessibilityLabel={`Last: ${last.kind === 'asset' ? `${last.tag}, ${last.title}` : `${last.code}, ${last.title}`}`}
+                accessibilityHint={last.kind === 'asset' ? 'Opens the asset' : undefined}
+                accessibilityLiveRegion="polite"
+                disabled={last.kind !== 'asset' || busy}
+                onPress={openLast}
+                testID="last-chip"
+                style={({ pressed }) => ({
+                  flex: 1,
                   minHeight: t.size.touch,
-                  borderRadius: t.radius.lg,
-                  paddingHorizontal: t.space[3],
-                },
-              ]}
-            >
-              <RNText style={[t.text.body, overlayText]}>
-                <RNText style={{ fontWeight: '600' }}>{'Last: '}</RNText>
-                {last.kind === 'asset'
-                  ? `${last.tag}  ${last.title}`
-                  : `${last.code}  ${last.title}`}
-              </RNText>
-            </Pressable>
+                  justifyContent: 'center',
+                  paddingLeft: 60,
+                  paddingRight: last.kind === 'asset' ? 40 : t.space[3],
+                  paddingVertical: t.space[1],
+                  opacity: pressed ? 0.8 : 1,
+                })}
+              >
+                <RNText style={[t.text.body, t.font.regular, overlayText, { fontSize: 14 }]}>
+                  <RNText style={{ color: CAMERA.muted }}>{'Last: '}</RNText>
+                  <RNText style={t.font.monoSemibold}>
+                    {last.kind === 'asset' ? last.tag : last.code}
+                  </RNText>
+                  {`  ${last.title}`}
+                </RNText>
+              </Pressable>
+              <View pointerEvents="none" style={[styles.lastSide, { left: t.space[3] }]}>
+                <View
+                  style={[
+                    styles.lastIcon,
+                    {
+                      backgroundColor:
+                        last.kind === 'asset'
+                          ? alpha(CAMERA.primary.solid, 0.18)
+                          : alpha(CAMERA.warning.solid, 0.18),
+                    },
+                  ]}
+                >
+                  <Icon
+                    name={last.kind === 'asset' ? 'check' : 'alert-triangle'}
+                    size={20}
+                    color={last.kind === 'asset' ? CAMERA.primary.solid : CAMERA.warning.text}
+                  />
+                </View>
+              </View>
+              {last.kind === 'asset' ? (
+                <View pointerEvents="none" style={[styles.lastSide, { right: t.space[3] }]}>
+                  <Icon name="chevron-right" size={18} color={CAMERA.muted} />
+                </View>
+              ) : null}
+            </View>
           ) : null}
           <View
             style={[
-              styles.chip,
+              styles.cameraCard,
               {
                 minHeight: t.size.touch,
-                borderRadius: t.radius.lg,
+                borderRadius: t.radius.card,
                 paddingHorizontal: t.space[3],
-                flexDirection: 'row',
-                justifyContent: 'space-between',
+                gap: t.space[3],
               },
             ]}
           >
-            <RNText style={[t.text.body, overlayText, { flex: 1 }]}>
-              Continuous scan (stay on the camera)
+            <RNText style={[t.text.body, t.font.medium, overlayText, { flex: 1, fontSize: 14 }]}>
+              {'Continuous scan '}
+              <RNText style={[t.font.regular, { color: CAMERA.muted }]}>
+                (stay on the camera)
+              </RNText>
             </RNText>
             <Switch
               accessibilityLabel="Continuous scan"
               accessibilityHint="Keeps the camera open and shows each result in the Last line"
               value={continuous}
               onValueChange={setContinuous}
+              trackColor={{ false: CAMERA.borderStrong, true: CAMERA.primary.solid }}
+              thumbColor={continuous ? CAMERA.primary.on : CAMERA.neutral.text}
+              ios_backgroundColor={CAMERA.borderStrong}
               testID="continuous"
             />
           </View>
-          <Button
+          <CameraButton
             label="Enter tag manually"
-            variant="secondary"
+            icon="type"
             onPress={openManual}
             testID="enter-manually"
           />
         </View>
       </SafeAreaView>
     </View>
+  );
+}
+
+/**
+ * The colours drawn over the camera picture: the dark scheme's, in both schemes (the picture is dark
+ * whatever the phone's appearance), from the same tokens.
+ */
+export const CAMERA = themeFor('dark').colors;
+
+/** The scanning frame: violet top corners, pink bottom corners, a mint line across (decorative). */
+export function CameraFrame() {
+  return (
+    <View style={styles.frame} accessible={false} importantForAccessibility="no-hide-descendants">
+      <View style={[styles.corner, styles.cornerTL, { borderColor: CAMERA.violet.solid }]} />
+      <View style={[styles.corner, styles.cornerTR, { borderColor: CAMERA.violet.solid }]} />
+      <View style={[styles.corner, styles.cornerBL, { borderColor: CAMERA.brand.glow }]} />
+      <View style={[styles.corner, styles.cornerBR, { borderColor: CAMERA.brand.glow }]} />
+      <View
+        style={[
+          styles.scanLine,
+          { backgroundColor: CAMERA.primary.solid, shadowColor: CAMERA.primary.solid },
+        ]}
+      />
+    </View>
+  );
+}
+
+/** A secondary button over the camera picture (dark fill, light text in both schemes), 52 pt. */
+export function CameraButton({
+  label,
+  icon,
+  onPress,
+  accessibilityHint,
+  testID,
+}: {
+  label: string;
+  icon?: IconName;
+  onPress: () => void;
+  accessibilityHint?: string;
+  testID?: string;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => [
+        styles.cameraButton,
+        {
+          minHeight: t.size.touchLarge,
+          borderRadius: t.radius.button,
+          paddingHorizontal: t.space[5],
+          gap: t.space[2],
+          opacity: pressed ? 0.8 : 1,
+        },
+      ]}
+    >
+      {icon ? <Icon name={icon} size={20} color={CAMERA.text} /> : null}
+      <RNText style={[t.text.body, t.font.semibold, { color: CAMERA.text, textAlign: 'center' }]}>
+        {label}
+      </RNText>
+    </Pressable>
   );
 }
 
@@ -526,40 +658,78 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 8,
-    paddingBottom: 8,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingTop: 12,
+    paddingBottom: 24,
   },
   roundButton: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 22,
+    borderRadius: 999,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: 'rgba(255,255,255,0.35)',
   },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
-  reticle: {
-    width: '72%',
-    aspectRatio: 1.4,
-    maxWidth: 320,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-    borderRadius: 16,
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20 },
+  frame: { width: '64%', maxWidth: 280, aspectRatio: 1, justifyContent: 'center' },
+  corner: { position: 'absolute', width: 44, aspectRatio: 1 },
+  cornerTL: { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 22 },
+  cornerTR: { top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5, borderTopRightRadius: 22 },
+  cornerBL: {
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: 5,
+    borderLeftWidth: 5,
+    borderBottomLeftRadius: 22,
+  },
+  cornerBR: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: 5,
+    borderRightWidth: 5,
+    borderBottomRightRadius: 22,
+  },
+  scanLine: {
+    marginHorizontal: 18,
+    height: 3,
+    borderRadius: 3,
+    shadowOpacity: 0.8,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 4,
   },
   hint: {
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 12,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: 999,
     overflow: 'hidden',
     textAlign: 'center',
   },
-  chip: {
-    backgroundColor: 'rgba(0,0,0,0.65)',
+  cameraCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    backgroundColor: alpha(CAMERA.surface, 0.92),
+    borderWidth: 1,
+    borderColor: CAMERA.border,
+  },
+  lastSide: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' },
+  lastIcon: {
+    width: 36,
+    aspectRatio: 1,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
+  },
+  cameraButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: alpha(CAMERA.sunken, 0.92),
+    borderWidth: 1.5,
+    borderColor: CAMERA.borderStrong,
   },
 });

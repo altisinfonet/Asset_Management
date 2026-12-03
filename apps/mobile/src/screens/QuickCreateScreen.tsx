@@ -2,7 +2,7 @@ import type { TypedClient } from '@assettracker/api-client';
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { isOtherDone } from '@/lib/actions';
 import {
   type Category,
@@ -28,7 +28,18 @@ import {
   validateCreate,
 } from '@/lib/quick-create';
 import { Segmented } from '@/ui/controls';
-import { Banner, Button, Card, Screen, Text, TextField } from '@/ui/kit';
+import {
+  alpha,
+  BackLink,
+  Banner,
+  Button,
+  Card,
+  Icon,
+  IconTile,
+  Screen,
+  Text,
+  TextField,
+} from '@/ui/kit';
 import { PhotoField } from '@/ui/PhotoField';
 import { SearchPicker } from '@/ui/SearchPicker';
 import { useTheme } from '@/ui/theme';
@@ -126,22 +137,14 @@ export function QuickCreateScreen({
 
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Cancel"
-        onPress={onClose}
-        testID="create-cancel"
-        style={{ minHeight: t.size.touch, minWidth: t.size.touch, justifyContent: 'center' }}
-      >
-        <RNText
-          style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.semibold }]}
-        >
-          Cancel
-        </RNText>
-      </Pressable>
+      <View style={{ flex: 1 }}>
+        <BackLink label="Cancel" onPress={onClose} testID="create-cancel" />
+      </View>
       <Text variant="title" testID="create-title">
         New asset
       </Text>
+      {/* Balances the back link so the title sits in the middle. */}
+      <View style={{ flex: 1 }} />
     </View>
   );
 
@@ -227,10 +230,25 @@ export function QuickCreateScreen({
     return (
       <Screen testID="create-done">
         <View style={{ alignItems: 'center', gap: t.space[2], marginTop: t.space[6] }}>
+          <View
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            style={{
+              width: 72,
+              aspectRatio: 1,
+              borderRadius: 36,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: alpha(t.colors.success.solid, 0.16),
+              marginBottom: t.space[2],
+            }}
+          >
+            <Icon name="check" size={36} color={t.colors.success.text} />
+          </View>
           <Text variant="heading" testID="create-done-title">
             Asset created
           </Text>
-          <Text mono testID="create-done-tag">
+          <Text mono style={{ ...t.font.monoSemibold, fontSize: 18 }} testID="create-done-tag">
             {asset.asset_tag}
           </Text>
         </View>
@@ -320,11 +338,16 @@ export function QuickCreateScreen({
   return (
     <Screen testID="create-screen">
       {header}
-      <Card>
-        <Text muted>Scanned code</Text>
-        <Text mono testID="create-code">
-          {scanned.code}
-        </Text>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+        <IconTile name="maximize" color={t.colors.primary.text} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text muted variant="caption">
+            Scanned code
+          </Text>
+          <Text mono style={{ ...t.font.monoSemibold, fontSize: 17 }} testID="create-code">
+            {scanned.code}
+          </Text>
+        </View>
       </Card>
       {failure ? (
         <Banner tone="danger" title={failure.title} testID="create-error">
@@ -342,7 +365,7 @@ export function QuickCreateScreen({
         testID="create-use"
       />
       {errors.asset_tag ? (
-        <Text style={{ color: t.colors.danger.text }} testID="create-tag-error">
+        <Text style={{ ...t.font.medium, color: t.colors.danger.text }} testID="create-tag-error">
           {errors.asset_tag}
         </Text>
       ) : null}

@@ -1,6 +1,6 @@
 import type { TypedClient } from '@assettracker/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, Text as RNText, View } from 'react-native';
+import { ActivityIndicator, Image, Text as RNText, StyleSheet, View } from 'react-native';
 import {
   type AssetCard,
   cardFromResolve,
@@ -17,7 +17,20 @@ import { formatMoney, isOpen, type Repair, STATUS_LABELS } from '@/lib/repairs';
 import { listAssetRepairs } from '@/lib/repairs-api';
 import { problemText, resolveCode, type ScanOutcome } from '@/lib/scan';
 import { clock, scanTimings, type ScanTimings } from '@/lib/scan-timings';
-import { Badge, Banner, Button, Card, ListItem, Screen, Text } from '@/ui/kit';
+import {
+  alpha,
+  BackLink,
+  Badge,
+  Banner,
+  Button,
+  Card,
+  HeroCard,
+  Icon,
+  initials,
+  Screen,
+  SectionLabel,
+  Text,
+} from '@/ui/kit';
 import { OutboxBanner } from '@/ui/OutboxBanner';
 import { useTheme } from '@/ui/theme';
 
@@ -170,22 +183,24 @@ export function AssetCardScreen({
 
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back to the scanner"
-        onPress={onBack}
-        testID="card-back"
-        style={{ minHeight: t.size.touch, minWidth: t.size.touch, justifyContent: 'center' }}
+      <View style={{ flex: 1 }}>
+        <BackLink
+          label="Scan"
+          accessibilityLabel="Back to the scanner"
+          onPress={onBack}
+          testID="card-back"
+        />
+      </View>
+      <Text
+        variant="title"
+        mono
+        style={{ fontSize: 15, lineHeight: 22, letterSpacing: 0.5 }}
+        testID="card-tag"
       >
-        <RNText
-          style={[t.text.body, { color: t.colors.primary.text, fontWeight: t.weight.semibold }]}
-        >
-          ‹ Scan
-        </RNText>
-      </Pressable>
-      <Text variant="title" mono testID="card-tag">
         {card?.tag ?? code}
       </Text>
+      {/* Balances the back link so the tag sits in the middle. */}
+      <View style={{ flex: 1 }} />
     </View>
   );
 
@@ -198,7 +213,12 @@ export function AssetCardScreen({
             <Banner tone="warning" title={problemText(problem).title} testID="card-problem">
               {problemText(problem).body}
             </Banner>
-            <Button label="Scan another label" onPress={onBack} testID="card-scan-next" />
+            <Button
+              label="Scan another label"
+              icon="maximize"
+              onPress={onBack}
+              testID="card-scan-next"
+            />
           </>
         ) : (
           <View style={{ gap: t.space[2], alignItems: 'center' }}>
@@ -220,6 +240,27 @@ export function AssetCardScreen({
   const blocked = pending.length > 0;
   const value = (v: string | null | undefined) => (v === undefined ? 'Loading…' : v || '–');
 
+  // The actions: the first one is the gradient button, the others a two-column grid under it.
+  const actions: Array<{ key: string; label: string; onPress: () => void; disabled: boolean }> = [
+    ...custody.map((k) => ({
+      key: k,
+      label: TITLES[k],
+      onPress: () => onAction?.(k, card),
+      disabled: blocked || !onAction,
+    })),
+    ...(mayRepair
+      ? [
+          {
+            key: 'open_repair',
+            label: 'Log a repair',
+            onPress: () => onLogRepair?.(card),
+            disabled: blocked,
+          },
+        ]
+      : []),
+  ];
+  const [firstAction, ...moreActions] = actions;
+
   return (
     <Screen testID="asset-card" refreshing={refreshing} onRefresh={() => void refresh()}>
       {header}
@@ -239,17 +280,15 @@ export function AssetCardScreen({
         />
       ) : null}
 
-      <View style={{ flexDirection: 'row', gap: t.space[3] }}>
+      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
         {card.photoUrl ? (
           <Image
             source={{ uri: card.photoUrl }}
             accessibilityLabel={`Photo of ${card.title}`}
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: t.radius.lg,
-              backgroundColor: t.colors.sunken,
-            }}
+            style={[
+              styles.tile,
+              { backgroundColor: t.colors.sunken, borderColor: t.colors.border },
+            ]}
             testID="card-photo"
           />
         ) : (
@@ -257,55 +296,99 @@ export function AssetCardScreen({
             accessible
             accessibilityLabel={card.photoUrl === undefined ? 'Loading the photo' : 'No photo'}
             testID="card-no-photo"
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: t.radius.lg,
-              backgroundColor: t.colors.sunken,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            style={[
+              styles.tile,
+              {
+                backgroundColor: t.colors.raised,
+                borderColor: t.colors.borderStrong,
+                alignItems: 'center',
+                justifyContent: 'center',
+              },
+            ]}
           >
-            <RNText style={[t.text.caption, { color: t.colors.muted }]}>
-              {card.photoUrl === undefined ? '' : 'No photo'}
-            </RNText>
+            {card.photoUrl === undefined ? null : (
+              <Icon name="box" size={36} color={t.colors.violet.text} />
+            )}
           </View>
         )}
-        <View style={{ flex: 1, gap: t.space[1] }}>
-          <Text variant="title" testID="card-title">
+        <View style={{ flex: 1, gap: t.space[2] }}>
+          <Text
+            variant="title"
+            style={{ ...t.font.bold, fontSize: 22, lineHeight: 28 }}
+            testID="card-title"
+          >
             {card.title}
           </Text>
-          {card.status ? (
-            <Badge
-              label={card.status.name}
-              tone={stateTone(card.status.stateType)}
-              testID="card-status"
-            />
-          ) : null}
-          {card.holder ? (
-            <Text testID="card-holder">
-              {card.holder.type === 'person'
-                ? `With ${card.holder.name}`
-                : card.holder.type === 'location'
-                  ? `Checked out to ${card.holder.name}`
-                  : `Part of ${card.holder.name}`}
-            </Text>
-          ) : null}
-          {card.due ? (
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                gap: t.space[2],
-                alignItems: 'center',
-              }}
-            >
-              <Text muted={!card.overdue} testID="card-due">{`Due ${formatDay(card.due)}`}</Text>
-              {card.overdue ? <Badge label="Overdue" tone="danger" testID="card-overdue" /> : null}
+          {card.status || card.overdue ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {card.status ? (
+                <Badge
+                  label={card.status.name}
+                  tone={stateTone(card.status.stateType)}
+                  testID="card-status"
+                />
+              ) : null}
+              {card.due && card.overdue ? (
+                <Badge label="Overdue" tone="danger" testID="card-overdue" />
+              ) : null}
             </View>
           ) : null}
         </View>
       </View>
+
+      {card.holder ? (
+        <HeroCard style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.holderMark, { backgroundColor: alpha(t.colors.brand.on, 0.2) }]}
+          >
+            {card.holder.type === 'person' ? (
+              <RNText style={[t.font.bold, { color: t.colors.brand.on, fontSize: 16 }]}>
+                {initials(card.holder.name)}
+              </RNText>
+            ) : (
+              <Icon
+                name={card.holder.type === 'location' ? 'map-pin' : 'package'}
+                size={22}
+                color={t.colors.brand.on}
+              />
+            )}
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <RNText testID="card-holder" style={[t.font.bold, { color: t.colors.brand.on }]}>
+              <RNText
+                style={[
+                  t.text.caption,
+                  t.font.medium,
+                  {
+                    color: t.colors.brand.onMuted,
+                    fontSize: 12,
+                    textTransform: 'uppercase',
+                    letterSpacing: 1,
+                  },
+                ]}
+              >
+                {card.holder.type === 'person'
+                  ? 'With'
+                  : card.holder.type === 'location'
+                    ? 'Checked out to'
+                    : 'Part of'}
+              </RNText>
+              {'\n'}
+              <RNText style={{ fontSize: 18, lineHeight: 24 }}>{card.holder.name}</RNText>
+            </RNText>
+            {card.due ? (
+              <RNText
+                testID="card-due"
+                style={[t.text.caption, t.font.regular, { color: t.colors.brand.onMuted }]}
+              >{`Due ${formatDay(card.due)}`}</RNText>
+            ) : null}
+          </View>
+        </HeroCard>
+      ) : card.due ? (
+        <Text muted={!card.overdue} testID="card-due">{`Due ${formatDay(card.due)}`}</Text>
+      ) : null}
 
       {card.archived ? (
         <Banner tone="warning" testID="card-archived">
@@ -313,15 +396,15 @@ export function AssetCardScreen({
         </Banner>
       ) : null}
 
-      <Card>
-        <ListItem title="Location" subtitle={value(card.location)} testID="card-location" />
-        <ListItem title="Model" subtitle={value(card.model)} testID="card-model" />
-        <ListItem title="Category" subtitle={value(card.category)} testID="card-category" />
-        <ListItem title="Serial" subtitle={card.serial || '–'} testID="card-serial" />
+      <Card style={{ paddingVertical: t.space[1], gap: 0 }}>
+        <Detail label="Location" value={value(card.location)} testID="card-location" />
+        <Detail label="Model" value={value(card.model)} testID="card-model" />
+        <Detail label="Category" value={value(card.category)} testID="card-category" />
+        <Detail label="Serial" value={card.serial || '–'} mono last testID="card-serial" />
       </Card>
 
-      <Card>
-        <Text variant="title">Actions</Text>
+      <View style={{ gap: 10 }}>
+        <SectionLabel>Actions</SectionLabel>
         {!mayRepair && custody.length === 0 ? (
           <Text muted testID="card-no-actions">
             No actions you can take on this asset now. You can look it up.
@@ -332,37 +415,42 @@ export function AssetCardScreen({
             An action for this asset is waiting to send. Send or discard it first.
           </Text>
         ) : null}
-        {custody.map((k, i) => (
+        {firstAction ? (
           <Button
-            key={k}
-            label={TITLES[k]}
-            variant={i === 0 ? 'primary' : 'secondary'}
-            size={i === 0 ? 'large' : 'regular'}
-            disabled={blocked || !onAction}
-            onPress={() => onAction?.(k, card)}
-            testID={`card-action-${k}`}
+            label={firstAction.label}
+            disabled={firstAction.disabled}
+            onPress={firstAction.onPress}
+            testID={`card-action-${firstAction.key}`}
           />
-        ))}
-        {mayRepair ? (
-          <Button
-            label="Log a repair"
-            variant={custody.length === 0 ? 'primary' : 'secondary'}
-            size={custody.length === 0 ? 'large' : 'regular'}
-            disabled={blocked}
-            onPress={() => onLogRepair?.(card)}
-            testID="card-action-open_repair"
-          />
+        ) : null}
+        {moreActions.length > 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {moreActions.map((a) => (
+              <View key={a.key} style={{ flexGrow: 1, flexBasis: '45%' }}>
+                <Button
+                  label={a.label}
+                  variant="secondary"
+                  size="regular"
+                  disabled={a.disabled}
+                  onPress={a.onPress}
+                  testID={`card-action-${a.key}`}
+                />
+              </View>
+            ))}
+          </View>
         ) : null}
         {repairAfterCheckin ? (
           <Text muted testID="card-repair-after-checkin">
             To log a repair, check it in first: the check-in offers Log a repair.
           </Text>
         ) : null}
-      </Card>
+      </View>
 
       {canReadRepairs && repairs && repairs.length > 0 ? (
-        <Card>
-          <Text variant="title">Repairs</Text>
+        <Card style={{ gap: t.space[3] }}>
+          <Text variant="title" style={{ fontSize: 15, lineHeight: 22 }}>
+            Repairs
+          </Text>
           {repairs.slice(0, 5).map((r) => (
             <View key={r.id} style={{ gap: t.space[1] }} testID={`card-repair-${r.id}`}>
               <View
@@ -371,9 +459,10 @@ export function AssetCardScreen({
                   flexWrap: 'wrap',
                   gap: t.space[2],
                   alignItems: 'center',
+                  justifyContent: 'space-between',
                 }}
               >
-                <Text>{r.title}</Text>
+                <Text style={{ ...t.font.medium, flexShrink: 1, fontSize: 14 }}>{r.title}</Text>
                 <Badge
                   label={STATUS_LABELS[r.status ?? 'open']}
                   tone={isOpen(r) ? 'warning' : 'success'}
@@ -405,8 +494,10 @@ export function AssetCardScreen({
       ) : null}
 
       {photos?.checkout || photos?.checkin ? (
-        <Card>
-          <Text variant="title">Custody photos</Text>
+        <Card style={{ gap: t.space[3] }}>
+          <Text variant="title" style={{ fontSize: 15, lineHeight: 22 }}>
+            Custody photos
+          </Text>
           {photos.checkout ? (
             <PhotoRow
               title={`Last check-out, ${formatDay(photos.checkout.at.slice(0, 10))}${photos.checkout.who ? ` to ${photos.checkout.who}` : ''}`}
@@ -424,8 +515,61 @@ export function AssetCardScreen({
         </Card>
       ) : null}
 
-      <Button label="Scan next" variant="secondary" onPress={onBack} testID="card-scan-next" />
+      <Button
+        label="Scan next"
+        variant="secondary"
+        icon="maximize"
+        onPress={onBack}
+        testID="card-scan-next"
+      />
     </Screen>
+  );
+}
+
+/** One key and value of the details card ("Location  Room 204"), read as one line. */
+function Detail({
+  label,
+  value,
+  mono,
+  last,
+  testID,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+  last?: boolean;
+  testID?: string;
+}) {
+  const t = useTheme();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}, ${value}`}
+      testID={testID}
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        gap: t.space[3],
+        minHeight: t.size.touch,
+        paddingVertical: 10,
+        borderBottomWidth: last ? 0 : 1,
+        borderBottomColor: t.colors.border,
+      }}
+    >
+      <RNText style={[t.text.body, t.font.regular, { color: t.colors.muted, fontSize: 14 }]}>
+        {label}
+      </RNText>
+      <RNText
+        style={[
+          t.text.body,
+          mono ? t.font.monoSemibold : t.font.semibold,
+          { color: t.colors.text, fontSize: 14, textAlign: 'right', flexShrink: 1 },
+        ]}
+      >
+        {value}
+      </RNText>
+    </View>
   );
 }
 
@@ -446,7 +590,7 @@ function PhotoRow({ title, urls, testID }: { title: string; urls: string[]; test
             style={{
               width: 96,
               height: 96,
-              borderRadius: t.radius.lg,
+              borderRadius: t.radius.tile,
               backgroundColor: t.colors.sunken,
             }}
             testID={`${testID}-${i}`}
@@ -456,3 +600,14 @@ function PhotoRow({ title, urls, testID }: { title: string; urls: string[]; test
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  tile: { width: 76, height: 76, borderRadius: 18, borderWidth: 1 },
+  holderMark: {
+    width: 48,
+    aspectRatio: 1,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

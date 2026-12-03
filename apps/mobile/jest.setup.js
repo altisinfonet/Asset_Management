@@ -204,3 +204,11 @@ jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(async () => undefined),
   selectionAsync: jest.fn(async () => undefined),
 }));
+
+// The native splash (expo-splash-screen): the calls are recorded (jest.fn), nothing is shown.
+jest.mock('expo-splash-screen', () => ({
+  preventAutoHideAsync: jest.fn(async () => true),
+  hideAsync: jest.fn(async () => undefined),
+  hide: jest.fn(),
+  setOptions: jest.fn(),
+}));

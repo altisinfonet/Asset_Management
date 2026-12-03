@@ -16,6 +16,7 @@
     "test:live": "jest --config jest.integration.config.js --runInBand",
     "check:expo-go": "node scripts/check-expo-go.mjs",
     "check:react": "node scripts/check-single-react.mjs",
+    "generate:brand": "node scripts/generate-brand-assets.mjs",
     "doctor": "npx -y expo-doctor@1.21.9",
     "export": "expo export --platform android --platform ios --output-dir dist-export"
   },
@@ -42,6 +43,7 @@
     "expo-network": "58.0.6",
     "expo-router": "58.0.33",
     "expo-secure-store": "58.0.3",
+    "expo-splash-screen": "58.0.15",
     "expo-status-bar": "58.0.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",

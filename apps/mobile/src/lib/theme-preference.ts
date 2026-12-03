@@ -20,7 +20,19 @@ export const ACCENTS: ReadonlyArray<{ value: AccentName; label: string }> = [
   { value: 'blue', label: 'Blue' },
   { value: 'orange', label: 'Orange' },
   { value: 'green', label: 'Green' },
+  { value: 'rose', label: 'Rose' },
+  { value: 'purple', label: 'Purple' },
+  { value: 'graphite', label: 'Graphite' },
 ];
+
+/**
+ * Columns of the accent grid on Me (eight equal tiles, never a lone stretched one): four in a row, or
+ * two on a narrow phone (under 360 pt) or with large text (font scale above 1.3), where four labels
+ * would not fit. Both divide eight, so every row is full.
+ */
+export function accentColumns(windowWidth: number, fontScale: number): 2 | 4 {
+  return windowWidth >= 360 && fontScale <= 1.3 ? 4 : 2;
+}
 
 export function parsePreference(raw: string | null | undefined): ThemePreference {
   return raw === 'light' || raw === 'dark' ? raw : 'system';
@@ -71,6 +83,8 @@ export async function saveAccent(
 export function useThemePreferenceState(store: KeyValueStore = secureStore) {
   const [preference, setPreferenceState] = useState<ThemePreference>('system');
   const [accent, setAccentState] = useState<AccentName>(DEFAULT_ACCENT);
+  // The store has answered (the launch screen waits for it so the first frame has the right theme).
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let cancelled = false;
     void Promise.all([loadThemePreference(store), loadAccent(store)]).then(([p, a]) => {
@@ -78,6 +92,7 @@ export function useThemePreferenceState(store: KeyValueStore = secureStore) {
       // A choice made before the store answered wins.
       setPreferenceState((current) => (current === 'system' ? p : current));
       setAccentState((current) => (current === DEFAULT_ACCENT ? a : current));
+      setLoaded(true);
     });
     return () => {
       cancelled = true;
@@ -97,5 +112,5 @@ export function useThemePreferenceState(store: KeyValueStore = secureStore) {
     },
     [store],
   );
-  return { preference, setPreference, accent, setAccent };
+  return { preference, setPreference, accent, setAccent, loaded };
 }

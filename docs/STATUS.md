@@ -375,8 +375,9 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   - every screen in the new look, including the screens the design does not show (stocktake, quick create, setup
     QR, repair); wording, permissions and behaviour unchanged;
   - **Appearance** on Me: Theme System (default), Light or Dark, and an accent colour (Violet-pink, the default, Teal,
-    Blue, Orange, Green), applied at once and remembered on the phone; a matching light version of the design;
-    WCAG AA checked for both schemes and every accent (status colours never change);
+    Blue, Orange, Green; Rose, Purple, Graphite since 2026-12-03), applied at once and remembered on the phone; a
+    matching light version of the design; WCAG AA checked for both schemes and every accent (status colours never
+    change);
   - five tabs: **Home**, **Assets** (search, status chips, paging, pull to refresh), a raised **Scan** button,
     **Loaners** (for `loaner:checkout`), **Me**, with Feather icons; Inter and JetBrains Mono bundled;
   - Home: the assets in scope on a highlight card with a 12-week trend line, and Available / On loan / Overdue / In
@@ -396,6 +397,10 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
     permissions removed, the encryption answer, Me > About with Privacy policy and Help and support links;
   - 👤 Founder: steps 18-21 of the 0.3.6 checklist (Update required on the phone by setting the variable on the stack);
     the founder's store list in store-readiness.md section 4 (F-11, F-15, F-24, F-27, F-30).
+- **Founder's change request 2026-12-03, done** (branch `release-0.3.6-polish`, unreleased, in 0.3.6; ED-55 note,
+  AUDIT B.49): eight accent colours (Rose, Purple and Graphite added) as a 4 x 2 grid of equal tiles; a splash screen
+  and an in-app launch screen with a **placeholder** app mark, icon and adaptive icon (replaced by the brand, F-15).
+  👤 Founder: steps 22-24 of the 0.3.6 checklist.
 
 ### 0.3.7 — web camera scanning 🟡 (built, unreleased, in 0.3.7)
 

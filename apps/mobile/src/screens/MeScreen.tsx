@@ -1,7 +1,14 @@
 import { tokens } from '@assettracker/ui-tokens';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Linking, Pressable, Text as RNText, StyleSheet, View } from 'react-native';
+import {
+  Linking,
+  Pressable,
+  Text as RNText,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useAppUpdate } from '@/lib/app-update';
 import type { Organisation, SwitchResult } from '@/lib/auth-client';
 import { APP_LINKS, type AppLinks } from '@/lib/config';
@@ -9,7 +16,7 @@ import { roleLabel } from '@/lib/home';
 import { type ScanTiming, summarizeTimings } from '@/lib/scan-timings';
 import type { Me } from '@/lib/session';
 import type { StoredServer } from '@/lib/storage';
-import { ACCENTS, THEME_PREFERENCES } from '@/lib/theme-preference';
+import { ACCENTS, accentColumns, THEME_PREFERENCES } from '@/lib/theme-preference';
 import { Segmented } from '@/ui/controls';
 import { Avatar, Badge, Banner, Button, Card, Icon, ListItem, Screen, Text } from '@/ui/kit';
 import { useTheme, useThemePreference } from '@/ui/theme';
@@ -61,6 +68,8 @@ export function MeScreen({
   const [busy, setBusy] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
   const canSwitch = !!onSwitchOrganisation && (organisations?.length ?? 0) > 1;
+  const screenSize = useWindowDimensions();
+  const columns = accentColumns(screenSize.width, screenSize.fontScale);
   const name = me?.user.display_name ?? 'Signed in';
   return (
     <Screen testID="me-screen">
@@ -157,63 +166,81 @@ export function MeScreen({
             <View
               accessibilityRole="radiogroup"
               accessibilityLabel="Accent colour"
-              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}
+              testID="accent-grid"
+              style={{ gap: t.space[2] }}
             >
-              {ACCENTS.map((a) => {
-                const selected = a.value === appearance.accent;
-                const brand = tokens.mobile.accents[a.value][t.scheme].brand;
-                return (
-                  <Pressable
-                    key={a.value}
-                    accessibilityRole="radio"
-                    accessibilityLabel={a.label}
-                    accessibilityState={{ checked: selected, selected }}
-                    onPress={() => appearance.setAccent(a.value)}
-                    testID={`accent-${a.value}`}
-                    style={({ pressed }) => ({
-                      minHeight: 72,
-                      minWidth: 60,
-                      flexGrow: 1,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: t.space[1],
-                      borderRadius: t.radius.tile,
-                      borderWidth: selected ? 2 : 1,
-                      borderColor: selected ? t.colors.text : t.colors.border,
-                      opacity: pressed ? 0.8 : 1,
-                    })}
-                  >
-                    <View
-                      style={{
-                        width: 32,
-                        aspectRatio: 1,
-                        borderRadius: 16,
-                        overflow: 'hidden',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: brand.start,
-                      }}
-                    >
-                      <LinearGradient
-                        colors={[brand.start, brand.end]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={StyleSheet.absoluteFill}
-                        pointerEvents="none"
-                      />
-                      {selected ? <Icon name="check" size={18} color={brand.on} /> : null}
-                    </View>
-                    <RNText
-                      style={[
-                        selected ? t.font.semibold : t.font.medium,
-                        { color: t.colors.text, fontSize: 12, lineHeight: 16 },
-                      ]}
-                    >
-                      {a.label}
-                    </RNText>
-                  </Pressable>
-                );
-              })}
+              {/* Full rows of equal tiles: 4 x 2, or 2 x 4 on a narrow phone or with large text. */}
+              {chunk(ACCENTS, columns).map((row, r) => (
+                <View
+                  key={r}
+                  testID={`accent-row-${r}`}
+                  style={{ flexDirection: 'row', gap: t.space[2] }}
+                >
+                  {row.map((a) => {
+                    const selected = a.value === appearance.accent;
+                    const brand = tokens.mobile.accents[a.value][t.scheme].brand;
+                    return (
+                      <Pressable
+                        key={a.value}
+                        accessibilityRole="radio"
+                        accessibilityLabel={a.label}
+                        accessibilityState={{ checked: selected, selected }}
+                        onPress={() => appearance.setAccent(a.value)}
+                        testID={`accent-${a.value}`}
+                        style={({ pressed }) => ({
+                          minHeight: 72,
+                          // Equal tiles: every tile takes the same share of its full row.
+                          flex: 1,
+                          flexBasis: 0,
+                          paddingHorizontal: 2,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: t.space[1],
+                          borderRadius: t.radius.tile,
+                          borderWidth: selected ? 2 : 1,
+                          borderColor: selected ? t.colors.text : t.colors.border,
+                          opacity: pressed ? 0.8 : 1,
+                        })}
+                      >
+                        <View
+                          style={{
+                            width: 32,
+                            aspectRatio: 1,
+                            borderRadius: 16,
+                            overflow: 'hidden',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: brand.start,
+                          }}
+                        >
+                          <LinearGradient
+                            colors={[brand.start, brand.end]}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={StyleSheet.absoluteFill}
+                            pointerEvents="none"
+                          />
+                          {selected ? <Icon name="check" size={18} color={brand.on} /> : null}
+                        </View>
+                        <RNText
+                          numberOfLines={2}
+                          style={[
+                            selected ? t.font.semibold : t.font.medium,
+                            {
+                              color: t.colors.text,
+                              fontSize: 12,
+                              lineHeight: 16,
+                              textAlign: 'center',
+                            },
+                          ]}
+                        >
+                          {a.label}
+                        </RNText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
             </View>
             <Text muted variant="caption">
               Kept on this phone. Status colours stay the same.
@@ -296,4 +323,11 @@ export function MeScreen({
       </View>
     </Screen>
   );
+}
+
+/** `items` in rows of `size`. */
+function chunk<T>(items: readonly T[], size: number): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += size) rows.push(items.slice(i, i + size));
+  return rows;
 }

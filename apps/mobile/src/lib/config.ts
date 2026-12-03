@@ -6,6 +6,9 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
  */
 export const APP_VERSION: string = Constants.expoConfig?.version ?? '0.3.4';
 
+/** The product name (app.json `expo.name`; a placeholder until founder decision F-30). */
+export const APP_NAME: string = Constants.expoConfig?.name ?? 'Asset Tracker';
+
 /**
  * Plain `http://` servers are accepted only in development: Expo Go and development builds run with
  * `__DEV__` true; a release build (TestFlight, Play, store) requires HTTPS (M3-MOB-03).

@@ -129,13 +129,16 @@ describe('mobile accent presets (ED-55): every preset in both schemes is AA', ()
     accents,
   );
 
-  it('has the five presets, violet-pink first and equal to the scheme defaults', () => {
+  it('has the eight presets, violet-pink first and equal to the scheme defaults', () => {
     expect(Object.keys(tokens.mobile.accents)).toEqual([
       'violet-pink',
       'teal',
       'blue',
       'orange',
       'green',
+      'rose',
+      'purple',
+      'graphite',
     ]);
     for (const scheme of ['light', 'dark'] as const) {
       expect(tokens.mobile.accents['violet-pink'][scheme].brand).toEqual(
@@ -145,7 +148,7 @@ describe('mobile accent presets (ED-55): every preset in both schemes is AA', ()
         tokens.mobile.color[scheme].accent,
       );
     }
-    expect(results).toHaveLength(5 * 2 * mobileContrastPairs().length);
+    expect(results).toHaveLength(8 * 2 * mobileContrastPairs().length);
   });
 
   it('white on every gradient stop and the accent on every surface pass in every preset and scheme', () => {

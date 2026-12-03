@@ -1,9 +1,11 @@
 import { tokens } from '@assettracker/ui-tokens';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { useState } from 'react';
 import * as ReactNative from 'react-native';
 import { forgetSummaries, formatCount, trendPath } from '@/lib/home-summary';
 import type { Me } from '@/lib/session';
+import { KEYS } from '@/lib/storage';
+import { useThemePreferenceState } from '@/lib/theme-preference';
 import { json, routedApi, wrap } from '@/test/routed';
 import { type AccentName, themeFor, ThemeProvider, type ThemePreference } from '@/ui/theme';
 import { HomeScreen } from './HomeScreen';
@@ -168,9 +170,93 @@ describe('Me: Appearance (System / Light / Dark and the accent colour)', () => {
     expect(screen.getByText('Viewer')).toHaveStyle({
       color: tokens.mobile.accents.teal.dark.accent.text,
     });
-    for (const name of ['Violet-pink', 'Teal', 'Blue', 'Orange', 'Green']) {
+    for (const name of [
+      'Violet-pink',
+      'Teal',
+      'Blue',
+      'Orange',
+      'Green',
+      'Rose',
+      'Purple',
+      'Graphite',
+    ]) {
       expect(screen.getByRole('radio', { name })).toBeTruthy();
     }
+    // One of the three added in 2026-12-03 applies the same way.
+    await fireEvent.press(screen.getByRole('radio', { name: 'Graphite' }));
+    expect(screen.getByText('Viewer')).toHaveStyle({
+      color: tokens.mobile.accents.graphite.dark.accent.text,
+    });
+  });
+
+  /** The testIDs of the accent tiles, row by row. */
+  const rowsOf = () =>
+    screen.getAllByTestId(/^accent-row-/).map((row) =>
+      within(row)
+        .getAllByRole('radio')
+        .map((r) => r.props.testID as string),
+    );
+  const windowOf = (width: number, fontScale: number) =>
+    jest
+      .spyOn(ReactNative.Dimensions, 'get')
+      .mockReturnValue({ width, height: 852, scale: 3, fontScale });
+
+  it('the eight presets are a 4 x 2 grid of equal tiles on a phone', async () => {
+    windowOf(393, 1);
+    await wrap(<App />);
+    expect(rowsOf()).toEqual([
+      ['accent-violet-pink', 'accent-teal', 'accent-blue', 'accent-orange'],
+      ['accent-green', 'accent-rose', 'accent-purple', 'accent-graphite'],
+    ]);
+    for (const id of rowsOf().flat()) {
+      const style = ReactNative.StyleSheet.flatten(screen.getByTestId(id).props.style);
+      // Every tile takes an equal share of a full row: no lone stretched tile.
+      expect(style).toMatchObject({ flex: 1, flexBasis: 0 });
+    }
+  });
+
+  it('a narrow phone gets 2 x 4 equal tiles', async () => {
+    windowOf(320, 1);
+    await wrap(<App />);
+    expect(rowsOf().map((r) => r.length)).toEqual([2, 2, 2, 2]);
+  });
+
+  it('large text gets 2 x 4 equal tiles', async () => {
+    windowOf(393, 1.6);
+    await wrap(<App />);
+    expect(rowsOf().map((r) => r.length)).toEqual([2, 2, 2, 2]);
+  });
+
+  it('the choice of a new preset is kept on the phone and comes back on the next start', async () => {
+    const store = new Map<string, string>();
+    const kv = {
+      get: async (k: string) => store.get(k) ?? null,
+      set: async (k: string, v: string) => void store.set(k, v),
+      remove: async (k: string) => void store.delete(k),
+    };
+    function Stored() {
+      const state = useThemePreferenceState(kv);
+      return (
+        <ThemeProvider {...state}>
+          <MeScreen
+            me={me(['asset:read'])}
+            server={null}
+            onSignOut={jest.fn()}
+            onChangeServer={jest.fn()}
+          />
+        </ThemeProvider>
+      );
+    }
+    await wrap(<Stored />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Rose' }));
+    await waitFor(() => expect(store.get(KEYS.accent)).toBe('rose'));
+    // The next start: a new tree reads the same store.
+    await wrap(<Stored />);
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Rose' }).props.accessibilityState).toMatchObject({
+        checked: true,
+      }),
+    );
   });
 
   it('outside a provider (no stored choice to change) the Appearance card is not shown', async () => {
@@ -190,7 +276,15 @@ describe('the accent presets', () => {
   it('change the gradient and the accent only, never a status colour', () => {
     for (const scheme of ['light', 'dark'] as const) {
       const base = themeFor(scheme);
-      for (const accent of ['teal', 'blue', 'orange', 'green'] as const) {
+      for (const accent of [
+        'teal',
+        'blue',
+        'orange',
+        'green',
+        'rose',
+        'purple',
+        'graphite',
+      ] as const) {
         const t = themeFor(scheme, false, accent);
         const preset = tokens.mobile.accents[accent][scheme];
         expect(t.gradient.brand).toEqual([preset.brand.start, preset.brand.end]);

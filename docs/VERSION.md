@@ -196,10 +196,10 @@ modules are all in Expo Go or JavaScript only). Verification: [AUDIT.md](AUDIT.m
 - **`GET /v1/assets/summary`** (API, `asset:read`): `total`, `available`, `on_loan`, `overdue`, `in_repair` (each equal
   to the total of a `GET /v1/assets` filter inside the caller's scope) and `trend.points` (12 weeks of the total).
   In the web mock too; the web does not use it.
-- **Appearance on Me**: Theme System / Light / Dark, and an accent colour (Violet-pink, Teal, Blue, Orange, Green).
-  Applied at once, kept on the phone; status colours never change.
+- **Appearance on Me**: Theme System / Light / Dark, and an accent colour (Violet-pink, Teal, Blue, Orange, Green, Rose,
+  Purple, Graphite). Applied at once, kept on the phone; status colours never change.
 - **Design tokens for the phone** (`tokens.json` namespace `mobile`): the dark palette of the design, a matching light
-  scheme and the five accent presets, with a WCAG AA contrast test over every pair, scheme and preset. The web's
+  scheme and the eight accent presets, with a WCAG AA contrast test over every pair, scheme and preset. The web's
   tokens and look are unchanged.
 - **Update required** (M3-QA-03, ED-56; branch `m3-store-minversion`, [AUDIT.md](AUDIT.md) B.52): the app sends its
   version (`X-App-Version`) with every request; when the server needs a newer app it shows a full-screen **Update
@@ -216,9 +216,18 @@ modules are all in Expo Go or JavaScript only). Verification: [AUDIT.md](AUDIT.m
 - **Store-readiness assessment** ([engineering/store-readiness.md](engineering/store-readiness.md), M3-QA-02): every
   App Store and Google Play rule that applies, with status, evidence and owner, the draft privacy answers and the
   founder's list.
+- **Splash screen and a placeholder app icon** (founder's change request 2026-12-03): the app opens on its mark (an
+  asset tag with a QR-style code in the Violet-pink gradient) on the redesign's background, dark or light like the
+  phone, and an in-app launch screen with the mark and the product name stays until the fonts, the Appearance choices
+  and the stored sign-in have loaded, then fades into the first screen (no fade with Reduce motion). Screen readers hear
+  "Asset Tracker, loading" once. App icon, Android adaptive icon and splash image are **placeholders** until the brand
+  (F-15); `pnpm --filter @assettracker/mobile generate:brand` renders them again from the final mark.
 
 ### Changed
 
+- **Eight accent colours on Me > Appearance** (founder's change request 2026-12-03): Rose, Purple and Graphite join
+  Violet-pink, Teal, Blue, Orange and Green, shown as a 4 x 2 grid of equal tiles (2 x 4 on a narrow phone or with
+  large text). Each passes the same WCAG AA contrast test in both schemes; a colour chosen before is kept.
 - **App permissions for the store builds** (M3-QA-02): the camera and photo texts name every place a photo is attached
   (check-out, check-in, repair, new asset); Android removes the media, storage and microphone permissions the app
   never uses (photos are chosen with the system picker); iOS declares no non-exempt encryption. No change in Expo Go.

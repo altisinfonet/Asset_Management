@@ -151,6 +151,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.48 | 2026-12-02 | Release 0.3.5: stocktake (M3-STK-01..03; ED-51, ED-52, ED-53) | Migration 0230 (`stocktake`, `stocktake_item`, `stocktake:read`/`stocktake:manage` for technician, asset manager, auditor; never a viewer), 9 operations under Stocktakes, problem `stocktake-closed`, export resource `stocktake_items`; scans classified found / unexpected / unknown (another organisation's or out-of-scope asset reads unknown), no double counting under concurrency, completion through the asset services; phone (MOB-06, every write through the retry queue in order) and web (WEB-18); API e2e 892/892 direct and pooled (new stocktakes 14), perf 2,000 assets / 200 scans p95 27 ms, web unit 984, mock 898/898, real-stack 99/99 (+1 skipped), mobile unit 296, live 85 (+2 skipped), turbo 24/24. Note: checked-out assets found during a stocktake (founder report; ED-54, migration 0231, `flagStocktakeItem`): API e2e 899/899 direct and pooled, web unit 998, mock 910/910, real-stack 102 (+1 skipped), mobile unit 306, live 91 (+2 skipped), turbo 24/24 |
 | B.49 | 2026-12-03 | The app redesigned (ED-55; unreleased, in 0.3.6) | Every phone screen in the founder's design with a light scheme, System / Light / Dark and five accent presets on Me (kept on the phone), five tabs with the Assets list, Home counts and a 12-week trend from the new `GET /v1/assets/summary` (each count equal to an asset-list total in scope); the phone's palette in `tokens.mobile`, the web unchanged; WCAG AA over 59 pairs per scheme and every preset; API e2e 906/906 direct and pooled (new summary 7), perf 50,000 assets p95 184 ms, API unit 705, web unit 1000, mock 910/910, real-stack 102 (+1 skipped), mobile unit 332, live 91 (+2 skipped), turbo 24/24 |
 | B.50 | 2026-12-03 | Automated run of the 0.3.4 and 0.3.5 phone checklists (no version) | The real app walked through both checklists on a fresh stack (both fetch variants, directly and through the web proxy), the web steps with Playwright and Chrome, a second phone, airplane mode by the chaos proxy, real photos; 0.3.4: 16 OK, 1 Not OK (the open pool's Overdue badge), 3 need the phone; 0.3.5: 14 OK, 3 need the phone; three phone-UI findings reported (not fixed), nine checklist texts corrected; no API, web or app change |
+| B.51 | 2026-12-03 | The three phone-UI findings of B.50 fixed (unreleased, in 0.3.6) | The loan desk's badges are read again after every loan and return, a saved one sent, the desk in front again; offline a scanned QR label reads "the scanned label" (or the tag an earlier answer named) on the desk, the stocktake and the queue, and the sent line names the tag; the scanner drops its old answer on every return; no API change; mobile unit 346, live 95 (+2 skipped) both fetch variants, turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2217,6 +2218,35 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   phone, two real phones, a real swipe-away of Expo Go, dark mode, larger text and the screen readers: 0.3.4 steps
   18-20 and 0.3.5 steps 14-16, and the phone parts listed per step in the run file 👤.
 - The stack was removed afterwards (`down -v`, the images and `.env` deleted).
+
+### B.51 The three phone-UI findings of B.50 fixed - 2026-12-03 (unreleased, in 0.3.6)
+
+- **Scope:** branch `phone-ui-fixes` from `main` `22db21f` (the 0.3.6 redesign and the B.50 run); the phone app only,
+  in the redesign's look and tokens. No API, web or contract change; Expo Go only, no new module.
+- **1. Loan desk badges** (0.3.4 step 7): `LoanDeskScreen.tsx` read the pool once when it opened. A `loadPool` now
+  runs with `loadLoans` after every done loan, return and bulk check-in, when a loan or return saved offline is sent
+  (the queue's `onSettled`), and when the desk is in front again; a failed read keeps the badges shown.
+- **2. The label code shown offline** (0.3.4 step 8, 0.3.5 step 9): new `lib/label-names.ts`. A label code (32
+  hexadecimal characters) reads "the scanned label" until an answer names its tag; every answer that names one
+  (`scan/resolve`, a loan, a return, a stocktake scan) is remembered for the session (cleared at sign-out), so a label
+  already read online shows its tag. The desk's saved line ("Lend the device of the scanned label to …"), the queue's
+  summary (no tag set in the code font), the stocktake's **Last:** line and its queue summary ("Count the scanned label
+  in …") use it; refusals read "No device matches the scanned label." When the queue sends a saved loan or return
+  later, its line on the desk becomes the answer ("CHR-00009 lent to …"). Typed tags and barcodes are shown as typed.
+- **3. The scanner's old answer** (0.3.4 steps 13-14): `ScanScreen.tsx` clears `problem` when the scanner comes back
+  to the front (from the create screen, its Cancel, the card, another tab); the gate still resumes with the 2 s repeat
+  window for the label in view, and continuous scan keeps its **Last** line.
+- **Tests:** new unit tests fail on `22db21f` (8) and pass after: the badges after Check in, a loan and a bulk
+  check-in; a QR label offline on the desk and in the queue, then sent (the line names the tag, the badges follow); a
+  typed tag offline; a label seen earlier shows its tag (bulk check-in); the stocktake's Last line and queue summary;
+  the scanner after Create asset, its Cancel and the card; plus guards (an answer stays while the scanner stays in
+  front, continuous scan after a return). The live walks now assert the fixed behaviour: 0.3.4 step 7 (the desk's
+  three badges equal the server's), step 8 (the saved line names the tag learned in step 4, never the code; sent, the
+  line becomes the loan and **On loan** goes up), steps 13-14 (the camera, no **Try again**); 0.3.5 step 9 ("Last:
+  the scanned label Saved", then the tag with **Already counted**).
+- **Results:** mobile unit 346 (34 suites; 332 before), lint and typecheck clean; on a fresh compose project `atfix` (ports 48000-48999, demo seed) every live suite with both walks, both fetch variants, directly on the API: **95 passed, 2 skipped** (the real 15-minute expiry), as in B.50; `check:expo-go` and `check:react` clean; `format:check` clean; turbo `lint typecheck test build --force` 24/24. The stack was removed afterwards (`down -v`, its images and `.env` deleted).
+- **Docs:** the checklist expects the fixed behaviour again (0.3.4 steps 7, 8, 13, 14; 0.3.5 step 9); the run file marks
+  the findings fixed with their commits; VERSION "Unreleased (in 0.3.6)" Fixed; STATUS.
 
 ## C. Open items
 

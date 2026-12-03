@@ -311,9 +311,13 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   including airplane mode during a loan.
 - Automated run of the 0.3.4 checklist (2026-12-03, on the 0.3.6 code; [run file](acceptance/m3-checklist-run-2026-12-03.md),
   AUDIT B.50): steps 1-6 and 8-17 OK through the real app on a fresh stack (airplane mode by a proxy, real photos, the
-  web with Chrome); step 7 Not OK (the open pool's Overdue badge keeps its old count after a return; reported, not
-  fixed); checklist text corrected (the demo pool lends 2 per borrower). 👤 Steps 18-20 and the camera, vibrations,
-  real airplane mode and phone photos of the others need the phone.
+  web with Chrome); step 7 Not OK (the open pool's Overdue badge keeps its old count after a return); checklist text
+  corrected (the demo pool lends 2 per borrower). 👤 Steps 18-20 and the camera, vibrations, real airplane mode and
+  phone photos of the others need the phone.
+- The run's three phone-UI findings are fixed (branch `phone-ui-fixes`, unreleased, in 0.3.6; AUDIT B.51): the loan
+  desk's badges follow loans and returns (step 7), offline a scanned QR label reads "the scanned label" or its tag
+  instead of its long code (0.3.4 step 8, 0.3.5 step 9), and the scanner drops its old answer after **Create asset**
+  or **Cancel** (steps 13-14).
 
 ### v0.3.5 — stocktake ✅ (2026-12-02)
 

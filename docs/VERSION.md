@@ -78,6 +78,22 @@ modules are all in Expo Go or JavaScript only). Verification: [AUDIT.md](AUDIT.m
   rose, Ready mint.
 - **The loaner pools are the Loaners tab** (no Back link); each pool shows gauges for Available, On loan and Overdue.
 
+### Fixed
+
+Found by the automated run of the 0.3.4 and 0.3.5 checklists (B.50); branch `phone-ui-fixes`, [AUDIT.md](AUDIT.md) B.51.
+
+- **Loan desk: the pool's Available / On loan / Overdue badges now follow loans and returns.** They kept the counts read
+  when the desk opened (0.3.4 step 7: **Overdue 2** after an overdue loan came back). They are read again after every
+  loan, return and bulk check-in, when a loan or return saved offline is sent, and when the desk is in front again.
+- **Offline, a scanned Asset Tracker QR label no longer shows its 32-character code.** The loan desk said "Saved, will
+  send: Lend f65fd0…e00ea to …" and the stocktake "Last: 0afc…f907c Saved". It now says "the scanned label" ("Lend the
+  device of the scanned label to …", "Last: the scanned label Saved", "Count the scanned label in …" in the queue), or
+  the tag when an answer earlier in this session named that label; once sent, the saved line names the tag. Typed tags
+  and barcodes that are the tag itself read as before. Signing out forgets the remembered tags.
+- **The scanner no longer keeps the old "No asset with that label".** Back from **Create asset** (the new asset's card)
+  or its **Cancel**, the answer for the code stayed until **Try again**. Every return to the scanner clears it; the
+  label still in view waits the 2 s repeat window as before, and continuous scan is unchanged.
+
 ## 0.3.5 - 2026-12-02 - Stocktake
 
 The fifth M3 release (stories M3-STK-01, M3-STK-02, M3-STK-03), together with the picture clean-up merged to `main`

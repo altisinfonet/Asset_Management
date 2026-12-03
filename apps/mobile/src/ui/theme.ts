@@ -15,8 +15,12 @@ import { type TextStyle, useColorScheme } from 'react-native';
  */
 export type SchemeName = 'light' | 'dark';
 export type ThemePreference = 'system' | SchemeName;
-/** The accent colour presets (Me, Appearance): the brand gradient and the accent; status colours stay. */
-export type AccentName = 'violet-pink' | 'teal' | 'blue' | 'orange' | 'green';
+/**
+ * The accent colour presets (Me, Appearance): the brand gradient and the accent; status colours stay.
+ * The eight names are the keys of `tokens.mobile.accents` (docs/design/tokens.json); the stored value is
+ * the name, so a phone that kept one of the first five (0.3.6) still loads it.
+ */
+export type AccentName = keyof typeof tokens.mobile.accents;
 export const DEFAULT_ACCENT: AccentName = 'violet-pink';
 
 type Weight = 'regular' | 'medium' | 'semibold' | 'bold';

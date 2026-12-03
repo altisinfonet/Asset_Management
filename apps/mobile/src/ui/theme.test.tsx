@@ -5,6 +5,8 @@ import * as ReactNative from 'react-native';
 import { Text as RNText } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
+  ACCENTS,
+  accentColumns,
   loadAccent,
   loadThemePreference,
   parseAccent,
@@ -167,6 +169,31 @@ describe('the stored accent colour', () => {
     await saveAccent('violet-pink', store);
     expect(store.map.has(KEYS.accent)).toBe(false);
     expect(parseAccent('magenta')).toBe('violet-pink');
+  });
+
+  it('every value a phone stored before the three new presets still loads; the new ones persist', async () => {
+    // The stored format (`at.accent.v1` = the preset name) did not change with the eight presets.
+    for (const old of ['teal', 'blue', 'orange', 'green'] as const) {
+      expect(await loadAccent(memoryStore({ [KEYS.accent]: old }))).toBe(old);
+    }
+    expect(await loadAccent(memoryStore())).toBe('violet-pink');
+    for (const added of ['rose', 'purple', 'graphite'] as const) {
+      const store = memoryStore();
+      await saveAccent(added, store);
+      expect(store.map.get(KEYS.accent)).toBe(added);
+      expect(await loadAccent(store)).toBe(added);
+    }
+    expect(ACCENTS.map((a) => a.value)).toEqual(Object.keys(tokens.mobile.accents));
+    expect(ACCENTS).toHaveLength(8);
+  });
+
+  it('the accent grid has four columns, two on a narrow phone or with large text', () => {
+    expect(accentColumns(393, 1)).toBe(4);
+    expect(accentColumns(360, 1.3)).toBe(4);
+    expect(accentColumns(359, 1)).toBe(2);
+    expect(accentColumns(430, 1.35)).toBe(2);
+    for (const columns of [accentColumns(393, 1), accentColumns(320, 2)])
+      expect(ACCENTS.length % columns).toBe(0);
   });
 
   it('the hook picks up the stored accent and writes a change', async () => {

@@ -1,0 +1,135 @@
+# What I need from you (founder to-do list)
+
+Everything only you can do: accounts, money, legal texts, pictures, decisions and phone tests. Updated 2026-12-03
+(main at 0.3.6, not yet released). Grouped by **when it is needed**. Tick a box when it is done and tell me; anything
+that ends in "send me" is a link or a file I put into the app.
+
+The details behind each item are in [05_backlog.md](05_backlog.md) (the F-numbers), in
+[engineering/store-readiness.md](engineering/store-readiness.md) (the store rules) and in [STATUS.md](STATUS.md).
+
+## 1. Now: testing and small things (no deadline)
+
+- [ ] **0.3.6 checklist steps 18-21** on the phone: the Update required screen
+      ([m3-checklist.md, 0.3.6](acceptance/m3-checklist.md#036-checklist-the-app-redesigned)). You set
+      `MOBILE_MIN_APP_VERSION` in `.env` and restart the API; the steps say how, and how to undo it.
+- [ ] **Your 0.3.6 changes**: any issue or design change you find, send me.
+- [ ] **iPhone runs** of the 0.3.4, 0.3.5 and 0.3.6 checklists (Android is done).
+- [ ] **Delete two old pictures**: the two copies of `batman-profile.jpg` on that asset's **Attachments** tab (they are
+      older than the automatic clean-up).
+- [ ] **Say yes to the push** of `main` and the **v0.3.6** release when I ask.
+- [ ] **GitHub**:
+  - verify `milan@altisinfonet.in` on the GitHub account, so the commits are credited;
+  - turn on branch protection and the required checks on `main` (see [engineering/ci.md](engineering/ci.md));
+  - look at the open Dependabot pull requests.
+- [ ] **Approve the design records** still marked PROPOSED: ADR 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0011, 0012
+      (in `docs/adr/`). A "yes, accepted" is enough.
+
+**Left over from M2** (when you have the hardware and real files; F-02, F-09):
+
+- [ ] A USB barcode scanner, label sheets and a printer: walk-through steps **17** (scanner) and **19** (print labels).
+- [ ] A real asset spreadsheet and a Google Admin ChromeOS export (anonymised): step **28** (import within 30 minutes).
+- [ ] Step **37** on a second real device, then the wrap-up
+      ([m2-walkthrough.md](acceptance/m2-walkthrough.md)).
+
+## 2. Before the first store builds (TestFlight and Play internal testing, M3)
+
+Until these exist, the app runs only in Expo Go. They are the only thing blocking the real app builds.
+
+- [ ] **Product name and main colour** (F-30). Today: "Asset Tracker" with a placeholder colour. Check the name is free
+      (trademark search, the app stores, a domain).
+- [ ] **Domain and business email** on it (F-03). Apple asks for a website and a domain email.
+- [ ] **Legal entity details** ready: registered company, address, bank account, tax IDs (F-04).
+- [ ] **D-U-N-S number** for the company (F-05). Free, but it can take weeks; **start this first**.
+- [ ] **Apple Developer Program**, organisation account (F-06): **$99 per year**. Needs the D-U-N-S number.
+- [ ] **Google Play Console**, organisation account (F-07): **$25 once**. When it exists, check whether Google asks for
+      a 14-day closed test with 12 testers; if it does, we plan those 14 days.
+- [ ] **Expo account** (F-08): **free**. Invite me by giving me access, or send me the account name.
+- [ ] **Test phones** (F-02): one low-end Android phone, one older iPhone, a current phone of each kind. The app needs
+      **iOS 16.4 or later** and **Android 7 or later**.
+
+## 3. Before sending the app to the stores (M6), but start the slow parts now
+
+The lawyer and the pictures take the longest.
+
+- [ ] **Privacy policy** (F-11, with India's data-protection law, F-31): written with the lawyer, published on a public
+      web page on your domain (not a PDF, no sign-in). **Send me the link.**
+- [ ] **Support**: a `support@` mailbox and a public help page (F-27). **Send me the link.**
+- [ ] **Account deletion**: agree with the lawyer how a person asks for their account to be deleted, and publish that on
+      a page. Apple and Google may require it; it is not confirmed for accounts an organisation creates. My suggestion:
+      a "Delete my account" row on Me that opens the page ("ask your administrator, or write to support").
+      **Send me the link.**
+- [ ] **App pictures** (F-15). **Send me the files**:
+  - app icon, 1024 x 1024 PNG, no transparency;
+  - Android icon in two layers (foreground and background);
+  - Play icon, 512 x 512;
+  - Play feature graphic, 1024 x 500;
+  - a splash (start-up) image.
+- [ ] **Two decisions**:
+  - **iPad: yes or no?** Yes means iPad screenshots and checking the layout on an iPad. No means the app runs as an
+    iPhone app on iPads.
+  - **Public or unlisted** in the stores? Public: anyone can find it. Unlisted: only people with the link.
+- [ ] **Store listing texts** (F-24): name (30 characters), subtitle (30), keywords (100, Apple), short description
+      (80, Play), full description.
+- [ ] **Screenshots** (F-24): iPhone 6.9" (for example 1290 x 2796), 1 to 10; Android phone, 2 to 8; iPad 13" if iPad is
+      yes. Suggested set: Home, Scan with a card, Check out, Loan desk, Stocktake counting, Queue.
+- [ ] **Store forms** (F-24). My draft answers are in
+      [store-readiness.md, section 3](engineering/store-readiness.md#3-draft-privacy-answers-from-what-the-app-actually-sends);
+      the lawyer confirms them:
+  - Apple **App Privacy**;
+  - Google **Data safety**;
+  - the **age rating** questionnaires on both (expected 4+ and "Everyone");
+  - at the first Apple upload, confirm the **encryption** answer ("no non-exempt encryption"; already set in the app).
+- [ ] **Reviewer notes**: I build a demo account on the Cloud service at M6 (M6-MOBL-01); you put its sign-in details
+      into App Store Connect and Play Console.
+- [ ] **Over-the-air updates** (F-08), a decision at M6. Pick one:
+  1. unsigned updates on Expo's free or Starter plan ($19/month);
+  2. signed updates on Expo's Production plan (about **$199/month**);
+  3. our own signed update server (hosting cost only);
+  4. no over-the-air updates (every fix goes through store review).
+
+  The "please update" screen works without any of these and costs nothing.
+- [ ] **After the app is live**: send me the App Store and Play page links, so Update required opens the right page.
+
+## 4. Before the Cloud beta (M4: the first real organisations)
+
+- [ ] **5-10 design partners** signed up (F-10): K-12 schools, nonprofits, small IT teams.
+- [ ] **Legal documents** with the lawyer (F-11): Terms of Service, Privacy Policy, data processing agreement,
+      list of subprocessors, design-partner agreement, security disclosure policy.
+- [ ] **Data protection, India DPDP Act** with the lawyer (F-31): our role, the privacy notice, breach reporting,
+      the grievance contact, how long data is kept.
+- [ ] **Cloud account** in an India region (F-16): AWS Mumbai (ap-south-1) or another provider with managed Postgres;
+      MFA, billing alarms, a budget; apply for startup credits.
+- [ ] **Email sending** (F-19): Amazon SES production access (or another provider) and the domain's email records.
+- [ ] **Final domain** (F-03): it is printed on every label, so it must not change after the beta.
+- [ ] **Monitoring accounts** (F-22): error tracking (Sentry), metrics, uptime checks, a status page, alerts to your
+      phone.
+- [ ] **Support routine** (F-27): response targets and incident message templates.
+- [ ] **Decide** whether to get a security review before partners put real data in (F-29). Decision only.
+- [ ] **Business insurance** (cyber / tech E&O, F-28): before partner data is on the beta.
+- [ ] **Payment provider** (F-17): Stripe, Razorpay or both. Decide during M4; the account by the start of M5.
+
+## 5. Later (M5-M6, the Cloud launch)
+
+- [ ] **Pricing**: ask the beta partners what they would pay, then decide (F-23).
+- [ ] **SSO vendor** (WorkOS or another) for SAML / SCIM: evaluate in M5, sign in M6 (F-18).
+- [ ] **SOC 2**: a compliance platform and an auditor, from the start of M5 (F-20).
+- [ ] **Penetration test**: choose a vendor and book a slot at the start of M5; queues are often 4-8 weeks (F-21).
+- [ ] **Marketing site and docs site**: domain and hosting; a legal check of any comparison page (F-25).
+- [ ] **Acceptance session** at the end of each milestone: half a day to a day with real data (F-26).
+
+## 6. Postponed (only if the Self-hosted edition is built)
+
+- Licence-signing keys and their safe storage (F-12), a private image registry (F-13), a clean Linux machine for
+  install tests (F-14). Nothing to do now.
+
+## Money in one place
+
+| What | Cost | When |
+|---|---|---|
+| Apple Developer Program | $99 per year | Before the first iPhone build |
+| Google Play Console | $25 once | Before the first Android build |
+| Expo | Free (paid plans only for signed over-the-air updates, decided at M6) | Now |
+| Domain and business email | Domain and mail provider prices | Before the store accounts |
+| Lawyer | Their fee | Start during M3 |
+| Cloud, email sending, monitoring, insurance | Usage-based / quotes | Before the Cloud beta (M4) |
+| Penetration test, SOC 2 auditor, SSO vendor | Quotes | M5-M6 |

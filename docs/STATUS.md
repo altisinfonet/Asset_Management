@@ -394,13 +394,15 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   - [store-readiness.md](engineering/store-readiness.md) (M3-QA-02): 24 App Store / Play rules with status, evidence
     and owner (6 OK, 7 fixed now, 12 founder tasks, 2 at M6); fixed in the app: permission texts, unused Android
     permissions removed, the encryption answer, Me > About with Privacy policy and Help and support links;
-  - 👤 Founder: steps 6-9 of the 0.3.6 checklist (Update required on the phone by setting the variable on the stack);
+  - 👤 Founder: steps 18-21 of the 0.3.6 checklist (Update required on the phone by setting the variable on the stack);
     the founder's store list in store-readiness.md section 4 (F-11, F-15, F-24, F-27, F-30).
 - **M3 remaining:** store builds (M3-MOB-02, needs F-06 / F-07 / F-08 / F-30), the device test matrix (M3-QA-01),
   web camera scanning (M3-WEB-01, Should), the founder's field acceptance (M3-QA-04); EAS Update and its signing
   decide at M6 (F-08).
 
 ## 4. Waiting on the founder 👤
+
+Everything in one list, in plain words and grouped by when it is needed: [FOUNDER-TODO.md](FOUNDER-TODO.md).
 
 **Decisions / sign-offs**
 

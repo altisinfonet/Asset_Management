@@ -2422,7 +2422,7 @@ GRANT USAGE ON SCHEMA identity TO app_identity;
 GRANT SELECT                         ON identity.tenant_directory     TO app_identity;
 GRANT UPDATE (status)                ON identity.tenant_directory     TO app_identity;
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity.login_identity       TO app_identity;
-GRANT SELECT, INSERT, UPDATE         ON identity.credential           TO app_identity;
+GRANT SELECT, INSERT, UPDATE, DELETE ON identity.credential           TO app_identity;  -- DELETE: 0280, ED-65
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mfa_factor           TO app_identity;
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mfa_recovery_code    TO app_identity;
 GRANT SELECT, INSERT, UPDATE         ON identity.session              TO app_identity;

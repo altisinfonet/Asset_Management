@@ -367,6 +367,17 @@ describe.skipIf(!dbEnabled)(`exports (${mode})`, () => {
     const noPeople = await a().clone().post('/v1/exports', { resource: 'people' }, bearer);
     expect(noPeople.status).toBe(403);
     expect(noPeople.body.detail).toMatch(/person:read/);
+    // nor does it list or fetch the people export its creator ran from the browser (SR-03, ED-65)
+    const people = await request(a(), { resource: 'people' });
+    await runJob(people.id);
+    expect((await a().get(`/v1/exports/${people.id}`)).body.download_url).toEqual(
+      expect.any(String),
+    );
+    const viaKey = await a().clone().get(`/v1/exports/${people.id}`, bearer);
+    expect(viaKey.status, viaKey.raw).toBe(404);
+    const listed = await a().clone().get('/v1/exports', bearer);
+    expect(listed.status).toBe(200);
+    expect(listed.body.data.map((e: { id: string }) => e.id)).not.toContain(people.id);
   });
 
   it('an export belongs to its requester: nobody else, not even an administrator or another tenant, can fetch it', async () => {

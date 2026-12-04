@@ -90,6 +90,9 @@ modules are all in Expo Go or JavaScript only). Verification: [AUDIT.md](AUDIT.m
 
 ### Changed
 
+- Expo patch updates: `expo` 58.1.1, `expo-router` 58.0.34, `@expo/metro-runtime` 58.0.18, `expo-file-system`
+  58.0.16 (with them Metro 0.88.1); installed once they passed pnpm's one-day minimum release age, with no
+  `minimumReleaseAgeExclude` entry. CI's `expo install --check` is up to date again.
 - **Eight accent colours on Me > Appearance** (founder's change request 2026-12-03): Rose, Purple and Graphite join
   Violet-pink, Teal, Blue, Orange and Green, shown as a 4 x 2 grid of equal tiles (2 x 4 on a narrow phone or with
   large text). Each passes the same WCAG AA contrast test in both schemes; a colour chosen before is kept.

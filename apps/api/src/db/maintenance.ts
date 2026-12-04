@@ -128,7 +128,8 @@ export async function auditRoles(client: Queryable): Promise<string[]> {
     select r.rolname,
            r.rolcreaterole, r.rolcreatedb, r.rolreplication,
            has_database_privilege(r.rolname, current_database(), 'CREATE') as db_create,
-           pg_has_role(r.rolname, 'app_owner', 'member') as is_owner_member
+           pg_has_role(r.rolname, 'app_owner', 'member') as is_owner_member,
+           (select count(*)::int from pg_auth_members m where m.member = r.oid) as memberships
       from pg_roles r where r.rolname = 'app_user'`);
   const u = runtime.rows[0];
   if (!u) {
@@ -139,6 +140,8 @@ export async function auditRoles(client: Queryable): Promise<string[]> {
     if (u.rolreplication) violations.push('app_user has REPLICATION');
     if (u.db_create) violations.push('app_user has CREATE on the database');
     if (u.is_owner_member) violations.push('app_user is a member of app_owner');
+    // ED-61 / ED-62: it must never be able to SET ROLE into a narrow role (sign-in, operator, retention)
+    else if (Number(u.memberships) > 0) violations.push('app_user is a member of another role');
   }
 
   const owned = await client.query(`
@@ -240,13 +243,16 @@ const COLUMN_PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'REFERENCES'];
 async function auditLoginRole(
   client: Queryable,
   role: string,
-  opts: { appUsage: boolean },
+  opts: { appUsage: boolean; mayOwnObjects?: boolean },
 ): Promise<string[] | null> {
   const violations: string[] = [];
   const found = await client.query(
     `select r.rolcreaterole, r.rolcreatedb, r.rolreplication,
             has_database_privilege(r.oid, current_database(), 'CREATE') as db_create,
             has_schema_privilege(r.oid, 'app', 'USAGE') as app_usage,
+            (select string_agg(n.nspname, ', ' order by n.nspname) from pg_namespace n
+              where n.nspname in ('app', 'identity', 'public')
+                and has_schema_privilege(r.oid, n.oid, 'CREATE')) as schema_create,
             (select count(*)::int from pg_auth_members m where m.member = r.oid) as memberships,
             (select count(*)::int from pg_class c where c.relowner = r.oid) as owned
        from pg_roles r where r.rolname = $1`,
@@ -258,11 +264,12 @@ async function auditLoginRole(
   if (o.rolcreatedb) violations.push(`${role} has CREATEDB`);
   if (o.rolreplication) violations.push(`${role} has REPLICATION`);
   if (o.db_create) violations.push(`${role} has CREATE on the database`);
+  if (o.schema_create) violations.push(`${role} has CREATE on schema ${String(o.schema_create)}`);
   if (o.app_usage && !opts.appUsage) {
     violations.push(`${role} has USAGE on schema app (tenant data)`);
   }
   if (Number(o.memberships) > 0) violations.push(`${role} is a member of another role`);
-  if (Number(o.owned) > 0) violations.push(`${role} owns objects`);
+  if (Number(o.owned) > 0 && !opts.mayOwnObjects) violations.push(`${role} owns objects`);
   return violations;
 }
 
@@ -276,6 +283,7 @@ export async function auditRolePrivileges(
   role: string,
   expected: RolePrivileges,
   schemas: readonly string[],
+  options: { skipPartitions?: boolean } = {},
 ): Promise<string[]> {
   const violations: string[] = [];
   const { rows } = await client.query(
@@ -287,8 +295,9 @@ export async function auditRolePrivileges(
        from pg_class c
        join pg_namespace n on n.oid = c.relnamespace
       cross join unnest($2::text[]) as p(priv)
-      where n.nspname = any($3::text[]) and c.relkind in ('r', 'p', 'v', 'm', 'f')`,
-    [role, TABLE_PRIVILEGES, schemas, COLUMN_PRIVILEGES],
+      where n.nspname = any($3::text[]) and c.relkind in ('r', 'p', 'v', 'm', 'f')
+        and not ($5::boolean and c.relispartition)`,
+    [role, TABLE_PRIVILEGES, schemas, COLUMN_PRIVILEGES, options.skipPartitions ?? false],
   );
   const seen = new Set<string>();
   for (const g of rows) {
@@ -356,5 +365,124 @@ async function auditNarrowRoles(client: Queryable): Promise<string[]> {
   violations.push(
     ...(await auditRolePrivileges(client, 'app_user', RUNTIME_IDENTITY_PRIVILEGES, ['identity'])),
   );
+  violations.push(...(await auditRetentionRole(client)));
+  return violations;
+}
+
+/** The organisation's sign-in and control-plane rows the retention role reads and deletes (ED-62). */
+export const RETENTION_IDENTITY_TABLES = [
+  'login_identity',
+  'credential',
+  'mfa_factor',
+  'mfa_recovery_code',
+  'mfa_challenge',
+  'session',
+  'mobile_token',
+  'mobile_auth_code',
+  'password_reset_token',
+  'invitation_token',
+  'api_key_lookup',
+  'external_identity',
+  'security_event',
+  'tenant_directory',
+  'tenant_overview',
+] as const;
+
+/** Columns the retention role may update (DSAR anonymisation in place, and the directory's status). */
+export const RETENTION_COLUMNS: Readonly<
+  Record<string, Readonly<Record<string, readonly string[]>>>
+> = {
+  'app.person': {
+    UPDATE: [
+      'display_name',
+      'first_name',
+      'last_name',
+      'email',
+      'phone',
+      'employee_ref',
+      'department',
+      'job_title',
+      'notes',
+      'status',
+      'archived_at',
+    ],
+  },
+  'app.user_account': {
+    UPDATE: [
+      'email',
+      'display_name',
+      'status',
+      'locale',
+      'timezone',
+      'mfa_enabled',
+      'last_login_at',
+      'archived_at',
+    ],
+  },
+  'identity.tenant_directory': { UPDATE: ['status'] },
+};
+
+/**
+ * Role audit of `app_retention` (M4-DB-02, ED-62): an ordinary login role (member of nothing, no CREATE...) whose
+ * privileges are exactly SELECT and DELETE on EVERY tenant table of schema `app` (read from the catalogue: a tenant
+ * table created without the grant is reported), the columns above, SELECT and DELETE on the organisation's sign-in
+ * rows, INSERT on the operator audit, nothing else (no INSERT on a tenant table, no UPDATE of the audit log or the
+ * asset history). It owns exactly the monthly partitions of `audit_log` and `asset_history` (so that it alone drops
+ * them), every one of them, and nothing else; `app_owner` is a member of it (the partition hand-over).
+ */
+async function auditRetentionRole(client: Queryable): Promise<string[]> {
+  const violations: string[] = [];
+  const basics = await auditLoginRole(client, 'app_retention', {
+    appUsage: true,
+    mayOwnObjects: true,
+  });
+  if (!basics) {
+    return ['role app_retention does not exist (run docker/postgres/init/01-roles.sql)'];
+  }
+  violations.push(...basics);
+  const { rows: tenantTables } = await client.query(`
+    select 'app.' || c.relname as rel from pg_class c
+     where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p') and not c.relispartition`);
+  const tables: Record<string, readonly string[]> = {};
+  for (const t of tenantTables) tables[String(t.rel)] = ['SELECT', 'DELETE'];
+  for (const t of RETENTION_IDENTITY_TABLES) tables[`identity.${t}`] = ['SELECT', 'DELETE'];
+  tables['identity.operator_audit'] = ['INSERT'];
+  violations.push(
+    ...(await auditRolePrivileges(
+      client,
+      'app_retention',
+      { tables, columns: RETENTION_COLUMNS },
+      ['app', 'identity', 'public'],
+      // it owns the monthly partitions (checked below); nobody holds a grant on any partition (schema lint)
+      { skipPartitions: true },
+    )),
+  );
+  const { rows: owned } = await client.query(`
+    select c.relname, r.rolname as owner,
+           exists (select 1 from pg_inherits i join pg_class p on p.oid = i.inhparent
+                    where i.inhrelid = c.oid and p.relnamespace = 'app'::regnamespace
+                      and p.relname in ('audit_log', 'asset_history')
+                      and c.relname ~ ('^' || p.relname || '_[0-9]{4}_[0-9]{2}$')) as monthly
+      from pg_class c join pg_roles r on r.oid = c.relowner
+     -- tables only: a table's indexes and TOAST table follow its owner
+     where c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+       and (r.rolname = 'app_retention'
+        or (c.relnamespace = 'app'::regnamespace and c.relispartition
+            and c.relname ~ '^(audit_log|asset_history)_[0-9]{4}_[0-9]{2}$'))`);
+  for (const o of owned) {
+    if (o.owner === 'app_retention' && !o.monthly) {
+      violations.push(`app_retention owns ${String(o.relname)}`);
+    } else if (o.owner !== 'app_retention' && o.monthly) {
+      violations.push(`app.${String(o.relname)} is not owned by app_retention (it cannot drop it)`);
+    }
+  }
+  const { rows: member } = await client.query(
+    `select pg_has_role('app_owner', 'app_retention', 'USAGE') as ok`,
+  );
+  if (!member[0]?.ok) {
+    violations.push(
+      'app_owner is not a member of app_retention (run docker/postgres/init/01-roles.sql)',
+    );
+  }
   return violations;
 }

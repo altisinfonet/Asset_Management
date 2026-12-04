@@ -260,14 +260,17 @@ Notes:
 
 ## 0.4.0 checklist: database roles and retention
 
-The sign-in tables move to their own database role, `app_identity` (M4-DB-01, ED-61): the role every tenant query
-runs as can no longer read a password, a session or a token. Nothing changes on screen: this checklist proves that
-an existing stack upgrades by itself and that everybody can still sign in. Runbook
-[engineering/database-roles.md](../engineering/database-roles.md). About 15 minutes.
+Two database roles arrive. The sign-in tables move to their own role, `app_identity` (M4-DB-01, ED-61): the role
+every tenant query runs as can no longer read a password, a session or a token; nothing changes on screen. And a
+retention role, `app_retention` (M4-DB-02, ED-62), does everything that removes data: the audit months past retention,
+the purge of an organisation that leaves, the erasure of one person on request. Steps 1-12 prove that an existing
+stack upgrades by itself and that everybody can still sign in; steps 13-21 purge a test organisation and erase a test
+person. Runbook [engineering/database-roles.md](../engineering/database-roles.md). About 25 minutes.
 
-- Written for **version 0.4.0** (unreleased). Before release (AUDIT B.57) the whole API suite ran directly and through
-  PgBouncer with the new role, a database created before the change was upgraded with `docker compose up -d --build`,
-  and the phone's own code signed in, refreshed and switched organisation against such a stack.
+- Written for **version 0.4.0** (unreleased). Before release (AUDIT B.57, B.58) the whole API suite ran directly and
+  through PgBouncer with the new roles, a database created before the change was upgraded with
+  `docker compose up -d --build`, the phone's own code signed in, refreshed and switched organisation against such a
+  stack, and the purge and the erasure were tested with two organisations (the other one unchanged, row for row).
 - Use your existing local stack (the one with Acme and Globex and your operator account): the point is the upgrade.
 
 | Date | Tester | Browser | Phone |
@@ -277,7 +280,7 @@ an existing stack upgrades by itself and that everybody can still sign in. Runbo
 | #   | Do                                                                                                                                         | You should see                                                                                                                                       | OK / Not OK, note |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
 | 1   | In the repository folder: `git pull`, then `docker compose up -d --build`                                                                  | It finishes without errors; `docker compose ps -a` shows **postgres-roles**, **pgbouncer-reload** and **migrate** `Exited (0)`, the api `healthy` |                   |
-| 2   | `docker compose logs migrate`                                                                                                              | "migrations applied" with `0240_identity_role` in the list                                                                                          |                   |
+| 2   | `docker compose logs migrate`                                                                                                              | "migrations applied" with `0240_identity_role` and `0241_retention_role` in the list                                                             |                   |
 | 3   | `docker exec assettracker-postgres-1 psql -U app_user -d app -c "select count(*) from identity.credential"`                               | `ERROR:  permission denied for table credential` (the tenant role cannot read passwords any more)                                                   |                   |
 | 4   | `docker exec assettracker-postgres-1 psql -U app_identity -d app -c "select count(*) from app.asset"`                                     | `ERROR:  permission denied for schema app` (the sign-in role cannot read tenant data)                                                                |                   |
 | 5   | `docker compose run --rm --entrypoint node migrate dist/cli/main.js schema:lint`                                                           | `schema lint OK (0 violations); role audit OK`                                                                                                      |                   |
@@ -288,6 +291,15 @@ an existing stack upgrades by itself and that everybody can still sign in. Runbo
 | 10  | In the browser, sign out, then sign in as `technician@acme.example`; open **Security**                                                    | The phone is listed under the sessions                                                                                                              |                   |
 | 11  | **Sign out** the phone from that list, then touch anything on the phone                                                                   | The phone is signed out                                                                                                                             |                   |
 | 12  | Sign in to the operator console at http://localhost:3001/operator                                                                         | The organisations list, as before                                                                                                                   |                   |
+| 13  | `docker compose run --rm --entrypoint node scheduler dist/cli/main.js retention:run`                                                    | "nothing to drop", then the first months the audit log and the asset history keep (36 and 84 months back)                                        |                   |
+| 14  | In the console: **New organisation**, name `Purge Test`, owner `purge@purge-test.example`, **Create**                                  | Purge Test is listed, **Active**                                                                                                                    |                   |
+| 15  | `docker compose run --rm --entrypoint node scheduler dist/cli/main.js tenant:purge --slug purge-test --confirm purge-test`              | `refused: purge-test is active. Suspend it in the operator console first...` (nothing deleted)                                                     |                   |
+| 16  | In the console: **Suspend** Purge Test (reason `purge test`), then run step 15's command again                                         | A list of deleted rows per table (`app.tenant`: 1, `app.user_account`: 1, ...) and `purge-test: purged`                                         |                   |
+| 17  | Reload the console's organisation list, then open **Audit log**                                                                          | Purge Test is gone. The audit log's newest entry is `operator.organisation.purged` by `cli:...` (your user name in the container)                |                   |
+| 18  | Acme and Globex: sign in again as `owner@acme.example`                                                                                   | Everything as before (the purge touched only Purge Test)                                                                                           |                   |
+| 19  | As Acme's owner, **Settings > Users > Invite** `erase-me@acme.example` (any role); in Mailpit open the invitation and accept it in a private window | The new person is signed in                                                                                                          |                   |
+| 20  | `docker compose run --rm --entrypoint node scheduler dist/cli/main.js person:erase --slug acme --person erase-me@acme.example --confirm erase-me@acme.example` | A list of deleted rows (credential, session, ...) and `... erased`                                                     |                   |
+| 21  | In the private window reload; as Acme's owner open **Settings > Users** (show archived) and **People**                                   | The private window is signed out. The user and the person read **Erased person**; the address `erased-...@erased.invalid`; everybody else unchanged |                   |
 
 Notes:
 
@@ -295,8 +307,11 @@ Notes:
   updated (pull again). If sign-in fails with "Something went wrong on our side", run `docker compose restart pgbouncer`
   and try again, and tell Claude (the one-shot reload should have done it).
 - Steps 3 and 4 connect inside the database container (local trust, dev only) and change nothing.
+- Steps 15-16 delete Purge Test for good; never run them on Acme or Globex. Step 20 refuses Acme's only administrator.
+- The console's Audit log shows the three new kinds of entry by their code (`operator.organisation.purged`,
+  `operator.person.erased`, `operator.retention.partitions_dropped`); plain-word labels come later.
 
-### Wrap-up 0.4.0 database roles
+### Wrap-up 0.4.0 database roles and retention
 
-- [ ] Steps 1-12 done on the local stack, browser and phone
+- [ ] Steps 1-21 done on the local stack, browser and phone
 - [ ] Anything Not OK is written down for Claude

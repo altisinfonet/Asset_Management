@@ -46,7 +46,7 @@ Roles: `app_owner` (owner and migrator, LOGIN, no superuser, no BYPASSRLS) and `
 11. **Background jobs and queue tables** are out of scope here (pg-boss, ids-only payloads, architecture 5.2). `app.outbox_event` is the transactional outbox written in the same transaction as the change.
 12. **Planned database roles (not in `schema.sql` yet).**
     - `app_identity` (built in 0.4.0 as ED-61, working name `app_auth` in ED-05): login, session, API-key, invitation and external-identity lookups run through this narrow role and its own small pool, with grants only on `identity.*` (and the few `app` columns the lookups need, via the existing composite FKs). `app_user` then loses its `identity` grants, so a flaw in a tenant query cannot read password hashes or sessions. The auth module must stay the only code that touches `identity`, so this is a configuration and grant change.
-    - `app_retention` (M4, ED-06): audit retention by plan tier, tenant offboarding purge and DSAR deletion. `NOBYPASSRLS`, `DELETE` on the parents of `audit_log` and `asset_history` only (never on partitions), sets `app.tenant_id` per run like every other role, and writes its own deletions to the audit log. `app_user` stays append-only.
+    - `app_retention` (M4, ED-06; **built in 0.4.0 as ED-62**, migration 0241): audit retention, tenant offboarding purge and DSAR deletion. `NOBYPASSRLS`, SELECT and `DELETE` on every tenant table (the partitioned parents only, never a grant on a partition), column UPDATE of the personal fields of `person` / `user_account` (anonymisation), the organisation's sign-in rows; it **owns the monthly partitions** of `audit_log` and `asset_history` so that it can drop them (DROP is owner-only and SECURITY DEFINER is banned); sets `app.tenant_id` per run like every other role; its actions are recorded in the control-plane operator audit (the purge deletes the tenant's own log). `app_user` stays append-only.
     - `integration_connection` (M5, ED-10): envelope-encrypted credentials for imports and integrations (for example the Snipe-IT URL and token), so they no longer travel in `import_job.options`. A table, not a role; listed here because it carries secrets.
 
 ## 3. Entity catalogue
@@ -770,7 +770,7 @@ Built-in roles (seeded per tenant; custom roles are v2): `tenant_admin` (`*`), `
 - **Who has what**: open assignments via partial indexes on `checked_in_at IS NULL` (per person, location, target asset, accessory, pool, due date); one open custody per asset is a partial unique index.
 - **Overdue and low stock** are views (`v_overdue_checkouts`, `v_low_stock`) over those indexes.
 - **Model stock** (ED-42): the units of a page of models by state are one statement: per model of the page a lateral `GROUP BY status_id` over `asset_model_stock_idx (tenant_id, model_id, status_id) INCLUDE (location_id, archived_at)`, an index-only scan in index order (no sort), the few groups joined to the tenant's status labels; the location scope is the same uuid `IN` on the included `location_id`. Measured p95 on 2 x 50,000 assets: 10 ms (one model) to 94 ms (a user scoped to one site).
-- **audit_log** and **asset_history**: per-tenant time index plus entity and actor indexes (history: `(tenant_id, asset_id, at DESC, id DESC)`); retention by tier, offboarding and DSAR deletion go through the retention role planned for M4 (ED-06). Queries should filter on `at` where they can so the planner prunes partitions.
+- **audit_log** and **asset_history**: per-tenant time index plus entity and actor indexes (history: `(tenant_id, asset_id, at DESC, id DESC)`); retention (36 / 84 months, whole monthly partitions dropped), offboarding and DSAR deletion go through the retention role `app_retention` (ED-06, built as ED-62). Queries should filter on `at` where they can so the planner prunes partitions.
 
 ## 7. Invariants: database versus application
 
@@ -930,7 +930,7 @@ Full text, rationale and consequences are in `decisions.md`.
 | 2. Person versus user | Split accepted | ED-01 |
 | 3. `undeployable` state type | Accepted | ED-02 |
 | 4. Identity schema exposure | Accepted in M1; narrow role `app_identity` and pool since 0.4.0 | ED-05, ED-61 |
-| 5. Audit retention and deletion | Dedicated `app_retention` role with DELETE, M4 | ED-06 |
+| 5. Audit retention and deletion | Dedicated `app_retention` role with DELETE, owner of the monthly partitions, since 0.4.0 | ED-06, ED-62 |
 | 6. Location scoping outside RLS | `ancestor_ids` in the repository layer; no `ltree` | ED-07 |
 | 7. PostgreSQL version floor | `uuidv7()` defaults removed; 16, 17 and 18 supported (done in `schema.sql`) | ED-08 |
 | 8. `asset_history` partitioning | Monthly partitions from day one (done in `schema.sql`) | ED-09 |
@@ -946,7 +946,7 @@ Full text, rationale and consequences are in `decisions.md`.
 
 **M3 mobile auth: built in 0.3.1 (ED-04 as decided, ED-44 as built; migration 0210).** The Expo app signs in with the authorization code flow and PKCE (S256 only) against the first-party sign-in: `POST /v1/auth/mobile/authorize` (and `/authorize/mfa`) returns a single-use code, `POST /v1/auth/mobile/token` redeems it (or rotates a refresh token), `POST /v1/auth/mobile/revoke` ends a phone's sign-in. The refresh-token family is an `identity.session` row with `client_kind='mobile'`, so phones are listed and revoked with the browsers; the tokens are rows of `identity.mobile_token`, the codes of `identity.mobile_auth_code` (section 3.2). A replayed refresh token or code revokes the family.
 
-**M4 sign-in role: built in 0.4.0 (ED-61; migration 0240).** `app_identity` and its pool take over every `identity` access of the sign-in (section 2, items 10 and 12; runbook `database-roles.md`). **Planned for M4.** The retention role (section 2, item 12). **Planned for M5.** The `integration_connection` table (section 2, item 12).
+**M4 sign-in role: built in 0.4.0 (ED-61; migration 0240).** `app_identity` and its pool take over every `identity` access of the sign-in (section 2, items 10 and 12; runbook `database-roles.md`). **M4 retention role: built in 0.4.0 (ED-62; migration 0241).** `app_retention` (section 2, item 12; runbook `database-roles.md` section 4). **Planned for M5.** The `integration_connection` table (section 2, item 12).
 
 ### 11.3 Still open
 

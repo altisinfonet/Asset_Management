@@ -158,6 +158,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.55 | 2026-12-03 | Switch organisation on web and phone (M4-TOPS-02, unreleased, in 0.4.0) | Only the person's own organisations; never one without a reachable login (none, disabled, never taken up, suspended); no password, the target login's own code; old sign-in revoked; audited in both organisations; the phone's queue blocks the switch and is bound to its sign-in; API e2e 920/920 direct and pooled, mobile unit 378, live 101 (+2 skipped), web unit 1007, web mock e2e 913 |
 | B.56 | 2026-12-03 | First-run onboarding of an invited organisation (M4-TOPS-03, unreleased, in 0.4.0) | Settings > Set-up guide (name, currency, team, import, labels; every step skippable, reachable again, dashboard card, first-visit redirect), organisation name and currency editable, activation events (first asset, 100 assets, first label sheet) recorded once per organisation and shown in the operator console as timestamps only; migration 0233; ED-60; API unit 722, API e2e 925/925 direct and pooled (0 skipped), web unit 1073, web mock e2e 931, turbo 24/24 |
 | B.57 | 2026-12-04 | The sign-in on its own database role (M4-DB-01, unreleased, in 0.4.0) | Role `app_identity` with its own PgBouncer pool and `IDENTITY_DATABASE_URL` (api only) holds the sign-in tables; `app_user` keeps only SELECT and INSERT on the directory (42501 on `identity.credential`, `session` and the rest); exact role audit both ways; no transaction spans the two pools (ED-61 commit order); migration 0240 refused without the role, applied on a 0233 database after the compose one-shots; ED-61; API unit 724, API e2e 930/930 through PgBouncer (0 skipped) and 925 + 5 (health, fixed) direct |
+| B.58 | 2026-12-04 | Retention, offboarding and erasure on a retention role (M4-DB-02, unreleased, in 0.4.0) | Role `app_retention` (`RETENTION_DATABASE_URL`, scheduler and CLI) owns and drops the monthly partitions past 36 / 84 months, purges a suspended organisation (two-tenant test: the other unchanged row for row) and erases one person (sign-ins deleted, person and login anonymised, audit kept); every action in the operator audit; migration 0241; ED-62; API unit 729, API e2e 939/939 direct and through PgBouncer (one stale bundled spec, rerun), turbo 24/24, compose smoke PASS, upgrade of a 0233 stack with `docker compose up -d --build` (old session kept), mobile test:live 101 passed |
 | B.59 | 2026-12-04 | Full data export (M4-SHA-02, unreleased, in 0.4.0) | Settings > Data export for organisation-wide Administrators: one zip with README, manifest, a CSV and JSON for 36 tables (audit log 365 days), import files that round-trip into a new organisation through the M2 importers, the original files; worker reads under RLS, streams to disk, progress in separate transactions, signed links audited, deleted after 7 days; every table classified, no secrets, no other organisation's rows (tested); migration 0260; ED-63; API unit 731, API e2e 939/939 direct and 939/939 through PgBouncer (0 skipped), web unit 1083, web mock e2e 934, turbo 24/24; 10,000 assets exported in about 2 s (2.9 MB) |
 
 ### B.1 Desk validation - 2026-11-17
@@ -2636,6 +2637,82 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   phone app's `test:live` against such a stack, turbo across the workspace. CI on GitHub was not run. The founder's
   [0.4.0 database roles checklist](acceptance/m4-checklist.md#040-checklist-database-roles-and-retention).
 
+### B.58 Retention, offboarding and erasure on a retention role - 2026-12-04 (unreleased, in 0.4.0)
+
+- **Scope:** the same branch, on top of B.57. M4-DB-02 (after ED-06; serves M4-CLD-03). Decision ED-62. Migration
+  **0241**; new database role **`app_retention`**, variable **`RETENTION_DATABASE_URL`** (scheduler only), settings
+  `AUDIT_LOG_RETENTION_MONTHS` (36) and `ASSET_HISTORY_RETENTION_MONTHS` (84); CLI `tenant:purge`, `person:erase`,
+  `retention:run`. Contract: only the description of `OperatorAuditEvent.action` (three new action codes) through
+  `gen.mjs`; openapi.yaml and the api-client regenerated (API.md unchanged by the generator); Redocly 2.79.0 valid.
+- **Database:** `01-roles.sql` creates `app_retention` (login, NOINHERIT, member of nothing) and makes `app_owner` a
+  member of it; PgBouncer userlist line. Migration 0241 (refuses without the role or the membership): SELECT and
+  DELETE on every tenant table (parents only), column UPDATE of the personal fields of `person` and `user_account`,
+  SELECT and DELETE on the organisation's sign-in, directory and overview rows (UPDATE of the directory's status),
+  INSERT on `identity.operator_audit`, EXECUTE on the two model-stock trigger functions; `apply_tenant_conventions`
+  replaced (grants every later tenant table to the role); `ensure_partitions` replaced (hands each new monthly
+  partition to `app_retention`); the existing monthly partitions handed over. **Found on the way:** PostgreSQL wants a
+  new owner to hold CREATE on the schema at the moment of `ALTER ... OWNER` (the first apply failed with
+  "permission denied for schema app"): granted and revoked inside the same transaction, and the role audit now
+  reports CREATE on `app` / `identity` / `public` for any narrow role. On `atrole`: 0241 applied, `schema:lint` clean;
+  the monthly partitions belong to `app_retention`, the parents and default partitions to `app_owner`; `app_retention`
+  has no CREATE on `app`, no INSERT on the audit log.
+- **Role audit:** `auditRetentionRole`: the exact set computed from the catalogue (every tenant table SELECT +
+  DELETE, nothing else; columns; identity rows; operator audit INSERT), it owns exactly the monthly partitions of the
+  two tables and every one of them, `app_owner` is a member; `app_user` is a member of no role.
+- **API:** `src/retention` (`purgeTenant`, `erasePerson`, `dropExpiredPartitions`), run as `app_retention` through
+  its own `TenancyService` (purge and erasure) or a direct client (the partition drop). The purge deletes every
+  tenant table's rows (from the catalogue) and the organisation's identity rows in one statement of writable CTEs,
+  after the stored files (storage port), and writes `operator.organisation.purged` in the same transaction. The
+  erasure deletes and anonymises as ED-62 lists, `operator.person.erased` (ids and counts only). The drop takes its
+  locks with NOWAIT under a 200 ms `lock_timeout` and retries like `ensurePartitions`, writing
+  `operator.retention.partitions_dropped`. The scheduler's `maintenance.partition-rotate` job runs the drop after
+  creating the coming months (skipped and logged without the variable). Compose: the scheduler gets the variable and
+  the two settings; the CLI runs in the scheduler's container.
+- **Tests added:** API e2e `test/retention/retention.e2e.test.ts` (9, direct and through PgBouncer), two organisations
+  each with an asset, a history row, an asset photo, a person without a login and their photo (fake storage):
+  `app_user` 42501 on DELETE / TRUNCATE of the audit log and the history, DROP of a monthly partition and DELETE of the
+  directory; the retention role 42501 on INSERT and UPDATE of the audit log and INSERT of a tenant row, zero rows
+  without a tenant context; the purge refused for a wrong confirmation, an unknown slug and an active organisation
+  (nothing changed); after suspending A: every tenant table and identity table of A at zero rows, every stored file of
+  A gone, **B's row counts identical table by table** and its files present, A's admin refused at sign-in, B's admin
+  signs in, one `operator.organisation.purged` row with the counts; erasure refused for B's only administrator and a
+  wrong confirmation; erasing an invited and MFA-enrolled login of B by its address in capitals: its sign-in rows at
+  zero (password, factor, codes, sessions...), user and person anonymised and archived, its photo and stored file
+  gone, the audit rows about and by it kept row for row, its session dead and its sign-in refused, the other login of
+  B untouched and still signed in, the operator audit row naming ids and never the address; erasing a person without a
+  login by id removes their photo and keeps the asset's; partitions of 2001 created by the owner belong to
+  `app_retention`, `app_user` cannot drop them, the drop removes the four months, keeps the current month and is
+  audited; the role audit clean and catching a widened grant, a lost grant and a partition it does not own. API unit:
+  `retentionCutoff`, the drop on a scripted client (nothing to drop writes nothing; NOWAIT locks, drops, audit and
+  commit in one transaction; a busy lock retried; other errors not), the retention settings.
+- **Results (the combined branch, B.57 and B.58):** API unit **729** (62 files); API e2e direct **939/939**, 0 skipped
+  (`assert-no-skips`; 84 files; 930 after B.57, +9); through PgBouncer **938/939** on the first run: the live contract
+  test failed because the api's bundled `openapi.generated.json` was older than the regenerated `openapi.yaml` (the
+  suite was started with vitest directly, without the `ensure-generated` step of `test:e2e`); bundled again, that file
+  5/5 through PgBouncer and direct. Both on `atrole` without ClamAV. Turbo `lint typecheck test build --force` **24/24**
+  (web unit 1073, mobile unit 390, api 729, schemas 19, api-client 15, ui-tokens 22); `prettier --check .`,
+  `gen-api-md --check`, api-client `generate:check`, Redocly 2.79.0 valid.
+- **Upgrade path** (project `atroleup`, ports 56300-56901): `main` at `ed5fe1b` built and started with
+  `docker compose up -d --build` (0233, roles app_owner / app_user / app_operator, demo seed), a browser session opened as
+  `technician@acme.example`; then this branch's `docker compose up -d --build` on the same volumes: `postgres-roles`,
+  `pgbouncer-reload` and `migrate` exited 0 ("applied": 0240, 0241), api, worker and scheduler healthy, `/readyz` ready with
+  `identity_db: ok`, **the session opened before the upgrade still served `/v1/auth/me` (200)**, sign-in of the technician
+  (authenticated) and the owner (`mfa_required`), `app_user` "permission denied for table credential", `app_identity`
+  "permission denied for schema app", `schema:lint` in the migrate container OK. In the scheduler container:
+  `retention:run` (nothing to drop), `tenant:purge` of active Globex refused, a test organisation created with
+  `tenant:create` in the api container, its invitation accepted, suspended, then purged (`operator.organisation.purged` by
+  `cli:node`, directory row gone, its owner's sign-in 401), `person:erase` of `viewer@acme.example` (sign-in 401, the
+  technician still signs in), Acme's only administrator refused. **Mobile `test:live`** against this upgraded stack
+  (`MOBILE_IT_SERVER=http://localhost:56300`, Mailpit 56825): **101 passed, 2 skipped** (the real 15-minute expiry; the
+  first run lost the three screen suites to unbuilt workspace packages, `@assettracker/ui-tokens` among them; built and
+  rerun, 5/5), including the phone's sign-in, refresh and Switch organisation (`live-switch`, both fetch variants).
+- **Compose smoke path** (`scripts/ci/compose-smoke.sh`, a fresh project `atrolesmoke`, image built from the branch):
+  PASS (`/readyz` with `identity_db: ok`, the demo viewer signed in through the new role, worker and scheduler healthy).
+- **Not verified:** the scheduler's daily drop on the upgraded stack (that day's partition job had already run before
+  the upgrade; the same function ran through `retention:run` and the e2e test); CI on GitHub; an operator-console button
+  for the purge (not built); the founder's [0.4.0 database roles and retention checklist](acceptance/m4-checklist.md#040-checklist-database-roles-and-retention).
+  Stacks `atrole`, `atroleup` and `atrolesmoke` were removed afterwards (`down -v`).
+
 ### B.59 Full data export - 2026-12-04 (unreleased, in 0.4.0)
 
 - **Scope:** branch `worktree-agent-aba612b4818da9641` from `main` `ed5fe1b` (0.3.6 released; 0.3.7 and the 0.4.0 operator
@@ -2721,7 +2798,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 | Isolation re-verification on the real cloud stack, RDS Proxy test                                        | The spike covered PgBouncer only                                      | M6-SEC-01                                                                                                |
 | Hosted CI: run 46588395418 confirmed B.40 but for three failures, fixed in B.42 on branch `ci-green-2` (not yet run on GitHub); CodeQL availability unknown; branch protection and CODEOWNERS inactive | Gates exist but are not enforced on the hosted repository             | Founder 👤, F-01; STATUS.md section 4; the first hosted run of `ci-green-2` confirms B.42                 |
 | ADRs 0003 to 0009 still `PROPOSED`                                                                       | Decisions are built but not signed off                                | Founder 👤                                                                                               |
-| No audit-log read endpoint, screen or export; no retention enforcement                                   | The record cannot be inspected in the product; it grows without bound | M5-AUD-01, M5-AUD-02, M4-DB-02                                                                           |
+| No audit-log read endpoint, screen or export (retention enforced since B.58)                             | The record cannot be inspected in the product; it grows without bound | M5-AUD-01, M5-AUD-02, M4-DB-02                                                                           |
 | No general per-tenant rate limiting                                                                      | Only sign-in and scan-resolve throttling exist                        | M5-API-02                                                                                                |
 | No production Compose bundle, "refuse default password" check, restore drill, single-tenant restore test | Needed before real users and before Cloud                             | M4-BND, M4-REL, M6-MON-03, M6-TOPS-02                                                                    |
 | Load test of concurrent argon2 logins                                                                    | CPU and memory exhaustion by logins not measured                      | threat model T-AUTH-10                                                                                   |

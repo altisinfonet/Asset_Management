@@ -13,10 +13,12 @@ superuser; the migrations cannot create roles), and their grants are written by 
 | `app_user`     | api, worker, scheduler: every tenant query | `DATABASE_URL`, through PgBouncer                        | The tenant tables under row-level security (its grants are per table, written by the migrations). In schema `identity` only **SELECT and INSERT on `tenant_directory`**: it cannot read or write a password, session, token or MFA row of any organisation. | ED-05, ED-61 |
 | `app_identity` | api only                             | `IDENTITY_DATABASE_URL` (required on the api), through PgBouncer | The `identity` tables of authentication: email lookups, passwords, MFA factors and codes, browser sessions, phone codes and tokens, reset and invitation tokens, API-key lookups, sign-in throttling, the security log (append only, never read), the directory's status. **Nothing in schema `app`** (it cannot even name a tenant table). | ED-61 |
 | `app_operator` | api only (the operator console)      | `OPERATOR_DATABASE_URL`, through PgBouncer               | The operator tables and SELECT on the directory. Nothing in schema `app`.                                                                                                                              | ED-58 |
+| `app_retention` | the scheduler (daily partition job); the CLI's `tenant:purge`, `person:erase`, `retention:run` | `RETENTION_DATABASE_URL`, through PgBouncer (scheduler only) | SELECT and DELETE on every tenant table (never INSERT, never UPDATE of the audit log or the asset history), the personal columns of a person and a login (anonymisation), an organisation's sign-in rows, its directory and overview rows, INSERT on the operator audit. It **owns the monthly partitions** of `audit_log` and `asset_history`, so it alone drops them. `app_owner` is a member of it (to hand each new partition over); `app_user` never is. | ED-62 |
 
 The exact grants of `app_identity` and of `app_user` in schema `identity` are in [decisions.md](decisions.md) ED-61
 (table) and in `apps/api/src/db/maintenance.ts` (`IDENTITY_ROLE_PRIVILEGES`, `RUNTIME_IDENTITY_PRIVILEGES`), which the
-role audit checks both ways.
+role audit checks both ways; those of `app_retention` in ED-62 and in `auditRetentionRole` (computed from the catalogue:
+a tenant table created without the retention grant fails `schema:lint`; `app.apply_tenant_conventions` gives it).
 
 Each role that goes through PgBouncer has its own line in `docker/pgbouncer/userlist.txt` and therefore its own pool
 (16 server connections per database and user). Transaction pooling needs nothing else: no role uses session state.
@@ -49,22 +51,44 @@ docker exec assettracker-postgres-1 psql -U app_user -d app -c "select count(*) 
 ## 3. Other installations (managed Postgres, CI)
 
 1. As the master / superuser, with real passwords (never the dev ones):
-   `psql -h <host> -U <superuser> -d app -v ON_ERROR_STOP=1 -v app_owner_password=... -v app_user_password=... -v app_operator_password=... -v app_identity_password=... -f docker/postgres/init/01-roles.sql`
+   `psql -h <host> -U <superuser> -d app -v ON_ERROR_STOP=1 -v app_owner_password=... -v app_user_password=... -v app_operator_password=... -v app_identity_password=... -v app_retention_password=... -f docker/postgres/init/01-roles.sql`
 2. Add each pooled role to PgBouncer's user list (`"app_identity" "<scram secret or password>"`) and reload it.
 3. Migrate (`MIGRATOR_DATABASE_URL`, direct).
 4. Set on the **api only**: `DATABASE_URL` (app_user), `IDENTITY_DATABASE_URL` (app_identity), `OPERATOR_DATABASE_URL`
-   (app_operator). Worker and scheduler get `DATABASE_URL` (and the scheduler `MAINTENANCE_DATABASE_URL`), never the
-   sign-in or operator variables.
+   (app_operator). Worker and scheduler get `DATABASE_URL`; the scheduler also `MAINTENANCE_DATABASE_URL` (owner) and
+   `RETENTION_DATABASE_URL` (app_retention). Never the sign-in or operator variables outside the api, never the
+   retention variable outside the scheduler.
 
-CI does steps 1-3 with the dev passwords and passes `IDENTITY_DATABASE_URL` to both e2e runs (direct and through
-PgBouncer).
+CI does steps 1-3 with the dev passwords and passes `IDENTITY_DATABASE_URL` and `RETENTION_DATABASE_URL` to both e2e
+runs (direct and through PgBouncer).
 
-## 4. Troubleshooting
+## 4. Retention: expired months, offboarding, erasing a person (ED-62)
+
+Everything that removes data runs as `app_retention` and is recorded in the operator audit (the console's **Audit log**
+lists it). On the local stack the commands run in the scheduler's container, which has the variable and the storage
+settings:
+
+```bash
+docker compose run --rm --entrypoint node scheduler dist/cli/main.js <command> ...
+```
+
+| Command | What it does |
+| ------- | ------------ |
+| `retention:run` | Drops the months of `audit_log` older than `AUDIT_LOG_RETENTION_MONTHS` (default **36**) and of `asset_history` older than `ASSET_HISTORY_RETENTION_MONTHS` (default **84**), whole months, UTC; minimum 12 each. The scheduler runs the same step every day after creating the coming months (job `maintenance.partition-rotate`); this command does it now. Prints what it dropped (usually nothing). |
+| `tenant:purge --slug <slug> --confirm <slug>` | **Offboarding, cannot be undone.** Only a **suspended** organisation (suspend it in the operator console first; an active one is refused). Deletes its stored files, then every row of every tenant table, its sign-ins, its overview and directory rows in one transaction; the slug becomes free. Prints the rows deleted per table. A purge that failed half-way leaves the organisation `pending_deletion` (nobody can use it) and can simply be run again. |
+| `person:erase --slug <slug> --person <id or email> --confirm <the same>` | **Erasure on request (DPDP / DSAR).** Deletes the person's sign-ins (password, two-step, sessions, phone sign-ins, links), notifications, saved views, role assignments, API keys, invitations and their own photos; renames the person and the login to "Erased person" and empties every personal field (the login's address becomes `erased-<id>@erased.invalid`, disabled and archived). Custody, history, stocktakes, repairs and the audit log stay and show "Erased person". The organisation's only active administrator is refused (make someone else administrator first). |
+
+What is deleted and what is kept, and why: [decisions.md](decisions.md) ED-62.
+
+## 5. Troubleshooting
 
 | Symptom                                                                    | Cause and fix                                                                                                                                                       |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `migrate` fails: "role app_retention does not exist" or "app_owner is not a member of app_retention" | As for app_identity: `01-roles.sql` creates the role and the membership. |
 | `migrate` fails: "role app_identity does not exist"                        | `01-roles.sql` was not run since the role was added. Compose: `docker compose up -d` (runs `postgres-roles` first). Elsewhere: section 3, step 1.                    |
 | The api does not start: "IDENTITY_DATABASE_URL: required when APP_ROLE=api" | Set the variable on the api (Compose sets it).                                                                                                                      |
 | `/readyz` answers 503 with `identity_db: error`; sign-in fails with "Something went wrong" and the api log says `SASL authentication failed` for `app_identity` | PgBouncer does not know the role yet: `docker compose up -d` (runs `pgbouncer-reload`) or `docker compose restart pgbouncer`; elsewhere add it to the user list and reload. |
 | `schema:lint` reports `app_user has SELECT on identity.credential` (or `app_identity has … on app.…`, or `… lacks …`) | A grant was changed by hand. Remove the extra grant or restore the missing one; the migrations are the only place grants are written.                              |
+| `schema:lint` reports `app_retention lacks SELECT on app.<new table>` | A tenant table was created without `app.apply_tenant_conventions` / `app.create_tenant_table`; grant `select, delete` to `app_retention` in the migration. |
+| The scheduler logs "partition retention skipped: no RETENTION_DATABASE_URL" | Set the variable on the scheduler (Compose does). |
 | `permission denied for table …` from code under `src/auth`                  | Code reached an identity table through the tenant pool (`TenancyService`) instead of `IdentityDb`, or a tenant table through `IdentityDb`. Every identity access goes through `IdentityDb.tx()`. |

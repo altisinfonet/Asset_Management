@@ -54,13 +54,22 @@ BEGIN
     -- [0240, ED-61] the sign-in role, own pool, api only: the identity tables of authentication, nothing in app.
     CREATE ROLE app_identity LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_retention') THEN
+    -- [0241, ED-62] the retention role, own pool, scheduler and CLI only: deletes (never inserts), owns the monthly
+    -- partitions of audit_log / asset_history so that it alone drops them past retention.
+    CREATE ROLE app_retention LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT;
+  END IF;
+  -- [0241, ED-62] the owner hands each new monthly partition over (ALTER ... OWNER needs the membership)
+  IF NOT pg_has_role('app_owner', 'app_retention', 'MEMBER') THEN
+    GRANT app_retention TO app_owner;
+  END IF;
 END
 $$;
 
 DO $$
 BEGIN
   EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
-  EXECUTE format('GRANT CONNECT ON DATABASE %I TO app_owner, app_user, app_operator, app_identity', current_database());
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO app_owner, app_user, app_operator, app_identity, app_retention', current_database());
 END
 $$;
 
@@ -1938,6 +1947,11 @@ BEGIN
         execute format('alter table app.%I force row level security', v_name);
         execute format('create policy tenant_isolation on app.%I using (tenant_id = %s) with check (tenant_id = %s)',
                        v_name, v_guard, v_guard);
+        -- [0241, ED-62] every MONTHLY partition belongs to app_retention, which drops it past retention; a new
+        -- owner needs CREATE on the schema at that moment: granted and revoked inside this transaction
+        execute 'grant create on schema app to app_retention';
+        execute format('alter table app.%I owner to app_retention', v_name);
+        execute 'revoke create on schema app from app_retention';
         v_created := v_created + 1;
       end if;
     end loop;
@@ -2421,6 +2435,36 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mfa_challenge        TO app_ide
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity.auth_throttle        TO app_identity;
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mobile_auth_code     TO app_identity;  -- [0210, ED-44]
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mobile_token         TO app_identity;  -- [0210, ED-44]
+-- [0241, M4-DB-02, ED-62] app_retention: SELECT and DELETE on every tenant table (parents only; it owns the monthly
+-- partitions instead, see ensure_partitions), the personal columns of person / user_account (DSAR anonymisation),
+-- the organisation's sign-in rows, INSERT on the operator audit. Never INSERT on a tenant table, never UPDATE of the
+-- audit log or the asset history. app.apply_tenant_conventions grants the same to every tenant table created later.
+DO $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT c.oid::regclass AS rel FROM pg_class c
+     WHERE c.relnamespace = 'app'::regnamespace AND c.relkind IN ('r','p') AND NOT c.relispartition
+  LOOP
+    EXECUTE format('GRANT SELECT, DELETE ON %s TO app_retention', r.rel);
+  END LOOP;
+END
+$$;
+GRANT USAGE ON SCHEMA app, identity TO app_retention;
+GRANT UPDATE (display_name, first_name, last_name, email, phone, employee_ref, department, job_title, notes, status, archived_at)
+  ON app.person TO app_retention;
+GRANT UPDATE (email, display_name, status, locale, timezone, mfa_enabled, last_login_at, archived_at)
+  ON app.user_account TO app_retention;
+GRANT SELECT, DELETE ON identity.login_identity, identity.credential, identity.mfa_factor, identity.mfa_recovery_code,
+                        identity.session, identity.api_key_lookup, identity.invitation_token, identity.external_identity,
+                        identity.security_event, identity.password_reset_token, identity.mfa_challenge,
+                        identity.mobile_auth_code, identity.mobile_token, identity.tenant_directory,
+                        identity.tenant_overview
+  TO app_retention;
+GRANT UPDATE (status) ON identity.tenant_directory TO app_retention;
+GRANT INSERT ON identity.operator_audit TO app_retention;
+GRANT EXECUTE ON FUNCTION app.queue_model_stock_check(uuid, uuid[]), app.new_event_id() TO app_retention;
 -- [0232, ED-58] app_operator: the operator tables and the directory only; app_user nothing on the operator tables.
 GRANT USAGE ON SCHEMA identity TO app_operator;
 GRANT SELECT                 ON identity.tenant_directory TO app_operator;

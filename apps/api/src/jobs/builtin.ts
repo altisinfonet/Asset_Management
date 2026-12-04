@@ -1,4 +1,5 @@
 import { ensurePartitions, withOwnerClient } from '../db/maintenance.js';
+import { dropExpiredPartitions, type PartitionRetention } from '../retention/index.js';
 import type { JobHandlerRegistry } from './registry.js';
 
 /**
@@ -7,11 +8,18 @@ import type { JobHandlerRegistry } from './registry.js';
  *    worker -> tenant transaction on every deployment, and is what the tests observe.
  *  - `maintenance.partition-rotate`: rolls the monthly partition window of every partitioned table
  *    forward (`app.ensure_partitions`). That function is executable by the OWNER role only, so the
- *    handler is bound to the scheduler role, which holds the direct owner connection.
+ *    handler is bound to the scheduler role, which holds the direct owner connection. Since M4-DB-02
+ *    (ED-62) it then drops, as the retention role `app_retention` (which owns those partitions), the
+ *    months of `audit_log` and `asset_history` past their retention; without `RETENTION_DATABASE_URL` that
+ *    step is skipped and logged.
  */
 export function registerBuiltinJobs(
   registry: JobHandlerRegistry,
-  options: { ownerDatabaseUrl?: string },
+  options: {
+    ownerDatabaseUrl?: string;
+    retentionDatabaseUrl?: string;
+    retention?: PartitionRetention;
+  },
 ): void {
   registry.registerTenant('tenant.heartbeat', async (payload, ctx) => {
     ctx.logger.debug({ tenant_id: ctx.tenantId, bucket: payload.bucket }, 'tenant heartbeat');
@@ -27,5 +35,18 @@ export function registerBuiltinJobs(
       'partition-rotate',
     );
     ctx.logger.info({ created }, 'partition rotation done');
+
+    const retentionUrl = options.retentionDatabaseUrl;
+    if (!retentionUrl || !options.retention) {
+      ctx.logger.info('partition retention skipped: no RETENTION_DATABASE_URL');
+      return;
+    }
+    const retention = options.retention;
+    const { dropped, keepsFrom } = await withOwnerClient(
+      retentionUrl,
+      (client) => dropExpiredPartitions(client, retention, { subject: 'scheduler' }),
+      'partition-retention',
+    );
+    ctx.logger.info({ dropped, keeps_from: keepsFrom }, 'partition retention done');
   });
 }

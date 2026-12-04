@@ -1,3 +1,4 @@
+import { userInfo } from 'node:os';
 import { parseArgs } from 'node:util';
 import { bootstrapTenant } from '../bootstrap/bootstrap-tenant.js';
 import { loadConfig } from '../config/env.js';
@@ -13,7 +14,15 @@ import {
   resetOperatorAccount,
 } from '../operator/index.js';
 import { IdentityDb } from '../identity/index.js';
+import {
+  dropExpiredPartitions,
+  erasePerson,
+  purgeTenant,
+  type RetentionActor,
+  RetentionRefusedError,
+} from '../retention/index.js';
 import { seedDemoData } from '../seed/seed.js';
+import { createStorageAdapter } from '../storage/index.js';
 import { TenancyService } from '../tenancy/index.js';
 
 const USAGE = `usage: cli <command> [options]
@@ -40,6 +49,17 @@ const USAGE = `usage: cli <command> [options]
       Run app.schema_lint() and the role audit; exit 1 on any violation. Uses MIGRATOR_DATABASE_URL.
   db:ensure-partitions [--months 12]
       Create audit_log partitions for the next N months. Uses MIGRATOR_DATABASE_URL.
+  tenant:purge --slug <slug> --confirm <slug>
+      Offboarding purge (M4-DB-02, ED-62): deletes EVERY row and stored file of one SUSPENDED organisation (an active
+      one is refused; suspend it in the operator console first), its sign-ins, its directory row. Cannot be undone.
+      Recorded in the operator audit. Uses RETENTION_DATABASE_URL (role app_retention) and the storage settings.
+  person:erase --slug <slug> --person <id or email> --confirm <the same id or email>
+      Erasure of one person of one organisation (DPDP / DSAR): sign-in rows and personal rows deleted, the person and
+      the login anonymised ("Erased person"), history and audit kept. The last active administrator is refused.
+      Recorded in the operator audit. Uses RETENTION_DATABASE_URL and the storage settings.
+  retention:run
+      Drop the months of audit_log and asset_history past AUDIT_LOG_RETENTION_MONTHS (36) /
+      ASSET_HISTORY_RETENTION_MONTHS (84) now (the scheduler does it daily). Uses RETENTION_DATABASE_URL.
 `;
 
 /** What operator:create / operator:reset need: argon2id with the api's parameters, the api's master key. */
@@ -81,6 +101,35 @@ function identityDb(): IdentityDb {
       applicationName: 'assettracker-cli-identity',
     }),
   );
+}
+
+/** Who runs a retention command, as the operator audit records it. */
+function cliActor(): RetentionActor {
+  let user = 'unknown';
+  try {
+    user = userInfo().username;
+  } catch {
+    // no user name in some containers
+  }
+  return { subject: `cli:${user}` };
+}
+
+/** Settings of the retention commands: storage (purge, erase) and the retention periods, from the environment. */
+function retentionConfig() {
+  return loadConfig({
+    ...process.env,
+    APP_ROLE: 'worker',
+    DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://unused@localhost/unused',
+  });
+}
+
+/** The retention role's pool (M4-DB-02, ED-62). */
+function retentionDb(): TenancyService {
+  return new TenancyService({
+    connectionString: need('RETENTION_DATABASE_URL'),
+    poolMax: 2,
+    applicationName: 'assettracker-cli-retention',
+  });
 }
 
 function need(name: string): string {
@@ -289,6 +338,84 @@ ${USAGE}`);
         ensurePartitions(c, new Date(), months),
       );
       console.log(`partitions created: ${created}`);
+      return 0;
+    }
+
+    case 'tenant:purge':
+    case 'person:erase': {
+      const { values } = parseArgs({
+        args: rest,
+        options: {
+          slug: { type: 'string' },
+          person: { type: 'string' },
+          confirm: { type: 'string' },
+        },
+      });
+      if (!values.slug || !values.confirm || (command === 'person:erase' && !values.person)) {
+        console.error(
+          `${command} needs --slug${command === 'person:erase' ? ', --person' : ''} and --confirm\n\n${USAGE}`,
+        );
+        return 2;
+      }
+      const config = retentionConfig();
+      const retention = retentionDb();
+      const storage = createStorageAdapter(config);
+      try {
+        if (command === 'tenant:purge') {
+          const result = await purgeTenant(
+            { retention, storage },
+            { slug: values.slug, confirm: values.confirm, actor: cliActor() },
+          );
+          console.log(JSON.stringify(result, null, 2));
+          console.log(`${values.slug}: purged (${result.objects} stored file(s) removed)`);
+        } else {
+          const result = await erasePerson(
+            { retention, storage },
+            {
+              slug: values.slug,
+              who: values.person!,
+              confirm: values.confirm,
+              actor: cliActor(),
+            },
+          );
+          console.log(JSON.stringify(result, null, 2));
+          console.log(`person ${result.personId} of ${values.slug}: erased`);
+        }
+        return 0;
+      } catch (err) {
+        if (err instanceof RetentionRefusedError) {
+          console.error(`refused: ${err.message}`);
+          return 1;
+        }
+        throw err;
+      } finally {
+        await retention.onModuleDestroy();
+      }
+    }
+
+    case 'retention:run': {
+      const config = retentionConfig();
+      const result = await withOwnerClient(
+        need('RETENTION_DATABASE_URL'),
+        (c) =>
+          dropExpiredPartitions(
+            c,
+            {
+              auditLogMonths: config.AUDIT_LOG_RETENTION_MONTHS,
+              assetHistoryMonths: config.ASSET_HISTORY_RETENTION_MONTHS,
+            },
+            cliActor(),
+          ),
+        'assettracker-cli-retention',
+      );
+      console.log(
+        result.dropped.length
+          ? `dropped: ${result.dropped.join(', ')}`
+          : 'nothing to drop (every month is within its retention period)',
+      );
+      console.log(
+        `audit_log keeps from ${result.keepsFrom.audit_log}, asset_history from ${result.keepsFrom.asset_history}`,
+      );
       return 0;
     }
 

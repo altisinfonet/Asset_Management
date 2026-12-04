@@ -3659,7 +3659,7 @@ S_.Me.required.push('mfa_policy');
     at: dt(),
     operator_id: nuuid(),
     operator_email: nstr({ description: 'The operator, or for a failed sign-in the email that was tried.' }),
-    action: str({ examples: ['operator.organisation.suspend'], description: '`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`.' }),
+    action: str({ examples: ['operator.organisation.suspend'], description: '`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`; recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`.' }),
     outcome: en(['succeeded', 'failed']),
     organisation_id: nuuid(),
     organisation_name: nstr(),

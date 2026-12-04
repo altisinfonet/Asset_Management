@@ -15,6 +15,8 @@ import { E2E_JOBS_SCHEMA } from './jobs-schema.js';
  *                          Default: DATABASE_URL with the dev credentials app_operator:dev (CI sets it explicitly)
  *   IDENTITY_DATABASE_URL  the sign-in role (app_identity, M4-DB-01, ED-61), same host and port as DATABASE_URL.
  *                          Default: DATABASE_URL with the dev credentials app_identity:dev (CI sets it explicitly)
+ *   RETENTION_DATABASE_URL the retention role (app_retention, M4-DB-02, ED-62), same host and port as DATABASE_URL.
+ *                          Default: DATABASE_URL with the dev credentials app_retention:dev (CI sets it explicitly)
  */
 export const env = {
   databaseUrl: process.env.DATABASE_URL,
@@ -25,6 +27,8 @@ export const env = {
     process.env.OPERATOR_DATABASE_URL ?? devRoleUrl(process.env.DATABASE_URL, 'app_operator'),
   identityUrl:
     process.env.IDENTITY_DATABASE_URL ?? devRoleUrl(process.env.DATABASE_URL, 'app_identity'),
+  retentionUrl:
+    process.env.RETENTION_DATABASE_URL ?? devRoleUrl(process.env.DATABASE_URL, 'app_retention'),
 };
 
 /** DATABASE_URL with the dev credentials of another role (same host, port, pooler and database). */

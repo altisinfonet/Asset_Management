@@ -11,7 +11,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-03 | Stocktake belongs to M3 | M3 | note in `data_model.md`; built in 0.3.5 (ED-51) |
 | ED-04 | Mobile auth: OIDC + PKCE, short-lived access token, rotating refresh token | M3 | note in `data_model.md`, no OpenAPI change |
 | ED-05 | Separate narrow DB role and pool for `identity` lookups before M4 | M1 now, M4 change | note in `data_model.md`; **done in 0.4.0 (ED-61)** |
-| ED-06 | Audit retention, offboarding and DSAR deletion through a dedicated retention role | M4 | note in `data_model.md` |
+| ED-06 | Audit retention, offboarding and DSAR deletion through a dedicated retention role | M4 | note in `data_model.md`; **built in 0.4.0 (ED-62)** |
 | ED-07 | Location scoping via `ancestor_ids` in the repository layer; RLS stays tenant-only | M2 | recorded (already modelled) |
 | ED-08 | Database-side `uuidv7()` defaults removed; schema runs on PostgreSQL 16, 17 and 18 | M1 | `schema.sql` changed |
 | ED-09 | `asset_history` partitioned monthly from day one | M2 | `schema.sql` changed |
@@ -65,6 +65,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-59 | Switch organisation (0.4.0, M4-TOPS-02): from a live, full sign-in of a person (browser session or phone, never an API key) to a login of the **same email** in another organisation that is active, whose user and organisation are active, that has a password (taken up by the person from their mailbox) and is not locked (anything else `404`); **no password**, the target login's **own** TOTP or recovery code when it has one; a new session (web) or token pair for the same device (phone), the old sign-in revoked, its absolute end carried over; audited `auth.organisation.switched_out` / `switched_in` in both organisations (linked by the request id, neither naming the other) and once in the control-plane security log; the phone refuses while its retry queue holds anything, and the queue's requests are bound to their sign-in; not on a tenant hostname | M4 | contract `listMyOrganisations`, `switchOrganisation`, `mobileSwitchOrganisation` (API.md, api-client), web mock; no migration, no new app module |
 | ED-60 | First-run onboarding (0.4.0, M4-TOPS-03): one tenant row per organisation, `app.tenant_onboarding` (FORCE RLS), holds the set-up guide (status `open` / `completed` / `dismissed` / `not_offered`, started / completed / dismissed times, five step states) and the activation events (first asset, 100 assets not archived, first label sheet rendered), each written **once**, in the transaction that causes it, never waiting on another writer (`for update skip locked`); bootstrapTenant opens the guide for new organisations, the demo seed and pre-0.4.0 organisations are `not_offered`; the operator console sees the timestamps only through `identity.tenant_overview`, copied by the system with the counts (no new grant); new permission `organisation:manage` (org-only) for the guide and the new `PUT /v1/settings/organisation` (name, currency); the web: Settings > Set-up guide, the first dashboard visit of an administrator of a new organisation lands there, a dashboard card while open | M4 | migration 0233; contract tag Organisation (6 operations), `OperatorOrganisation.activation` / `setup_guide`; web mock |
 | ED-61 | The sign-in tables get their own role (0.4.0, M4-DB-01, closes ED-05): login role `app_identity` with its own pool through PgBouncer and `IDENTITY_DATABASE_URL` (api role only, required), granted exactly the `identity` tables of authentication and nothing in schema `app`; `app_user` keeps only SELECT and INSERT on `tenant_directory` (42501 on `credential`, `session` and every other sign-in table); the role audit checks the narrow sets both ways; no transaction spans the two pools: spent secrets and revocations commit first, new factors / passwords / email lookups last, rows pointing at new tenant rows after the tenant commit (`afterTenantCommit`) | M4 | migration 0240; role `app_identity` (01-roles.sql, compose `postgres-roles`, PgBouncer userlist); no contract change |
+| ED-62 | Retention role (0.4.0, M4-DB-02, after ED-06): login role `app_retention` with its own pool and `RETENTION_DATABASE_URL` (scheduler and CLI only), SELECT and DELETE on every tenant table (never INSERT, never UPDATE of the audit log or the history), the personal columns of person / login, the organisation's sign-in rows; it OWNS the monthly partitions of `audit_log` / `asset_history` and drops those past `AUDIT_LOG_RETENTION_MONTHS` (36) / `ASSET_HISTORY_RETENTION_MONTHS` (84) in the daily partition job; `tenant:purge` (suspended organisations only, slug typed again: every row, file and sign-in in one transaction) and `person:erase` (sign-in and personal rows deleted, person and login anonymised, history and audit kept, last administrator refused); each recorded in the control-plane operator audit in the same transaction | M4 | migration 0241 (`ensure_partitions`, `apply_tenant_conventions` replaced); role `app_retention` (01-roles.sql, `app_owner` member of it, PgBouncer userlist); CLI `tenant:purge`, `person:erase`, `retention:run`; no contract change |
 | ED-63 | Full data export (0.4.0, M4-SHA-02): an organisation-wide administrator (`organisation:manage`; never a location administrator, never an API key) asks for one zip of everything: a CSV and a JSON array per exported table (36 tables, all columns but generated, storage and secret-looking ones; the audit log of the last 365 days), re-importable CSVs of locations, departments, people and assets in the importers' layout, the original files, a manifest and a README; every `app` table is exported or listed as not exported with a reason (tested); the worker reads under RLS in its own long transaction, paged by key, streams the zip to a temporary file (fflate, no zip64: 4 GiB) and writes progress in short separate transactions; a signed link per download, audited; archives deleted after 7 days (`DATA_EXPORT_RETENTION_DAYS`) | M4 | migration 0260; contract tag Organisation (4 operations); `StorageAdapter.writeFile`; `withSeparateTenantTx`; web Settings > Data export and mock |
 
 ## ED-01. `person` is separate from `user_account`
@@ -108,7 +109,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Decision.** `app_user` stays append-only on `audit_log` (and `asset_history`). Retention by plan tier, tenant offboarding purge and DSAR deletion run through a dedicated DB role (working name `app_retention`) that holds `DELETE` on those tables, is subject to RLS (it sets the tenant per run) and whose actions are themselves written to the audit log. Introduced in M4.
 - **Rationale.** Keeps the append-only guarantee for the request path while still allowing the deletions the law and the pricing tiers require, without per-tier partitioning.
 - **Consequences.** Not in `schema.sql` yet. Grants on the partitioned parents only, as for every other role (no grants on partitions).
-- **Milestone.** M4.
+- **Milestone.** M4. **Built in 0.4.0** (M4-DB-02): see ED-62 (the role also owns the monthly partitions, so that it can drop them).
 
 ## ED-07. Location scoping through `ancestor_ids`; RLS stays tenant-only; no `ltree`
 
@@ -2053,6 +2054,91 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   run `01-roles.sql` as the superuser first; runbook `engineering/database-roles.md`). `bootstrapTenant`, `addUser`,
   `seedDemoData` and `seedDemoLogins` take both pools; the CLI's `tenant:create` and `seed` need
   `IDENTITY_DATABASE_URL`. ED-05 is done. No contract change. Tests: AUDIT B.57.
+- **Milestone.** M4 (0.4.0, Cloud beta).
+
+## ED-62. A retention role drops expired partitions, purges an offboarded organisation and erases a person (after ED-06)
+
+- **Context** (M4-DB-02; DPDP Act erasure, M4-CLD-03). The runtime role `app_user` is append-only on the audit log
+  and the asset history (ED-06) and can delete neither a tenant nor a partition. The Cloud beta needs three things it
+  cannot do: drop audit and history months past their retention, remove every trace of an organisation that leaves
+  (offboarding), and erase one person on request (a data subject request), each one recorded.
+- **Decision** (0.4.0).
+  - **A fifth login role, `app_retention`** (`01-roles.sql`, idempotent, dev password only; compose and PgBouncer as for
+    the other roles), NOBYPASSRLS, NOINHERIT, member of nothing, with its own pool through PgBouncer and
+    **`RETENTION_DATABASE_URL`**, given to the **scheduler** (the daily partition job; it already holds the owner
+    credentials, which can do more) and used by the **CLI** (run in the scheduler's container); never the api or the
+    worker. Every delete runs with `app.tenant_id` set: the tenant policies scope it like any other role's.
+  - **Grants** (migration 0241, which refuses to run without the role or without `app_owner`'s membership in it):
+    SELECT and DELETE on every tenant table (the partitioned parents only, never a partition; `apply_tenant_conventions`
+    now adds the same grant to every tenant table created later), column-level UPDATE of the personal columns of
+    `app.person` and `app.user_account` (anonymisation), SELECT and DELETE on the organisation's sign-in rows
+    (`login_identity`, `credential`, `mfa_factor`, `mfa_recovery_code`, `mfa_challenge`, `session`, `mobile_token`,
+    `mobile_auth_code`, `password_reset_token`, `invitation_token`, `api_key_lookup`, `external_identity`,
+    `security_event`) and on `tenant_directory` (plus UPDATE of its `status`) and `tenant_overview`, INSERT on
+    `identity.operator_audit`, EXECUTE on the model-stock trigger's two functions. **No INSERT on any tenant table,
+    no UPDATE of the audit log or the asset history.** The role audit checks the set both ways (it is computed from the
+    catalogue: a tenant table without the retention grant fails `schema:lint`).
+  - **Partition drops by the retention role itself.** PostgreSQL lets only a table's owner drop it and SECURITY DEFINER
+    is banned by the schema lint, so the **monthly partitions of `audit_log` and `asset_history` are owned by
+    `app_retention`** (0241 hands the existing ones over; `app.ensure_partitions` hands each new one over right after
+    creating it, which needs `app_owner` to be a member of `app_retention`: `01-roles.sql` grants it, the owner gains
+    nothing it did not have; PostgreSQL also wants the new owner to hold CREATE on the schema at that moment, granted
+    and revoked inside the same transaction, so no other session ever sees it and the role audit fails if it stays). The parents and the default partitions stay with `app_owner`; FORCE RLS still binds the
+    new owner and nobody holds a grant on a partition (schema lint rule 3). The owner of a partition can do no more to
+    its rows than the DELETE the role already holds. The scheduler's daily `maintenance.partition-rotate` job creates
+    the coming months as the owner (unchanged) and then, as `app_retention`, drops every month that ended before the
+    cutoff (`AUDIT_LOG_RETENTION_MONTHS`, default **36**; `ASSET_HISTORY_RETENTION_MONTHS`, default **84**; minimum
+    12, whole months, UTC). The drop takes its locks up front with NOWAIT and a short `lock_timeout` and retries like
+    the partition creation (ED-28: the DDL yields to writers). Per-plan retention (30 days to 3 years, plan 6.10)
+    comes with billing (M6) and will need row deletes per organisation; every organisation is on the beta plan now.
+  - **Offboarding purge** (`cli tenant:purge --slug <slug> --confirm <slug>`): refused unless the confirmation
+    repeats the slug and the organisation is **suspended** (never an active one; a purge that failed half-way left
+    it `pending_deletion` and may run again). The directory first says `pending_deletion` (no sign-in, request or job
+    of it is served), then every stored file it points at is deleted through the storage port (attachments and their
+    thumbnails, export files, label sheets; first, so a failure leaves the rows that name them and the purge can run
+    again), then **one transaction** deletes every row of every tenant table (read from the catalogue, so a table
+    added later is covered) and its sign-in, overview and directory rows in **one statement** of writable CTEs (the
+    foreign keys are checked at the end of the statement: neither table order nor a cycle matters) and writes the
+    operator audit row with the counts. Search needs nothing separate (it is columns of the deleted rows); queued
+    background jobs of the organisation fail at the worker as poisoned (unknown organisation, ids only in their payloads) and land in the dead-letter queue: none can act on it.
+  - **Person erasure** (`cli person:erase --slug <slug> --person <id or email> --confirm <same>`), one transaction
+    under the organisation's RLS context:
+    - **deleted:** the person's own attachments and their files; for a login, every sign-in row (email lookup,
+      password, MFA factors and recovery codes, browser sessions and phone tokens, phone codes, reset, invitation and
+      MFA-challenge tokens, external identities), the organisation's control-plane security events naming the address
+      or the user, the person's notifications, deliveries and preferences, saved views, role assignments, the API keys
+      they created (dead anyway once their owner is disabled), their invitations and stored Idempotency-Key responses;
+    - **anonymised in place** (rows other records point at): the person (name "Erased person", first and last name,
+      email, phone, employee number, department, job title and notes emptied, inactive, archived) and the login
+      (address `erased-<user id>@erased.invalid`, name "Erased person", disabled, archived, MFA off, language and time
+      zone cleared);
+    - **kept:** custody periods, asset history, stocktake counts, stock movements, repair records, loans and the
+      **audit log** unchanged: they hold ids, which now resolve to "Erased person". The audit trail's integrity is
+      kept as the architecture asks (the retention role never updates the log; ADR 0004 section 2); the text of old
+      audit diffs (a name or address typed into a profile change) stays until the audit retention drops its month.
+      Import rows (ED-25, 30 days), export files (their sweep) and an undelivered mail (encrypted, cleared once sent)
+      expire on their own schedules;
+    - **refused:** a confirmation that does not repeat the person, an unknown person, an organisation being purged,
+      and the organisation's **last active administrator** (make someone else administrator first).
+  - **Audit:** the **control-plane operator audit** (`identity.operator_audit`), written by `app_retention` in the same
+    transaction as the change: `operator.organisation.purged` (slug, rows per table, files), `operator.person.erased`
+    (person and user ids, rows per table, files; never a name or address), `operator.retention.partitions_dropped`
+    (the months and cutoffs). Not the organisation's own audit log: the purge deletes it, an erasure is recorded where
+    no tenant user can change or read it, and the operator console's Audit log lists all three (`subject`
+    `cli:<user>` or `scheduler`). The role has no INSERT on the tenant audit log.
+  - **Operator console:** no purge or erase button in the beta (follow-up). Suspending stays the console's action;
+    the destructive steps are typed at a terminal by us, with the slug or person repeated.
+- **Rationale.** One role for everything that removes data keeps `app_user` append-only and lets the role audit prove
+  it; owning the partitions is the only way without SECURITY DEFINER for a non-owner role to drop them, and it gives
+  the role no read or write it did not have. Anonymising instead of deleting the person and login keeps every custody
+  and history record valid (their foreign keys) while removing what identifies the person. Recording in the control
+  plane survives the purge.
+- **Consequences.** New role, variable, PgBouncer user and two settings; `app_owner` becomes a member of
+  `app_retention`; `ensure_partitions` and `apply_tenant_conventions` replaced (0241); new CLI commands
+  `tenant:purge`, `person:erase`, `retention:run`; the scheduler drops expired months daily. No contract change.
+  Runbook `engineering/database-roles.md`. Tests: AUDIT B.58. **Later:** per-plan audit retention (M6 billing); a
+  console action for the purge; whether old audit diffs must be scrubbed on erasure is a question for the DPDP
+  review (M4-CLD-03).
 - **Milestone.** M4 (0.4.0, Cloud beta).
 
 ## ED-63. Full data export: one zip per organisation, every table classified, read under RLS, progress beside the read

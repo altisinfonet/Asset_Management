@@ -67,6 +67,18 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
 - **API** (contract through `gen.mjs`, tag Organisation, 4 operations; migration **0260**): `POST /v1/data-exports`,
   `GET /v1/data-exports`, `GET /v1/data-exports/{id}`, `POST /v1/data-exports/{id}/download`; jobs `data_export.run`
   and `data_export.sweep` (hourly); notification types `data_export.ready` and `data_export.failed` (email by default).
+- **Retention, offboarding and erasure** (M4-DB-02, ED-62; [AUDIT.md](AUDIT.md) B.58; runbook
+  [engineering/database-roles.md](engineering/database-roles.md) section 4; migration **0241**): a fifth database role,
+  **`app_retention`** (its own PgBouncer pool, **`RETENTION_DATABASE_URL`**, the scheduler only), does everything that
+  removes data, each step recorded in the operator console's **Audit log**:
+  - the scheduler's daily partition job now also **drops the months past retention**: audit log after
+    **`AUDIT_LOG_RETENTION_MONTHS`** (default 36), asset history after **`ASSET_HISTORY_RETENTION_MONTHS`** (default 84);
+  - **`cli tenant:purge --slug <slug> --confirm <slug>`**: the offboarding purge of a **suspended** organisation
+    (an active one is refused): its stored files, every row, its sign-ins and its directory entry, in one transaction;
+  - **`cli person:erase --slug <slug> --person <id or email> --confirm <the same>`**: erases one person on request
+    (DPDP Act): sign-ins and personal rows deleted, the person and the login renamed "Erased person" with every
+    personal field emptied, custody, history and the audit log kept; the organisation's only administrator is refused;
+  - **`cli retention:run`**: the partition drop, now.
 - **First-run set-up guide** (M4-TOPS-03, ED-60; branch `worktree-agent-a9aa1e3a25dee26d1`, [AUDIT.md](AUDIT.md) B.56): when the
   invited owner of a new organisation signs in for the first time, the web takes them to **Settings > Set-up guide**:
   five short steps (organisation name, currency, invite your team, import your spreadsheet, print your first labels),
@@ -126,6 +138,12 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
   known length, the local driver copies and renames), and the tenancy module `withSeparateTenantTx` (a short tenant
   transaction of its own beside a long one, for a job's progress). Settings > Organisation links to Data export.
   Settings > Notification rules and the preferences list the two data-export types.
+- **Database roles: the retention role owns the monthly partitions** (M4-DB-02, ED-62): `app.ensure_partitions` hands
+  every new month of `audit_log` and `asset_history` to `app_retention` (the existing ones too, in migration 0241), so
+  that it alone can drop them; `app_owner` becomes a member of `app_retention` (`01-roles.sql`). Every tenant table
+  created later is granted to it by `app.apply_tenant_conventions`. `docker compose up -d --build` upgrades a running
+  stack as for the sign-in role; elsewhere run `01-roles.sql` as the superuser first (migration 0241 refuses without
+  the role or the membership).
 - **Database roles: the sign-in has its own role** (M4-DB-01, ED-61, closing ED-05; [AUDIT.md](AUDIT.md) B.57; runbook
   [engineering/database-roles.md](engineering/database-roles.md); migration **0240**): a fourth login role,
   **`app_identity`**, with its own PgBouncer pool and the variable **`IDENTITY_DATABASE_URL`** (the api only; the api
@@ -162,6 +180,10 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
 
 ### Security
 
+- **The runtime role still cannot delete the record** (M4-DB-02): `app_user` is refused DELETE and TRUNCATE on the
+  audit log and the asset history and cannot drop a partition (tested); the retention role cannot insert into or
+  rewrite the audit log either. The role audit now also checks the retention role's exact privileges (from the
+  catalogue), that it owns exactly the monthly partitions, and that `app_user` is a member of no role.
 - **No tenant query can reach a password, session or token any more** (M4-DB-01): the runtime role `app_user`, which
   every tenant query of the api, worker and scheduler runs as, is refused (`permission denied`) on every sign-in table
   and keeps only reading (and creating) the list of organisations; the new sign-in role cannot read any tenant table.

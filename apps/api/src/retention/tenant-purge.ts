@@ -1,0 +1,167 @@
+import { uuidv7 } from '../ids/uuidv7.js';
+import type { StorageAdapter } from '../ports/index.js';
+import { Prisma, type TenancyService, type Tx } from '../tenancy/index.js';
+import { type RetentionActor, RetentionRefusedError } from './actor.js';
+
+/**
+ * The sign-in and control-plane rows that carry the organisation's id (`tenant_id`); deleted with its data.
+ * The operator audit is kept: it is our record that the organisation existed and was purged. `auth_throttle`
+ * holds hashed buckets with no organisation id (they expire within days).
+ */
+export const IDENTITY_TENANT_TABLES = [
+  'login_identity',
+  'credential',
+  'mfa_factor',
+  'mfa_recovery_code',
+  'mfa_challenge',
+  'password_reset_token',
+  'mobile_auth_code',
+  'external_identity',
+  'api_key_lookup',
+  'invitation_token',
+  'security_event',
+  'session',
+  'tenant_overview',
+  'tenant_directory',
+] as const;
+
+export interface PurgeTenantResult {
+  tenantId: string;
+  slug: string;
+  /** Rows deleted per table (`app.asset`, `identity.session`, ...); tables with none are left out. */
+  rows: Record<string, number>;
+  /** Stored files removed through the storage port (originals, thumbnails, exports, label sheets). */
+  objects: number;
+}
+
+/** Tenant tables of schema `app` (partitioned parents, never partitions) and the column that holds the tenant. */
+async function tenantTables(trx: Tx): Promise<Array<{ name: string; key: 'tenant_id' | 'id' }>> {
+  return trx.$queryRaw<Array<{ name: string; key: 'tenant_id' | 'id' }>>`
+    select c.relname as name,
+           case when exists (select 1 from pg_attribute a
+                              where a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped)
+                then 'tenant_id' else 'id' end as key
+      from pg_class c
+     where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p') and not c.relispartition
+     order by c.relname`;
+}
+
+const ident = (name: string): Prisma.Sql => {
+  // catalogue names only (and the fixed list above); quoted all the same
+  if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error(`unexpected relation name ${name}`);
+  return Prisma.raw(`"${name}"`);
+};
+
+/**
+ * Every object key the organisation's rows point at: attachment originals and thumbnails, export files, label
+ * sheets. Read under its own RLS context.
+ */
+export async function tenantObjectKeys(trx: Tx): Promise<string[]> {
+  const rows = await trx.$queryRaw<Array<{ key: string }>>`
+    select storage_key as key from app.attachment where storage_key is not null
+    union select thumb_key from app.attachment where thumb_key is not null
+    union select storage_key from app.export_job where storage_key is not null
+    union select storage_key from app.label_batch where storage_key is not null`;
+  return rows.map((r) => r.key);
+}
+
+/**
+ * Offboarding purge of ONE organisation (M4-DB-02, ED-62), as `app_retention` over its own pool:
+ *  1. refused unless `confirm` repeats the slug and the organisation is suspended (never an active one; a purge
+ *     that failed half-way left it `pending_deletion`, which may be purged again);
+ *  2. the directory says `pending_deletion` from here on: no sign-in, request or job of it is served;
+ *  3. its stored files are deleted through the storage port (idempotent; first, so a failure leaves the rows that
+ *     name them and the purge can simply run again);
+ *  4. ONE transaction under the organisation's RLS context: one statement deletes every row of every tenant table
+ *     and its sign-in, overview and directory rows (writable CTEs: the foreign keys are checked at the end of the
+ *     statement, so neither the order of the tables nor a cycle between them matters), then the control-plane
+ *     operator audit row `operator.organisation.purged` with the counts, committed together.
+ * A tenant table added later is covered automatically (read from the catalogue); the role audit makes sure
+ * `app_retention` can delete from it.
+ */
+export async function purgeTenant(
+  deps: { retention: TenancyService; storage: StorageAdapter },
+  input: { slug: string; confirm: string; actor: RetentionActor },
+): Promise<PurgeTenantResult> {
+  const { retention, storage } = deps;
+  if (input.confirm !== input.slug) {
+    throw new RetentionRefusedError(
+      `Type the organisation's slug to confirm: --confirm ${input.slug}`,
+    );
+  }
+  const directory = await retention.withPreTenantTx((trx) =>
+    trx.tenant_directory.findUnique({
+      where: { slug: input.slug },
+      select: { tenant_id: true, status: true },
+    }),
+  );
+  if (!directory) throw new RetentionRefusedError(`No organisation with the slug ${input.slug}.`);
+  if (directory.status === 'active') {
+    throw new RetentionRefusedError(
+      `${input.slug} is active. Suspend it in the operator console first; an active organisation is never purged.`,
+    );
+  }
+  const tenantId = directory.tenant_id;
+  if (directory.status === 'suspended') {
+    await retention.withPreTenantTx((trx) =>
+      trx.tenant_directory.updateMany({
+        where: { tenant_id: tenantId, status: 'suspended' },
+        data: { status: 'pending_deletion' },
+      }),
+    );
+  }
+
+  const keys = await retention.withTenantTx({ tenantId }, (trx) => tenantObjectKeys(trx));
+  for (const key of keys) await storage.delete(key);
+
+  const rows = await retention.withTenantTx(
+    { tenantId },
+    async (trx) => {
+      const tables = await tenantTables(trx);
+      const parts: Prisma.Sql[] = [];
+      const labels: string[] = [];
+      for (const t of tables) {
+        labels.push(`app.${t.name}`);
+        parts.push(
+          Prisma.sql`delete from app.${ident(t.name)} where ${ident(t.key)} = ${tenantId}::uuid returning 1`,
+        );
+      }
+      // mobile tokens carry no tenant id: they go with the organisation's sessions
+      labels.push('identity.mobile_token');
+      parts.push(
+        Prisma.sql`delete from identity.mobile_token where session_id in
+          (select id from identity.session where tenant_id = ${tenantId}::uuid) returning 1`,
+      );
+      for (const name of IDENTITY_TENANT_TABLES) {
+        labels.push(`identity.${name}`);
+        parts.push(
+          Prisma.sql`delete from identity.${ident(name)} where tenant_id = ${tenantId}::uuid returning 1`,
+        );
+      }
+      const ctes = Prisma.join(
+        parts.map((p, i) => Prisma.sql`${Prisma.raw(`d${i}`)} as (${p})`),
+        ', ',
+      );
+      const counts = Prisma.join(
+        parts.map((_, i) => Prisma.raw(`(select count(*) from d${i})::int as c${i}`)),
+        ', ',
+      );
+      const [result] = await trx.$queryRaw<Array<Record<string, number>>>(
+        Prisma.sql`with ${ctes} select ${counts}`,
+      );
+      const deleted: Record<string, number> = {};
+      labels.forEach((label, i) => {
+        const n = Number(result?.[`c${i}`] ?? 0);
+        if (n > 0) deleted[label] = n;
+      });
+      await trx.$executeRaw`
+        insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, detail)
+        values (${uuidv7()}::uuid, 'operator.organisation.purged', 'succeeded', ${input.actor.operatorId ?? null}::uuid,
+                ${input.actor.subject.slice(0, 320)}, ${tenantId}::uuid,
+                ${JSON.stringify({ slug: input.slug, rows: deleted, objects: keys.length })}::jsonb)`;
+      return deleted;
+    },
+    { maxWaitMs: 30_000, timeoutMs: 15 * 60_000 },
+  );
+  return { tenantId, slug: input.slug, rows, objects: keys.length };
+}

@@ -63,6 +63,27 @@ describe('loadConfig', () => {
   });
 });
 
+describe('retention (M4-DB-02, ED-62)', () => {
+  it('keeps 36 months of audit log and 84 of asset history by default, never less than 12', () => {
+    const c = loadConfig({ ...api });
+    expect(c.AUDIT_LOG_RETENTION_MONTHS).toBe(36);
+    expect(c.ASSET_HISTORY_RETENTION_MONTHS).toBe(84);
+    expect(c.RETENTION_DATABASE_URL).toBeUndefined();
+    expect(() => loadConfig({ ...api, AUDIT_LOG_RETENTION_MONTHS: '11' })).toThrow(
+      /AUDIT_LOG_RETENTION_MONTHS/,
+    );
+    expect(
+      loadConfig({
+        APP_ROLE: 'scheduler',
+        DATABASE_URL: dbUrl,
+        MAINTENANCE_DATABASE_URL: 'postgres://app_owner:dev@postgres:5432/app',
+        RETENTION_DATABASE_URL: 'postgres://app_retention:dev@pgbouncer:6432/app',
+        ASSET_HISTORY_RETENTION_MONTHS: '120',
+      }).ASSET_HISTORY_RETENTION_MONTHS,
+    ).toBe(120);
+  });
+});
+
 describe('SESSION_COOKIE_SECURE', () => {
   it('defaults to true', () => {
     expect(loadConfig({ ...api }).SESSION_COOKIE_SECURE).toBe(true);

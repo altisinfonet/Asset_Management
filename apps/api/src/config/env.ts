@@ -27,6 +27,16 @@ const envSchema = z
      * pool, through PgBouncer like DATABASE_URL. Required by the `api` role; worker and scheduler never get it.
      */
     IDENTITY_DATABASE_URL: postgresUrl.optional(),
+    /**
+     * The retention role (`app_retention`, M4-DB-02, ED-62): drops the monthly partitions past retention (the
+     * scheduler's daily partition job) and runs the offboarding purge and person erasure (CLI). Through PgBouncer.
+     * Scheduler and CLI only; unset = the scheduler skips the drop (and logs it).
+     */
+    RETENTION_DATABASE_URL: postgresUrl.optional(),
+    /** Whole months `app.audit_log` keeps (older monthly partitions are dropped). Plan tiers come with billing (M6). */
+    AUDIT_LOG_RETENTION_MONTHS: z.coerce.number().int().min(12).max(1200).default(36),
+    /** Whole months `app.asset_history` keeps: the assets' own history, so longer than the audit log by default. */
+    ASSET_HISTORY_RETENTION_MONTHS: z.coerce.number().int().min(12).max(1200).default(84),
     /** Owner role (`app_owner`), DIRECT to Postgres. Used only by the `migrate` role. */
     MIGRATOR_DATABASE_URL: postgresUrl.optional(),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),

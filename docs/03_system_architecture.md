@@ -1451,7 +1451,7 @@ Aligned with plan 6.12 and section 9; SOC 2 evidence collection is out of scope 
 - `audit_log` partitioned monthly, written in the same transaction as the change; INSERT/SELECT only for the app role; before/after diff with sensitive fields redacted; request id, IP, user agent, actor type (user, api key, integration, system) (plan 6.10). UI + API + CSV export; retention by tier; SIEM streaming and optional hash chain in v3.
 - Security events that happen **before** a tenant is known (failed logins for unknown accounts, invalid API keys) go to a separate control-plane security log (proposed).
 - Asset history (chain of custody) is a derived view of the same events.
-- **Retention purge** requires a dedicated, narrowly granted retention role because the app role cannot delete; see Appendix A, item 1.
+- **Retention purge** requires a dedicated, narrowly granted retention role because the app role cannot delete; see Appendix A, item 1. Built in 0.4.0 (ED-62): `app_retention` owns and drops the monthly partitions past retention, purges an offboarded (suspended) organisation and erases one person on request; each action is recorded in the control-plane operator audit.
 
 **File upload scanning.**
 - Upload path: presigned PUT with content-length and content-type conditions, key `t/<tenant_id>/<yyyy>/<uuid>`, type allow-list (images, PDF, common office formats, CSV), size caps by tier.

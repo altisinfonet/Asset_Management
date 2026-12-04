@@ -1337,9 +1337,10 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
   - _Re-plan 2026-12-02:_ required before real partner data is on the Cloud beta.
   - _Status 2026-12-04: built, unreleased (0.4.0; ED-61, AUDIT B.57, migration 0240, role `app_identity`, `IDENTITY_DATABASE_URL`; runbook [database-roles.md](engineering/database-roles.md)). Founder's check: [m4-checklist.md](acceptance/m4-checklist.md) 0.4.0 database roles._
 - **M4-DB-02** - Retention DB role for audit/asset_history partition drops, tenant offboarding purge and DSAR deletion. Size: M - Owner: Claude - Deps: M1-TEN-06, M1-PLAT-04
-  - [ ] A dedicated retention role runs partition drops, offboarding purge and DSAR deletion; the `app` role still cannot DELETE or DROP.
-  - [ ] Each purge is audited and tested with two tenants (purging one leaves the other's rows intact).
+  - [x] A dedicated retention role runs partition drops, offboarding purge and DSAR deletion; the `app` role still cannot DELETE or DROP.
+  - [x] Each purge is audited and tested with two tenants (purging one leaves the other's rows intact).
   - _Re-plan 2026-12-02:_ also serves erasure requests under the India DPDP Act (M4-CLD-03).
+  - _Status 2026-12-04: built, unreleased (0.4.0; ED-62, AUDIT B.58, migration 0241, role `app_retention`, `RETENTION_DATABASE_URL`; CLI `tenant:purge`, `person:erase`, `retention:run`; runbook [database-roles.md](engineering/database-roles.md)). No operator-console button yet (follow-up). Founder's check: [m4-checklist.md](acceptance/m4-checklist.md) 0.4.0 database roles and retention._
 - **M4-REL-03** - Upgrade mechanics. Size: M - Owner: Claude - Deps: M4-BND-06
   - [ ] Expand/contract-only migrations enforced by a CI migration classifier (contract steps allowed only in a later release); any supported version upgrades directly to latest.
   - [ ] Pre-upgrade backup prompt, automatic migration, health-gated rollback by digest; downtime under 5 minutes measured.

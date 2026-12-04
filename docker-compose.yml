@@ -295,6 +295,12 @@ services:
     environment:
       <<: *api-env
       MAINTENANCE_DATABASE_URL: postgres://app_owner:dev@postgres:5432/app
+      # The retention role (M4-DB-02, ED-62): the daily partition job drops the months past retention as
+      # app_retention (it owns them); the CLI's tenant:purge, person:erase and retention:run run in this container
+      # (docker compose run --rm --entrypoint node scheduler dist/cli/main.js ...). Scheduler only.
+      RETENTION_DATABASE_URL: postgres://app_retention:dev@pgbouncer:6432/app
+      AUDIT_LOG_RETENTION_MONTHS: ${AUDIT_LOG_RETENTION_MONTHS:-36}
+      ASSET_HISTORY_RETENTION_MONTHS: ${ASSET_HISTORY_RETENTION_MONTHS:-84}
     secrets: [master_key]
     stop_grace_period: 30s
     depends_on:

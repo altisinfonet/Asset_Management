@@ -254,6 +254,13 @@ describe.skipIf(!dbEnabled)(`full data export (${mode})`, () => {
       expect(second.status).toBe(409);
       // run the first so the organisation can ask again
       await runExportJob(h(), A.tenantId, first.id as string);
+      // ...and the key never reads the history or gets a link to the finished archive (SR-02, ED-65)
+      const viaKeyClient = new Client(h().app);
+      expect((await viaKeyClient.get('/v1/data-exports', bearer)).status).toBe(403);
+      expect((await viaKeyClient.get(`/v1/data-exports/${first.id}`, bearer)).status).toBe(403);
+      const link = await viaKeyClient.post(`/v1/data-exports/${first.id}/download`, {}, bearer);
+      expect(link.status, link.raw).toBe(403);
+      expect(link.body.url).toBeUndefined();
     });
 
     it('another organisation sees nothing: 404 on the id and the link, an empty history', async () => {

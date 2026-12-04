@@ -7,6 +7,8 @@ already built. Updated **2026-12-04**. Nothing here is new: it is a readable vie
 [VERSION.md](VERSION.md) (what each release contains) and [FOUNDER-TODO.md](FOUNDER-TODO.md) (what only you can do).
 If this page and those documents ever differ, those documents win.
 
+Full detail of the product versions v1, v1.1, v2, v3: [PRODUCT-V1-V2-V3.md](PRODUCT-V1-V2-V3.md).
+
 ## How to read this
 
 **Status marks**

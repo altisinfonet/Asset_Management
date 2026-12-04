@@ -4,6 +4,9 @@ Plain-language pages, one per version: what it brings, where it is on screen, wh
 was checked, your checks and how to try it. Planned pages say what you must provide first, "done when" and the open
 questions; their grouping is a proposal you decide. The overview of everything is [PLAN-OVERVIEW.md](../PLAN-OVERVIEW.md).
 
+Full detail of the product versions v1, v1.1, v2, v3 (every feature, how it works, why, status and pricing):
+[PRODUCT-V1-V2-V3.md](../PRODUCT-V1-V2-V3.md).
+
 ## Released ✅
 
 - [Version 0.0.0 — Research, validation and Sprint 0](0.0.0.md)

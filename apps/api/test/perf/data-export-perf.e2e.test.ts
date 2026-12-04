@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_TENANTS, seedDemoData } from '../../src/seed/seed.js';
+import { IdentityDb } from '../../src/identity/index.js';
 import { TenancyService } from '../../src/tenancy/index.js';
 import { dbEnabled } from '../auth/support.js';
 import { type FilesHarness, startFilesApp } from '../files/support.js';
@@ -104,10 +105,17 @@ describe.skipIf(!dbEnabled)(`data export performance (demo data, ${ASSETS} asset
       slug: `acme-${tag}`,
       domain: `${tag}.acme.example`,
     };
-    const seeded = await seedDemoData(h.app.get(TenancyService, { strict: false }), {
-      nodeEnv: 'test',
-      tenants: [spec],
-    });
+    // the seed writes the sign-in rows through the sign-in pool (M4-DB-01, ED-61)
+    const seeded = await seedDemoData(
+      {
+        tenancy: h.app.get(TenancyService, { strict: false }),
+        identity: h.app.get(IdentityDb, { strict: false }),
+      },
+      {
+        nodeEnv: 'test',
+        tenants: [spec],
+      },
+    );
     const r = await timeExport(seeded.tenants[0]!.tenantId);
     results.demo = r;
     expect(r.counts.assets).toBeGreaterThanOrEqual(200);

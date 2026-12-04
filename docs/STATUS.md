@@ -1,10 +1,10 @@
 # Project status
 
-_Last updated: 2026-12-03 (on `main`, not yet pushed or released: 0.4.0 Cloud beta work, the operator console, Switch organisation and the first-run set-up guide, ED-58, ED-59, ED-60; 0.3.7 built, unreleased: web camera scanning, **Scan with camera** in the scan panel, stocktake counting and the loan desk with the browser's detector or a ZXing WebAssembly fallback, ED-57; 0.3.6 merged, to be released with the Expo patch updates: the app redesigned to the founder's design, System / Light / Dark and eight accent colours on Me, five tabs with Assets and a raised Scan button, Home counts and a 12-week trend from the new `GET /v1/assets/summary`, ED-55; v0.3.5: stocktake on the phone and the web: count a room, a saved filter or a category by scanning, several people at once, finish with mark lost or move through the asset services, the variance CSV, stocktake permissions never for the Viewer, migration 0230, ED-51, ED-52, ED-53; a checked-out asset found during a count reads "Checked out, found here" with Check in here and never a Move to where it is registered, Flag for review on the server, migration 0231, ED-54; with it the picture clean-up, ED-48; v0.3.4: loans and returns by scanning on the phone with the web desk's rules, the repair log on the phone, quick-create from an unknown scan for asset managers, the card's repairs and custody photos, every write through the retry queue, ED-49, ED-50; check-out and check-in photos on the web; v0.3.3: check out, check in and transfer from the phone with photos, Undo and a retry queue that sends an action exactly once after a dropped connection, ED-47; v0.3.2: scan a label with the phone's camera and see the asset card, not found without a leak, scan timings, ED-45; the asset's photo in the web form and page, ED-46; v0.3.1: the first M3 release: the Expo app in Expo Go, connect by address or setup QR, mobile sign-in with PKCE and rotating refresh tokens, a role-aware home, ED-44; v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
+_Last updated: 2026-12-04 (v0.3.6 released 2026-12-04; on `main`, not yet released: 0.4.0 Cloud beta work, the operator console, Switch organisation and the first-run set-up guide, ED-58, ED-59, ED-60; 0.3.7 built, unreleased: web camera scanning, **Scan with camera** in the scan panel, stocktake counting and the loan desk with the browser's detector or a ZXing WebAssembly fallback, ED-57; v0.3.6: the app redesigned to the founder's design, System / Light / Dark and eight accent colours on Me, five tabs with Assets and a raised Scan button, Home counts and a 12-week trend from the new `GET /v1/assets/summary`, ED-55; v0.3.5: stocktake on the phone and the web: count a room, a saved filter or a category by scanning, several people at once, finish with mark lost or move through the asset services, the variance CSV, stocktake permissions never for the Viewer, migration 0230, ED-51, ED-52, ED-53; a checked-out asset found during a count reads "Checked out, found here" with Check in here and never a Move to where it is registered, Flag for review on the server, migration 0231, ED-54; with it the picture clean-up, ED-48; v0.3.4: loans and returns by scanning on the phone with the web desk's rules, the repair log on the phone, quick-create from an unknown scan for asset managers, the card's repairs and custody photos, every write through the retry queue, ED-49, ED-50; check-out and check-in photos on the web; v0.3.3: check out, check in and transfer from the phone with photos, Undo and a retry queue that sends an action exactly once after a dropped connection, ED-47; v0.3.2: scan a label with the phone's camera and see the asset card, not found without a leak, scan timings, ED-45; the asset's photo in the web form and page, ED-46; v0.3.1: the first M3 release: the Expo app in Expo Go, connect by address or setup QR, mobile sign-in with PKCE and rotating refresh tokens, a role-aware home, ED-44; v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
 one-screen summary._
 
 Related pages: [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
-[VERSION.md](VERSION.md) (version history, current 0.3.5; 0.3.6, 0.3.7 and 0.4.0 unreleased) · [AUDIT.md](AUDIT.md) (quality and security audit record).
+[VERSION.md](VERSION.md) (version history, current 0.3.6; 0.3.7 and 0.4.0 unreleased) · [AUDIT.md](AUDIT.md) (quality and security audit record).
 
 Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 needs the founder
 
@@ -366,7 +366,7 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   the tenth label again offline, the summary). Founder on the phone (2026-12-03): steps 14-16 (dark mode, larger text,
   TalkBack) OK. **0.3.5 done on Android** (founder, 2026-12-03); 👤 an iPhone run is still open.
 
-### 0.3.6 — the app redesigned 🟡 (merged into `main`, not yet released)
+### v0.3.6 — the app redesigned ✅ (2026-12-04)
 
 - **Design**: the founder's dark redesign, added 2026-12-02 in
   [docs/design/mobile-dark-redesign](design/mobile-dark-redesign/README.md) (12 screens and a component sheet).
@@ -401,10 +401,9 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   AUDIT B.49): eight accent colours (Rose, Purple and Graphite added) as a 4 x 2 grid of equal tiles; a splash screen
   and an in-app launch screen with a **placeholder** app mark, icon and adaptive icon (replaced by the brand, F-15).
   👤 Founder: steps 22-24 of the 0.3.6 checklist (restart Metro with `npx expo start -c` first).
-- **Release plan:** the four Expo patch updates (expo 58.1.1, expo-router 58.0.34, @expo/metro-runtime 58.0.18,
-  expo-file-system 58.0.16) go in after 2026-12-03 16:00 UTC, once they pass pnpm's one-day minimum release age (no
-  exceptions added); until then the CI step `expo install --check` fails. Then v0.3.6 is tagged on branch
-  `release-0.3.6` (without the 0.3.7 and 0.4.0 work) and merged into `main`, with the founder's go-ahead.
+- **Released 2026-12-04 as v0.3.6** (tag on branch `release-0.3.6`, merged into `main`) with the four Expo patch
+  updates (expo 58.1.1, expo-router 58.0.34, @expo/metro-runtime 58.0.18, expo-file-system 58.0.16), installed
+  after pnpm's one-day minimum release age with no exception.
 
 ### 0.3.7 — web camera scanning 🟡 (merged into `main`, unreleased, in 0.3.7)
 

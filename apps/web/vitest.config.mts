@@ -9,7 +9,9 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
-    // long screen flows (type, save, reload) take more than the 5 s default when the suite runs in parallel
-    testTimeout: 15_000,
+    // long screen flows (type, save, reload) take more than the 5 s default when the suite runs in parallel;
+    // the hosted CI runner is about twice as slow, so long wizard flows get 30 s there (15 s locally still
+    // catches a real slowdown)
+    testTimeout: process.env.CI ? 30_000 : 15_000,
   },
 });

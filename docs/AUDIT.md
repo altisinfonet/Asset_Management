@@ -2517,6 +2517,11 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   (not set on any stack today; the refusal is in code, not covered by a test); the switch from an SSO session (no SSO
   yet; ED-59 records the rule for M6); `npx expo install --check` fails on `main` for an unrelated Expo patch release
   (not run as a gate).
+- **2026-12-04, founder request:** on the phone Switch organisation opens as a bottom sheet over Me (RN `Modal`,
+  `SwitchOrganisationCard` renamed `SwitchOrganisationSheet`; backdrop, Close, Cancel and Android back close it, never
+  while switching; closes after a switch; title focused, Reduce motion respected); `switch-organisation.test.tsx` 7 →
+  19; mobile unit **402** (38 suites; 390 before), typecheck, lint, `check:react`, `check:expo-go`,
+  `expo export --platform android` clean; checklist phone steps 15-22 say "in the sheet". Not tried on a real phone.
 
 ### B.56 First-run onboarding of an invited organisation - 2026-12-03 (unreleased, in 0.4.0)
 

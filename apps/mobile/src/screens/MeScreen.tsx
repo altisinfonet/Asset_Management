@@ -20,7 +20,7 @@ import { ACCENTS, accentColumns, THEME_PREFERENCES } from '@/lib/theme-preferenc
 import { Segmented } from '@/ui/controls';
 import { Avatar, Badge, Banner, Button, Card, Icon, ListItem, Screen, Text } from '@/ui/kit';
 import { useTheme, useThemePreference } from '@/ui/theme';
-import { SwitchOrganisationCard } from './SwitchOrganisationCard';
+import { SwitchOrganisationSheet } from './SwitchOrganisationSheet';
 
 /**
  * "Me" (navigation map, redesigned in 0.3.6): who, which organisation and server, the scan-to-result
@@ -28,7 +28,7 @@ import { SwitchOrganisationCard } from './SwitchOrganisationCard';
  * and the accent colour, ED-55; applied at once, kept on the phone), About (the app version and whether
  * a newer one is out, the privacy policy and support pages from app config; ED-56, M3-QA-02), sign out
  * and change server. Switch organisation (M4-TOPS-02, ED-59) on the Organisation row, only for an email
- * with sign-ins in several organisations.
+ * with sign-ins in several organisations; it opens a bottom sheet over Me (2026-12-04).
  */
 export function MeScreen({
   me,
@@ -67,6 +67,8 @@ export function MeScreen({
   const appearance = useThemePreference();
   const [busy, setBusy] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
+  // Each opening starts a fresh sheet (from the list); it still slides away when closed.
+  const [switchKey, setSwitchKey] = useState(0);
   const canSwitch = !!onSwitchOrganisation && (organisations?.length ?? 0) > 1;
   const screenSize = useWindowDimensions();
   const columns = accentColumns(screenSize.width, screenSize.fontScale);
@@ -103,8 +105,11 @@ export function MeScreen({
           {...(canSwitch
             ? {
                 trailing: 'Switch',
-                onPress: () => setSwitchOpen((open) => !open),
-                accessibilityHint: 'Shows your other organisations',
+                onPress: () => {
+                  setSwitchKey((k) => k + 1);
+                  setSwitchOpen(true);
+                },
+                accessibilityHint: 'Opens your other organisations',
               }
             : {})}
           testID="me-organisation"
@@ -136,8 +141,10 @@ export function MeScreen({
         />
       </Card>
 
-      {canSwitch && switchOpen && organisations && onSwitchOrganisation ? (
-        <SwitchOrganisationCard
+      {canSwitch && organisations && onSwitchOrganisation ? (
+        <SwitchOrganisationSheet
+          key={switchKey}
+          visible={switchOpen}
           organisations={organisations}
           queued={queued}
           onSwitch={onSwitchOrganisation}

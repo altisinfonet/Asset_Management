@@ -137,6 +137,15 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
 
 ### Changed
 
+- **Phone: Switch organisation opens as a pop-up sheet** (founder request 2026-12-04; [AUDIT.md](AUDIT.md) B.55): on
+  **Me**, **Switch** on the Organisation row opens a bottom sheet over Me (React Native's own `Modal`, so Expo Go as
+  before) instead of a card inside the page: a dimmed backdrop, a rounded sheet with a handle, the title and **Close**,
+  at most 85% of the screen and scrolling when taller, the code field kept above the keyboard. Same content and states
+  as before (the list, the code step with both methods, a wrong code, the queue block with **Open the queue**, which
+  closes the sheet, errors, **Cancel**). The backdrop, **Close**, **Cancel** and Android's back close it, none of them
+  while a switch is being sent; it closes after the switch as the app moves to Home. Screen readers start on its title
+  and stay inside it; with Reduce motion it appears without sliding. `SwitchOrganisationCard` is now
+  `SwitchOrganisationSheet`.
 - The storage port has `writeFile` (a file streamed from disk into storage, for archives of any size; S3 one PUT with a
   known length, the local driver copies and renames), and the tenancy module `withSeparateTenantTx` (a short tenant
   transaction of its own beside a long one, for a job's progress). Settings > Organisation links to Data export.

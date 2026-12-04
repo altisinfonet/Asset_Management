@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import * as ReactNative from 'react-native';
 import { AuthError, type Organisation, type SwitchResult } from '@/lib/auth-client';
 import { wrap } from '@/test/routed';
 import { MeScreen } from './MeScreen';
-import { queuedSentence, switchMessage } from './SwitchOrganisationCard';
+import { queuedSentence, switchMessage } from './SwitchOrganisationSheet';
 
 jest.mock('@/lib/session', () => ({
   useSession: () => ({ server: { url: 'https://assets.example.test' } }),
@@ -157,5 +158,147 @@ describe('Me > Switch organisation', () => {
       'Too many attempts. Try again in 2 min.',
     );
     expect(switchMessage(new AuthError(409, 'conflict', 'x'))).toMatch(/already signed in/);
+  });
+});
+
+/** Founder request 2026-12-04: Switch organisation opens as a bottom sheet (a `Modal`) over Me. */
+describe('Me > Switch organisation, the sheet', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  const switched = (): Promise<SwitchResult> =>
+    Promise.resolve({ status: 'switched', organisation: { slug: 'globex', name: 'Globex' } });
+
+  async function openSheet(props: Partial<Parameters<typeof MeScreen>[0]> = {}) {
+    await renderMe({
+      organisations: [ACME, GLOBEX, INITECH],
+      onSwitchOrganisation: jest.fn(switched),
+      ...props,
+    });
+    expect(screen.queryByTestId('switch-sheet-modal')).toBeNull();
+    await fireEvent.press(screen.getByTestId('me-organisation'));
+  }
+
+  it('opens from the Organisation row as a modal sheet with its title, a Close and a backdrop', async () => {
+    await openSheet();
+    const modal = screen.getByTestId('switch-sheet-modal');
+    expect(modal.props.visible).toBe(true);
+    expect(modal.props.transparent).toBe(true);
+    expect(modal.props.animationType).toBe('slide');
+    expect(modal.props.statusBarTranslucent).toBe(true);
+    expect(screen.getByTestId('switch-sheet').props.accessibilityViewIsModal).toBe(true);
+    expect(screen.getByRole('header', { name: 'Switch organisation' })).toBeTruthy();
+    expect(screen.getByText('You are in Acme. Your other organisations:')).toBeTruthy();
+    expect(screen.getByTestId('switch-backdrop').props.accessibilityLabel).toBe('Close');
+    expect(screen.getAllByLabelText('Close')).toHaveLength(2);
+    // still on Me underneath
+    expect(screen.getByTestId('me-screen')).toBeTruthy();
+  });
+
+  it('puts the screen reader on the title when it opens', async () => {
+    jest.useFakeTimers();
+    const focus = jest.spyOn(ReactNative.AccessibilityInfo, 'sendAccessibilityEvent');
+    try {
+      await openSheet();
+      await act(async () => {
+        jest.advanceTimersByTime(400);
+      });
+      expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('just appears with Reduce motion', async () => {
+    jest.spyOn(ReactNative.AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    await openSheet();
+    await waitFor(() =>
+      expect(screen.getByTestId('switch-sheet-modal').props.animationType).toBe('none'),
+    );
+  });
+
+  it.each([
+    ['Cancel', 'switch-cancel'],
+    ['Close', 'switch-close'],
+    ['the backdrop', 'switch-backdrop'],
+  ])('closes with %s', async (_, testID) => {
+    await openSheet();
+    await fireEvent.press(screen.getByTestId(testID));
+    expect(screen.queryByTestId('switch-sheet-modal')).toBeNull();
+  });
+
+  it("closes with Android's back", async () => {
+    await openSheet();
+    await fireEvent(screen.getByTestId('switch-sheet-modal'), 'requestClose');
+    expect(screen.queryByTestId('switch-sheet-modal')).toBeNull();
+  });
+
+  it('opens again from the list, not where it was left', async () => {
+    await openSheet();
+    await fireEvent.press(screen.getByTestId('switch-to-initech'));
+    expect(screen.getByTestId('switch-code')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('switch-cancel'));
+    await fireEvent.press(screen.getByTestId('me-organisation'));
+    expect(screen.getByTestId('switch-to-initech')).toBeTruthy();
+    expect(screen.queryByTestId('switch-code')).toBeNull();
+  });
+
+  it('cannot be closed while the switch is being sent, and closes after the switch', async () => {
+    let finish: (r: SwitchResult) => void = () => undefined;
+    const onSwitch = jest.fn(
+      () =>
+        new Promise<SwitchResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await openSheet({ onSwitchOrganisation: onSwitch });
+    await fireEvent.press(screen.getByTestId('switch-to-globex'));
+    await fireEvent.press(screen.getByTestId('switch-confirm'));
+    expect(onSwitch).toHaveBeenCalledWith('globex', undefined);
+    await fireEvent.press(screen.getByTestId('switch-backdrop'));
+    await fireEvent.press(screen.getByTestId('switch-close'));
+    await fireEvent.press(screen.getByTestId('switch-cancel'));
+    await fireEvent(screen.getByTestId('switch-sheet-modal'), 'requestClose');
+    expect(screen.getByTestId('switch-sheet-modal').props.visible).toBe(true);
+    await act(async () => {
+      finish({ status: 'switched', organisation: { slug: 'globex', name: 'Globex' } });
+    });
+    await waitFor(() => expect(screen.queryByTestId('switch-sheet-modal')).toBeNull());
+  });
+
+  it('stays open with the code step, the wrong code message and both methods', async () => {
+    const onSwitch = jest
+      .fn<Promise<SwitchResult>, [string, { method: 'totp' | 'recovery_code'; code: string }?]>()
+      .mockRejectedValueOnce(new AuthError(422, 'mfa-invalid-code', 'wrong'));
+    await openSheet({ onSwitchOrganisation: onSwitch });
+    await fireEvent.press(screen.getByTestId('switch-to-initech'));
+    expect(screen.getByText('Verify for Initech with')).toBeTruthy();
+    expect(screen.getByLabelText('Authenticator code')).toBeTruthy();
+    expect(screen.getByLabelText('Recovery code')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('switch-code'), '000000');
+    await fireEvent.press(screen.getByTestId('switch-confirm'));
+    await waitFor(() => expect(screen.getByText(/That code is not right/)).toBeTruthy());
+    expect(screen.getByTestId('switch-sheet-modal').props.visible).toBe(true);
+  });
+
+  it('the queue-blocked state: Open the queue closes the sheet and opens the queue', async () => {
+    const onOpenQueue = jest.fn();
+    await openSheet({ queued: 1, onOpenQueue });
+    expect(screen.getByTestId('switch-blocked')).toBeTruthy();
+    expect(screen.getByText('1 action is waiting to be sent')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('switch-open-queue'));
+    expect(onOpenQueue).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('switch-sheet-modal')).toBeNull();
+  });
+
+  it('an error keeps the sheet open and it can be closed again', async () => {
+    const onSwitch = jest.fn(async () => {
+      throw new AuthError(429, 'too-many-requests', 'x', 60);
+    });
+    await openSheet({ onSwitchOrganisation: onSwitch });
+    await fireEvent.press(screen.getByTestId('switch-to-globex'));
+    await fireEvent.press(screen.getByTestId('switch-confirm'));
+    await waitFor(() => expect(screen.getByTestId('switch-error')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('switch-backdrop'));
+    expect(screen.queryByTestId('switch-sheet-modal')).toBeNull();
   });
 });

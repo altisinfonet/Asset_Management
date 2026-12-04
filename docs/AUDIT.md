@@ -2712,6 +2712,25 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   the upgrade; the same function ran through `retention:run` and the e2e test); CI on GitHub; an operator-console button
   for the purge (not built); the founder's [0.4.0 database roles and retention checklist](acceptance/m4-checklist.md#040-checklist-database-roles-and-retention).
   Stacks `atrole`, `atroleup` and `atrolesmoke` were removed afterwards (`down -v`).
+- **After the rebase on `main` `5c7ab19`** (full data export, B.59: migration 0260 now runs after 0240/0241; contract
+  regenerated from `gen.mjs`, 248 operations): `app.data_export` gets SELECT + DELETE for `app_retention` through
+  `create_tenant_table` / `apply_tenant_conventions` (checked on a fresh database, and the role audit covers it from the
+  catalogue); on a database where 0260 ran before 0240/0241 (main's stack), 0241's grant loop covers it. The purge
+  now deletes the organisation's export archives through the storage port with their rows; an erasure deletes every
+  existing export archive of the organisation with its row and is refused while an export is queued or running
+  (ED-62); the retention e2e seeds a finished export in both organisations and a queued one for the refusal. The
+  export job reads only schema `app` as `app_user` (no identity table); `withSeparateTenantTx` opens its own
+  outermost transaction, so `afterTenantCommit` work registered inside it runs after that one's commit. Main's
+  `data-export-perf` test still called `seedDemoData` with one pool: fixed. **Results:** API unit **738**; API e2e
+  through PgBouncer **953/953**, 0 skipped; direct **952/953** with that perf test failing before the fix, then 2/2;
+  web unit **1083**, web mock e2e **934/934**; mobile `test --ci` **390**; turbo `lint typecheck test build --force`
+  **24/24**; `format:check`, `gen-api-md --check`, api-client `generate:check`, Redocly valid; compose smoke **PASS**
+  (fresh project). **Upgrade from `main` at 0260** (`atroleup`): main's image up with the demo seed and a session,
+  then this branch's `docker compose up -d --build`: 0240 and 0241 applied, the old session 200, `/readyz` ready with
+  `identity_db`, `app_user` refused on `identity.credential`, monthly partitions owned by `app_retention`,
+  `schema:lint` OK; a test organisation's real export archive in MinIO removed by `tenant:purge`
+  (`app.data_export`: 1, 1 file); `person:erase` on Acme; mobile `test:live` **101 passed, 2 skipped**. All stacks
+  removed afterwards.
 
 ### B.59 Full data export - 2026-12-04 (unreleased, in 0.4.0)
 

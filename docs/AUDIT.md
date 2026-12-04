@@ -160,6 +160,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.57 | 2026-12-04 | The sign-in on its own database role (M4-DB-01, unreleased, in 0.4.0) | Role `app_identity` with its own PgBouncer pool and `IDENTITY_DATABASE_URL` (api only) holds the sign-in tables; `app_user` keeps only SELECT and INSERT on the directory (42501 on `identity.credential`, `session` and the rest); exact role audit both ways; no transaction spans the two pools (ED-61 commit order); migration 0240 refused without the role, applied on a 0233 database after the compose one-shots; ED-61; API unit 724, API e2e 930/930 through PgBouncer (0 skipped) and 925 + 5 (health, fixed) direct |
 | B.58 | 2026-12-04 | Retention, offboarding and erasure on a retention role (M4-DB-02, unreleased, in 0.4.0) | Role `app_retention` (`RETENTION_DATABASE_URL`, scheduler and CLI) owns and drops the monthly partitions past 36 / 84 months, purges a suspended organisation (two-tenant test: the other unchanged row for row) and erases one person (sign-ins deleted, person and login anonymised, audit kept); every action in the operator audit; migration 0241; ED-62; API unit 729, API e2e 939/939 direct and through PgBouncer (one stale bundled spec, rerun), turbo 24/24, compose smoke PASS, upgrade of a 0233 stack with `docker compose up -d --build` (old session kept), mobile test:live 101 passed |
 | B.59 | 2026-12-04 | Full data export (M4-SHA-02, unreleased, in 0.4.0) | Settings > Data export for organisation-wide Administrators: one zip with README, manifest, a CSV and JSON for 36 tables (audit log 365 days), import files that round-trip into a new organisation through the M2 importers, the original files; worker reads under RLS, streams to disk, progress in separate transactions, signed links audited, deleted after 7 days; every table classified, no secrets, no other organisation's rows (tested); migration 0260; ED-63; API unit 731, API e2e 939/939 direct and 939/939 through PgBouncer (0 skipped), web unit 1083, web mock e2e 934, turbo 24/24; 10,000 assets exported in about 2 s (2.9 MB) |
+| B.60 | 2026-12-04 | Automated run of the 0.4.0 checklist (no version) | Every section of the M4 checklist on a stack upgraded from `1f85655` (before 0232) with `docker compose up -d --build`, the web with Playwright and Chrome, the phone steps through a new walk of the real app (both fetch variants, airplane mode by the chaos proxy), operator step 21 waited out; database roles 21 OK, operator console 23 OK and 1 Not OK (a suspended organisation: sign-in says "You do not have access to this.", an open session says the server did not answer), switch organisation 29 OK, first-run set-up 19 OK, data export 17 OK (screen 150 KB vs mail 147 KB); 17 checklist lines corrected; no app code changed |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2811,6 +2812,42 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
     minutes).
   - No consistent snapshot across tables (READ COMMITTED): rows written during an export may or may not be included.
   - CI on GitHub was not run.
+
+### B.60 Automated run of the 0.4.0 checklist - 2026-12-04 (no version)
+
+- **Scope:** `main` `a98fffd`; every section of the [0.4.0 checklist](acceptance/m4-checklist.md) in the order its
+  "Before you start" gives, by the method of B.50; [run file](acceptance/m4-checklist-run-2026-12-04.md). No API, web
+  or app code changed; one new test walk.
+- **Method:** compose project `atm4run` (ports 61000-61999, own env file, ClamAV on), first built from `1f85655` (before
+  migration 0232) with the demo seed and two browser sessions, then upgraded on `main` with `docker compose up -d
+  --build` (postgres-roles, pgbouncer-reload, migrate exit 0; 0232, 0233, 0240, 0241, 0260 applied; the old sessions
+  kept). Web: the production export behind `serve-static.mjs --proxy`, Playwright with Chrome, TOTP codes from the
+  setup keys, Mailpit's API. Phone: `apps/mobile/src/integration/live-checklist-m4.test.tsx` renders the real
+  expo-router app (switch steps 14-24 with both fetch variants, database steps 8-11), airplane mode = the chaos proxy
+  `down` plus the phone's network event; a hand-off lets Playwright read **Signed-in devices** and sign the phone out
+  (switch 23, database 10-11). Operator step 21 waited out (15 min 40 s untouched). The data export was unzipped and
+  searched, its import files imported through the wizard into a new organisation and that organisation's own export
+  compared row for row. The stack was removed afterwards (`down -v --rmi local`).
+- **Results:** database roles and retention **21 OK**; operator console **23 OK, 1 Not OK** (17); switch organisation
+  **29 OK** (A-E and 1-13 web, 14-24 code); first-run set-up **19 OK**; data export **17 OK**; the walk's final run
+  **3 passed**.
+- **Found (reported, not fixed):** (1) signing in to a suspended organisation reads "You do not have access to this."
+  instead of the API's "This workspace is not active." (`app/login/login-screen.tsx` shows `error.forbidden` of
+  `toUiError` and drops the problem's `detail`); (2) an open session of a suspended organisation (the one of the
+  accepted invitation) shows "We could not check your session. The server did not answer..." because a `403` of
+  `/v1/auth/me` becomes the auth context's `error` state (`components/auth/require-auth.tsx`); (3) minor: the export's
+  size reads 150 KB on the screen and 147 KB in the mail and the bell (1000 vs 1024). Observations: Users and People
+  have no "show archived" (an erased person cannot be seen on the web), the export README names the package version
+  0.3.6, select options made in the field builder get label-derived values so a round trip stores other values for
+  them, the console shows "Set-up: not counted yet" for the demo organisations right after the upgrade.
+- **Checklist text corrected:** database step 9 after the switch set-up; switch E (**Set up**, **Verify and turn
+  on**); switch 16-17 (the queue is sent by itself when the connection is back, so the waiting state is seen in
+  airplane mode); the operator sign-in error text (5, 23); **Create organisation** and **Base currency**; the slug
+  error; the invitation's fields and landing page; **Print label (1)**; the export's quick progress, the bell's
+  **View**, "password" as the audit sign-in method; the purge's audit row (`cli:node`, organisation `-`); no "show
+  archived" for the erased person.
+- **Not verifiable here:** Expo Go on a real iPhone and Android phone (the look, real airplane mode, the camera, a real
+  restart), an authenticator app on a phone 👤.
 
 ## C. Open items
 

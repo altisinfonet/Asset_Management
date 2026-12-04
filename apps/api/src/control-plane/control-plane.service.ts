@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { IdentityDb } from '../identity/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { ENTITLEMENT_SOURCE, type EntitlementSource, type Entitlements } from './entitlements.js';
 
@@ -27,12 +28,15 @@ export class TenantInactiveError extends Error {
 /**
  * Control plane (minimal, M1-TEN-07): the tenant registry and entitlements. The registry lives in
  * `identity.tenant_directory` (non-tenant table, no RLS: it is read before any tenant is known) and
- * is reached through {@link TenancyService.withPreTenantTx}, never through a tenant transaction.
+ * is reached through {@link TenancyService.withPreTenantTx}, never through a tenant transaction. Every role reads
+ * it as `app_user`; only a status change writes it, through the sign-in pool (`app_identity` holds UPDATE of the
+ * status column only; M4-DB-01, ED-61), so the api role alone can suspend or reactivate.
  */
 @Injectable()
 export class ControlPlaneService {
   constructor(
     private readonly tenancy: TenancyService,
+    private readonly identity: IdentityDb,
     @Inject(ENTITLEMENT_SOURCE) private readonly entitlements: EntitlementSource,
   ) {}
 
@@ -71,15 +75,18 @@ export class ControlPlaneService {
     return entry;
   }
 
-  /** Changes the status in the registry and on the tenant row, atomically. */
+  /**
+   * Changes the status on the tenant row and in the registry: the registry (what every request and job checks)
+   * last, on the sign-in pool, at the end of the tenant transaction (ED-61); a failure there rolls the tenant row
+   * back.
+   */
   async setTenantStatus(tenantId: string, status: TenantStatus): Promise<void> {
     await this.tenancy.withTenantTx({ tenantId }, async (trx) => {
-      const dir = await trx.tenant_directory.updateMany({
-        where: { tenant_id: tenantId },
-        data: { status },
-      });
-      if (dir.count === 0) throw new Error(`unknown tenant ${tenantId}`);
       await trx.tenant.update({ where: { id: tenantId }, data: { status } });
+      const dir = await this.identity.tx((itx) =>
+        itx.tenant_directory.updateMany({ where: { tenant_id: tenantId }, data: { status } }),
+      );
+      if (dir.count === 0) throw new Error(`unknown tenant ${tenantId}`);
     });
   }
 

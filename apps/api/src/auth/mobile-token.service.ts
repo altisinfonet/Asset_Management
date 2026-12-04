@@ -3,7 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { ControlPlaneService, TenantInactiveError } from '../control-plane/index.js';
-import { generateToken, hashToken } from '../identity/index.js';
+import { generateToken, hashToken, IdentityDb, type IdentityTx } from '../identity/index.js';
 import { ApiProblem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
 import { asBytes, TenancyService, type Tx } from '../tenancy/index.js';
@@ -77,6 +77,9 @@ export interface MobileTokenLookup {
  *    or client does the same.
  *  - Revoking the session (sign out, the Security page, an admin, password change, MFA reset, a
  *    disabled user) is checked on every request, so it takes effect at once, not after 15 minutes.
+ *  - Codes, tokens and sessions are rows of the sign-in pool (role `app_identity`, M4-DB-01, ED-61), never in a
+ *    tenant transaction: what is spent (a code, a refresh token) commits first; what is issued commits before the
+ *    audit row, and its secret leaves the server only when that tenant transaction committed too.
  */
 @Injectable()
 export class MobileTokenService {
@@ -87,6 +90,7 @@ export class MobileTokenService {
 
   constructor(
     private readonly tenancy: TenancyService,
+    private readonly identity: IdentityDb,
     private readonly sessions: SessionService,
     private readonly throttle: ThrottleService,
     private readonly securityLog: SecurityLogService,
@@ -159,9 +163,22 @@ export class MobileTokenService {
 
   // ------------------------------------------------------------------------------------- codes
 
-  /** Inside the sign-in's tenant transaction, after every factor checked out. */
-  async issueCode(
-    trx: Tx,
+  /** At the end of the sign-in's tenant transaction, after every factor checked out (its own identity transaction). */
+  async issueCode(input: {
+    tenantId: string;
+    userId: string;
+    request: MobileAuthRequest;
+    mfaVerified: boolean;
+    client: ClientInfo;
+  }): Promise<{ code: string; expiresIn: number }> {
+    const code = AUTH_CODE_PREFIX + generateToken();
+    await this.identity.tx((trx) => this.insertCode(trx, code, input));
+    return { code, expiresIn: CODE_TTL_MS / 1000 };
+  }
+
+  private async insertCode(
+    trx: IdentityTx,
+    code: string,
     input: {
       tenantId: string;
       userId: string;
@@ -169,8 +186,7 @@ export class MobileTokenService {
       mfaVerified: boolean;
       client: ClientInfo;
     },
-  ): Promise<{ code: string; expiresIn: number }> {
-    const code = AUTH_CODE_PREFIX + generateToken();
+  ): Promise<void> {
     await trx.mobile_auth_code.create({
       data: {
         code_hash: asBytes(hashToken(code)),
@@ -194,7 +210,6 @@ export class MobileTokenService {
         where: { expires_at: { lt: new Date(Date.now() - 86_400_000) } },
       });
     }
-    return { code, expiresIn: CODE_TTL_MS / 1000 };
   }
 
   // ------------------------------------------------------------------------- organisation switch
@@ -221,19 +236,24 @@ export class MobileTokenService {
     idleExpiresAt: Date;
     pair: { access: string; refresh: string; accessExpiresAt: Date };
   }> {
-    const session = await this.sessions.createMobile(trx, {
-      tenantId: input.tenantId,
-      userId: input.userId,
-      mfaVerified: input.mfaVerified,
-      clientId: input.clientId,
-      device: input.device,
-      ip: input.client.ip,
-      userAgent: input.client.userAgent,
-      idleMs: this.refreshIdleMs,
-      absoluteMs: this.absoluteMs,
-      notAfter: input.notAfter,
+    const { session, pair } = await this.identity.tx(async (itx) => {
+      const created = await this.sessions.createMobile(itx, {
+        tenantId: input.tenantId,
+        userId: input.userId,
+        mfaVerified: input.mfaVerified,
+        clientId: input.clientId,
+        device: input.device,
+        ip: input.client.ip,
+        userAgent: input.client.userAgent,
+        idleMs: this.refreshIdleMs,
+        absoluteMs: this.absoluteMs,
+        notAfter: input.notAfter,
+      });
+      return {
+        session: created,
+        pair: await this.issuePair(itx, created.id, created.idleExpiresAt),
+      };
     });
-    const pair = await this.issuePair(trx, session.id, session.idleExpiresAt);
     await this.audit.write(trx, {
       action: 'session.mobile.created',
       entityType: 'session',
@@ -282,7 +302,7 @@ export class MobileTokenService {
     }
     const hash = asBytes(hashToken(body.code));
     // Spend the code first, whatever follows: one redemption attempt per code (a wrong verifier cannot be retried).
-    const claim = await this.tenancy.withPreTenantTx(async (trx) => {
+    const claim = await this.identity.tx(async (trx) => {
       const row = await trx.mobile_auth_code.findUnique({ where: { code_hash: hash } });
       if (!row) return { kind: 'unknown' as const };
       const spent = await trx.mobile_auth_code.updateMany({
@@ -332,26 +352,31 @@ export class MobileTokenService {
       async (trx) => {
         const user = await trx.user_account.findUnique({ where: { id: row.user_id } });
         if (!user || user.archived_at || user.status !== 'active') return null;
-        const session = await this.sessions.createMobile(trx, {
-          tenantId: row.tenant_id,
-          userId: row.user_id,
-          mfaVerified: row.mfa_verified,
-          clientId: row.client_id,
-          device: {
-            id: row.device_id,
-            name: row.device_name,
-            platform: row.device_platform as 'ios' | 'android' | 'other',
-          },
-          ip: client.ip,
-          userAgent: client.userAgent,
-          idleMs: this.refreshIdleMs,
-          absoluteMs: this.absoluteMs,
+        const { session, pair } = await this.identity.tx(async (itx) => {
+          const created = await this.sessions.createMobile(itx, {
+            tenantId: row.tenant_id,
+            userId: row.user_id,
+            mfaVerified: row.mfa_verified,
+            clientId: row.client_id,
+            device: {
+              id: row.device_id,
+              name: row.device_name,
+              platform: row.device_platform as 'ios' | 'android' | 'other',
+            },
+            ip: client.ip,
+            userAgent: client.userAgent,
+            idleMs: this.refreshIdleMs,
+            absoluteMs: this.absoluteMs,
+          });
+          await itx.mobile_auth_code.update({
+            where: { code_hash: hash },
+            data: { session_id: created.id },
+          });
+          return {
+            session: created,
+            pair: await this.issuePair(itx, created.id, created.idleExpiresAt),
+          };
         });
-        await trx.mobile_auth_code.update({
-          where: { code_hash: hash },
-          data: { session_id: session.id },
-        });
-        const pair = await this.issuePair(trx, session.id, session.idleExpiresAt);
         await this.audit.write(trx, {
           action: 'session.mobile.created',
           entityType: 'session',
@@ -427,42 +452,45 @@ export class MobileTokenService {
     const outcome = await this.tenancy.withTenantTx(
       { tenantId: found.tenantId, actorId: found.userId },
       async (trx) => {
-        // Spend the presented token; the loser of two parallel refreshes is a replay.
-        const spent = await trx.mobile_token.updateMany({
-          where: { token_hash: asBytes(hashToken(body.refresh_token)), rotated_at: null },
-          data: { rotated_at: new Date() },
-        });
+        // Spend the presented token (committed on the sign-in pool whatever follows); the loser of two
+        // parallel refreshes is a replay.
+        const spent = await this.identity.tx((itx) =>
+          itx.mobile_token.updateMany({
+            where: { token_hash: asBytes(hashToken(body.refresh_token)), rotated_at: null },
+            data: { rotated_at: new Date() },
+          }),
+        );
         if (spent.count === 0) return { kind: 'replayed' as const };
         const user = await trx.user_account.findUnique({ where: { id: found.userId } });
         if (!user || user.archived_at || user.status !== 'active') {
-          await this.sessions.revokeOne(trx, found.tenantId, found.userId, found.sessionId);
+          await this.identity.tx((itx) =>
+            this.sessions.revokeOne(itx, found.tenantId, found.userId, found.sessionId),
+          );
           return { kind: 'inactive' as const };
         }
+        const grants = await loadGrants(trx, user.id);
         const idleExpiresAt = new Date(
           Math.min(Date.now() + this.refreshIdleMs, session.expiresAt.getTime()),
         );
-        const revived = await trx.session.updateMany({
-          where: { id: found.sessionId, revoked_at: null },
-          data: {
-            idle_expires_at: idleExpiresAt,
-            last_seen_at: new Date(),
-            ip: client.ip,
-            user_agent: client.userAgent,
-          },
+        const pair = await this.identity.tx(async (itx) => {
+          const revived = await itx.session.updateMany({
+            where: { id: found.sessionId, revoked_at: null },
+            data: {
+              idle_expires_at: idleExpiresAt,
+              last_seen_at: new Date(),
+              ip: client.ip,
+              user_agent: client.userAgent,
+            },
+          });
+          if (revived.count === 0) return null;
+          // Earlier access tokens of this device end with the refresh that replaces them.
+          await itx.mobile_token.deleteMany({
+            where: { session_id: found.sessionId, kind: 'access' },
+          });
+          return this.issuePair(itx, found.sessionId, idleExpiresAt);
         });
-        if (revived.count === 0) return { kind: 'revoked' as const };
-        // Earlier access tokens of this device end with the refresh that replaces them.
-        await trx.mobile_token.deleteMany({
-          where: { session_id: found.sessionId, kind: 'access' },
-        });
-        const pair = await this.issuePair(trx, found.sessionId, idleExpiresAt);
-        return {
-          kind: 'ok' as const,
-          pair,
-          idleExpiresAt,
-          user,
-          grants: await loadGrants(trx, user.id),
-        };
+        if (!pair) return { kind: 'revoked' as const };
+        return { kind: 'ok' as const, pair, idleExpiresAt, user, grants };
       },
     );
     if (outcome.kind === 'replayed') return this.replayed(found, client);
@@ -489,7 +517,10 @@ export class MobileTokenService {
     reason: string,
   ): Promise<void> {
     await this.tenancy.withTenantTx({ tenantId, actorId: userId }, async (trx) => {
-      if (await this.sessions.revokeOne(trx, tenantId, userId, sessionId)) {
+      const revoked = await this.identity.tx((itx) =>
+        this.sessions.revokeOne(itx, tenantId, userId, sessionId),
+      );
+      if (revoked) {
         await this.audit.write(trx, {
           action: 'session.revoked',
           entityType: 'session',
@@ -517,7 +548,10 @@ export class MobileTokenService {
     await this.tenancy.withTenantTx(
       { tenantId: found.tenantId, actorId: found.userId },
       async (trx) => {
-        if (await this.sessions.revokeOne(trx, found.tenantId, found.userId, found.sessionId)) {
+        const revoked = await this.identity.tx((itx) =>
+          this.sessions.revokeOne(itx, found.tenantId, found.userId, found.sessionId),
+        );
+        if (revoked) {
           await this.audit.write(trx, {
             action: 'auth.logout',
             entityType: 'user',
@@ -533,7 +567,7 @@ export class MobileTokenService {
 
   /** A token (access or refresh) with its session; expiry and revocation are the caller's decision. */
   async lookup(token: string): Promise<MobileTokenLookup | null> {
-    const row = await this.tenancy.withPreTenantTx((trx) =>
+    const row = await this.identity.tx((trx) =>
       trx.mobile_token.findUnique({
         where: { token_hash: asBytes(hashToken(token)) },
         include: { session: true },
@@ -577,7 +611,7 @@ export class MobileTokenService {
   }
 
   private async issuePair(
-    trx: Tx,
+    trx: IdentityTx,
     sessionId: string,
     refreshExpiresAt: Date,
   ): Promise<{ access: string; refresh: string; accessExpiresAt: Date }> {
@@ -626,7 +660,7 @@ export class MobileTokenService {
 
   /** Spent and expired tokens of the past day go (the family row keeps the history). */
   private async cleanupExpired(): Promise<void> {
-    await this.tenancy.withPreTenantTx((trx) =>
+    await this.identity.tx((trx) =>
       trx.mobile_token.deleteMany({
         where: { expires_at: { lt: new Date(Date.now() - 86_400_000) } },
       }),

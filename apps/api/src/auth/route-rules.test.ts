@@ -35,7 +35,11 @@ import { TestPortsModule } from '../../test/support/test-ports.js';
  */
 
 async function routesOfApp(): Promise<DiscoveredRoute[]> {
-  const config = loadConfig({ NODE_ENV: 'test', DATABASE_URL: 'postgres://u:p@127.0.0.1:1/none' });
+  const config = loadConfig({
+    NODE_ENV: 'test',
+    DATABASE_URL: 'postgres://u:p@127.0.0.1:1/none',
+    IDENTITY_DATABASE_URL: 'postgres://u:p@127.0.0.1:1/none',
+  });
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.register(config, [TestPortsModule])],
   }).compile();

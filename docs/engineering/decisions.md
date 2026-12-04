@@ -10,7 +10,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-02 | State type `undeployable` | M1 | recorded (already modelled) |
 | ED-03 | Stocktake belongs to M3 | M3 | note in `data_model.md`; built in 0.3.5 (ED-51) |
 | ED-04 | Mobile auth: OIDC + PKCE, short-lived access token, rotating refresh token | M3 | note in `data_model.md`, no OpenAPI change |
-| ED-05 | Separate narrow DB role and pool for `identity` lookups before M4 | M1 now, M4 change | note in `data_model.md` |
+| ED-05 | Separate narrow DB role and pool for `identity` lookups before M4 | M1 now, M4 change | note in `data_model.md`; **done in 0.4.0 (ED-61)** |
 | ED-06 | Audit retention, offboarding and DSAR deletion through a dedicated retention role | M4 | note in `data_model.md` |
 | ED-07 | Location scoping via `ancestor_ids` in the repository layer; RLS stays tenant-only | M2 | recorded (already modelled) |
 | ED-08 | Database-side `uuidv7()` defaults removed; schema runs on PostgreSQL 16, 17 and 18 | M1 | `schema.sql` changed |
@@ -64,6 +64,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-58 | The operator console (0.4.0, M4-TOPS-01): our staff sign in apart from every tenant (accounts created only by the CLI over the owner connection; email + password + TOTP always in one request, one `401` for any wrong value, replay refused, throttled per email and IP from the operator audit log; own `__Host-at_operator` cookie, `SameSite=Strict`, 15 min idle / 4 h absolute, own session table and CSRF); routes `/v1/operator/*` (`x-operator`, `@OperatorOnly`) never read tenant credentials and tenant routes never read the operator cookie; own login role `app_operator` with its own pool through PgBouncer, granted only the operator tables and SELECT on the tenant directory (no USAGE on schema `app`), checked by the role audit; counts taken by the system under RLS and stored in `identity.tenant_overview`; create through `bootstrapTenant` with the owner's invitation in the same transaction, resend, suspend / reactivate (M1-TEN-07 status); every action and sign-in attempt in the append-only operator audit log; plan from the entitlement stub (Beta) | M4 | migration 0232; role `app_operator` (01-roles.sql, compose `postgres-roles`, PgBouncer userlist); contract tag Operator, 9 operations (API.md, api-client); web `/operator`; CLI `operator:*` |
 | ED-59 | Switch organisation (0.4.0, M4-TOPS-02): from a live, full sign-in of a person (browser session or phone, never an API key) to a login of the **same email** in another organisation that is active, whose user and organisation are active, that has a password (taken up by the person from their mailbox) and is not locked (anything else `404`); **no password**, the target login's **own** TOTP or recovery code when it has one; a new session (web) or token pair for the same device (phone), the old sign-in revoked, its absolute end carried over; audited `auth.organisation.switched_out` / `switched_in` in both organisations (linked by the request id, neither naming the other) and once in the control-plane security log; the phone refuses while its retry queue holds anything, and the queue's requests are bound to their sign-in; not on a tenant hostname | M4 | contract `listMyOrganisations`, `switchOrganisation`, `mobileSwitchOrganisation` (API.md, api-client), web mock; no migration, no new app module |
 | ED-60 | First-run onboarding (0.4.0, M4-TOPS-03): one tenant row per organisation, `app.tenant_onboarding` (FORCE RLS), holds the set-up guide (status `open` / `completed` / `dismissed` / `not_offered`, started / completed / dismissed times, five step states) and the activation events (first asset, 100 assets not archived, first label sheet rendered), each written **once**, in the transaction that causes it, never waiting on another writer (`for update skip locked`); bootstrapTenant opens the guide for new organisations, the demo seed and pre-0.4.0 organisations are `not_offered`; the operator console sees the timestamps only through `identity.tenant_overview`, copied by the system with the counts (no new grant); new permission `organisation:manage` (org-only) for the guide and the new `PUT /v1/settings/organisation` (name, currency); the web: Settings > Set-up guide, the first dashboard visit of an administrator of a new organisation lands there, a dashboard card while open | M4 | migration 0233; contract tag Organisation (6 operations), `OperatorOrganisation.activation` / `setup_guide`; web mock |
+| ED-61 | The sign-in tables get their own role (0.4.0, M4-DB-01, closes ED-05): login role `app_identity` with its own pool through PgBouncer and `IDENTITY_DATABASE_URL` (api role only, required), granted exactly the `identity` tables of authentication and nothing in schema `app`; `app_user` keeps only SELECT and INSERT on `tenant_directory` (42501 on `credential`, `session` and every other sign-in table); the role audit checks the narrow sets both ways; no transaction spans the two pools: spent secrets and revocations commit first, new factors / passwords / email lookups last, rows pointing at new tenant rows after the tenant commit (`afterTenantCommit`) | M4 | migration 0240; role `app_identity` (01-roles.sql, compose `postgres-roles`, PgBouncer userlist); no contract change |
 | ED-63 | Full data export (0.4.0, M4-SHA-02): an organisation-wide administrator (`organisation:manage`; never a location administrator, never an API key) asks for one zip of everything: a CSV and a JSON array per exported table (36 tables, all columns but generated, storage and secret-looking ones; the audit log of the last 365 days), re-importable CSVs of locations, departments, people and assets in the importers' layout, the original files, a manifest and a README; every `app` table is exported or listed as not exported with a reason (tested); the worker reads under RLS in its own long transaction, paged by key, streams the zip to a temporary file (fflate, no zip64: 4 GiB) and writes progress in short separate transactions; a signed link per download, audited; archives deleted after 7 days (`DATA_EXPORT_RETENTION_DAYS`) | M4 | migration 0260; contract tag Organisation (4 operations); `StorageAdapter.writeFile`; `withSeparateTenantTx`; web Settings > Data export and mock |
 
 ## ED-01. `person` is separate from `user_account`
@@ -100,7 +101,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Decision.** In M1 the runtime role `app_user` reads and writes the `identity` tables (no RLS, hashes and ids only) through the same pool as tenant queries. Before M4 (first real users) a narrow second role (working name `app_auth`) with its own connection pool takes over every `identity` access, and `app_user` loses its grants on `identity`.
 - **Rationale.** With one role, a SQL-injection bug in a tenant query could read `identity.credential` and `identity.session` for all tenants. A second role closes that at the cost of a second pool; deferring it to M4 avoids the work while only test data exists.
 - **Consequences.** The auth module must be the only code that touches `identity`, so the later split is a configuration change plus grant changes, not a refactor. Tracked as a hard gate for M4. See the tenancy section of `data_model.md`.
-- **Milestone.** M1 (accepted exposure), changed in M4.
+- **Milestone.** M1 (accepted exposure), changed in M4. **Done in 0.4.0** (M4-DB-01): see ED-61 (the role is `app_identity`).
 
 ## ED-06. Audit retention, offboarding and DSAR deletion through a retention role
 
@@ -1973,6 +1974,85 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   `OnboardingActivation`, and two `OperatorOrganisation` members (244 operations); the custody and file settings share
   the tenant version with the name and currency (a rename makes their ETag stale). **Later:** M6 public sign-up
   (M6-TOPS-01) reuses the same guide; funnel events of sign-up itself stay there. Tests: AUDIT B.56.
+- **Milestone.** M4 (0.4.0, Cloud beta).
+
+## ED-61. The sign-in tables get their own narrow role and pool; `app_user` keeps only the directory (closes ED-05)
+
+- **Context** (M4-DB-01, hard gate before real partner data on the Cloud beta). Until now the runtime role `app_user`,
+  which every tenant query of the api, the worker and the scheduler runs as, also read and wrote the `identity`
+  tables of authentication through the same pool (ED-05, accepted for M1). A SQL-injection flaw in any tenant query
+  could then read a password hash, or worse forge a row that signs somebody in to ANY organisation: a session or a
+  phone token with a known hash, a new password, an email lookup pointing an attacker's address at another
+  organisation's administrator (then a reset link), a reset or invitation token, an API-key lookup.
+- **Decision** (0.4.0).
+  - **A fourth login role, `app_identity`** (`01-roles.sql`, idempotent, dev password only; compose re-applies it on
+    every `up` through `postgres-roles`, PgBouncer re-reads its user list through `pgbouncer-reload`), with its own
+    pool through PgBouncer and its own variable **`IDENTITY_DATABASE_URL`**, given to the **api role only**
+    (required there: the api refuses to start without it; worker and scheduler never touch these tables). NOINHERIT,
+    member of nothing, owns nothing, no USAGE on schema `app`: it cannot name a tenant table.
+  - **Exact grants** (migration 0240, which refuses to run without the role, like 0232):
+
+    | `identity` table | `app_identity` | `app_user` (before -> after) |
+    |---|---|---|
+    | `tenant_directory` | SELECT, UPDATE (`status` only) | SELECT, INSERT, UPDATE -> **SELECT, INSERT** |
+    | `login_identity` | SELECT, INSERT, UPDATE, DELETE | SIUD -> none |
+    | `credential` | SELECT, INSERT, UPDATE | SIU -> **none** (42501) |
+    | `mfa_factor`, `mfa_recovery_code` | SELECT, INSERT, UPDATE, DELETE | SIUD -> none |
+    | `session` | SELECT, INSERT, UPDATE | SIUD -> **none** (42501) |
+    | `api_key_lookup`, `invitation_token`, `external_identity` | SELECT, INSERT, DELETE | SID -> none |
+    | `security_event` | INSERT only (written blind; the api never reads it) | SI -> none |
+    | `password_reset_token`, `mfa_challenge`, `auth_throttle`, `mobile_auth_code`, `mobile_token` | SELECT, INSERT, UPDATE, DELETE | SIUD -> none |
+    | operator tables (ED-58) | none | none |
+
+    `app_user` keeps SELECT on the directory because every role resolves an organisation's status before serving it
+    (the api's guard, the worker's skip, the scheduler's fan-out) and INSERT because `app.provision_tenant` creates the
+    directory row in the tenant's own creation transaction (an INSERT cannot change an existing organisation: the
+    tenant id and the slug are unique). It can no longer change a status: suspend / reactivate write the directory
+    through the sign-in pool. The foreign keys from `identity` into `app` keep working for `app_identity` without any
+    grant on `app`: PostgreSQL runs referential checks and ON DELETE actions as the referenced table's owner.
+  - **The role audit** (`auditRoles`, run by `migrate` and `schema:lint`) checks the three narrow sets **both ways**
+    (a privilege beyond the set and one missing from it, table and column level): `app_identity`, `app_operator`
+    (unchanged set), and `app_user` in schema `identity`.
+  - **Code.** `IdentityDb` (`src/identity/identity-db.ts`, a second `TenancyService` on the new URL, used only through
+    `tx()`; its transaction type `IdentityTx` is branded so a tenant `Tx` cannot be passed where identity rows are
+    written). The auth module (sessions, phone tokens, MFA, throttling, password reset, invitations, user management,
+    API keys, Switch organisation), the bootstrap, the demo seed and the control plane's status change use it; the
+    scan-resolve throttle too (its counters are `auth_throttle` rows). Readiness (`/readyz` on the api) checks the new
+    pool, so a role missing from PgBouncer shows before the first sign-in.
+  - **No transaction spans the two pools.** Each flow orders its commits so that a failure between them never grants
+    access without the tenant side (status checks, audit row) having committed:
+    1. single-use secrets are **spent first**, each in its own sign-in transaction (an MFA attempt and the code's time
+       step or recovery code, the challenge, a reset link, a phone code, a refresh token): if anything after fails,
+       they stay spent (fail closed);
+    2. **revocations commit first** (sign-out, revoke one / all sessions, role change, disable, archive, password
+       reset): an audit row that then fails leaves the session revoked, never alive;
+    3. rows whose **secret leaves the server only with the response or a queued mail** (a session, a token pair, a
+       phone code, an MFA challenge, a reset link) are written when the tenant checks passed; an orphan row whose
+       secret nobody received is useless;
+    4. changes that **add or remove a factor, set a password or re-point an email** are written **last**, in one
+       sign-in transaction at the end of the tenant transaction, after every check and the audit row (accept an
+       invitation, confirm / disable / reset MFA, edit a user's email or status);
+    5. rows whose **foreign key points at a tenant row created in the same transaction** (a new user's email lookup, a
+       new invitation's token, a new API key's lookup) are written **after the tenant commit** (`afterTenantCommit`,
+       new in `tenancy`: it runs after the OUTERMOST tenant transaction commits, also under an Idempotency-Key
+       request): the sign-in pool cannot see an uncommitted row of another connection. If that step fails the request
+       answers 500 with the tenant side committed; Resend invitation (web and operator console) rewrites both the
+       token and the email lookup, which repairs it.
+    The remaining window is a tenant COMMIT that fails after its sign-in transaction committed (one round trip):
+    accepted for the beta.
+  - **Pools never wait on each other in a cycle.** An identity transaction may be opened inside a tenant transaction
+    (another pool), never the reverse; identity callbacks touch only `identity`. A keyed stocktake scan (M3-STK-01)
+    therefore no longer counts its throttle miss inside its own transaction: it borrows a sign-in connection for the
+    moment of the call, and a miss counts even when the request fails.
+- **Rationale.** A role that cannot see schema `app` cannot leak tenant data from a flaw in the sign-in code, and the
+  role every tenant query runs as can no longer read or forge a credential of any organisation: the guarantee does
+  not depend on every query being written correctly. A login role per concern (not `SET ROLE` from `app_user`) keeps
+  the separation one-way, as for `app_operator` (ED-58). Atomicity across the two sides is given up deliberately; the
+  ordering rules keep every failure on the closed side.
+- **Consequences.** New role, variable and PgBouncer user (founder upgrade: `docker compose up -d --build`; elsewhere
+  run `01-roles.sql` as the superuser first; runbook `engineering/database-roles.md`). `bootstrapTenant`, `addUser`,
+  `seedDemoData` and `seedDemoLogins` take both pools; the CLI's `tenant:create` and `seed` need
+  `IDENTITY_DATABASE_URL`. ED-05 is done. No contract change. Tests: AUDIT B.57.
 - **Milestone.** M4 (0.4.0, Cloud beta).
 
 ## ED-63. Full data export: one zip per organisation, every table classified, read under RLS, progress beside the read

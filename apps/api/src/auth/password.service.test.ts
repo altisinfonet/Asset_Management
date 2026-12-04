@@ -4,7 +4,12 @@ import { BREACHED_PASSWORD_LIST } from './data/breached-passwords.js';
 import { PasswordService } from './password.service.js';
 
 const config = (extra: Record<string, string> = {}) =>
-  loadConfig({ NODE_ENV: 'test', DATABASE_URL: 'postgres://u:p@localhost:5432/d', ...extra });
+  loadConfig({
+    NODE_ENV: 'test',
+    DATABASE_URL: 'postgres://u:p@localhost:5432/d',
+    IDENTITY_DATABASE_URL: 'postgres://u:p@localhost:5432/d',
+    ...extra,
+  });
 const fast = { ARGON2_MEMORY_KIB: '64', ARGON2_TIME_COST: '1' };
 
 describe('password policy', () => {

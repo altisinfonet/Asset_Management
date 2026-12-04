@@ -5,6 +5,7 @@ import { Public } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { loadMigrations } from '../db/migrator.js';
+import { IdentityDb } from '../identity/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { getVersionInfo } from '../version.js';
 
@@ -13,6 +14,8 @@ export interface ReadyResponse {
   status: 'ready' | 'not_ready';
   checks: {
     db: { status: 'ok' | 'error'; error?: string };
+    /** The sign-in pool (role app_identity, M4-DB-01): api role only. */
+    identity_db?: { status: 'ok' | 'error'; error?: string };
     migrations: {
       status: 'ok' | 'error';
       applied?: number;
@@ -31,6 +34,7 @@ export class HealthController {
 
   constructor(
     private readonly db: TenancyService,
+    private readonly identity: IdentityDb,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -42,7 +46,9 @@ export class HealthController {
 
   /**
    * Readiness: the database answers AND every migration shipped with this build has been applied
-   * (a new image started before `migrate` finished must not receive traffic). 503 when not ready.
+   * (a new image started before `migrate` finished must not receive traffic), and on the api the sign-in
+   * pool answers too (a role missing from PgBouncer's user list would otherwise only show at the first
+   * sign-in). 503 when not ready.
    */
   @Get('readyz')
   async ready(
@@ -68,6 +74,18 @@ export class HealthController {
       body.checks.db = { status: 'error', error };
       body.checks.migrations = { status: 'error', error: 'not checked: database unavailable' };
       body.status = 'not_ready';
+    }
+    if (this.identity.enabled) {
+      try {
+        await this.identity.ping();
+        body.checks.identity_db = { status: 'ok' };
+      } catch (err) {
+        body.checks.identity_db = {
+          status: 'error',
+          error: err instanceof Error ? err.message : 'unknown',
+        };
+        body.status = 'not_ready';
+      }
     }
     if (body.status !== 'ready') void reply?.status(503);
     return body;

@@ -31,7 +31,10 @@ describe('parseTrustProxy', () => {
 });
 
 describe('TRUST_PROXY in the configuration', () => {
-  const base = { DATABASE_URL: 'postgres://u:p@localhost:5432/d' };
+  const base = {
+    DATABASE_URL: 'postgres://u:p@localhost:5432/d',
+    IDENTITY_DATABASE_URL: 'postgres://u:p@localhost:5432/d',
+  };
 
   it('is false unless set, and validated at startup', () => {
     expect(loadConfig(base).TRUST_PROXY).toBe(false);

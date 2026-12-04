@@ -15,6 +15,7 @@ describe('operator session cookie and CSRF', () => {
     const config = loadConfig({
       NODE_ENV: 'test',
       DATABASE_URL: 'postgres://u:p@127.0.0.1:1/none',
+      IDENTITY_DATABASE_URL: 'postgres://u:p@127.0.0.1:1/none',
       SESSION_COOKIE_SECURE: String(secure),
     });
     return {

@@ -33,6 +33,7 @@ import {
   jobsSchema,
   type FixtureTenant,
   mode,
+  newIdentity,
   newTenancy,
   sleep,
   withClient,
@@ -66,12 +67,18 @@ describe.skipIf(!dbEnabled)(`platform services (${mode})`, () => {
   const config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: env.databaseUrl,
+    IDENTITY_DATABASE_URL: env.identityUrl,
     LOG_LEVEL: 'silent',
     JOBS_POOL_MAX: '4',
     JOBS_SCHEMA: jobsSchema,
   });
   const tenancy = newTenancy();
-  const controlPlane = new ControlPlaneService(tenancy, new AllModulesOnEntitlementSource());
+  const identityDb = newIdentity();
+  const controlPlane = new ControlPlaneService(
+    tenancy,
+    identityDb,
+    new AllModulesOnEntitlementSource(),
+  );
   const runtime = new JobsRuntime(config);
   const registry = new JobHandlerRegistry();
   const master = randomBytes(32);
@@ -140,6 +147,7 @@ describe.skipIf(!dbEnabled)(`platform services (${mode})`, () => {
     await runtime.onApplicationShutdown();
     smtp?.close();
     await tenancy.onModuleDestroy();
+    await identityDb.close();
   });
 
   // ------------------------------------------------------------------ PLAT-06 jobs

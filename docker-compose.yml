@@ -96,7 +96,8 @@ services:
 
   # One-shot: tells the running PgBouncer to re-read pgbouncer.ini and userlist.txt on every `up`. Both are mounted
   # files, and a change to them (a new role such as app_operator, ED-58) does not recreate the container, so without
-  # this a long-running PgBouncer keeps the old list and refuses the new role ("SASL authentication failed").
+  # this a long-running PgBouncer keeps the old list and refuses the new role ("SASL authentication failed"; the same
+  # for app_identity, ED-61).
   pgbouncer-reload:
     image: postgres:18
     environment:
@@ -206,7 +207,12 @@ services:
         GIT_SHA: ${GIT_SHA:-dev}
     command: ['api']
     init: true
-    environment: *api-env
+    environment:
+      <<: *api-env
+      # The sign-in role (M4-DB-01, ED-61): passwords, sessions, phone tokens, MFA, throttling, reset and invitation
+      # tokens live on their own role `app_identity` and pool, through PgBouncer. The api role ONLY: worker and
+      # scheduler never touch these tables (DATABASE_URL's app_user can no longer read them).
+      IDENTITY_DATABASE_URL: postgres://app_identity:dev@pgbouncer:6432/app
     secrets: [master_key]
     ports:
       - '${API_PORT:-3000}:3000'

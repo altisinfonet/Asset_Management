@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
-import { TenancyService, type Tx } from '../tenancy/index.js';
+import { IdentityDb } from '../identity/index.js';
 
 /** Hash used in bucket names, so the throttle table never holds an email address. */
 export const bucketKey = (value: string): string =>
@@ -12,15 +12,19 @@ export const bucketKey = (value: string): string =>
  * Fixed-window counters in `identity.auth_throttle` (M1-AUTH-02). The backlog names Redis; there is
  * no Redis in the M1 stack, so the counters live in PostgreSQL behind this one service and Redis can
  * replace it without touching callers. Used for failed logins per account and per IP, MFA attempts,
- * password-reset requests and invitation lookups. A window is `AUTH_THROTTLE_WINDOW_MINUTES`; the
- * lockout lasts until the window ends.
+ * password-reset requests, invitation lookups and scan-resolve misses. A window is
+ * `AUTH_THROTTLE_WINDOW_MINUTES`; the lockout lasts until the window ends.
+ *
+ * Every call is its own short transaction on the sign-in pool (role `app_identity`, M4-DB-01, ED-61). A caller
+ * that holds a tenant transaction (a keyed stocktake scan, M3-STK-01) borrows a connection of that OTHER pool for
+ * the moment of the call, so many parallel scans can never exhaust one pool by waiting on themselves.
  */
 @Injectable()
 export class ThrottleService {
   private readonly windowMs: number;
 
   constructor(
-    private readonly tenancy: TenancyService,
+    private readonly identity: IdentityDb,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
     this.windowMs = config.AUTH_THROTTLE_WINDOW_MINUTES * 60_000;
@@ -37,7 +41,7 @@ export class ThrottleService {
   /** Seconds until the bucket may be used again, or 0 when it is under `max` in this window. */
   async blockedFor(bucket: string, max: number): Promise<number> {
     const { start, endsInSeconds } = this.window();
-    const rows = await this.tenancy.withPreTenantTx(
+    const rows = await this.identity.tx(
       (trx) =>
         trx.$queryRaw<Array<{ hits: number }>>`
         select hits from identity.auth_throttle where bucket = ${bucket} and window_start = ${start}`,
@@ -48,7 +52,7 @@ export class ThrottleService {
   /** Counts one event (a failure, a request) in the current window; returns the new count. */
   async hit(bucket: string): Promise<number> {
     const { start } = this.window();
-    const rows = await this.tenancy.withPreTenantTx(async (trx) => {
+    const rows = await this.identity.tx(async (trx) => {
       const result = await trx.$queryRaw<Array<{ hits: number }>>`
         insert into identity.auth_throttle (bucket, window_start, hits) values (${bucket}, ${start}, 1)
         on conflict (bucket, window_start) do update set hits = identity.auth_throttle.hits + 1
@@ -62,31 +66,9 @@ export class ThrottleService {
     return rows[0]?.hits ?? 1;
   }
 
-  /**
-   * {@link blockedFor} and {@link hit} inside a transaction the caller already holds (the counters
-   * are plain `identity` rows without RLS). A request that runs in a keyed transaction (Idempotency-Key)
-   * must not open a second connection per scan: under many parallel scans the pool would run dry
-   * with every request holding one connection and waiting for another (M3-STK-01).
-   */
-  async blockedForIn(trx: Tx, bucket: string, max: number): Promise<number> {
-    const { start, endsInSeconds } = this.window();
-    const rows = await trx.$queryRaw<Array<{ hits: number }>>`
-      select hits from identity.auth_throttle where bucket = ${bucket} and window_start = ${start}`;
-    return (rows[0]?.hits ?? 0) >= max ? endsInSeconds : 0;
-  }
-
-  async hitIn(trx: Tx, bucket: string): Promise<number> {
-    const { start } = this.window();
-    const rows = await trx.$queryRaw<Array<{ hits: number }>>`
-      insert into identity.auth_throttle (bucket, window_start, hits) values (${bucket}, ${start}, 1)
-      on conflict (bucket, window_start) do update set hits = identity.auth_throttle.hits + 1
-      returning hits`;
-    return rows[0]?.hits ?? 1;
-  }
-
   /** Clears a bucket (successful login). */
   async reset(bucket: string): Promise<void> {
-    await this.tenancy.withPreTenantTx(
+    await this.identity.tx(
       (trx) => trx.$executeRaw`delete from identity.auth_throttle where bucket = ${bucket}`,
     );
   }

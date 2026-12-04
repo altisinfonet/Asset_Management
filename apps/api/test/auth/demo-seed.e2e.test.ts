@@ -13,6 +13,7 @@ import {
   codeAt,
   dbEnabled,
   newTenancy,
+  newIdentity,
   ownerTenantSql,
   startApp,
   testPorts,
@@ -22,6 +23,8 @@ import {
 /** M1-AUTH-04: "seed users include one MFA-enrolled Owner for demos". Uses its own tenant (`<slug>.example` users). */
 describe.skipIf(!dbEnabled)('demo logins from the seed', () => {
   const tenancy = newTenancy();
+  const identity = newIdentity();
+  const dbs = { tenancy, identity };
   let app: NestFastifyApplication;
   beforeAll(async () => {
     ({ app } = await startApp());
@@ -29,11 +32,12 @@ describe.skipIf(!dbEnabled)('demo logins from the seed', () => {
   afterAll(async () => {
     await app.close();
     await tenancy.onModuleDestroy();
+    await identity.close();
   });
 
   it('gives every demo user a password, and the Owner an enrolled authenticator', async () => {
     const slug = `demo-${uniq()}`;
-    const boot = await bootstrapTenant(tenancy, {
+    const boot = await bootstrapTenant(dbs, {
       name: 'Demo',
       slug,
       adminEmail: `owner@${slug}.example`,
@@ -44,7 +48,7 @@ describe.skipIf(!dbEnabled)('demo logins from the seed', () => {
         where: { email: `owner@${slug}.example` },
         data: { status: 'active' },
       });
-      await addUser(trx, boot.tenantId, {
+      await addUser(trx, identity, boot.tenantId, {
         email: `viewer@${slug}.example`,
         displayName: 'V',
         roleKey: 'viewer',
@@ -52,14 +56,14 @@ describe.skipIf(!dbEnabled)('demo logins from the seed', () => {
       });
     });
 
-    const first = await seedDemoLogins(tenancy, { secretBox: testPorts.secretBox, slugs: [slug] });
+    const first = await seedDemoLogins(dbs, { secretBox: testPorts.secretBox, slugs: [slug] });
     expect(first.credentialed[slug]?.sort()).toEqual([
       `owner@${slug}.example`,
       `viewer@${slug}.example`,
     ]);
     expect(first.mfaEnrolled).toEqual([`owner@${slug}.example`]);
     // Idempotent: nothing changes the second time.
-    const second = await seedDemoLogins(tenancy, { secretBox: testPorts.secretBox, slugs: [slug] });
+    const second = await seedDemoLogins(dbs, { secretBox: testPorts.secretBox, slugs: [slug] });
     expect(second.credentialed[slug]).toBeUndefined();
     expect(second.mfaEnrolled).toEqual([]);
 

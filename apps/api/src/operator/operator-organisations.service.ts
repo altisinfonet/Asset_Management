@@ -4,12 +4,12 @@ import { bootstrapTenant, slugify } from '../bootstrap/bootstrap-tenant.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { ControlPlaneService, type TenantStatus } from '../control-plane/index.js';
-import { generateToken, hashToken } from '../identity/index.js';
+import { generateToken, hashToken, IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import type { GuideStatus } from '../onboarding/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
-import { asBytes, TenancyService, type Tx } from '../tenancy/index.js';
+import { afterTenantCommit, asBytes, TenancyService, type Tx } from '../tenancy/index.js';
 import { type OperatorAction, OperatorAuditService } from './operator-audit.service.js';
 import type { OperatorContext } from './operator-context.js';
 import { OPERATOR_DB, type OperatorDb, operatorTx } from './operator-db.js';
@@ -102,6 +102,7 @@ export class OperatorOrganisationsService {
   constructor(
     @Inject(OPERATOR_DB) private readonly db: OperatorDb,
     private readonly tenancy: TenancyService,
+    private readonly identity: IdentityDb,
     private readonly controlPlane: ControlPlaneService,
     private readonly audit: OperatorAuditService,
     @Inject(MAIL_SENDER) private readonly mail: MailSender,
@@ -345,7 +346,7 @@ export class OperatorOrganisationsService {
         if (taken)
           throw problem.conflict(`An organisation with the slug "${slug}" already exists.`);
         const result = await bootstrapTenant(
-          this.tenancy,
+          { tenancy: this.tenancy, identity: this.identity },
           {
             name: input.name,
             adminEmail: ownerEmail,
@@ -428,11 +429,13 @@ export class OperatorOrganisationsService {
           const ids = previous.map((p) => p.id);
           if (ids.length > 0) {
             // The old link dies; a fresh single-use token with a new expiry replaces it.
-            await trx.invitation_token.deleteMany({ where: { invitation_id: { in: ids } } });
             await trx.invitation.updateMany({
               where: { id: { in: ids } },
               data: { status: 'revoked' },
             });
+            await this.identity.tx((itx) =>
+              itx.invitation_token.deleteMany({ where: { invitation_id: { in: ids } } }),
+            );
           }
           const roleId =
             previous[0]?.role_id ??
@@ -455,14 +458,28 @@ export class OperatorOrganisationsService {
               expires_at: expiresAt,
             },
           });
-          await trx.invitation_token.create({
-            data: {
-              token_hash: asBytes(hashToken(token)),
-              tenant_id: tenantId,
-              invitation_id: invitationId,
-              expires_at: expiresAt,
-            },
-          });
+          // ED-61: the token row points at the new invitation, so it is written once this transaction
+          // committed; with it the owner's email lookup is (re)written, which repairs a bootstrap whose
+          // sign-in step failed after its tenant transaction.
+          const ownerId = found.id;
+          const ownerEmail = found.email.toLowerCase();
+          afterTenantCommit(() =>
+            this.identity.tx(async (itx) => {
+              await itx.login_identity.upsert({
+                where: { tenant_id_user_id: { tenant_id: tenantId, user_id: ownerId } },
+                create: { tenant_id: tenantId, user_id: ownerId, email_lower: ownerEmail },
+                update: {},
+              });
+              await itx.invitation_token.create({
+                data: {
+                  token_hash: asBytes(hashToken(token)),
+                  tenant_id: tenantId,
+                  invitation_id: invitationId,
+                  expires_at: expiresAt,
+                },
+              });
+            }),
+          );
           const tenant = await trx.tenant.findUniqueOrThrow({
             where: { id: tenantId },
             select: { name: true },

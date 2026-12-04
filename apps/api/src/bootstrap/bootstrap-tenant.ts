@@ -1,8 +1,14 @@
 import { z } from 'zod';
-import { generateToken, hashToken } from '../identity/index.js';
+import { generateToken, hashToken, type IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { offerOnboarding } from '../onboarding/index.js';
-import { asBytes, isUniqueViolation, type TenancyService, type Tx } from '../tenancy/index.js';
+import {
+  afterTenantCommit,
+  asBytes,
+  isUniqueViolation,
+  type TenancyService,
+  type Tx,
+} from '../tenancy/index.js';
 
 export const DEFAULT_CATEGORIES = [
   { name: 'Laptops', tag_prefix: 'LAP' },
@@ -58,6 +64,15 @@ export interface BootstrapTenantOptions {
   offerSetupGuide?: boolean;
 }
 
+/**
+ * The two pools a bootstrap writes through: the tenant data as `app_user` (or the owner in the demo seed) and
+ * the sign-in rows (the admin's email lookup and invitation token) as `app_identity` (M4-DB-01, ED-61).
+ */
+export interface BootstrapDatabases {
+  tenancy: TenancyService;
+  identity: IdentityDb;
+}
+
 export function slugify(name: string): string {
   const slug = name
     .toLowerCase()
@@ -72,13 +87,16 @@ export function slugify(name: string): string {
 /**
  * Creates a tenant with everything it needs to be usable (M1-TEN-09): tenant row, default company,
  * built-in roles and status labels (app.provision_tenant), default categories, and the first
- * administrator (invited, role tenant_admin, invitation token). One transaction, so a failure
- * leaves nothing behind. Idempotent per slug: a second call returns the existing tenant and only
- * adds what is missing. This is the ONE code path for Cloud signup, the CLI and the Self-hosted
- * first run.
+ * administrator (invited, role tenant_admin, invitation token). The tenant side is one transaction,
+ * so a failure there leaves nothing behind; the administrator's email lookup and invitation token
+ * are rows of the sign-in pool whose foreign keys point at rows of that transaction, so they are
+ * written right after it commits (ED-61: if that step fails, the call throws and the operator
+ * console's Resend invitation writes both again). Idempotent per slug: a second call returns the
+ * existing tenant and only adds what is missing. This is the ONE code path for Cloud signup, the
+ * CLI and the Self-hosted first run.
  */
 export async function bootstrapTenant(
-  tenancy: TenancyService,
+  db: BootstrapDatabases,
   rawInput: BootstrapTenantInput,
   options: BootstrapTenantOptions = {},
 ): Promise<BootstrapTenantResult> {
@@ -90,7 +108,7 @@ export async function bootstrapTenant(
 
   for (let attempt = 0; ; attempt++) {
     try {
-      return await bootstrapOnce(tenancy, input, slug, options);
+      return await bootstrapOnce(db, input, slug, options);
     } catch (err) {
       // Two concurrent bootstraps of the same slug: the loser retries as "already exists".
       if (attempt === 0 && isUniqueViolation(err)) continue;
@@ -100,7 +118,7 @@ export async function bootstrapTenant(
 }
 
 async function bootstrapOnce(
-  tenancy: TenancyService,
+  { tenancy, identity }: BootstrapDatabases,
   input: z.output<typeof inputSchema>,
   slug: string,
   options: BootstrapTenantOptions,
@@ -118,7 +136,7 @@ async function bootstrapOnce(
     await ensureDefaultCategories(trx, tenantId);
     // M2-TAG-02: the fixed label templates (own function, idempotent; also fills a tenant that lacks them)
     await trx.$executeRaw`select app.seed_label_templates(${tenantId}::uuid)`;
-    const admin = await ensureAdmin(trx, tenantId, input.adminEmail, input.adminName);
+    const admin = await ensureAdmin(trx, identity, tenantId, input.adminEmail, input.adminName);
 
     if (created) {
       // M4-TOPS-03 (ED-60): the set-up guide and the activation events start with the organisation.
@@ -176,9 +194,13 @@ export async function ensureDefaultCategories(trx: Tx, tenantId: string): Promis
   });
 }
 
-/** Adds a login-capable user with one role at tenant scope (and its login identity). Returns the user id. */
+/**
+ * Adds a login-capable user with one role at tenant scope (and its login identity, written on the sign-in
+ * pool once the caller's tenant transaction committed: ED-61). Returns the user id.
+ */
 export async function addUser(
   trx: Tx,
+  identity: IdentityDb,
   tenantId: string,
   user: { email: string; displayName: string; roleKey: string; status: 'invited' | 'active' },
 ): Promise<string> {
@@ -206,14 +228,19 @@ export async function addUser(
       scope_type: 'tenant',
     },
   });
-  await trx.login_identity.create({
-    data: { tenant_id: tenantId, user_id: userId, email_lower: email },
-  });
+  afterTenantCommit(() =>
+    identity.tx((itx) =>
+      itx.login_identity.create({
+        data: { tenant_id: tenantId, user_id: userId, email_lower: email },
+      }),
+    ),
+  );
   return userId;
 }
 
 async function ensureAdmin(
   trx: Tx,
+  identity: IdentityDb,
   tenantId: string,
   email: string,
   displayName: string | undefined,
@@ -224,7 +251,7 @@ async function ensureAdmin(
     where lower(email) = ${email} and archived_at is null limit 1`;
   if (existing) return { userId: existing.id };
 
-  const userId = await addUser(trx, tenantId, {
+  const userId = await addUser(trx, identity, tenantId, {
     email,
     displayName: displayName ?? email.split('@')[0]!,
     roleKey: 'tenant_admin',
@@ -248,13 +275,17 @@ async function ensureAdmin(
     },
   });
   const invitationToken = generateToken();
-  await trx.invitation_token.create({
-    data: {
-      token_hash: asBytes(hashToken(invitationToken)),
-      tenant_id: tenantId,
-      invitation_id: invitationId,
-      expires_at: expiresAt,
-    },
-  });
+  afterTenantCommit(() =>
+    identity.tx((itx) =>
+      itx.invitation_token.create({
+        data: {
+          token_hash: asBytes(hashToken(invitationToken)),
+          tenant_id: tenantId,
+          invitation_id: invitationId,
+          expires_at: expiresAt,
+        },
+      }),
+    ),
+  );
   return { userId, invitationToken };
 }

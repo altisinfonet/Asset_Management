@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
-import { generateToken, hashToken } from '../identity/index.js';
+import { generateToken, hashToken, IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import {
   assertIfMatch,
@@ -14,6 +14,7 @@ import {
 } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
 import {
+  afterTenantCommit,
   asBytes,
   isUniqueViolation,
   type Prisma,
@@ -55,11 +56,15 @@ type UserListFilters = { status?: string; role_id?: string; q?: string; archived
  *  - the last active administrator cannot be removed, demoted, disabled or archived (409);
  *  - role changes, disabling and archiving revoke the user's sessions;
  *  - revoking an invitation archives the never-activated account (ED-14).
+ * The sign-in rows (email lookup, invitation token, sessions, MFA) live on the sign-in pool (M4-DB-01, ED-61):
+ * they change in an identity transaction at the END of the tenant one, after every check; a row whose foreign key
+ * points at a user or invitation created in this transaction is written once it committed ({@link afterTenantCommit}).
  */
 @Injectable()
 export class UsersService {
   constructor(
     private readonly tenancy: TenancyService,
+    private readonly identity: IdentityDb,
     private readonly policy: PolicyService,
     private readonly sessions: SessionService,
     private readonly mfa: MfaService,
@@ -360,14 +365,19 @@ export class UsersService {
             created_by: auth.userId,
           })),
         });
-        await trx.login_identity.create({
-          data: {
-            tenant_id: auth.tenantId,
-            user_id: userId,
-            email_lower: email,
-            status: status === 'disabled' ? 'disabled' : 'active',
-          },
-        });
+        // The email lookup points at the new user row: written once this transaction committed (ED-61).
+        afterTenantCommit(() =>
+          this.identity.tx((itx) =>
+            itx.login_identity.create({
+              data: {
+                tenant_id: auth.tenantId,
+                user_id: userId,
+                email_lower: email,
+                status: status === 'disabled' ? 'disabled' : 'active',
+              },
+            }),
+          ),
+        );
         await this.audit.write(trx, {
           action: 'user.created',
           entityType: 'user',
@@ -425,7 +435,12 @@ export class UsersService {
     }
   }
 
-  /** Creates an invitation row and its single-use token (hashed). Replaces any earlier invitation's token. */
+  /**
+   * Creates an invitation row and its single-use token (hashed). Replaces any earlier invitation's token. The token
+   * row points at the new invitation row, so it is written once the tenant transaction committed (ED-61); the
+   * mail queued in that transaction is sent by the worker after the commit, so the link works when it arrives.
+   * The email lookup of the invited user is (re)written with it: a resend also repairs a missing one.
+   */
   private async issueInvitation(trx: Tx, auth: AuthContext, userId: string, roleId: string) {
     const token = generateToken();
     const expiresAt = new Date(Date.now() + this.config.INVITATION_TTL_DAYS * 86_400_000);
@@ -445,14 +460,24 @@ export class UsersService {
         created_by: auth.userId,
       },
     });
-    await trx.invitation_token.create({
-      data: {
-        token_hash: asBytes(hashToken(token)),
-        tenant_id: auth.tenantId,
-        invitation_id: invitationId,
-        expires_at: expiresAt,
-      },
-    });
+    const tenantId = auth.tenantId;
+    afterTenantCommit(() =>
+      this.identity.tx(async (itx) => {
+        await itx.login_identity.upsert({
+          where: { tenant_id_user_id: { tenant_id: tenantId, user_id: userId } },
+          create: { tenant_id: tenantId, user_id: userId, email_lower: lowerEmail(user.email) },
+          update: {},
+        });
+        await itx.invitation_token.create({
+          data: {
+            token_hash: asBytes(hashToken(token)),
+            tenant_id: tenantId,
+            invitation_id: invitationId,
+            expires_at: expiresAt,
+          },
+        });
+      }),
+    );
     return { token, expiresAt, invitationId };
   }
 
@@ -499,6 +524,9 @@ export class UsersService {
 
         let revokeSessions = false;
         let roleChanged = false;
+        // ED-61: the sign-in rows change at the end, after every check below.
+        let loginEmail: string | undefined;
+        let loginStatus: 'active' | 'disabled' | undefined;
         const data: Prisma.user_accountUpdateInput = { updated_by: auth.userId };
         if (body.display_name !== undefined) data.display_name = body.display_name;
         if (body.locale !== undefined) data.locale = body.locale;
@@ -514,10 +542,7 @@ export class UsersService {
           });
           if (taken > 0) throw problem.conflict('A user with this email already exists.');
           data.email = email;
-          await trx.login_identity.updateMany({
-            where: { user_id: id },
-            data: { email_lower: email },
-          });
+          loginEmail = email;
         }
 
         if (body.status !== undefined && body.status !== user.status) {
@@ -536,22 +561,18 @@ export class UsersService {
           if (body.status === 'disabled') {
             if (this.isAdmin(before) && user.status === 'active')
               await this.assertAnotherAdmin(trx, id);
-            await trx.login_identity.updateMany({
-              where: { user_id: id },
-              data: { status: 'disabled' },
-            });
+            loginStatus = 'disabled';
             revokeSessions = true;
           } else {
-            const credential = await trx.credential.count({ where: { user_id: id } });
+            const credential = await this.identity.tx((itx) =>
+              itx.credential.count({ where: { user_id: id } }),
+            );
             if (credential === 0) {
               throw problem.conflict(
                 'This user never accepted the invitation. Resend it instead of activating the account.',
               );
             }
-            await trx.login_identity.updateMany({
-              where: { user_id: id },
-              data: { status: 'active' },
-            });
+            loginStatus = 'active';
           }
           data.status = body.status;
         }
@@ -614,16 +635,25 @@ export class UsersService {
 
         const updated = await trx.user_account.update({ where: { id }, data });
         const after = await loadGrants(trx, id);
-        let revoked = 0;
-        if (revokeSessions) {
+        const revoked = await this.identity.tx(async (itx) => {
+          if (loginEmail !== undefined || loginStatus !== undefined) {
+            await itx.login_identity.updateMany({
+              where: { user_id: id },
+              data: {
+                ...(loginEmail !== undefined ? { email_lower: loginEmail } : {}),
+                ...(loginStatus !== undefined ? { status: loginStatus } : {}),
+              },
+            });
+          }
+          if (!revokeSessions) return 0;
           // Editing yourself must not sign you out of the request you are making.
-          revoked = await this.sessions.revokeAll(
-            trx,
+          return this.sessions.revokeAll(
+            itx,
             auth.tenantId,
             id,
             id === auth.userId ? (auth.sessionId ?? undefined) : undefined,
           );
-        }
+        });
         await this.audit.write(trx, {
           action: roleChanged ? 'user.role_changed' : 'user.updated',
           entityType: 'user',
@@ -666,17 +696,24 @@ export class UsersService {
         where: { id },
         data: { status: 'disabled', archived_at: new Date(), updated_by: auth.userId },
       });
-      // Free the address (unique per tenant) and stop any further sign-in.
-      await trx.login_identity.deleteMany({ where: { user_id: id } });
       await trx.invitation.updateMany({
         where: { user_id: id, status: 'pending' },
         data: { status: 'revoked' },
       });
-      await trx.invitation_token.deleteMany({
-        where: { tenant_id: auth.tenantId, invitation: { user_id: id } },
+      const invitationIds = (
+        await trx.invitation.findMany({ where: { user_id: id }, select: { id: true } })
+      ).map((i) => i.id);
+      // Free the address (unique per tenant) and stop any further sign-in (one sign-in transaction, ED-61).
+      const revoked = await this.identity.tx(async (itx) => {
+        await itx.login_identity.deleteMany({ where: { user_id: id } });
+        if (invitationIds.length > 0) {
+          await itx.invitation_token.deleteMany({
+            where: { tenant_id: auth.tenantId, invitation_id: { in: invitationIds } },
+          });
+        }
+        await itx.password_reset_token.deleteMany({ where: { user_id: id } });
+        return this.sessions.revokeAll(itx, auth.tenantId, id);
       });
-      await trx.password_reset_token.deleteMany({ where: { user_id: id } });
-      const revoked = await this.sessions.revokeAll(trx, auth.tenantId, id);
       await this.audit.write(trx, {
         action: 'user.archived',
         entityType: 'user',
@@ -753,11 +790,13 @@ export class UsersService {
           data: { updated_by: auth.userId },
         });
         const after = await loadGrants(trx, id);
-        const revoked = await this.sessions.revokeAll(
-          trx,
-          auth.tenantId,
-          id,
-          id === auth.userId ? (auth.sessionId ?? undefined) : undefined,
+        const revoked = await this.identity.tx((itx) =>
+          this.sessions.revokeAll(
+            itx,
+            auth.tenantId,
+            id,
+            id === auth.userId ? (auth.sessionId ?? undefined) : undefined,
+          ),
         );
         await this.audit.write(trx, {
           action: 'user.role_assigned',
@@ -831,11 +870,13 @@ export class UsersService {
         data: { updated_by: auth.userId },
       });
       const after = await loadGrants(trx, id);
-      const revoked = await this.sessions.revokeAll(
-        trx,
-        auth.tenantId,
-        id,
-        id === auth.userId ? (auth.sessionId ?? undefined) : undefined,
+      const revoked = await this.identity.tx((itx) =>
+        this.sessions.revokeAll(
+          itx,
+          auth.tenantId,
+          id,
+          id === auth.userId ? (auth.sessionId ?? undefined) : undefined,
+        ),
       );
       await this.audit.write(trx, {
         action: 'user.role_removed',
@@ -880,8 +921,10 @@ export class UsersService {
       });
       if (!previous) throw problem.conflict('This user has no pending or expired invitation.');
       // The old link dies; a fresh single-use token with a new expiry replaces it.
-      await trx.invitation_token.deleteMany({ where: { invitation_id: previous.id } });
       await trx.invitation.update({ where: { id: previous.id }, data: { status: 'revoked' } });
+      await this.identity.tx((itx) =>
+        itx.invitation_token.deleteMany({ where: { invitation_id: previous.id } }),
+      );
       const issued = await this.issueInvitation(trx, auth, id, previous.role_id);
       const tenant = await trx.tenant.findUniqueOrThrow({
         where: { id: auth.tenantId },
@@ -917,13 +960,15 @@ export class UsersService {
         throw problem.conflict('This user has no pending or expired invitation.');
       const ids = invitations.map((i) => i.id);
       await trx.invitation.updateMany({ where: { id: { in: ids } }, data: { status: 'revoked' } });
-      await trx.invitation_token.deleteMany({ where: { invitation_id: { in: ids } } });
       // The account was never activated: archive it (and free its address), like archiveUser.
       await trx.user_account.update({
         where: { id },
         data: { status: 'disabled', archived_at: new Date(), updated_by: auth.userId },
       });
-      await trx.login_identity.deleteMany({ where: { user_id: id } });
+      await this.identity.tx(async (itx) => {
+        await itx.invitation_token.deleteMany({ where: { invitation_id: { in: ids } } });
+        await itx.login_identity.deleteMany({ where: { user_id: id } });
+      });
       await this.audit.write(trx, {
         action: 'invitation.revoked',
         entityType: 'user',
@@ -948,21 +993,27 @@ export class UsersService {
       if (id === auth.userId) {
         throw problem.conflict('You cannot reset your own MFA this way. Use DELETE /v1/auth/mfa.');
       }
-      await this.mfa.removeAll(trx, id);
-      const revoked = await this.sessions.revokeAll(trx, auth.tenantId, id);
+      // Sessions end first (fail closed); the factor goes last, after the flag and the audit row (ED-61).
+      const revoked = await this.identity.tx((itx) =>
+        this.sessions.revokeAll(itx, auth.tenantId, id),
+      );
+      await this.mfa.setEnabled(trx, id, false);
       await this.audit.write(trx, {
         action: 'auth.mfa.reset',
         entityType: 'user',
         entityId: id,
         meta: { by: auth.userId, email: user.email, sessions_revoked: revoked },
       });
+      await this.identity.tx((itx) => this.mfa.removeAll(itx, id));
     });
   }
 
   async listUserSessions(auth: AuthContext, id: string): Promise<{ data: SessionInfoDto[] }> {
     return this.tx(auth, async (trx) => {
       await this.loadManageable(trx, auth, id);
-      const rows = await this.sessions.listActive(trx, auth.tenantId, id);
+      const rows = await this.identity.tx((itx) =>
+        this.sessions.listActive(itx, auth.tenantId, id),
+      );
       return { data: rows.map((r) => sessionInfoDto(r, null)) };
     });
   }
@@ -970,7 +1021,10 @@ export class UsersService {
   async revokeUserSession(auth: AuthContext, id: string, sessionId: string): Promise<void> {
     await this.tx(auth, async (trx) => {
       await this.loadManageable(trx, auth, id);
-      if (!(await this.sessions.revokeOne(trx, auth.tenantId, id, sessionId))) {
+      const revoked = await this.identity.tx((itx) =>
+        this.sessions.revokeOne(itx, auth.tenantId, id, sessionId),
+      );
+      if (!revoked) {
         throw problem.notFound('Session not found.');
       }
       await this.audit.write(trx, {

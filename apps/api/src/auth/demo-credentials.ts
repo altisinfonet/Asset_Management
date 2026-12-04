@@ -1,6 +1,7 @@
 import { hash } from '@node-rs/argon2';
 import { uuidv7 } from '../ids/uuidv7.js';
 import type { SecretBox } from '../ports/index.js';
+import type { IdentityDb } from '../identity/index.js';
 import { asBytes, type TenancyService } from '../tenancy/index.js';
 import { hashRecoveryCode, RECOVERY_CODE_COUNT } from './mfa.service.js';
 import { base32Decode } from './totp.js';
@@ -26,10 +27,11 @@ export interface DemoLoginsResult {
  * Gives the demo users of `seedDemoData` a way to sign in (M1-AUTH-04: "seed users include one
  * MFA-enrolled Owner for demos"): a password credential for every demo user, and a confirmed TOTP
  * factor (known secret, recovery codes generated and thrown away) for each tenant's Owner. Idempotent:
- * a user that already has a credential is untouched. Runs inside each tenant's transaction.
+ * a user that already has a credential is untouched. Runs inside each tenant's transaction; the credential,
+ * factor and codes are written on the sign-in pool (M4-DB-01, ED-61), the `mfa_enabled` flag in the tenant.
  */
 export async function seedDemoLogins(
-  tenancy: TenancyService,
+  { tenancy, identity }: { tenancy: TenancyService; identity: IdentityDb },
   opts: { secretBox: SecretBox; password?: string; slugs?: readonly string[] },
 ): Promise<DemoLoginsResult> {
   const password = opts.password ?? DEMO_PASSWORD;
@@ -52,39 +54,43 @@ export async function seedDemoLogins(
       });
       for (const user of users) {
         if (user.status !== 'active') continue;
-        const has = await trx.credential.count({ where: { user_id: user.id } });
-        if (has === 0) {
-          await trx.credential.create({
+        const added = await identity.tx(async (itx) => {
+          const has = await itx.credential.count({ where: { user_id: user.id } });
+          if (has > 0) return false;
+          await itx.credential.create({
             data: { tenant_id: tenant.tenant_id, user_id: user.id, password_hash: passwordHash },
           });
-          (result.credentialed[tenant.slug] ??= []).push(user.email);
-        }
+          return true;
+        });
+        if (added) (result.credentialed[tenant.slug] ??= []).push(user.email);
         if (user.email === `owner@${domain}` && !user.mfa_enabled) {
           const secret = base32Decode(DEMO_OWNER_TOTP_SECRET);
           const ciphertext = await opts.secretBox.encrypt(
             secret,
             `mfa-totp:${tenant.tenant_id}:${user.id}`,
           );
-          await trx.mfa_factor.deleteMany({ where: { user_id: user.id } });
-          await trx.mfa_factor.create({
-            data: {
-              id: uuidv7(),
-              tenant_id: tenant.tenant_id,
-              user_id: user.id,
-              type: 'totp',
-              label: 'Demo authenticator',
-              secret_encrypted: asBytes(ciphertext),
-              confirmed_at: new Date(),
-            },
-          });
-          await trx.mfa_recovery_code.deleteMany({ where: { user_id: user.id } });
-          await trx.mfa_recovery_code.createMany({
-            data: Array.from({ length: RECOVERY_CODE_COUNT }, (_, i) => ({
-              id: uuidv7(),
-              tenant_id: tenant.tenant_id,
-              user_id: user.id,
-              code_hash: asBytes(hashRecoveryCode(`DEMO-${tenant.slug}-${i}-${uuidv7()}`)),
-            })),
+          await identity.tx(async (itx) => {
+            await itx.mfa_factor.deleteMany({ where: { user_id: user.id } });
+            await itx.mfa_factor.create({
+              data: {
+                id: uuidv7(),
+                tenant_id: tenant.tenant_id,
+                user_id: user.id,
+                type: 'totp',
+                label: 'Demo authenticator',
+                secret_encrypted: asBytes(ciphertext),
+                confirmed_at: new Date(),
+              },
+            });
+            await itx.mfa_recovery_code.deleteMany({ where: { user_id: user.id } });
+            await itx.mfa_recovery_code.createMany({
+              data: Array.from({ length: RECOVERY_CODE_COUNT }, (_, i) => ({
+                id: uuidv7(),
+                tenant_id: tenant.tenant_id,
+                user_id: user.id,
+                code_hash: asBytes(hashRecoveryCode(`DEMO-${tenant.slug}-${i}-${uuidv7()}`)),
+              })),
+            });
           });
           await trx.user_account.update({ where: { id: user.id }, data: { mfa_enabled: true } });
           result.mfaEnrolled.push(user.email);

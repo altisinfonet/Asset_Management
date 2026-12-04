@@ -4,10 +4,11 @@ import { join } from 'node:path';
 import type { Type } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createApiApp } from '../../src/app.js';
+import { IdentityDb } from '../../src/identity/index.js';
 import { bootstrapTenant } from '../../src/bootstrap/bootstrap-tenant.js';
 import { loadConfig } from '../../src/config/env.js';
 import { base32Decode, hotp, totpStep } from '../../src/auth/totp.js';
-import { dbEnabled, env, jobsSchema, newTenancy, withClient } from '../support/db.js';
+import { dbEnabled, env, jobsSchema, newIdentity, newTenancy, withClient } from '../support/db.js';
 import { observe } from '../support/contract-observer.js';
 import { testPorts, TestPortsModule } from '../support/test-ports.js';
 import type { TenancyService } from '../../src/tenancy/index.js';
@@ -44,6 +45,7 @@ export async function startApp(
   const config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: env.databaseUrl!,
+    IDENTITY_DATABASE_URL: env.identityUrl!,
     // E2E_LOG_LEVEL=error shows the server side of an unexpected 500 while diagnosing a run
     LOG_LEVEL: process.env.E2E_LOG_LEVEL ?? 'silent',
     GIT_SHA: 'e2e',
@@ -190,12 +192,15 @@ export async function createTenant(
   const id = uniq();
   const slug = `a-${label.toLowerCase()}-${id}`;
   const adminEmail = opts.adminEmail ?? `admin-${id}@${slug}.example`;
-  const boot = await bootstrapTenant(tenancy, {
-    name: `Tenant ${label} ${id}`,
-    slug,
-    adminEmail,
-    adminName: `Admin ${label}`,
-  });
+  const boot = await bootstrapTenant(
+    { tenancy, identity: app.get(IdentityDb) },
+    {
+      name: `Tenant ${label} ${id}`,
+      slug,
+      adminEmail,
+      adminName: `Admin ${label}`,
+    },
+  );
   const adminPassword = newPassword();
   const admin = new Client(app);
   const res = await admin.post('/v1/auth/invitations/accept', {
@@ -322,4 +327,4 @@ export const setMfaPolicy = (tenantId: string, mode: 'off' | 'admins' | 'all') =
     [mode, tenantId],
   );
 
-export { newTenancy };
+export { newIdentity, newTenancy };

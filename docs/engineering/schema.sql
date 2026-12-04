@@ -50,13 +50,17 @@ BEGIN
     -- [0232, ED-58] the operator console's role, own pool: control-plane operator tables only, never tenant data.
     CREATE ROLE app_operator LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_identity') THEN
+    -- [0240, ED-61] the sign-in role, own pool, api only: the identity tables of authentication, nothing in app.
+    CREATE ROLE app_identity LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT;
+  END IF;
 END
 $$;
 
 DO $$
 BEGIN
   EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
-  EXECUTE format('GRANT CONNECT ON DATABASE %I TO app_owner, app_user, app_operator', current_database());
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO app_owner, app_user, app_operator, app_identity', current_database());
 END
 $$;
 
@@ -2396,18 +2400,27 @@ GRANT EXECUTE ON FUNCTION app.new_event_id(), app.queue_model_stock_check(uuid, 
 -- [0230, ED-51] stocktake: no DELETE (a session is completed or cancelled, never removed)
 GRANT SELECT, INSERT, UPDATE ON app.stocktake, app.stocktake_item TO app_user;
 
--- identity: narrow, per table
-GRANT SELECT, INSERT, UPDATE         ON identity.tenant_directory   TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON identity.login_identity     TO app_user;
-GRANT SELECT, INSERT, UPDATE         ON identity.credential         TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mfa_factor         TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mfa_recovery_code  TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON identity.session            TO app_user;
-GRANT SELECT, INSERT, DELETE         ON identity.api_key_lookup     TO app_user;
-GRANT SELECT, INSERT, DELETE         ON identity.invitation_token   TO app_user;
-GRANT SELECT, INSERT, DELETE         ON identity.external_identity  TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mobile_auth_code   TO app_user;  -- [0210, ED-44]
-GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mobile_token       TO app_user;  -- [0210, ED-44]
+-- identity: narrow, per table. [0240, M4-DB-01, ED-61] app_user keeps only the directory (read; the creation
+-- insert of app.provision_tenant); the sign-in tables belong to app_identity (own pool, api only), which has nothing
+-- in schema app. The role audit (apps/api/src/db/maintenance.ts) checks both sets exactly.
+GRANT SELECT, INSERT                 ON identity.tenant_directory     TO app_user;
+GRANT USAGE ON SCHEMA identity TO app_identity;
+GRANT SELECT                         ON identity.tenant_directory     TO app_identity;
+GRANT UPDATE (status)                ON identity.tenant_directory     TO app_identity;
+GRANT SELECT, INSERT, UPDATE, DELETE ON identity.login_identity       TO app_identity;
+GRANT SELECT, INSERT, UPDATE         ON identity.credential           TO app_identity;
+GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mfa_factor           TO app_identity;
+GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mfa_recovery_code    TO app_identity;
+GRANT SELECT, INSERT, UPDATE         ON identity.session              TO app_identity;
+GRANT SELECT, INSERT, DELETE         ON identity.api_key_lookup       TO app_identity;
+GRANT SELECT, INSERT, DELETE         ON identity.invitation_token     TO app_identity;
+GRANT SELECT, INSERT, DELETE         ON identity.external_identity    TO app_identity;
+GRANT INSERT                         ON identity.security_event       TO app_identity;  -- written blind
+GRANT SELECT, INSERT, UPDATE, DELETE ON identity.password_reset_token TO app_identity;
+GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mfa_challenge        TO app_identity;
+GRANT SELECT, INSERT, UPDATE, DELETE ON identity.auth_throttle        TO app_identity;
+GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mobile_auth_code     TO app_identity;  -- [0210, ED-44]
+GRANT SELECT, INSERT, UPDATE, DELETE ON identity.mobile_token         TO app_identity;  -- [0210, ED-44]
 -- [0232, ED-58] app_operator: the operator tables and the directory only; app_user nothing on the operator tables.
 GRANT USAGE ON SCHEMA identity TO app_operator;
 GRANT SELECT                 ON identity.tenant_directory TO app_operator;

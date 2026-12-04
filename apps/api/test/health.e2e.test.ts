@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiApp } from '../src/app.js';
 import { TestPortsModule } from './support/test-ports.js';
 import { loadConfig } from '../src/config/env.js';
+import { env } from './support/db.js';
 
 /**
  * Real database required: set DATABASE_URL (runtime role, ideally through PgBouncer in
@@ -14,7 +15,13 @@ const databaseUrl = process.env.DATABASE_URL;
 
 async function start(url: string): Promise<NestFastifyApplication> {
   const app = await createApiApp(
-    loadConfig({ NODE_ENV: 'test', DATABASE_URL: url, LOG_LEVEL: 'silent', GIT_SHA: 'e2e' }),
+    loadConfig({
+      NODE_ENV: 'test',
+      DATABASE_URL: url,
+      IDENTITY_DATABASE_URL: env.identityUrl!,
+      LOG_LEVEL: 'silent',
+      GIT_SHA: 'e2e',
+    }),
     // The auth module is on: the probes must stay reachable without a credential.
     [TestPortsModule],
   );

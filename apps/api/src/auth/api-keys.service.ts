@@ -3,7 +3,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { type ListQuery, type ListSpec, listPage, problem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
-import { asBytes, TenancyService, type Prisma, type Tx } from '../tenancy/index.js';
+import { IdentityDb } from '../identity/index.js';
+import {
+  afterTenantCommit,
+  asBytes,
+  TenancyService,
+  type Prisma,
+  type Tx,
+} from '../tenancy/index.js';
 import type { AuthContext } from './auth-context.js';
 import { PERMISSIONS } from './permissions.js';
 import { PolicyService, permits } from './policy.service.js';
@@ -19,12 +26,15 @@ export const apiKeyListSpec: ListSpec = {
  * Scoped API keys (bearer `<prefix>.<secret>`; contract tag Access). The secret is shown once; the
  * tenant row (`app.api_key`) keeps prefix, scopes, expiry and revocation, `identity.api_key_lookup`
  * keeps the SHA-256 of the secret for the pre-tenant lookup. A key can never exceed its creator: its
- * scopes must be permitted by the creator's roles, and are re-intersected at every request.
+ * scopes must be permitted by the creator's roles, and are re-intersected at every request. The lookup row lives
+ * on the sign-in pool (M4-DB-01, ED-61): written once the key row committed (its foreign key points at it), and
+ * deleted after a revocation, which `app.api_key.revoked_at` already enforces on every request.
  */
 @Injectable()
 export class ApiKeysService {
   constructor(
     private readonly tenancy: TenancyService,
+    private readonly identity: IdentityDb,
     private readonly policy: PolicyService,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
   ) {}
@@ -134,14 +144,19 @@ export class ApiKeysService {
           created_by: auth.userId,
         },
       });
-      await trx.api_key_lookup.create({
-        data: {
-          key_prefix: prefix,
-          key_hash: asBytes(createHash('sha256').update(secret).digest()),
-          tenant_id: auth.tenantId,
-          api_key_id: id,
-        },
-      });
+      const tenantId = auth.tenantId;
+      afterTenantCommit(() =>
+        this.identity.tx((itx) =>
+          itx.api_key_lookup.create({
+            data: {
+              key_prefix: prefix,
+              key_hash: asBytes(createHash('sha256').update(secret).digest()),
+              tenant_id: tenantId,
+              api_key_id: id,
+            },
+          }),
+        ),
+      );
       await this.audit.write(trx, {
         action: 'api_key.created',
         entityType: 'api_key',
@@ -159,13 +174,13 @@ export class ApiKeysService {
       if (!key) throw problem.notFound('API key not found.');
       if (key.revoked_at) throw problem.conflict('The API key is already revoked.');
       await trx.api_key.update({ where: { id }, data: { revoked_at: new Date() } });
-      await trx.api_key_lookup.deleteMany({ where: { api_key_id: id } });
       await this.audit.write(trx, {
         action: 'api_key.revoked',
         entityType: 'api_key',
         entityId: id,
         before: { name: key.name, key_prefix: key.key_prefix },
       });
+      await this.identity.tx((itx) => itx.api_key_lookup.deleteMany({ where: { api_key_id: id } }));
     });
   }
 }

@@ -20,6 +20,7 @@ export { TenancyService, type PingResult, type TenancyOptions } from './tenancy.
 export { TenantRepository } from './tenant-repository.js';
 export {
   DEFAULT_TX_OPTIONS,
+  afterTenantCommit,
   NoTenantTransactionError,
   currentTenantContext,
   currentTenantTx,

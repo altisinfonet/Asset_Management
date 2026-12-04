@@ -796,7 +796,7 @@ export class StocktakesService extends RegistryBase {
    */
   async scan(auth: AuthContext, id: string, body: ScanBody) {
     return this.tx(auth, async (trx) => {
-      await this.scanThrottle.assertAllowedIn(trx, auth);
+      await this.scanThrottle.assertAllowed(auth);
       const session = await this.lockForCount(trx, auth, id);
       const at = await this.countLocation(trx, session, body.location_id);
       const hit = await findAssetByCode(trx, scanCandidates(body.code));
@@ -804,7 +804,7 @@ export class StocktakesService extends RegistryBase {
       let duplicate = false;
       let itemId: string;
       if (!hit) {
-        await this.scanThrottle.recordMissIn(trx, auth);
+        await this.scanThrottle.recordMiss(auth);
         outcome = 'unknown';
         const inserted = await trx.$queryRaw<Array<{ id: string }>>`
           insert into app.stocktake_item (id, tenant_id, stocktake_id, code, expected, result, method,

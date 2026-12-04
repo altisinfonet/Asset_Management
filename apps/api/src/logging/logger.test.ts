@@ -13,7 +13,11 @@ function capture() {
     },
   });
   const logger = createLogger(
-    loadConfig({ DATABASE_URL: 'postgres://u:p@h:5432/d', LOG_LEVEL: 'trace' }),
+    loadConfig({
+      DATABASE_URL: 'postgres://u:p@h:5432/d',
+      IDENTITY_DATABASE_URL: 'postgres://u:p@h:5432/d',
+      LOG_LEVEL: 'trace',
+    }),
     stream,
   );
   return { logger, output: () => lines.join('') };

@@ -255,3 +255,48 @@ Notes:
 
 - [ ] Steps 1-17 done in a browser on the local stack
 - [ ] Anything Not OK is written down for Claude
+
+---
+
+## 0.4.0 checklist: database roles and retention
+
+The sign-in tables move to their own database role, `app_identity` (M4-DB-01, ED-61): the role every tenant query
+runs as can no longer read a password, a session or a token. Nothing changes on screen: this checklist proves that
+an existing stack upgrades by itself and that everybody can still sign in. Runbook
+[engineering/database-roles.md](../engineering/database-roles.md). About 15 minutes.
+
+- Written for **version 0.4.0** (unreleased). Before release (AUDIT B.57) the whole API suite ran directly and through
+  PgBouncer with the new role, a database created before the change was upgraded with `docker compose up -d --build`,
+  and the phone's own code signed in, refreshed and switched organisation against such a stack.
+- Use your existing local stack (the one with Acme and Globex and your operator account): the point is the upgrade.
+
+| Date | Tester | Browser | Phone |
+| ---- | ------ | ------- | ----- |
+|      |        |         |       |
+
+| #   | Do                                                                                                                                         | You should see                                                                                                                                       | OK / Not OK, note |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| 1   | In the repository folder: `git pull`, then `docker compose up -d --build`                                                                  | It finishes without errors; `docker compose ps -a` shows **postgres-roles**, **pgbouncer-reload** and **migrate** `Exited (0)`, the api `healthy` |                   |
+| 2   | `docker compose logs migrate`                                                                                                              | "migrations applied" with `0240_identity_role` in the list                                                                                          |                   |
+| 3   | `docker exec assettracker-postgres-1 psql -U app_user -d app -c "select count(*) from identity.credential"`                               | `ERROR:  permission denied for table credential` (the tenant role cannot read passwords any more)                                                   |                   |
+| 4   | `docker exec assettracker-postgres-1 psql -U app_identity -d app -c "select count(*) from app.asset"`                                     | `ERROR:  permission denied for schema app` (the sign-in role cannot read tenant data)                                                                |                   |
+| 5   | `docker compose run --rm --entrypoint node migrate dist/cli/main.js schema:lint`                                                           | `schema lint OK (0 violations); role audit OK`                                                                                                      |                   |
+| 6   | In the browser sign in at http://localhost:3001 as `owner@acme.example` (demo password and the 6-digit code)                             | The dashboard, as before                                                                                                                            |                   |
+| 7   | Open **Security**                                                                                                                          | Your sessions are listed (this browser marked as the current one)                                                                                   |                   |
+| 8   | On the phone (Expo Go) sign in as `technician@acme.example`                                                                               | Home, as before                                                                                                                                     |                   |
+| 9   | If the technician has a login in Globex too (the switch organisation checklist set it up): **Me > Organisation > Switch** to Globex, then back | The switch works both ways                                                                                                                  |                   |
+| 10  | In the browser, sign out, then sign in as `technician@acme.example`; open **Security**                                                    | The phone is listed under the sessions                                                                                                              |                   |
+| 11  | **Sign out** the phone from that list, then touch anything on the phone                                                                   | The phone is signed out                                                                                                                             |                   |
+| 12  | Sign in to the operator console at http://localhost:3001/operator                                                                         | The organisations list, as before                                                                                                                   |                   |
+
+Notes:
+
+- Step 1: if the api stays `unhealthy` and its log says `IDENTITY_DATABASE_URL: required`, the compose file was not
+  updated (pull again). If sign-in fails with "Something went wrong on our side", run `docker compose restart pgbouncer`
+  and try again, and tell Claude (the one-shot reload should have done it).
+- Steps 3 and 4 connect inside the database container (local trust, dev only) and change nothing.
+
+### Wrap-up 0.4.0 database roles
+
+- [ ] Steps 1-12 done on the local stack, browser and phone
+- [ ] Anything Not OK is written down for Claude

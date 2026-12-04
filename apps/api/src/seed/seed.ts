@@ -1,9 +1,14 @@
 import { seedDemoLogins } from '../auth/index.js';
-import { addUser, bootstrapTenant } from '../bootstrap/bootstrap-tenant.js';
+import {
+  addUser,
+  type BootstrapDatabases,
+  bootstrapTenant,
+} from '../bootstrap/bootstrap-tenant.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { ensureDemoLoaners } from './loaners.js';
 import type { SecretBox } from '../ports/index.js';
-import type { Prisma, TenancyService, Tx } from '../tenancy/index.js';
+import type { IdentityDb } from '../identity/index.js';
+import type { Prisma, Tx } from '../tenancy/index.js';
 
 export interface SeedTenantSpec {
   name: string;
@@ -343,7 +348,7 @@ function lcg(seed: number): () => number {
  * Refuses to run in production.
  */
 export async function seedDemoData(
-  tenancy: TenancyService,
+  db: BootstrapDatabases,
   options: {
     nodeEnv?: string;
     logger?: SeedLogger;
@@ -354,11 +359,12 @@ export async function seedDemoData(
 ): Promise<{ tenants: Array<{ slug: string; tenantId: string; seeded: boolean }> }> {
   if ((options.nodeEnv ?? process.env.NODE_ENV) === 'production') throw new SeedRefusedError();
   const log = options.logger ?? { info: () => undefined };
+  const { tenancy, identity } = db;
 
   const tenants: Array<{ slug: string; tenantId: string; seeded: boolean }> = [];
   for (const spec of options.tenants ?? DEMO_TENANTS) {
     const boot = await bootstrapTenant(
-      tenancy,
+      db,
       {
         name: spec.name,
         slug: spec.slug,
@@ -369,7 +375,7 @@ export async function seedDemoData(
       { offerSetupGuide: false },
     );
     const seeded = await tenancy.withTenantTx({ tenantId: boot.tenantId }, (trx) =>
-      seedTenantData(trx, boot.tenantId, spec),
+      seedTenantData(trx, identity, boot.tenantId, spec),
     );
     log.info(
       `${spec.slug}: tenant ${boot.tenantId} ${seeded ? 'seeded' : 'already seeded, left unchanged'}`,
@@ -377,7 +383,7 @@ export async function seedDemoData(
     tenants.push({ slug: spec.slug, tenantId: boot.tenantId, seeded });
   }
   if (options.secretBox) {
-    const logins = await seedDemoLogins(tenancy, { secretBox: options.secretBox });
+    const logins = await seedDemoLogins(db, { secretBox: options.secretBox });
     const count = Object.values(logins.credentialed).reduce((n, users) => n + users.length, 0);
     log.info(
       `demo logins: ${count} user(s) got the password "${logins.password}"; owners are MFA-enrolled (TOTP secret ${logins.totpSecret})`,
@@ -386,7 +392,12 @@ export async function seedDemoData(
   return { tenants };
 }
 
-async function seedTenantData(trx: Tx, tenantId: string, spec: SeedTenantSpec): Promise<boolean> {
+async function seedTenantData(
+  trx: Tx,
+  identity: IdentityDb,
+  tenantId: string,
+  spec: SeedTenantSpec,
+): Promise<boolean> {
   const existing = await trx.asset.count();
   if (existing > 0) {
     // An already seeded tenant keeps its data; the demo departments (ED-17) are topped up, idempotently.
@@ -406,7 +417,7 @@ async function seedTenantData(trx: Tx, tenantId: string, spec: SeedTenantSpec): 
     { local: 'viewer', name: 'Demo Viewer', roleKey: 'viewer' },
   ];
   for (const p of people) {
-    await addUser(trx, tenantId, {
+    await addUser(trx, identity, tenantId, {
       email: `${p.local}@${spec.domain}`,
       displayName: p.name,
       roleKey: p.roleKey,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../config/env.js';
-import type { TenancyService } from '../tenancy/index.js';
+import type { IdentityDb } from '../identity/index.js';
 import { SessionService } from './session.service.js';
 
 const dbUrl = 'postgres://app:dev@localhost:6432/app';
@@ -8,7 +8,10 @@ const token = 'A'.repeat(43);
 const inOneHour = () => new Date(Date.now() + 3_600_000);
 
 function service(extra: Record<string, string> = {}): SessionService {
-  return new SessionService({} as TenancyService, loadConfig({ DATABASE_URL: dbUrl, ...extra }));
+  return new SessionService(
+    {} as IdentityDb,
+    loadConfig({ DATABASE_URL: dbUrl, IDENTITY_DATABASE_URL: dbUrl, ...extra }),
+  );
 }
 
 describe('session cookie', () => {

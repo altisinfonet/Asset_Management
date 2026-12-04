@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './env.js';
 
 const dbUrl = 'postgres://app:dev@localhost:6432/app';
+const idUrl = 'postgres://app_identity:dev@localhost:6432/app';
+/** What the api role needs: the runtime pool and the sign-in pool (M4-DB-01, ED-61). */
+const api = { DATABASE_URL: dbUrl, IDENTITY_DATABASE_URL: idUrl };
 
 describe('loadConfig', () => {
   it('applies defaults', () => {
-    const config = loadConfig({ DATABASE_URL: dbUrl });
+    const config = loadConfig({ ...api });
     expect(config).toMatchObject({
       APP_ROLE: 'api',
       PORT: 3000,
@@ -17,7 +20,7 @@ describe('loadConfig', () => {
   });
 
   it('coerces numbers and treats empty strings as unset', () => {
-    const config = loadConfig({ DATABASE_URL: dbUrl, PORT: '8080', LOG_LEVEL: '' });
+    const config = loadConfig({ ...api, PORT: '8080', LOG_LEVEL: '' });
     expect(config.PORT).toBe(8080);
     expect(config.LOG_LEVEL).toBe('info');
   });
@@ -38,31 +41,47 @@ describe('loadConfig', () => {
   });
 
   it('rejects an unknown role and a non-postgres URL', () => {
-    expect(() => loadConfig({ APP_ROLE: 'nope', DATABASE_URL: dbUrl })).toThrow(/APP_ROLE/);
+    expect(() => loadConfig({ APP_ROLE: 'nope', ...api })).toThrow(/APP_ROLE/);
     expect(() => loadConfig({ DATABASE_URL: 'mysql://x' })).toThrow(/postgres/);
+  });
+
+  it('requires IDENTITY_DATABASE_URL for the api role only (M4-DB-01)', () => {
+    expect(() => loadConfig({ DATABASE_URL: dbUrl })).toThrow(/IDENTITY_DATABASE_URL/);
+    expect(loadConfig({ ...api }).IDENTITY_DATABASE_URL).toBe(idUrl);
+    expect(() => loadConfig({ ...api, IDENTITY_DATABASE_URL: 'mysql://x' })).toThrow(/postgres/);
+    // worker and scheduler never get the sign-in pool
+    expect(loadConfig({ APP_ROLE: 'worker', DATABASE_URL: dbUrl }).IDENTITY_DATABASE_URL).toBe(
+      undefined,
+    );
+    expect(
+      loadConfig({
+        APP_ROLE: 'scheduler',
+        DATABASE_URL: dbUrl,
+        MAINTENANCE_DATABASE_URL: 'postgres://app_owner:dev@postgres:5432/app',
+      }).APP_ROLE,
+    ).toBe('scheduler');
   });
 });
 
 describe('SESSION_COOKIE_SECURE', () => {
   it('defaults to true', () => {
-    expect(loadConfig({ DATABASE_URL: dbUrl }).SESSION_COOKIE_SECURE).toBe(true);
+    expect(loadConfig({ ...api }).SESSION_COOKIE_SECURE).toBe(true);
   });
 
   it('can be turned off in development and test', () => {
     for (const NODE_ENV of ['development', 'test']) {
       expect(
-        loadConfig({ DATABASE_URL: dbUrl, NODE_ENV, SESSION_COOKIE_SECURE: 'false' })
-          .SESSION_COOKIE_SECURE,
+        loadConfig({ ...api, NODE_ENV, SESSION_COOKIE_SECURE: 'false' }).SESSION_COOKIE_SECURE,
       ).toBe(false);
     }
   });
 
   it('is refused when false and NODE_ENV=production', () => {
     expect(() =>
-      loadConfig({ DATABASE_URL: dbUrl, NODE_ENV: 'production', SESSION_COOKIE_SECURE: 'false' }),
+      loadConfig({ ...api, NODE_ENV: 'production', SESSION_COOKIE_SECURE: 'false' }),
     ).toThrow(/SESSION_COOKIE_SECURE.*production/);
     expect(
-      loadConfig({ DATABASE_URL: dbUrl, NODE_ENV: 'production', SESSION_COOKIE_SECURE: 'true' })
+      loadConfig({ ...api, NODE_ENV: 'production', SESSION_COOKIE_SECURE: 'true' })
         .SESSION_COOKIE_SECURE,
     ).toBe(true);
   });

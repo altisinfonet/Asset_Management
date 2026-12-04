@@ -2,9 +2,9 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
-import { generateToken, hashToken } from '../identity/index.js';
+import { generateToken, hashToken, IdentityDb, type IdentityTx } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
-import { asBytes, TenancyService, type Tx } from '../tenancy/index.js';
+import { asBytes } from '../tenancy/index.js';
 
 /** `__Host-` prefix: the browser only accepts it with `Secure`, `Path=/` and no `Domain` (no subdomain sharing). */
 export const SESSION_COOKIE = '__Host-at_session';
@@ -64,8 +64,9 @@ const TOUCH_INTERVAL_MS = 60_000;
 /**
  * Browser sessions (M1-AUTH-03): server-side rows in `identity.session`, an opaque 256-bit token in
  * the cookie (hashed at rest), idle and absolute expiry, rotation on login and privilege change, a
- * CSRF token derived from the token. Methods taking a `trx` run inside the caller's transaction so a
- * session change commits or rolls back together with its audit entry.
+ * CSRF token derived from the token. Methods taking a `trx` run inside the caller's IDENTITY transaction
+ * (the sign-in pool, role `app_identity`, M4-DB-01): a session row is never in the same transaction as its
+ * audit entry; the callers order the two commits (ED-61).
  */
 @Injectable()
 export class SessionService {
@@ -75,7 +76,7 @@ export class SessionService {
   private readonly cookieName: string;
 
   constructor(
-    private readonly tenancy: TenancyService,
+    private readonly identity: IdentityDb,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
     this.idleMs = config.SESSION_IDLE_MINUTES * 60_000;
@@ -120,9 +121,16 @@ export class SessionService {
     return undefined;
   }
 
+  /** A session id chosen before the row exists (the audit row naming it is written first; ED-61). */
+  newId(): string {
+    return uuidv7();
+  }
+
   async create(
-    trx: Tx,
+    trx: IdentityTx,
     input: {
+      /** Default: a new id. */
+      id?: string;
       tenantId: string;
       userId: string;
       mfaVerified: boolean;
@@ -137,7 +145,7 @@ export class SessionService {
     const absoluteExpiresAt = input.absoluteExpiresAt ?? new Date(now + this.absoluteMs);
     const idleExpiresAt = new Date(Math.min(now + this.idleMs, absoluteExpiresAt.getTime()));
     const token = generateToken();
-    const id = uuidv7();
+    const id = input.id ?? uuidv7();
     await trx.session.create({
       data: {
         id,
@@ -160,7 +168,7 @@ export class SessionService {
    * one is revoked, so an identifier planted or leaked before the change is useless (session fixation).
    */
   async rotate(
-    trx: Tx,
+    trx: IdentityTx,
     current: { id: string; tenantId: string; userId: string; absoluteExpiresAt: Date },
     opts: { mfaVerified: boolean; ip: string | null; userAgent: string | null },
   ): Promise<CreatedSession> {
@@ -180,7 +188,7 @@ export class SessionService {
   }
 
   /** Unrevoked, unexpired sessions of a user, most recently active first. */
-  async listActive(trx: Tx, tenantId: string, userId: string): Promise<SessionRow[]> {
+  async listActive(trx: IdentityTx, tenantId: string, userId: string): Promise<SessionRow[]> {
     const now = new Date();
     const rows = await trx.session.findMany({
       where: {
@@ -205,7 +213,12 @@ export class SessionService {
   }
 
   /** Revokes one session of `userId`; false when it is not theirs, unknown or already revoked. */
-  async revokeOne(trx: Tx, tenantId: string, userId: string, sessionId: string): Promise<boolean> {
+  async revokeOne(
+    trx: IdentityTx,
+    tenantId: string,
+    userId: string,
+    sessionId: string,
+  ): Promise<boolean> {
     const result = await trx.session.updateMany({
       where: { id: sessionId, tenant_id: tenantId, user_id: userId, revoked_at: null },
       data: { revoked_at: new Date() },
@@ -215,7 +228,7 @@ export class SessionService {
 
   /** Revokes every live session of a user (optionally keeping one). Returns how many. */
   async revokeAll(
-    trx: Tx,
+    trx: IdentityTx,
     tenantId: string,
     userId: string,
     exceptSessionId?: string,
@@ -238,7 +251,7 @@ export class SessionService {
    * longest a phone stays signed in. A new sign-in on the same device ends the previous one.
    */
   async createMobile(
-    trx: Tx,
+    trx: IdentityTx,
     input: {
       tenantId: string;
       userId: string;
@@ -297,7 +310,7 @@ export class SessionService {
     info: { ip: string | null; userAgent: string | null },
   ): Promise<void> {
     if (Date.now() - session.lastSeenAt.getTime() < TOUCH_INTERVAL_MS) return;
-    await this.tenancy.withPreTenantTx((trx) =>
+    await this.identity.tx((trx) =>
       trx.session.updateMany({
         where: { id: session.id, revoked_at: null },
         data: { last_seen_at: new Date(), ip: info.ip, user_agent: info.userAgent },
@@ -313,7 +326,7 @@ export class SessionService {
     const now = Date.now();
     const idle = new Date(Math.min(now + this.idleMs, session.absoluteExpiresAt.getTime()));
     if (now - session.lastSeenAt.getTime() < TOUCH_INTERVAL_MS) return idle;
-    await this.tenancy.withPreTenantTx((trx) =>
+    await this.identity.tx((trx) =>
       trx.session.updateMany({
         where: { id: session.id, revoked_at: null },
         data: {

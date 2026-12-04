@@ -37,6 +37,7 @@ describe.skipIf(!dbEnabled)(`API conventions (${mode})`, () => {
       loadConfig({
         NODE_ENV: 'test',
         DATABASE_URL: env.databaseUrl!,
+        IDENTITY_DATABASE_URL: env.identityUrl!,
         LOG_LEVEL: 'silent',
         GIT_SHA: 'e2e',
         // A duplicate request waits this long for the first before answering 409.

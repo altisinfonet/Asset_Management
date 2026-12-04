@@ -38,9 +38,18 @@ describe('pg-boss configuration rules (spike F5, architecture 5.2)', () => {
     expect(runtimeBossOptions(own).schema).toBe('pgboss_e2e');
     expect(provisioningBossOptions(own).schema).toBe('pgboss_e2e');
     expect(maintenanceBossOptions(own).schema).toBe('pgboss_e2e');
-    expect(loadConfig({ DATABASE_URL: 'postgres://u:p@h:5432/d' }).JOBS_SCHEMA).toBe('pgboss');
+    expect(
+      loadConfig({
+        DATABASE_URL: 'postgres://u:p@h:5432/d',
+        IDENTITY_DATABASE_URL: 'postgres://u:p@h:5432/d',
+      }).JOBS_SCHEMA,
+    ).toBe('pgboss');
     expect(() =>
-      loadConfig({ DATABASE_URL: 'postgres://u:p@h:5432/d', JOBS_SCHEMA: 'x; drop schema app' }),
+      loadConfig({
+        DATABASE_URL: 'postgres://u:p@h:5432/d',
+        IDENTITY_DATABASE_URL: 'postgres://u:p@h:5432/d',
+        JOBS_SCHEMA: 'x; drop schema app',
+      }),
     ).toThrow(/JOBS_SCHEMA/);
   });
 

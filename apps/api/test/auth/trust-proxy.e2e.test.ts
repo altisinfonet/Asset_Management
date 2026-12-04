@@ -19,6 +19,7 @@ describe.skipIf(!dbEnabled)('TRUST_PROXY', () => {
     const config = loadConfig({
       NODE_ENV: 'test',
       DATABASE_URL: env.databaseUrl!,
+      IDENTITY_DATABASE_URL: env.identityUrl!,
       LOG_LEVEL: 'silent',
       ...(trustProxy === undefined ? {} : { TRUST_PROXY: trustProxy }),
     });

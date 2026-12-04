@@ -74,16 +74,20 @@ describe('minimum app version (ED-56)', () => {
   });
 
   it('configures the latest version, never older than the minimum', () => {
-    const c = loadConfig({ DATABASE_URL: dbUrl });
+    const c = loadConfig({ DATABASE_URL: dbUrl, IDENTITY_DATABASE_URL: dbUrl });
     expect(c.MOBILE_MIN_APP_VERSION).toBe('0.3.1');
     expect(c.MOBILE_LATEST_APP_VERSION).toBeUndefined();
     expect(
-      loadConfig({ DATABASE_URL: dbUrl, MOBILE_LATEST_APP_VERSION: '0.3.6' })
-        .MOBILE_LATEST_APP_VERSION,
+      loadConfig({
+        DATABASE_URL: dbUrl,
+        IDENTITY_DATABASE_URL: dbUrl,
+        MOBILE_LATEST_APP_VERSION: '0.3.6',
+      }).MOBILE_LATEST_APP_VERSION,
     ).toBe('0.3.6');
     expect(() =>
       loadConfig({
         DATABASE_URL: dbUrl,
+        IDENTITY_DATABASE_URL: dbUrl,
         MOBILE_MIN_APP_VERSION: '0.4.0',
         MOBILE_LATEST_APP_VERSION: '0.3.9',
       }),

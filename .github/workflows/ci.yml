@@ -217,6 +217,7 @@ jobs:
           ISOLATION_MODE: direct
           DATABASE_URL: postgres://app_user:dev@localhost:5432/app
           OPERATOR_DATABASE_URL: postgres://app_operator:dev@localhost:5432/app
+          IDENTITY_DATABASE_URL: postgres://app_identity:dev@localhost:5432/app
         run: pnpm --filter @assettracker/api test:e2e --reporter=default --reporter=github-actions --reporter=json --outputFile.json=e2e-direct.json
 
       - name: Tenant isolation + e2e, THROUGH PgBouncer (app_user -> PgBouncer, incl. negative control)
@@ -224,6 +225,7 @@ jobs:
           ISOLATION_MODE: pooled
           DATABASE_URL: postgres://app_user:dev@localhost:6432/app
           OPERATOR_DATABASE_URL: postgres://app_operator:dev@localhost:6432/app
+          IDENTITY_DATABASE_URL: postgres://app_identity:dev@localhost:6432/app
           POOLED_ONE_URL: postgres://app_user:dev@localhost:6432/app_one
         run: pnpm --filter @assettracker/api test:e2e --reporter=default --reporter=github-actions --reporter=json --outputFile.json=e2e-pooled.json
 
@@ -239,6 +241,7 @@ jobs:
       - name: Bootstrap CLI and seed are idempotent
         env:
           DATABASE_URL: postgres://app_user:dev@localhost:6432/app
+          IDENTITY_DATABASE_URL: postgres://app_identity:dev@localhost:6432/app
         run: |
           pnpm --filter @assettracker/api cli tenant:create --name "CI Corp" --admin-email admin@ci.example
           pnpm --filter @assettracker/api cli tenant:create --name "CI Corp" --admin-email admin@ci.example

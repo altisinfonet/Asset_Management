@@ -147,8 +147,19 @@ export async function auditRoles(client: Queryable): Promise<string[]> {
   if (Number(owned.rows[0]?.n) > 0)
     violations.push('app_user owns objects in the application schemas');
 
-  violations.push(...(await auditOperatorRole(client)));
+  violations.push(...(await auditNarrowRoles(client)));
   return violations;
+}
+
+/**
+ * A role's exact privileges on the application schemas: whole-table privileges per relation (anything not listed
+ * is none) and, separately, column-level grants (`{ 'identity.x': { UPDATE: ['status'] } }`). The role audit
+ * checks both directions: nothing beyond the set, and nothing of the set missing (a grant lost in a migration is
+ * caught as surely as a widened one).
+ */
+export interface RolePrivileges {
+  tables: Readonly<Record<string, readonly string[]>>;
+  columns?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
 }
 
 /**
@@ -163,13 +174,53 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   'identity.operator_audit': ['SELECT', 'INSERT'],
   'identity.tenant_overview': ['SELECT', 'INSERT', 'UPDATE'],
 };
-const OPERATOR_ACCOUNT_UPDATABLE = ['totp_last_used_step', 'last_login_at', 'updated_at'];
-const OPERATOR_TABLES = [
-  'identity.operator_account',
-  'identity.operator_session',
-  'identity.operator_audit',
-  'identity.tenant_overview',
-];
+const OPERATOR_PRIVILEGES: RolePrivileges = {
+  tables: OPERATOR_ROLE_PRIVILEGES,
+  columns: {
+    'identity.operator_account': {
+      UPDATE: ['totp_last_used_step', 'last_login_at', 'updated_at'],
+    },
+  },
+};
+
+const SIUD = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
+
+/**
+ * The sign-in role (M4-DB-01, ED-61, migration 0240): the `identity` tables of authentication and nothing else
+ * (no USAGE on schema `app`, no operator table). The security log is append-only and blind (INSERT only); the
+ * directory is read, and only its `status` column may change (suspend / reactivate).
+ */
+export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
+  tables: {
+    'identity.tenant_directory': ['SELECT'],
+    'identity.login_identity': SIUD,
+    'identity.credential': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.mfa_factor': SIUD,
+    'identity.mfa_recovery_code': SIUD,
+    'identity.session': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.api_key_lookup': ['SELECT', 'INSERT', 'DELETE'],
+    'identity.invitation_token': ['SELECT', 'INSERT', 'DELETE'],
+    'identity.external_identity': ['SELECT', 'INSERT', 'DELETE'],
+    'identity.security_event': ['INSERT'],
+    'identity.password_reset_token': SIUD,
+    'identity.mfa_challenge': SIUD,
+    'identity.auth_throttle': SIUD,
+    'identity.mobile_auth_code': SIUD,
+    'identity.mobile_token': SIUD,
+  },
+  columns: { 'identity.tenant_directory': { UPDATE: ['status'] } },
+};
+
+/**
+ * What the runtime role (every tenant query of api, worker and scheduler) may do in schema `identity` (ED-61):
+ * read the directory (every role checks an organisation's status) and insert into it (`app.provision_tenant`
+ * creates the row in the tenant's creation transaction). Nothing else: no password, session, token, MFA,
+ * throttle, security-log or operator row.
+ */
+export const RUNTIME_IDENTITY_PRIVILEGES: RolePrivileges = {
+  tables: { 'identity.tenant_directory': ['SELECT', 'INSERT'] },
+};
+
 const TABLE_PRIVILEGES = [
   'SELECT',
   'INSERT',
@@ -179,79 +230,131 @@ const TABLE_PRIVILEGES = [
   'REFERENCES',
   'TRIGGER',
 ];
+/** Column privileges exist for these only. */
+const COLUMN_PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'REFERENCES'];
 
 /**
- * Role audit of `app_operator` (ED-58): an ordinary login role (no CREATEROLE, CREATEDB, REPLICATION, no CREATE
- * on the database, member of no role, owns nothing, no USAGE on schema `app`), whose privileges on the
- * application schemas are exactly {@link OPERATOR_ROLE_PRIVILEGES}; and `app_user` has none on the operator
- * tables. Together: the console cannot read tenant data, and a tenant request cannot read an operator session.
+ * An ordinary login role of ours: no CREATEROLE, CREATEDB, REPLICATION, no CREATE on the database, member of no
+ * role, owns nothing; `appUsage: false` = no USAGE on schema `app` (no tenant data at all).
  */
-async function auditOperatorRole(client: Queryable): Promise<string[]> {
+async function auditLoginRole(
+  client: Queryable,
+  role: string,
+  opts: { appUsage: boolean },
+): Promise<string[] | null> {
   const violations: string[] = [];
-  const role = await client.query(`
-    select r.rolcreaterole, r.rolcreatedb, r.rolreplication,
-           has_database_privilege(r.oid, current_database(), 'CREATE') as db_create,
-           has_schema_privilege(r.oid, 'app', 'USAGE') as app_usage,
-           (select count(*)::int from pg_auth_members m where m.member = r.oid) as memberships
-      from pg_roles r where r.rolname = 'app_operator'`);
-  const o = role.rows[0];
-  if (!o) {
-    violations.push('role app_operator does not exist (run docker/postgres/init/01-roles.sql)');
-    return violations;
+  const found = await client.query(
+    `select r.rolcreaterole, r.rolcreatedb, r.rolreplication,
+            has_database_privilege(r.oid, current_database(), 'CREATE') as db_create,
+            has_schema_privilege(r.oid, 'app', 'USAGE') as app_usage,
+            (select count(*)::int from pg_auth_members m where m.member = r.oid) as memberships,
+            (select count(*)::int from pg_class c where c.relowner = r.oid) as owned
+       from pg_roles r where r.rolname = $1`,
+    [role],
+  );
+  const o = found.rows[0];
+  if (!o) return null;
+  if (o.rolcreaterole) violations.push(`${role} has CREATEROLE`);
+  if (o.rolcreatedb) violations.push(`${role} has CREATEDB`);
+  if (o.rolreplication) violations.push(`${role} has REPLICATION`);
+  if (o.db_create) violations.push(`${role} has CREATE on the database`);
+  if (o.app_usage && !opts.appUsage) {
+    violations.push(`${role} has USAGE on schema app (tenant data)`);
   }
-  if (o.rolcreaterole) violations.push('app_operator has CREATEROLE');
-  if (o.rolcreatedb) violations.push('app_operator has CREATEDB');
-  if (o.rolreplication) violations.push('app_operator has REPLICATION');
-  if (o.db_create) violations.push('app_operator has CREATE on the database');
-  if (o.app_usage) violations.push('app_operator has USAGE on schema app (tenant data)');
-  if (Number(o.memberships) > 0) violations.push('app_operator is a member of another role');
+  if (Number(o.memberships) > 0) violations.push(`${role} is a member of another role`);
+  if (Number(o.owned) > 0) violations.push(`${role} owns objects`);
+  return violations;
+}
 
-  const owned = await client.query(`
-    select count(*)::int as n from pg_class c join pg_roles r on r.oid = c.relowner
-     where r.rolname = 'app_operator'`);
-  if (Number(owned.rows[0]?.n) > 0) violations.push('app_operator owns objects');
-
-  const grants = await client.query(
+/**
+ * `role`'s privileges on every relation of `schemas` against {@link RolePrivileges}, both ways: a privilege the set
+ * does not list is a violation ("<role> has X on t" / "<role> has column X on t"), and so is one it lists that the
+ * role lacks ("<role> lacks X on t").
+ */
+export async function auditRolePrivileges(
+  client: Queryable,
+  role: string,
+  expected: RolePrivileges,
+  schemas: readonly string[],
+): Promise<string[]> {
+  const violations: string[] = [];
+  const { rows } = await client.query(
     `select n.nspname || '.' || c.relname as rel, p.priv,
-            has_table_privilege('app_operator', c.oid, p.priv) as whole,
-            -- column privileges exist for SELECT, INSERT, UPDATE and REFERENCES only
-            case when p.priv in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
-                 then has_any_column_privilege('app_operator', c.oid, p.priv)
-                 else has_table_privilege('app_operator', c.oid, p.priv) end as any_column,
-            case when p.priv in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
-                 then has_any_column_privilege('app_user', c.oid, p.priv)
-                 else has_table_privilege('app_user', c.oid, p.priv) end as app_user_any
+            has_table_privilege($1, c.oid, p.priv) as whole,
+            case when p.priv = any($4::text[])
+                 then has_any_column_privilege($1, c.oid, p.priv)
+                 else has_table_privilege($1, c.oid, p.priv) end as any_column
        from pg_class c
        join pg_namespace n on n.oid = c.relnamespace
-      cross join unnest($1::text[]) as p(priv)
-      where n.nspname in ('app', 'identity', 'public') and c.relkind in ('r', 'p', 'v', 'm', 'f')`,
-    [TABLE_PRIVILEGES],
+      cross join unnest($2::text[]) as p(priv)
+      where n.nspname = any($3::text[]) and c.relkind in ('r', 'p', 'v', 'm', 'f')`,
+    [role, TABLE_PRIVILEGES, schemas, COLUMN_PRIVILEGES],
   );
-  for (const g of grants.rows) {
+  const seen = new Set<string>();
+  for (const g of rows) {
     const rel = String(g.rel);
     const priv = String(g.priv);
-    const allowed = OPERATOR_ROLE_PRIVILEGES[rel] ?? [];
+    seen.add(rel);
+    const allowed = expected.tables[rel] ?? [];
+    const columnGrant = expected.columns?.[rel]?.[priv];
     if (g.whole && !allowed.includes(priv)) {
-      violations.push(`app_operator has ${priv} on ${rel}`);
-    } else if (
-      !g.whole &&
-      g.any_column &&
-      !(rel === 'identity.operator_account' && priv === 'UPDATE')
-    ) {
-      violations.push(`app_operator has column ${priv} on ${rel}`);
-    }
-    if (OPERATOR_TABLES.includes(rel) && g.app_user_any) {
-      violations.push(`app_user has ${priv} on ${rel} (operator table)`);
+      violations.push(`${role} has ${priv} on ${rel}`);
+    } else if (!g.whole && allowed.includes(priv)) {
+      violations.push(`${role} lacks ${priv} on ${rel}`);
+    } else if (!g.whole && g.any_column && !columnGrant) {
+      violations.push(`${role} has column ${priv} on ${rel}`);
     }
   }
-  const accountColumns = await client.query(`
-    select a.attname from pg_attribute a
-     where a.attrelid = 'identity.operator_account'::regclass and a.attnum > 0 and not a.attisdropped
-       and has_column_privilege('app_operator', a.attrelid, a.attnum, 'UPDATE')`);
-  for (const c of accountColumns.rows) {
-    if (!OPERATOR_ACCOUNT_UPDATABLE.includes(String(c.attname))) {
-      violations.push(`app_operator may UPDATE identity.operator_account.${String(c.attname)}`);
+  for (const rel of Object.keys(expected.tables)) {
+    if (!seen.has(rel)) violations.push(`${role}: ${rel} does not exist`);
+  }
+  for (const [rel, byPriv] of Object.entries(expected.columns ?? {})) {
+    for (const [priv, columns] of Object.entries(byPriv)) {
+      const { rows: cols } = await client.query(
+        `select a.attname,
+                has_column_privilege($1, a.attrelid, a.attnum, $3) as granted
+           from pg_attribute a
+          where a.attrelid = $2::regclass and a.attnum > 0 and not a.attisdropped`,
+        [role, rel, priv],
+      );
+      for (const c of cols) {
+        const name = String(c.attname);
+        if (c.granted && !columns.includes(name)) {
+          violations.push(`${role} may ${priv} ${rel}.${name}`);
+        } else if (!c.granted && columns.includes(name)) {
+          violations.push(`${role} lacks ${priv} on ${rel}.${name}`);
+        }
+      }
     }
   }
+  return violations;
+}
+
+/**
+ * Role audit of the narrow login roles (ED-58, ED-61): `app_operator` and `app_identity` are ordinary login roles
+ * with no USAGE on schema `app`, whose privileges on the application schemas are exactly their sets; `app_user`
+ * holds exactly {@link RUNTIME_IDENTITY_PRIVILEGES} in schema `identity`. Together: the console cannot read tenant
+ * data, the sign-in role cannot read tenant data, and a tenant query can reach no password, session, token or
+ * operator row.
+ */
+async function auditNarrowRoles(client: Queryable): Promise<string[]> {
+  const violations: string[] = [];
+  for (const [role, expected] of [
+    ['app_operator', OPERATOR_PRIVILEGES],
+    ['app_identity', IDENTITY_ROLE_PRIVILEGES],
+  ] as const) {
+    const basics = await auditLoginRole(client, role, { appUsage: false });
+    if (!basics) {
+      violations.push(`role ${role} does not exist (run docker/postgres/init/01-roles.sql)`);
+      continue;
+    }
+    violations.push(...basics);
+    violations.push(
+      ...(await auditRolePrivileges(client, role, expected, ['app', 'identity', 'public'])),
+    );
+  }
+  violations.push(
+    ...(await auditRolePrivileges(client, 'app_user', RUNTIME_IDENTITY_PRIVILEGES, ['identity'])),
+  );
   return violations;
 }

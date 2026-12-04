@@ -4,6 +4,7 @@ import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
+import type { IdentityTx } from '../identity/index.js';
 import { asBytes, type Tx } from '../tenancy/index.js';
 import { authProblem } from './problems.js';
 import { base32Encode, generateTotpSecret, matchTotp, otpauthUri } from './totp.js';
@@ -23,8 +24,9 @@ function newRecoveryCode(): string {
 
 /**
  * TOTP second factor (M1-AUTH-04): enrolment (secret envelope-encrypted through SECRET_BOX),
- * verification with replay protection, recovery codes (10, stored hashed), removal. Methods take the
- * caller's tenant transaction so every change commits together with its audit entry.
+ * verification with replay protection, recovery codes (10, stored hashed), removal. Factors and codes are
+ * rows of the sign-in pool: the methods take the caller's IDENTITY transaction (M4-DB-01, ED-61); the user's
+ * `mfa_enabled` flag is a tenant column, set by {@link MfaService.setEnabled} in the caller's tenant transaction.
  */
 @Injectable()
 export class MfaService {
@@ -39,7 +41,7 @@ export class MfaService {
   }
 
   /** The user has an ACTIVE (confirmed) TOTP factor. */
-  async hasActiveFactor(trx: Tx, userId: string): Promise<boolean> {
+  async hasActiveFactor(trx: IdentityTx, userId: string): Promise<boolean> {
     return (
       (await trx.mfa_factor.count({
         where: { user_id: userId, type: 'totp', confirmed_at: { not: null } },
@@ -49,7 +51,7 @@ export class MfaService {
 
   /** Creates (or replaces) the pending factor; returns what the QR code encodes. */
   async startEnrolment(
-    trx: Tx,
+    trx: IdentityTx,
     user: { id: string; tenantId: string; email: string },
   ): Promise<{ secret: string; provisioning_uri: string }> {
     if (await this.hasActiveFactor(trx, user.id)) throw authProblem.mfaAlreadyEnrolled();
@@ -84,7 +86,7 @@ export class MfaService {
    * (enrolment confirmation).
    */
   async verifyTotp(
-    trx: Tx,
+    trx: IdentityTx,
     user: { id: string; tenantId: string },
     code: string,
     which: 'active' | 'pending',
@@ -115,16 +117,20 @@ export class MfaService {
   }
 
   /** Activates the pending factor and issues the recovery codes (returned once). */
-  async activate(trx: Tx, user: { id: string; tenantId: string }): Promise<string[]> {
+  async activate(trx: IdentityTx, user: { id: string; tenantId: string }): Promise<string[]> {
     await trx.mfa_factor.updateMany({
       where: { user_id: user.id, type: 'totp', confirmed_at: null },
       data: { confirmed_at: new Date() },
     });
-    await trx.user_account.update({ where: { id: user.id }, data: { mfa_enabled: true } });
     return this.replaceRecoveryCodes(trx, user);
   }
 
-  async hasPendingFactor(trx: Tx, userId: string): Promise<boolean> {
+  /** The user's `mfa_enabled` flag (a tenant column): in the caller's TENANT transaction. */
+  async setEnabled(trx: Tx, userId: string, enabled: boolean): Promise<void> {
+    await trx.user_account.update({ where: { id: userId }, data: { mfa_enabled: enabled } });
+  }
+
+  async hasPendingFactor(trx: IdentityTx, userId: string): Promise<boolean> {
     return (
       (await trx.mfa_factor.count({
         where: { user_id: userId, type: 'totp', confirmed_at: null },
@@ -133,7 +139,10 @@ export class MfaService {
   }
 
   /** Deletes every recovery code (used or not) and creates ten new ones; returns them in clear, once. */
-  async replaceRecoveryCodes(trx: Tx, user: { id: string; tenantId: string }): Promise<string[]> {
+  async replaceRecoveryCodes(
+    trx: IdentityTx,
+    user: { id: string; tenantId: string },
+  ): Promise<string[]> {
     await trx.mfa_recovery_code.deleteMany({ where: { user_id: user.id } });
     const codes = Array.from({ length: RECOVERY_CODE_COUNT }, () => newRecoveryCode());
     await trx.mfa_recovery_code.createMany({
@@ -149,7 +158,7 @@ export class MfaService {
 
   /** Single use: true when the code existed and was unused (it is now spent). */
   async consumeRecoveryCode(
-    trx: Tx,
+    trx: IdentityTx,
     user: { id: string; tenantId: string },
     code: string,
   ): Promise<boolean> {
@@ -165,10 +174,9 @@ export class MfaService {
     return result.count === 1;
   }
 
-  /** Removes the factor and every recovery code (disable, admin reset). */
-  async removeAll(trx: Tx, userId: string): Promise<void> {
+  /** Removes the factor and every recovery code (disable, admin reset); the caller clears `mfa_enabled`. */
+  async removeAll(trx: IdentityTx, userId: string): Promise<void> {
     await trx.mfa_factor.deleteMany({ where: { user_id: userId } });
     await trx.mfa_recovery_code.deleteMany({ where: { user_id: userId } });
-    await trx.user_account.update({ where: { id: userId }, data: { mfa_enabled: false } });
   }
 }

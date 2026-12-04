@@ -389,7 +389,7 @@ sequenceDiagram
 ```
 
 Key points:
-- **Pre-tenant lookups** (session, API key hash, SSO domain map, invitation token) cannot run under tenant RLS because the tenant is not yet known. They read small lookup tables in a separate `identity` schema that holds only hashes and ids and is granted narrowly to the app role. This is a **proposed (not in plan)** resolution of a gap in the plan (Appendix A, item 2). `SECURITY DEFINER` functions are avoided because the plan's lint bans them (plan 6.1).
+- **Pre-tenant lookups** (session, API key hash, SSO domain map, invitation token) cannot run under tenant RLS because the tenant is not yet known. They read small lookup tables in a separate `identity` schema that holds only hashes and ids and, since 0.4.0, is granted to its own narrow login role `app_identity` with its own pool (ED-61); the tenant role `app_user` keeps only the tenant directory. This is a **proposed (not in plan)** resolution of a gap in the plan (Appendix A, item 2). `SECURITY DEFINER` functions are avoided because the plan's lint bans them (plan 6.1).
 - **Location scoping** (plan 6.12) is applied in the application layer by `TenantRepository` (subtree filter on an indexed location path, path encoding proposed). RLS stays tenant-only so policies remain simple and fast. Revisit if a leak-class bug appears.
 - **Idempotency** (plan 6.11): POSTs carrying `Idempotency-Key` store key + response hash in a tenant-scoped table inside the same transaction (table proposed).
 - `tenant_id` goes onto traces and logs as an attribute, not onto metric labels, to avoid cardinality blow-up (plan 5.3 asks for tenant_id in logs/metrics/traces; per-tenant views come from logs and traces).

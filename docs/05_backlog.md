@@ -1332,9 +1332,10 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
   - [ ] Threat model updated for the self-hosted deployment; interim external review is a founder decision (see section 12), since the formal pen test is scheduled in M6.
   - _Re-plan 2026-12-02:_ the review covers the Cloud beta stack (threat model for the hosted deployment); real partner data arrives before the M6 pen test, so F-29 decides on an interim external review.
 - **M4-DB-01** - Narrow DB role and separate pool for identity-schema lookups. Size: M - Owner: Claude - Deps: M1-TEN-08, M1-AUTH-02
-  - [ ] The `app` role cannot SELECT `identity.credential` (permission denied, 42501); the app role loses access to `identity.credential` and `identity.session`.
-  - [ ] Login still works through a separate identity pool that uses the narrow role; the isolation suite is updated for the new grants (direct and through PgBouncer).
+  - [x] The `app` role cannot SELECT `identity.credential` (permission denied, 42501); the app role loses access to `identity.credential` and `identity.session`.
+  - [x] Login still works through a separate identity pool that uses the narrow role; the isolation suite is updated for the new grants (direct and through PgBouncer).
   - _Re-plan 2026-12-02:_ required before real partner data is on the Cloud beta.
+  - _Status 2026-12-04: built, unreleased (0.4.0; ED-61, AUDIT B.57, migration 0240, role `app_identity`, `IDENTITY_DATABASE_URL`; runbook [database-roles.md](engineering/database-roles.md)). Founder's check: [m4-checklist.md](acceptance/m4-checklist.md) 0.4.0 database roles._
 - **M4-DB-02** - Retention DB role for audit/asset_history partition drops, tenant offboarding purge and DSAR deletion. Size: M - Owner: Claude - Deps: M1-TEN-06, M1-PLAT-04
   - [ ] A dedicated retention role runs partition drops, offboarding purge and DSAR deletion; the `app` role still cannot DELETE or DROP.
   - [ ] Each purge is audited and tested with two tenants (purging one leaves the other's rows intact).

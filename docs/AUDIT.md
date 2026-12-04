@@ -157,6 +157,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.54 | 2026-12-03 | The operator console (unreleased, in 0.4.0) | Separate operator sign-in (email, password, TOTP always; own cookie, session, CSRF; CLI-only accounts), own database role `app_operator` that cannot read tenant data, organisations with counts only, create through bootstrapTenant with the owner invitation, resend, suspend and reactivate (requests and jobs refused, data kept), operator audit log; migration 0232; ED-58; API unit 717, API e2e 901 direct and pooled (0 skipped), web unit 1025, web mock e2e 921, turbo 24/24; after the rebase on Switch organisation: API e2e 910, web unit 1066, web mock e2e 927, mobile 378 |
 | B.55 | 2026-12-03 | Switch organisation on web and phone (M4-TOPS-02, unreleased, in 0.4.0) | Only the person's own organisations; never one without a reachable login (none, disabled, never taken up, suspended); no password, the target login's own code; old sign-in revoked; audited in both organisations; the phone's queue blocks the switch and is bound to its sign-in; API e2e 920/920 direct and pooled, mobile unit 378, live 101 (+2 skipped), web unit 1007, web mock e2e 913 |
 | B.56 | 2026-12-03 | First-run onboarding of an invited organisation (M4-TOPS-03, unreleased, in 0.4.0) | Settings > Set-up guide (name, currency, team, import, labels; every step skippable, reachable again, dashboard card, first-visit redirect), organisation name and currency editable, activation events (first asset, 100 assets, first label sheet) recorded once per organisation and shown in the operator console as timestamps only; migration 0233; ED-60; API unit 722, API e2e 925/925 direct and pooled (0 skipped), web unit 1073, web mock e2e 931, turbo 24/24 |
+| B.57 | 2026-12-04 | The sign-in on its own database role (M4-DB-01, unreleased, in 0.4.0) | Role `app_identity` with its own PgBouncer pool and `IDENTITY_DATABASE_URL` (api only) holds the sign-in tables; `app_user` keeps only SELECT and INSERT on the directory (42501 on `identity.credential`, `session` and the rest); exact role audit both ways; no transaction spans the two pools (ED-61 commit order); migration 0240 refused without the role, applied on a 0233 database after the compose one-shots; ED-61; API unit 724, API e2e 930/930 through PgBouncer (0 skipped) and 925 + 5 (health, fixed) direct |
 | B.59 | 2026-12-04 | Full data export (M4-SHA-02, unreleased, in 0.4.0) | Settings > Data export for organisation-wide Administrators: one zip with README, manifest, a CSV and JSON for 36 tables (audit log 365 days), import files that round-trip into a new organisation through the M2 importers, the original files; worker reads under RLS, streams to disk, progress in separate transactions, signed links audited, deleted after 7 days; every table classified, no secrets, no other organisation's rows (tested); migration 0260; ED-63; API unit 731, API e2e 939/939 direct and 939/939 through PgBouncer (0 skipped), web unit 1083, web mock e2e 934, turbo 24/24; 10,000 assets exported in about 2 s (2.9 MB) |
 
 ### B.1 Desk validation - 2026-11-17
@@ -2578,6 +2579,63 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
     waits once on the row's insert (ON CONFLICT on an uncommitted row).
   - CI on GitHub was not run.
 
+### B.57 The sign-in on its own database role - 2026-12-04 (unreleased, in 0.4.0)
+
+- **Scope:** branch `worktree-agent-a0e98ef464314ceb7` from `main` `ed5fe1b` (0.3.6 released; 0.3.7 and the 0.4.0
+  stories B.53-B.56 in). M4-DB-01, closing ED-05. Decision ED-61. Migration **0240**; new database role
+  **`app_identity`**, variable **`IDENTITY_DATABASE_URL`** (api only). No contract change (API.md, openapi.yaml and the
+  api-client untouched). Built and tested on its own compose project `atrole` (postgres, pgbouncer, mailpit, minio on
+  ports 57433, 57432, 57025/57825, 57900-57901; no ClamAV), first migrated to **0233 by `main`'s code** with the old
+  roles, so the upgrade was exercised on a database that predates the change.
+- **Database:** `01-roles.sql` creates `app_identity` (login, NOINHERIT, member of nothing, search_path `identity`);
+  PgBouncer userlist line. Migration 0240 grants it exactly the sign-in tables (ED-61 table: no USAGE on schema `app`,
+  no operator table, the security log INSERT only, the directory SELECT plus UPDATE of `status`) and revokes from
+  `app_user` every identity table but `tenant_directory`, where it keeps SELECT and INSERT. On the `atrole` database
+  at 0233: `migrate` first refused with "role app_identity does not exist: run docker/postgres/init/01-roles.sql ...";
+  after the compose one-shots `postgres-roles` and `pgbouncer-reload` (what every `up` runs) it applied, and
+  `schema:lint` printed "schema lint OK (0 violations); role audit OK". By hand: `app_user` `select count(*) from
+  identity.credential` -> "permission denied for table credential"; `app_identity` through PgBouncer reads it and gets
+  "permission denied for schema app" on `app.asset`.
+- **Role audit:** `auditRoles` now checks three exact sets **both ways** with one routine (`auditRolePrivileges`: a
+  privilege beyond the set is "<role> has X on t", a missing one "<role> lacks X on t", column grants likewise):
+  `app_identity`, `app_operator` (unchanged set) and `app_user` in schema `identity`; plus the ordinary-role checks
+  (no CREATEROLE / CREATEDB / REPLICATION / CREATE, member of nothing, owns nothing, no USAGE on `app`).
+- **API:** `IdentityDb` (`src/identity/identity-db.ts`, a second `TenancyService` on the new URL, `tx()` only; the
+  transaction type `IdentityTx` is branded, so the compiler refuses a tenant `Tx` where sign-in rows are written).
+  Moved onto it: the identity lookups, sessions (create, rotate, touch, list, revoke), phone codes and tokens
+  (redeem, refresh, revoke, replay), MFA (enrol, confirm, verify, recovery codes, disable, admin reset), throttling
+  (including the scan-resolve miss counter, whose in-transaction variant is gone), password reset, invitations, user
+  management (email lookup, status, archive), API-key lookups, Switch organisation, the bootstrap, the demo seed and
+  logins, the directory's status change (suspend / reactivate). No transaction spans the two pools; the commit order of
+  every flow follows ED-61 (spent secrets and revocations first, new factors / passwords / email lookups last, rows
+  that point at a new tenant row after the tenant commit through the new `afterTenantCommit` of `tenancy`). `/readyz`
+  checks the sign-in pool. `bootstrapTenant`, `addUser`, `seedDemoData` and `seedDemoLogins` take both pools; the
+  CLI's `tenant:create` and `seed` read `IDENTITY_DATABASE_URL`; the seed of `migrate` uses a second pool on the
+  owner URL.
+- **Config and stack:** env `IDENTITY_DATABASE_URL` (required when `APP_ROLE=api`); compose sets it on the **api
+  service only** (`docker compose config` shows it once); `.env.example`, CI (both e2e steps and the CLI step),
+  `turbo.json` pass-through; the e2e support derives it from `DATABASE_URL` with the dev credentials.
+- **Tests added or changed:** API e2e `test/isolation/identity-role.e2e.test.ts` (5, direct and through PgBouncer):
+  `app_user` 42501 on `identity.credential` (SELECT of the hash) and on every other sign-in and operator table, and on
+  a forged session insert, a password update and a throttle delete; it still reads the directory but cannot change
+  or delete a row; `app_identity` reads the sign-in tables, gets 42501 on six tenant tables, the operator tables and
+  the security log, may update a status but not a slug, cannot delete a password; sign-in, `GET /v1/auth/me` and
+  sign-out through the new pool; the role audit clean and catching a widened grant on each side, a lost grant and a
+  widened column grant. `control-plane-identity.e2e.test.ts`: the identity rows written through the sign-in pool,
+  the sign-in role refused on every tenant table, the security log unreadable by both runtime roles. The existing
+  auth, phone, MFA, reset, invitation, switch, operator, onboarding, user and API-key suites run unchanged against the
+  new code. API unit: config (`IDENTITY_DATABASE_URL` required for the api only), readiness with a failing sign-in
+  pool (503), every unit config given the new variable.
+- **Results:** API unit **724** (61 files; 722 before, +2); `tsc --noEmit`, ESLint and `prettier --check .` clean. API
+  e2e through PgBouncer **930/930**, 0 skipped (`assert-no-skips`; 83 files; 925 before, +5). Direct: **925 passed**
+  and the 5 tests of `test/health.e2e.test.ts` reported skipped, because that file built its config without the new
+  variable (its `beforeAll` failed); fixed, the file alone 5/5 direct, and it is in the pooled 930. Both runs on
+  `atrole` without ClamAV (the clamd variants of `test/files` are not generated, as in B.54-B.56).
+- **Not verified here** (done on the combined branch with M4-DB-02 and recorded in B.58): the compose smoke path (a
+  fresh `up` with the built image), the upgrade of a whole running stack with `docker compose up -d --build`, the
+  phone app's `test:live` against such a stack, turbo across the workspace. CI on GitHub was not run. The founder's
+  [0.4.0 database roles checklist](acceptance/m4-checklist.md#040-checklist-database-roles-and-retention).
+
 ### B.59 Full data export - 2026-12-04 (unreleased, in 0.4.0)
 
 - **Scope:** branch `worktree-agent-aba612b4818da9641` from `main` `ed5fe1b` (0.3.6 released; 0.3.7 and the 0.4.0 operator
@@ -2665,7 +2723,6 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 | ADRs 0003 to 0009 still `PROPOSED`                                                                       | Decisions are built but not signed off                                | Founder 👤                                                                                               |
 | No audit-log read endpoint, screen or export; no retention enforcement                                   | The record cannot be inspected in the product; it grows without bound | M5-AUD-01, M5-AUD-02, M4-DB-02                                                                           |
 | No general per-tenant rate limiting                                                                      | Only sign-in and scan-resolve throttling exist                        | M5-API-02                                                                                                |
-| Pre-tenant lookups share the application role                                                            | A SQL-injection bug in a tenant query could reach identity tables     | ED-05, M4-DB-01 (hard gate before M4)                                                                    |
 | No production Compose bundle, "refuse default password" check, restore drill, single-tenant restore test | Needed before real users and before Cloud                             | M4-BND, M4-REL, M6-MON-03, M6-TOPS-02                                                                    |
 | Load test of concurrent argon2 logins                                                                    | CPU and memory exhaustion by logins not measured                      | threat model T-AUTH-10                                                                                   |
 | `effect` overridden to 3.22.4 for `@prisma/config` (GHSA-7589-6fvf-x4pw, dev only); the allow-list is empty since GitHub PR #16 | Remove the override when Prisma ships a fixed `effect`                 | `pnpm-workspace.yaml` overrides                                                                          |

@@ -13,6 +13,7 @@ import {
 } from './observability/index.js';
 import { runSchedulerRole } from './roles/scheduler.js';
 import { runWorkerRole } from './roles/worker.js';
+import { IdentityDb } from './identity/index.js';
 import { seedDemoData } from './seed/seed.js';
 import { TenancyService } from './tenancy/index.js';
 
@@ -74,21 +75,33 @@ async function main(): Promise<void> {
       );
       if (config.SEED_DEMO_DATA) {
         // Dev only (refused in production). Seeds as the owner role: FORCE RLS still binds it, the
-        // tenant context is set per transaction exactly like the runtime path.
+        // tenant context is set per transaction exactly like the runtime path. The sign-in rows go through a
+        // second pool of the same owner connection string (ED-61: never in the tenant transaction).
         const tenancy = new TenancyService({
           connectionString: config.MIGRATOR_DATABASE_URL!,
           poolMax: 2,
           applicationName: 'assettracker-seed',
         });
+        const identity = new IdentityDb(
+          new TenancyService({
+            connectionString: config.MIGRATOR_DATABASE_URL!,
+            poolMax: 2,
+            applicationName: 'assettracker-seed-identity',
+          }),
+        );
         try {
-          const { tenants } = await seedDemoData(tenancy, {
-            nodeEnv: config.NODE_ENV,
-            secretBox: createStandaloneSecretBox(config, (m) => logger.warn(m)),
-            logger: { info: (msg) => logger.info(msg) },
-          });
+          const { tenants } = await seedDemoData(
+            { tenancy, identity },
+            {
+              nodeEnv: config.NODE_ENV,
+              secretBox: createStandaloneSecretBox(config, (m) => logger.warn(m)),
+              logger: { info: (msg) => logger.info(msg) },
+            },
+          );
           logger.info({ tenants }, 'demo data ready');
         } finally {
           await tenancy.onModuleDestroy();
+          await identity.close();
         }
       }
       return;

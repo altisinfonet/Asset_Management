@@ -126,6 +126,18 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
   known length, the local driver copies and renames), and the tenancy module `withSeparateTenantTx` (a short tenant
   transaction of its own beside a long one, for a job's progress). Settings > Organisation links to Data export.
   Settings > Notification rules and the preferences list the two data-export types.
+- **Database roles: the sign-in has its own role** (M4-DB-01, ED-61, closing ED-05; [AUDIT.md](AUDIT.md) B.57; runbook
+  [engineering/database-roles.md](engineering/database-roles.md); migration **0240**): a fourth login role,
+  **`app_identity`**, with its own PgBouncer pool and the variable **`IDENTITY_DATABASE_URL`** (the api only; the api
+  refuses to start without it), holds the sign-in tables (passwords, sessions, phone tokens, MFA, throttling, reset and
+  invitation tokens, API-key lookups). Created by `01-roles.sql` like the others; `docker compose up -d --build`
+  upgrades a running stack (the roles script, the PgBouncer reload and the migration run on every `up`); elsewhere run
+  the script as the superuser first (migration 0240 refuses to run without the role). The CLI's `tenant:create` and
+  `seed` need the variable too. Nothing changes for people: sign-in, sessions, the phone, two-step verification,
+  Switch organisation and the operator console work as before (tested).
+- `/readyz` on the api also checks the sign-in pool (`identity_db`), so a role missing from PgBouncer shows before
+  the first sign-in. A keyed stocktake scan counts a scan-resolve miss in its own short transaction (it is no longer
+  rolled back with a request that fails).
 - Settings > Organisation shows the plan from the entitlements, the same as the operator console: **Beta** for every
   organisation until billing (M6), instead of the stored placeholder "free" (`GET /v1/auth/me` `tenant.plan`).
 - Docker Compose: a one-shot `pgbouncer-reload` tells a running PgBouncer to re-read its config and user list on every
@@ -150,6 +162,11 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
 
 ### Security
 
+- **No tenant query can reach a password, session or token any more** (M4-DB-01): the runtime role `app_user`, which
+  every tenant query of the api, worker and scheduler runs as, is refused (`permission denied`) on every sign-in table
+  and keeps only reading (and creating) the list of organisations; the new sign-in role cannot read any tenant table.
+  A flaw in a tenant query can therefore neither read a password hash nor forge a sign-in of any organisation. The
+  role audit (`schema:lint`, every `migrate`) checks both roles' exact privileges, in both directions.
 - A switch reaches only a login of the same email that the person took up themselves (it has a password), whose user
   and organisation are active and that is not locked; everything else answers like an organisation that does not
   exist. The new sign-in keeps the end time of the one it replaces. Not available on an organisation's own hostname.

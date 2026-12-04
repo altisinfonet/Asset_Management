@@ -21,6 +21,12 @@ const envSchema = z
 
     /** Runtime role (`app_user`), through PgBouncer in transaction mode. */
     DATABASE_URL: postgresUrl.optional(),
+    /**
+     * The sign-in role (`app_identity`, M4-DB-01, ED-61): the `identity` tables of authentication (passwords,
+     * sessions, phone tokens, MFA, throttling, reset and invitation tokens) and nothing in schema `app`; its own
+     * pool, through PgBouncer like DATABASE_URL. Required by the `api` role; worker and scheduler never get it.
+     */
+    IDENTITY_DATABASE_URL: postgresUrl.optional(),
     /** Owner role (`app_owner`), DIRECT to Postgres. Used only by the `migrate` role. */
     MIGRATOR_DATABASE_URL: postgresUrl.optional(),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
@@ -287,6 +293,14 @@ const envSchema = z
           code: 'custom',
           path: ['DATABASE_URL'],
           message: `required when APP_ROLE=${env.APP_ROLE}`,
+        });
+      }
+      if (env.APP_ROLE === 'api' && !env.IDENTITY_DATABASE_URL) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['IDENTITY_DATABASE_URL'],
+          message:
+            'required when APP_ROLE=api (the sign-in role app_identity, through PgBouncer; docs/engineering/database-roles.md)',
         });
       }
       if (

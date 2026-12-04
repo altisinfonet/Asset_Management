@@ -5,6 +5,7 @@ import { Client, dbEnabled, newPassword, ownerTenantSql, uniq } from '../auth/su
 import { createScopedUser } from '../scoping/support.js';
 import { contractViolations } from '../support/contract-observer.js';
 import { mode, withClient, env } from '../support/db.js';
+import { IdentityDb } from '../../src/identity/index.js';
 import {
   type TenantFixture,
   auditRows,
@@ -219,7 +220,7 @@ describe.skipIf(!dbEnabled)(`first-run onboarding (${mode})`, () => {
     it('the demo seed and an organisation from before 0.4.0 are not offered the guide; an administrator can still open it', async () => {
       const id = uniq();
       const seeded = await bootstrapTenant(
-        tenancy,
+        { tenancy, identity: h.app.get(IdentityDb) },
         { name: `Seeded ${id}`, slug: `a-onbseed-${id}`, adminEmail: `owner-${id}@seed.example` },
         { offerSetupGuide: false },
       );
@@ -404,11 +405,14 @@ describe.skipIf(!dbEnabled)(`first-run onboarding (${mode})`, () => {
 
     it('an invited owner signs in for the first time and finds the guide open', async () => {
       const id = uniq();
-      const boot = await bootstrapTenant(tenancy, {
-        name: `Invited ${id}`,
-        slug: `a-onbinv-${id}`,
-        adminEmail: `owner-${id}@invited.example`,
-      });
+      const boot = await bootstrapTenant(
+        { tenancy, identity: h.app.get(IdentityDb) },
+        {
+          name: `Invited ${id}`,
+          slug: `a-onbinv-${id}`,
+          adminEmail: `owner-${id}@invited.example`,
+        },
+      );
       const owner = new Client(h.app);
       const accepted = await owner.post('/v1/auth/invitations/accept', {
         token: boot.invitationToken,

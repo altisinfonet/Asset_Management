@@ -12,17 +12,20 @@ import {
   type OperatorAccountDeps,
   resetOperatorAccount,
 } from '../operator/index.js';
+import { IdentityDb } from '../identity/index.js';
 import { seedDemoData } from '../seed/seed.js';
 import { TenancyService } from '../tenancy/index.js';
 
 const USAGE = `usage: cli <command> [options]
 
   tenant:create --name <name> --admin-email <email> [--admin-name <name>] [--slug <slug>] [--currency USD]
-      Bootstrap a tenant (idempotent per slug). Uses DATABASE_URL (runtime role).
+      Bootstrap a tenant (idempotent per slug). Uses DATABASE_URL (runtime role) and IDENTITY_DATABASE_URL
+      (the sign-in role app_identity: the owner's email lookup and invitation token; ED-61).
   tenant:mfa-policy --slug <slug> --mode off|admins|all
       Who must enrol in MFA (settings.mfa_required): nobody, administrators (roles holding * or user:manage), everyone.
   seed
-      Create the demo tenants Acme and Globex with demo logins (idempotent; refuses NODE_ENV=production). Uses DATABASE_URL.
+      Create the demo tenants Acme and Globex with demo logins (idempotent; refuses NODE_ENV=production). Uses
+      DATABASE_URL and IDENTITY_DATABASE_URL.
   operator:create --email <email> --name <name>
       Create an operator account of the operator console (M4-TOPS-01, ED-58): a generated password and a TOTP
       secret, printed ONCE. The only way an operator account comes to exist. Uses MIGRATOR_DATABASE_URL (owner)
@@ -45,6 +48,8 @@ function operatorDeps(): OperatorAccountDeps {
     ...process.env,
     APP_ROLE: 'api',
     DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://unused@localhost/unused',
+    IDENTITY_DATABASE_URL:
+      process.env.IDENTITY_DATABASE_URL ?? 'postgres://unused@localhost/unused',
   });
   let ephemeral = false;
   const secretBox = createStandaloneSecretBox(config, () => (ephemeral = true));
@@ -64,6 +69,17 @@ function printCredentials(c: IssuedOperatorCredentials): void {
   console.log(`TOTP URI:  ${c.otpauthUri}`);
   console.log(
     'Shown ONCE: add the key (or the URI as a QR code) to an authenticator app and keep the password in a password manager.',
+  );
+}
+
+/** The sign-in pool of a CLI command (role app_identity, M4-DB-01, ED-61). */
+function identityDb(): IdentityDb {
+  return new IdentityDb(
+    new TenancyService({
+      connectionString: need('IDENTITY_DATABASE_URL'),
+      poolMax: 2,
+      applicationName: 'assettracker-cli-identity',
+    }),
   );
 }
 
@@ -100,14 +116,18 @@ async function main(): Promise<number> {
         poolMax: 2,
         applicationName: 'assettracker-cli',
       });
+      const identity = identityDb();
       try {
-        const result = await bootstrapTenant(tenancy, {
-          name: values.name,
-          adminEmail: values['admin-email'],
-          adminName: values['admin-name'],
-          slug: values.slug,
-          baseCurrency: values.currency,
-        });
+        const result = await bootstrapTenant(
+          { tenancy, identity },
+          {
+            name: values.name,
+            adminEmail: values['admin-email'],
+            adminName: values['admin-name'],
+            slug: values.slug,
+            baseCurrency: values.currency,
+          },
+        );
         const { invitationToken, ...summary } = result;
         console.log(JSON.stringify(summary, null, 2));
         if (invitationToken) {
@@ -119,6 +139,7 @@ async function main(): Promise<number> {
         return 0;
       } finally {
         await tenancy.onModuleDestroy();
+        await identity.close();
       }
     }
 
@@ -164,18 +185,27 @@ async function main(): Promise<number> {
         poolMax: 2,
         applicationName: 'assettracker-cli',
       });
+      const identity = identityDb();
       try {
-        const { tenants } = await seedDemoData(tenancy, {
-          logger: { info: (m) => console.log(m) },
-          secretBox: createStandaloneSecretBox(
-            loadConfig({ ...process.env, APP_ROLE: 'api' }),
-            (m) => console.warn(m),
-          ),
-        });
+        const { tenants } = await seedDemoData(
+          { tenancy, identity },
+          {
+            logger: { info: (m) => console.log(m) },
+            secretBox: createStandaloneSecretBox(
+              loadConfig({
+                ...process.env,
+                APP_ROLE: 'api',
+                IDENTITY_DATABASE_URL: need('IDENTITY_DATABASE_URL'),
+              }),
+              (m) => console.warn(m),
+            ),
+          },
+        );
         console.log(JSON.stringify(tenants, null, 2));
         return 0;
       } finally {
         await tenancy.onModuleDestroy();
+        await identity.close();
       }
     }
 

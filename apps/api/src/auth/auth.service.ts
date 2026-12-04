@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import { ControlPlaneService } from '../control-plane/index.js';
 import type { AppConfig } from '../config/env.js';
-import { IdentityLookupService, generateToken, hashToken } from '../identity/index.js';
+import { IdentityDb, IdentityLookupService, generateToken, hashToken } from '../identity/index.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
 import { asBytes, TenancyService, type Tx } from '../tenancy/index.js';
@@ -66,6 +66,7 @@ export class AuthService {
   constructor(
     private readonly tenancy: TenancyService,
     private readonly identity: IdentityLookupService,
+    private readonly identityDb: IdentityDb,
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly throttle: ThrottleService,
@@ -160,8 +161,8 @@ export class AuthService {
     // an unknown email costs what a wrong password costs.
     const matched: typeof candidates = [];
     for (const candidate of candidates) {
-      const credential = await this.tenancy.withPreTenantTx((trx) =>
-        trx.credential.findUnique({
+      const credential = await this.identityDb.tx((itx) =>
+        itx.credential.findUnique({
           where: {
             tenant_id_user_id: { tenant_id: candidate.tenantId, user_id: candidate.userId },
           },
@@ -221,21 +222,28 @@ export class AuthService {
         if (!user || user.archived_at || user.status !== 'active')
           return { kind: 'inactive' as const };
 
-        if (user.mfa_enabled && (await this.mfa.hasActiveFactor(trx, user.id))) {
+        // ED-61: the identity rows (challenge, code, session) are written LAST, each in its own transaction on the
+        // sign-in pool; their secret is only handed out when this tenant transaction committed too.
+        if (
+          user.mfa_enabled &&
+          (await this.identityDb.tx((itx) => this.mfa.hasActiveFactor(itx, user.id)))
+        ) {
           const challenge = generateToken();
-          await trx.mfa_challenge.create({
-            data: {
-              token_hash: asBytes(hashToken(challenge)),
-              tenant_id: chosen.tenantId,
-              user_id: user.id,
-              expires_at: new Date(Date.now() + MFA_CHALLENGE_TTL_MS),
-              ip: client.ip,
-              user_agent: client.userAgent,
-              // M3-AUTH-01: the authorization request rides on the challenge, so the code issued
-              // after the second factor is bound to the same client, PKCE challenge and device.
-              ...(mobile ? { mobile_request: { ...mobile } } : {}),
-            },
-          });
+          await this.identityDb.tx((itx) =>
+            itx.mfa_challenge.create({
+              data: {
+                token_hash: asBytes(hashToken(challenge)),
+                tenant_id: chosen.tenantId,
+                user_id: user.id,
+                expires_at: new Date(Date.now() + MFA_CHALLENGE_TTL_MS),
+                ip: client.ip,
+                user_agent: client.userAgent,
+                // M3-AUTH-01: the authorization request rides on the challenge, so the code issued
+                // after the second factor is bound to the same client, PKCE challenge and device.
+                ...(mobile ? { mobile_request: { ...mobile } } : {}),
+              },
+            }),
+          );
           return { kind: 'mfa' as const, challenge };
         }
 
@@ -244,35 +252,39 @@ export class AuthService {
           data: { last_login_at: new Date() },
         });
         if (mobile) {
-          const issued = await this.mobileTokens.issueCode(trx, {
-            tenantId: chosen.tenantId,
-            userId: user.id,
-            request: mobile,
-            mfaVerified: false,
-            client,
-          });
           await this.audit.write(trx, {
             action: 'auth.login.succeeded',
             entityType: 'user',
             entityId: user.id,
             meta: { method: 'password', client: 'mobile', device_platform: mobile.device.platform },
           });
+          const issued = await this.mobileTokens.issueCode({
+            tenantId: chosen.tenantId,
+            userId: user.id,
+            request: mobile,
+            mfaVerified: false,
+            client,
+          });
           return { kind: 'code' as const, ...issued };
         }
-        const session = await this.sessions.create(trx, {
-          tenantId: chosen.tenantId,
-          userId: user.id,
-          mfaVerified: false,
-          ip: client.ip,
-          userAgent: client.userAgent,
-        });
         const grants = await loadGrants(trx, user.id);
+        const sessionId = this.sessions.newId();
         await this.audit.write(trx, {
           action: 'auth.login.succeeded',
           entityType: 'user',
           entityId: user.id,
-          meta: { method: 'password', session_id: session.id },
+          meta: { method: 'password', session_id: sessionId },
         });
+        const session = await this.identityDb.tx((itx) =>
+          this.sessions.create(itx, {
+            id: sessionId,
+            tenantId: chosen.tenantId,
+            userId: user.id,
+            mfaVerified: false,
+            ip: client.ip,
+            userAgent: client.userAgent,
+          }),
+        );
         return { kind: 'ok' as const, session, user: updated, grants };
       },
     );
@@ -330,8 +342,8 @@ export class AuthService {
       });
     }
     const hash = hashToken(body.challenge_id);
-    const challenge = await this.tenancy.withPreTenantTx((trx) =>
-      trx.mfa_challenge.findUnique({ where: { token_hash: asBytes(hash) } }),
+    const challenge = await this.identityDb.tx((itx) =>
+      itx.mfa_challenge.findUnique({ where: { token_hash: asBytes(hash) } }),
     );
     if (
       !challenge ||
@@ -360,15 +372,20 @@ export class AuthService {
     const outcome = await this.tenancy.withTenantTx(
       { tenantId: user.tenantId, actorId: user.id },
       async (trx) => {
+        // ED-61: the single-use steps (an attempt, the code's time step or recovery code, the challenge itself)
+        // are spent FIRST, each committed on the sign-in pool: if anything after them fails, they stay spent
+        // (fail closed). The new code or session is written last.
         // Spend an attempt first (and only proceed while one was available): parallel guesses race on this row.
-        const claimed = await trx.mfa_challenge.updateMany({
-          where: {
-            token_hash: asBytes(hash),
-            consumed_at: null,
-            attempts: { lt: MFA_CHALLENGE_MAX_ATTEMPTS },
-          },
-          data: { attempts: { increment: 1 } },
-        });
+        const claimed = await this.identityDb.tx((itx) =>
+          itx.mfa_challenge.updateMany({
+            where: {
+              token_hash: asBytes(hash),
+              consumed_at: null,
+              attempts: { lt: MFA_CHALLENGE_MAX_ATTEMPTS },
+            },
+            data: { attempts: { increment: 1 } },
+          }),
+        );
         if (claimed.count === 0) return { kind: 'expired' as const };
 
         const account = await trx.user_account.findUnique({ where: { id: user.id } });
@@ -376,17 +393,19 @@ export class AuthService {
           return { kind: 'expired' as const };
         }
 
-        let ok = false;
-        if (body.method === 'totp') ok = await this.mfa.verifyTotp(trx, user, body.code, 'active');
-        else if (body.method === 'recovery_code') {
-          ok = await this.mfa.consumeRecoveryCode(trx, user, body.code);
-        }
+        const ok = await this.identityDb.tx((itx) =>
+          body.method === 'totp'
+            ? this.mfa.verifyTotp(itx, user, body.code, 'active')
+            : this.mfa.consumeRecoveryCode(itx, user, body.code),
+        );
         if (!ok) return { kind: 'invalid' as const };
 
-        const consumed = await trx.mfa_challenge.updateMany({
-          where: { token_hash: asBytes(hash), consumed_at: null },
-          data: { consumed_at: new Date() },
-        });
+        const consumed = await this.identityDb.tx((itx) =>
+          itx.mfa_challenge.updateMany({
+            where: { token_hash: asBytes(hash), consumed_at: null },
+            data: { consumed_at: new Date() },
+          }),
+        );
         if (consumed.count === 0) return { kind: 'expired' as const };
 
         const updated = await trx.user_account.update({
@@ -394,13 +413,6 @@ export class AuthService {
           data: { last_login_at: new Date() },
         });
         if (mobile) {
-          const issued = await this.mobileTokens.issueCode(trx, {
-            tenantId: user.tenantId,
-            userId: user.id,
-            request: mobile,
-            mfaVerified: true,
-            client,
-          });
           await this.audit.write(trx, {
             action: 'auth.login.succeeded',
             entityType: 'user',
@@ -412,22 +424,33 @@ export class AuthService {
               device_platform: mobile.device.platform,
             },
           });
+          const issued = await this.mobileTokens.issueCode({
+            tenantId: user.tenantId,
+            userId: user.id,
+            request: mobile,
+            mfaVerified: true,
+            client,
+          });
           return { kind: 'code' as const, ...issued };
         }
-        const session = await this.sessions.create(trx, {
-          tenantId: user.tenantId,
-          userId: user.id,
-          mfaVerified: true,
-          ip: client.ip,
-          userAgent: client.userAgent,
-        });
         const grants = await loadGrants(trx, user.id);
+        const sessionId = this.sessions.newId();
         await this.audit.write(trx, {
           action: 'auth.login.succeeded',
           entityType: 'user',
           entityId: user.id,
-          meta: { method: 'password+mfa', mfa_method: body.method, session_id: session.id },
+          meta: { method: 'password+mfa', mfa_method: body.method, session_id: sessionId },
         });
+        const session = await this.identityDb.tx((itx) =>
+          this.sessions.create(itx, {
+            id: sessionId,
+            tenantId: user.tenantId,
+            userId: user.id,
+            mfaVerified: true,
+            ip: client.ip,
+            userAgent: client.userAgent,
+          }),
+        );
         return { kind: 'ok' as const, session, user: updated, grants };
       },
     );
@@ -466,7 +489,10 @@ export class AuthService {
     await this.tenancy.withTenantTx(
       { tenantId: auth.tenantId, actorId: auth.userId },
       async (trx) => {
-        await this.sessions.revokeOne(trx, auth.tenantId, auth.userId, auth.sessionId!);
+        // ED-61: a revocation commits first on the sign-in pool (fail closed), then its audit row.
+        await this.identityDb.tx((itx) =>
+          this.sessions.revokeOne(itx, auth.tenantId, auth.userId, auth.sessionId!),
+        );
         await this.audit.write(trx, {
           action: 'auth.logout',
           entityType: 'user',
@@ -648,17 +674,20 @@ export class AuthService {
           async (trx) => {
             const user = await trx.user_account.findUnique({ where: { id: c.userId } });
             if (!user || user.archived_at || user.status !== 'active') return;
-            // Only the newest link works.
-            await trx.password_reset_token.deleteMany({
-              where: { user_id: user.id, used_at: null },
-            });
-            await trx.password_reset_token.create({
-              data: {
-                token_hash: asBytes(hashToken(token)),
-                tenant_id: c.tenantId,
-                user_id: user.id,
-                expires_at: expiresAt,
-              },
+            // Only the newest link works. ED-61: the token row commits on the sign-in pool before the mail is
+            // queued here; if this transaction then fails, nobody ever receives the token.
+            await this.identityDb.tx(async (itx) => {
+              await itx.password_reset_token.deleteMany({
+                where: { user_id: user.id, used_at: null },
+              });
+              await itx.password_reset_token.create({
+                data: {
+                  token_hash: asBytes(hashToken(token)),
+                  tenant_id: c.tenantId,
+                  user_id: user.id,
+                  expires_at: expiresAt,
+                },
+              });
             });
             await this.audit.write(trx, {
               action: 'auth.password.reset_requested',
@@ -693,8 +722,8 @@ export class AuthService {
     await this.assertTokenEndpointNotThrottled(ipBucket);
 
     const hash = hashToken(token);
-    const row = await this.tenancy.withPreTenantTx((trx) =>
-      trx.password_reset_token.findUnique({ where: { token_hash: asBytes(hash) } }),
+    const row = await this.identityDb.tx((itx) =>
+      itx.password_reset_token.findUnique({ where: { token_hash: asBytes(hash) } }),
     );
     if (!row || row.used_at) {
       await this.failToken(ipBucket, 'password_reset_failed', client);
@@ -714,31 +743,37 @@ export class AuthService {
     await this.tenancy.withTenantTx(
       { tenantId: row.tenant_id, actorId: row.user_id },
       async (trx) => {
-        const spent = await trx.password_reset_token.updateMany({
-          where: { token_hash: asBytes(hash), used_at: null, expires_at: { gt: new Date() } },
-          data: { used_at: new Date() },
-        });
+        // ED-61: the link is spent first (single use, committed whatever follows); the new password, the
+        // other links and every session change in ONE sign-in transaction after the tenant checks.
+        const spent = await this.identityDb.tx((itx) =>
+          itx.password_reset_token.updateMany({
+            where: { token_hash: asBytes(hash), used_at: null, expires_at: { gt: new Date() } },
+            data: { used_at: new Date() },
+          }),
+        );
         if (spent.count === 0) throw authProblem.tokenInvalid();
         const user = await trx.user_account.findUnique({ where: { id: row.user_id } });
         if (!user || user.archived_at || user.status !== 'active') throw authProblem.tokenInvalid();
-        await trx.credential.upsert({
-          where: { tenant_id_user_id: { tenant_id: row.tenant_id, user_id: row.user_id } },
-          create: {
-            tenant_id: row.tenant_id,
-            user_id: row.user_id,
-            password_hash: passwordHash,
-          },
-          update: {
-            password_hash: passwordHash,
-            password_changed_at: new Date(),
-            failed_attempts: 0,
-            locked_until: null,
-            must_change: false,
-          },
+        const revoked = await this.identityDb.tx(async (itx) => {
+          await itx.credential.upsert({
+            where: { tenant_id_user_id: { tenant_id: row.tenant_id, user_id: row.user_id } },
+            create: {
+              tenant_id: row.tenant_id,
+              user_id: row.user_id,
+              password_hash: passwordHash,
+            },
+            update: {
+              password_hash: passwordHash,
+              password_changed_at: new Date(),
+              failed_attempts: 0,
+              locked_until: null,
+              must_change: false,
+            },
+          });
+          // Any other outstanding reset link dies with this one; every session ends (the user signs in again).
+          await itx.password_reset_token.deleteMany({ where: { user_id: user.id, used_at: null } });
+          return this.sessions.revokeAll(itx, row.tenant_id, user.id);
         });
-        // Any other outstanding reset link dies with this one; every session ends (the user signs in again).
-        await trx.password_reset_token.deleteMany({ where: { user_id: user.id, used_at: null } });
-        const revoked = await this.sessions.revokeAll(trx, row.tenant_id, user.id);
         await this.audit.write(trx, {
           action: 'auth.password.reset',
           entityType: 'user',
@@ -852,29 +887,8 @@ export class AuthService {
           where: { id: d.user.id },
           data: { status: 'active', display_name: body.display_name, last_login_at: new Date() },
         });
-        await trx.credential.upsert({
-          where: { tenant_id_user_id: { tenant_id: tenantId, user_id: user.id } },
-          create: { tenant_id: tenantId, user_id: user.id, password_hash: passwordHash },
-          update: {
-            password_hash: passwordHash,
-            password_changed_at: new Date(),
-            failed_attempts: 0,
-          },
-        });
-        await trx.login_identity.upsert({
-          where: { tenant_id_user_id: { tenant_id: tenantId, user_id: user.id } },
-          create: { tenant_id: tenantId, user_id: user.id, email_lower: lowerEmail(user.email) },
-          update: { status: 'active' },
-        });
-        await trx.invitation_token.deleteMany({ where: { invitation_id: d.invitation.id } });
-        const session = await this.sessions.create(trx, {
-          tenantId,
-          userId: user.id,
-          mfaVerified: false,
-          ip: client.ip,
-          userAgent: client.userAgent,
-        });
         const grants = await loadGrants(trx, user.id);
+        const sessionId = this.sessions.newId();
         await this.audit.write(trx, {
           action: 'invitation.accepted',
           entityType: 'user',
@@ -885,7 +899,34 @@ export class AuthService {
           action: 'auth.login.succeeded',
           entityType: 'user',
           entityId: user.id,
-          meta: { method: 'invitation', session_id: session.id },
+          meta: { method: 'invitation', session_id: sessionId },
+        });
+        // ED-61: the sign-in side last, in one transaction of the sign-in pool: the password, the email lookup,
+        // the spent link and the first session commit together, after every tenant check and audit row.
+        const session = await this.identityDb.tx(async (itx) => {
+          await itx.credential.upsert({
+            where: { tenant_id_user_id: { tenant_id: tenantId, user_id: user.id } },
+            create: { tenant_id: tenantId, user_id: user.id, password_hash: passwordHash },
+            update: {
+              password_hash: passwordHash,
+              password_changed_at: new Date(),
+              failed_attempts: 0,
+            },
+          });
+          await itx.login_identity.upsert({
+            where: { tenant_id_user_id: { tenant_id: tenantId, user_id: user.id } },
+            create: { tenant_id: tenantId, user_id: user.id, email_lower: lowerEmail(user.email) },
+            update: { status: 'active' },
+          });
+          await itx.invitation_token.deleteMany({ where: { invitation_id: d.invitation.id } });
+          return this.sessions.create(itx, {
+            id: sessionId,
+            tenantId,
+            userId: user.id,
+            mfaVerified: false,
+            ip: client.ip,
+            userAgent: client.userAgent,
+          });
         });
         return { session, user, grants };
       },

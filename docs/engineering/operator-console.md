@@ -24,7 +24,8 @@ tables and the list of organisations.
 | Master key (`MASTER_KEY_FILE`)     | The CLI must use the **same** key as the api: it encrypts the operator's authenticator secret.          |
 
 Production (managed Postgres): run `01-roles.sql` once as the master user with real passwords
-(`psql ... -v app_owner_password=... -v app_user_password=... -v app_operator_password=... -f docker/postgres/init/01-roles.sql`),
+(`psql ... -v app_owner_password=... -v app_user_password=... -v app_operator_password=... -v app_identity_password=... -f docker/postgres/init/01-roles.sql`;
+every role, its pool and its variable: [database-roles.md](database-roles.md)),
 then migrate, add the role to PgBouncer, and set `OPERATOR_DATABASE_URL` on the api only (never on worker or scheduler).
 
 ## 2. Create the first operator account (CLI only)

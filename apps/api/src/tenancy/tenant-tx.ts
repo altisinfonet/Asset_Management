@@ -50,6 +50,8 @@ export class NoTenantTransactionError extends Error {
 interface Active {
   trx: Tx;
   ctx: TenantContext;
+  /** Work registered with {@link afterTenantCommit}; shared by every nested call of one transaction. */
+  after: Array<() => Promise<unknown>>;
 }
 const active = new AsyncLocalStorage<Active>();
 
@@ -119,7 +121,8 @@ export async function withTenantTx<T>(
     return fn(outer.trx);
   }
 
-  return source.$transaction(
+  const after: Array<() => Promise<unknown>> = [];
+  const result = await source.$transaction(
     async (trx) => {
       await trx.$executeRaw`select set_config('app.tenant_id', ${tenantId}, true),
                                    set_config('app.actor_id', ${actorId}, true),
@@ -128,6 +131,7 @@ export async function withTenantTx<T>(
         {
           trx,
           ctx: { tenantId, actorId: ctx.actorId, requestId: effectiveRequestId, locationScope },
+          after,
         },
         () => fn(trx),
       );
@@ -137,6 +141,22 @@ export async function withTenantTx<T>(
       timeout: options.timeoutMs ?? DEFAULT_TX_OPTIONS.timeoutMs,
     },
   );
+  // Outside the transaction now (the store is gone): each step runs in order; the first failure is thrown.
+  for (const step of after) await step();
+  return result;
+}
+
+/**
+ * Runs `fn` once the OUTERMOST tenant transaction around the caller has committed (never when it rolls back),
+ * outside any tenant context. For a write that must not share the transaction and must see its rows committed:
+ * an `identity` row whose foreign key points at a tenant row created in this transaction (M4-DB-01, ED-61: the
+ * sign-in pool cannot see an uncommitted row of another connection). A failure is thrown by the outermost
+ * `withTenantTx` call, after its commit. Throws outside a tenant transaction.
+ */
+export function afterTenantCommit(fn: () => Promise<unknown>): void {
+  const store = active.getStore();
+  if (!store) throw new NoTenantTransactionError();
+  store.after.push(fn);
 }
 
 /**
@@ -196,7 +216,10 @@ export async function runWithLocationScope<T>(
   const current = store.ctx.locationScope ?? null;
   const locationScope = await intersectLocationScopes(store.trx, current, scope);
   if (locationScope === current) return fn();
-  return active.run({ trx: store.trx, ctx: { ...store.ctx, locationScope } }, fn);
+  return active.run(
+    { trx: store.trx, ctx: { ...store.ctx, locationScope }, after: store.after },
+    fn,
+  );
 }
 
 /**

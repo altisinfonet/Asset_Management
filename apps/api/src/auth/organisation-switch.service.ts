@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { ControlPlaneService, TenantInactiveError } from '../control-plane/index.js';
-import { IdentityLookupService, type LoginCandidate } from '../identity/index.js';
+import { IdentityDb, IdentityLookupService, type LoginCandidate } from '../identity/index.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
 import { TenancyService, type Tx } from '../tenancy/index.js';
@@ -77,6 +77,7 @@ export class OrganisationSwitchService {
   constructor(
     private readonly tenancy: TenancyService,
     private readonly identity: IdentityLookupService,
+    private readonly identityDb: IdentityDb,
     private readonly controlPlane: ControlPlaneService,
     private readonly sessions: SessionService,
     private readonly mobileTokens: MobileTokenService,
@@ -127,15 +128,17 @@ export class OrganisationSwitchService {
     }
     const target = await this.resolve(auth, body.tenant_slug, client);
     const absoluteEnd = auth.session.absoluteExpiresAt;
-    const outcome = await this.enter(auth, target, body, client, async (trx, mfaVerified) => {
-      const session = await this.sessions.create(trx, {
-        tenantId: target.tenantId,
-        userId: target.userId,
-        mfaVerified,
-        ip: client.ip,
-        userAgent: client.userAgent,
-        absoluteExpiresAt: absoluteEnd,
-      });
+    const outcome = await this.enter(auth, target, body, client, async (_trx, mfaVerified) => {
+      const session = await this.identityDb.tx((itx) =>
+        this.sessions.create(itx, {
+          tenantId: target.tenantId,
+          userId: target.userId,
+          mfaVerified,
+          ip: client.ip,
+          userAgent: client.userAgent,
+          absoluteExpiresAt: absoluteEnd,
+        }),
+      );
       return { sessionId: session.id, session };
     });
     if (outcome.kind === 'mfa') return { body: mfaStep() };
@@ -163,8 +166,8 @@ export class OrganisationSwitchService {
       throw problem.forbidden('Switching organisation here needs the mobile app.');
     }
     const sessionId = auth.sessionId;
-    const phone = await this.tenancy.withPreTenantTx((trx) =>
-      trx.session.findUnique({
+    const phone = await this.identityDb.tx((itx) =>
+      itx.session.findUnique({
         where: { id: sessionId },
         select: { client_id: true, device_id: true, device_name: true, device_platform: true },
       }),
@@ -254,10 +257,12 @@ export class OrganisationSwitchService {
     return this.tenancy.withTenantTx({ tenantId: c.tenantId, locationScope: null }, async (trx) => {
       const user = await trx.user_account.findUnique({ where: { id: c.userId } });
       if (!user || user.archived_at || user.status !== 'active') return null;
-      const credential = await trx.credential.findUnique({
-        where: { tenant_id_user_id: { tenant_id: c.tenantId, user_id: c.userId } },
-        select: { locked_until: true },
-      });
+      const credential = await this.identityDb.tx((itx) =>
+        itx.credential.findUnique({
+          where: { tenant_id_user_id: { tenant_id: c.tenantId, user_id: c.userId } },
+          select: { locked_until: true },
+        }),
+      );
       if (!credential) return null;
       if (credential.locked_until && credential.locked_until.getTime() > Date.now()) return null;
       const tenant = await trx.tenant.findUnique({
@@ -269,14 +274,18 @@ export class OrganisationSwitchService {
         userId: c.userId,
         slug: c.tenantSlug,
         name: tenant?.name ?? c.tenantSlug,
-        mfa: user.mfa_enabled && (await this.mfa.hasActiveFactor(trx, user.id)),
+        mfa:
+          user.mfa_enabled &&
+          (await this.identityDb.tx((itx) => this.mfa.hasActiveFactor(itx, user.id))),
       };
     });
   }
 
   /**
    * The target's half, in ONE transaction of the target tenant: the login is checked again (it may have
-   * changed since the list), the second factor when it has one, then the new sign-in and its audit row.
+   * changed since the list), the second factor when it has one, then the new sign-in and its audit row. The
+   * factor's code and the new sign-in are rows of the sign-in pool (ED-61): the code is spent first, the new
+   * session or token pair is written before the audit row and handed out only when both committed.
    */
   private async enter<C extends { sessionId: string }>(
     auth: AuthContext,
@@ -311,15 +320,19 @@ export class OrganisationSwitchService {
       async (trx) => {
         const user = await trx.user_account.findUnique({ where: { id: target.userId } });
         if (!user || user.archived_at || user.status !== 'active') return { kind: 'gone' as const };
-        const needsMfa = user.mfa_enabled && (await this.mfa.hasActiveFactor(trx, user.id));
+        const needsMfa =
+          user.mfa_enabled &&
+          (await this.identityDb.tx((itx) => this.mfa.hasActiveFactor(itx, user.id)));
         let mfaMethod: string | null = null;
         if (needsMfa) {
           if (body.method === undefined || body.code === undefined) return { kind: 'mfa' as const };
           const who = { id: user.id, tenantId: target.tenantId };
-          const ok =
+          const code = body.code;
+          const ok = await this.identityDb.tx((itx) =>
             body.method === 'totp'
-              ? await this.mfa.verifyTotp(trx, who, body.code.replace(/\s+/g, ''), 'active')
-              : await this.mfa.consumeRecoveryCode(trx, who, body.code.trim());
+              ? this.mfa.verifyTotp(itx, who, code.replace(/\s+/g, ''), 'active')
+              : this.mfa.consumeRecoveryCode(itx, who, code.trim()),
+          );
           if (!ok) return { kind: 'invalid' as const };
           mfaMethod = body.method;
         }
@@ -376,7 +389,9 @@ export class OrganisationSwitchService {
     await this.tenancy.withTenantTx(
       { tenantId: auth.tenantId, actorId: auth.userId },
       async (trx) => {
-        await this.sessions.revokeOne(trx, auth.tenantId, auth.userId, auth.sessionId!);
+        await this.identityDb.tx((itx) =>
+          this.sessions.revokeOne(itx, auth.tenantId, auth.userId, auth.sessionId!),
+        );
         await this.audit.write(trx, {
           action: 'auth.organisation.switched_out',
           entityType: 'user',

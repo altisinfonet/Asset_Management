@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { asBytes, type Prisma, TenancyService, type Tx } from '../tenancy/index.js';
+import { asBytes, type Prisma } from '../tenancy/index.js';
+import { IdentityDb, type IdentityTx } from './identity-db.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 
 export interface LoginCandidate {
@@ -64,20 +65,20 @@ export interface SecurityEventInput {
 
 /**
  * Pre-tenant lookups (M1-TEN-08): authentication runs BEFORE the tenant is known, so these read the
- * `identity` schema (hashes and ids only, no RLS) outside any tenant context. Nothing here can reach
- * a tenant table: with no tenant set RLS returns zero rows (verified in test/identity.e2e.test.ts).
- * The auth module (M1-AUTH) is the only intended caller.
+ * `identity` schema (hashes and ids only, no RLS) outside any tenant context, on the sign-in pool (role
+ * `app_identity`, M4-DB-01, ED-61), which cannot reach a single tenant table. The auth module is the only
+ * intended caller.
  */
 @Injectable()
 export class IdentityLookupService {
-  constructor(private readonly tenancy: TenancyService) {}
+  constructor(private readonly db: IdentityDb) {}
 
   /** Which tenants / accounts exist for this email address (the same email may exist in several). */
   async findLoginCandidates(email: string): Promise<LoginCandidate[]> {
     const normalized = email.trim().toLowerCase();
     // login_identity has no FK to tenant_directory, so there is no Prisma relation to join through:
     // one tagged-template raw query does the join (still parameterised, never string-built).
-    const rows = await this.tenancy.withPreTenantTx(
+    const rows = await this.db.tx(
       (trx) =>
         trx.$queryRaw<Array<{ tenant_id: string; user_id: string; slug: string; status: string }>>`
         select li.tenant_id::text as tenant_id, li.user_id::text as user_id, td.slug, td.status
@@ -96,7 +97,7 @@ export class IdentityLookupService {
 
   /** `<prefix>.<secret>` Bearer keys: lookup by prefix; the caller compares the SHA-256 in constant time. */
   async findApiKeyByPrefix(keyPrefix: string): Promise<ApiKeyLookupResult | null> {
-    const row = await this.tenancy.withPreTenantTx((trx) =>
+    const row = await this.db.tx((trx) =>
       trx.api_key_lookup.findUnique({ where: { key_prefix: keyPrefix } }),
     );
     return row
@@ -111,7 +112,7 @@ export class IdentityLookupService {
 
   /** Session cookie token hash -> (tenant, user). Expiry/revocation are the caller's decision. */
   async findSessionByTokenHash(tokenHash: Buffer): Promise<SessionLookupResult | null> {
-    const row = await this.tenancy.withPreTenantTx((trx) =>
+    const row = await this.db.tx((trx) =>
       trx.session.findUnique({ where: { token_hash: asBytes(tokenHash) } }),
     );
     return row
@@ -130,7 +131,7 @@ export class IdentityLookupService {
   }
 
   async findInvitationByTokenHash(tokenHash: Buffer): Promise<InvitationTokenLookupResult | null> {
-    const row = await this.tenancy.withPreTenantTx((trx) =>
+    const row = await this.db.tx((trx) =>
       trx.invitation_token.findUnique({ where: { token_hash: asBytes(tokenHash) } }),
     );
     return row
@@ -140,12 +141,16 @@ export class IdentityLookupService {
 
   /** Failed logins and invalid API keys go to the control-plane security log, not the tenant audit log. */
   async recordSecurityEvent(event: SecurityEventInput): Promise<void> {
-    await this.tenancy.withPreTenantTx((trx) => insertSecurityEvent(trx, event));
+    await this.db.tx((trx) => insertSecurityEvent(trx, event));
   }
 }
 
-export async function insertSecurityEvent(trx: Tx, event: SecurityEventInput): Promise<void> {
-  await trx.security_event.create({
+/** createMany: no RETURNING, so the role needs INSERT only (the log is written, never read, by the api). */
+export async function insertSecurityEvent(
+  trx: IdentityTx,
+  event: SecurityEventInput,
+): Promise<void> {
+  await trx.security_event.createMany({
     data: {
       id: uuidv7(),
       event_type: event.eventType,

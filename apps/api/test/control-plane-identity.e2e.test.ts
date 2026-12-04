@@ -17,7 +17,15 @@ import {
 } from '../src/seed/seed.js';
 import { DEMO_LOANER_DEVICES, DEMO_LOANER_POOL, DEMO_LOAN_DUE_DAYS } from '../src/seed/loaners.js';
 import { asBytes, Prisma, type Tx } from '../src/tenancy/index.js';
-import { dbEnabled, mode, newTenancy } from './support/db.js';
+import {
+  dbEnabled,
+  env,
+  mode,
+  newIdentity,
+  newTenancy,
+  sqlState,
+  withClient,
+} from './support/db.js';
 
 const TENANT_TABLES = [
   'app.tenant',
@@ -63,12 +71,19 @@ async function countOf(trx: Tx, table: string): Promise<number> {
 
 describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed (${mode})`, () => {
   const tenancy = newTenancy();
-  const identity = new IdentityLookupService(tenancy);
-  const controlPlane = new ControlPlaneService(tenancy, new AllModulesOnEntitlementSource());
+  const identityDb = newIdentity();
+  const dbs = { tenancy, identity: identityDb };
+  const identity = new IdentityLookupService(identityDb);
+  const controlPlane = new ControlPlaneService(
+    tenancy,
+    identityDb,
+    new AllModulesOnEntitlementSource(),
+  );
   const run = uuidv7().slice(-10);
 
   afterAll(async () => {
     await tenancy.onModuleDestroy();
+    await identityDb.close();
   });
 
   const rowCounts = (tenantId: string) =>
@@ -83,8 +98,8 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
     const emailB = `owner-b-${run}@bootstrap.example`;
 
     it('creates tenant, company, roles, status labels, categories, the first admin and an invitation; two tenants back to back share no rows', async () => {
-      const a = await bootstrapTenant(tenancy, { name: `Boot A ${run}`, adminEmail: emailA });
-      const b = await bootstrapTenant(tenancy, { name: `Boot B ${run}`, adminEmail: emailB });
+      const a = await bootstrapTenant(dbs, { name: `Boot A ${run}`, adminEmail: emailA });
+      const b = await bootstrapTenant(dbs, { name: `Boot B ${run}`, adminEmail: emailB });
       expect(a.created && b.created).toBe(true);
       expect(a.tenantId).not.toBe(b.tenantId);
       expect(a.invitationToken).toBeTruthy();
@@ -137,12 +152,12 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
     });
 
     it('is idempotent: a re-run returns the same tenant, adds nothing and issues no new invitation', async () => {
-      const first = await bootstrapTenant(tenancy, {
+      const first = await bootstrapTenant(dbs, {
         name: `Idem ${run}`,
         adminEmail: `idem-${run}@bootstrap.example`,
       });
       const before = await rowCounts(first.tenantId);
-      const again = await bootstrapTenant(tenancy, {
+      const again = await bootstrapTenant(dbs, {
         name: `Idem ${run}`,
         adminEmail: `idem-${run}@bootstrap.example`,
       });
@@ -157,17 +172,14 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
 
     it('concurrent bootstraps of the same slug converge on one tenant', async () => {
       const input = { name: `Race ${run}`, adminEmail: `race-${run}@bootstrap.example` };
-      const results = await Promise.all([
-        bootstrapTenant(tenancy, input),
-        bootstrapTenant(tenancy, input),
-      ]);
+      const results = await Promise.all([bootstrapTenant(dbs, input), bootstrapTenant(dbs, input)]);
       expect(results[0].tenantId).toBe(results[1].tenantId);
       expect(results.filter((r) => r.created)).toHaveLength(1);
     });
 
     it('rejects an invalid admin email', async () => {
       await expect(
-        bootstrapTenant(tenancy, { name: 'X Corp', adminEmail: 'not-an-email' }),
+        bootstrapTenant(dbs, { name: 'X Corp', adminEmail: 'not-an-email' }),
       ).rejects.toThrow();
     });
   });
@@ -175,8 +187,8 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
   describe('identity schema: pre-tenant lookups (M1-TEN-08)', () => {
     it('resolves email, API key prefix, session token and invitation token with NO tenant set, and cannot read any tenant table', async () => {
       const email = `shared-${run}@lookup.example`;
-      const a = await bootstrapTenant(tenancy, { name: `Lookup A ${run}`, adminEmail: email });
-      const b = await bootstrapTenant(tenancy, { name: `Lookup B ${run}`, adminEmail: email });
+      const a = await bootstrapTenant(dbs, { name: `Lookup A ${run}`, adminEmail: email });
+      const b = await bootstrapTenant(dbs, { name: `Lookup B ${run}`, adminEmail: email });
 
       // The same email exists in two tenants.
       const candidates = await identity.findLoginCandidates(email.toUpperCase());
@@ -198,7 +210,10 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
             scopes: ['asset:read'],
           },
         });
-        await trx.api_key_lookup.create({
+      });
+      // The sign-in rows go through the sign-in pool (M4-DB-01, ED-61), once the key row committed.
+      await identityDb.tx(async (itx) => {
+        await itx.api_key_lookup.create({
           data: {
             key_prefix: keyPrefix,
             key_hash: asBytes(keyHash),
@@ -206,7 +221,7 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
             api_key_id: apiKeyId,
           },
         });
-        await trx.session.create({
+        await itx.session.create({
           data: {
             id: uuidv7(),
             token_hash: asBytes(hashToken(sessionToken)),
@@ -241,10 +256,16 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
           expect(await countOf(trx, t), `${t} visible without a tenant`).toBe(0);
         }
       });
+      // The sign-in role cannot even name a tenant table (no USAGE on schema app).
+      await withClient(env.identityUrl!, async (c) => {
+        for (const t of TENANT_TABLES) {
+          expect(await sqlState(c.query(`select count(*) from ${t}`)), t).toBe('42501');
+        }
+      });
     });
 
     it('failed logins and invalid API keys go to the control-plane security log, not the tenant audit log', async () => {
-      const t = await bootstrapTenant(tenancy, {
+      const t = await bootstrapTenant(dbs, {
         name: `SecLog ${run}`,
         adminEmail: `seclog-${run}@lookup.example`,
       });
@@ -261,15 +282,23 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
         subject: 'deadbeef',
         ip: '203.0.113.9',
       });
-      const events = await tenancy.withPreTenantTx(
-        (trx) =>
-          trx.$queryRaw<Array<{ event_type: string; tenant_id: string | null; subject: string }>>`
-            select event_type, tenant_id::text as tenant_id, subject
-            from identity.security_event where ip = ${'203.0.113.9'}::inet`,
-      );
+      // The log is written blind: neither the sign-in role nor app_user can read it back (ED-61); the owner can.
+      const events = await withClient(env.migratorUrl!, async (c) => {
+        const { rows } = await c.query<{ event_type: string }>(
+          `select event_type from identity.security_event where ip = '203.0.113.9'::inet`,
+        );
+        return rows;
+      });
       expect(events.map((e) => e.event_type)).toEqual(
         expect.arrayContaining(['login_failed', 'api_key_invalid']),
       );
+      for (const url of [env.identityUrl!, env.databaseUrl!]) {
+        await withClient(url, async (c) => {
+          expect(await sqlState(c.query('select count(*) from identity.security_event'))).toBe(
+            '42501',
+          );
+        });
+      }
       expect((await rowCounts(t.tenantId))['app.audit_log']).toBe(auditBefore);
     });
 
@@ -286,7 +315,7 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
 
   describe('control plane (M1-TEN-07)', () => {
     it('resolves tenants to cell us-1, lists active tenants, serves an all-modules-on entitlement stub', async () => {
-      const t = await bootstrapTenant(tenancy, {
+      const t = await bootstrapTenant(dbs, {
         name: `CP ${run}`,
         adminEmail: `cp-${run}@cp.example`,
       });
@@ -306,7 +335,7 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
     });
 
     it('rejects requests and jobs for suspended, pending-deletion and unknown tenants', async () => {
-      const t = await bootstrapTenant(tenancy, {
+      const t = await bootstrapTenant(dbs, {
         name: `CPS ${run}`,
         adminEmail: `cps-${run}@cp.example`,
       });
@@ -338,7 +367,7 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
 
   describe('seed (M1-REPO-05)', () => {
     it('refuses to run in production', async () => {
-      await expect(seedDemoData(tenancy, { nodeEnv: 'production' })).rejects.toBeInstanceOf(
+      await expect(seedDemoData(dbs, { nodeEnv: 'production' })).rejects.toBeInstanceOf(
         SeedRefusedError,
       );
     });
@@ -353,8 +382,8 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
         slug: `${t.slug}-${tag}`,
         domain: `${tag}.${t.domain}`,
       }));
-      const first = await seedDemoData(tenancy, { nodeEnv: 'test', tenants: specs });
-      const second = await seedDemoData(tenancy, { nodeEnv: 'test', tenants: specs });
+      const first = await seedDemoData(dbs, { nodeEnv: 'test', tenants: specs });
+      const second = await seedDemoData(dbs, { nodeEnv: 'test', tenants: specs });
       expect(second.tenants.map((t) => t.seeded)).toEqual([false, false]);
       expect(second.tenants.map((t) => t.tenantId)).toEqual(first.tenants.map((t) => t.tenantId));
       expect(first.tenants.map((t) => t.slug)).toEqual(specs.map((t) => t.slug));

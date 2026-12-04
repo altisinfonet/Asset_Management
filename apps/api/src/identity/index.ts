@@ -1,3 +1,4 @@
+export { IdentityDb, type IdentityTx } from './identity-db.js';
 export {
   IdentityLookupService,
   insertSecurityEvent,

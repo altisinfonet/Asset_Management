@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { IdentityDb } from '../../src/identity/index.js';
 import { uuidv7 } from '../../src/ids/uuidv7.js';
 import { sqlStateOf, TenancyService, type Tx } from '../../src/tenancy/index.js';
 import { E2E_JOBS_SCHEMA } from './jobs-schema.js';
@@ -12,20 +13,25 @@ import { E2E_JOBS_SCHEMA } from './jobs-schema.js';
  *   ISOLATION_MODE         direct | pooled (default: pooled when POOLED_ONE_URL is set)
  *   OPERATOR_DATABASE_URL  the operator console's role (app_operator, ED-58), same host and port as DATABASE_URL.
  *                          Default: DATABASE_URL with the dev credentials app_operator:dev (CI sets it explicitly)
+ *   IDENTITY_DATABASE_URL  the sign-in role (app_identity, M4-DB-01, ED-61), same host and port as DATABASE_URL.
+ *                          Default: DATABASE_URL with the dev credentials app_identity:dev (CI sets it explicitly)
  */
 export const env = {
   databaseUrl: process.env.DATABASE_URL,
   migratorUrl: process.env.MIGRATOR_DATABASE_URL,
   pooledOneUrl: process.env.POOLED_ONE_URL,
   adminUrl: process.env.ADMIN_DATABASE_URL,
-  operatorUrl: process.env.OPERATOR_DATABASE_URL ?? devOperatorUrl(process.env.DATABASE_URL),
+  operatorUrl:
+    process.env.OPERATOR_DATABASE_URL ?? devRoleUrl(process.env.DATABASE_URL, 'app_operator'),
+  identityUrl:
+    process.env.IDENTITY_DATABASE_URL ?? devRoleUrl(process.env.DATABASE_URL, 'app_identity'),
 };
 
-/** DATABASE_URL with the dev operator credentials (same host, port, pooler and database). */
-function devOperatorUrl(databaseUrl: string | undefined): string | undefined {
+/** DATABASE_URL with the dev credentials of another role (same host, port, pooler and database). */
+function devRoleUrl(databaseUrl: string | undefined, role: string): string | undefined {
   if (!databaseUrl) return undefined;
   const url = new URL(databaseUrl);
-  url.username = 'app_operator';
+  url.username = role;
   url.password = 'dev';
   return url.toString();
 }
@@ -47,6 +53,13 @@ export const dbEnabled = Boolean(env.databaseUrl && env.migratorUrl);
 
 export function newTenancy(url = env.databaseUrl!, poolMax = 5): TenancyService {
   return new TenancyService({ connectionString: url, poolMax, applicationName: 'e2e' });
+}
+
+/** The sign-in pool (role app_identity) for fixtures that bootstrap tenants or read identity rows. */
+export function newIdentity(url = env.identityUrl!, poolMax = 3): IdentityDb {
+  return new IdentityDb(
+    new TenancyService({ connectionString: url, poolMax, applicationName: 'e2e-identity' }),
+  );
 }
 
 export async function connect(url: string): Promise<pg.Client> {

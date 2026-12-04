@@ -758,7 +758,7 @@ export function CustodyScreen({
                   api ? searchLocations(api, q) : Promise.reject(new Error('offline'))
                 }
                 placeholder="Only if it differs from where the new holder is"
-                clearLabel="None"
+                clearable
                 icon="map-pin"
                 error={errors.to_location_id ?? null}
                 testID="custody-to-location"

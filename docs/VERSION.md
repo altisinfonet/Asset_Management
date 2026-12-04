@@ -146,6 +146,11 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
   while a switch is being sent; it closes after the switch as the app moves to Home. Screen readers start on its title
   and stay inside it; with Reduce motion it appears without sliding. `SwitchOrganisationCard` is now
   `SwitchOrganisationSheet`.
+- **Phone: the picker's clear button reads Remove instead of None** (founder request 2026-12-04): an optional picker
+  (Transfer's **Physical destination (optional)**, Create asset's **Model** and **Location (optional)**) shows
+  **Remove** with an x icon next to **Change** (a 48 dp pill; a screen reader hears "Remove Floor 1"), which empties the
+  field and shows its search with the placeholder again. "None" and "No model" are gone; `SearchPicker`'s per-call
+  `clearLabel` is now the `clearable` switch, so every optional picker reads the same.
 - The storage port has `writeFile` (a file streamed from disk into storage, for archives of any size; S3 one PUT with a
   known length, the local driver copies and renames), and the tenancy module `withSeparateTenantTx` (a short tenant
   transaction of its own beside a long one, for a job's progress). Settings > Organisation links to Data export.

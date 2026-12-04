@@ -188,6 +188,27 @@ describe('the quick-create sheet (MOB-09)', () => {
     expect(patch.body).toEqual({ image_attachment_id: 'att-9' });
   });
 
+  it('Remove empties the optional model and location (founder request 2026-12-04)', async () => {
+    const f = api();
+    const { onOpenAsset } = await open(f);
+    await pickCategory('Tablets');
+    await fireEvent.changeText(screen.getByTestId('create-model-search'), 'ipad');
+    await fireEvent.press(await screen.findByLabelText(/^iPad 9th gen/));
+    await fireEvent.changeText(screen.getByTestId('create-location-search'), 'gym');
+    await fireEvent.press(await screen.findByLabelText(/^Gym/));
+    expect(screen.queryByText('None')).toBeNull();
+    expect(screen.queryByText('No model')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: /^Remove iPad 9th gen/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Remove Gym/ }));
+    expect(screen.getByTestId('create-location-search').props.placeholder).toBe('Search locations');
+    expect(screen.getByTestId('create-model-search')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-submit'));
+    await waitFor(() => expect(onOpenAsset).toHaveBeenCalledWith('LNEW'));
+    const create = f.calls.find((c) => c.method === 'POST' && c.path === '/v1/assets')!;
+    expect(create.body).not.toHaveProperty('model_id');
+    expect(create.body).not.toHaveProperty('location_id');
+  });
+
   it('a manufacturer serial is suggested as the serial; the tag is then made by the server', async () => {
     const f = api();
     const { onOpenAsset } = await open(f, '5CG1234XYZ');

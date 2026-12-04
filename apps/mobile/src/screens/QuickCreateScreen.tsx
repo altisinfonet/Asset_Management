@@ -405,7 +405,7 @@ export function QuickCreateScreen({
           api ? searchModels(api, q, category?.id) : Promise.reject(new Error('offline'))
         }
         placeholder={category ? `Search models of ${category.label}` : 'Search models'}
-        clearLabel="No model"
+        clearable
         error={errors.model_id ?? null}
         testID="create-model"
       />
@@ -415,7 +415,7 @@ export function QuickCreateScreen({
         onChange={setLocation}
         search={(q) => (api ? searchLocations(api, q) : Promise.reject(new Error('offline')))}
         placeholder="Search locations"
-        clearLabel="None"
+        clearable
         error={errors.location_id ?? null}
         testID="create-location"
       />

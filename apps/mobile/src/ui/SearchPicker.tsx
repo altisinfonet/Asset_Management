@@ -5,6 +5,9 @@ import { Chip } from './controls';
 import { Avatar, Icon, type IconName, ListItem, Text } from './kit';
 import { useTheme } from './theme';
 
+/** The Remove button's height (dp), the size of a tap target. */
+const REMOVE_TARGET = 48;
+
 /**
  * A type-ahead picker (the check-out's assignee, a location, another asset): a search field, the
  * matches as 44 pt rows, and, before anything is typed, the recent choices (MOB-04 "recent"). The
@@ -21,7 +24,7 @@ export function SearchPicker({
   placeholder,
   error,
   emptyText = 'Nothing matches.',
-  clearLabel,
+  clearable,
   icon,
   testID,
 }: {
@@ -33,8 +36,12 @@ export function SearchPicker({
   placeholder?: string;
   error?: string | null;
   emptyText?: string;
-  /** Offer a "keep / none" choice that sets the value to null (shown when a value is chosen). */
-  clearLabel?: string;
+  /**
+   * An optional field: a **Remove** button next to **Change** empties it (the value becomes null and the
+   * search field with its placeholder is back). Founder request 2026-12-04: it read "None", which did
+   * not say that it clears the chosen value.
+   */
+  clearable?: boolean;
   /** A line icon for the result rows (a person, a place, an asset). */
   icon?: IconName;
   testID?: string;
@@ -127,12 +134,37 @@ export function SearchPicker({
             }}
             testID={testID ? `${testID}-change` : undefined}
           />
-          {clearLabel ? (
-            <Chip
-              label={clearLabel}
-              onPress={() => onChange(null)}
+          {clearable ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${value.label}`}
+              accessibilityHint={`Leaves ${label.toLowerCase()} empty`}
+              onPress={() => {
+                onChange(null);
+                setQuery('');
+                setEditing(true);
+              }}
               testID={testID ? `${testID}-clear` : undefined}
-            />
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                minHeight: REMOVE_TARGET,
+                paddingLeft: t.space[3],
+                paddingRight: t.space[4],
+                borderRadius: t.radius.full,
+                borderWidth: 1.5,
+                borderColor: t.colors.borderStrong,
+                opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              <Icon name="x" size={16} color={t.colors.muted} />
+              <RNText
+                style={[t.text.caption, t.font.semibold, { color: t.colors.text, fontSize: 14 }]}
+              >
+                Remove
+              </RNText>
+            </Pressable>
           ) : null}
         </View>
       </View>

@@ -552,7 +552,7 @@ Started 2026-12-03 (Cloud first, plan decision 29). Entries collect under "Unrel
   while actions wait; the Switch list can name more organisations than the sign-in screen; one shared web address for
   the beta (organisation hostnames would turn switching off).
 - Operator console (ED-58): an IP allow-list or separate address for production; password and code changes only
-  through the CLI for the beta; should suspending also sign the organisation's people out; the owner's email shown in
+  through the CLI for the beta; should suspending also sign the organisation's people out (today their sessions are kept and refused with "This workspace is not active", B.60); the owner's email shown in
   the list (privacy documents); ED-05 (move the app off the identity tables onto its own narrow database role): **done**
   (M4-DB-01, ED-61).
 - Data export (ED-63): the audit log window (365 days); refuse API keys (default) or allow them with a dedicated

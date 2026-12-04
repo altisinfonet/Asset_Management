@@ -195,6 +195,29 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
   operator tables. `bootstrapTenant` takes an optional `onCreated` hook run in its transaction. Entitlements carry the
   plan (`beta`). The tenant sign-in never redirects to `/operator`.
 
+### Fixed
+
+Found by the automated run of the 0.4.0 checklist ([AUDIT.md](AUDIT.md) B.60, operator step 17 and data export step 6).
+
+- **A suspended organisation now says so, in the same words everywhere** (ED-58). The API answers its own problem code,
+  **`403 tenant-inactive`** ("This workspace is not active. Contact your administrator."), to a sign-in whose password
+  was right and to every request of the organisation's browser sessions (however they began: by signing in or by
+  accepting an invitation), phone tokens (the refresh too, which used to sign the phone out with `401
+  device-signed-out`) and API keys; the credentials are kept, so a reactivation lets them in again. Only **sign-out**
+  still works for a session or phone of a suspended organisation (it used to be refused, so the session came back to
+  life on reactivation), and `GET /v1/auth/me` of a browser session carries the session's CSRF token with the problem
+  so a reloaded page can sign out.
+  - **Web:** the sign-in page, the organisation choice and the two-step step show "This workspace is not active.
+    Contact your administrator." (no request id) instead of "You do not have access to this."; an open session (a
+    reload, or the next request of an open page) shows a full page **This workspace is not active** / "Contact your
+    administrator." with **Sign out**, instead of "We could not check your session. The server did not answer.";
+    accepting an invitation to a suspended organisation says the same. Other `403`s keep the generic sentence.
+  - **Phone:** the signed-in area gives way to **This workspace is not active** with **Sign out** (never a network
+    error), the phone stays signed in and comes back by itself after a reactivation (when the app returns to the
+    front); signing in says the same sentence; queued actions stay queued until then.
+- **One size for one file:** the data export's mail and bell said "147 KB" where the screen said "150 KB" (1024 vs
+  1000). The mail and the bell now use the web's rule (decimal units, 1 KB = 1000 bytes, the same rounding).
+
 ### Security
 
 - **The runtime role still cannot delete the record** (M4-DB-02): `app_user` is refused DELETE and TRUNCATE on the

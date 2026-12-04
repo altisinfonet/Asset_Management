@@ -2848,6 +2848,24 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   archived" for the erased person.
 - **Not verifiable here:** Expo Go on a real iPhone and Android phone (the look, real airplane mode, the camera, a real
   restart), an authenticator app on a phone 👤.
+- **2026-12-04, fixed** (bugs 1-3; branch `worktree-agent-a7788c783c558e4fe`): (1, 2) a suspended organisation has
+  its own problem code, **`403 tenant-inactive`** ("This workspace is not active. Contact your administrator."), for a
+  right password (browser and phone), every browser session whichever way it began, phone tokens and their refresh
+  (was `401 device-signed-out`, which signed the phone out) and API keys; credentials are kept; only sign-out still works
+  (it was refused, so a signed-out session came back on reactivation), and `/v1/auth/me` adds the session's `csrf_token`
+  so a reloaded page can sign out. The web shows the API's sentence on the sign-in page, the organisation choice, the
+  two-step step and the invitation, and a full page **This workspace is not active** with **Sign out** for an open
+  session (auth state `tenant_inactive`, never "server did not answer"); the phone the same screen over the signed-in
+  area (signed in, queue kept, back by itself after a reactivation). The run's `401` for a signed-in session was not
+  reproducible: both session kinds take the same check after the session's own validity (e2e for both); a `401` means
+  the session had already ended (idle). ED-58 amended. (3) the mail and the bell use the web's decimal size rule
+  (150,233 bytes = "150 KB" everywhere). Checklist operator 17-18 expected text updated. Tests: API unit 740; API e2e
+  981/981 direct and 981/981 through PgBouncer, no skips (own compose project `atfix60`, ports 62xxx, removed with
+  `down -v` afterwards; the new e2e covers both session origins, the phone and an API key, sign-out and reactivation);
+  web unit 1088; web mock e2e 939 (new `suspended-organisation.spec.ts`); mobile 409; `test:live` 104 passed, 2
+  skipped by design (the opt-in 15-minute token expiry, `MOBILE_IT_REAL_EXPIRY`, once per fetch variant), including `live-checklist-m4` unchanged (the bottom sheet did not affect it);
+  `turbo lint typecheck test build` 24/24; `format:check` clean. Not verified: a real browser by hand and a real
+  phone.
 
 ## C. Open items
 

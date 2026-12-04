@@ -4,7 +4,7 @@ import { FakeNotifier } from '../ports/fakes.js';
 import type { Tx } from '../tenancy/index.js';
 import { payloadUser } from './recipients.js';
 import { NotificationSubscribers } from './subscribers.js';
-import { NOTIFICATION_SUBSCRIPTIONS, type Subscription } from './subscriptions.js';
+import { NOTIFICATION_SUBSCRIPTIONS, type Subscription, sizeText } from './subscriptions.js';
 import { CATALOGUES, en, renderMore, renderNotification } from './templates.js';
 import { NOTIFICATION_TYPES, NOTIFICATION_TYPE_KEYS, isNotificationType } from './types.js';
 
@@ -237,5 +237,18 @@ describe('NotificationSubscribers.handle', () => {
       ]),
     );
     expect(orgWide.requests[0]).toMatchObject({ recipients: [USER] });
+  });
+});
+
+describe('sizes in mails and the bell (B.60)', () => {
+  it('uses the decimal units and rounding of the web, so one file reads one size everywhere', () => {
+    expect(sizeText(null)).toBe('0 B');
+    expect(sizeText(512n)).toBe('512 B');
+    expect(sizeText(1500n)).toBe('1.5 KB');
+    // the archive of the checklist run: 150 KB on the screen, so 150 KB in the mail (it said 147 KB)
+    expect(sizeText(150_233n)).toBe('150 KB');
+    expect(sizeText(2_400_000n)).toBe('2.4 MB');
+    expect(sizeText(125_000_000n)).toBe('125 MB');
+    expect(sizeText(3_900_000_000n)).toBe('3.9 GB');
   });
 });

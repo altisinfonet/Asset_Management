@@ -21,6 +21,9 @@ describe('formatBytes and matchesAccept', () => {
     expect(formatBytes(1500)).toBe('1.5 KB');
     expect(formatBytes(2_400_000)).toBe('2.4 MB');
     expect(formatBytes(125_000_000)).toBe('125 MB');
+    // B.60: the data export's archive; the API's mail and bell (notifications/subscriptions.ts sizeText) say the same
+    expect(formatBytes(150_233)).toBe('150 KB');
+    expect(formatBytes(3_900_000_000)).toBe('3.9 GB');
   });
 
   it('matches by wildcard type, exact type or extension', () => {

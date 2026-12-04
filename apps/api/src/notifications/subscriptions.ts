@@ -57,12 +57,22 @@ export interface Subscription {
 
 // ---------------------------------------------------------------------------------- helpers
 
-/** A size for people: 512 KB, 3.4 MB, 1.2 GB. */
-const sizeText = (bytes: bigint | null): string => {
-  const n = Number(bytes ?? 0);
-  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
-  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-  return `${(n / 1024 ** 3).toFixed(1)} GB`;
+/**
+ * A size for people: 512 B, 150 KB, 3.4 MB, 1.2 GB. Decimal units (1 KB = 1000 bytes), rounded as the web's
+ * `formatBytes` (`apps/web/src/components/files/file-parts.tsx`) does, so the mail, the bell and the screen
+ * show one size for one file (B.60).
+ */
+export const sizeText = (bytes: bigint | number | null): string => {
+  const n = Math.max(0, Number(bytes ?? 0));
+  if (n < 1000) return `${n} B`;
+  const units = ['KB', 'MB', 'GB'];
+  let value = n;
+  let unit = -1;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  return `${new Intl.NumberFormat('en', { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value)} ${units[unit]}`;
 };
 
 const assetLabel = (a: { asset_tag: string; name: string | null }): string =>

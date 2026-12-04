@@ -23,6 +23,13 @@ export const en: Catalogue = {
   'notification.export.completed.body':
     '{filename} ({rows} rows) is ready to download. The file is removed after 24 hours.',
 
+  'notification.data_export.ready.title': 'Your data export is ready',
+  'notification.data_export.ready.body':
+    "The export of all of {organisation}'s data ({size}) is ready. Download it from Settings > Data export; it is deleted after {days} days.",
+  'notification.data_export.failed.title': 'Your data export could not be made',
+  'notification.data_export.failed.body':
+    "The export of all of {organisation}'s data failed: {reason} Try again from Settings > Data export.",
+
   'notification.consumable.low_stock.title': 'Low stock: {name}',
   'notification.consumable.low_stock.body': '{name} is at or below its reorder level. {detail}',
 

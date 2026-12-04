@@ -8,6 +8,8 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import type { Readable } from 'node:stream';
 import {
   type PresignedDownload,
@@ -195,6 +197,27 @@ export class S3StorageAdapter implements StorageAdapter {
       }),
     );
     return { etag: res.ETag ?? null };
+  }
+
+  async writeFile(
+    key: string,
+    path: string,
+    opts: { contentType: string },
+  ): Promise<{ etag: string | null; sizeBytes: number }> {
+    assertObjectKey(key);
+    // One PUT with a known length streams the file (S3 accepts up to 5 GB per PUT; an export archive is
+    // limited to 4 GiB by the zip format it uses).
+    const { size } = await stat(path);
+    const res = await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.options.bucket,
+        Key: key,
+        Body: createReadStream(path),
+        ContentType: opts.contentType,
+        ContentLength: size,
+      }),
+    );
+    return { etag: res.ETag ?? null, sizeBytes: size };
   }
 
   async delete(key: string): Promise<void> {

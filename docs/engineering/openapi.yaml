@@ -6010,6 +6010,234 @@ paths:
           $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/data-exports:
+    post:
+      tags:
+        - Organisation
+      operationId: createDataExport
+      summary: Export all of the organisation's data
+      description: |-
+        Queues a background job that writes everything the organisation holds into one zip archive and stores it for `DATA_EXPORT_RETENTION_DAYS` (default 7). Poll `GET /v1/data-exports/{id}` until `status=succeeded`, then ask for a link with `POST /v1/data-exports/{id}/download`. The requester gets a notification and an email (`data_export.ready`, or `data_export.failed`).
+
+        The archive is a zip file: `README.md` (what every file is), `manifest.json` (format and schema versions, app version, created at, row counts and columns), `data/<entity>.csv` (every exported table with all of its columns: assets with custom fields, categories, manufacturers, models, status labels, vendors, locations, departments, people, users without any secret, roles and role assignments, custody and loans, loaner pools, repairs, accessories, consumables, stock movements, stocktakes and their items, saved views, attachments, the audit log of the last 365 days, notification rules and preferences, organisation settings...), `data.json` (the same rows as one JSON document), `import/{locations,departments,people,assets}.csv` (the layout of the import wizard, for a round trip into a new organisation) and `files/<attachment id>/<filename>` (the original of every clean file and picture). Passwords, MFA secrets, sessions, tokens and recovery codes are never exported.
+
+        For data portability and data-protection access requests (India DPDP Act). Only an organisation-wide administrator (`organisation:manage`; a location-scoped administrator never has it) with a signed-in session or a phone sign-in; an API key gets `403`. One export at a time per organisation (`409` while one is queued or running). Audited (`export.requested`, sensitive read). No request body (an empty object is accepted).
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: Export queued.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataExport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Missing `organisation:manage` (also a location-scoped administrator), or an API key. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "409":
+          description: "An export of the organisation is already queued or running. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    get:
+      tags:
+        - Organisation
+      operationId: listDataExports
+      summary: The organisation's data exports
+      description: |-
+        Every data export of the organisation (whoever asked for it), newest first: the history of Settings > Data export.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: status
+          in: query
+          description: Filter by status.
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - queued
+                - running
+                - succeeded
+                - failed
+                - expired
+      responses:
+        "200":
+          description: A page of data exports.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataExportList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/data-exports/{id}:
+    get:
+      tags:
+        - Organisation
+      operationId: getDataExport
+      summary: Get a data export
+      description: |-
+        Status, phase and progress of one data export; counts and size once it succeeded. Another organisation's export is `404`.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The data export.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataExport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/data-exports/{id}/download:
+    post:
+      tags:
+        - Organisation
+      operationId: downloadDataExport
+      summary: A download link for a data export
+      description: |-
+        Issues a short-lived signed link to the archive (`FILES_DOWNLOAD_URL_TTL_SECONDS`, 2 minutes by default) of a succeeded export that has not expired; every link is audited (`export.downloaded`, sensitive read). `409` when the export is not finished, failed or its archive was already deleted.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The link.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataExportDownload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "No archive to download (not finished, failed, or deleted after the retention). Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/departments:
     get:
       tags:
@@ -25499,6 +25727,137 @@ components:
       required:
         - state
       additionalProperties: false
+    DataExport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - queued
+            - running
+            - succeeded
+            - failed
+            - expired
+          description: "`queued` and `running` while the worker builds the archive; `succeeded` when it can be downloaded; `failed` with `error`; `expired` once the archive was deleted (after the retention, 7 days by default)."
+        phase:
+          type:
+            - string
+            - "null"
+          description: "While queued or running: what the worker is writing (`data/assets.csv`, `files`...). Null otherwise."
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Rough share of the work done; 100 once succeeded.
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+          description: Rows of every entity in the archive (`assets`, `people`, `audit_log`...) and `files`, the number of original files included. Empty until succeeded.
+        file_count:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          description: Original files and pictures in the archive.
+        size_bytes:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+        filename:
+          type:
+            - string
+            - "null"
+          description: "`data-export-YYYY-MM-DD.zip`."
+        error:
+          type:
+            - string
+            - "null"
+          description: Why a failed export failed (a sentence without internals).
+        requested_by:
+          type: string
+          format: uuid
+        requested_by_name:
+          type:
+            - string
+            - "null"
+          description: Display name of the administrator who asked for it.
+        created_at:
+          type: string
+          format: date-time
+        started_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        completed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: The archive is deleted at this time.
+      required:
+        - id
+        - status
+        - phase
+        - progress
+        - counts
+        - file_count
+        - size_bytes
+        - filename
+        - error
+        - requested_by
+        - requested_by_name
+        - created_at
+        - started_at
+        - completed_at
+        - expires_at
+    DataExportList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataExport"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
+    DataExportDownload:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          description: "Signed link to the zip archive, valid until `expires_at` (a couple of minutes: start the download at once)."
+        expires_at:
+          type: string
+          format: date-time
+        filename:
+          type:
+            - string
+            - "null"
+        size_bytes:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+      required:
+        - url
+        - expires_at
+        - filename
+        - size_bytes
     OperatorLoginRequest:
       type: object
       properties:

@@ -40,6 +40,8 @@ export const PRODUCERS: readonly Producer[] = [
     perTenant: true,
   },
   { name: 'export-sweep', queue: 'export.sweep', everySeconds: 3600, perTenant: true },
+  // M4-SHA-02: full data-export archives past their retention, and runs whose worker was lost.
+  { name: 'data-export-sweep', queue: 'data_export.sweep', everySeconds: 3600, perTenant: true },
   // M2-IMP-01: imports whose worker job was lost are picked up again.
   { name: 'import-sweep', queue: 'import.sweep', everySeconds: 300, perTenant: true },
   // M2-LOAN-03: overdue and due-soon alerts of loaner loans, once a day per tenant (tenant day = UTC, ED-21).

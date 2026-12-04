@@ -26,6 +26,7 @@ export {
   intersectLocationScopes,
   runWithLocationScope,
   withPreTenantTx,
+  withSeparateTenantTx,
   withTenantTx,
   type TenantContext,
   type Tx,

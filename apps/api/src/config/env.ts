@@ -90,6 +90,8 @@ const envSchema = z
     IMPORT_MAX_CONCURRENT: z.coerce.number().int().min(1).max(20).default(2),
     // ED-25: how long a finished import keeps its rows (the cells of the file), samples and uploaded file.
     IMPORT_ROW_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
+    // M4-SHA-02 (ED-63): a full data-export archive is deleted this many days after it was written.
+    DATA_EXPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     /** ClamAV daemon (clamd, TCP). Without it uploads cannot be scanned; see SCAN_REQUIRED. */
     CLAMD_HOST: z.string().min(1).optional(),
     CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),

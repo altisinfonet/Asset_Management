@@ -3534,6 +3534,67 @@ S_.Me.required.push('mfa_policy');
 }
 // [M4-TOPS-03] END
 
+// [M4-SHA-02] BEGIN - full data export of an organisation (ED-63)
+{
+  const STATUS = ['queued', 'running', 'succeeded', 'failed', 'expired'];
+  S_.DataExport = obj({
+    id: uuid(),
+    status: en(STATUS, { description: '`queued` and `running` while the worker builds the archive; `succeeded` when it can be downloaded; `failed` with `error`; `expired` once the archive was deleted (after the retention, 7 days by default).' }),
+    phase: nstr({ description: 'While queued or running: what the worker is writing (`data/assets.csv`, `files`...). Null otherwise.' }),
+    progress: { type: 'integer', minimum: 0, maximum: 100, description: 'Rough share of the work done; 100 once succeeded.' },
+    counts: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 }, description: 'Rows of every entity in the archive (`assets`, `people`, `audit_log`...) and `files`, the number of original files included. Empty until succeeded.' },
+    file_count: { type: ['integer', 'null'], minimum: 0, description: 'Original files and pictures in the archive.' },
+    size_bytes: { type: ['integer', 'null'], minimum: 0 },
+    filename: nstr({ description: '`data-export-YYYY-MM-DD.zip`.' }),
+    error: nstr({ description: 'Why a failed export failed (a sentence without internals).' }),
+    requested_by: uuid(),
+    requested_by_name: nstr({ description: 'Display name of the administrator who asked for it.' }),
+    created_at: dt(),
+    started_at: ndt(),
+    completed_at: ndt(),
+    expires_at: ndt({ description: 'The archive is deleted at this time.' }),
+  }, ['id', 'status', 'phase', 'progress', 'counts', 'file_count', 'size_bytes', 'filename', 'error', 'requested_by', 'requested_by_name', 'created_at', 'started_at', 'completed_at', 'expires_at']);
+  S_.DataExportList = obj({ data: arr(S('DataExport')), page: S('PageInfo') }, ['data', 'page']);
+  S_.DataExportDownload = obj({
+    url: str({ format: 'uri', description: 'Signed link to the zip archive, valid until `expires_at` (a couple of minutes: start the download at once).' }),
+    expires_at: dt(),
+    filename: nstr(),
+    size_bytes: { type: ['integer', 'null'], minimum: 0 },
+  }, ['url', 'expires_at', 'filename', 'size_bytes']);
+  const ARCHIVE = 'The archive is a zip file: `README.md` (what every file is), `manifest.json` (format and schema versions, app version, created at, row counts and columns), `data/<entity>.csv` (every exported table with all of its columns: assets with custom fields, categories, manufacturers, models, status labels, vendors, locations, departments, people, users without any secret, roles and role assignments, custody and loans, loaner pools, repairs, accessories, consumables, stock movements, stocktakes and their items, saved views, attachments, the audit log of the last 365 days, notification rules and preferences, organisation settings...), `data.json` (the same rows as one JSON document), `import/{locations,departments,people,assets}.csv` (the layout of the import wizard, for a round trip into a new organisation) and `files/<attachment id>/<filename>` (the original of every clean file and picture). Passwords, MFA secrets, sessions, tokens and recovery codes are never exported.';
+  addOp('/v1/data-exports', 'post', {
+    tag: 'Organisation', id: 'createDataExport', summary: 'Export all of the organisation\'s data', perm: 'organisation:manage', hasId: false,
+    description: [
+      'Queues a background job that writes everything the organisation holds into one zip archive and stores it for `DATA_EXPORT_RETENTION_DAYS` (default 7). Poll `GET /v1/data-exports/{id}` until `status=succeeded`, then ask for a link with `POST /v1/data-exports/{id}/download`. The requester gets a notification and an email (`data_export.ready`, or `data_export.failed`).',
+      ARCHIVE,
+      'For data portability and data-protection access requests (India DPDP Act). Only an organisation-wide administrator (`organisation:manage`; a location-scoped administrator never has it) with a signed-in session or a phone sign-in; an API key gets `403`. One export at a time per organisation (`409` while one is queued or running). Audited (`export.requested`, sensitive read). No request body (an empty object is accepted).',
+    ].join('\n\n'),
+    problems: {
+      403: { codes: ['forbidden', 'csrf-invalid'], text: 'Missing `organisation:manage` (also a location-scoped administrator), or an API key.' },
+      409: { codes: ['conflict'], text: 'An export of the organisation is already queued or running.' },
+    },
+    success: { 202: { description: 'Export queued.', headers: { 'X-Request-Id': H('RequestId'), Location: H('Location'), 'Retry-After': H('RetryAfter'), 'Idempotent-Replayed': H('IdempotentReplayed') }, content: { 'application/json': { schema: S('DataExport') } } } },
+  });
+  addOp('/v1/data-exports', 'get', {
+    tag: 'Organisation', id: 'listDataExports', summary: 'The organisation\'s data exports', perm: 'organisation:manage', hasId: false,
+    description: 'Every data export of the organisation (whoever asked for it), newest first: the history of Settings > Data export.',
+    params: [P('Cursor'), P('Limit'), arrQ('status', en(STATUS), 'Filter by status.')],
+    success: { 200: okResp(200, 'A page of data exports.', S('DataExportList'), { replay: false }) },
+  });
+  addOp('/v1/data-exports/{id}', 'get', {
+    tag: 'Organisation', id: 'getDataExport', summary: 'Get a data export', perm: 'organisation:manage', params: [ID],
+    description: 'Status, phase and progress of one data export; counts and size once it succeeded. Another organisation\'s export is `404`.',
+    success: { 200: okResp(200, 'The data export.', S('DataExport'), { replay: false }) },
+  });
+  addOp('/v1/data-exports/{id}/download', 'post', {
+    tag: 'Organisation', id: 'downloadDataExport', summary: 'A download link for a data export', perm: 'organisation:manage', params: [ID],
+    description: 'Issues a short-lived signed link to the archive (`FILES_DOWNLOAD_URL_TTL_SECONDS`, 2 minutes by default) of a succeeded export that has not expired; every link is audited (`export.downloaded`, sensitive read). `409` when the export is not finished, failed or its archive was already deleted.',
+    problems: { 409: { codes: ['conflict'], text: 'No archive to download (not finished, failed, or deleted after the retention).' } },
+    success: { 200: okResp(200, 'The link.', S('DataExportDownload')) },
+  });
+}
+// [M4-SHA-02] END
+
 // [OPS] BEGIN - operator console (M4-TOPS-01, ED-58)
 {
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };

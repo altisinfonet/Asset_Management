@@ -140,6 +140,23 @@ export async function withTenantTx<T>(
 }
 
 /**
+ * M4-SHA-02 (ED-63): runs `fn` in a tenant transaction of its OWN, also when called inside another tenant
+ * transaction (which {@link withTenantTx} would join). For a long job that must make its progress visible while
+ * its own transaction is still open: the data-export worker reads in the job's transaction and records its phase,
+ * progress and outcome in short separate ones. The context is never inherited: the caller names the tenant (and
+ * any location scope) explicitly. Never use it to write rows the enclosing transaction also locks (it would wait
+ * on itself).
+ */
+export function withSeparateTenantTx<T>(
+  source: TxSource,
+  ctx: TenantContext,
+  fn: (trx: Tx) => Promise<T>,
+  options: TxOptions = {},
+): Promise<T> {
+  return active.exit(() => withTenantTx(source, { locationScope: null, ...ctx }, fn, options));
+}
+
+/**
  * M2-LOC-03 (ED-26): the intersection of two location scopes (root ids of subtrees; `null` = not
  * limited): the roots of either side that lie inside a subtree of the other. `[]` = nothing.
  */

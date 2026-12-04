@@ -373,7 +373,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **244 operations on 174 paths in 29 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **248 operations on 177 paths in 29 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -764,14 +764,18 @@ Append-only audit log.
 
 The organisation's own name and currency, and its first-run set-up guide with the activation events of the beta metrics (M4-TOPS-03, ED-60). Administrators only (`organisation:manage`).
 
-| Method | Path                          | Permission            | Requires | Purpose                                     |
-| ------ | ----------------------------- | --------------------- | -------- | ------------------------------------------- |
-| GET    | `/v1/onboarding`              | `organisation:manage` | -        | The set-up guide and the activation events  |
-| POST   | `/v1/onboarding/dismiss`      | `organisation:manage` | -        | Hide the set-up guide                       |
-| POST   | `/v1/onboarding/start`        | `organisation:manage` | -        | Open the set-up guide                       |
-| PUT    | `/v1/onboarding/steps/{step}` | `organisation:manage` | -        | Mark a set-up step done, skipped or pending |
-| GET    | `/v1/settings/organisation`   | `organisation:manage` | -        | Get the organisation's name and currency    |
-| PUT    | `/v1/settings/organisation`   | `organisation:manage` | If-Match | Change the organisation's name and currency |
+| Method | Path                             | Permission            | Requires | Purpose                                     |
+| ------ | -------------------------------- | --------------------- | -------- | ------------------------------------------- |
+| GET    | `/v1/data-exports`               | `organisation:manage` | -        | The organisation's data exports             |
+| POST   | `/v1/data-exports`               | `organisation:manage` | -        | Export all of the organisation's data       |
+| GET    | `/v1/data-exports/{id}`          | `organisation:manage` | -        | Get a data export                           |
+| POST   | `/v1/data-exports/{id}/download` | `organisation:manage` | -        | A download link for a data export           |
+| GET    | `/v1/onboarding`                 | `organisation:manage` | -        | The set-up guide and the activation events  |
+| POST   | `/v1/onboarding/dismiss`         | `organisation:manage` | -        | Hide the set-up guide                       |
+| POST   | `/v1/onboarding/start`           | `organisation:manage` | -        | Open the set-up guide                       |
+| PUT    | `/v1/onboarding/steps/{step}`    | `organisation:manage` | -        | Mark a set-up step done, skipped or pending |
+| GET    | `/v1/settings/organisation`      | `organisation:manage` | -        | Get the organisation's name and currency    |
+| PUT    | `/v1/settings/organisation`      | `organisation:manage` | If-Match | Change the organisation's name and currency |
 
 ### Operator
 

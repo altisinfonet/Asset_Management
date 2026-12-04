@@ -4,6 +4,7 @@ import { AuthModule } from './auth/index.js';
 import { ConfigModule } from './config/config.module.js';
 import type { AppConfig } from './config/env.js';
 import { ControlPlaneModule } from './control-plane/index.js';
+import { DataExportModule } from './data-export/index.js';
 import { DepartmentsModule } from './departments/index.js';
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/index.js';
@@ -79,6 +80,8 @@ export class AppModule {
               OperatorModule,
               // M4: first-run onboarding of an organisation (ED-60)
               OnboardingModule,
+              // M4: full data export of an organisation (ED-63)
+              DataExportModule,
             ]
           : []),
         HealthModule,

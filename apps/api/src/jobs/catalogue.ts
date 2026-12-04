@@ -211,6 +211,36 @@ export const QUEUES = {
     expireInSeconds: 5 * MINUTE,
     dedupeSeconds: 30 * MINUTE,
   },
+  // ---- M4 Cloud beta (data portability, M4-SHA-02, ED-63) ----------------------------------------
+  /**
+   * Writes the full data-export archive of an organisation (every exported table as CSV and JSON, the re-importable
+   * CSVs, the original files) as a zip through the StorageAdapter. Ids only: { tenantId, exportId }. Reads in the
+   * job's own long transaction (paged, streamed to a temporary file); phase, progress and the outcome are written in
+   * short separate transactions so the screen can follow it.
+   */
+  'data_export.run': {
+    name: 'data_export.run',
+    tenantScoped: true,
+    priorityClass: 'bulk',
+    runsIn: 'worker',
+    retryLimit: 1,
+    retryDelay: 60,
+    retryDelayMax: 5 * MINUTE,
+    expireInSeconds: 60 * MINUTE,
+    dedupeSeconds: 5 * MINUTE,
+    transactionTimeoutSeconds: 55 * MINUTE,
+  },
+  /** Deletes data-export archives past their retention; ends runs whose worker was lost (per tenant, hourly). */
+  'data_export.sweep': {
+    name: 'data_export.sweep',
+    tenantScoped: true,
+    priorityClass: 'scheduled',
+    runsIn: 'worker',
+    retryLimit: 1,
+    retryDelay: 30,
+    expireInSeconds: 5 * MINUTE,
+    dedupeSeconds: 30 * MINUTE,
+  },
   // ---- M2 wave 3 (imports, M2-IMP) -------------------------------------------------------------
   /**
    * Reads the uploaded file, stores its rows and the column profile (M2-IMP-02). Ids only:

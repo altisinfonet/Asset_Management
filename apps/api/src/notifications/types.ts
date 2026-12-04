@@ -49,6 +49,21 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: false,
     defaults: { inApp: true, email: 'off' },
   },
+  // M4-SHA-02 (ED-63): the full data export of the organisation
+  'data_export.ready': {
+    label: 'Data export ready',
+    description: "The full export of your organisation's data you asked for is ready to download.",
+    recipients: 'The administrator who asked for the export.',
+    roleConfigurable: false,
+    defaults: { inApp: true, email: 'immediate' },
+  },
+  'data_export.failed': {
+    label: 'Data export failed',
+    description: "The full export of your organisation's data you asked for could not be made.",
+    recipients: 'The administrator who asked for the export.',
+    roleConfigurable: false,
+    defaults: { inApp: true, email: 'immediate' },
+  },
   // ---- events other M2 stories emit (their subscriptions are listed in subscriptions.ts)
   'consumable.low_stock': {
     label: 'Low stock',

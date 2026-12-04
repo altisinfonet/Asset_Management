@@ -7,6 +7,7 @@ import {
   type Tx,
   type TxOptions,
   withPreTenantTx,
+  withSeparateTenantTx,
   withTenantTx,
 } from './tenant-tx.js';
 
@@ -85,6 +86,15 @@ export class TenancyService implements OnModuleDestroy {
     options?: TxOptions,
   ): Promise<T> {
     return withTenantTx(this.db, ctx, fn, options);
+  }
+
+  /** See {@link withSeparateTenantTx} in tenant-tx.ts (M4-SHA-02). */
+  withSeparateTenantTx<T>(
+    ctx: TenantContext,
+    fn: (trx: Tx) => Promise<T>,
+    options?: TxOptions,
+  ): Promise<T> {
+    return withSeparateTenantTx(this.db, ctx, fn, options);
   }
 
   /** See {@link withPreTenantTx} in tenant-tx.ts. */

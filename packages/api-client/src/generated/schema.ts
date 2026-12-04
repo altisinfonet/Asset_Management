@@ -1503,6 +1503,82 @@ export interface paths {
         patch: operations["updateCustomFieldDef"];
         trace?: never;
     };
+    "/v1/data-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organisation's data exports
+         * @description Every data export of the organisation (whoever asked for it), newest first: the history of Settings > Data export.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        get: operations["listDataExports"];
+        put?: never;
+        /**
+         * Export all of the organisation's data
+         * @description Queues a background job that writes everything the organisation holds into one zip archive and stores it for `DATA_EXPORT_RETENTION_DAYS` (default 7). Poll `GET /v1/data-exports/{id}` until `status=succeeded`, then ask for a link with `POST /v1/data-exports/{id}/download`. The requester gets a notification and an email (`data_export.ready`, or `data_export.failed`).
+         *
+         *     The archive is a zip file: `README.md` (what every file is), `manifest.json` (format and schema versions, app version, created at, row counts and columns), `data/<entity>.csv` (every exported table with all of its columns: assets with custom fields, categories, manufacturers, models, status labels, vendors, locations, departments, people, users without any secret, roles and role assignments, custody and loans, loaner pools, repairs, accessories, consumables, stock movements, stocktakes and their items, saved views, attachments, the audit log of the last 365 days, notification rules and preferences, organisation settings...), `data.json` (the same rows as one JSON document), `import/{locations,departments,people,assets}.csv` (the layout of the import wizard, for a round trip into a new organisation) and `files/<attachment id>/<filename>` (the original of every clean file and picture). Passwords, MFA secrets, sessions, tokens and recovery codes are never exported.
+         *
+         *     For data portability and data-protection access requests (India DPDP Act). Only an organisation-wide administrator (`organisation:manage`; a location-scoped administrator never has it) with a signed-in session or a phone sign-in; an API key gets `403`. One export at a time per organisation (`409` while one is queued or running). Audited (`export.requested`, sensitive read). No request body (an empty object is accepted).
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        post: operations["createDataExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/data-exports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a data export
+         * @description Status, phase and progress of one data export; counts and size once it succeeded. Another organisation's export is `404`.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        get: operations["getDataExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/data-exports/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A download link for a data export
+         * @description Issues a short-lived signed link to the archive (`FILES_DOWNLOAD_URL_TTL_SECONDS`, 2 minutes by default) of a succeeded export that has not expired; every link is audited (`export.downloaded`, sensitive read). `409` when the export is not finished, failed or its archive was already deleted.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        post: operations["downloadDataExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/departments": {
         parameters: {
             query?: never;
@@ -8307,6 +8383,60 @@ export interface components {
              */
             state: "done" | "skipped" | "pending";
         };
+        DataExport: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `queued` and `running` while the worker builds the archive; `succeeded` when it can be downloaded; `failed` with `error`; `expired` once the archive was deleted (after the retention, 7 days by default).
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed" | "expired";
+            /** @description While queued or running: what the worker is writing (`data/assets.csv`, `files`...). Null otherwise. */
+            phase: string | null;
+            /** @description Rough share of the work done; 100 once succeeded. */
+            progress: number;
+            /** @description Rows of every entity in the archive (`assets`, `people`, `audit_log`...) and `files`, the number of original files included. Empty until succeeded. */
+            counts: {
+                [key: string]: number;
+            };
+            /** @description Original files and pictures in the archive. */
+            file_count: number | null;
+            size_bytes: number | null;
+            /** @description `data-export-YYYY-MM-DD.zip`. */
+            filename: string | null;
+            /** @description Why a failed export failed (a sentence without internals). */
+            error: string | null;
+            /** Format: uuid */
+            requested_by: string;
+            /** @description Display name of the administrator who asked for it. */
+            requested_by_name: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            /**
+             * Format: date-time
+             * @description The archive is deleted at this time.
+             */
+            expires_at: string | null;
+        };
+        DataExportList: {
+            data: components["schemas"]["DataExport"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        DataExportDownload: {
+            /**
+             * Format: uri
+             * @description Signed link to the zip archive, valid until `expires_at` (a couple of minutes: start the download at once).
+             */
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
+            filename: string | null;
+            size_bytes: number | null;
+        };
         OperatorLoginRequest: {
             /** Format: email */
             email: string;
@@ -13706,6 +13836,201 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             426: components["responses"]["AppUpdateRequired"];
             428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listDataExports: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Filter by status. */
+                status?: ("queued" | "running" | "succeeded" | "failed" | "expired")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of data exports. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExportList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createDataExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Export queued. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing `organisation:manage` (also a location-scoped administrator), or an API key. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An export of the organisation is already queued or running. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getDataExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The data export. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    downloadDataExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExportDownload"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description No archive to download (not finished, failed, or deleted after the retention). Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { link, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, link, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { type Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -152,6 +152,24 @@ export class LocalStorageAdapter implements StorageAdapter {
     await rename(tmp, path);
     const s = await stat(path);
     return { etag: etagOf(s.size, s.mtimeMs) };
+  }
+
+  async writeFile(
+    key: string,
+    source: string,
+    _opts: { contentType: string },
+  ): Promise<{ etag: string | null; sizeBytes: number }> {
+    const path = this.pathOf(key);
+    await mkdir(dirname(path), { recursive: true });
+    const tmp = `${path}.${randomUUID()}.part`;
+    try {
+      await copyFile(source, tmp);
+      await rename(tmp, path);
+    } finally {
+      await rm(tmp, { force: true });
+    }
+    const s = await stat(path);
+    return { etag: etagOf(s.size, s.mtimeMs), sizeBytes: s.size };
   }
 
   async delete(key: string): Promise<void> {

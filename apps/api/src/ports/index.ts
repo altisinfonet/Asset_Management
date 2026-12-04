@@ -136,6 +136,15 @@ export interface StorageAdapter {
   read(key: string, range?: { start: number; end: number }): Promise<Readable>;
   /** Server-side write (derivatives, re-encoded originals). Overwrites. */
   write(key: string, body: Buffer, opts: { contentType: string }): Promise<{ etag: string | null }>;
+  /**
+   * Server-side write of a LOCAL file (M4-SHA-02: a data-export archive of any size), streamed from disk,
+   * never held in memory. Overwrites. The file is left in place (the caller removes it).
+   */
+  writeFile(
+    key: string,
+    path: string,
+    opts: { contentType: string },
+  ): Promise<{ etag: string | null; sizeBytes: number }>;
   /** Idempotent: deleting a missing object is not an error. */
   delete(key: string): Promise<void>;
 }

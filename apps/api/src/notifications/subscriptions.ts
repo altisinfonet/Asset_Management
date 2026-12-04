@@ -57,6 +57,14 @@ export interface Subscription {
 
 // ---------------------------------------------------------------------------------- helpers
 
+/** A size for people: 512 KB, 3.4 MB, 1.2 GB. */
+const sizeText = (bytes: bigint | null): string => {
+  const n = Number(bytes ?? 0);
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
+  return `${(n / 1024 ** 3).toFixed(1)} GB`;
+};
+
 const assetLabel = (a: { asset_tag: string; name: string | null }): string =>
   a.name ? `${a.asset_tag} ${a.name}` : a.asset_tag;
 
@@ -177,6 +185,56 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       return {
         vars: { filename: job.filename ?? 'The file', rows: job.row_count ?? 0 },
         entity: { type: 'export', id: event.aggregateId },
+      };
+    },
+  },
+
+  // M4-SHA-02 (ED-63): a full data export finished or failed. Payload { requestedBy }; the size, the retention and the
+  // reason are read here from the export row, under RLS.
+  {
+    event: 'data_export.ready',
+    type: 'data_export.ready',
+    recipients: payloadUser('requestedBy'),
+    async describe(event, tx) {
+      const job = await tx.data_export.findUnique({
+        where: { id: event.aggregateId },
+        select: { id: true, size_bytes: true, completed_at: true, expires_at: true },
+      });
+      if (!job) return null;
+      const org = await tx.tenant.findFirst({ select: { name: true } });
+      const days =
+        job.completed_at && job.expires_at
+          ? Math.round((job.expires_at.getTime() - job.completed_at.getTime()) / 86_400_000)
+          : 7;
+      return {
+        vars: {
+          organisation: org?.name ?? 'your organisation',
+          size: sizeText(job.size_bytes),
+          days,
+        },
+        entity: { type: 'data_export', id: job.id },
+        link: '/settings/data-export',
+      };
+    },
+  },
+  {
+    event: 'data_export.failed',
+    type: 'data_export.failed',
+    recipients: payloadUser('requestedBy'),
+    async describe(event, tx) {
+      const job = await tx.data_export.findUnique({
+        where: { id: event.aggregateId },
+        select: { id: true, error: true },
+      });
+      if (!job) return null;
+      const org = await tx.tenant.findFirst({ select: { name: true } });
+      return {
+        vars: {
+          organisation: org?.name ?? 'your organisation',
+          reason: job.error ?? 'an unexpected error.',
+        },
+        entity: { type: 'data_export', id: job.id },
+        link: '/settings/data-export',
       };
     },
   },

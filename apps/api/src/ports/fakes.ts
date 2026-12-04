@@ -1,4 +1,5 @@
 /** In-memory port implementations for unit tests. Never bound in the application module. */
+import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { assertObjectKey } from '../storage/index.js';
 import {
@@ -151,6 +152,16 @@ export class FakeStorageAdapter implements StorageAdapter {
   ): Promise<{ etag: string | null }> {
     this.putObject(key, body, opts.contentType);
     return { etag: `"fake-${this.version}"` };
+  }
+
+  async writeFile(
+    key: string,
+    path: string,
+    opts: { contentType: string },
+  ): Promise<{ etag: string | null; sizeBytes: number }> {
+    const body = await readFile(path);
+    this.putObject(key, body, opts.contentType);
+    return { etag: `"fake-${this.version}"`, sizeBytes: body.length };
   }
 
   async delete(key: string): Promise<void> {

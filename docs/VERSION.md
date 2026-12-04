@@ -44,9 +44,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.3.6) - The app redesigned
+## 0.3.6 - 2026-12-04 - The app redesigned
 
-Branch `mobile-redesign` from `main` (`6bc8dcc`, rebased on `f91a340`); not merged, not tagged. Decision ED-55. Contract:
+The sixth M3 release. Released from branch `release-0.3.6` (cut from `main` at `de131fe`, before the 0.3.7 and 0.4.0
+work), the release commit tagged `v0.3.6`; the redesign was built on branch `mobile-redesign` from `main` (`6bc8dcc`,
+rebased on `f91a340`). Decision ED-55. Contract:
 `GET /v1/assets/summary` (`getAssetSummary`, 226 operations). No migration. The app still runs in **Expo Go** (new
 modules are all in Expo Go or JavaScript only). Verification: [AUDIT.md](AUDIT.md) B.49.
 

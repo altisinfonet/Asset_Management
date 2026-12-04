@@ -98,6 +98,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     sharedViewId: string;
     privateViewId: string;
     exportId: string;
+    // M4-SHA-02: a full data export of A
+    dataExportId: string;
     // M2 wave 3: an import and a saved mapping template of A
     importId: string;
     importTemplateId: string;
@@ -848,6 +850,16 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         },
       ],
       'get /v1/exports/:id': [notFound('GET', `/v1/exports/${c.exportId}`)],
+      // ---- M4-SHA-02 (ED-63): B's own data export is accepted (the worker reads only B's rows); A's is unknown
+      'get /v1/data-exports': [list('/v1/data-exports?limit=100')],
+      'post /v1/data-exports': [
+        // 409 on the second pass (mobile bearer): B's first export is still queued, one at a time
+        { method: 'POST', url: '/v1/data-exports', body: {}, expect: [202, 409] },
+      ],
+      'get /v1/data-exports/:id': [notFound('GET', `/v1/data-exports/${c.dataExportId}`)],
+      'post /v1/data-exports/:id/download': [
+        notFound('POST', `/v1/data-exports/${c.dataExportId}/download`, {}),
+      ],
       // ---- [STK] stocktakes (M3-STK-01): A's sessions, items and places are unknown to B
       'get /v1/stocktakes': [
         list('/v1/stocktakes?limit=200'),
@@ -1305,6 +1317,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     );
     const exportJob = await a.post('/v1/exports', { resource: 'assets' });
     expect(exportJob.status, exportJob.raw).toBe(202);
+    const dataExport = await a.post('/v1/data-exports', {});
+    expect(dataExport.status, dataExport.raw).toBe(202);
     const importJob = await a.post('/v1/imports', { entity_type: 'asset' });
     expect(importJob.status, importJob.raw).toBe(201);
     const importTemplate = await a.post('/v1/import-templates', {
@@ -1480,6 +1494,7 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       sharedViewId: sharedView.body.id,
       privateViewId: privateView.body.id,
       exportId: exportJob.body.id,
+      dataExportId: dataExport.body.id,
       importId: importJob.body.id,
       importTemplateId: importTemplate.body.id,
       categoryId: category.id,
@@ -1717,6 +1732,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       ),
       exports: JSON.stringify(
         (await A.admin.get('/v1/exports?limit=200')).body.data.map(
+          (e: { id: string; status: string }) => [e.id, e.status],
+        ),
+      ),
+      dataExports: JSON.stringify(
+        (await A.admin.get('/v1/data-exports?limit=100')).body.data.map(
           (e: { id: string; status: string }) => [e.id, e.status],
         ),
       ),

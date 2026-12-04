@@ -776,6 +776,13 @@ describe.skipIf(!dbEnabled)(
           }),
         ],
         'get /v1/exports/:id': [notFound('GET', `/v1/exports/${c.adminExport}`)],
+        // M4-SHA-02 (ED-63): the full data export is organisation-wide only (`organisation:manage`)
+        'post /v1/data-exports': [orgOnly('POST', '/v1/data-exports', {})],
+        'get /v1/data-exports': [orgOnly('GET', '/v1/data-exports')],
+        'get /v1/data-exports/:id': [orgOnly('GET', `/v1/data-exports/${c.adminExport}`)],
+        'post /v1/data-exports/:id/download': [
+          orgOnly('POST', `/v1/data-exports/${c.adminExport}/download`, {}),
+        ],
         'get /v1/imports/presets': [list('/v1/imports/presets')],
         'get /v1/imports/presets/:key/template': [
           list('/v1/imports/presets/assets/template?format=csv'),

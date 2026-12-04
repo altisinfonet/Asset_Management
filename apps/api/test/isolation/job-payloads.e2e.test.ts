@@ -130,7 +130,7 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
     expect((await admin.del(`/v1/attachments/${doomed.id}`)).status).toBe(204);
     await drainJobs(ih.h, ['attachment.purge']);
 
-    // labels (label.render) and exports (export.run)
+    // labels (label.render) and exports (export.run, data_export.run)
     const batch = await admin.post(
       '/v1/labels/batches',
       { template_key: 'letter-30up-qr', asset_ids: [asset.id] },
@@ -139,6 +139,9 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
     expect(batch.status, batch.raw).toBe(202);
     const exp = await admin.post('/v1/exports', { resource: 'assets' });
     expect(exp.status, exp.raw).toBe(202);
+    // the full data export (data_export.run, M4-SHA-02)
+    const dataExport = await admin.post('/v1/data-exports', {});
+    expect(dataExport.status, dataExport.raw).toBe(202);
 
     // the importer: analyze (import.analyze), then the dry run (import.step)
     const job = await analyzed(ih, admin, t.tenantId, 'asset', {

@@ -10,6 +10,25 @@ The founder's checks of the M4 Cloud beta stories, one section per release, in t
   repository folder), the web app at `http://localhost:3001` (or `http://192.168.1.101:3001` from another device),
   Mailpit at `http://localhost:8025`. The phone runs the app in **Expo Go** as in [guide 10](../guides/10-mobile-app-testing.md).
 
+### Before you start (read once)
+
+- **One update covers every section.** All of 0.4.0 is already in your folder (`main`), so `git pull` only says "Already
+  up to date". Run `docker compose up -d --build` once: it creates the new database roles and applies migrations 0232,
+  0233, 0240, 0241 and 0260 in one go. The sections below each say "update the stack": after this one update, skip
+  that line. Restart Metro for the phone with `npx expo start -c` in `apps/mobile`.
+- **Do the sections in this order**, because later ones use what earlier ones set up:
+  1. **Database roles and retention**, steps 1-12 (the upgrade itself, and that everybody can still sign in);
+  2. **Operator console** (your operator account, needed by the next sections);
+  3. **Switch organisation**;
+  4. **First-run set-up**;
+  5. **Data export**;
+  6. **Database roles and retention**, steps 13-21 (purge a test organisation, erase a test person).
+- **Your operator account:** you already made one (`operator@example.com`, signed in once on 2026-12-03). Skip the
+  operator console's step 1 and use that account wherever a step says `you@example.com`; if you lost its password or
+  key, run step 24's `operator:reset` command with that email instead.
+- **Demo organisation names:** if you rename Acme in Settings (for example to "AT"), the screens show the new name where
+  a step says "Acme"; its short name (slug) stays `acme`, so the commands with `--slug acme` work unchanged.
+
 ---
 
 ## 0.4.0 checklist: switch organisation
@@ -23,7 +42,7 @@ A person whose e-mail has logins in several organisations switches between them 
   code is asked; the old session or phone sign-in ends; both organisations' audit logs record it. The web dialog and
   the phone's Me tab are covered by unit and browser tests, and the app's own code switched against a fresh stack in
   both fetch variants. **How it looks and feels on a real browser and phone** is this checklist.
-- Rebuild the stack once after pulling the branch: `docker compose up -d --build` (no new migration).
+- No migration of its own; the one update in "Before you start" is enough.
 
 ### Before you start: give one e-mail a login in two organisations
 
@@ -35,7 +54,7 @@ The demo has two organisations, **Acme** and **Globex**. Make `technician@acme.e
 | B   | **Settings**, **Users**, **Invite user**: e-mail `technician@acme.example`, name "Tech (Globex)", role **Technician**; send. Then **Sign out**                              | The user is listed as invited                                                                                          |                   |
 | C   | Open Mailpit (`http://localhost:8025`), open the newest mail to `technician@acme.example` ("Globex"), open its link                                                        | **Accept your invitation** for Globex                                                                                     |                   |
 | D   | Choose a password that is **not** the demo password, for example `Globex-Tech-2026!`, and accept                                                                          | Signed in to Globex as the technician                                                                                  |                   |
-| E   | Still there: open **Security** (user menu) and turn on **two-step verification** with your authenticator app; save it as a new entry named "Globex technician". **Sign out** | Two-step verification is on; ten recovery codes are shown (write one down for step 9)                                 |                   |
+| E   | Still there: open **Security** (user menu) and turn on **two-step verification** with your authenticator app; save it as a new entry named "Globex technician". **Sign out** | Two-step verification is on; ten recovery codes are shown (write one down for step 10)                                 |                   |
 
 The technician now has a login in Acme (demo password, no code) and one in Globex (its own password and code).
 

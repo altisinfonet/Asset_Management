@@ -4,12 +4,12 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.3.5** (milestone M3: stocktake on the phone and the web; a picture picked but never saved no longer stays behind). Tag `v0.3.5`; see the entry below for the commit.
+**Current version: 0.3.6** (milestone M3: the app redesigned, Light / Dark and eight accent colours, five tabs, the Home dashboard, a splash screen, Update required for old app versions). Tag `v0.3.6`; see the entry below for the commit.
 
 ## Versioning scheme
 
 `0.<milestone>.<release>`, while the product is pre-1.0 (no external users yet; the first real users arrive with the
-self-hosted edition in M4).
+M4 Cloud beta, plan decision 29).
 
 | Part          | Meaning                                                                                                                                                                               |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

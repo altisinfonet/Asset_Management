@@ -153,6 +153,23 @@ export const NOTIFICATION_TYPES: MockNotificationType[] = [
     role_configurable: false,
     defaults: { in_app: true, email: 'off' },
   },
+  // M4-SHA-02: the full data export (as apps/api/src/notifications/types.ts)
+  {
+    type: 'data_export.ready',
+    label: 'Data export ready',
+    description: "The full export of your organisation's data you asked for is ready to download.",
+    recipients: 'The administrator who asked for the export.',
+    role_configurable: false,
+    defaults: { in_app: true, email: 'immediate' },
+  },
+  {
+    type: 'data_export.failed',
+    label: 'Data export failed',
+    description: "The full export of your organisation's data you asked for could not be made.",
+    recipients: 'The administrator who asked for the export.',
+    role_configurable: false,
+    defaults: { in_app: true, email: 'immediate' },
+  },
   {
     type: 'consumable.low_stock',
     label: 'Low stock',

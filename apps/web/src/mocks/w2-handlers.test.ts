@@ -854,6 +854,8 @@ describe('mock notifications', () => {
       'attachment.infected',
       'asset.checked_out',
       'export.completed',
+      'data_export.ready',
+      'data_export.failed',
       'consumable.low_stock',
       'asset_model.low_stock',
       'label.batch.ready',
@@ -924,7 +926,7 @@ describe('mock notifications', () => {
 
   it('lets an administrator read and change the rules, and nobody else', async () => {
     const rules = await notificationsApi.rules();
-    expect(rules).toHaveLength(9);
+    expect(rules).toHaveLength(11);
     expect(rules.find((r) => r.type === 'consumable.low_stock')).toEqual({
       type: 'consumable.low_stock',
       label: 'Low stock',

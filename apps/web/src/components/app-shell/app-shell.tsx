@@ -667,6 +667,7 @@ export function breadcrumbTrail(pathname: string, t: ReturnType<typeof useT>): C
         status: 'settings.sections.status',
         tags: 'settings.sections.tags',
         vendors: 'settings.sections.vendors',
+        'data-export': 'settings.sections.data-export',
       } as const
     )[section as 'organisation'];
     return [

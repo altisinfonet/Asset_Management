@@ -149,6 +149,8 @@ export const SETTINGS_SECTIONS = [
   'vendors',
   'departments',
   'notifications',
+  // M4-SHA-02: the full export of the organisation's data (organisation:manage)
+  'data-export',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

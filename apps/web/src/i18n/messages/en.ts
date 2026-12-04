@@ -21,6 +21,7 @@ import { cameraScanMessages } from './camera-scan';
 import { orgSwitchMessages } from './org-switch';
 import { operatorMessages } from './operator';
 import { onboardingMessages } from './onboarding';
+import { dataExportMessages } from './data-export';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -304,6 +305,7 @@ export const en = {
       vendors: 'Vendors',
       notifications: 'Notification rules',
       departments: 'Departments',
+      'data-export': 'Data export',
     },
     links: { imports: 'Imports', loanerPools: 'Loaner pools' },
   },
@@ -556,6 +558,7 @@ export const en = {
   ...orgSwitchMessages,
   ...operatorMessages,
   ...onboardingMessages,
+  ...dataExportMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

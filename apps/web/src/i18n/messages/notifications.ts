@@ -79,6 +79,8 @@ export const notificationsMessages = {
       import_completed: 'Import finished',
       repair_opened: 'Repair opened',
       repair_completed: 'Repair closed',
+      data_export_ready: 'Data export ready',
+      data_export_failed: 'Data export failed',
     },
   },
 } as const;

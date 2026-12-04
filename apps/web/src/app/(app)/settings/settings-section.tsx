@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { SettingsSection } from '@/lib/routes';
 import { CategoriesScreen } from './categories-screen';
+import { DataExportScreen } from './data-export-screen';
 import {
   ManufacturersScreen,
   ModelsScreen,
@@ -44,6 +45,8 @@ export function SettingsSectionScreen({ section }: { section: SettingsSection })
         <NotificationRulesScreen />
       ) : section === 'setup' ? (
         <SetupScreen />
+      ) : section === 'data-export' ? (
+        <DataExportScreen />
       ) : (
         <OrganisationScreen />
       )}

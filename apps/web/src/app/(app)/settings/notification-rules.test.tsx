@@ -21,7 +21,7 @@ describe('NotificationRulesScreen', () => {
   it('lists every type with who gets it and whether it is on, with no axe violations', async () => {
     const { container } = renderApp(<NotificationRulesScreen />);
     const table = await screen.findByRole('table', { name: 'Notification rules by type' });
-    expect(within(table).getAllByRole('row')).toHaveLength(10);
+    expect(within(table).getAllByRole('row')).toHaveLength(12);
     const low = within(table).getByRole('row', { name: /Low stock/ });
     expect(low).toHaveTextContent('Users who manage consumables.');
     expect(within(low).getByRole('checkbox', { name: 'Send Low stock' })).toBeChecked();

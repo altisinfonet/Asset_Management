@@ -1,7 +1,9 @@
 import type { components } from '@assettracker/api-client';
 import {
   Boxes,
+  DatabaseBackup,
   FileDown,
+  TriangleAlert,
   LogOut,
   Package,
   Printer,
@@ -123,6 +125,9 @@ const TYPES: Record<string, TypeInfo> = {
   'import.completed': { icon: Upload, label: 'notifications.types.import_completed' },
   'repair.opened': { icon: Wrench, label: 'notifications.types.repair_opened' },
   'repair.completed': { icon: Wrench, label: 'notifications.types.repair_completed' },
+  // M4-SHA-02: the full data export (the API links to /settings/data-export)
+  'data_export.ready': { icon: DatabaseBackup, label: 'notifications.types.data_export_ready' },
+  'data_export.failed': { icon: TriangleAlert, label: 'notifications.types.data_export_failed' },
 };
 
 export function notificationIcon(type: string): LucideIcon {
@@ -174,6 +179,8 @@ export function notificationHref(
         return routes.importJob(id);
       case 'loaner_pool':
         return routes.loanerPool(id);
+      case 'data_export':
+        return routes.settings('data-export');
       default:
         break;
     }

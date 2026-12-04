@@ -22,6 +22,8 @@ export const SECTION_PERMISSION: Record<SettingsSection, string | readonly strin
   // everybody who can read departments sees the page; writing needs department:manage
   departments: 'department:read',
   notifications: 'notification:manage',
+  // M4-SHA-02: organisation-wide Administrators only (a location administrator never has it)
+  'data-export': 'organisation:manage',
 };
 
 /** Shows the 403 screen (WEB-24) instead of a settings page the user's role cannot open. */

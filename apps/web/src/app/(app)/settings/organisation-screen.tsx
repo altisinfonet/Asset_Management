@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { SectionHeader } from '@/components/registry/section-header';
@@ -19,6 +20,7 @@ import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
 import { filesSettingsApi } from '@/lib/files/api';
+import { routes } from '@/lib/routes';
 
 const MB = 1024 * 1024;
 
@@ -63,6 +65,15 @@ export function OrganisationScreen() {
                 {t('organisation.about.plan')}: {tenant.plan}
               </p>
             ) : null}
+            <p className="text-sm text-muted" data-testid="org-data-export">
+              {t('dataExport.organisationLink')}{' '}
+              <Link
+                href={routes.settings('data-export')}
+                className="font-medium text-primary-text underline underline-offset-2"
+              >
+                {t('dataExport.organisationLinkAction')}
+              </Link>
+            </p>
           </>
         ) : (
           <ReadOnlyAbout />

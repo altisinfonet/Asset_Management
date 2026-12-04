@@ -25,6 +25,7 @@ import { problem, requireSession } from './http';
 import { roleIdFor } from './registry-fixtures';
 import { registry } from './registry-state';
 import { locationScopeView, withScope } from './scope';
+import { dataExportHandlers } from './data-export-handlers';
 import { departmentHandlers } from './dept-handlers';
 import { lifecycleHandlers } from './lifecycle-handlers';
 import { linkHandlers } from './link-handlers';
@@ -318,6 +319,7 @@ export const handlers: HttpHandler[] = [
   ...orgSwitchHandlers,
   ...operatorHandlers,
   ...onboardingHandlers,
+  ...dataExportHandlers,
 
   http.get('/v1/health', () =>
     HttpResponse.json({

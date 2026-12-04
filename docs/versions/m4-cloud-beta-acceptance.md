@@ -79,5 +79,5 @@ and Play test builds); the external penetration test and web firewall (M6); SAML
   section 8.
 - Plan: [PLAN-OVERVIEW.md](../PLAN-OVERVIEW.md) section 6 (M4 "done when").
 - Checklist so far: [acceptance/m4-checklist.md](../acceptance/m4-checklist.md) (the 0.4.0 sections).
-- Previous: [0.4.4 — Data protection, security review and partners](v0.4.4.md) · Next:
-  [0.5.1 — Software licences](v0.5.1.md)
+- Previous: [0.4.4 — Data protection, security review and partners](0.4.4.md) · Next:
+  [0.5.1 — Software licences](0.5.1.md)

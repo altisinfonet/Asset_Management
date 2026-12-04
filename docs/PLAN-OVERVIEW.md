@@ -54,9 +54,6 @@ There are no calendar dates: the timeline is re-estimated from the measured pace
 
 ## 2. Version by version
 
-Every version also has its own full page in [versions/](versions/README.md): what it brings, where it is on
-screen, what changed behind the scenes, how it was checked, your checks, how to try it (planned versions: what you
-must provide first, "done when", open questions).
 
 Oldest first. **Released** versions come from [VERSION.md](VERSION.md); your checks come from [STATUS.md](STATUS.md),
 [FOUNDER-TODO.md](FOUNDER-TODO.md) and the acceptance checklists in `docs/acceptance/`. Pure test and CI internals are
@@ -64,7 +61,7 @@ left out unless they mattered. Story IDs are in brackets.
 
 ### Released
 
-#### 0.0.0 — 2026-11-17 — Research, validation and Sprint 0 · [full page](versions/0.0.0.md)
+#### 0.0.0 — 2026-11-17 — Research, validation and Sprint 0
 
 Before any release: the groundwork.
 
@@ -72,7 +69,7 @@ Before any release: the groundwork.
 2. The database design (tested on PostgreSQL 16, 17 and 18) and the first API contract.
 3. The empty code base (server, web app, shared packages) and the first engineering decisions (ED-01 to ED-13).
 
-#### 0.1.0 — 2026-11-18 — M1: organisations kept apart, sign-in, asset register · [full page](versions/0.1.0.md)
+#### 0.1.0 — 2026-11-18 — M1: organisations kept apart, sign-in, asset register
 
 1. Organisations kept apart by the database itself, proven by tests direct and through the connection sharer (`M1-TEN-01..09`).
 2. Sign-in with email and password (breached passwords refused), browser sessions, two-step verification with recovery
@@ -90,7 +87,7 @@ Before any release: the groundwork.
 
 **Your check:** the M1 walk-through, accepted 2026-11-19.
 
-#### 0.2.1 — 2026-11-19 — M2 wave 1: locations, people, custody, files, scanning · [full page](versions/0.2.1.md)
+#### 0.2.1 — 2026-11-19 — M2 wave 1: locations, people, custody, files, scanning
 
 1. A location tree (site, building, room; up to ten levels) with moves and asset counts (`M2-LOC-01`, `M2-LOC-04`).
 2. People with or without a login; every login gets its own person (`M2-USR-01`, `M2-USR-02`).
@@ -101,7 +98,7 @@ Before any release: the groundwork.
    `M2-LIFE-08`).
 6. Upload safety: content checked against the type, risky types refused, signed download links (`M2-SEC-02`).
 
-#### 0.2.2 — 2026-11-19 — M2 wave 2: labels, stock, repairs, notifications, views, export · [full page](versions/0.2.2.md)
+#### 0.2.2 — 2026-11-19 — M2 wave 2: labels, stock, repairs, notifications, views, export
 
 1. PDF label sheets with QR and Code128 on six fixed layouts, a start position, made in the background; 500 labels in
    about 2 seconds (`M2-TAG-02`, `M2-TAG-03`).
@@ -113,7 +110,7 @@ Before any release: the groundwork.
 6. The organisation's two-step rule shown on the Security page (`M2-AUTH-01`).
 7. Fixed: an asset still holding accessories can no longer be archived or disposed of.
 
-#### 0.2.3 — 2026-11-24 — Fixes after your review · [full page](versions/0.2.3.md)
+#### 0.2.3 — 2026-11-24 — Fixes after your review
 
 1. A dashboard with real numbers: Ready, Assigned, Not deployable, Overdue, and "Needs attention" panels; each tile
    opens the filtered list.
@@ -124,12 +121,12 @@ Before any release: the groundwork.
 
 **Your check:** your review of the wave 2 build (2026-11-24) produced this release.
 
-#### 0.2.4 — 2026-11-24 — Managed departments and location editing · [full page](versions/0.2.4.md)
+#### 0.2.4 — 2026-11-24 — Managed departments and location editing
 
 1. Settings > Departments: create, rename, archive, merge; pickers on people and assets (`M2-ORG-01`, `M2-ORG-02`).
 2. Editing a location always says why a save was refused, field by field (`M2-LOC-05`).
 
-#### 0.2.5 — 2026-11-24 — M2 wave 3 part 1: import, loaners, small extras · [full page](versions/0.2.5.md)
+#### 0.2.5 — 2026-11-24 — M2 wave 3 part 1: import, loaners, small extras
 
 1. CSV and Excel import with a compulsory dry run, the Google Admin ChromeOS preset, ready-made templates and saved
    mappings (`M2-IMP-01..07`).
@@ -142,13 +139,13 @@ Before any release: the groundwork.
 7. Undo for 10 seconds after a check-out, check-in or transfer (`M2-UX-02`).
 8. Finished imports lose their rows and file after 30 days (counts and audit stay).
 
-#### 0.2.6 — 2026-11-25 — Limit a person to a site · [full page](versions/0.2.6.md)
+#### 0.2.6 — 2026-11-25 — Limit a person to a site
 
 1. A role can cover the whole organisation or one location and everything under it; outside it records look like they
    do not exist (`M2-LOC-03`).
 2. Fixed: several places where an out-of-site record could be guessed; scan actions follow the site limit.
 
-#### 0.2.7 — 2026-11-25 — M2 wave 3 part 2: access changes, guides, new dashboard · [full page](versions/0.2.7.md)
+#### 0.2.7 — 2026-11-25 — M2 wave 3 part 2: access changes, guides, new dashboard
 
 1. Add and remove access on Settings > Users; pending logins listed with resend and revoke (`M2-USR-04`).
 2. The console-style dashboard: five tiles, an "Assets by status" chart, a utilisation meter, needs-attention panels;
@@ -160,7 +157,7 @@ Before any release: the groundwork.
 7. Stronger isolation and speed tests for everything new in M2 (`M2-SEC-01`, `M2-OPS-01`).
 8. Fixed: an occasional error on a check-in during the monthly table rotation; GitHub checks green again.
 
-#### 0.2.8 — 2026-11-26 — M2 close-out before your walk-through · [full page](versions/0.2.8.md)
+#### 0.2.8 — 2026-11-26 — M2 close-out before your walk-through
 
 1. Lost, found and dispose on screen; bulk dispose (`M2-LIFE-05`).
 2. Bulk move to another location, with a history note (`M2-LOC-02`).
@@ -168,7 +165,7 @@ Before any release: the groundwork.
 4. The messy-file test set for imports (`M2-IMP-09`) and your 45-step walk-through checklist (`M2-UX-01`).
 5. "Open PDF" on a label sheet; clearer "Too long" import errors; unlinking a login no longer leaves empty duplicates.
 
-#### 0.2.9 — 2026-11-26 — Fixes from the automated run of your walk-through · [full page](versions/0.2.9.md)
+#### 0.2.9 — 2026-11-26 — Fixes from the automated run of your walk-through
 
 1. "Print labels for the new assets" right after an import.
 2. Import matching says "Needs a decision" with the reason; better column suggestions ("Bought From" is the vendor).
@@ -176,37 +173,37 @@ Before any release: the groundwork.
 4. Five import rules made exact (unknown holder, a serial another asset has, a "TOTAL" footer line skipped).
 5. Saved views: "Clear all filters" really returns to All assets.
 
-#### 0.2.10 — 2026-11-27 — Import polish before your real-file trial · [full page](versions/0.2.10.md)
+#### 0.2.10 — 2026-11-27 — Import polish before your real-file trial
 
 1. Excel's "Unicode text" (.txt) and .tsv files accepted (`M2-IMP-10`).
 2. Rupee prices such as "Rs.44000/-" and "₹1,14,900.00" read as numbers.
 3. "Match values" says how many rows would fail; a re-import with no changes says "Nothing to change".
 4. Uniqueness errors name the record ("Asset tag CHR-00001 is already used by another asset.").
 
-#### 0.2.11 — 2026-11-27 — The currency of a price column · [full page](versions/0.2.11.md)
+#### 0.2.11 — 2026-11-27 — The currency of a price column
 
 1. A price column titled "Price (Rs)" or "Cost (USD)" gives that currency to its numbers, shown and changeable in the
    wizard; the dry run says once when prices are not in your organisation's currency.
 
-#### 0.2.12 — 2026-11-30 — Model stock and receiving · [full page](versions/0.2.12.md)
+#### 0.2.12 — 2026-11-30 — Model stock and receiving
 
 1. Stock > Models: every model's units by state, each number opening the filtered list (`M2-REG-04`).
 2. A minimum per model, a Low stock badge and a "Low model stock" notification.
 3. Receive a delivery by typing or scanning serial numbers, then print its labels.
 4. Guide 9, "Receive stock".
 
-#### 0.2.13 — 2026-11-30 — Tidy filters on the asset list · [full page](versions/0.2.13.md)
+#### 0.2.13 — 2026-11-30 — Tidy filters on the asset list
 
 1. The asset list's filters in an even grid, labels on top.
 
-#### 0.2.14 — 2026-11-30 — Accessory and consumable categories; deleted files really go · [full page](versions/0.2.14.md)
+#### 0.2.14 — 2026-11-30 — Accessory and consumable categories; deleted files really go
 
 1. Settings > Categories shows every kind, with restore of an archived category and "New category" in the stock forms
    (`M2-ACC-05`).
 2. A deleted file leaves the storage at once; the history stays (`M2-FILE-05`).
 3. Copy buttons work on a local network address.
 
-#### 0.2.15 — 2026-11-30 — A polished sign-in · [full page](versions/0.2.15.md)
+#### 0.2.15 — 2026-11-30 — A polished sign-in
 
 1. One centred frame for every sign-in screen; the account shown on the two-step step with "Not you?"; a 6-digit code
    sends itself when complete.
@@ -214,7 +211,7 @@ Before any release: the groundwork.
 **Your check of M2:** the walk-through runs except steps 17, 19, 28, 37 and the wrap-up (they need the scanner, label
 stock, printer and real files, F-02, F-09).
 
-#### 0.3.1 — 2026-12-01 — The phone app in Expo Go; phone sign-in · [full page](versions/0.3.1.md)
+#### 0.3.1 — 2026-12-01 — The phone app in Expo Go; phone sign-in
 
 1. The iPhone and Android app, running in Expo Go (`M3-MOB-01`).
 2. Connect by typing the server address or scanning the setup QR from Settings > Organisation (`M3-MOB-03`).
@@ -225,7 +222,7 @@ stock, printer and real files, F-02, F-09).
 
 **Your check:** the 0.3.1 checklist on Android, done 2026-12-01; iPhone run open.
 
-#### 0.3.2 — 2026-12-01 — Scan a label with the phone · [full page](versions/0.3.2.md)
+#### 0.3.2 — 2026-12-01 — Scan a label with the phone
 
 1. The Scan tab: QR, Code128, DataMatrix, torch, vibration, continuous scanning, "Enter tag manually", camera
    permission help (`M3-SCAN-01`).
@@ -237,7 +234,7 @@ stock, printer and real files, F-02, F-09).
 
 **Your check:** the 0.3.2 checklist, steps 1-17 OK on 2026-12-01.
 
-#### 0.3.3 — 2026-12-01 — Check out, check in, transfer from the phone · [full page](versions/0.3.3.md)
+#### 0.3.3 — 2026-12-01 — Check out, check in, transfer from the phone
 
 1. Check out, check in and transfer from the card or Home, with the web's rules (`M3-FLOW-01`).
 2. Photos from the camera or gallery, shrunk on the phone, upload progress (`M3-FLOW-02`).
@@ -249,7 +246,7 @@ stock, printer and real files, F-02, F-09).
 **Your check:** the 0.3.3 checklist on 2026-12-02, steps 1-19 OK "more or less"; the airplane-mode check-in was queued
 and sent.
 
-#### 0.3.4 — 2026-12-02 — Loans, repairs and quick-create on the phone · [full page](versions/0.3.4.md)
+#### 0.3.4 — 2026-12-02 — Loans, repairs and quick-create on the phone
 
 1. Loaner pools on the phone: lend by badge and scans, "lend next available", return by scanning, overdue badges
    (`M3-FLOW-04`).
@@ -260,7 +257,7 @@ and sent.
 
 **Your check:** done on Android (2026-12-03); iPhone run open.
 
-#### 0.3.5 — 2026-12-02 — Stocktake · [full page](versions/0.3.5.md)
+#### 0.3.5 — 2026-12-02 — Stocktake
 
 1. Stocktake on the web and the phone: count a place, a saved filter or a category; several people at once; never
    counted twice (`M3-STK-01..03`).
@@ -271,7 +268,7 @@ and sent.
 
 **Your check:** done on Android (2026-12-03); iPhone run open; you still delete two old copies of a picture by hand.
 
-#### 0.3.6 — 2026-12-04 — The app redesigned · [full page](versions/0.3.6.md)
+#### 0.3.6 — 2026-12-04 — The app redesigned
 
 1. Every phone screen in your design, with a matching light version; System / Light / Dark and eight accent colours on
    Me.
@@ -286,7 +283,7 @@ and sent.
 
 ### Built, not yet released 🟢
 
-#### 0.3.7 — Web camera scanning · [full page](versions/0.3.7.md)
+#### 0.3.7 — Web camera scanning
 
 1. "Scan with camera" next to the scan panel's field, in stocktake counting and at the loan desk: a laptop webcam or a
    tablet or phone browser reads QR, Code128, DataMatrix, Code39 and EAN-13 (`M3-WEB-01`).
@@ -298,7 +295,7 @@ and sent.
 **Your check:** 👤 the 0.3.7 checklist with a webcam and a printed label; an iPhone and Android browser once an https
 address exists.
 
-#### 0.4.0 — Cloud beta, first pieces · [full page](versions/0.4.0.md)
+#### 0.4.0 — Cloud beta, first pieces
 
 1. **Operator console**: our own sign-in at `/operator` (code every time), the list of organisations with counts only,
    create an organisation and invite its owner, resend, suspend, reactivate, the operator audit log; accounts only
@@ -326,20 +323,20 @@ which milestone a story is in, not which release; you decide the split.
 
 **Rest of M3 (0.3.x, proposed)**
 
-- **0.3.8** ([full page](versions/0.3.8.md)) — store test builds for TestFlight and Play testing (`M3-MOB-02`), then the MDM pre-set address and
+- **0.3.8** — store test builds for TestFlight and Play testing (`M3-MOB-02`), then the MDM pre-set address and
   fingerprint / Face ID unlock that need such a build (`M3-MOB-03`, `M3-MOB-04`); the device test matrix (`M3-QA-01`)
   and your field test (`M3-QA-04`). 👤 F-02, F-06, F-07, F-08, F-30.
 
 **Rest of M4, Cloud beta (0.4.x, proposed)** — the production settings need the cloud servers first (`M4-CLD-01`
 depends on `M6-INF-03` and `M6-INF-05`), so the servers come first:
 
-- **0.4.1 Cloud servers** ([full page](versions/0.4.1.md)) — cloud foundation, managed database, servers and front door, delivery pipeline, cloud keys,
+- **0.4.1 Cloud servers** — cloud foundation, managed database, servers and front door, delivery pipeline, cloud keys,
   email and files (`M6-INF-01..05`); safe database upgrades (`M4-REL-03`). 👤 F-16, F-19.
-- **0.4.2 Production settings and the Cloud default** ([full page](versions/0.4.2.md)) — HTTPS, secure cookies, real email, the final address on labels
+- **0.4.2 Production settings and the Cloud default** — HTTPS, secure cookies, real email, the final address on labels
   (`M4-CLD-01`); the phone connects to the Cloud by default (`M4-CLD-02`). 👤 F-03.
-- **0.4.3 Monitoring, backups and the restore drill** ([full page](versions/0.4.3.md)) — monitoring and error tracking, alerts to your phone and
+- **0.4.3 Monitoring, backups and the restore drill** — monitoring and error tracking, alerts to your phone and
   runbooks, backups with a timed restore, isolation tests on the real servers (`M6-MON-01..03`, `M6-SEC-01`). 👤 F-22.
-- **0.4.4 Data protection, security review and partners** ([full page](versions/0.4.4.md)) — DPDP documents and the breach plan (`M4-CLD-03`), the
+- **0.4.4 Data protection, security review and partners** — DPDP documents and the breach plan (`M4-CLD-03`), the
   compliance pack (`M6-SEC-04`), the support process (`M6-GTM-02`), the security review (`M4-SHA-04`), the partner kit
   (`M4-SHA-05`), the organisation lifecycle and a purge button in the console (`M6-TOPS-02`). 👤 F-10, F-11, F-27,
   F-29, F-31.
@@ -349,30 +346,30 @@ depends on `M6-INF-03` and `M6-INF-05`), so the servers come first:
 (`M5-SNIPE-02` and `M5-RPT-01` depend on `M5-LIC-02`); about 20% of each release is kept for partner requests
 (`M5-BUF-01`):
 
-- **0.5.1 Software licences** ([full page](versions/0.5.1.md)) — records, seats, expiry and warranty alerts, screens and CSV import (`M5-LIC-01..04`).
-- **0.5.2 Snipe-IT importer** ([full page](versions/0.5.2.md)) (`M5-SNIPE-01..05`).
-- **0.5.3 Reports and dashboard** ([full page](versions/0.5.3.md)) — ten reports, export, the fuller dashboard, depreciation (Should) (`M5-RPT-01..04`).
-- **0.5.4 Webhooks and the audit log screen** ([full page](versions/0.5.4.md)) (`M5-HOOK-01..03`, `M5-AUD-01..02`).
-- **0.5.5 API keys and the complete API** ([full page](versions/0.5.5.md)) — key screens, rate limits, the screen-to-API check, developer docs,
+- **0.5.1 Software licences** — records, seats, expiry and warranty alerts, screens and CSV import (`M5-LIC-01..04`).
+- **0.5.2 Snipe-IT importer** (`M5-SNIPE-01..05`).
+- **0.5.3 Reports and dashboard** — ten reports, export, the fuller dashboard, depreciation (Should) (`M5-RPT-01..04`).
+- **0.5.4 Webhooks and the audit log screen** (`M5-HOOK-01..03`, `M5-AUD-01..02`).
+- **0.5.5 API keys and the complete API** — key screens, rate limits, the screen-to-API check, developer docs,
   conformance and isolation tests, the speed check (`M5-API-01..06`, `M5-QA-01`); then your acceptance (`M5-UX-01`).
 
 **M6, Cloud launch (0.6.x, proposed)**
 
-- **0.6.1 Public sign-up** ([full page](versions/0.6.1.md)) — one Free organisation per person, quotas, the support console (`M6-TOPS-01`, `-03`,
+- **0.6.1 Public sign-up** — one Free organisation per person, quotas, the support console (`M6-TOPS-01`, `-03`,
   `-04`).
-- **0.6.2 Billing** ([full page](versions/0.6.2.md)) — checkout, the asset meter, upgrades, failed payments and GST (`M6-BILL-01..04`). 👤 F-17.
-- **0.6.3 Google / Microsoft sign-in, SAML and SCIM** ([full page](versions/0.6.3.md)) (`M4-SHA-01`, `M6-SSO-01..03`). 👤 F-18.
-- **0.6.4 The apps in the stores** ([full page](versions/0.6.4.md)) — reviewer demo, submission, push notifications, over-the-air fixes
+- **0.6.2 Billing** — checkout, the asset meter, upgrades, failed payments and GST (`M6-BILL-01..04`). 👤 F-17.
+- **0.6.3 Google / Microsoft sign-in, SAML and SCIM** (`M4-SHA-01`, `M6-SSO-01..03`). 👤 F-18.
+- **0.6.4 The apps in the stores** — reviewer demo, submission, push notifications, over-the-air fixes
   (`M6-MOBL-01..04`). 👤 F-08, F-15, F-24.
-- **0.6.5 Security and capacity** ([full page](versions/0.6.5.md)) — penetration test fixes, attack scans and web firewall, load test
+- **0.6.5 Security and capacity** — penetration test fixes, attack scans and web firewall, load test
   (`M6-SEC-02..03`, `M6-MON-04`). 👤 F-21.
-- **0.6.6 Launch** ([full page](versions/0.6.6.md)) — public docs and pricing page, launch review, your launch acceptance (`M6-GTM-01`,
+- **0.6.6 Launch** — public docs and pricing page, launch review, your launch acceptance (`M6-GTM-01`,
   `M6-LAUNCH-01..02`). 👤 F-23, F-25, F-28.
 
 **1.0 — the first stable release.** VERSION.md: "Major: stays 0 until the first stable release (planned after M6)."
-So 1.0 is the public Cloud launch at the end of M6. ([full page](versions/1.0.md))
+So 1.0 is the public Cloud launch at the end of M6.
 
-**After 1.0:** [v1.1](versions/v1.1.md), [v2](versions/v2.md) and [v3](versions/v3.md) as described feature by feature in section 9. The Self-hosted edition, if built, gets its
+**After 1.0:** v1.1, v2 and v3 as described feature by feature in section 9. The Self-hosted edition, if built, gets its
 own version line (section 10).
 
 ---

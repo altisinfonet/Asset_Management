@@ -64,6 +64,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-58 | The operator console (0.4.0, M4-TOPS-01): our staff sign in apart from every tenant (accounts created only by the CLI over the owner connection; email + password + TOTP always in one request, one `401` for any wrong value, replay refused, throttled per email and IP from the operator audit log; own `__Host-at_operator` cookie, `SameSite=Strict`, 15 min idle / 4 h absolute, own session table and CSRF); routes `/v1/operator/*` (`x-operator`, `@OperatorOnly`) never read tenant credentials and tenant routes never read the operator cookie; own login role `app_operator` with its own pool through PgBouncer, granted only the operator tables and SELECT on the tenant directory (no USAGE on schema `app`), checked by the role audit; counts taken by the system under RLS and stored in `identity.tenant_overview`; create through `bootstrapTenant` with the owner's invitation in the same transaction, resend, suspend / reactivate (M1-TEN-07 status); every action and sign-in attempt in the append-only operator audit log; plan from the entitlement stub (Beta) | M4 | migration 0232; role `app_operator` (01-roles.sql, compose `postgres-roles`, PgBouncer userlist); contract tag Operator, 9 operations (API.md, api-client); web `/operator`; CLI `operator:*` |
 | ED-59 | Switch organisation (0.4.0, M4-TOPS-02): from a live, full sign-in of a person (browser session or phone, never an API key) to a login of the **same email** in another organisation that is active, whose user and organisation are active, that has a password (taken up by the person from their mailbox) and is not locked (anything else `404`); **no password**, the target login's **own** TOTP or recovery code when it has one; a new session (web) or token pair for the same device (phone), the old sign-in revoked, its absolute end carried over; audited `auth.organisation.switched_out` / `switched_in` in both organisations (linked by the request id, neither naming the other) and once in the control-plane security log; the phone refuses while its retry queue holds anything, and the queue's requests are bound to their sign-in; not on a tenant hostname | M4 | contract `listMyOrganisations`, `switchOrganisation`, `mobileSwitchOrganisation` (API.md, api-client), web mock; no migration, no new app module |
 | ED-60 | First-run onboarding (0.4.0, M4-TOPS-03): one tenant row per organisation, `app.tenant_onboarding` (FORCE RLS), holds the set-up guide (status `open` / `completed` / `dismissed` / `not_offered`, started / completed / dismissed times, five step states) and the activation events (first asset, 100 assets not archived, first label sheet rendered), each written **once**, in the transaction that causes it, never waiting on another writer (`for update skip locked`); bootstrapTenant opens the guide for new organisations, the demo seed and pre-0.4.0 organisations are `not_offered`; the operator console sees the timestamps only through `identity.tenant_overview`, copied by the system with the counts (no new grant); new permission `organisation:manage` (org-only) for the guide and the new `PUT /v1/settings/organisation` (name, currency); the web: Settings > Set-up guide, the first dashboard visit of an administrator of a new organisation lands there, a dashboard card while open | M4 | migration 0233; contract tag Organisation (6 operations), `OperatorOrganisation.activation` / `setup_guide`; web mock |
+| ED-63 | Full data export (0.4.0, M4-SHA-02): an organisation-wide administrator (`organisation:manage`; never a location administrator, never an API key) asks for one zip of everything: a CSV and a JSON array per exported table (36 tables, all columns but generated, storage and secret-looking ones; the audit log of the last 365 days), re-importable CSVs of locations, departments, people and assets in the importers' layout, the original files, a manifest and a README; every `app` table is exported or listed as not exported with a reason (tested); the worker reads under RLS in its own long transaction, paged by key, streams the zip to a temporary file (fflate, no zip64: 4 GiB) and writes progress in short separate transactions; a signed link per download, audited; archives deleted after 7 days (`DATA_EXPORT_RETENTION_DAYS`) | M4 | migration 0260; contract tag Organisation (4 operations); `StorageAdapter.writeFile`; `withSeparateTenantTx`; web Settings > Data export and mock |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -1972,4 +1973,92 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   `OnboardingActivation`, and two `OperatorOrganisation` members (244 operations); the custody and file settings share
   the tenant version with the name and currency (a rename makes their ETag stale). **Later:** M6 public sign-up
   (M6-TOPS-01) reuses the same guide; funnel events of sign-up itself stay there. Tests: AUDIT B.56.
+- **Milestone.** M4 (0.4.0, Cloud beta).
+
+## ED-63. Full data export: one zip per organisation, every table classified, read under RLS, progress beside the read
+
+- **Context** (M4-SHA-02; plan decision 29, the Cloud beta; M4-CLD-03, the India DPDP Act). A design partner must be
+  able to take all of its data out of the Cloud beta (portability, and leaving us), and we must be able to answer a
+  data-protection access request without hand-written SQL. The export has to be complete, safe (no credentials, never
+  another organisation's rows), usable without us (open in a spreadsheet, re-import into a new organisation) and must
+  work for big organisations without loading everything in memory.
+- **Decision** (0.4.0).
+  - **Who.** `organisation:manage` (ED-60): the Administrator role of the whole organisation; a location-scoped
+    Administrator never holds it (403), nor do the other roles. **Not with an API key** (403 even with the scope): an
+    archive of everything is asked for by a person, who gets the notification and is named in the audit. The exports
+    belong to the organisation: every administrator sees the history and may download a kept archive.
+  - **API** (tag Organisation): `POST /v1/data-exports` (202; no options, everything is exported; one queued or
+    running export per organisation, 409, enforced by a partial unique index), `GET /v1/data-exports` (history),
+    `GET /v1/data-exports/{id}` (status, phase, progress, counts, size), `POST /v1/data-exports/{id}/download` (a
+    signed link valid `FILES_DOWNLOAD_URL_TTL_SECONDS`, 2 minutes by default; 409 when there is no archive). Polling
+    the status never issues a link (unlike the list CSV exports, whose GET does): a link is asked for explicitly, so
+    the audit has one `export.downloaded` per real download, not per poll. Audited: `export.requested` and
+    `export.downloaded` (both `sensitive_read`, entity `data_export`), `data_export.completed`, `data_export.failed`,
+    `data_export.expired`.
+  - **What is in the archive.** `README.md`, `manifest.json` (`format_version` 1, the app version, the last applied
+    migration as the database schema version, created at, rows and columns of every file, the files, what is not
+    exported), `data/<entity>.csv` (one per exported table, every column, references by id), `data.json` (the same
+    rows as one JSON document, exact types), `import/{locations,departments,people,assets}.csv` (the importers' field
+    keys as headers; names for the catalogue, full location paths, the holder of a checked-out asset by email,
+    employee number or name; live records only; the department manager is left out because departments are imported
+    before people) and `files/<attachment id>/<name>` (the original of every clean, live file; not pending or
+    infected ones, not deleted ones, not import spreadsheets; their rows stay in `attachments.csv` with an empty
+    `file`). The CSVs are written like the list exports (UTF-8 BOM, CRLF, the formula guard the importer strips again).
+  - **Every table classified.** `src/data-export/catalogue.ts` lists the 36 exported tables (the organisation and its
+    settings, the catalogue, locations, departments, people, users, roles and role assignments, assets and their
+    history, receipts, transfers, custody and loans, loaner pools, repairs, accessories, consumables, stock movements,
+    stocktakes and items, saved views, attachments, the audit log, notification rules and preferences, label and
+    import templates, tag counters) and, with a reason each, the 14 that are not (API keys, invitations, the mail and
+    event outboxes, idempotency records, in-app notifications and their deliveries, computed alert state, the list
+    exports, the data exports themselves, import jobs and their staged rows, label PDFs). An e2e test fails when a
+    table of schema `app` is in neither list. Columns: all but the **generated** ones (search keys), the attachment
+    storage keys and ETag, and any column whose name looks like a secret (`password`, `secret`, `token`, `hash`,
+    `recovery`, `credential`, `otp`...), whatever the table. Credentials live in schema `identity`, which is never read.
+  - **Audit window.** The last **365 days** of the audit log (stated in the manifest and the README); older entries
+    stay in the product until the retention role (M4-DB-02) applies a retention period. The asset history is complete.
+  - **How it runs.** Job `data_export.run` (ids only; bulk; one retry; 55-minute transaction, 60-minute expiry). The
+    worker's tenant transaction (RLS: only the organisation's rows exist for it) is used only to READ: every table is
+    paged by its key (`id`, or `(at, id)` for the partitioned audit log and asset history; `tenant_id`, `prefix` or
+    `asset_id` for the three tables without an id) as `to_jsonb(row) - excluded columns`, 1,000 rows a page, each row
+    written straight into the zip (CSV) and into a temporary JSON file (the bundle, copied into the zip after the
+    tables). Table and column names come only from the catalogue and are checked against an identifier pattern before
+    `Prisma.raw`. The zip is fflate's streaming `Zip` (already a dependency; no new package) written to a temporary
+    directory, then stored with the new `StorageAdapter.writeFile` (streamed from disk: one S3 PUT with a known length;
+    the local driver copies and renames) under a tenant-prefixed key. The phase, the progress (at most every 2 s) and
+    the outcome with its audit row and outbox event are written in **short separate tenant transactions**
+    (`withSeparateTenantTx`, new in `src/tenancy`), so the screen sees them while the reading transaction is still
+    open. No consistent snapshot: the reading transaction is READ COMMITTED (the tenant context is set before any
+    statement could choose the isolation level), so rows written during an export may or may not be in it.
+  - **Limits.** The zip format without zip64: an archive over 4 GiB or 65,000 entries fails with a sentence ("Ask
+    support for an export in parts"). Nothing else is capped.
+  - **Retention and clean-up.** `DATA_EXPORT_RETENTION_DAYS` (default 7, 1-90). `data_export.sweep` (hourly per
+    organisation) deletes archives past it (the row stays as history, `expired`) and fails a run started more than 90
+    minutes ago or queued for a day (its worker was lost), so the organisation can ask again.
+  - **Telling the requester.** Outbox `data_export.ready` / `data_export.failed`, notification types of the same
+    names, in the app and by **email immediately** by default (not re-addressable to other roles), linking to Settings
+    > Data export.
+  - **Round trip.** Locations, departments, people and assets (with their categories, manufacturers, models, vendors,
+    status labels by name, custom field values once the field exists, the current holder) import into a fresh
+    organisation through the M2 importers and export again identically (e2e). Not re-importable by the importers:
+    asset history, custody history, loans, repairs, stock, stocktakes, saved views, users and roles, settings, files
+    (all in the archive).
+  - **Web.** Settings > **Data export** (a settings section, `organisation:manage`): what is included and what never
+    is, **Export all data**, the running export's progress, the history with Download; in the web mock too.
+  - **Read-only licence mode** (the M4-SHA-02 box): applies once the Self-hosted edition exists (section 7a); the
+    export only reads tenant data, so it is to stay allowed there.
+- **Support and DPDP (M4-CLD-03).** For a portability or access request of an organisation, its administrator runs
+  the export (Settings > Data export). For a request of one person, the organisation (the data fiduciary; we are its
+  processor) runs the export and gives that person their rows (`people.csv`, `users.csv`, `assignments.csv` by
+  `person_id`, `audit_log.csv` by `actor_user_id`); support never exports for them from the operator console (ED-58:
+  no tenant data there). Erasure is M4-DB-02.
+- **Rationale.** A catalogue that must classify every table makes completeness a test, not a promise; reading rows as
+  JSON from Postgres keeps one generic writer for 36 tables with exact types; reading in the job's tenant transaction
+  keeps RLS the only thing that decides which rows are seen; progress beside the read (not inside it) makes a long
+  export observable without a multi-step job; the import layout turns "your data" into "your data, back in a new
+  organisation".
+- **Consequences.** Migration 0260 (`app.data_export`); contract: 4 operations, schemas `DataExport`,
+  `DataExportList`, `DataExportDownload` (248 operations); ports: `StorageAdapter.writeFile`; tenancy:
+  `withSeparateTenantTx`; jobs `data_export.run`, `data_export.sweep`; config `DATA_EXPORT_RETENTION_DAYS`;
+  notification types `data_export.ready`, `data_export.failed`. Tests: AUDIT B.59. **Later:** zip64 or parts for
+  archives over 4 GiB; a dedicated permission if custom roles arrive; a per-person extract for DPDP requests.
 - **Milestone.** M4 (0.4.0, Cloud beta).

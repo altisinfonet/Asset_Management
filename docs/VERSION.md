@@ -50,6 +50,23 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
 
 ### Added
 
+- **Full data export** (M4-SHA-02, ED-63; branch `worktree-agent-aba612b4818da9641`, [AUDIT.md](AUDIT.md) B.59): **Settings >
+  Data export** lets an Administrator of the whole organisation download everything as one zip file: `README.md`,
+  `manifest.json` (versions, created at, row counts), a spreadsheet (CSV) and a JSON list of every kind of record (36
+  in all: assets with their custom fields, categories, manufacturers, models, status labels, vendors, locations,
+  departments, people, users without any password or secret, roles and role assignments, check-outs and loans, loaner
+  pools, repairs, accessories, consumables, stock movements, stocktakes, saved views, attachments, the audit log of the
+  last 365 days, notification rules and preferences, the organisation's settings), files ready for the **Import**
+  wizard (locations, departments, people, assets: they import into a new organisation and come out the same), and the
+  original files and pictures. The screen explains what is and is never included, shows the progress, and keeps the
+  history with **Download**. The requester gets a notification and an email when the file is ready; each download is
+  a two-minute signed link and is recorded in the audit log; files are deleted after 7 days
+  (`DATA_EXPORT_RETENTION_DAYS`). One export at a time per organisation. Location administrators, other roles and API
+  keys cannot export. In the web mock too. User guide [13](guides/13-export-all-your-data.md), including how to answer a
+  personal-data request (DPDP).
+- **API** (contract through `gen.mjs`, tag Organisation, 4 operations; migration **0260**): `POST /v1/data-exports`,
+  `GET /v1/data-exports`, `GET /v1/data-exports/{id}`, `POST /v1/data-exports/{id}/download`; jobs `data_export.run`
+  and `data_export.sweep` (hourly); notification types `data_export.ready` and `data_export.failed` (email by default).
 - **First-run set-up guide** (M4-TOPS-03, ED-60; branch `worktree-agent-a9aa1e3a25dee26d1`, [AUDIT.md](AUDIT.md) B.56): when the
   invited owner of a new organisation signs in for the first time, the web takes them to **Settings > Set-up guide**:
   five short steps (organisation name, currency, invite your team, import your spreadsheet, print your first labels),
@@ -105,6 +122,10 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
 
 ### Changed
 
+- The storage port has `writeFile` (a file streamed from disk into storage, for archives of any size; S3 one PUT with a
+  known length, the local driver copies and renames), and the tenancy module `withSeparateTenantTx` (a short tenant
+  transaction of its own beside a long one, for a job's progress). Settings > Organisation links to Data export.
+  Settings > Notification rules and the preferences list the two data-export types.
 - Settings > Organisation shows the plan from the entitlements, the same as the operator console: **Beta** for every
   organisation until billing (M6), instead of the stored placeholder "free" (`GET /v1/auth/me` `tenant.plan`).
 - Docker Compose: a one-shot `pgbouncer-reload` tells a running PgBouncer to re-read its config and user list on every

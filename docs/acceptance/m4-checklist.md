@@ -200,3 +200,58 @@ Notes:
 
 - [ ] Steps 1-19 done in a browser on the local stack
 - [ ] Anything Not OK is written down for Claude
+
+---
+
+## 0.4.0 checklist: data export
+
+Story M4-SHA-02, decision ED-63, user guide [13](../guides/13-export-all-your-data.md). An Administrator downloads
+everything the organisation keeps as one zip file and brings the core records into a new organisation. About 25
+minutes.
+
+- Written for **version 0.4.0** (unreleased). Before release (AUDIT B.59) the API was tested end to end, directly and
+  through PgBouncer: only an organisation-wide Administrator can export (every other role, a location administrator
+  and an API key are refused); one export at a time; the archive has a CSV and JSON for every kind of record, the
+  import files and the original files; it holds no password hash, session or other secret and never another
+  organisation's rows; the import files of one organisation import into a fresh one and export again identically;
+  archives are deleted after 7 days. The screen is covered by unit and browser tests against the mock API. **How it
+  looks with the real worker, the real email and a real zip on your computer** is this checklist.
+- Before you start: update the stack (`git pull`, then `docker compose up -d --build`); this release adds migration
+  0260. `docker compose logs migrate` should end with the migrations applied (0260 among them). The worker must be
+  running (`docker compose ps` shows `worker` up): it makes the file.
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do | You should see | OK / Not OK, note |
+| --- | -- | -------------- | ----------------- |
+| 1   | Sign in at http://localhost:3001 as `owner@acme.example` (demo password and the 6-digit code), **Settings** | **Data export** in the list on the left | |
+| 2   | **Data export** | **What is in the file** with **Show every part of the file** (README.md, manifest.json, data/, data.json, import/, files/), **Never in the file** (passwords, two-step verification secrets, recovery codes, sessions, API keys, invitations), "The file is kept for 7 days", **Export all data**, **History** "No exports yet." | |
+| 3   | **Export all data** | "Export started. ..."; **Current export** shows **Waiting to start**, then **Making the file** with a progress bar; **Export all data** is greyed out meanwhile | |
+| 4   | Wait (a few seconds for the demo data) | "Your data export is ready" with `data-export-<today>.zip` and its size (about 150 KB); in **History** a row **Ready**, requested by you, with rows and files and **Available until** a week from today | |
+| 5   | The bell in the top bar | A notification **Your data export is ready**; opening it leads to Settings, Data export | |
+| 6   | Mailpit at http://localhost:8025 | A mail to `owner@acme.example` "Your data export is ready", naming Acme, the size and the 7 days | |
+| 7   | **Download** | The browser saves `data-export-<today>.zip` | |
+| 8   | Unzip it and open `README.md` | A table of every `data/` file with its number of rows (about 210 assets), the import order, what is not included | |
+| 9   | Open `data/assets.csv` in Excel or Google Sheets | One row per asset with every field; `custom_data` holds the custom field values; accents and symbols read correctly | |
+| 10  | Open `data/users.csv` and search the whole folder for `argon2` and `password` (your system's search, or `grep -ri`) | Users with email, name, status; no password anywhere except in the README's sentence that passwords are never exported | |
+| 11  | Look at `files/` and `data/attachments.csv` | If Acme has pictures or files: each one under `files/<id>/<name>`, and the `file` column of its attachment row points there (the demo data may have none: upload a picture to an asset first and export again to see one) | |
+| 12  | In the operator console (http://localhost:3001/operator), **New organisation** `Data Return Test`, owner `owner@returntest.example`; accept the invitation from Mailpit in a private window, skip the set-up guide | You are the Administrator of the empty organisation | |
+| 13  | **Settings**, **Custom fields**: create the fields listed in Acme's `data/custom_fields.csv` that you want back (same key) | The fields exist | |
+| 14  | **Import** (guide [1](../guides/01-import-your-spreadsheet.md)): `import/locations.csv`, then `import/departments.csv`, `import/people.csv`, `import/assets.csv`, each through the dry run and **Import** | Every column is matched by itself; the dry runs have no errors (a status name Acme has and the new organisation does not would be flagged: map it on the value step) | |
+| 15  | **Assets** of the new organisation | Acme's live assets with the same tags, names, categories, models, locations and holders | |
+| 16  | Back as Acme's owner: **Export all data** twice quickly (or from two tabs) | The second one says "An export is already being made. Wait for it to finish." | |
+| 17  | Sign in as `admin@acme.example` (an Asset manager), **Settings** | No **Data export**; http://localhost:3001/settings/data-export shows that you do not have access | |
+
+Notes:
+
+- Step 4: a big organisation takes longer (a 10,000-asset organisation took about 2 seconds in the tests, without
+  pictures; pictures add the time to copy them).
+- Step 7: the link behind **Download** works for two minutes; choose **Download** again later.
+- The archive is deleted after 7 days (the row then reads **Deleted**); `DATA_EXPORT_RETENTION_DAYS` changes that.
+
+### Wrap-up 0.4.0 data export
+
+- [ ] Steps 1-17 done in a browser on the local stack
+- [ ] Anything Not OK is written down for Claude

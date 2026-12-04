@@ -31,7 +31,7 @@ location scoping, people and logins, K-12 mapping, receiving stock, the mobile a
 | Stock                                         | ✅ accessories and consumables with low-stock alerts; ✅ models: units by state, minimum, receiving (0.2.12) |
 | Repairs                                       | ✅                                                                              |
 | Notifications                                 | ✅ in-app and e-mail                                                            |
-| Views and export                              | ✅ shared saved views, CSV export                                               |
+| Views and export                              | ✅ shared saved views, CSV export; 🟡 full data export (0.4.0)                  |
 | Dashboard                                     | ✅ five tiles, status and utilisation charts, needs-attention panels (0.2.7); fuller dashboard planned (M5) |
 | Import                                        | ✅ wizard, engine and API (M2 wave 3)                                           |
 | Loaner pool                                   | ✅ pools, desk, dashboard, alerts (M2 wave 3)                                   |
@@ -39,7 +39,7 @@ location scoping, people and logins, K-12 mapping, receiving stock, the mobile a
 | Mobile app                                    | 🟡 0.3.5: the app in Expo Go, connect, sign-in, home, scan a label and see the asset card, check out, check in and transfer with photos, Undo and a retry queue; loaner quick flows, the repair log and quick-create from a scan; stocktake (0.3.5); 0.3.6 unreleased: the redesign, System / Light / Dark and accent colours, five tabs with Assets, Home counts; store builds next (M3) |
 | Self-hosted edition                           | ⏳ later, on demand (postponed 2026-12-02; a development Compose stack exists)  |
 | Reports, webhooks, licences, audit log screen | ⏳ M5                                                                           |
-| Cloud SaaS                                    | 🟡 M4 Cloud beta: operator console, Switch organisation and the first-run set-up guide built (0.4.0 unreleased); the rest of the beta and the M6 Cloud launch ⏳ |
+| Cloud SaaS                                    | 🟡 M4 Cloud beta: operator console, Switch organisation, the first-run set-up guide and the full data export built (0.4.0 unreleased); the rest of the beta and the M6 Cloud launch ⏳ |
 
 ---
 
@@ -197,7 +197,7 @@ location scoping, people and logins, K-12 mapping, receiving stock, the mobile a
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----: | :-------: | -------------------- |
 | Saved views             | Save filters, columns and sort on the assets list; rename, delete, share with the whole organisation (needs `view:share`). Clear all filters returns to All assets and choosing a view always applies it; a view whose filters were changed shows "(changed)" (0.2.9)                                         |   ✅   |    M2     | REG-01               |
 | CSV export              | Export assets, people or locations from their lists as a background job with a short-lived download link and a notification; since 0.3.5 also a stocktake's variance (**Export variance (CSV)**) |   ✅   |    M2     | REG-02               |
-| Full tenant data export | Everything as CSV plus JSON and attachments, for self-hosted portability                                                                                          |   ⏳   |    M4     | M4-SHA-02            |
+| Full tenant data export | Settings > **Data export** (organisation-wide Administrators only): one zip with a CSV and a JSON array of every kind of record (36 tables: assets with custom fields, catalogue, locations, people, users without any secret, roles, custody and loans, repairs, stock, stocktakes, saved views, attachments, the audit log of the last 365 days, settings), the import files of locations, departments, people and assets (they import into a new organisation through the wizard and export again identically), the original files, a manifest and a README; progress, a notification and an email when ready, a short signed link per download (audited), deleted after 7 days (ED-63). Guide [13](guides/13-export-all-your-data.md) | 🟡 built, unreleased (0.4.0) | M4 | M4-SHA-02 |
 | Standard reports        | Ten reports (inventory, by location, by assignee, aging, warranty expiry, licence expiry, checkout history, stocktake variance, cost, loaner/overdue) with export |   ⏳   |    M5     | M5-RPT-01, M5-RPT-02 |
 
 ## 13. Dashboard
@@ -321,6 +321,7 @@ Plain, task-based guides with screenshots generated from the seeded stack (`docs
 | [Receive stock](guides/09-receive-stock.md) | Receiving a delivery by serial number, printing its labels, the counts by state, a minimum, the Low stock badge and bell entry, what a site-limited user sees | ✅ draft (0.2.12) | M2 | DOC-01, M2-REG-04 |
 | [Try the mobile app on your phone](guides/10-mobile-app-testing.md) | Expo Go on an iPhone or Android phone, Metro in LAN mode on this PC, the setup QR, signing in, signing a phone out from the web, printing a few labels and scanning them (0.3.2), checking out, in and transferring with photos and the retry queue in airplane mode (0.3.3), loans, returns, repairs and quick-create (0.3.4), troubleshooting (firewall, Wi-Fi, Expo Go SDK, the camera, MinIO for photos) | ✅ draft (0.3.4) | M3 | M3-MOB-01..05, M3-SCAN-01..02, M3-FLOW-01..06 |
 | [Run a stocktake](guides/11-stocktake.md) | Who may run one, starting a stocktake of a room or a saved filter, scanning on the phone, the unexpected sheet, Found and Missing by hand, finishing and its choices on the phone and the web, the variance CSV, what Auditors, Viewers and site-limited users see, troubleshooting (unknown codes, airplane mode, a reopened stocktake) | ✅ draft (0.3.5) | M3 | M3-STK-01..03 |
+| [Export all your data](guides/13-export-all-your-data.md) | Starting the export, the notification and email, downloading, what is in the zip and what never is, importing it into a new organisation, answering a personal-data request (DPDP), troubleshooting | ✅ draft (0.4.0) | M4 | M4-SHA-02 |
 
 ## Not scheduled
 

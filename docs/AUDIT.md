@@ -157,6 +157,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.54 | 2026-12-03 | The operator console (unreleased, in 0.4.0) | Separate operator sign-in (email, password, TOTP always; own cookie, session, CSRF; CLI-only accounts), own database role `app_operator` that cannot read tenant data, organisations with counts only, create through bootstrapTenant with the owner invitation, resend, suspend and reactivate (requests and jobs refused, data kept), operator audit log; migration 0232; ED-58; API unit 717, API e2e 901 direct and pooled (0 skipped), web unit 1025, web mock e2e 921, turbo 24/24; after the rebase on Switch organisation: API e2e 910, web unit 1066, web mock e2e 927, mobile 378 |
 | B.55 | 2026-12-03 | Switch organisation on web and phone (M4-TOPS-02, unreleased, in 0.4.0) | Only the person's own organisations; never one without a reachable login (none, disabled, never taken up, suspended); no password, the target login's own code; old sign-in revoked; audited in both organisations; the phone's queue blocks the switch and is bound to its sign-in; API e2e 920/920 direct and pooled, mobile unit 378, live 101 (+2 skipped), web unit 1007, web mock e2e 913 |
 | B.56 | 2026-12-03 | First-run onboarding of an invited organisation (M4-TOPS-03, unreleased, in 0.4.0) | Settings > Set-up guide (name, currency, team, import, labels; every step skippable, reachable again, dashboard card, first-visit redirect), organisation name and currency editable, activation events (first asset, 100 assets, first label sheet) recorded once per organisation and shown in the operator console as timestamps only; migration 0233; ED-60; API unit 722, API e2e 925/925 direct and pooled (0 skipped), web unit 1073, web mock e2e 931, turbo 24/24 |
+| B.59 | 2026-12-04 | Full data export (M4-SHA-02, unreleased, in 0.4.0) | Settings > Data export for organisation-wide Administrators: one zip with README, manifest, a CSV and JSON for 36 tables (audit log 365 days), import files that round-trip into a new organisation through the M2 importers, the original files; worker reads under RLS, streams to disk, progress in separate transactions, signed links audited, deleted after 7 days; every table classified, no secrets, no other organisation's rows (tested); migration 0260; ED-63; API unit 731, API e2e 939/939 direct and 939/939 through PgBouncer (0 skipped), web unit 1083, web mock e2e 934, turbo 24/24; 10,000 assets exported in about 2 s (2.9 MB) |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2575,6 +2576,81 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   - Concurrency under load: the skip-locked activation writes were proven correct functionally, not measured under a
     concurrent import; an organisation created before 0233 whose very first event comes from two transactions at once
     waits once on the row's insert (ON CONFLICT on an uncommitted row).
+  - CI on GitHub was not run.
+
+### B.59 Full data export - 2026-12-04 (unreleased, in 0.4.0)
+
+- **Scope:** branch `worktree-agent-aba612b4818da9641` from `main` `ed5fe1b` (0.3.6 released; 0.3.7 and the 0.4.0 operator
+  console, Switch organisation and set-up guide already in). M4-SHA-02. Decision ED-63. Migration 0260 (0260-0269
+  reserved); contract tag Organisation (4 operations, 248 in all). Built and tested on a fresh compose project `atexp`
+  (postgres, pgbouncer, mailpit, minio on ports 58433, 58432, 58825/58025, 58900-58901; no ClamAV, no api/worker
+  containers; migrations from the local build), removed afterwards (`down -v`). No new dependency (the zip is fflate's
+  streaming writer, already used by the import templates; the tests read it back with yauzl, already a dependency).
+- **Database:** `app.data_export` (FORCE RLS through `create_tenant_table`; select, insert, update): status, phase,
+  progress, counts, size, tenant-prefixed storage key, expiry; one queued or running export per organisation (partial
+  unique index on `(tenant_id, (true))`, the constant keeping Prisma from reading a one-to-one relation into it).
+  `schema:lint` and the role audit clean; Prisma schema regenerated with `db:pull`; `schema.sql` updated.
+- **API:** module `src/data-export` (facade; domain module in the lint lists): the catalogue (36 exported tables, 14 not
+  exported with a reason; generated, storage and secret-looking columns never), the archive builder (keyset pages of
+  `to_jsonb(row) - excluded` under RLS, CSV entries and a temporary JSON bundle, import files in the importers' layout,
+  the originals of clean live files, manifest and README), the streaming zip writer (backpressure, 4 GiB and 65,000
+  entry limits), the runner (`data_export.run`, reads in the job transaction, phase / progress / outcome with audit and
+  outbox in `withSeparateTenantTx`, stored through the new `StorageAdapter.writeFile`, one retry, the object removed
+  again on a later failure) and the sweep (`data_export.sweep` hourly: expiry after `DATA_EXPORT_RETENTION_DAYS`, lost
+  runs failed), the service (`organisation:manage`; API keys 403; 409 for a second export or a link without an archive;
+  `export.requested` / `export.downloaded` audited as sensitive reads) and notification types `data_export.ready` /
+  `data_export.failed` (email immediately by default). Contract through `gen.mjs`; openapi.yaml, API.md, api-client
+  regenerated; Redocly 2.79.0 valid.
+- **Web:** Settings > **Data export** (section `data-export`, `organisation:manage`): the explanation, Export all data,
+  progress polled every 2 s in a live region, ready / failed banner, history with Download (a fresh link each time);
+  a link from Settings > Organisation; the two notification types; mock handlers for the four operations.
+- **Tests added:** API e2e `test/data-export/data-export.e2e.test.ts` (12, direct and through PgBouncer): the handlers
+  and queues; every other role, a location-scoped Administrator and an API key scoped to `organisation:manage` 403 on
+  all four routes; one at a time (409); another organisation 404 on the id and the link, empty history; queued with an
+  ids-only payload, run by the worker, the counts equal to every table's rows (audit log in its window), status
+  `succeeded`, the link valid for the configured 2 minutes, audit `export.requested` -> `data_export.completed` ->
+  `export.downloaded`, outbox `data_export.ready`, the bell and the email; the archive read back entry by entry with
+  CRC-32 checks: every `data/<entity>.csv`, its rows equal to `data.json` and the manifest, custom data and the open
+  check-out present, generated columns absent, the formula guard in the CSV and the exact text in the JSON, the PDF's
+  bytes identical under `files/<id>/<name>`, the README; **no secrets**: the organisation's argon2 password hashes and
+  session token hashes (hex and base64) appear nowhere, no `$argon2`, `password_hash`, `secret_encrypted`, `token_hash`,
+  `code_hash`, `key_hash` in any data file, no manifest column matching the secret pattern; **isolation**: every
+  `tenant_id` in the bundle is the organisation's, another organisation's id and marker names appear in no entry;
+  every table of schema `app` classified (and nothing classified that does not exist); the history shared by a second
+  administrator, who may download; retention: not due left alone, due -> `expired`, object gone, row kept, the link of
+  the expired archive 404, `data_export.expired` audited; a run lost 3 hours ago ended by the sweep and a new export
+  succeeds; storage failing twice -> `failed` with a sentence and `data_export.failed`; **round trip**: a fresh
+  organisation (with the custom field created) imports `import/locations.csv`, `departments.csv`, `people.csv`,
+  `assets.csv` through analyze, mapping, dry run (0 errors) and commit, and its own export's import files equal the
+  original's row for row (locations with their tree, departments, people with department and location, assets with
+  category, manufacturer, model, status, location path, department, vendor, holder, dates, cost, currency, order
+  number, notes and the custom field), and the catalogue names came along. Perf `test/perf/data-export-perf.e2e.test.ts`
+  (2). Route replay (B's own export accepted, A's 404, A's history unchanged), scoped replay (all four 403) and the job
+  payload lint (the `data_export.run` producer) know the new routes and queue. API unit (+9) `data-export.test.ts`:
+  catalogue (unique, safe identifiers, the story's entities, credentials not exported, excluded columns), safe archive
+  paths, a 5,000-line CSV and a 200 KB stored file streamed and read back, the entry limit, the README, `writeFile` on
+  the local and fake drivers and the signed link's expiry with a clock (valid, then `expired` after its TTL). Web unit
+  (+10: the screen 6, the mock handlers 4) and web mock e2e `e2e/data-export.spec.ts` (+3, axe).
+- **Performance** (local stack, direct connection, local storage driver, this workstation): the demo organisation (210
+  assets, 855 rows in 36 files, no files) in **0.2 s**, archive **146 KB**; a generated organisation with **10,000
+  assets** and 10,000 history rows (20,035 rows) in **1.3-1.8 s**, archive **2.9 MB** (43 entries). Memory stays flat
+  (rows are streamed to disk; the only set held is the ids of included attachments). Files add the time to copy them
+  from storage.
+- **Results:** API unit **731** (62 files; 722 before); API e2e **939/939 direct** and **939/939 through PgBouncer**
+  (84 files, 0 skipped by `assert-no-skips`; 925 before, +14; without ClamAV, so the clamd variants of `test/files` are
+  not generated); web unit **1083** (96 files; 1073 before); web mock e2e **934/934** (931 before, +3); turbo `lint
+  typecheck test build` 24/24; `format:check`, `gen-api-md --check`, api-client `generate:check`, Redocly 2.79.0
+  valid, `scripts/ci/audit.mjs` OK.
+- **Not verified:**
+  - The founder's [0.4.0 data export checklist](acceptance/m4-checklist.md) on the real local stack: the compose
+    worker running the job, the real ready mail in Mailpit, a real download through the browser and the import of the
+    files by hand; `e2e-real` was not run (no api/web containers built here).
+  - S3 (MinIO) for the archive itself: `writeFile` streams a file with a known length in one PUT; the e2e suite stores
+    the archive with the local driver (the S3 adapter's other operations run against MinIO in `test/files`).
+  - An archive near the 4 GiB limit, organisations with tens of thousands of files, and an export through PgBouncer that
+    takes longer than a few seconds (the reading transaction holds one pooled connection for its whole run, up to 55
+    minutes).
+  - No consistent snapshot across tables (READ COMMITTED): rows written during an export may or may not be included.
   - CI on GitHub was not run.
 
 ## C. Open items

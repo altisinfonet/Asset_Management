@@ -350,6 +350,8 @@ describe('AssetsTable: CSV export and labels', () => {
     await loaded();
     await user.type(screen.getByPlaceholderText('Tag, serial or name'), 'PRJ-');
     await screen.findByText('Showing 1-10 of 10', {}, { timeout: 5000 });
+    // Long enough that a slow CI runner still sees the progress text before the job finishes.
+    setMockExportDelay(1500);
     await user.click(screen.getByRole('button', { name: 'Export CSV' }));
     const dialog = await screen.findByRole('dialog', { name: 'Export to CSV' });
     expect(
@@ -359,7 +361,7 @@ describe('AssetsTable: CSV export and labels', () => {
     const download = await within(dialog).findByRole(
       'link',
       { name: 'Download CSV' },
-      { timeout: 4000 },
+      { timeout: 8000 },
     );
     expect(download).toHaveAttribute(
       'href',

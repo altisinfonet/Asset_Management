@@ -26,6 +26,8 @@ export class FakeServer {
   expiredAccess = new Set<string>();
   refresh = new Map<string, 'live' | 'spent'>();
   revoked = false;
+  /** The organisation is suspended (ED-58): the right password, a refresh and every request answer 403 tenant-inactive. */
+  suspended = false;
   /**
    * M4-TOPS-02 (ED-59): the other organisations of the email (Switch organisation). `mfa`: that sign-in
    * asks for its code (`123456`, or `recovery-1`).
@@ -44,6 +46,13 @@ export class FakeServer {
    * The next request to `path` waits (before any check) until `release()`: a request still on its way
    * while the phone switches organisation. `reached` resolves once it arrived.
    */
+  private inactive(): Response {
+    return this.json(403, {
+      code: 'tenant-inactive',
+      detail: 'This workspace is not active. Contact your administrator.',
+    });
+  }
+
   holdNext(path: string): { reached: Promise<void>; release: () => void } {
     let release!: () => void;
     let arrived!: () => void;
@@ -177,6 +186,7 @@ export class FakeServer {
             detail: 'The email or password is incorrect.',
           });
         }
+        if (this.suspended) return this.inactive();
         if (this.organisations && !body!.tenant_slug) {
           return this.json(200, {
             status: 'tenant_selection_required',
@@ -217,6 +227,7 @@ export class FakeServer {
           return this.json(401, { code: 'device-signed-out' });
         }
         const state = this.refresh.get(String(body!.refresh_token));
+        if (state === 'live' && this.suspended) return this.inactive(); // kept, not spent
         if (state === 'spent') {
           this.revoked = true;
           return this.json(401, { code: 'refresh-token-reused' });
@@ -235,6 +246,7 @@ export class FakeServer {
         }
         if (this.expiredAccess.has(token)) return this.json(401, { code: 'access-token-expired' });
         if (!this.access.has(token)) return this.json(401, { code: 'unauthorized' });
+        if (this.suspended) return this.inactive();
         return this.json(200, { ok: true, path: url.pathname });
       }
     }

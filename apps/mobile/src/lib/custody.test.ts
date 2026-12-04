@@ -222,6 +222,9 @@ describe('what is said', () => {
       false,
     );
     expect(isTransientRefusal(new ApiError('x', 412, {}))).toBe(false);
+    // ED-58: a suspended organisation keeps the action queued; any other 403 is a refusal
+    expect(isTransientRefusal(new ApiError('x', 403, { code: 'tenant-inactive' }))).toBe(true);
+    expect(isTransientRefusal(new ApiError('x', 403, { code: 'forbidden' }))).toBe(false);
     expect(isTransientRefusal(new NetworkError())).toBe(false);
   });
 

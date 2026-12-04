@@ -9,11 +9,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { toUiError, type UiError } from '@/lib/api';
+import { ApiError } from '@assettracker/api-client';
+import { TENANT_INACTIVE, toUiError, type UiError } from '@/lib/api';
 import { authApi } from './auth-api';
 import { setCsrfToken } from './http';
 import { hasAnyPermission } from './permissions';
-import { onMfaEnrolmentRequired, onUnauthorized } from './session-events';
+import { onMfaEnrolmentRequired, onTenantInactive, onUnauthorized } from './session-events';
 import type { LocationScope, Me } from './types';
 
 export type AuthState =
@@ -23,6 +24,12 @@ export type AuthState =
   | { status: 'anonymous'; reason?: 'expired' | 'signed_out' }
   /** A session exists but the tenant requires MFA and the user has not enrolled yet. */
   | { status: 'mfa_enrolment_required' }
+  /**
+   * The session's organisation is suspended or being deleted (`403 tenant-inactive`, ED-58), whichever way
+   * the session began: a full-page "This workspace is not active" with Sign out, never "the server did not
+   * answer". The session is kept by the server, so a reload after a reactivation lets the person in again.
+   */
+  | { status: 'tenant_inactive' }
   /** The session bootstrap failed for a reason other than 401 (network, server). */
   | { status: 'error'; error: UiError };
 
@@ -71,6 +78,15 @@ async function bootstrap(): Promise<AuthState> {
     if (error.kind === 'forbidden' && error.code === MFA_ENROLMENT_REQUIRED) {
       return { status: 'mfa_enrolment_required' };
     }
+    if (error.kind === 'forbidden' && error.code === TENANT_INACTIVE) {
+      // The API sends this session's CSRF token with it, so Sign out can still end the session.
+      const csrf =
+        err instanceof ApiError
+          ? (err.body as { csrf_token?: unknown } | undefined)?.csrf_token
+          : undefined;
+      if (typeof csrf === 'string') setCsrfToken(csrf);
+      return { status: 'tenant_inactive' };
+    }
     return { status: 'error', error };
   }
 }
@@ -118,6 +134,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onMfaEnrolmentRequired(() =>
         setState((current) =>
           current.status === 'authenticated' ? { status: 'mfa_enrolment_required' } : current,
+        ),
+      ),
+    [],
+  );
+
+  // Any endpoint answering 403 tenant-inactive: the organisation was suspended while the app was open.
+  useEffect(
+    () =>
+      onTenantInactive(() =>
+        setState((current) =>
+          current.status === 'authenticated' || current.status === 'mfa_enrolment_required'
+            ? { status: 'tenant_inactive' }
+            : current,
         ),
       ),
     [],

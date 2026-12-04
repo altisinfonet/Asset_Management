@@ -1,6 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { useSession } from '@/lib/session';
+import { WorkspaceInactiveScreen } from '@/screens/WorkspaceInactiveScreen';
 import { Text } from '@/ui/kit';
 import { useTheme } from '@/ui/theme';
 
@@ -10,13 +11,17 @@ import { useTheme } from '@/ui/theme';
  * a modal), the repair sheet (MOB-08, a modal), quick-create (MOB-09, a modal), the loaner pools and
  * their quick flows (MOB-07), the stocktakes (MOB-06) and the retry queue (MOB-10). Leaving the sign-in leaves this whole area.
  * While the phone switches organisation (M4-TOPS-02, ED-59) a wait screen replaces the whole stack, so
- * every screen of the previous organisation, and what it held in memory, is gone.
+ * every screen of the previous organisation, and what it held in memory, is gone. While the organisation is
+ * suspended (ED-58) "This workspace is not active" with Sign out replaces it too.
  */
 export default function SignedInLayout() {
-  const { phase } = useSession();
+  const { phase, workspaceInactive, signOut } = useSession();
   const t = useTheme();
   if (phase === 'sign-in') return <Redirect href="/sign-in" />;
   if (phase === 'connect') return <Redirect href="/connect" />;
+  // ED-58 (B.60): the organisation is suspended; its screens give way to the plain reason and Sign out.
+  if (workspaceInactive && phase === 'signed-in')
+    return <WorkspaceInactiveScreen onSignOut={signOut} />;
   if (phase === 'switching') {
     return (
       <View

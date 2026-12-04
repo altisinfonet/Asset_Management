@@ -20,6 +20,22 @@ describe('toUiError', () => {
     expect(toUiError(new ApiError('x', 418)).kind).toBe('unknown');
   });
 
+  it('gives a suspended organisation (403 tenant-inactive) its own sentence, other 403s the generic one', () => {
+    expect(
+      toUiError(new ApiError('x', 403, { code: 'tenant-inactive', detail: 'internal words' })),
+    ).toMatchObject({
+      kind: 'forbidden',
+      code: 'tenant-inactive',
+      messageKey: 'error.tenantInactive',
+    });
+    expect(toUiError(new ApiError('x', 403, { code: 'forbidden' })).messageKey).toBe(
+      'error.forbidden',
+    );
+    expect(toUiError(new ApiError('x', 401, { code: 'tenant-inactive' })).messageKey).toBe(
+      'error.unauthorized',
+    );
+  });
+
   it('reads problem+json code, request id and field errors', () => {
     const err = new ApiError('x', 422, {
       code: 'validation_failed',

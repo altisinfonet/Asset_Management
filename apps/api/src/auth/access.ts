@@ -25,6 +25,7 @@ export type AccessRule =
 
 export const ACCESS_RULE_KEY = 'auth:access-rule';
 export const LIMITED_SESSION_KEY = 'auth:allow-limited-session';
+export const INACTIVE_TENANT_KEY = 'auth:allow-inactive-tenant';
 export const NO_IDEMPOTENCY_KEY = 'auth:no-idempotency-key';
 
 export const Public = () => SetMetadata(ACCESS_RULE_KEY, { kind: 'public' } satisfies AccessRule);
@@ -40,6 +41,12 @@ export const OperatorOnly = () =>
   SetMetadata(ACCESS_RULE_KEY, { kind: 'operator' } satisfies AccessRule);
 /** The route still works on a LIMITED session (MFA enrolment pending): `/auth/me`, logout, `/auth/mfa/enrol*`. */
 export const AllowLimitedSession = () => SetMetadata(LIMITED_SESSION_KEY, true);
+/**
+ * The route still works for a browser session or phone of a SUSPENDED organisation (ED-58, B.60): sign-out only,
+ * so a person who taps Sign out on "This workspace is not active" really ends the session (it would otherwise come
+ * back to life on reactivation). Never for an API key; every other route answers `403 tenant-inactive`.
+ */
+export const AllowInactiveTenant = () => SetMetadata(INACTIVE_TENANT_KEY, true);
 /** The response carries secrets: an `Idempotency-Key` would store it for replay, so the header is rejected. */
 export const NoIdempotencyKey = () => SetMetadata(NO_IDEMPOTENCY_KEY, true);
 

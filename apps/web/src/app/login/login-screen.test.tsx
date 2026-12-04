@@ -9,6 +9,7 @@ import {
   MOCK_TOTP_CODE,
 } from '@/mocks/fixtures';
 import { server } from '@/mocks/server';
+import { updateState } from '@/mocks/state';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
 import { renderApp } from '@/test/render';
@@ -237,6 +238,56 @@ describe('LoginScreen', () => {
     await waitFor(() =>
       expect(router.replace).toHaveBeenCalledWith('/mfa/enroll?next=%2Fassets%2F'),
     );
+  });
+
+  it('a suspended organisation: the right password is refused with the API words, no request id (B.60)', async () => {
+    updateState((state) => {
+      state.suspended = true;
+    });
+    renderApp(<LoginScreen />);
+    await fillCredentials(MOCK_ACCOUNTS.owner);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('This workspace is not active. Contact your administrator.');
+    expect(router.replace).not.toHaveBeenCalled();
+    // a wrong password still says only that
+    const user = userEvent.setup();
+    await user.clear(screen.getByLabelText(/^Password/));
+    await user.type(screen.getByLabelText(/^Password/), 'wrong password');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe('Email or password is incorrect.'),
+    );
+  });
+
+  it('a suspended organisation: the same words after choosing the organisation and after the two-step code', async () => {
+    const tenant = renderApp(<LoginScreen />);
+    let user = await fillCredentials(MOCK_ACCOUNTS.multiTenant);
+    await screen.findByRole('heading', { level: 1, name: 'Choose your organisation' });
+    updateState((state) => {
+      state.suspended = true;
+    });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This workspace is not active. Contact your administrator.',
+    );
+    tenant.unmount();
+
+    // suspended between the password and the code: the session is refused when it is loaded
+    updateState((state) => {
+      state.suspended = false;
+    });
+    renderApp(<LoginScreen />);
+    user = await fillCredentials(MOCK_ACCOUNTS.mfaOwner);
+    const code = await screen.findByLabelText(/^Authentication code/);
+    updateState((state) => {
+      state.suspended = true;
+    });
+    await user.type(code, MOCK_TOTP_CODE);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This workspace is not active. Contact your administrator.',
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it('reports a network failure without leaving the form', async () => {

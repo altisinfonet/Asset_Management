@@ -97,8 +97,11 @@ existing organisation.
 ## 5. Suspend and reactivate
 
 **Suspend** (with an optional reason) stops the organisation at once: its people cannot sign in, open sessions, phone
-sign-ins and API keys are refused (403 "This workspace is not active"), and its background jobs are skipped. Nothing is
-deleted. **Reactivate** lifts it; sessions that have not expired meanwhile work again.
+sign-ins and API keys are refused (`403 tenant-inactive`, "This workspace is not active. Contact your administrator."),
+and its background jobs are skipped. Nothing is deleted. The web shows its people a full page "This workspace is not
+active" with **Sign out** (the sign-in page says the same), the phone the same screen; **Sign out** still works and ends
+the session for good. **Reactivate** lifts it; sessions and phones that have not expired or signed out meanwhile work
+again.
 
 ## 6. What the counts mean
 

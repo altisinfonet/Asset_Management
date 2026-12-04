@@ -1,5 +1,5 @@
 import { ApiError, type components } from '@assettracker/api-client';
-import { NetworkError } from './auth-client';
+import { NetworkError, TENANT_INACTIVE } from './auth-client';
 
 /**
  * Check-out, check-in and transfer on the phone (M3-FLOW-01, wireframes MOB-04 / MOB-05; ED-47): the
@@ -252,6 +252,8 @@ export function isNetworkFailure(err: unknown): boolean {
 export function isTransientRefusal(err: unknown): boolean {
   if (!(err instanceof ApiError)) return false;
   if (err.status === 409 && err.code === 'idempotency-key-in-flight') return true;
+  // ED-58: the organisation is suspended; the action stays queued and goes out once it is active again.
+  if (err.status === 403 && err.code === TENANT_INACTIVE) return true;
   return err.status === 429 || err.status === 502 || err.status === 503 || err.status === 504;
 }
 

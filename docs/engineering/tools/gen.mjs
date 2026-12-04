@@ -181,6 +181,7 @@ const PROBLEM_CODES = {
   'mfa-enrolment-required': [[403], 'The tenant requires MFA and the user has not enrolled; only enrolment endpoints and logout work until then.'],
   'mfa-required-by-policy': [[403], 'The action (disabling MFA) is not allowed because tenant policy enforces MFA for this user.'],
   'reauth-failed': [[403], 'The password or TOTP code sent to re-authenticate a sensitive action is wrong.'],
+  'tenant-inactive': [[403], 'The organisation is suspended or being deleted (ED-58): a sign-in whose password was right, and every request of a session, API key or phone token of it (the credential is kept; a reactivation lets it in again). Only sign-out (`POST /v1/auth/logout`) still works for a browser session or phone, and `GET /v1/auth/me` of a browser session adds the extension member `csrf_token` (the session\'s CSRF token, which sign-out needs). Detail: "This workspace is not active. Contact your administrator."'],
   'not-found': [[404], 'The resource does not exist, belongs to another tenant, or is outside the caller\'s scope.'],
   'token-invalid': [[404], 'The password-reset token is unknown or already used. Also: a local-storage file link (`/v1/files/{token}`) that is malformed, forged or of the wrong kind.'],
   'invitation-not-found': [[404], 'The invitation token is unknown, already accepted or revoked.'],
@@ -241,7 +242,7 @@ const problemResponse = (description, example, codes = []) => ({
 C.responses = {
   BadRequest: problemResponse('Malformed request (bad JSON, bad query parameter, invalid cursor).', { type: 'https://api.assettracker.test/problems/bad-request', title: 'Bad request', status: 400, code: 'bad-request', detail: 'Query parameter "limit" must be between 1 and 200.', request_id: '01JABCDEF0123456789' }, ['bad-request', 'idempotency-key-required', 'idempotency-key-invalid']),
   Unauthorized: { ...problemResponse('Missing, invalid or expired credentials.', undefined, ['unauthorized', 'session-expired']), headers: { 'X-Request-Id': H('RequestId'), 'WWW-Authenticate': { description: 'Authentication scheme.', schema: str() } } },
-  Forbidden: problemResponse('Authenticated, but the principal lacks the required permission (or MFA enrolment is required).', undefined, ['forbidden', 'csrf-invalid', 'mfa-enrolment-required']),
+  Forbidden: problemResponse('Authenticated, but the principal lacks the required permission (or MFA enrolment is required), or the credential\'s organisation is suspended (`tenant-inactive`).', undefined, ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive']),
   NotFound: problemResponse('The resource does not exist **or belongs to another tenant or is outside the caller\'s scope**.', undefined, ['not-found']),
   Conflict: problemResponse('State conflict: uniqueness violation, asset already checked out, insufficient stock, or an Idempotency-Key request still in flight.', undefined, ['conflict', 'idempotency-key-in-flight']),
   PreconditionFailed: problemResponse('`If-Match` does not match the current version; re-read and retry.', undefined, ['precondition-failed']),
@@ -1427,7 +1428,7 @@ function crud({ tag, base, name, plural, singular, permBase, readPerm, writePerm
 addOp('/v1/auth/login', 'post', {
   tag: 'Auth', id: 'login', summary: 'Sign in with email and password', anon: true, mutate: true, idem: 'none', conflict: false,
   description: 'Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP.',
-  problems: { 401: { codes: ['invalid-credentials'], text: 'Wrong email or password (same answer for an unknown account).' }, 429: THROTTLED },
+  problems: { 401: { codes: ['invalid-credentials'], text: 'Wrong email or password (same answer for an unknown account).' }, 403: { codes: ['tenant-inactive', 'forbidden'], text: 'The password was right, but the organisation is suspended or being deleted (`tenant-inactive`, detail "This workspace is not active. Contact your administrator."), or the hostname names another organisation (`forbidden`).' }, 429: THROTTLED },
   body: jsonBody(S('LoginRequest'), true, { email: 'alice@example.org', password: 'correct horse battery staple' }),
   success: { 200: { description: 'Authenticated, or a next step is required.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } },
 });
@@ -1446,7 +1447,7 @@ addOp('/v1/auth/logout', 'post', {
 addOp('/v1/auth/me', 'get', {
   tag: 'Auth', id: 'getMe', summary: 'Current principal', hasId: false,
   description: 'The authenticated user (or the user that owns the API key), tenant (with branding), effective permissions and role scopes, plus, for cookie sessions, the session lifetime (`session`) and whether the user must still enrol in MFA (`mfa_enrolment_required`). This is one of the few endpoints that still works on a *limited* session (MFA enrolment pending), so the web app calls it first to decide where to route.',
-  problems: { 401: { codes: ['unauthorized', 'session-expired'], text: 'No session, or it expired or was revoked.' } },
+  problems: { 401: { codes: ['unauthorized', 'session-expired'], text: 'No session, or it expired or was revoked.' }, 403: { codes: ['tenant-inactive', 'forbidden'], text: 'The organisation is suspended (`tenant-inactive`, ED-58; for a browser session the problem carries `csrf_token`, so the client can still sign out), or the hostname names another organisation (`forbidden`).' } },
   success: { 200: okResp(200, 'The principal.', S('Me'), { replay: false }) },
 });
 
@@ -3159,7 +3160,7 @@ S_.Me.required.push('mfa_policy');
   addOp('/v1/auth/mobile/authorize', 'post', {
     tag: 'Auth', id: 'mobileAuthorize', summary: 'Mobile sign-in: email and password', anon: true, mutate: true, idem: 'none', conflict: false,
     description: 'First step of the mobile app\'s sign-in (ED-44). The same account lookup, password check, throttling (per email and per IP), organisation choice and MFA challenge as `POST /v1/auth/login`, but it never sets a cookie: it returns a single-use authorization code bound to the client, the redirect URI, the PKCE challenge and the device, or `mfa_required` / `tenant_selection_required`. `400 invalid-client` for an unknown client or redirect URI (checked before the password).',
-    problems: { 400: { codes: ['invalid-client', 'bad-request'], text: 'Unknown client or redirect URI, or a malformed body.' }, 401: { codes: ['invalid-credentials'], text: 'Wrong email or password (same answer for an unknown account).' }, 422: { codes: ['validation'], text: 'A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`.' }, 429: THROTTLED },
+    problems: { 400: { codes: ['invalid-client', 'bad-request'], text: 'Unknown client or redirect URI, or a malformed body.' }, 401: { codes: ['invalid-credentials'], text: 'Wrong email or password (same answer for an unknown account).' }, 403: { codes: ['tenant-inactive'], text: 'The password was right, but the organisation is suspended (ED-58).' }, 422: { codes: ['validation'], text: 'A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`.' }, 429: THROTTLED },
     body: jsonBody(S('MobileAuthorizeRequest')),
     success: { 200: { ...noCookie, content: { 'application/json': { schema: S('MobileAuthorizeResponse') } } } },
   });
@@ -3173,7 +3174,7 @@ S_.Me.required.push('mfa_policy');
   addOp('/v1/auth/mobile/token', 'post', {
     tag: 'Auth', id: 'mobileToken', summary: 'Mobile tokens: redeem a code or refresh', anon: true, mutate: true, idem: 'none', conflict: false,
     description: '`grant_type=authorization_code`: redeems the code with the PKCE verifier, the same client, redirect URI and device; the code is spent by the first attempt, right or wrong, and a second redemption revokes the sign-in the first one created. A new sign-in on a device ends the previous sign-in of that device. `grant_type=refresh_token`: rotates the refresh token (the presented one is spent) and returns a new access token; a spent refresh token presented again revokes the whole sign-in (`401 refresh-token-reused`), and a refresh token from another device does too (`400 invalid-grant`). Failed attempts are throttled per IP.',
-    problems: { 400: { codes: ['invalid-grant', 'invalid-client', 'bad-request'], text: 'The code or refresh token is not valid for this request (OAuth `invalid_grant`), or the client is unknown.' }, 401: { codes: ['refresh-token-reused', 'device-signed-out'], text: 'The refresh token was replayed (the sign-in is now revoked), or the sign-in ended.' }, 429: { codes: ['too-many-requests'], text: 'Too many failed attempts from this address; see `Retry-After`.' } },
+    problems: { 400: { codes: ['invalid-grant', 'invalid-client', 'bad-request'], text: 'The code or refresh token is not valid for this request (OAuth `invalid_grant`), or the client is unknown.' }, 401: { codes: ['refresh-token-reused', 'device-signed-out'], text: 'The refresh token was replayed (the sign-in is now revoked), or the sign-in ended.' }, 403: { codes: ['tenant-inactive'], text: 'The organisation of the sign-in is suspended (ED-58): the code or refresh token is kept (not spent), and works again after a reactivation.' }, 429: { codes: ['too-many-requests'], text: 'Too many failed attempts from this address; see `Retry-After`.' } },
     body: jsonBody(S('MobileTokenRequest')),
     success: { 200: { ...noCookie, description: 'A new access token and refresh token.', content: { 'application/json': { schema: S('MobileTokenResponse') } } } },
   });
@@ -3709,7 +3710,7 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/operator/organisations/{id}/suspend', 'post', {
     tag: 'Operator', id: 'suspendOperatorOrganisation', summary: 'Suspend an organisation', params: [ID], idem: 'none', extensions: OPERATOR,
-    description: 'Every request of the organisation (browser sessions, phone tokens, API keys, sign-in) is refused with `403` and its background jobs are skipped; nothing is deleted. Suspending a suspended organisation is `409`. Audited.',
+    description: 'Every request of the organisation (browser sessions however they began, phone tokens and their refresh, API keys, sign-in) is refused with `403 tenant-inactive` (the credentials are kept; only sign-out still works) and its background jobs are skipped; nothing is deleted. Suspending a suspended organisation is `409`. Audited.',
     body: jsonBody(S('OperatorStatusChange'), false),
     problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is not active.' } },
     success: { 200: okResp(200, 'The organisation, now suspended.', S('OperatorOrganisation'), { replay: false }) },

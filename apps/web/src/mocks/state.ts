@@ -51,6 +51,11 @@ export interface MockState {
   revokedSessions: string[];
   challenges: Record<string, string>;
   pendingEnrolment: boolean;
+  /**
+   * The organisation is suspended (operator console, ED-58): like the real API, a right password and every
+   * request of a session answer `403 tenant-inactive` (the session is kept). Set by the e2e tests.
+   */
+  suspended?: boolean;
 }
 
 const KEY = 'at-mock-state';

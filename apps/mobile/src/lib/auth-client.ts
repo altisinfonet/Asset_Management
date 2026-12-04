@@ -87,6 +87,13 @@ export interface Organisation {
 export type SwitchResult =
   { status: 'switched'; organisation: { slug: string; name: string } } | { status: 'mfa' };
 
+/**
+ * `403 tenant-inactive` (ED-58, B.60): the organisation is suspended. The tokens are kept (a reactivation lets
+ * them in again); the app says "This workspace is not active" instead of a network error.
+ */
+export const TENANT_INACTIVE = 'tenant-inactive';
+export const TENANT_INACTIVE_TEXT = 'This workspace is not active. Contact your administrator.';
+
 /** Codes after which the stored tokens are worthless: wipe and sign in again. */
 const ENDED = new Set([
   'device-signed-out',
@@ -123,6 +130,7 @@ export class AuthClient {
   private pending: { pkce: PkcePair; email: string; password: string } | null = null;
   private refreshing: Promise<StoredTokens> | null = null;
   private readonly listeners = new Set<(reason: SignOutReason) => void>();
+  private readonly inactiveListeners = new Set<() => void>();
 
   constructor(private readonly deps: AuthClientDeps) {
     const base = deps.fetch ?? ((input, init) => fetch(input, init));
@@ -134,6 +142,16 @@ export class AuthClient {
   onSignedOut(listener: (reason: SignOutReason) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /** Called whenever the server answers `403 tenant-inactive` to this sign-in (its organisation is suspended). */
+  onWorkspaceInactive(listener: () => void): () => void {
+    this.inactiveListeners.add(listener);
+    return () => this.inactiveListeners.delete(listener);
+  }
+
+  private workspaceInactive(): void {
+    for (const listener of [...this.inactiveListeners]) listener();
   }
 
   // ------------------------------------------------------------------------------- sign-in
@@ -294,6 +312,13 @@ export class AuthClient {
       ) {
         await this.endLocally(err.code === 'refresh-token-reused' ? 'reused' : 'revoked');
       }
+      if (
+        err instanceof AuthError &&
+        err.code === TENANT_INACTIVE &&
+        (await this.stillSession(tokens.sessionId))
+      ) {
+        this.workspaceInactive();
+      }
       throw err;
     }
   }
@@ -339,6 +364,15 @@ export class AuthClient {
     const first = await this.currentAccess(expect);
     let res = await attempt(first.access);
     if (res.status === 426) throw new UpdateRequiredError();
+    if (res.status === 403) {
+      if (
+        (await problemCode(res.clone())) === TENANT_INACTIVE &&
+        (await this.stillSession(first.sessionId))
+      ) {
+        this.workspaceInactive();
+      }
+      return res;
+    }
     if (res.status !== 401) return res;
     const code = await problemCode(res.clone());
     if (code === 'access-token-expired') {
@@ -499,6 +533,8 @@ export function signInMessage(err: unknown): string {
       return 'The sign-in took too long. Start again.';
     case 'invalid-client':
       return 'This server does not accept this app. Check the server address.';
+    case TENANT_INACTIVE:
+      return TENANT_INACTIVE_TEXT;
     case 'forbidden':
       return err.message;
     default:

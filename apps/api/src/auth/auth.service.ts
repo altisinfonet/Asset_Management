@@ -196,7 +196,7 @@ export class AuthService {
         subject: email,
         client,
       });
-      throw problem.forbidden('This workspace is not active. Contact your administrator.');
+      throw authProblem.tenantInactive();
     }
 
     if (usable.length > 1) {

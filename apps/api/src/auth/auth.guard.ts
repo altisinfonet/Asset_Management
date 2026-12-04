@@ -4,6 +4,7 @@ import type { FastifyRequest } from 'fastify';
 import {
   ACCESS_RULE_KEY,
   type AccessRule,
+  INACTIVE_TENANT_KEY,
   LIMITED_SESSION_KEY,
   NO_IDEMPOTENCY_KEY,
   decideAccess,
@@ -70,7 +71,11 @@ export class AuthGuard implements CanActivate {
       });
     }
 
-    const auth = await this.authentication.authenticate(request);
+    const auth = await this.authentication.authenticate(request, {
+      allowInactiveTenant:
+        this.reflector.getAllAndOverride<boolean | undefined>(INACTIVE_TENANT_KEY, targets) ===
+        true,
+    });
     if (!auth) throw problem.unauthorized();
 
     if (

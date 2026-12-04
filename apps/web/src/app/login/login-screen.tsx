@@ -68,14 +68,17 @@ export function LoginScreen() {
     else if (status === 'mfa_enrolment_required') router.replace(routes.mfaEnrol(next));
   }, [status, next, router]);
 
+  // A suspended organisation's session (ED-58): this browser still holds it, so say why it is not let in.
   const reasonMessage =
-    reason === 'expired'
-      ? t('login.reason.expired')
-      : reason === 'signed_out'
-        ? t('login.reason.signedOut')
-        : reason === 'password_reset'
-          ? t('login.reason.passwordReset')
-          : null;
+    status === 'tenant_inactive'
+      ? t('error.tenantInactive')
+      : reason === 'expired'
+        ? t('login.reason.expired')
+        : reason === 'signed_out'
+          ? t('login.reason.signedOut')
+          : reason === 'password_reset'
+            ? t('login.reason.passwordReset')
+            : null;
 
   const signIn = async (tenantSlug?: string) => {
     setSubmitting(true);
@@ -114,7 +117,12 @@ export function LoginScreen() {
 
   const completeSignIn = async () => {
     const result = await auth.refresh();
-    if (result.status === 'error') {
+    if (result.status === 'tenant_inactive') {
+      // The organisation was suspended between the password and the session (B.60): the same words as the API's.
+      setStep({ kind: 'credentials' });
+      setFormError({ message: t('error.tenantInactive') });
+      setSubmitting(false);
+    } else if (result.status === 'error') {
       setFormError({ message: t(result.error.messageKey), requestId: result.error.requestId });
       setSubmitting(false);
     }

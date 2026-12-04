@@ -3228,6 +3228,24 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - invalid-credentials
+        "403":
+          description: 'The password was right, but the organisation is suspended or being deleted (`tenant-inactive`, detail "This workspace is not active. Contact your administrator."), or the hostname names another organisation (`forbidden`). Codes: `tenant-inactive`, `forbidden`.'
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/tenant-inactive
+                title: tenant inactive
+                status: 403
+                code: tenant-inactive
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - tenant-inactive
+            - forbidden
         "422":
           $ref: "#/components/responses/Unprocessable"
         "426":
@@ -3333,7 +3351,23 @@ paths:
             - unauthorized
             - session-expired
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: "The organisation is suspended (`tenant-inactive`, ED-58; for a browser session the problem carries `csrf_token`, so the client can still sign out), or the hostname names another organisation (`forbidden`). Codes: `tenant-inactive`, `forbidden`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/tenant-inactive
+                title: tenant inactive
+                status: 403
+                code: tenant-inactive
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - tenant-inactive
+            - forbidden
         "426":
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
@@ -3900,6 +3934,23 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - invalid-credentials
+        "403":
+          description: "The password was right, but the organisation is suspended (ED-58). Codes: `tenant-inactive`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/tenant-inactive
+                title: tenant inactive
+                status: 403
+                code: tenant-inactive
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - tenant-inactive
         "422":
           description: "A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`. Codes: `validation`."
           headers:
@@ -4294,6 +4345,23 @@ paths:
           x-problem-codes:
             - refresh-token-reused
             - device-signed-out
+        "403":
+          description: "The organisation of the sign-in is suspended (ED-58): the code or refresh token is kept (not spent), and works again after a reactivation. Codes: `tenant-inactive`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/tenant-inactive
+                title: tenant inactive
+                status: 403
+                code: tenant-inactive
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - tenant-inactive
         "422":
           $ref: "#/components/responses/Unprocessable"
         "426":
@@ -11849,7 +11917,7 @@ paths:
         - Operator
       operationId: suspendOperatorOrganisation
       summary: Suspend an organisation
-      description: Every request of the organisation (browser sessions, phone tokens, API keys, sign-in) is refused with `403` and its background jobs are skipped; nothing is deleted. Suspending a suspended organisation is `409`. Audited.
+      description: Every request of the organisation (browser sessions however they began, phone tokens and their refresh, API keys, sign-in) is refused with `403 tenant-inactive` (the credentials are kept; only sign-out still works) and its background jobs are skipped; nothing is deleted. Suspending a suspended organisation is `409`. Audited.
       security:
         - operatorSession: []
       x-operator: true
@@ -15904,7 +15972,7 @@ components:
         - access-token-expired
         - device-signed-out
     Forbidden:
-      description: "Authenticated, but the principal lacks the required permission (or MFA enrolment is required). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`."
+      description: "Authenticated, but the principal lacks the required permission (or MFA enrolment is required), or the credential's organisation is suspended (`tenant-inactive`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`."
       headers:
         X-Request-Id:
           $ref: "#/components/headers/RequestId"
@@ -15916,6 +15984,7 @@ components:
         - forbidden
         - csrf-invalid
         - mfa-enrolment-required
+        - tenant-inactive
     NotFound:
       description: "The resource does not exist **or belongs to another tenant or is outside the caller's scope**. Codes: `not-found`."
       headers:
@@ -16312,6 +16381,7 @@ components:
         - mfa-enrolment-required
         - mfa-required-by-policy
         - reauth-failed
+        - tenant-inactive
         - not-found
         - token-invalid
         - invitation-not-found
@@ -26231,6 +26301,10 @@ x-problem-codes:
     status:
       - 403
     description: The password or TOTP code sent to re-authenticate a sensitive action is wrong.
+  tenant-inactive:
+    status:
+      - 403
+    description: "The organisation is suspended or being deleted (ED-58): a sign-in whose password was right, and every request of a session, API key or phone token of it (the credential is kept; a reactivation lets it in again). Only sign-out (`POST /v1/auth/logout`) still works for a browser session or phone, and `GET /v1/auth/me` of a browser session adds the extension member `csrf_token` (the session's CSRF token, which sign-out needs). Detail: \"This workspace is not active. Contact your administrator.\""
   not-found:
     status:
       - 404

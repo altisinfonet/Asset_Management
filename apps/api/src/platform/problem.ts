@@ -55,6 +55,8 @@ export const PROBLEM_CATALOG = {
   'mfa-enrolment-required': { status: 403, title: 'MFA enrolment required' },
   'mfa-required-by-policy': { status: 403, title: 'MFA is required by policy' },
   'reauth-failed': { status: 403, title: 'Re-authentication failed' },
+  // The organisation is suspended or being deleted (M1-TEN-07, ED-58): every sign-in and request of it.
+  'tenant-inactive': { status: 403, title: 'Workspace not active' },
   'not-found': { status: 404, title: 'Not found' },
   'token-invalid': { status: 404, title: 'Token invalid' },
   'invitation-not-found': { status: 404, title: 'Invitation not found' },

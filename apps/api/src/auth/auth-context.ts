@@ -43,6 +43,11 @@ export interface AuthContext {
   mfaVerified: boolean;
   /** The tenant requires MFA for this user and they have not enrolled: the session is limited. */
   mfaEnrolmentRequired: boolean;
+  /**
+   * ED-58 (B.60): the organisation is suspended. Only set on the routes marked `@AllowInactiveTenant()` (sign-out,
+   * and `/auth/me`, which answers `403 tenant-inactive` with the CSRF token so the web can still sign out).
+   */
+  tenantInactive?: boolean;
   session: { idleExpiresAt: Date; absoluteExpiresAt: Date } | null;
   csrfToken: string | null;
 }

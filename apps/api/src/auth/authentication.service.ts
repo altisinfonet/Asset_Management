@@ -44,8 +44,15 @@ export class AuthenticationService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
-  /** `null` when the request carries no credential at all. */
-  async authenticate(request: FastifyRequest): Promise<AuthContext | null> {
+  /**
+   * `null` when the request carries no credential at all. `allowInactiveTenant` (sign-out only, ED-58): a browser
+   * session or phone token of a suspended organisation is still resolved, so it can be ended.
+   */
+  async authenticate(
+    request: FastifyRequest,
+    opts: { allowInactiveTenant?: boolean } = {},
+  ): Promise<AuthContext | null> {
+    const allowInactive = opts.allowInactiveTenant === true;
     const authorization = request.headers.authorization;
     if (authorization !== undefined) {
       const match = /^Bearer\s+(\S+)$/i.exec(authorization);
@@ -53,7 +60,9 @@ export class AuthenticationService {
       const bearer = match[1]!;
       // M3-AUTH-01 (ED-44): the mobile app's access token. A refresh token or an authorization code is
       // never a bearer credential (it goes to POST /v1/auth/mobile/token only).
-      if (bearer.startsWith(ACCESS_TOKEN_PREFIX)) return this.authenticateMobile(request, bearer);
+      if (bearer.startsWith(ACCESS_TOKEN_PREFIX)) {
+        return this.authenticateMobile(request, bearer, allowInactive);
+      }
       if (bearer.startsWith(REFRESH_TOKEN_PREFIX) || bearer.startsWith(AUTH_CODE_PREFIX)) {
         await this.securityLog.record({
           eventType: 'access_token_invalid',
@@ -66,27 +75,40 @@ export class AuthenticationService {
     }
     const token = this.sessions.tokenFromCookieHeader(request.headers.cookie);
     if (!token) return null;
-    return this.authenticateSession(request, token);
+    return this.authenticateSession(request, token, allowInactive);
   }
 
-  private async assertTenantUsable(request: FastifyRequest, tenantId: string): Promise<string> {
+  private async assertTenantUsable(
+    request: FastifyRequest,
+    tenantId: string,
+    allowInactive = false,
+  ): Promise<{ slug: string; inactive: boolean }> {
     let slug: string;
     try {
       slug = (await this.controlPlane.assertTenantActive(tenantId)).slug;
     } catch (err) {
       if (err instanceof TenantInactiveError) {
+        // Sign-out of a suspended (not an unknown) organisation's session: resolved, so it can be ended.
+        const entry =
+          allowInactive && err.status !== 'unknown'
+            ? await this.controlPlane.resolveTenant(tenantId)
+            : null;
+        if (entry) {
+          this.assertHostMatches(request, entry.slug);
+          return { slug: entry.slug, inactive: true };
+        }
         await this.securityLog.record({
           eventType: 'tenant_inactive',
           tenantId,
           client: clientInfo(request),
           detail: { status: err.status },
         });
-        throw problem.forbidden('This workspace is not active.');
+        throw authProblem.tenantInactive();
       }
       throw err;
     }
     this.assertHostMatches(request, slug);
-    return slug;
+    return { slug, inactive: false };
   }
 
   /**
@@ -100,7 +122,11 @@ export class AuthenticationService {
     }
   }
 
-  private async authenticateSession(request: FastifyRequest, token: string): Promise<AuthContext> {
+  private async authenticateSession(
+    request: FastifyRequest,
+    token: string,
+    allowInactive: boolean,
+  ): Promise<AuthContext> {
     const row = await this.identity.findSessionByTokenHash(hashToken(token));
     const now = Date.now();
     if (
@@ -117,7 +143,7 @@ export class AuthenticationService {
       });
       throw authProblem.sessionExpired();
     }
-    const tenantSlug = await this.assertTenantUsable(request, row.tenantId);
+    const tenant = await this.assertTenantUsable(request, row.tenantId, allowInactive);
     const loaded = await this.loadPerson(row.tenantId, row.userId);
     if (!loaded) throw authProblem.sessionExpired();
     const idleExpiresAt = await this.sessions.touch(
@@ -127,7 +153,8 @@ export class AuthenticationService {
     return this.personContext(loaded, {
       method: 'session',
       tenantId: row.tenantId,
-      tenantSlug,
+      tenantSlug: tenant.slug,
+      tenantInactive: tenant.inactive,
       sessionId: row.sessionId,
       sessionToken: token,
       mfaVerified: row.mfaVerifiedAt !== null,
@@ -141,7 +168,11 @@ export class AuthenticationService {
    * there exactly as a cookie does (same tenant check, user, grants, MFA policy and location scope),
    * except that there is no CSRF token: a bearer header is never sent by a browser on its own.
    */
-  private async authenticateMobile(request: FastifyRequest, token: string): Promise<AuthContext> {
+  private async authenticateMobile(
+    request: FastifyRequest,
+    token: string,
+    allowInactive: boolean,
+  ): Promise<AuthContext> {
     const info = clientInfo(request);
     const found = await this.mobileTokens.lookup(token);
     if (!found || found.kind !== 'access') {
@@ -168,14 +199,15 @@ export class AuthenticationService {
       throw authProblem.deviceSignedOut();
     }
     if (found.expiresAt.getTime() <= now) throw authProblem.accessTokenExpired();
-    const tenantSlug = await this.assertTenantUsable(request, found.tenantId);
+    const tenant = await this.assertTenantUsable(request, found.tenantId, allowInactive);
     const loaded = await this.loadPerson(found.tenantId, found.userId);
     if (!loaded) throw authProblem.deviceSignedOut();
     await this.sessions.touchMobile({ id: found.sessionId, lastSeenAt: session.lastSeenAt }, info);
     return this.personContext(loaded, {
       method: 'mobile',
       tenantId: found.tenantId,
-      tenantSlug,
+      tenantSlug: tenant.slug,
+      tenantInactive: tenant.inactive,
       sessionId: found.sessionId,
       sessionToken: null,
       mfaVerified: session.mfaVerifiedAt !== null,
@@ -202,6 +234,7 @@ export class AuthenticationService {
     s: {
       method: 'session' | 'mobile';
       tenantSlug: string;
+      tenantInactive: boolean;
       tenantId: string;
       sessionId: string;
       sessionToken: string | null;
@@ -216,6 +249,7 @@ export class AuthenticationService {
       method: s.method,
       tenantId: s.tenantId,
       tenantSlug: s.tenantSlug,
+      ...(s.tenantInactive ? { tenantInactive: true } : {}),
       userId: user.id,
       principalId: user.id,
       sessionId: s.sessionId,
@@ -263,7 +297,7 @@ export class AuthenticationService {
       });
       throw problem.unauthorized('The API key is not valid.');
     }
-    const tenantSlug = await this.assertTenantUsable(request, lookup.tenantId);
+    const tenantSlug = (await this.assertTenantUsable(request, lookup.tenantId)).slug;
 
     const loaded = await this.tenancy.withTenantTx(
       { tenantId: lookup.tenantId, actorId: lookup.apiKeyId },

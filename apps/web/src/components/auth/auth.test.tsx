@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '@/lib/auth/auth-context';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
+import { updateState } from '@/mocks/state';
 import { server } from '@/mocks/server';
 import { resetRouter, router } from '@/test/navigation';
 import { renderApp, seedSession } from '@/test/render';
@@ -105,6 +106,56 @@ describe('RequireAuth (route guard)', () => {
       await screen.findByRole('heading', { name: 'We could not check your session' }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('a suspended organisation (ED-58, B.60)', () => {
+  beforeEach(() => resetRouter());
+
+  it('a session of a suspended organisation gets the plain reason and Sign out, never "the server did not answer"', async () => {
+    seedSession();
+    updateState((state) => {
+      state.suspended = true;
+    });
+    window.history.pushState({}, '', '/assets/');
+    renderApp(
+      <RequireAuth>
+        <p>secret page</p>
+      </RequireAuth>,
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'This workspace is not active' }),
+    ).toBeVisible();
+    expect(screen.getByText('Contact your administrator.')).toBeVisible();
+    expect(screen.queryByText('We could not check your session')).not.toBeInTheDocument();
+    expect(screen.queryByText('secret page')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login?reason=signed_out'));
+  });
+
+  it('an open page whose next request answers 403 tenant-inactive switches to the same screen', async () => {
+    seedSession();
+    window.history.pushState({}, '', '/settings/users/');
+    renderApp(
+      <RequireAuth>
+        <p>secret page</p>
+      </RequireAuth>,
+    );
+    await screen.findByText('secret page');
+    // The operator suspends the organisation; the next API call says so.
+    updateState((state) => {
+      state.suspended = true;
+    });
+    const { authApi } = await import('@/lib/auth/auth-api');
+    await act(async () => {
+      await authApi.listSessions().catch(() => undefined);
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'This workspace is not active' }),
+    ).toBeVisible();
+    expect(screen.queryByText('secret page')).not.toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
   });
 });

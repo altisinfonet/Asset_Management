@@ -3120,7 +3120,7 @@ export interface paths {
         put?: never;
         /**
          * Suspend an organisation
-         * @description Every request of the organisation (browser sessions, phone tokens, API keys, sign-in) is refused with `403` and its background jobs are skipped; nothing is deleted. Suspending a suspended organisation is `409`. Audited.
+         * @description Every request of the organisation (browser sessions however they began, phone tokens and their refresh, API keys, sign-in) is refused with `403 tenant-inactive` (the credentials are kept; only sign-out still works) and its background jobs are skipped; nothing is deleted. Suspending a suspended organisation is `409`. Audited.
          */
         post: operations["suspendOperatorOrganisation"];
         delete?: never;
@@ -8602,7 +8602,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`. */
+        /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), or the credential's organisation is suspended (`tenant-inactive`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`. */
         Forbidden: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -11275,6 +11275,25 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The password was right, but the organisation is suspended or being deleted (`tenant-inactive`, detail "This workspace is not active. Contact your administrator."), or the hostname names another organisation (`forbidden`). Codes: `tenant-inactive`, `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/tenant-inactive",
+                     *       "title": "tenant inactive",
+                     *       "status": 403,
+                     *       "code": "tenant-inactive",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["Unprocessable"];
             426: components["responses"]["AppUpdateRequired"];
             /** @description Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`. */
@@ -11374,7 +11393,25 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            403: components["responses"]["Forbidden"];
+            /** @description The organisation is suspended (`tenant-inactive`, ED-58; for a browser session the problem carries `csrf_token`, so the client can still sign out), or the hostname names another organisation (`forbidden`). Codes: `tenant-inactive`, `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/tenant-inactive",
+                     *       "title": "tenant inactive",
+                     *       "status": 403,
+                     *       "code": "tenant-inactive",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -11926,6 +11963,25 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The password was right, but the organisation is suspended (ED-58). Codes: `tenant-inactive`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/tenant-inactive",
+                     *       "title": "tenant inactive",
+                     *       "status": 403,
+                     *       "code": "tenant-inactive",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`. Codes: `validation`. */
             422: {
                 headers: {
@@ -12306,6 +12362,25 @@ export interface operations {
                      *       "title": "refresh token reused",
                      *       "status": 401,
                      *       "code": "refresh-token-reused",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The organisation of the sign-in is suspended (ED-58): the code or refresh token is kept (not spent), and works again after a reactivation. Codes: `tenant-inactive`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/tenant-inactive",
+                     *       "title": "tenant inactive",
+                     *       "status": 403,
+                     *       "code": "tenant-inactive",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */

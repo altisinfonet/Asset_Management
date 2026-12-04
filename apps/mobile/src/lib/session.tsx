@@ -60,6 +60,12 @@ interface SessionValue {
   me: Me | null;
   /** Why the phone was signed out, shown once on the sign-in screen. */
   notice: string | null;
+  /**
+   * The organisation of this sign-in is suspended (`403 tenant-inactive`, ED-58, B.60): the signed-in area shows
+   * "This workspace is not active" with Sign out instead of its screens. The tokens are kept; the next check that
+   * gets an answer (the app back to the front) clears it once the organisation is active again.
+   */
+  workspaceInactive: boolean;
   auth: AuthClient | null;
   api: TypedClient | null;
   /**
@@ -127,6 +133,7 @@ export function SessionProvider({
   const [server, setServer] = useState<StoredServer | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [workspaceInactive, setWorkspaceInactive] = useState(false);
   const [auth, setAuth] = useState<AuthClient | null>(null);
   const [api, setApi] = useState<TypedClient | null>(null);
   const [generation, setGeneration] = useState(0);
@@ -148,13 +155,19 @@ export function SessionProvider({
         ...(fetchFn ? { fetch: fetchFn } : {}),
       });
       unsubscribe.current?.();
-      unsubscribe.current = client.onSignedOut((reason) => {
+      const offSignedOut = client.onSignedOut((reason) => {
         setMe(null);
         setApi(null);
         forgetSignInMemory();
+        setWorkspaceInactive(false);
         setNotice(reason === 'user' ? null : NOTICES[reason]);
         setPhase('sign-in');
       });
+      const offInactive = client.onWorkspaceInactive(() => setWorkspaceInactive(true));
+      unsubscribe.current = () => {
+        offSignedOut();
+        offInactive();
+      };
       setAuth(client);
       return client;
     },
@@ -166,6 +179,7 @@ export function SessionProvider({
     const { data } = await typed.GET('/v1/auth/me');
     setApi(() => typed);
     setMe(data ?? null);
+    if (data) setWorkspaceInactive(false);
     setPhase('signed-in');
   }, []);
 
@@ -174,7 +188,10 @@ export function SessionProvider({
     try {
       const typed = api ?? createTypedClient({ baseUrl: server.url, fetch: auth.authorizedFetch });
       const { data } = await typed.GET('/v1/auth/me');
-      if (data) setMe(data);
+      if (data) {
+        setMe(data);
+        setWorkspaceInactive(false);
+      }
     } catch {
       // Offline: keep what is shown. An ended sign-in has already gone to the sign-in screen
       // (onSignedOut).
@@ -227,6 +244,7 @@ export function SessionProvider({
     server,
     me,
     notice,
+    workspaceInactive,
     auth,
     api,
     generation,

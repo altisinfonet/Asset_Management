@@ -1,6 +1,6 @@
 'use client';
 
-import { ServerCrash } from 'lucide-react';
+import { Ban, ServerCrash } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -38,6 +38,25 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }, [state, pathname, router]);
 
   if (state.status === 'authenticated') return <>{children}</>;
+
+  // ED-58 (B.60): a suspended organisation's session, however it began; the plain reason and a way out.
+  if (state.status === 'tenant_inactive') {
+    return (
+      <main className="flex min-h-screen items-center justify-center">
+        <EmptyState
+          headingLevel="h1"
+          icon={Ban}
+          title={t('session.inactiveTitle')}
+          description={t('session.inactiveDescription')}
+          actions={
+            <Button variant="primary" onClick={() => void auth.signOut()}>
+              {t('topbar.signOut')}
+            </Button>
+          }
+        />
+      </main>
+    );
+  }
 
   if (state.status === 'error') {
     return (

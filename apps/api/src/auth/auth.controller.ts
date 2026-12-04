@@ -3,6 +3,7 @@ import type { FastifyReply } from 'fastify';
 import { ZodValidationPipe } from '../platform/index.js';
 import { AccountSecurityService } from './account-security.service.js';
 import {
+  AllowInactiveTenant,
   AllowLimitedSession,
   Authenticated,
   NoIdempotencyKey,
@@ -28,6 +29,7 @@ import {
 } from './auth.schemas.js';
 import { AuthService } from './auth.service.js';
 import { OrganisationSwitchService } from './organisation-switch.service.js';
+import { authProblem } from './problems.js';
 
 const NoStore = () => Header('Cache-Control', 'no-store');
 
@@ -130,6 +132,7 @@ export class AuthController {
   @Post('logout')
   @Authenticated()
   @AllowLimitedSession()
+  @AllowInactiveTenant()
   @HttpCode(204)
   async logout(
     @CurrentAuth() auth: AuthContext,
@@ -142,8 +145,11 @@ export class AuthController {
   @Get('me')
   @Authenticated()
   @AllowLimitedSession()
+  @AllowInactiveTenant()
   @NoStore()
   me(@CurrentAuth() auth: AuthContext) {
+    // ED-58 (B.60): the same 403 as every other route, plus this session's CSRF token, so Sign out still works.
+    if (auth.tenantInactive) throw authProblem.tenantInactive(auth.csrfToken);
     return this.auth.me(auth);
   }
 

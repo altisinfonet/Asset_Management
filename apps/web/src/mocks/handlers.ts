@@ -21,7 +21,7 @@ import {
   MOCK_TENANTS,
   MOCK_TOTP_CODE,
 } from './fixtures';
-import { problem, requireSession } from './http';
+import { problem, requireSession, tenantInactive } from './http';
 import { roleIdFor } from './registry-fixtures';
 import { registry } from './registry-state';
 import { locationScopeView, withScope } from './scope';
@@ -380,6 +380,8 @@ export const handlers: HttpHandler[] = [
     if (!user || passwordFor(email) !== body.password) {
       return problem(401, 'invalid-credentials', 'Email or password is incorrect');
     }
+    // ED-58: the right password, a suspended organisation
+    if (loadState().suspended) return tenantInactive();
     if (email === MOCK_ACCOUNTS.multiTenant && !body.tenant_slug) {
       return HttpResponse.json<LoginResponse>({
         status: 'tenant_selection_required',
@@ -425,12 +427,19 @@ export const handlers: HttpHandler[] = [
   }),
 
   http.get('/v1/auth/me', ({ request }) => {
-    const guard = requireSession(request, { allowLimited: true });
-    return guard.ok ? HttpResponse.json(buildMe(guard.user)) : guard.response;
+    const guard = requireSession(request, { allowLimited: true, allowInactive: true });
+    if (!guard.ok) return guard.response;
+    const { session, suspended } = loadState();
+    if (suspended) return tenantInactive(session?.csrf);
+    return HttpResponse.json(buildMe(guard.user));
   }),
 
   http.post('/v1/auth/logout', ({ request }) => {
-    const guard = requireSession(request, { mutation: true, allowLimited: true });
+    const guard = requireSession(request, {
+      mutation: true,
+      allowLimited: true,
+      allowInactive: true,
+    });
     if (!guard.ok) return guard.response;
     updateState((state) => {
       delete state.session;

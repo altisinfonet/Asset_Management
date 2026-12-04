@@ -37,9 +37,19 @@ describe('auth problem codes', () => {
       authProblem.accessTokenExpired(),
       authProblem.deviceSignedOut(),
       authProblem.refreshTokenReused(),
+      authProblem.tenantInactive(),
     ];
     expect(new Set(problems.map((p) => p.code))).toEqual(new Set(AUTH_PROBLEM_CODES));
     for (const p of problems) expect(p).toBeInstanceOf(ApiProblem);
+  });
+
+  it('tenant-inactive is 403 with the sentence the sign-in screens show', () => {
+    const p = authProblem.tenantInactive();
+    expect([p.getStatus(), p.code, p.detail]).toEqual([
+      403,
+      'tenant-inactive',
+      'This workspace is not active. Contact your administrator.',
+    ]);
   });
 
   it('mfa-invalid-code is 401 on login and 422 when confirming an enrolment', () => {

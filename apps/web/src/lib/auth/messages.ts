@@ -1,5 +1,5 @@
 import type { TranslationKey } from '@/i18n';
-import { toUiError } from '@/lib/api';
+import { TENANT_INACTIVE, toUiError } from '@/lib/api';
 import { ApiError } from '@assettracker/api-client';
 
 type T = (key: TranslationKey, values?: Record<string, string | number>) => string;
@@ -27,13 +27,16 @@ export interface DescribedError {
 
 /**
  * Message for a failed sign-in step. A `401` is always the same sentence, so the screen never
- * reveals whether the account exists, is locked or has MFA; a `429` says how long to wait.
+ * reveals whether the account exists, is locked or has MFA; a `429` says how long to wait; a `403
+ * tenant-inactive` (the right password, a suspended organisation) says "This workspace is not active".
  */
 export function describeLoginError(err: unknown, t: T): DescribedError {
   const ui = toUiError(err);
   if (ui.status === 401) return { message: t('login.errors.invalidCredentials') };
   if (ui.status === 429)
     return { message: tooManyAttemptsMessage(err, t), requestId: ui.requestId };
+  // ED-58 (B.60): the password was right but the organisation is suspended; the API's own sentence, no request id.
+  if (ui.code === TENANT_INACTIVE) return { message: t('error.tenantInactive') };
   return { message: t(ui.messageKey), requestId: ui.requestId };
 }
 

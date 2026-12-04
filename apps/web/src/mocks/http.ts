@@ -43,6 +43,15 @@ export function problemBody(
   };
 }
 
+/** `403 tenant-inactive` with the real API's detail (ED-58). */
+export function tenantInactive(csrfToken?: string) {
+  return problem(403, 'tenant-inactive', 'Workspace not active', {
+    detail: 'This workspace is not active. Contact your administrator.',
+    // `GET /v1/auth/me` only: the session's CSRF token, so sign-out still works (like the real API)
+    ...(csrfToken ? { extensions: { csrf_token: csrfToken } } : {}),
+  });
+}
+
 export function problem(status: number, code: string, title: string, extra: ProblemExtra = {}) {
   const id = requestId();
   return HttpResponse.json(problemBody(status, code, title, extra, id), {
@@ -64,7 +73,13 @@ export type Guard = { ok: true; user: ScopedUser } | { ok: false; response: Resp
  */
 export function requireSession(
   request: Request,
-  options: { mutation?: boolean; allowLimited?: boolean; permission?: string } = {},
+  options: {
+    mutation?: boolean;
+    allowLimited?: boolean;
+    /** Sign-out only (ED-58): a suspended organisation's session can still be ended. */
+    allowInactive?: boolean;
+    permission?: string;
+  } = {},
 ): Guard {
   const session = loadState().session;
   const account = session ? findUser(session.email) : undefined;
@@ -72,6 +87,10 @@ export function requireSession(
   const user = account ? withScope(account) : undefined;
   if (!session || !user) {
     return { ok: false, response: problem(401, 'unauthorized', 'Authentication required') };
+  }
+  // ED-58: a suspended organisation refuses every request of its sessions (the real API checks it first)
+  if (loadState().suspended && !options.allowInactive) {
+    return { ok: false, response: tenantInactive() };
   }
   if (options.mutation && request.headers.get('x-csrf-token') !== session.csrf) {
     return { ok: false, response: problem(403, 'csrf-invalid', 'CSRF token missing or invalid') };

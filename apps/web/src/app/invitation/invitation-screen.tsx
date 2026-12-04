@@ -99,7 +99,10 @@ export function InvitationScreen() {
     try {
       await authApi.acceptInvitation({ token, password, display_name: displayName.trim() });
       const result = await auth.refresh();
-      if (result.status === 'error') {
+      if (result.status === 'tenant_inactive') {
+        setFormError(t('error.tenantInactive'));
+        setSubmitting(false);
+      } else if (result.status === 'error') {
         setFormError(t(result.error.messageKey));
         setSubmitting(false);
       }

@@ -344,7 +344,7 @@ export class MobileTokenService {
     const tenant = await this.usableTenant(row.tenant_id);
     if (!tenant) {
       await this.grantFailed(client, 'tenant-inactive', row.tenant_id);
-      throw authProblem.invalidGrant();
+      throw authProblem.tenantInactive();
     }
 
     const issued = await this.tenancy.withTenantTx(
@@ -447,7 +447,16 @@ export class MobileTokenService {
     if (found.rotatedAt) return this.replayed(found, client);
 
     const tenant = await this.usableTenant(found.tenantId);
-    if (!tenant) throw authProblem.deviceSignedOut();
+    // ED-58: a suspended organisation keeps the phone's tokens (unspent), like a browser session, and says so.
+    if (!tenant) {
+      await this.securityLog.record({
+        eventType: 'tenant_inactive',
+        tenantId: found.tenantId,
+        client,
+        detail: { client: 'mobile' },
+      });
+      throw authProblem.tenantInactive();
+    }
 
     const outcome = await this.tenancy.withTenantTx(
       { tenantId: found.tenantId, actorId: found.userId },

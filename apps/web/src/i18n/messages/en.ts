@@ -176,6 +176,7 @@ export const en = {
     network: 'The server could not be reached. Check your connection and try again.',
     unauthorized: 'Your session has ended. Sign in again to continue.',
     forbidden: 'You do not have access to this.',
+    tenantInactive: 'This workspace is not active. Contact your administrator.',
     notFound: 'We could not find what you were looking for.',
     conflict: 'This item changed. Reload to see the latest version.',
     stale: 'This item was changed by someone else. Reload to see the latest version.',
@@ -509,6 +510,8 @@ export const en = {
     redirecting: 'Taking you to sign in',
     failedTitle: 'We could not check your session',
     failedDescription: 'The server did not answer. Your work is safe. Try again.',
+    inactiveTitle: 'This workspace is not active',
+    inactiveDescription: 'Contact your administrator.',
   },
   shortcuts: {
     title: 'Keyboard shortcuts',

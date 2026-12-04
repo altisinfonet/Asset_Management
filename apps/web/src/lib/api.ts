@@ -7,7 +7,11 @@ import {
 } from '@assettracker/api-client';
 import type { TranslationKey } from '@/i18n/messages/en';
 import { getCsrfToken } from '@/lib/auth/http';
-import { reportMfaEnrolmentRequired, reportUnauthorized } from '@/lib/auth/session-events';
+import {
+  reportMfaEnrolmentRequired,
+  reportTenantInactive,
+  reportUnauthorized,
+} from '@/lib/auth/session-events';
 
 export { ETagStore, ifMatch };
 
@@ -81,6 +85,12 @@ const KIND_BY_STATUS: Record<number, [ApiErrorKind, TranslationKey]> = {
   429: ['rate_limited', 'error.rateLimited'],
 };
 
+/**
+ * Problem code of the `403` a suspended (or deleted) organisation answers to its sign-in and to every
+ * request of its sessions (ED-58, B.60). It has its own sentence: "This workspace is not active.".
+ */
+export const TENANT_INACTIVE = 'tenant-inactive';
+
 function isProblem(body: unknown): body is ProblemDetails {
   return typeof body === 'object' && body !== null;
 }
@@ -107,7 +117,10 @@ export function toUiError(err: unknown, headerRequestId?: string): UiError {
       kind,
       status: err.status,
       code: problem?.code,
-      messageKey,
+      messageKey:
+        err.status === 403 && problem?.code === TENANT_INACTIVE
+          ? 'error.tenantInactive'
+          : messageKey,
       requestId: problem?.request_id ?? headerRequestId,
       detail: typeof problem?.detail === 'string' ? problem.detail : undefined,
       usage: usageOf(problem?.usage),
@@ -149,6 +162,8 @@ export function createWebApi(fetchImpl?: typeof fetch): WebApi {
         if (response.status === 403 && problemCode === 'mfa-enrolment-required') {
           reportMfaEnrolmentRequired();
         }
+        // The organisation was suspended while the app was open (ED-58): the session is kept, but nothing works.
+        if (response.status === 403 && problemCode === TENANT_INACTIVE) reportTenantInactive();
       },
     }),
     etags,

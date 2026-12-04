@@ -31,6 +31,7 @@ import {
   testPorts,
   uniq,
 } from '../auth/support.js';
+import { mobileSignIn, refreshGrant } from '../auth/mobile-support.js';
 
 /**
  * M4-TOPS-01 (ED-58): the operator console. Proves, against the real database (direct and through PgBouncer):
@@ -844,6 +845,107 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         expect(
           (await operator.post(`/v1/operator/organisations/${t.tenantId}/reactivate`)).status,
         ).toBe(409);
+      });
+      it('answers every credential of a suspended organisation with the same 403 tenant-inactive, whichever way the session began; reactivation lets them in again (B.60)', async () => {
+        const slug = `op-inact-${uniq()}`;
+        const ownerEmail = `owner-${uniq()}@${slug}.example`;
+        const password = `Pw-${uniq()}-inactive-ok`;
+        const before = testPorts.mail.sent.length;
+        const created = await operator.post('/v1/operator/organisations', {
+          name: 'Inactive Org',
+          owner_email: ownerEmail,
+          slug,
+        });
+        expect(created.status, created.raw).toBe(201);
+        const tenantId = created.body.id as string;
+        const mail = testPorts.mail.sent
+          .slice(before)
+          .find((m) => m.to === ownerEmail && m.template === 'auth.invitation');
+        // session 1: the one the invitation's acceptance opens
+        const accepted = new Client(app);
+        const accept = await accepted.post('/v1/auth/invitations/accept', {
+          token: mailToken(mail!),
+          password,
+          display_name: 'Owner',
+        });
+        expect(accept.status, accept.raw).toBe(200);
+        accepted.csrf = accept.body.csrf_token;
+        // session 2: an ordinary sign-in; 3: the phone
+        const signedIn = new Client(app);
+        expect((await signedIn.login(ownerEmail, password)).status).toBe(200);
+        const phone = await mobileSignIn(app, ownerEmail, password);
+        for (const c of [accepted, signedIn, phone.client]) {
+          expect((await c.get('/v1/auth/me')).status).toBe(200);
+        }
+        const key = await accepted.post('/v1/api-keys', {
+          name: 'inactive',
+          scopes: ['asset:read'],
+        });
+        expect(key.status, key.raw).toBe(201);
+        const withKey = {
+          cookie: false as const,
+          headers: { authorization: `Bearer ${key.body.secret}` },
+        };
+
+        expect((await operator.post(`/v1/operator/organisations/${tenantId}/suspend`)).status).toBe(
+          200,
+        );
+        const inactive = {
+          status: 403,
+          code: 'tenant-inactive',
+          detail: 'This workspace is not active. Contact your administrator.',
+        };
+        const pick = (r: { status: number; body: { code?: string; detail?: string } }) => ({
+          status: r.status,
+          code: r.body.code,
+          detail: r.body.detail,
+        });
+        // every session, however it began, and any endpoint: the one answer, never 401
+        expect(pick(await accepted.get('/v1/auth/me'))).toEqual(inactive);
+        expect(pick(await signedIn.get('/v1/auth/me'))).toEqual(inactive);
+        expect(pick(await accepted.get('/v1/assets'))).toEqual(inactive);
+        expect(pick(await phone.client.get('/v1/auth/me'))).toEqual(inactive);
+        // /me of a browser session carries its CSRF token (what a reloaded page needs to sign out); a phone's does not
+        expect((await accepted.get('/v1/auth/me')).body.csrf_token).toBe(accepted.csrf);
+        expect((await phone.client.get('/v1/auth/me')).body.csrf_token).toBeUndefined();
+        expect((await accepted.get('/v1/assets')).body.csrf_token).toBeUndefined();
+        // signing in again (browser and phone) and the phone's refresh
+        expect(pick(await new Client(app).login(ownerEmail, password))).toEqual(inactive);
+        expect(
+          pick(
+            await new Client(app).post(
+              '/v1/auth/mobile/token',
+              refreshGrant(phone.refresh, phone.deviceId),
+            ),
+          ),
+        ).toEqual(inactive);
+        // a wrong password still says only that (nothing about the organisation)
+        expect((await new Client(app).login(ownerEmail, 'not-the-password-1')).status).toBe(401);
+        // Sign out still ends the session (only sign-out: the cookie is cleared, the session revoked), with the
+        // CSRF token from /me as a reloaded page has it
+        signedIn.csrf = (await signedIn.get('/v1/auth/me')).body.csrf_token;
+        const out = await signedIn.post('/v1/auth/logout');
+        expect(out.status, out.raw).toBe(204);
+        expect(String(out.headers['set-cookie'] ?? '')).toMatch(
+          /Max-Age=0|Expires=Thu, 01 Jan 1970/i,
+        );
+        // an API key of the organisation gets the same 403 as everything else, sign-out included
+        expect(pick(await new Client(app).get('/v1/assets', withKey))).toEqual(inactive);
+        expect(pick(await new Client(app).post('/v1/auth/logout', undefined, withKey))).toEqual(
+          inactive,
+        );
+
+        expect(
+          (await operator.post(`/v1/operator/organisations/${tenantId}/reactivate`)).status,
+        ).toBe(200);
+        // the credentials were kept: the sessions and the phone's refresh token work again, except the one signed out
+        expect((await accepted.get('/v1/auth/me')).status).toBe(200);
+        expect((await signedIn.get('/v1/auth/me')).status).toBe(401);
+        const refreshed = await new Client(app).post(
+          '/v1/auth/mobile/token',
+          refreshGrant(phone.refresh, phone.deviceId),
+        );
+        expect(refreshed.status, refreshed.raw).toBe(200);
       });
     });
 

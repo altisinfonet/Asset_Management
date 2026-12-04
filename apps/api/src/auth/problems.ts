@@ -27,6 +27,8 @@ export const AUTH_PROBLEM_CODES = [
   'access-token-expired',
   'device-signed-out',
   'refresh-token-reused',
+  // ED-58: the organisation is suspended or being deleted (sign-in, every session, key and phone token)
+  'tenant-inactive',
 ] as const;
 
 const retryAfter = (seconds: number) => ({
@@ -45,6 +47,18 @@ export const authProblem = {
       code: 'account-locked',
       detail: 'Too many failed attempts. Try again later.',
       headers: retryAfter(retryAfterSeconds),
+    }),
+  /**
+   * ED-58: the organisation is suspended (or being deleted). The same answer for a sign-in, a browser
+   * session (whichever way it began), an API key and the phone's tokens; the credential is kept, so a
+   * reactivation lets it in again. Only given after the credential itself checked out.
+   */
+  tenantInactive: (csrfToken?: string | null) =>
+    new ApiProblem({
+      code: 'tenant-inactive',
+      detail: 'This workspace is not active. Contact your administrator.',
+      // `GET /v1/auth/me` of a browser session only: its CSRF token, which sign-out needs.
+      ...(csrfToken ? { extensions: { csrf_token: csrfToken } } : {}),
     }),
   sessionExpired: () =>
     new ApiProblem({

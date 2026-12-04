@@ -1323,6 +1323,35 @@ CREATE TABLE app.export_job (                         -- a CSV export; the worke
 );
 CREATE INDEX export_job_user_idx   ON app.export_job (tenant_id, requested_by, created_at DESC, id DESC);
 CREATE INDEX export_job_expiry_idx ON app.export_job (tenant_id, expires_at) WHERE status = 'succeeded';
+
+CREATE TABLE app.data_export (                        -- [0260, ED-63] the full data export of an organisation (zip archive), deleted after DATA_EXPORT_RETENTION_DAYS
+  id          uuid PRIMARY KEY,
+  tenant_id   uuid NOT NULL REFERENCES app.tenant (id),
+  requested_by  uuid NOT NULL,
+  status        text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','succeeded','failed','expired')),
+  phase         text CHECK (phase IS NULL OR length(phase) <= 80),          -- what the worker is writing (progress, separate transactions)
+  progress      integer NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 100),
+  counts        jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(counts) = 'object' AND pg_column_size(counts) <= 16384),
+  file_count    integer CHECK (file_count IS NULL OR file_count >= 0),
+  size_bytes    bigint CHECK (size_bytes IS NULL OR size_bytes >= 0),
+  filename      text CHECK (filename IS NULL OR length(filename) <= 200),
+  storage_key   text CHECK (storage_key IS NULL OR storage_key LIKE 'tenants/' || tenant_id::text || '/%'),
+  error         text CHECK (error IS NULL OR length(error) <= 500),
+  started_at    timestamptz,
+  completed_at  timestamptz,
+  expires_at    timestamptz,
+  FOREIGN KEY (tenant_id, requested_by) REFERENCES app.user_account (tenant_id, id),
+  CONSTRAINT data_export_file_state CHECK ((status = 'succeeded') = (storage_key IS NOT NULL) OR status = 'expired'),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  created_by  uuid,
+  updated_by  uuid,
+  archived_at timestamptz,
+  version     integer NOT NULL DEFAULT 1,
+  UNIQUE (tenant_id, id)
+);
+CREATE UNIQUE INDEX data_export_one_active_idx ON app.data_export (tenant_id, (true)) WHERE status IN ('queued','running');  -- one at a time per organisation
+CREATE INDEX data_export_expiry_idx ON app.data_export (tenant_id, expires_at) WHERE status = 'succeeded';
 CREATE INDEX maintenance_asset_idx  ON app.maintenance_record (tenant_id, asset_id, reported_at DESC, id DESC);
 CREATE INDEX maintenance_open_idx   ON app.maintenance_record (tenant_id, status, reported_at DESC)
   WHERE status IN ('open','in_progress') AND archived_at IS NULL;

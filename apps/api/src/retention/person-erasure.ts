@@ -68,7 +68,8 @@ async function isLastAdministrator(trx: Tx, userId: string): Promise<boolean> {
  * transaction under the organisation's RLS context, recorded in the control-plane operator audit
  * (`operator.person.erased`, ids and counts only) in the same transaction.
  *
- * Deleted: the person's own attachments (and their stored files, through the storage port, first); for a login:
+ * Deleted: the person's own attachments (and their stored files, through the storage port, first), every full data
+ * export archive of the organisation with its row (each one contains the person; M4-SHA-02); for a login:
  * every sign-in row (email lookup, password, MFA factors and codes, sessions and phone tokens, reset, invitation
  * and MFA challenge tokens, external identities), the control-plane security events of this organisation that
  * name the address or the user, notifications and preferences, saved views, role assignments, API keys the
@@ -78,7 +79,8 @@ async function isLastAdministrator(trx: Tx, userId: string): Promise<boolean> {
  * archived).
  * Kept: custody, history, stocktake, stock and repair records and the audit log, which hold ids only and now show
  * "Erased person"; old audit diffs keep whatever text they recorded until the audit retention removes them.
- * Refused: a confirmation that does not repeat `who`, an organisation being purged, an unknown person, and the
+ * Refused: a confirmation that does not repeat `who`, an organisation being purged, an unknown person, a full data
+ * export still queued or running (it would write the person into a new archive), and the
  * organisation's last active administrator (make someone else administrator first).
  */
 export async function erasePerson(
@@ -109,12 +111,21 @@ export async function erasePerson(
         'This person is the only active administrator of the organisation. Make someone else administrator first.',
       );
     }
+    const [running] = await trx.$queryRaw<Array<{ n: number }>>`
+      select count(*)::int as n from app.data_export where status in ('queued', 'running')`;
+    if (Number(running?.n) > 0) {
+      throw new RetentionRefusedError(
+        'A full data export of the organisation is running. Erase the person when it has finished.',
+      );
+    }
     const keys = await trx.$queryRaw<Array<{ key: string }>>`
       select storage_key as key from app.attachment
        where entity_type = 'person' and entity_id = ${target.personId}::uuid and storage_key is not null
       union
       select thumb_key from app.attachment
-       where entity_type = 'person' and entity_id = ${target.personId}::uuid and thumb_key is not null`;
+       where entity_type = 'person' and entity_id = ${target.personId}::uuid and thumb_key is not null
+      union
+      select storage_key from app.data_export where storage_key is not null`;
     return { target, keys: keys.map((k) => k.key) };
   });
   if (!found) throw new RetentionRefusedError(`No person ${input.who} in ${input.slug}.`);
@@ -129,6 +140,8 @@ export async function erasePerson(
         if (n > 0) counts[table] = (counts[table] ?? 0) + n;
       };
       const personId = target.personId;
+      // every existing full data export archive of the organisation contains the person: gone, with its row
+      count('app.data_export', await trx.$executeRaw`delete from app.data_export`);
       count(
         'app.attachment',
         await trx.$executeRaw`

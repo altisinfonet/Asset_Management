@@ -2095,7 +2095,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     repeats the slug and the organisation is **suspended** (never an active one; a purge that failed half-way left
     it `pending_deletion` and may run again). The directory first says `pending_deletion` (no sign-in, request or job
     of it is served), then every stored file it points at is deleted through the storage port (attachments and their
-    thumbnails, export files, label sheets; first, so a failure leaves the rows that name them and the purge can run
+    thumbnails, export files, label sheets, the full data export archives of ED-63 with their `app.data_export` rows; first, so a failure leaves the rows that name them and the purge can run
     again), then **one transaction** deletes every row of every tenant table (read from the catalogue, so a table
     added later is covered) and its sign-in, overview and directory rows in **one statement** of writable CTEs (the
     foreign keys are checked at the end of the statement: neither table order nor a cycle matters) and writes the
@@ -2103,7 +2103,9 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     background jobs of the organisation fail at the worker as poisoned (unknown organisation, ids only in their payloads) and land in the dead-letter queue: none can act on it.
   - **Person erasure** (`cli person:erase --slug <slug> --person <id or email> --confirm <same>`), one transaction
     under the organisation's RLS context:
-    - **deleted:** the person's own attachments and their files; for a login, every sign-in row (email lookup,
+    - **deleted:** the person's own attachments and their files; **every existing full data export archive of the
+      organisation (ED-63) with its row**: each one contains the person, and a person's erasure cannot cut them out of
+      a zip (an administrator can export again afterwards, without them); for a login, every sign-in row (email lookup,
       password, MFA factors and recovery codes, browser sessions and phone tokens, phone codes, reset, invitation and
       MFA-challenge tokens, external identities), the organisation's control-plane security events naming the address
       or the user, the person's notifications, deliveries and preferences, saved views, role assignments, the API keys
@@ -2116,9 +2118,10 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
       **audit log** unchanged: they hold ids, which now resolve to "Erased person". The audit trail's integrity is
       kept as the architecture asks (the retention role never updates the log; ADR 0004 section 2); the text of old
       audit diffs (a name or address typed into a profile change) stays until the audit retention drops its month.
-      Import rows (ED-25, 30 days), export files (their sweep) and an undelivered mail (encrypted, cleared once sent)
+      Import rows (ED-25, 30 days), list export files (their sweep) and an undelivered mail (encrypted, cleared once sent)
       expire on their own schedules;
     - **refused:** a confirmation that does not repeat the person, an unknown person, an organisation being purged,
+      a full data export still queued or running (it would write the person into a new archive: erase once it ended),
       and the organisation's **last active administrator** (make someone else administrator first).
   - **Audit:** the **control-plane operator audit** (`identity.operator_audit`), written by `app_retention` in the same
     transaction as the change: `operator.organisation.purged` (slug, rows per table, files), `operator.person.erased`

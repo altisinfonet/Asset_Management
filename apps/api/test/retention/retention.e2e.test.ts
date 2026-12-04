@@ -137,6 +137,26 @@ async function seed(tenancy: TenancyService, storage: FakeStorageAdapter, t: Ten
       storage.putObject(key, 'jpg', 'image/jpeg');
       keys.push(key);
     }
+    // a finished full data export (M4-SHA-02) with its archive in storage
+    const admin = await trx.user_account.findFirstOrThrow({
+      where: { email: t.adminEmail },
+      select: { id: true },
+    });
+    const exportId = uuidv7();
+    const archive = newObjectKey(t.tenantId, { objectId: exportId });
+    await trx.data_export.create({
+      data: {
+        id: exportId,
+        tenant_id: t.tenantId,
+        requested_by: admin.id,
+        status: 'succeeded',
+        storage_key: archive,
+        filename: 'export.zip',
+        size_bytes: 3,
+      },
+    });
+    storage.putObject(archive, 'zip', 'application/zip');
+    keys.push(archive);
   });
   return { keys, personId };
 }
@@ -256,6 +276,7 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
         expect(result.objects).toBe(seededA.keys.length);
         expect(result.rows['app.tenant']).toBe(1);
         expect(result.rows['app.asset']).toBe(1);
+        expect(result.rows['app.data_export']).toBe(1);
         expect(result.rows['app.audit_log']).toBeGreaterThan(0);
         expect(result.rows['identity.credential']).toBe(1);
         expect(result.rows['identity.tenant_directory']).toBe(1);
@@ -301,6 +322,27 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
             { slug: B.slug, who: B.adminEmail, confirm: 'x', actor },
           ),
         ).rejects.toBeInstanceOf(RetentionRefusedError);
+        // a full data export still running would write the person into a new archive
+        const queued = uuidv7();
+        const ownerTx = (sql: string, params: unknown[]) =>
+          withClient(env.migratorUrl!, async (c) => {
+            await c.query('begin');
+            await c.query(`select set_config('app.tenant_id', $1, true)`, [B.tenantId]);
+            await c.query(sql, params);
+            await c.query('commit');
+          });
+        await ownerTx(
+          `insert into app.data_export (id, tenant_id, requested_by, status)
+           select $1, $2, id, 'queued' from app.user_account where email = $3`,
+          [queued, B.tenantId, B.adminEmail],
+        );
+        await expect(
+          erasePerson(
+            { retention, storage },
+            { slug: B.slug, who: seededB.personId, confirm: seededB.personId, actor },
+          ),
+        ).rejects.toThrow(/data export of the organisation is running/);
+        await ownerTx('delete from app.data_export where id = $1', [queued]);
       });
 
       it("deletes the person's sign-in and personal rows, anonymises them, keeps the audit trail and everybody else", async () => {
@@ -356,6 +398,10 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
         expect(result.deleted['identity.mfa_recovery_code']).toBeGreaterThan(0);
         expect(result.deleted['app.attachment']).toBe(1);
         expect(storage.objects.has(xPerson.key)).toBe(false);
+        // the organisation's export archive contained the person: gone, with its row
+        expect(result.deleted['app.data_export']).toBe(1);
+        expect(storage.objects.has(seededB.keys[2]!)).toBe(false);
+        expect(result.objects).toBe(2);
 
         await withClient(env.migratorUrl!, async (c) => {
           for (const t of SIGN_IN) {

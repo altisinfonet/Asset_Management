@@ -74,10 +74,13 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
   - the scheduler's daily partition job now also **drops the months past retention**: audit log after
     **`AUDIT_LOG_RETENTION_MONTHS`** (default 36), asset history after **`ASSET_HISTORY_RETENTION_MONTHS`** (default 84);
   - **`cli tenant:purge --slug <slug> --confirm <slug>`**: the offboarding purge of a **suspended** organisation
-    (an active one is refused): its stored files, every row, its sign-ins and its directory entry, in one transaction;
+    (an active one is refused): its stored files (export archives included), every row, its sign-ins and its
+    directory entry, in one transaction;
   - **`cli person:erase --slug <slug> --person <id or email> --confirm <the same>`**: erases one person on request
     (DPDP Act): sign-ins and personal rows deleted, the person and the login renamed "Erased person" with every
-    personal field emptied, custody, history and the audit log kept; the organisation's only administrator is refused;
+    personal field emptied, custody, history and the audit log kept; the organisation's existing full data
+    export archives deleted too (they contain the person; refused while an export runs); the organisation's only
+    administrator is refused;
   - **`cli retention:run`**: the partition drop, now.
 - **First-run set-up guide** (M4-TOPS-03, ED-60; branch `worktree-agent-a9aa1e3a25dee26d1`, [AUDIT.md](AUDIT.md) B.56): when the
   invited owner of a new organisation signs in for the first time, the web takes them to **Settings > Set-up guide**:

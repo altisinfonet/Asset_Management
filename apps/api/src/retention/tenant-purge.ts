@@ -54,14 +54,15 @@ const ident = (name: string): Prisma.Sql => {
 
 /**
  * Every object key the organisation's rows point at: attachment originals and thumbnails, export files, label
- * sheets. Read under its own RLS context.
+ * sheets, full data export archives (M4-SHA-02). Read under its own RLS context.
  */
 export async function tenantObjectKeys(trx: Tx): Promise<string[]> {
   const rows = await trx.$queryRaw<Array<{ key: string }>>`
     select storage_key as key from app.attachment where storage_key is not null
     union select thumb_key from app.attachment where thumb_key is not null
     union select storage_key from app.export_job where storage_key is not null
-    union select storage_key from app.label_batch where storage_key is not null`;
+    union select storage_key from app.label_batch where storage_key is not null
+    union select storage_key from app.data_export where storage_key is not null`;
   return rows.map((r) => r.key);
 }
 

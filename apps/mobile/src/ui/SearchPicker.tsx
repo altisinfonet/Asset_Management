@@ -115,7 +115,8 @@ export function SearchPicker({
           }}
         >
           {icon ? <Icon name={icon} size={18} color={t.colors.muted} /> : null}
-          <View style={{ flex: 1, minWidth: 120 }}>
+          {/* Narrow, so Change and Remove stay on its row on a phone (they wrap with large text). */}
+          <View style={{ flex: 1, minWidth: 64 }}>
             <Text testID={testID ? `${testID}-value` : undefined} style={t.font.medium}>
               {value.label}
             </Text>
@@ -150,8 +151,8 @@ export function SearchPicker({
                 alignItems: 'center',
                 gap: 6,
                 minHeight: REMOVE_TARGET,
-                paddingLeft: t.space[3],
-                paddingRight: t.space[4],
+                paddingLeft: t.space[2],
+                paddingRight: t.space[3],
                 borderRadius: t.radius.full,
                 borderWidth: 1.5,
                 borderColor: t.colors.borderStrong,

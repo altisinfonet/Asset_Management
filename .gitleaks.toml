@@ -64,3 +64,27 @@ paths = [
   '''(^|/)apps/api/test/isolation/labels-isolation\.e2e\.test\.ts$''',
 ]
 regexes = ['''thermal-2x1in-qr''', '''tenants/other/2026/x''']
+
+[[allowlists]]
+description = "Test fixture: a made-up invitation-link secret ('Zx9-invitation-secret_abc') in the log-masking unit test of SR-07 (ED-65), which proves such secrets are redacted"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''(^|/)apps/api/src/logging/logger\.test\.ts$''']
+regexes = ['''Zx9-invitation-secret_abc''']
+
+[[allowlists]]
+description = "Mock data: made-up licence keys of the web mock API's demo licences (M5-LIC, ED-66), e.g. 'M365-ACME-7Q4K-PL2X-99ZT'; the mock never talks to a real server"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''(^|/)apps/web/src/mocks/license-handlers\.ts$''']
+regexes = ['''key: '[A-Z0-9]+(-[A-Z0-9]+){3,5}',?$''']
+
+[[allowlists]]
+description = "Demo seed: the alphabet the seed draws its clearly fake 'DEMO-XXXXX-...' licence keys from (apps/api/src/seed/licenses.ts, M5-LIC demo data); not a key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''(^|/)apps/api/src/seed/licenses\.ts$''']
+regexes = ['''KEY_ALPHABET = 'BCDFGHJKMNPQRTVWXY2346789''']

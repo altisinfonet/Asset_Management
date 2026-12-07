@@ -106,6 +106,22 @@ const envSchema = z
     IMPORT_MAX_CONCURRENT: z.coerce.number().int().min(1).max(20).default(2),
     // ED-25: how long a finished import keeps its rows (the cells of the file), samples and uploaded file.
     IMPORT_ROW_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
+    /**
+     * M5-SNIPE-01 (ED-71): outbound HTTP to customer-supplied URLs (the Snipe-IT importer, later webhooks) refuses
+     * private, loopback, link-local and metadata addresses. A self-hosted installation whose source sits on its own
+     * network lists it here: comma-separated `host`, `host:port` (as written in the URL) or CIDR ranges
+     * (`10.0.0.0/8`). Empty = no exception (the Cloud default).
+     */
+    OUTBOUND_PRIVATE_ALLOWLIST: z.string().max(2000).default(''),
+    /** M5-SNIPE-01: per-request timeout of outbound HTTP calls, in milliseconds. */
+    OUTBOUND_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(30_000),
+    /** M5-SNIPE-02: the largest file the Snipe-IT importer downloads per attachment (bytes; the tenant cap still applies). */
+    SNIPEIT_MAX_FILE_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(1024 * 1024 * 1024)
+      .default(25 * 1024 * 1024),
     // M4-SHA-02 (ED-63): a full data-export archive is deleted this many days after it was written.
     DATA_EXPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     /** ClamAV daemon (clamd, TCP). Without it uploads cannot be scanned; see SCAN_REQUIRED. */

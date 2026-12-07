@@ -34,6 +34,7 @@ export const PERMISSIONS = [
   'export:run',
   'import:read',
   'import:run',
+  'integration:manage',
   'license:manage',
   'license:read',
   'license:reveal',
@@ -183,6 +184,9 @@ export const ORG_ONLY_PERMISSIONS: readonly string[] = [
   'audit:read',
   'catalog:manage',
   'department:manage',
+  // M5-SNIPE-05 (ED-71): connections to outside systems hold organisation credentials, and a Snipe-IT import writes
+  // the whole registry (people, catalogue, licences): an org-wide Administrator only
+  'integration:manage',
   // M5-LIC (ED-66): licences are organisation-wide records (seats span every site): managing them and seeing a
   // key need an org-wide assignment; READING them does not (a scoped reader sees only the seats held inside the scope)
   'license:manage',

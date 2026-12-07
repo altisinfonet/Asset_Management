@@ -107,6 +107,8 @@ tags:
     description: Fixed label templates and PDF label sheets.
   - name: Imports
     description: CSV/XLSX imports (assets, people, locations, departments, licences and licence seats; Google Admin ChromeOS preset) with a mandatory dry run.
+  - name: Integrations
+    description: "Connections to outside systems with encrypted credentials, and the Snipe-IT importer (M5-SNIPE, ED-71): URL and API token, connection test, a dry run of the whole migration through the import machinery, progress, resume and a reconciliation report. Administrators only (`integration:manage`)."
   - name: Attachments
     description: File metadata and presigned upload/download.
   - name: Audit
@@ -8443,6 +8445,730 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/integrations/connections:
+    get:
+      tags:
+        - Integrations
+      operationId: listIntegrationConnections
+      summary: List saved connections
+      description: |-
+        The SAVED connections, by label. One-off connections of runs are not listed. The credential is never part of an answer.
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of connections.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrationConnectionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    post:
+      tags:
+        - Integrations
+      operationId: createIntegrationConnection
+      summary: Save a connection
+      description: |-
+        Saves a connection for repeat imports (the explicit opt-in). The token is encrypted (envelope encryption bound to the organisation and the connection) and never returned. Audited as `integration_connection.created` (without the token).
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntegrationConnectionCreate"
+            example:
+              provider: snipeit
+              label: Snipe-IT production
+              base_url: https://snipe.example.com
+              token: DEMO-SNIPE-TOKEN
+      responses:
+        "201":
+          description: The connection.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrationConnection"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/integrations/connections/{id}:
+    get:
+      tags:
+        - Integrations
+      operationId: getIntegrationConnection
+      summary: Get a connection
+      description: Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The connection.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrationConnection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    patch:
+      tags:
+        - Integrations
+      operationId: updateIntegrationConnection
+      summary: Edit a connection
+      description: |-
+        Label, address, request budget or a new token. A new `base_url` needs a new `token` in the same request (422 otherwise). Audited as `integration_connection.updated` (`token_changed: true`, never the token).
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntegrationConnectionUpdate"
+      responses:
+        "200":
+          description: The connection.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrationConnection"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    delete:
+      tags:
+        - Integrations
+      operationId: deleteIntegrationConnection
+      summary: Delete a connection
+      description: |-
+        Deletes the connection and its encrypted credential (not archived). Runs that used it keep their reports; one still running fails with `integration-connection-missing` at its next step. Audited as `integration_connection.deleted`.
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/integrations/connections/{id}/test:
+    post:
+      tags:
+        - Integrations
+      operationId: testIntegrationConnection
+      summary: Test a saved connection
+      description: |-
+        Asks the Snipe-IT API for one asset with the stored token. The answer is 200 whether or not the test passed (`ok`, `kind`, `message`); the outcome is stored on the connection (`last_test_*`).
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: The outcome.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnipeItTestResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/integrations/snipeit/runs:
+    get:
+      tags:
+        - Integrations
+      operationId: listSnipeItRuns
+      summary: List Snipe-IT runs
+      description: Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of runs, newest first.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnipeItRunList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    post:
+      tags:
+        - Integrations
+      operationId: createSnipeItRun
+      summary: Start a Snipe-IT import
+      description: |-
+        Starts a run in `fetching`: the worker reads the selected object types from the Snipe-IT API in dependency order (fieldsets and custom fields, status labels, suppliers, companies, categories, manufacturers, models, departments, locations, users, assets, accessories, consumables, licences and their seats, maintenances; then the activity report when `include_history`), 500 rows a page at the connection's rate, waiting out `429` answers (`Retry-After`), with a checkpoint per object type and page so a restart resumes where it stopped. Nothing is written to the registry. Then call `dry-run`.
+
+        With `connection` (URL and token) the run gets a one-off connection, deleted when the run completes or is cancelled, unless `save: true`. A `connection_id` that does not exist is `422`.
+
+        Every phase is a background job: poll `GET /v1/integrations/snipeit/runs/{id}` (`state`, `progress`, `counts`). Reading the source writes nothing to the registry; neither does the dry run.
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SnipeItRunCreate"
+            example:
+              connection:
+                base_url: https://snipe.example.com
+                token: DEMO-SNIPE-TOKEN
+              include_history: true
+      responses:
+        "202":
+          description: Run started.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnipeItRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "Another Snipe-IT run of the organisation is still running. Codes: `import-quota-exceeded`, `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/import-quota-exceeded
+                title: import quota exceeded
+                status: 409
+                code: import-quota-exceeded
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - import-quota-exceeded
+            - conflict
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/integrations/snipeit/runs/{id}:
+    get:
+      tags:
+        - Integrations
+      operationId: getSnipeItRun
+      summary: Get a Snipe-IT run
+      description: |-
+        State, progress, the reconciliation report (`counts`: source / staged / dry run / commit, with reasons, per object type), the child imports and the estimate.
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The run.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnipeItRun"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/integrations/snipeit/runs/{id}/cancel:
+    post:
+      tags:
+        - Integrations
+      operationId: cancelSnipeItRun
+      summary: Cancel a Snipe-IT run
+      description: |-
+        A waiting run is `cancelled` at once; a running one stops after its current step (records already imported stay). The staged objects and a one-off connection are deleted.
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: The run.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnipeItRun"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The run is not in a state that allows this (`import-wrong-state`), the digest is not the reviewed dry run (`import-stale-dry-run`), or its connection is gone (`integration-connection-missing`). Codes: `import-wrong-state`, `import-stale-dry-run`, `integration-connection-missing`, `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/import-wrong-state
+                title: import wrong state
+                status: 409
+                code: import-wrong-state
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - import-wrong-state
+            - import-stale-dry-run
+            - integration-connection-missing
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/integrations/snipeit/runs/{id}/commit:
+    post:
+      tags:
+        - Integrations
+      operationId: commitSnipeItRun
+      summary: Import the reviewed dry run
+      description: |-
+        Only in `dry_run_done` with the reviewed `dry_run_digest`. Imports stage by stage in dependency order; each record stage checks its rows again against what the earlier stages created (a dry run of the child import), then commits it. Objects imported by an earlier run of the same Snipe-IT instance are UPDATED, never created twice (`external_source = snipeit`, the crosswalk). A failure of one object is recorded with its reason and does not stop the run; the run resumes after a restart from its checkpoint. On completion a one-off connection is deleted.
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SnipeItRunCommit"
+      responses:
+        "202":
+          description: Import queued.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnipeItRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The run is not in a state that allows this (`import-wrong-state`), the digest is not the reviewed dry run (`import-stale-dry-run`), or its connection is gone (`integration-connection-missing`). Codes: `import-wrong-state`, `import-stale-dry-run`, `integration-connection-missing`, `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/import-wrong-state
+                title: import wrong state
+                status: 409
+                code: import-wrong-state
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - import-wrong-state
+            - import-stale-dry-run
+            - integration-connection-missing
+            - conflict
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/integrations/snipeit/runs/{id}/dry-run:
+    post:
+      tags:
+        - Integrations
+      operationId: startSnipeItDryRun
+      summary: Dry run the whole migration
+      description: |-
+        From `fetched` or `dry_run_done`. Builds one child import per record type (locations, users -> people, assets, licences, licence seats; source `snipeit`) from the staged objects and runs each through the import dry run (M2-IMP); the reference data (custom fields, status labels, suppliers, categories, manufacturers, models, departments) and accessories, consumables and maintenances are planned by the run. No registry data is changed. Ends in `dry_run_done` with `dry_run_digest` and the per-object plan.
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "202":
+          description: Dry run queued.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnipeItRun"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The run is not in a state that allows this (`import-wrong-state`), the digest is not the reviewed dry run (`import-stale-dry-run`), or its connection is gone (`integration-connection-missing`). Codes: `import-wrong-state`, `import-stale-dry-run`, `integration-connection-missing`, `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/import-wrong-state
+                title: import wrong state
+                status: 409
+                code: import-wrong-state
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - import-wrong-state
+            - import-stale-dry-run
+            - integration-connection-missing
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/integrations/snipeit/runs/{id}/resume:
+    post:
+      tags:
+        - Integrations
+      operationId: resumeSnipeItRun
+      summary: Resume a failed run
+      description: |-
+        A `failed` run goes back to the phase it failed in and continues from its checkpoint (after the source was unreachable, the token was renewed on a saved connection, ...). Needs its connection (`integration-connection-missing` otherwise).
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "202":
+          description: Run resumed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnipeItRun"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The run is not in a state that allows this (`import-wrong-state`), the digest is not the reviewed dry run (`import-stale-dry-run`), or its connection is gone (`integration-connection-missing`). Codes: `import-wrong-state`, `import-stale-dry-run`, `integration-connection-missing`, `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/import-wrong-state
+                title: import wrong state
+                status: 409
+                code: import-wrong-state
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - import-wrong-state
+            - import-stale-dry-run
+            - integration-connection-missing
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/integrations/snipeit/test:
+    post:
+      tags:
+        - Integrations
+      operationId: testSnipeItConnection
+      summary: Test a Snipe-IT URL and token
+      description: |-
+        Tests an address and token without saving anything: one request for one asset. 200 whether or not the test passed; `estimate` is computed from the asset count. The token is not stored and not logged.
+
+        Requires permission `integration:manage`.
+      x-permission: integration:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SnipeItTestRequest"
+            example:
+              base_url: https://snipe.example.com
+              token: DEMO-SNIPE-TOKEN
+      responses:
+        "200":
+          description: The outcome.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnipeItTestResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
         "426":
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
@@ -17610,6 +18336,7 @@ components:
         - asset-not-deployable
         - insufficient-stock
         - stock-on-hand
+        - integration-connection-missing
         - no-free-seat
         - no-loaner-available
         - import-stale-dry-run
@@ -25278,6 +26005,8 @@ components:
             - csv
             - xlsx
             - google_admin_csv
+            - snipeit
+          description: "`snipeit`: a child import of a Snipe-IT run (M5-SNIPE-02, ED-71), whose rows the run built from the objects it read; its dry run and commit are driven by the run."
         preset_key:
           type:
             - string
@@ -26018,6 +26747,630 @@ components:
           format: uuid
       required:
         - template_id
+      additionalProperties: false
+    IntegrationConnection:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        provider:
+          type: string
+          enum:
+            - snipeit
+        label:
+          type: string
+          maxLength: 100
+        base_url:
+          type: string
+        has_credential:
+          type: boolean
+          description: A credential is stored (always true; the credential itself is never returned).
+        saved:
+          type: boolean
+          description: Kept for repeat imports (the admin opted in). A one-off connection is deleted when its run completes or is cancelled.
+        rate_per_minute:
+          type: integer
+        page_size:
+          type: integer
+        last_tested_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        last_test_ok:
+          type:
+            - boolean
+            - "null"
+        last_test_detail:
+          type:
+            - string
+            - "null"
+        created_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - provider
+        - label
+        - base_url
+        - has_credential
+        - saved
+        - rate_per_minute
+        - page_size
+        - last_tested_at
+        - last_test_ok
+        - last_test_detail
+        - created_by
+        - created_at
+        - updated_at
+    IntegrationConnectionList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntegrationConnection"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
+    IntegrationConnectionCreate:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+            - snipeit
+        label:
+          type: string
+          minLength: 1
+          maxLength: 100
+        base_url:
+          type: string
+          minLength: 8
+          maxLength: 2000
+          description: The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only).
+        token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          writeOnly: true
+          description: The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`).
+        rate_per_minute:
+          type: integer
+          minimum: 1
+          maximum: 6000
+          default: 120
+          description: "Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its `API_THROTTLE_PER_MINUTE`)."
+        page_size:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          default: 500
+          description: Rows per page (Snipe-IT default maximum 500, its `MAX_RESULTS`).
+      required:
+        - provider
+        - label
+        - base_url
+        - token
+      additionalProperties: false
+      description: A SAVED connection (the explicit opt-in to keep the credential for repeat imports).
+    IntegrationConnectionUpdate:
+      type: object
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 100
+        base_url:
+          type: string
+          minLength: 8
+          maxLength: 2000
+          description: The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only).
+        token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          writeOnly: true
+          description: The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`).
+        rate_per_minute:
+          type: integer
+          minimum: 1
+          maximum: 6000
+        page_size:
+          type: integer
+          minimum: 1
+          maximum: 5000
+      additionalProperties: false
+      description: A new `base_url` needs a new `token` in the same request (the stored token is never sent to another address).
+    SnipeItEstimate:
+      type: object
+      properties:
+        requests:
+          type: integer
+          description: Requests of the bulk stages (lists, licence seats).
+        minutes:
+          type: integer
+          description: At the connection's rate.
+        history_requests:
+          type: integer
+        history_minutes:
+          type: integer
+          description: The optional history stage (`/reports/activity`).
+        files_requests:
+          type: integer
+        files_minutes:
+          type: integer
+          description: The optional files stage (one listing per asset, one download per file).
+        per_asset_history_minutes:
+          type: integer
+          description: "For comparison: one history request per asset (the source we do NOT use; about 42 minutes for 5,000 assets at 120 a minute)."
+        exact:
+          type: boolean
+          description: false = from the asset count only (before the run read the source); true = from the counts the run read.
+      required:
+        - requests
+        - minutes
+        - history_requests
+        - history_minutes
+        - files_requests
+        - files_minutes
+        - per_asset_history_minutes
+        - exact
+    SnipeItTestRequest:
+      type: object
+      properties:
+        base_url:
+          type: string
+          minLength: 8
+          maxLength: 2000
+          description: The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only).
+        token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          writeOnly: true
+          description: The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`).
+        rate_per_minute:
+          type: integer
+          minimum: 1
+          maximum: 6000
+          default: 120
+          description: "Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its `API_THROTTLE_PER_MINUTE`)."
+        page_size:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          default: 500
+          description: Rows per page (Snipe-IT default maximum 500, its `MAX_RESULTS`).
+      required:
+        - base_url
+        - token
+      additionalProperties: false
+    SnipeItTestResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        kind:
+          type:
+            - string
+            - "null"
+          enum:
+            - invalid-url
+            - blocked-address
+            - dns
+            - tls
+            - timeout
+            - network
+            - too-large
+            - unauthorized
+            - forbidden
+            - not-found
+            - not-snipeit
+            - throttled
+            - server
+            - null
+          description: "Why it failed: `invalid-url`, `blocked-address` (private network, not allow-listed), `dns`, `tls`, `timeout`, `network`, `unauthorized` (token refused, 401), `forbidden` (the token may not read assets), `not-found` / `not-snipeit` (no Snipe-IT API at that address), `throttled`, `server`."
+        message:
+          type: string
+          description: A plain sentence for the admin.
+        assets_total:
+          type:
+            - integer
+            - "null"
+          description: Assets the token can read.
+        estimate:
+          oneOf:
+            - $ref: "#/components/schemas/SnipeItEstimate"
+            - type: "null"
+      required:
+        - ok
+        - kind
+        - message
+        - assets_total
+        - estimate
+    SnipeItReason:
+      type: object
+      properties:
+        phase:
+          type: string
+          enum:
+            - fetch
+            - dry_run
+            - commit
+        code:
+          type: string
+        message:
+          type: string
+        n:
+          type: integer
+      required:
+        - phase
+        - code
+        - message
+        - n
+    SnipeItObjectCounts:
+      type: object
+      properties:
+        source:
+          type:
+            - integer
+            - "null"
+          description: Objects the Snipe-IT API reported (`total`).
+        staged:
+          type: integer
+          description: Objects the run read and staged.
+        plan:
+          type: object
+          properties:
+            create:
+              type: integer
+            update:
+              type: integer
+            skip:
+              type: integer
+            error:
+              type: integer
+          required:
+            - create
+            - update
+            - skip
+            - error
+          description: The dry run.
+        result:
+          type: object
+          properties:
+            created:
+              type: integer
+            updated:
+              type: integer
+            skipped:
+              type: integer
+            error:
+              type: integer
+          required:
+            - created
+            - updated
+            - skipped
+            - error
+          description: The commit.
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/SnipeItReason"
+          description: Why objects were skipped or failed, with counts.
+      required:
+        - source
+        - staged
+        - plan
+        - result
+        - reasons
+    SnipeItRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+            - fetching
+            - fetched
+            - dry_running
+            - dry_run_done
+            - committing
+            - completed
+            - failed
+            - cancelled
+          description: fetching (reading the source) -> fetched -> dry_running -> dry_run_done -> committing -> completed; `failed` (resumable with `POST .../resume` while the connection exists) and `cancelled` end it.
+        failed_phase:
+          type:
+            - string
+            - "null"
+          enum:
+            - fetching
+            - dry_running
+            - committing
+            - null
+        connection_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Null once the connection is deleted (a one-off connection is deleted when the run completes or is cancelled).
+        base_url:
+          type: string
+        objects:
+          type: array
+          items:
+            type: string
+            enum:
+              - custom_fields
+              - status_labels
+              - suppliers
+              - companies
+              - categories
+              - manufacturers
+              - models
+              - departments
+              - locations
+              - users
+              - assets
+              - accessories
+              - consumables
+              - licenses
+              - maintenances
+        include_history:
+          type: boolean
+        include_files:
+          type: boolean
+        stage:
+          type:
+            - string
+            - "null"
+          description: The object type being read or imported.
+        progress:
+          type: object
+          properties:
+            phase:
+              type:
+                - string
+                - "null"
+              enum:
+                - fetch
+                - dry_run
+                - commit
+                - null
+            stage:
+              type:
+                - string
+                - "null"
+            done:
+              type: integer
+            total:
+              type: integer
+            percent:
+              type: integer
+              minimum: 0
+              maximum: 100
+          required:
+            - phase
+            - stage
+            - done
+            - total
+            - percent
+        counts:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/SnipeItObjectCounts"
+          description: The reconciliation report, by object type (`custom_fields`, `status_labels`, `suppliers`, `companies`, `categories`, `manufacturers`, `models`, `departments`, `locations`, `users`, `assets`, `accessories`, `consumables`, `licenses`, `maintenances`, `license_seats`, `files`, `history`).
+        child_imports:
+          type: object
+          additionalProperties:
+            type: string
+            format: uuid
+          description: "The child imports (source `snipeit`) by entity type: open `GET /v1/imports/{id}` and its rows for the row-level dry run."
+        estimate:
+          oneOf:
+            - $ref: "#/components/schemas/SnipeItEstimate"
+            - type: "null"
+        requests_made:
+          type: integer
+        throttled:
+          type: integer
+          description: Answers 429 the run waited out (`Retry-After`).
+        next_request_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Set while the run waits (throttled or rate limit).
+        dry_run_digest:
+          type:
+            - string
+            - "null"
+          description: Digest of the reviewed dry run; quote it to commit.
+        cancel_requested:
+          type: boolean
+        error:
+          type:
+            - string
+            - "null"
+        requested_by:
+          type: string
+          format: uuid
+        started_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        fetched_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        dry_run_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        committed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        finished_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - state
+        - failed_phase
+        - connection_id
+        - base_url
+        - objects
+        - include_history
+        - include_files
+        - stage
+        - progress
+        - counts
+        - child_imports
+        - estimate
+        - requests_made
+        - throttled
+        - next_request_at
+        - dry_run_digest
+        - cancel_requested
+        - error
+        - requested_by
+        - started_at
+        - fetched_at
+        - dry_run_at
+        - committed_at
+        - finished_at
+        - created_at
+        - updated_at
+    SnipeItRunList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SnipeItRun"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
+    SnipeItRunCreate:
+      type: object
+      properties:
+        connection_id:
+          type: string
+          format: uuid
+          description: A saved connection.
+        connection:
+          type: object
+          properties:
+            base_url:
+              type: string
+              minLength: 8
+              maxLength: 2000
+              description: The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only).
+            token:
+              type: string
+              minLength: 1
+              maxLength: 4096
+              writeOnly: true
+              description: The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`).
+            label:
+              type: string
+              minLength: 1
+              maxLength: 100
+            save:
+              type: boolean
+              default: false
+              description: "Keep the connection (and its encrypted token) for repeat imports. Default false: the connection is deleted when the run completes or is cancelled."
+            rate_per_minute:
+              type: integer
+              minimum: 1
+              maximum: 6000
+              default: 120
+              description: "Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its `API_THROTTLE_PER_MINUTE`)."
+            page_size:
+              type: integer
+              minimum: 1
+              maximum: 5000
+              default: 500
+              description: Rows per page (Snipe-IT default maximum 500, its `MAX_RESULTS`).
+          required:
+            - base_url
+            - token
+          additionalProperties: false
+        objects:
+          type: array
+          items:
+            type: string
+            enum:
+              - custom_fields
+              - status_labels
+              - suppliers
+              - companies
+              - categories
+              - manufacturers
+              - models
+              - departments
+              - locations
+              - users
+              - assets
+              - accessories
+              - consumables
+              - licenses
+              - maintenances
+          minItems: 1
+          uniqueItems: true
+          description: What to import (default all). Licence seats come with `licenses`. Dependencies are read too when needed (assets need their models, categories, status labels, locations and users).
+        include_history:
+          type: boolean
+          default: false
+          description: Also import the check-out / check-in history of the assets into their timeline (from `/reports/activity`).
+        include_files:
+          type: boolean
+          default: false
+          description: Also download the files attached to assets (one listing per asset; each file is virus-scanned like an upload).
+      additionalProperties: false
+      oneOf:
+        - required:
+            - connection_id
+        - required:
+            - connection
+    SnipeItRunCommit:
+      type: object
+      properties:
+        dry_run_digest:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      required:
+        - dry_run_digest
       additionalProperties: false
     ModelStockCounts:
       type: object
@@ -28758,6 +30111,10 @@ x-problem-codes:
     status:
       - 409
     description: "A consumable or accessory cannot be archived while stock is on hand: record a correction (consumable) or set `qty_total` (accessory) to 0 first. `qty_on_hand` says how much is left."
+  integration-connection-missing:
+    status:
+      - 409
+    description: "The run has no connection any more (it was deleted, or the one-off connection of a finished or long-failed run was purged): start a new run with the URL and token."
   no-free-seat:
     status:
       - 409

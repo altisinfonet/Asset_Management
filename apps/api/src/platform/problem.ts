@@ -88,6 +88,7 @@ export const PROBLEM_CATALOG = {
   // Archive refused while units are on the shelf (AT-034, ED-67)
   'stock-on-hand': { status: 409, title: 'Stock still on hand' },
   // Licences (M5-LIC, ED-66)
+  'integration-connection-missing': { status: 409, title: 'The connection is gone' },
   'no-free-seat': { status: 409, title: 'No free licence seat' },
   // Imports (M2 wave 3; openapi x-problem-codes)
   'import-stale-dry-run': { status: 409, title: 'The dry run is out of date' },

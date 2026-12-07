@@ -2233,6 +2233,250 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integrations/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List saved connections
+         * @description The SAVED connections, by label. One-off connections of runs are not listed. The credential is never part of an answer.
+         *
+         *     Requires permission `integration:manage`.
+         */
+        get: operations["listIntegrationConnections"];
+        put?: never;
+        /**
+         * Save a connection
+         * @description Saves a connection for repeat imports (the explicit opt-in). The token is encrypted (envelope encryption bound to the organisation and the connection) and never returned. Audited as `integration_connection.created` (without the token).
+         *
+         *     Requires permission `integration:manage`.
+         */
+        post: operations["createIntegrationConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a connection
+         * @description Requires permission `integration:manage`.
+         */
+        get: operations["getIntegrationConnection"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a connection
+         * @description Deletes the connection and its encrypted credential (not archived). Runs that used it keep their reports; one still running fails with `integration-connection-missing` at its next step. Audited as `integration_connection.deleted`.
+         *
+         *     Requires permission `integration:manage`.
+         */
+        delete: operations["deleteIntegrationConnection"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a connection
+         * @description Label, address, request budget or a new token. A new `base_url` needs a new `token` in the same request (422 otherwise). Audited as `integration_connection.updated` (`token_changed: true`, never the token).
+         *
+         *     Requires permission `integration:manage`.
+         */
+        patch: operations["updateIntegrationConnection"];
+        trace?: never;
+    };
+    "/v1/integrations/connections/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a saved connection
+         * @description Asks the Snipe-IT API for one asset with the stored token. The answer is 200 whether or not the test passed (`ok`, `kind`, `message`); the outcome is stored on the connection (`last_test_*`).
+         *
+         *     Requires permission `integration:manage`.
+         */
+        post: operations["testIntegrationConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/snipeit/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Snipe-IT runs
+         * @description Requires permission `integration:manage`.
+         */
+        get: operations["listSnipeItRuns"];
+        put?: never;
+        /**
+         * Start a Snipe-IT import
+         * @description Starts a run in `fetching`: the worker reads the selected object types from the Snipe-IT API in dependency order (fieldsets and custom fields, status labels, suppliers, companies, categories, manufacturers, models, departments, locations, users, assets, accessories, consumables, licences and their seats, maintenances; then the activity report when `include_history`), 500 rows a page at the connection's rate, waiting out `429` answers (`Retry-After`), with a checkpoint per object type and page so a restart resumes where it stopped. Nothing is written to the registry. Then call `dry-run`.
+         *
+         *     With `connection` (URL and token) the run gets a one-off connection, deleted when the run completes or is cancelled, unless `save: true`. A `connection_id` that does not exist is `422`.
+         *
+         *     Every phase is a background job: poll `GET /v1/integrations/snipeit/runs/{id}` (`state`, `progress`, `counts`). Reading the source writes nothing to the registry; neither does the dry run.
+         *
+         *     Requires permission `integration:manage`.
+         */
+        post: operations["createSnipeItRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/snipeit/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a Snipe-IT run
+         * @description State, progress, the reconciliation report (`counts`: source / staged / dry run / commit, with reasons, per object type), the child imports and the estimate.
+         *
+         *     Requires permission `integration:manage`.
+         */
+        get: operations["getSnipeItRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/snipeit/runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a Snipe-IT run
+         * @description A waiting run is `cancelled` at once; a running one stops after its current step (records already imported stay). The staged objects and a one-off connection are deleted.
+         *
+         *     Requires permission `integration:manage`.
+         */
+        post: operations["cancelSnipeItRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/snipeit/runs/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import the reviewed dry run
+         * @description Only in `dry_run_done` with the reviewed `dry_run_digest`. Imports stage by stage in dependency order; each record stage checks its rows again against what the earlier stages created (a dry run of the child import), then commits it. Objects imported by an earlier run of the same Snipe-IT instance are UPDATED, never created twice (`external_source = snipeit`, the crosswalk). A failure of one object is recorded with its reason and does not stop the run; the run resumes after a restart from its checkpoint. On completion a one-off connection is deleted.
+         *
+         *     Requires permission `integration:manage`.
+         */
+        post: operations["commitSnipeItRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/snipeit/runs/{id}/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry run the whole migration
+         * @description From `fetched` or `dry_run_done`. Builds one child import per record type (locations, users -> people, assets, licences, licence seats; source `snipeit`) from the staged objects and runs each through the import dry run (M2-IMP); the reference data (custom fields, status labels, suppliers, categories, manufacturers, models, departments) and accessories, consumables and maintenances are planned by the run. No registry data is changed. Ends in `dry_run_done` with `dry_run_digest` and the per-object plan.
+         *
+         *     Requires permission `integration:manage`.
+         */
+        post: operations["startSnipeItDryRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/snipeit/runs/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a failed run
+         * @description A `failed` run goes back to the phase it failed in and continues from its checkpoint (after the source was unreachable, the token was renewed on a saved connection, ...). Needs its connection (`integration-connection-missing` otherwise).
+         *
+         *     Requires permission `integration:manage`.
+         */
+        post: operations["resumeSnipeItRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/snipeit/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a Snipe-IT URL and token
+         * @description Tests an address and token without saving anything: one request for one asset. 200 whether or not the test passed; `estimate` is computed from the asset count. The token is not stored and not logged.
+         *
+         *     Requires permission `integration:manage`.
+         */
+        post: operations["testSnipeItConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/labels/batches": {
         parameters: {
             query?: never;
@@ -8088,8 +8332,11 @@ export interface components {
             id: string;
             /** @enum {string} */
             entity_type: "asset" | "person" | "location" | "department" | "license" | "license_seat";
-            /** @enum {string} */
-            source: "csv" | "xlsx" | "google_admin_csv";
+            /**
+             * @description `snipeit`: a child import of a Snipe-IT run (M5-SNIPE-02, ED-71), whose rows the run built from the objects it read; its dry run and commit are driven by the run.
+             * @enum {string}
+             */
+            source: "csv" | "xlsx" | "google_admin_csv" | "snipeit";
             /** @description The built-in preset the import was created from (`GET /v1/imports/presets`). */
             preset_key: string | null;
             /**
@@ -8362,6 +8609,253 @@ export interface components {
         ImportTemplateApply: {
             /** Format: uuid */
             template_id: string;
+        };
+        IntegrationConnection: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            provider: "snipeit";
+            label: string;
+            base_url: string;
+            /** @description A credential is stored (always true; the credential itself is never returned). */
+            has_credential: boolean;
+            /** @description Kept for repeat imports (the admin opted in). A one-off connection is deleted when its run completes or is cancelled. */
+            saved: boolean;
+            rate_per_minute: number;
+            page_size: number;
+            /** Format: date-time */
+            last_tested_at: string | null;
+            last_test_ok: boolean | null;
+            last_test_detail: string | null;
+            /** Format: uuid */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        IntegrationConnectionList: {
+            data: components["schemas"]["IntegrationConnection"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        /** @description A SAVED connection (the explicit opt-in to keep the credential for repeat imports). */
+        IntegrationConnectionCreate: {
+            /** @enum {string} */
+            provider: "snipeit";
+            label: string;
+            /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only). */
+            base_url: string;
+            /** @description The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`). */
+            token: string;
+            /**
+             * @description Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its `API_THROTTLE_PER_MINUTE`).
+             * @default 120
+             */
+            rate_per_minute?: number;
+            /**
+             * @description Rows per page (Snipe-IT default maximum 500, its `MAX_RESULTS`).
+             * @default 500
+             */
+            page_size?: number;
+        };
+        /** @description A new `base_url` needs a new `token` in the same request (the stored token is never sent to another address). */
+        IntegrationConnectionUpdate: {
+            label?: string;
+            /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only). */
+            base_url?: string;
+            /** @description The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`). */
+            token?: string;
+            rate_per_minute?: number;
+            page_size?: number;
+        };
+        SnipeItEstimate: {
+            /** @description Requests of the bulk stages (lists, licence seats). */
+            requests: number;
+            /** @description At the connection's rate. */
+            minutes: number;
+            history_requests: number;
+            /** @description The optional history stage (`/reports/activity`). */
+            history_minutes: number;
+            files_requests: number;
+            /** @description The optional files stage (one listing per asset, one download per file). */
+            files_minutes: number;
+            /** @description For comparison: one history request per asset (the source we do NOT use; about 42 minutes for 5,000 assets at 120 a minute). */
+            per_asset_history_minutes: number;
+            /** @description false = from the asset count only (before the run read the source); true = from the counts the run read. */
+            exact: boolean;
+        };
+        SnipeItTestRequest: {
+            /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only). */
+            base_url: string;
+            /** @description The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`). */
+            token: string;
+            /**
+             * @description Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its `API_THROTTLE_PER_MINUTE`).
+             * @default 120
+             */
+            rate_per_minute?: number;
+            /**
+             * @description Rows per page (Snipe-IT default maximum 500, its `MAX_RESULTS`).
+             * @default 500
+             */
+            page_size?: number;
+        };
+        SnipeItTestResult: {
+            ok: boolean;
+            /**
+             * @description Why it failed: `invalid-url`, `blocked-address` (private network, not allow-listed), `dns`, `tls`, `timeout`, `network`, `unauthorized` (token refused, 401), `forbidden` (the token may not read assets), `not-found` / `not-snipeit` (no Snipe-IT API at that address), `throttled`, `server`.
+             * @enum {string|null}
+             */
+            kind: "invalid-url" | "blocked-address" | "dns" | "tls" | "timeout" | "network" | "too-large" | "unauthorized" | "forbidden" | "not-found" | "not-snipeit" | "throttled" | "server" | null;
+            /** @description A plain sentence for the admin. */
+            message: string;
+            /** @description Assets the token can read. */
+            assets_total: number | null;
+            estimate: components["schemas"]["SnipeItEstimate"] | null;
+        };
+        SnipeItReason: {
+            /** @enum {string} */
+            phase: "fetch" | "dry_run" | "commit";
+            code: string;
+            message: string;
+            n: number;
+        };
+        SnipeItObjectCounts: {
+            /** @description Objects the Snipe-IT API reported (`total`). */
+            source: number | null;
+            /** @description Objects the run read and staged. */
+            staged: number;
+            /** @description The dry run. */
+            plan: {
+                create: number;
+                update: number;
+                skip: number;
+                error: number;
+            };
+            /** @description The commit. */
+            result: {
+                created: number;
+                updated: number;
+                skipped: number;
+                error: number;
+            };
+            /** @description Why objects were skipped or failed, with counts. */
+            reasons: components["schemas"]["SnipeItReason"][];
+        };
+        SnipeItRun: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description fetching (reading the source) -> fetched -> dry_running -> dry_run_done -> committing -> completed; `failed` (resumable with `POST .../resume` while the connection exists) and `cancelled` end it.
+             * @enum {string}
+             */
+            state: "fetching" | "fetched" | "dry_running" | "dry_run_done" | "committing" | "completed" | "failed" | "cancelled";
+            /** @enum {string|null} */
+            failed_phase: "fetching" | "dry_running" | "committing" | null;
+            /**
+             * Format: uuid
+             * @description Null once the connection is deleted (a one-off connection is deleted when the run completes or is cancelled).
+             */
+            connection_id: string | null;
+            base_url: string;
+            objects: ("custom_fields" | "status_labels" | "suppliers" | "companies" | "categories" | "manufacturers" | "models" | "departments" | "locations" | "users" | "assets" | "accessories" | "consumables" | "licenses" | "maintenances")[];
+            include_history: boolean;
+            include_files: boolean;
+            /** @description The object type being read or imported. */
+            stage: string | null;
+            progress: {
+                /** @enum {string|null} */
+                phase: "fetch" | "dry_run" | "commit" | null;
+                stage: string | null;
+                done: number;
+                total: number;
+                percent: number;
+            };
+            /** @description The reconciliation report, by object type (`custom_fields`, `status_labels`, `suppliers`, `companies`, `categories`, `manufacturers`, `models`, `departments`, `locations`, `users`, `assets`, `accessories`, `consumables`, `licenses`, `maintenances`, `license_seats`, `files`, `history`). */
+            counts: {
+                [key: string]: components["schemas"]["SnipeItObjectCounts"];
+            };
+            /** @description The child imports (source `snipeit`) by entity type: open `GET /v1/imports/{id}` and its rows for the row-level dry run. */
+            child_imports: {
+                [key: string]: string;
+            };
+            estimate: components["schemas"]["SnipeItEstimate"] | null;
+            requests_made: number;
+            /** @description Answers 429 the run waited out (`Retry-After`). */
+            throttled: number;
+            /**
+             * Format: date-time
+             * @description Set while the run waits (throttled or rate limit).
+             */
+            next_request_at: string | null;
+            /** @description Digest of the reviewed dry run; quote it to commit. */
+            dry_run_digest: string | null;
+            cancel_requested: boolean;
+            error: string | null;
+            /** Format: uuid */
+            requested_by: string;
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            fetched_at: string | null;
+            /** Format: date-time */
+            dry_run_at: string | null;
+            /** Format: date-time */
+            committed_at: string | null;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SnipeItRunList: {
+            data: components["schemas"]["SnipeItRun"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        SnipeItRunCreate: {
+            /**
+             * Format: uuid
+             * @description A saved connection.
+             */
+            connection_id?: string;
+            connection?: {
+                /** @description The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only). */
+                base_url: string;
+                /** @description The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`). */
+                token: string;
+                label?: string;
+                /**
+                 * @description Keep the connection (and its encrypted token) for repeat imports. Default false: the connection is deleted when the run completes or is cancelled.
+                 * @default false
+                 */
+                save?: boolean;
+                /**
+                 * @description Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its `API_THROTTLE_PER_MINUTE`).
+                 * @default 120
+                 */
+                rate_per_minute?: number;
+                /**
+                 * @description Rows per page (Snipe-IT default maximum 500, its `MAX_RESULTS`).
+                 * @default 500
+                 */
+                page_size?: number;
+            };
+            /** @description What to import (default all). Licence seats come with `licenses`. Dependencies are read too when needed (assets need their models, categories, status labels, locations and users). */
+            objects?: ("custom_fields" | "status_labels" | "suppliers" | "companies" | "categories" | "manufacturers" | "models" | "departments" | "locations" | "users" | "assets" | "accessories" | "consumables" | "licenses" | "maintenances")[];
+            /**
+             * @description Also import the check-out / check-in history of the assets into their timeline (from `/reports/activity`).
+             * @default false
+             */
+            include_history?: boolean;
+            /**
+             * @description Also download the files attached to assets (one listing per asset; each file is virus-scanned like an upload).
+             * @default false
+             */
+            include_files?: boolean;
+        } & (unknown | unknown);
+        SnipeItRunCommit: {
+            dry_run_digest: string;
         };
         /** @description Units of one model by state. For a location-scoped principal (ED-26) only the assets inside its scope are counted. */
         ModelStockCounts: {
@@ -16719,6 +17213,643 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listIntegrationConnections: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of connections. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationConnectionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "provider": "snipeit",
+                 *       "label": "Snipe-IT production",
+                 *       "base_url": "https://snipe.example.com",
+                 *       "token": "DEMO-SNIPE-TOKEN"
+                 *     }
+                 */
+                "application/json": components["schemas"]["IntegrationConnectionCreate"];
+            };
+        };
+        responses: {
+            /** @description The connection. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationConnection"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationConnection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationConnectionUpdate"];
+            };
+        };
+        responses: {
+            /** @description The connection. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationConnection"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    testIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The outcome. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnipeItTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listSnipeItRuns: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of runs, newest first. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnipeItRunList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createSnipeItRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "connection": {
+                 *         "base_url": "https://snipe.example.com",
+                 *         "token": "DEMO-SNIPE-TOKEN"
+                 *       },
+                 *       "include_history": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["SnipeItRunCreate"];
+            };
+        };
+        responses: {
+            /** @description Run started. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnipeItRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Another Snipe-IT run of the organisation is still running. Codes: `import-quota-exceeded`, `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/import-quota-exceeded",
+                     *       "title": "import quota exceeded",
+                     *       "status": 409,
+                     *       "code": "import-quota-exceeded",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getSnipeItRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnipeItRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    cancelSnipeItRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnipeItRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The run is not in a state that allows this (`import-wrong-state`), the digest is not the reviewed dry run (`import-stale-dry-run`), or its connection is gone (`integration-connection-missing`). Codes: `import-wrong-state`, `import-stale-dry-run`, `integration-connection-missing`, `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/import-wrong-state",
+                     *       "title": "import wrong state",
+                     *       "status": 409,
+                     *       "code": "import-wrong-state",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    commitSnipeItRun: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnipeItRunCommit"];
+            };
+        };
+        responses: {
+            /** @description Import queued. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnipeItRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The run is not in a state that allows this (`import-wrong-state`), the digest is not the reviewed dry run (`import-stale-dry-run`), or its connection is gone (`integration-connection-missing`). Codes: `import-wrong-state`, `import-stale-dry-run`, `integration-connection-missing`, `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/import-wrong-state",
+                     *       "title": "import wrong state",
+                     *       "status": 409,
+                     *       "code": "import-wrong-state",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    startSnipeItDryRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dry run queued. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnipeItRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The run is not in a state that allows this (`import-wrong-state`), the digest is not the reviewed dry run (`import-stale-dry-run`), or its connection is gone (`integration-connection-missing`). Codes: `import-wrong-state`, `import-stale-dry-run`, `integration-connection-missing`, `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/import-wrong-state",
+                     *       "title": "import wrong state",
+                     *       "status": 409,
+                     *       "code": "import-wrong-state",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resumeSnipeItRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run resumed. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnipeItRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The run is not in a state that allows this (`import-wrong-state`), the digest is not the reviewed dry run (`import-stale-dry-run`), or its connection is gone (`integration-connection-missing`). Codes: `import-wrong-state`, `import-stale-dry-run`, `integration-connection-missing`, `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/import-wrong-state",
+                     *       "title": "import wrong state",
+                     *       "status": 409,
+                     *       "code": "import-wrong-state",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    testSnipeItConnection: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "base_url": "https://snipe.example.com",
+                 *       "token": "DEMO-SNIPE-TOKEN"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SnipeItTestRequest"];
+            };
+        };
+        responses: {
+            /** @description The outcome. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnipeItTestResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };

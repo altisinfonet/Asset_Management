@@ -122,6 +122,7 @@ const tagDefs = {
   Stocktakes: 'Physical audits: counting sessions over a location, a saved filter or a category, scanned by the phone, with variance and resolutions (M3-STK, ED-51).',
   Labels: 'Fixed label templates and PDF label sheets.',
   Imports: 'CSV/XLSX imports (assets, people, locations, departments, licences and licence seats; Google Admin ChromeOS preset) with a mandatory dry run.',
+  Integrations: 'Connections to outside systems with encrypted credentials, and the Snipe-IT importer (M5-SNIPE, ED-71): URL and API token, connection test, a dry run of the whole migration through the import machinery, progress, resume and a reconciliation report. Administrators only (`integration:manage`).',
   Attachments: 'File metadata and presigned upload/download.',
   Audit: 'Append-only audit log.',
   Organisation: 'The organisation\'s own name and currency, and its first-run set-up guide with the activation events of the beta metrics (M4-TOPS-03, ED-60). Administrators only (`organisation:manage`).',
@@ -207,6 +208,8 @@ const PROBLEM_CODES = {
   // [AT-034] ED-67 amendment 2026-12-07
   'stock-on-hand': [[409], 'A consumable or accessory cannot be archived while stock is on hand: record a correction (consumable) or set `qty_total` (accessory) to 0 first. `qty_on_hand` says how much is left.'],
   // [M5-LIC] ED-66
+  // [M5-SNIPE] ED-71
+  'integration-connection-missing': [[409], 'The run has no connection any more (it was deleted, or the one-off connection of a finished or long-failed run was purged): start a new run with the URL and token.'],
   'no-free-seat': [[409], 'Every seat of the licence is in use (or the licence is over-assigned): unassign a seat or raise the number of seats first.'],
   'no-loaner-available': [[409], 'The loaner pool has no available member.'],
   'import-stale-dry-run': [[409], 'The dry run being committed is not the one reviewed: the file, mapping, options or value mapping changed after it, or a newer dry run exists.'],
@@ -2811,7 +2814,7 @@ S_.Me.required.push('mfa_policy');
   S_.ImportJob = obj({
     id: uuid(),
     entity_type: en(ENTITY),
-    source: en(['csv', 'xlsx', 'google_admin_csv']),
+    source: en(['csv', 'xlsx', 'google_admin_csv', 'snipeit'], { description: '`snipeit`: a child import of a Snipe-IT run (M5-SNIPE-02, ED-71), whose rows the run built from the objects it read; its dry run and commit are driven by the run.' }),
     preset_key: nstr({ description: 'The built-in preset the import was created from (`GET /v1/imports/presets`).' }),
     state: en(STATES, { description: 'draft (no file yet) -> uploaded -> analyzing -> analyzed -> mapped -> dry_running -> dry_run_done -> committing -> completed; `failed` and `cancelled` end it. Editing the mapping or options returns `dry_run_done` to `mapped`.' }),
     filename: nstr(),
@@ -3039,6 +3042,187 @@ S_.Me.required.push('mfa_policy');
   });
 }
 // ================================================================ [M2-W3 IMP] END
+
+// ================================================================ [M5-SNIPE] BEGIN
+// M5-SNIPE-01..05 (ED-71): integration connections (envelope-encrypted credentials, never returned) and the Snipe-IT
+// importer: a run reads the Snipe-IT REST API (Bearer token, rate limited, paged, resumable), stages every object, and
+// imports them in dependency order; the record types go through child imports (source `snipeit`), so their dry run
+// and commit are the M2 import machinery's. Administrators only (`integration:manage`, organisation-wide).
+{
+  const SNIPE_OBJECTS = ['custom_fields', 'status_labels', 'suppliers', 'companies', 'categories', 'manufacturers', 'models', 'departments', 'locations', 'users', 'assets', 'accessories', 'consumables', 'licenses', 'maintenances'];
+  const REPORT_TYPES = [...SNIPE_OBJECTS, 'license_seats', 'files', 'history'];
+  const RUN_STATES = ['fetching', 'fetched', 'dry_running', 'dry_run_done', 'committing', 'completed', 'failed', 'cancelled'];
+  const TEST_KINDS = ['invalid-url', 'blocked-address', 'dns', 'tls', 'timeout', 'network', 'too-large', 'unauthorized', 'forbidden', 'not-found', 'not-snipeit', 'throttled', 'server'];
+  const rate = int({ minimum: 1, maximum: 6000, default: 120, description: 'Requests per minute the importer may send (Snipe-IT hosted: 120; a self-hosted instance may allow more, its `API_THROTTLE_PER_MINUTE`).' });
+  const pageSize = int({ minimum: 1, maximum: 5000, default: 500, description: 'Rows per page (Snipe-IT default maximum 500, its `MAX_RESULTS`).' });
+  const token = str({ minLength: 1, maxLength: 4096, writeOnly: true, description: 'The Snipe-IT API token (Bearer). Stored encrypted; never returned (`has_credential`).' });
+  const baseUrl = str({ minLength: 8, maxLength: 2000, description: 'The address of the Snipe-IT instance, `https://snipe.example.com` (with or without `/api/v1`). Private, loopback, link-local and metadata addresses are refused unless the installation allow-lists them (`OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted only).' });
+
+  S_.IntegrationConnection = obj({
+    id: uuid(),
+    provider: en(['snipeit']),
+    label: str({ maxLength: 100 }),
+    base_url: str(),
+    has_credential: bool({ description: 'A credential is stored (always true; the credential itself is never returned).' }),
+    saved: bool({ description: 'Kept for repeat imports (the admin opted in). A one-off connection is deleted when its run completes or is cancelled.' }),
+    rate_per_minute: int(), page_size: int(),
+    last_tested_at: ndt(), last_test_ok: { type: ['boolean', 'null'] }, last_test_detail: nstr(),
+    created_by: nuuid(), created_at: dt(), updated_at: dt(),
+  }, ['id', 'provider', 'label', 'base_url', 'has_credential', 'saved', 'rate_per_minute', 'page_size', 'last_tested_at', 'last_test_ok', 'last_test_detail', 'created_by', 'created_at', 'updated_at']);
+  S_.IntegrationConnectionList = obj({ data: arr(S('IntegrationConnection')), page: S('PageInfo') }, ['data', 'page']);
+  S_.IntegrationConnectionCreate = obj({
+    provider: en(['snipeit']), label: str({ minLength: 1, maxLength: 100 }), base_url: baseUrl, token,
+    rate_per_minute: rate, page_size: pageSize,
+  }, ['provider', 'label', 'base_url', 'token'], { additionalProperties: false, description: 'A SAVED connection (the explicit opt-in to keep the credential for repeat imports).' });
+  S_.IntegrationConnectionUpdate = obj({
+    label: str({ minLength: 1, maxLength: 100 }), base_url: baseUrl, token,
+    rate_per_minute: int({ minimum: 1, maximum: 6000 }), page_size: int({ minimum: 1, maximum: 5000 }),
+  }, [], { additionalProperties: false, description: 'A new `base_url` needs a new `token` in the same request (the stored token is never sent to another address).' });
+  S_.SnipeItEstimate = obj({
+    requests: int({ description: 'Requests of the bulk stages (lists, licence seats).' }),
+    minutes: int({ description: 'At the connection\'s rate.' }),
+    history_requests: int(), history_minutes: int({ description: 'The optional history stage (`/reports/activity`).' }),
+    files_requests: int(), files_minutes: int({ description: 'The optional files stage (one listing per asset, one download per file).' }),
+    per_asset_history_minutes: int({ description: 'For comparison: one history request per asset (the source we do NOT use; about 42 minutes for 5,000 assets at 120 a minute).' }),
+    exact: bool({ description: 'false = from the asset count only (before the run read the source); true = from the counts the run read.' }),
+  }, ['requests', 'minutes', 'history_requests', 'history_minutes', 'files_requests', 'files_minutes', 'per_asset_history_minutes', 'exact']);
+  S_.SnipeItTestRequest = obj({ base_url: baseUrl, token, rate_per_minute: rate, page_size: pageSize }, ['base_url', 'token'], { additionalProperties: false });
+  S_.SnipeItTestResult = obj({
+    ok: bool(),
+    kind: { type: ['string', 'null'], enum: [...TEST_KINDS, null], description: 'Why it failed: `invalid-url`, `blocked-address` (private network, not allow-listed), `dns`, `tls`, `timeout`, `network`, `unauthorized` (token refused, 401), `forbidden` (the token may not read assets), `not-found` / `not-snipeit` (no Snipe-IT API at that address), `throttled`, `server`.' },
+    message: str({ description: 'A plain sentence for the admin.' }),
+    assets_total: { type: ['integer', 'null'], description: 'Assets the token can read.' },
+    estimate: { oneOf: [S('SnipeItEstimate'), { type: 'null' }] },
+  }, ['ok', 'kind', 'message', 'assets_total', 'estimate']);
+  S_.SnipeItReason = obj({ phase: en(['fetch', 'dry_run', 'commit']), code: str(), message: str(), n: int() }, ['phase', 'code', 'message', 'n']);
+  S_.SnipeItObjectCounts = obj({
+    source: { type: ['integer', 'null'], description: 'Objects the Snipe-IT API reported (`total`).' },
+    staged: int({ description: 'Objects the run read and staged.' }),
+    plan: obj({ create: int(), update: int(), skip: int(), error: int() }, ['create', 'update', 'skip', 'error'], { description: 'The dry run.' }),
+    result: obj({ created: int(), updated: int(), skipped: int(), error: int() }, ['created', 'updated', 'skipped', 'error'], { description: 'The commit.' }),
+    reasons: arr(S('SnipeItReason'), { description: 'Why objects were skipped or failed, with counts.' }),
+  }, ['source', 'staged', 'plan', 'result', 'reasons']);
+  S_.SnipeItRun = obj({
+    id: uuid(),
+    state: en(RUN_STATES, { description: 'fetching (reading the source) -> fetched -> dry_running -> dry_run_done -> committing -> completed; `failed` (resumable with `POST .../resume` while the connection exists) and `cancelled` end it.' }),
+    failed_phase: { type: ['string', 'null'], enum: ['fetching', 'dry_running', 'committing', null] },
+    connection_id: nuuid('Null once the connection is deleted (a one-off connection is deleted when the run completes or is cancelled).'),
+    base_url: str(),
+    objects: arr(en(SNIPE_OBJECTS)),
+    include_history: bool(), include_files: bool(),
+    stage: nstr({ description: 'The object type being read or imported.' }),
+    progress: obj({ phase: { type: ['string', 'null'], enum: ['fetch', 'dry_run', 'commit', null] }, stage: nstr(), done: int(), total: int(), percent: int({ minimum: 0, maximum: 100 }) }, ['phase', 'stage', 'done', 'total', 'percent']),
+    counts: { type: 'object', additionalProperties: S('SnipeItObjectCounts'), description: `The reconciliation report, by object type (${REPORT_TYPES.map((t) => `\`${t}\``).join(', ')}).` },
+    child_imports: { type: 'object', additionalProperties: uuid(), description: 'The child imports (source `snipeit`) by entity type: open `GET /v1/imports/{id}` and its rows for the row-level dry run.' },
+    estimate: { oneOf: [S('SnipeItEstimate'), { type: 'null' }] },
+    requests_made: int(), throttled: int({ description: 'Answers 429 the run waited out (`Retry-After`).' }),
+    next_request_at: ndt({ description: 'Set while the run waits (throttled or rate limit).' }),
+    dry_run_digest: nstr({ description: 'Digest of the reviewed dry run; quote it to commit.' }),
+    cancel_requested: bool(), error: nstr(),
+    requested_by: uuid(),
+    started_at: ndt(), fetched_at: ndt(), dry_run_at: ndt(), committed_at: ndt(), finished_at: ndt(),
+    created_at: dt(), updated_at: dt(),
+  }, ['id', 'state', 'failed_phase', 'connection_id', 'base_url', 'objects', 'include_history', 'include_files', 'stage', 'progress', 'counts', 'child_imports', 'estimate', 'requests_made', 'throttled', 'next_request_at', 'dry_run_digest', 'cancel_requested', 'error', 'requested_by', 'started_at', 'fetched_at', 'dry_run_at', 'committed_at', 'finished_at', 'created_at', 'updated_at']);
+  S_.SnipeItRunList = obj({ data: arr(S('SnipeItRun')), page: S('PageInfo') }, ['data', 'page']);
+  S_.SnipeItRunCreate = obj({
+    connection_id: uuid('A saved connection.'),
+    connection: obj({ base_url: baseUrl, token, label: str({ minLength: 1, maxLength: 100 }), save: bool({ default: false, description: 'Keep the connection (and its encrypted token) for repeat imports. Default false: the connection is deleted when the run completes or is cancelled.' }), rate_per_minute: rate, page_size: pageSize }, ['base_url', 'token'], { additionalProperties: false }),
+    objects: arr(en(SNIPE_OBJECTS), { minItems: 1, uniqueItems: true, description: 'What to import (default all). Licence seats come with `licenses`. Dependencies are read too when needed (assets need their models, categories, status labels, locations and users).' }),
+    include_history: bool({ default: false, description: 'Also import the check-out / check-in history of the assets into their timeline (from `/reports/activity`).' }),
+    include_files: bool({ default: false, description: 'Also download the files attached to assets (one listing per asset; each file is virus-scanned like an upload).' }),
+  }, [], { additionalProperties: false, oneOf: [{ required: ['connection_id'] }, { required: ['connection'] }] });
+  S_.SnipeItRunCommit = obj({ dry_run_digest: str({ pattern: '^[0-9a-f]{64}$' }) }, ['dry_run_digest'], { additionalProperties: false });
+
+  const runQueued = (text) => ({ 202: { description: text, headers: { 'X-Request-Id': H('RequestId'), Location: H('Location'), 'Retry-After': H('RetryAfter') }, content: { 'application/json': { schema: S('SnipeItRun') } } } });
+  const runProblems = { 409: { codes: ['import-wrong-state', 'import-stale-dry-run', 'integration-connection-missing', 'conflict'], text: 'The run is not in a state that allows this (`import-wrong-state`), the digest is not the reviewed dry run (`import-stale-dry-run`), or its connection is gone (`integration-connection-missing`).' } };
+  const RUN_NOTE = 'Every phase is a background job: poll `GET /v1/integrations/snipeit/runs/{id}` (`state`, `progress`, `counts`). Reading the source writes nothing to the registry; neither does the dry run.';
+
+  addOp('/v1/integrations/connections', 'get', {
+    tag: 'Integrations', id: 'listIntegrationConnections', summary: 'List saved connections', perm: 'integration:manage', hasId: false,
+    params: [P('Cursor'), P('Limit')],
+    description: 'The SAVED connections, by label. One-off connections of runs are not listed. The credential is never part of an answer.',
+    success: { 200: okResp(200, 'A page of connections.', S('IntegrationConnectionList'), { replay: false }) },
+  });
+  addOp('/v1/integrations/connections', 'post', {
+    tag: 'Integrations', id: 'createIntegrationConnection', summary: 'Save a connection', perm: 'integration:manage', hasId: false,
+    description: 'Saves a connection for repeat imports (the explicit opt-in). The token is encrypted (envelope encryption bound to the organisation and the connection) and never returned. Audited as `integration_connection.created` (without the token).',
+    body: jsonBody(S('IntegrationConnectionCreate'), true, { provider: 'snipeit', label: 'Snipe-IT production', base_url: 'https://snipe.example.com', token: 'DEMO-SNIPE-TOKEN' }),
+    success: { 201: okResp(201, 'The connection.', S('IntegrationConnection'), { etag: true, location: true }) },
+  });
+  addOp('/v1/integrations/connections/{id}', 'get', {
+    tag: 'Integrations', id: 'getIntegrationConnection', summary: 'Get a connection', perm: 'integration:manage', params: [ID],
+    success: { 200: okResp(200, 'The connection.', S('IntegrationConnection'), { etag: true, replay: false }) },
+  });
+  addOp('/v1/integrations/connections/{id}', 'patch', {
+    tag: 'Integrations', id: 'updateIntegrationConnection', summary: 'Edit a connection', perm: 'integration:manage', params: [ID], ifMatch: true,
+    description: 'Label, address, request budget or a new token. A new `base_url` needs a new `token` in the same request (422 otherwise). Audited as `integration_connection.updated` (`token_changed: true`, never the token).',
+    body: jsonBody(S('IntegrationConnectionUpdate')),
+    success: { 200: okResp(200, 'The connection.', S('IntegrationConnection'), { etag: true }) },
+  });
+  addOp('/v1/integrations/connections/{id}', 'delete', {
+    tag: 'Integrations', id: 'deleteIntegrationConnection', summary: 'Delete a connection', perm: 'integration:manage', params: [ID], ifMatch: true, conflict: false,
+    description: 'Deletes the connection and its encrypted credential (not archived). Runs that used it keep their reports; one still running fails with `integration-connection-missing` at its next step. Audited as `integration_connection.deleted`.',
+    success: { 204: okResp(204, 'Deleted.', null, { replay: false }) },
+  });
+  addOp('/v1/integrations/connections/{id}/test', 'post', {
+    tag: 'Integrations', id: 'testIntegrationConnection', summary: 'Test a saved connection', perm: 'integration:manage', params: [ID], idem: 'none', conflict: false,
+    description: 'Asks the Snipe-IT API for one asset with the stored token. The answer is 200 whether or not the test passed (`ok`, `kind`, `message`); the outcome is stored on the connection (`last_test_*`).',
+    success: { 200: okResp(200, 'The outcome.', S('SnipeItTestResult'), { replay: false }) },
+  });
+  addOp('/v1/integrations/snipeit/test', 'post', {
+    tag: 'Integrations', id: 'testSnipeItConnection', summary: 'Test a Snipe-IT URL and token', perm: 'integration:manage', hasId: false, idem: 'none', conflict: false,
+    description: 'Tests an address and token without saving anything: one request for one asset. 200 whether or not the test passed; `estimate` is computed from the asset count. The token is not stored and not logged.',
+    body: jsonBody(S('SnipeItTestRequest'), true, { base_url: 'https://snipe.example.com', token: 'DEMO-SNIPE-TOKEN' }),
+    success: { 200: okResp(200, 'The outcome.', S('SnipeItTestResult'), { replay: false }) },
+  });
+  addOp('/v1/integrations/snipeit/runs', 'get', {
+    tag: 'Integrations', id: 'listSnipeItRuns', summary: 'List Snipe-IT runs', perm: 'integration:manage', hasId: false,
+    params: [P('Cursor'), P('Limit')],
+    success: { 200: okResp(200, 'A page of runs, newest first.', S('SnipeItRunList'), { replay: false }) },
+  });
+  addOp('/v1/integrations/snipeit/runs', 'post', {
+    tag: 'Integrations', id: 'createSnipeItRun', summary: 'Start a Snipe-IT import', perm: 'integration:manage', hasId: false, idem: 'none',
+    description: [
+      'Starts a run in `fetching`: the worker reads the selected object types from the Snipe-IT API in dependency order (fieldsets and custom fields, status labels, suppliers, companies, categories, manufacturers, models, departments, locations, users, assets, accessories, consumables, licences and their seats, maintenances; then the activity report when `include_history`), 500 rows a page at the connection\'s rate, waiting out `429` answers (`Retry-After`), with a checkpoint per object type and page so a restart resumes where it stopped. Nothing is written to the registry. Then call `dry-run`.',
+      'With `connection` (URL and token) the run gets a one-off connection, deleted when the run completes or is cancelled, unless `save: true`. A `connection_id` that does not exist is `422`.',
+      RUN_NOTE,
+    ].join('\n\n'),
+    body: jsonBody(S('SnipeItRunCreate'), true, { connection: { base_url: 'https://snipe.example.com', token: 'DEMO-SNIPE-TOKEN' }, include_history: true }),
+    problems: { 409: { codes: ['import-quota-exceeded', 'conflict'], text: 'Another Snipe-IT run of the organisation is still running.' } },
+    success: runQueued('Run started.'),
+  });
+  addOp('/v1/integrations/snipeit/runs/{id}', 'get', {
+    tag: 'Integrations', id: 'getSnipeItRun', summary: 'Get a Snipe-IT run', perm: 'integration:manage', params: [ID],
+    description: 'State, progress, the reconciliation report (`counts`: source / staged / dry run / commit, with reasons, per object type), the child imports and the estimate.',
+    success: { 200: okResp(200, 'The run.', S('SnipeItRun'), { etag: true, replay: false }) },
+  });
+  addOp('/v1/integrations/snipeit/runs/{id}/dry-run', 'post', {
+    tag: 'Integrations', id: 'startSnipeItDryRun', summary: 'Dry run the whole migration', perm: 'integration:manage', params: [ID], idem: 'none',
+    description: 'From `fetched` or `dry_run_done`. Builds one child import per record type (locations, users -> people, assets, licences, licence seats; source `snipeit`) from the staged objects and runs each through the import dry run (M2-IMP); the reference data (custom fields, status labels, suppliers, categories, manufacturers, models, departments) and accessories, consumables and maintenances are planned by the run. No registry data is changed. Ends in `dry_run_done` with `dry_run_digest` and the per-object plan.',
+    problems: runProblems,
+    success: runQueued('Dry run queued.'),
+  });
+  addOp('/v1/integrations/snipeit/runs/{id}/commit', 'post', {
+    tag: 'Integrations', id: 'commitSnipeItRun', summary: 'Import the reviewed dry run', perm: 'integration:manage', params: [ID], idem: 'required',
+    description: 'Only in `dry_run_done` with the reviewed `dry_run_digest`. Imports stage by stage in dependency order; each record stage checks its rows again against what the earlier stages created (a dry run of the child import), then commits it. Objects imported by an earlier run of the same Snipe-IT instance are UPDATED, never created twice (`external_source = snipeit`, the crosswalk). A failure of one object is recorded with its reason and does not stop the run; the run resumes after a restart from its checkpoint. On completion a one-off connection is deleted.',
+    body: jsonBody(S('SnipeItRunCommit')),
+    problems: runProblems,
+    success: runQueued('Import queued.'),
+  });
+  addOp('/v1/integrations/snipeit/runs/{id}/cancel', 'post', {
+    tag: 'Integrations', id: 'cancelSnipeItRun', summary: 'Cancel a Snipe-IT run', perm: 'integration:manage', params: [ID], idem: 'none',
+    description: 'A waiting run is `cancelled` at once; a running one stops after its current step (records already imported stay). The staged objects and a one-off connection are deleted.',
+    problems: runProblems,
+    success: { 200: okResp(200, 'The run.', S('SnipeItRun'), { replay: false }) },
+  });
+  addOp('/v1/integrations/snipeit/runs/{id}/resume', 'post', {
+    tag: 'Integrations', id: 'resumeSnipeItRun', summary: 'Resume a failed run', perm: 'integration:manage', params: [ID], idem: 'none',
+    description: 'A `failed` run goes back to the phase it failed in and continues from its checkpoint (after the source was unreachable, the token was renewed on a saved connection, ...). Needs its connection (`integration-connection-missing` otherwise).',
+    problems: runProblems,
+    success: runQueued('Run resumed.'),
+  });
+}
+// ================================================================ [M5-SNIPE] END
 
 // ================================================================ [M2-REG-04] BEGIN
 // Model stock and receiving (story M2-REG-04, ED-42): the units of each model by state, a minimum per model

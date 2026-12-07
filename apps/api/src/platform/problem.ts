@@ -85,6 +85,8 @@ export const PROBLEM_CATALOG = {
   'undo-not-possible': { status: 409, title: 'This action cannot be undone' },
   // Accessories and consumables (M2 wave 2; openapi x-problem-codes)
   'insufficient-stock': { status: 409, title: 'Not enough stock' },
+  // Licences (M5-LIC, ED-66)
+  'no-free-seat': { status: 409, title: 'No free licence seat' },
   // Imports (M2 wave 3; openapi x-problem-codes)
   'import-stale-dry-run': { status: 409, title: 'The dry run is out of date' },
   'import-wrong-state': { status: 409, title: 'The import is not in a state that allows this' },

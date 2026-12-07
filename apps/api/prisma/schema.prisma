@@ -926,6 +926,7 @@ model license {
   expiration_date     DateTime?      @db.Date
   licensed_to         String?
   notes               String?
+  expiry_sort         DateTime?      @default(dbgenerated("COALESCE(expiration_date, '9999-12-31'::date)")) @db.Date
   search_text         String?        @default(dbgenerated("lower(((((name || chr(31)) || COALESCE(order_number, ''::text)) || chr(31)) || COALESCE(licensed_to, ''::text)))"))
   category            category?      @relation(fields: [tenant_id, category_id, category_kind], references: [tenant_id, id, kind], onDelete: NoAction, onUpdate: NoAction)
   company             company        @relation(fields: [tenant_id, company_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -936,7 +937,7 @@ model license {
 
   @@unique([tenant_id, id])
   @@index([tenant_id, category_id], map: "license_category_idx", where: raw("(category_id IS NOT NULL)"))
-  @@index([tenant_id, expiration_date, id], map: "license_expiry_idx", where: raw("((expiration_date IS NOT NULL) AND (archived_at IS NULL))"))
+  @@index([tenant_id, expiry_sort, id], map: "license_expiry_idx")
   @@index([tenant_id, manufacturer_id], map: "license_manufacturer_idx", where: raw("(manufacturer_id IS NOT NULL)"))
   @@index([tenant_id, name, id], map: "license_name_idx")
   @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "license_tenant_created_idx")

@@ -87,6 +87,21 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: true,
     defaults: { inApp: true, email: 'digest' },
   },
+  // M5-LIC-03 (ED-66): a licence or an asset's warranty ends within a lead time of the expiry alert settings
+  'license.expiring': {
+    label: 'Licence expiring',
+    description: 'A software licence ends soon (60, 30 and 7 days before by default).',
+    recipients: 'Users who manage licences.',
+    roleConfigurable: true,
+    defaults: { inApp: true, email: 'digest' },
+  },
+  'asset.warranty_expiring': {
+    label: 'Warranty ending',
+    description: "An asset's warranty ends soon (30 days before by default).",
+    recipients: 'Users who edit assets (location-scoped users for the assets of their sites).',
+    roleConfigurable: true,
+    defaults: { inApp: true, email: 'digest' },
+  },
   'label.batch.failed': {
     label: 'Labels could not be rendered',
     description: 'A batch of labels you asked for could not be produced.',

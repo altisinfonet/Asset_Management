@@ -36,6 +36,12 @@ export const en: Catalogue = {
   'notification.accessory.low_stock.title': 'Low stock: {name}',
   'notification.accessory.low_stock.body': '{name} is at or below its minimum. {detail}',
 
+  'notification.license.expiring.title': 'Licence expiring: {name}',
+  'notification.license.expiring.body':
+    '{name} ends on {date} ({when}). {seats} Renew it or plan the change.',
+  'notification.asset.warranty_expiring.title': 'Warranty ending: {asset}',
+  'notification.asset.warranty_expiring.body': 'The warranty of {asset} ends on {date} ({when}).',
+
   'notification.asset_model.low_stock.title': 'Low stock: {name}',
   'notification.asset_model.low_stock.body': '{name} is at or below its minimum. {detail}',
 

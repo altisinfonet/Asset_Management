@@ -34,6 +34,9 @@ export const PERMISSIONS = [
   'export:run',
   'import:read',
   'import:run',
+  'license:manage',
+  'license:read',
+  'license:reveal',
   'loaner:checkout',
   'loaner:manage',
   'loaner:read',
@@ -73,6 +76,8 @@ const READ: readonly Permission[] = [
   'company:read',
   'search:read',
   'department:read',
+  // M5-LIC (ED-66): every built-in role reads licences; the keys need license:reveal
+  'license:read',
 ];
 
 export interface BuiltinRole {
@@ -116,6 +121,8 @@ export const BUILTIN_ROLES: readonly BuiltinRole[] = [
       'department:manage',
       'stocktake:read',
       'stocktake:manage',
+      'license:manage',
+      'license:reveal',
     ],
   },
   {
@@ -170,6 +177,10 @@ export const ORG_ONLY_PERMISSIONS: readonly string[] = [
   'audit:read',
   'catalog:manage',
   'department:manage',
+  // M5-LIC (ED-66): licences are organisation-wide records (seats span every site)
+  'license:manage',
+  'license:read',
+  'license:reveal',
   'notification:manage',
   'organisation:manage',
   'role:read',

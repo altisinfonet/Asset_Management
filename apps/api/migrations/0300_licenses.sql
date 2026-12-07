@@ -45,6 +45,8 @@ select app.create_tenant_table(
     expiration_date     date,
     licensed_to         text check (licensed_to is null or length(licensed_to) <= 200),
     notes               text check (notes is null or length(notes) <= 10000),
+    -- the sort key of `?sort=expiration_date` (keyset paging needs a non-null key): perpetual licences last
+    expiry_sort         date generated always as (coalesce(expiration_date, date '9999-12-31')) stored,
     search_text         text generated always as (
                           lower(name || chr(31) || coalesce(order_number, '') || chr(31) || coalesce(licensed_to, ''))
                         ) stored,
@@ -57,8 +59,7 @@ select app.create_tenant_table(
   true
 );
 create index license_name_idx on app.license (tenant_id, name, id);
-create index license_expiry_idx on app.license (tenant_id, expiration_date, id)
-  where expiration_date is not null and archived_at is null;
+create index license_expiry_idx on app.license (tenant_id, expiry_sort, id);
 create index license_vendor_idx on app.license (tenant_id, vendor_id) where vendor_id is not null;
 create index license_category_idx on app.license (tenant_id, category_id) where category_id is not null;
 create index license_manufacturer_idx on app.license (tenant_id, manufacturer_id) where manufacturer_id is not null;

@@ -153,7 +153,8 @@ export async function keepInScope(
   if (!entity || recipients.length === 0) return [...recipients];
   // M2-REG-04 (ED-42): a model's stock is counted over the whole organisation, so only org-wide users
   // are told (a scoped user would learn about units outside their scope)
-  const orgWideOnly = entity.type === 'asset_model';
+  // M5-LIC (ED-66): licences are organisation-wide records, for org-wide users only as well
+  const orgWideOnly = entity.type === 'asset_model' || entity.type === 'license';
   let locationId: string | null = null;
   if (orgWideOnly) {
     // no location: only an org-wide user (roots === null) passes the filter below

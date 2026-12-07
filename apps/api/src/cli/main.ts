@@ -14,6 +14,8 @@ import {
   resetOperatorAccount,
 } from '../operator/index.js';
 import { IdentityDb } from '../identity/index.js';
+import { parseExpiryAlertSettings, runExpiryAlerts } from '../licenses/index.js';
+import { PgOutboxPublisher } from '../outbox/index.js';
 import {
   dropExpiredPartitions,
   erasePerson,
@@ -57,6 +59,10 @@ const USAGE = `usage: cli <command> [options]
       Erasure of one person of one organisation (DPDP / DSAR): sign-in rows and personal rows deleted, the person and
       the login anonymised ("Erased person"), history and audit kept. The last active administrator is refused.
       Recorded in the operator audit. Uses RETENTION_DATABASE_URL and the storage settings.
+  alerts:expiry --slug <slug> [--today YYYY-MM-DD]
+      Run the daily licence expiry and asset warranty alerts of one organisation now (M5-LIC-03; the scheduler does it
+      once a day). Each alert is raised once per lead time and date, so running it again raises nothing new. The
+      notifications follow through the worker (outbox relay). --today moves the clock (testing). Uses DATABASE_URL.
   retention:run
       Drop the months of audit_log and asset_history past AUDIT_LOG_RETENTION_MONTHS (36) /
       ASSET_HISTORY_RETENTION_MONTHS (84) now (the scheduler does it daily). Uses RETENTION_DATABASE_URL.
@@ -390,6 +396,47 @@ ${USAGE}`);
         throw err;
       } finally {
         await retention.onModuleDestroy();
+      }
+    }
+
+    case 'alerts:expiry': {
+      const { values } = parseArgs({
+        args: rest,
+        options: { slug: { type: 'string' }, today: { type: 'string' } },
+      });
+      if (!values.slug || (values.today && !/^\d{4}-\d{2}-\d{2}$/.test(values.today))) {
+        console.error(
+          'alerts:expiry needs --slug (and --today as YYYY-MM-DD when given)\n\n' + USAGE,
+        );
+        return 2;
+      }
+      const tenancy = new TenancyService({
+        connectionString: need('DATABASE_URL'),
+        poolMax: 2,
+        applicationName: 'assettracker-cli',
+      });
+      try {
+        const entry = await tenancy.withPreTenantTx((trx) =>
+          trx.tenant_directory.findUnique({ where: { slug: values.slug! } }),
+        );
+        if (!entry) {
+          console.error(`no tenant with slug ${values.slug}`);
+          return 1;
+        }
+        const today = values.today ?? new Date().toISOString().slice(0, 10);
+        const result = await tenancy.withTenantTx({ tenantId: entry.tenant_id }, async (trx) => {
+          const tenant = await trx.tenant.findFirstOrThrow({ select: { settings: true } });
+          const settings = parseExpiryAlertSettings(
+            (tenant.settings as Record<string, unknown> | null)?.expiry_alerts,
+          );
+          return runExpiryAlerts(trx, new PgOutboxPublisher(), settings, today);
+        });
+        console.log(
+          `${values.slug} ${result.today}: ${result.licenses} licence alert(s), ${result.warranties} warranty alert(s) raised`,
+        );
+        return 0;
+      } finally {
+        await tenancy.onModuleDestroy();
       }
     }
 

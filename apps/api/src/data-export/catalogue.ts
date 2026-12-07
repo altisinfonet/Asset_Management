@@ -162,6 +162,19 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
     table: 'stock_movement',
     description: 'Every stock change of accessories and consumables.',
   },
+  {
+    file: 'licenses',
+    table: 'license',
+    description:
+      'Software licences: product, publisher, vendor, seats, order, purchase, expiry. The licence keys are NOT exported (encrypted; reveal them in the product, ED-66).',
+    exclude: ['key_secret'],
+  },
+  {
+    file: 'license_seats',
+    table: 'license_seat',
+    description:
+      'Licence seats: who (a person or an asset) held a seat of which licence, from when to when.',
+  },
   { file: 'stocktakes', table: 'stocktake', description: 'Stocktakes.' },
   {
     file: 'stocktake_items',
@@ -205,6 +218,7 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   import_job: 'Import runs; the imported records themselves are exported.',
   import_row: 'The cells of imported files, kept only for 30 days after an import.',
   label_batch: 'Rendered label PDFs (deleted after a few days); print them again from the assets.',
+  expiry_alert: 'Licence expiry and warranty alert state, computed again from the dates.',
 };
 
 /** Columns of every table that are always left out besides the generated ones. */

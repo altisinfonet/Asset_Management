@@ -108,6 +108,10 @@ async function loanOf(tx: Tx, assignmentId: string) {
   };
 }
 
+/** "today", "tomorrow", "in 30 days". */
+const whenText = (days: number): string =>
+  days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+
 /** Where a stock item opens in the web app. */
 const stockLink = (kind: 'accessory' | 'consumable', id: string): string =>
   `/stock/view?kind=${kind}&id=${encodeURIComponent(id)}`;
@@ -390,6 +394,64 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
     },
     dedupe: (event) =>
       `loan.due_soon:${String(event.payload.assignmentId ?? event.id)}:${String(event.payload.dueOn ?? '')}`,
+  },
+
+  // Licences (M5-LIC-03, ED-66): the daily `expiry.alerts` job raised a licence expiry alert. Payload
+  // { licenseId, expiresOn, leadDays, daysLeft, alertDate }; the ledger makes it once per lead time and expiry date.
+  {
+    event: 'license.expiring',
+    type: 'license.expiring',
+    recipients: holdersOf('license:manage'),
+    async describe(event, tx) {
+      const id = idFrom(event, 'licenseId');
+      const lic = await tx.license.findUnique({
+        where: { id },
+        select: { id: true, name: true, seats: true, expiration_date: true, archived_at: true },
+      });
+      if (!lic || lic.archived_at || !lic.expiration_date) return null;
+      const used = await tx.license_seat.count({ where: { license_id: id, unassigned_at: null } });
+      const days = typeof event.payload.daysLeft === 'number' ? event.payload.daysLeft : 0;
+      return {
+        vars: {
+          name: lic.name,
+          date: lic.expiration_date.toISOString().slice(0, 10),
+          when: whenText(days),
+          seats: `${used} of ${lic.seats} seats are in use.`,
+        },
+        entity: { type: 'license', id: lic.id },
+        link: `/licenses/view?id=${encodeURIComponent(lic.id)}`,
+      };
+    },
+    dedupe: (event) =>
+      `license.expiring:${String(event.payload.licenseId ?? event.id)}:${String(event.payload.expiresOn ?? '')}:${String(event.payload.leadDays ?? '')}`,
+  },
+
+  // Warranty (M5-LIC-03): an asset's warranty ends within a lead time. Payload { assetId, expiresOn, leadDays,
+  // daysLeft, alertDate }. Recipients: the users who edit assets; scoped ones only for assets inside their scope.
+  {
+    event: 'asset.warranty_expiring',
+    type: 'asset.warranty_expiring',
+    recipients: holdersOf('asset:update'),
+    async describe(event, tx) {
+      const id = idFrom(event, 'assetId');
+      const asset = await tx.asset.findUnique({
+        where: { id },
+        select: { id: true, asset_tag: true, name: true, warranty_end: true, archived_at: true },
+      });
+      if (!asset || asset.archived_at || !asset.warranty_end) return null;
+      const days = typeof event.payload.daysLeft === 'number' ? event.payload.daysLeft : 0;
+      return {
+        vars: {
+          asset: assetLabel(asset),
+          date: asset.warranty_end.toISOString().slice(0, 10),
+          when: whenText(days),
+        },
+        entity: { type: 'asset', id: asset.id },
+        link: `/assets/view?id=${encodeURIComponent(asset.id)}`,
+      };
+    },
+    dedupe: (event) =>
+      `asset.warranty_expiring:${String(event.payload.assetId ?? event.id)}:${String(event.payload.expiresOn ?? '')}:${String(event.payload.leadDays ?? '')}`,
   },
 
   // Labels (ADR 0007): a batch finished rendering. Payload { batch_id, requested_by, version }; the

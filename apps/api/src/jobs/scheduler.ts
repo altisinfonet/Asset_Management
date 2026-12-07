@@ -46,6 +46,8 @@ export const PRODUCERS: readonly Producer[] = [
   { name: 'import-sweep', queue: 'import.sweep', everySeconds: 300, perTenant: true },
   // M2-LOAN-03: overdue and due-soon alerts of loaner loans, once a day per tenant (tenant day = UTC, ED-21).
   { name: 'loan-alerts', queue: 'loan.alerts', everySeconds: 86_400, perTenant: true },
+  // M5-LIC-03: licence expiry and asset warranty alerts, once a day per tenant (tenant day = UTC).
+  { name: 'expiry-alerts', queue: 'expiry.alerts', everySeconds: 86_400, perTenant: true },
 ];
 
 export interface SchedulerDeps {

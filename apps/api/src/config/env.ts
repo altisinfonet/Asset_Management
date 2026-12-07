@@ -216,7 +216,12 @@ const envSchema = z
      */
     LOGIN_MAX_FAILURES_PER_ACCOUNT: z.coerce.number().int().min(1).max(1000).default(5),
     /** Failed sign-ins per account from EVERY address together within the window before `429 account-locked` everywhere (AT-009). */
-    LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES: z.coerce.number().int().min(1).max(100_000).default(50),
+    LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(100_000)
+      .default(50),
     /** Scan resolves that match nothing, per signed-in principal and throttle window, before `429` (M2-TAG-01). */
     SCAN_RESOLVE_MAX_MISSES: z.coerce.number().int().min(1).max(100_000).default(60),
     /** Failed attempts per client IP before `429 too-many-requests`. */

@@ -1,8 +1,9 @@
 # Triage of the external test report of 2026-12-04
 
-The report tested build `94505e9` (4 December 2026, 48 findings AT-001 to AT-048). It is not in git: the founder's
-checkout keeps it in `docs/asset-tracker-report/` (README.md, BUGS.md, MATERIAL-FLOW.md, COVERAGE.md, SECURITY.md,
-RESPONSIVE.md, screenshots); the founder decides whether it is committed. Every finding below was first reproduced on
+The report tested build `94505e9` (4 December 2026, 48 findings AT-001 to AT-048). It was never in git: it was
+delivered as `docs/asset-tracker-report/` (README.md, BUGS.md, MATERIAL-FLOW.md, COVERAGE.md, SECURITY.md,
+RESPONSIVE.md, screenshots) and removed by the founder on 2026-12-07 once every finding was triaged; this file is the
+record. Every finding below was first reproduced on
 `main` (newer than `94505e9`: security review ED-65, licences ED-66) with a test that failed, or shown to be already
 fixed or by design with the evidence named.
 

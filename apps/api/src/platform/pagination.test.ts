@@ -53,6 +53,12 @@ describe('parseSort', () => {
     ]);
   });
 
+  it('rejects the names of object members as sort keys: a 400, not a 500 (SR-08)', () => {
+    for (const key of ['constructor', 'toString', '__proto__', '-hasOwnProperty']) {
+      expect(() => parseSort(key, spec), key).toThrow(/is not sortable/);
+    }
+  });
+
   it('ignores a repeated key and rejects unknown keys with the allowed list', () => {
     expect(parseSort('name,name', spec).map((t) => t.key)).toEqual(['name', 'id']);
     try {

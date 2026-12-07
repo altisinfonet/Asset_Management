@@ -109,6 +109,17 @@ export function parseDate(text: string, format: DateFormat = 'auto'): Parsed<str
   );
 }
 
+/**
+ * `map[key]` for the map's OWN keys only: a cell reading "constructor" or "toString" must not find the
+ * object prototype's members (SR-08). Undefined map or missing key: undefined.
+ */
+export function ownEntry<T>(
+  map: Readonly<Record<string, T>> | undefined,
+  key: string,
+): T | undefined {
+  return map !== undefined && Object.hasOwn(map, key) ? map[key] : undefined;
+}
+
 /** The longest text read as a number (an amount with currency words and separators is far shorter). */
 const MAX_NUMBER_CHARS = 64;
 

@@ -9,7 +9,7 @@ import {
 } from '../tenancy/index.js';
 import type { RefKind } from './fields.js';
 import type { ImportOptions, RowIssue, ValueMap } from './types.js';
-import { normKey } from './values.js';
+import { normKey, ownEntry } from './values.js';
 
 /**
  * Resolution of the reference columns of an import (category, manufacturer, model, status, location,
@@ -239,7 +239,7 @@ export class RefResolver {
     text: string,
     scope: { categoryId?: string | null; manufacturerId?: string | null } = {},
   ): Promise<Resolution> {
-    const entry = this.valueMap[kind]?.[normKey(text)];
+    const entry = ownEntry(this.valueMap[kind], normKey(text));
     if (entry) {
       if ('skip' in entry) return { kind: 'none' };
       if ('id' in entry) return this.byId(kind, entry.id, text);
@@ -376,7 +376,7 @@ export class RefResolver {
     this.plannedPaths ??= this.plannedTexts().then((texts) => {
       const seen = new Map<string, string[]>();
       for (const text of texts) {
-        const entry = this.valueMap.location?.[normKey(text)];
+        const entry = ownEntry(this.valueMap.location, normKey(text));
         // a value mapped to a record or left empty creates nothing; "create it" may rename it
         if (entry && !('create' in entry)) continue;
         const parts = splitPath(entry && 'create' in entry ? (entry.name ?? text) : text);

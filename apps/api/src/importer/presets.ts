@@ -1,6 +1,6 @@
 import type { Tx } from '../tenancy/index.js';
 import { type EntityType, FIELD_SPECS } from './fields.js';
-import { looseKey, normKey } from './values.js';
+import { looseKey, normKey, ownEntry } from './values.js';
 import type { ImportOptions, Mapping, ValueMap } from './types.js';
 
 /**
@@ -424,7 +424,7 @@ export async function applyPreset(
     });
     const entries: Record<string, { id: string }> = {};
     for (const value of await distinct(statusColumn.index)) {
-      const wanted = preset.statusHints[normKey(value)];
+      const wanted = ownEntry(preset.statusHints, normKey(value));
       if (!wanted) continue;
       const label =
         (wanted === 'deployable'

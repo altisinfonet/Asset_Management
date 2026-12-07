@@ -70,7 +70,8 @@ export function parseSort(raw: string | undefined, spec: ListSpec): SortTerm[] {
     if (!trimmed) continue;
     const direction = trimmed.startsWith('-') ? 'desc' : 'asc';
     const key = trimmed.replace(/^[-+]/, '');
-    const field = spec.sortable[key];
+    // own keys only: "constructor" or "toString" are not sort keys (SR-08)
+    const field = Object.hasOwn(spec.sortable, key) ? spec.sortable[key] : undefined;
     if (!field && key !== 'id') {
       throw new ApiProblem({
         code: 'bad-request',

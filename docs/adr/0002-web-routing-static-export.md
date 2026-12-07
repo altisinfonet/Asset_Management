@@ -77,10 +77,15 @@ Caddy (self-hosted image; `/v1` stays a reverse proxy):
 	root * /srv/web
 	encode zstd gzip
 	header {
+		# apps/web/scripts/lib/security-headers.mjs is the single definition (SR-11, security review 2026-12)
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
-		Content-Security-Policy "<build-time script hashes, see architecture section 9>"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy same-origin
+		# script-src with per-page build-time hashes is deferred (architecture section 9)
+		Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
 	}
 	@static path /_next/static/*
 	header @static Cache-Control "public, max-age=31536000, immutable"
@@ -107,7 +112,7 @@ CloudFront (S3 REST origin with OAC, `/v1/*` to the ALB):
 
 - Viewer-request function on the default behaviour: if the URI ends with `/`, append `index.html`; else if the last path segment has no `.`, append `/index.html`. The query string is not part of the URI, so `?id=` is untouched.
 - Custom error responses for 403 and 404 (S3 with OAC answers 403 for missing keys): response page path `/404.html`, **response code 404** (keeps missing chunks honest; 200 also works for pages, per the table, but would hide a broken chunk URL as an HTML document).
-- Response-headers policy carries CSP, HSTS, frame-ancestors and referrer policy; `_next/static/*` gets a long-cache behaviour, HTML behaviours use `no-cache`; old releases' hashed assets are retained so open tabs can still lazy-load chunks.
+- Response-headers policy carries exactly the headers of `apps/web/scripts/lib/security-headers.mjs` (CSP with `frame-ancestors 'none'`, `X-Frame-Options: DENY`, HSTS, nosniff, referrer and permissions policy; SR-11) on every behaviour except `/v1/*` (the API sends its own); `_next/static/*` gets a long-cache behaviour, HTML behaviours use `no-cache`; old releases' hashed assets are retained so open tabs can still lazy-load chunks.
 
 ## Alternatives considered
 

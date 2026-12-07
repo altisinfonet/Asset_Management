@@ -22223,6 +22223,7 @@ components:
           type: string
           minLength: 1
           maxLength: 255
+          description: 'The original file name. It is stored the way downloads send it: control characters, path separators (slash and backslash), `:*?"<>|` and bidi overrides become `_` and leading dots are removed (`../../a.pdf` is kept as `_.._a.pdf`); the answer carries the stored name.'
         content_type:
           type: string
         size_bytes:

@@ -16,7 +16,7 @@ import {
   type OutboxPublisher,
   type StorageAdapter,
 } from '../ports/index.js';
-import { newObjectKey } from '../storage/index.js';
+import { newObjectKey, sanitizeFilename } from '../storage/index.js';
 import { type Tx, TenancyService } from '../tenancy/index.js';
 import {
   SNIFF_BYTES,
@@ -213,7 +213,11 @@ export class AttachmentsService {
     auth: AuthContext,
     body: AttachmentCreate,
   ): Promise<{ attachment: AttachmentDto; upload: UploadInstructions }> {
-    const declared = checkDeclaredType(body.content_type, body.filename, {
+    // AT-011 (bug report 2026-12-04): the name is stored the way every download already sends it (control
+    // characters, path separators, quotes and bidi overrides replaced, no leading dots), so no later reader of
+    // the column (exports, the data export, mails, operator tools) meets `../` or a line break.
+    const filename = sanitizeFilename(body.filename);
+    const declared = checkDeclaredType(body.content_type, filename, {
       importFile: body.kind === 'import_file',
     });
     if (!declared.ok) {
@@ -286,7 +290,7 @@ export class AttachmentsService {
           entity_id: body.entity_id,
           kind: body.kind,
           storage_key: key,
-          filename: body.filename,
+          filename,
           content_type: type.mime,
           size_bytes: BigInt(body.size_bytes),
           sha256: body.sha256 ?? null,

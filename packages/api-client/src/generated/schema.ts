@@ -6720,6 +6720,7 @@ export interface components {
              * @enum {string}
              */
             kind?: "photo" | "document" | "signature" | "import_file" | "other";
+            /** @description The original file name. It is stored the way downloads send it: control characters, path separators (slash and backslash), `:*?"<>|` and bidi overrides become `_` and leading dots are removed (`../../a.pdf` is kept as `_.._a.pdf`); the answer carries the stored name. */
             filename: string;
             content_type: string;
             /** Format: int64 */

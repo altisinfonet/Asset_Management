@@ -1120,7 +1120,8 @@ S_.AttachmentCreate = obj({
   entity_type: en(['asset', 'asset_model', 'accessory', 'consumable', 'location', 'person', 'maintenance_record', 'assignment', 'import_job']),
   entity_id: uuid(),
   kind: en(['photo', 'document', 'signature', 'import_file', 'other'], { default: 'document' }),
-  filename: str({ minLength: 1, maxLength: 255 }),
+  // AT-011 (bug report 2026-12-04): stored sanitised
+  filename: str({ minLength: 1, maxLength: 255, description: 'The original file name. It is stored the way downloads send it: control characters, path separators (slash and backslash), `:*?"<>|` and bidi overrides become `_` and leading dots are removed (`../../a.pdf` is kept as `_.._a.pdf`); the answer carries the stored name.' }),
   content_type: str(),
   size_bytes: int({ format: 'int64', minimum: 0 }),
   sha256: str({ pattern: '^[0-9a-f]{64}$' }),

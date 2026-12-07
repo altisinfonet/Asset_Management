@@ -105,6 +105,26 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
 
   // ------------------------------------------------------------------------------------------
   describe('upload, scan, download', () => {
+    it('stores the filename sanitised, the way downloads send it (AT-011)', async () => {
+      const body = csv();
+      for (const [sent, stored] of [
+        ['../../etc/passwd.csv', '_.._etc_passwd.csv'],
+        ['line\r\nbreak.csv', 'line__break.csv'],
+        ['inv‮vsc.csv', 'inv_vsc.csv'],
+        ['Rechnung März.csv', 'Rechnung März.csv'],
+      ] as const) {
+        const created = await createAttachment(A.admin, {
+          ...pngOwner(),
+          kind: 'document',
+          filename: sent,
+          content_type: 'text/csv',
+          size_bytes: body.length,
+        });
+        expect(created.attachment.filename, sent).toBe(stored);
+        expect((await rowOf(A.tenantId, created.attachment.id))?.filename, sent).toBe(stored);
+      }
+    });
+
     it('presigned PUT -> complete -> scan -> clean -> presigned GET (never before the scan)', async () => {
       const body = await png(40, 30);
       const created = await createAttachment(A.admin, {

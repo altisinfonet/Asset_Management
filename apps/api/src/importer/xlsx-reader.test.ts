@@ -133,6 +133,46 @@ describe('xlsx reader (M2-IMP-02)', () => {
       await book.close();
     }
   });
+
+  it('stops at one text far longer than any cell, before holding it (SR-06: a zip bomb of one shared string)', async () => {
+    const huge = 'A'.repeat(8 * 1024 * 1024);
+    const parts = (sst: string, sheet: string) =>
+      Buffer.from(
+        zipSync({
+          'xl/workbook.xml': strToU8(
+            `<workbook ${NS} xmlns:r="x"><sheets><sheet name="S" r:id="rId1"/></sheets></workbook>`,
+          ),
+          'xl/_rels/workbook.xml.rels': strToU8(
+            `<Relationships xmlns="x"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>`,
+          ),
+          'xl/worksheets/sheet1.xml': strToU8(
+            `<worksheet ${NS}><sheetData><row r="1">${sheet}</row></sheetData></worksheet>`,
+          ),
+          'xl/sharedStrings.xml': strToU8(sst),
+        }),
+      );
+    for (const file of [
+      // an unused shared string of 8 MB (it used to be read whole and kept)
+      parts(
+        `<sst ${NS}><si><t>ok</t></si><si><t>${huge}</t></si></sst>`,
+        `<c r="A1" t="s"><v>0</v></c>`,
+      ),
+      // one text node of a sheet cell, 8 MB
+      parts(
+        `<sst ${NS}><si><t>ok</t></si></sst>`,
+        `<c r="A1" t="inlineStr"><is><t>${huge}</t></is></c>`,
+      ),
+    ]) {
+      const book = await XlsxWorkbook.open(Readable.from([file]));
+      try {
+        await expect(async () => {
+          for await (const r of book.rows(book.pick())) void r;
+        }).rejects.toThrow(/text longer than/);
+      } finally {
+        await book.close();
+      }
+    }
+  });
 });
 
 describe('xlsx helpers', () => {

@@ -31,7 +31,32 @@ export const XLSX_LIMITS = {
   partBytes: 32 * 1024 * 1024,
   /** Entries in the zip. */
   entries: 2000,
+  /**
+   * Bytes of XML between two tags (one text node). A cell holds at most MAX_CELL_CHARS characters, which even
+   * fully escaped is far below this; the XML parser keeps a text node whole until the next tag, so a longer
+   * node is refused while it streams in (SR-06), not after it was held in memory.
+   */
+  textNodeBytes: 1024 * 1024,
 } as const;
+
+/**
+ * Counts the XML bytes written since the parser last reported a tag; past `XLSX_LIMITS.textNodeBytes` the
+ * part is refused. Call `tag()` from the open and close handlers and `wrote(n)` after each chunk.
+ */
+class TextNodeGuard {
+  private since = 0;
+  tag(): void {
+    this.since = 0;
+  }
+  wrote(bytes: number): void {
+    this.since += bytes;
+    if (this.since > XLSX_LIMITS.textNodeBytes) {
+      throw new FileFormatError(
+        `The workbook contains a text longer than the importer accepts (a cell holds at most ${MAX_CELL_CHARS.toLocaleString('en')} characters).`,
+      );
+    }
+  }
+}
 
 export interface XlsxSheet {
   name: string;
@@ -310,8 +335,10 @@ async function parseSharedStrings(zip: yauzl.ZipFile, entry: yauzl.Entry): Promi
   let inSi = false;
   let inT = false;
   let skip = 0; // inside <rPh> (phonetic runs): not part of the text
+  const guard = new TextNodeGuard();
   const parser = new SaxesParser({ xmlns: false });
   parser.on('opentag', (tag) => {
+    guard.tag();
     const n = localName(tag.name);
     if (n === 'si') {
       inSi = true;
@@ -323,6 +350,7 @@ async function parseSharedStrings(zip: yauzl.ZipFile, entry: yauzl.Entry): Promi
     if (inT) current += t;
   });
   parser.on('closetag', (tag) => {
+    guard.tag();
     const n = localName(tag.name);
     if (n === 't') inT = false;
     else if (n === 'rPh') skip--;
@@ -339,8 +367,20 @@ async function parseSharedStrings(zip: yauzl.ZipFile, entry: yauzl.Entry): Promi
   parser.on('error', (e) => {
     throw new FileFormatError(`The workbook contains malformed XML (${e.message}).`);
   });
-  for await (const chunk of stream as AsyncIterable<Buffer>) parser.write(chunk.toString('utf8'));
-  parser.close();
+  let bytes = 0;
+  try {
+    for await (const chunk of stream as AsyncIterable<Buffer>) {
+      bytes += chunk.length;
+      if (bytes > XLSX_LIMITS.sheetBytes) {
+        throw new FileFormatError('The shared strings are larger than the importer accepts.');
+      }
+      parser.write(chunk.toString('utf8'));
+      guard.wrote(chunk.length);
+    }
+    parser.close();
+  } finally {
+    stream.destroy();
+  }
   return strings;
 }
 
@@ -440,16 +480,25 @@ class SheetParser {
     private readonly emit: (row: RawRow) => void,
   ) {
     const p = this.parser;
-    p.on('opentag', (tag) => this.open(tag));
+    p.on('opentag', (tag) => {
+      this.guard.tag();
+      this.open(tag);
+    });
     p.on('text', (t) => this.text(t));
-    p.on('closetag', (tag) => this.close(tag));
+    p.on('closetag', (tag) => {
+      this.guard.tag();
+      this.close(tag);
+    });
     p.on('error', (e) => {
       throw new FileFormatError(`The sheet contains malformed XML (${e.message}).`);
     });
   }
 
+  private readonly guard = new TextNodeGuard();
+
   write(xml: string): void {
     this.parser.write(xml);
+    this.guard.wrote(xml.length);
   }
   end(): void {
     this.parser.close();

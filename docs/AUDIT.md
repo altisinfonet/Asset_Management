@@ -165,7 +165,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.64 | 2026-12-07 | Automated run of the 0.5.1 checklist, software licences (no version) | Steps 1-22 with 2a on a stack upgraded from `9e3c6bc` with `docker compose up -d --build` (demo licences: 13 added for Acme and Globex), the web with Playwright and Chrome, the CLI steps as written; 21 OK, 1 Not OK (19: the import's Match columns shows the licence key in clear, kept in the job's samples after the commit); 5 checklist lines corrected; no app code changed. **Fixed** the same day (bug 1 and the observations on plurals, notification dates and the Publisher column; see the note) |
 | B.65 | 2026-12-07 | External test report of 2026-12-04: custody, inventory and data integrity (ED-67; unreleased, in 0.5.1) | 17 findings triaged, each reproduced on `main` by a failing test first: 7 fixed (AT-003, AT-006, AT-016, AT-017, AT-021, AT-022, AT-025), 3 by design with better words (AT-026, AT-033, AT-035), 2 by design (AT-001, AT-002), 5 founder decisions (AT-013, AT-014, AT-029, AT-034, AT-036); API e2e 1006/1006 direct and pooled, 0 skipped; web unit 1128, mock browser 954; no migration |
 | B.66 | 2026-12-07 | External bug report of 2026-12-04, security group (unreleased, in 0.5.1) | 11 findings and every SECURITY.md item re-checked on `main` `1e7332b`: 3 fixed with a test that failed before (API baseline security headers AT-008, attachment names stored sanitised AT-011, Sign out all other devices AT-031), AT-008's web part already fixed by SR-11, 3 by design (AT-015, AT-018 with a clearer notice, AT-023), 2 planned (AT-012 M5-AUD-01, AT-030 M5-API-01), 4 founder decisions (AT-009, AT-010, AT-028, AT-015 option); ED-68 |
-| B.67 | 2026-12-07 | External bug report of 2026-12-04, web screens (unreleased, in 0.5.1; ED-69) | 10 findings (AT-004, 005, 019, 020, 024, 027, 032, 043, 044, 046) reproduced by failing unit or mock e2e tests on `main` and fixed in the web (no API change); 0 founder decisions; web unit 1143, mock e2e 959/959, real-stack check 2/2 on an own compose stack, turbo 24/24 |
+| B.67 | 2026-12-07 | External bug report of 2026-12-04, web screens (unreleased, in 0.5.1; ED-69) | 10 findings (AT-004, 005, 019, 020, 024, 027, 032, 043, 044, 046) reproduced by failing unit or mock e2e tests on `main` and fixed in the web (no API change); 0 founder decisions; web unit 1152, mock e2e 963/963, real-stack check 2/2 on an own compose stack, turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -3216,7 +3216,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Scope:** the web group of the tester's report on `94505e9` (kept outside the repository): AT-004 global search,
   AT-005 stale asset page after Edit, AT-019 sort and page not in the URL, AT-020 empty tag prefix, AT-024 columns and
   density lost, AT-027 low-stock banner, AT-032 "API unreachable" on a hard reload, AT-043 stray comma, AT-044
-  breadcrumb "Asset", AT-046 no favicon. Branch from `main` `e1f25fa`;
+  breadcrumb "Asset", AT-046 no favicon. Branch from `main` `e1f25fa`, rebased on `79670e9` (counts after the rebase);
   [triage table](acceptance/bug-report-2026-12-04-triage.md#web-screens); behaviour changes ED-69.
 - **Method:** each finding reproduced first by a test that failed on `main` (checked by running it against the
   unchanged file): unit tests for the asset form (AT-005, AT-020), the shell (AT-044, AT-004), the loaners overdue table
@@ -3230,7 +3230,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Results:** 10 fixed (AT-032 as hardening: the 502 text is the local static server's proxy, the tester's setup;
   not reproduced in ten hard reloads on our stack before or after the fix, the failure path reproduced by the proxy
   test). No founder decision needed; two choices noted in the triage (where the list layout is kept; accessories and
-  consumables through their lists rather than the search endpoint). Web unit 1143 (103 files), mock e2e 959/959
+  consumables through their lists rather than the search endpoint). Web unit 1152 (104 files), mock e2e 963/963
   (out-mock rebuilt first), turbo lint, typecheck, test and build 24/24, `format:check` clean. No API, contract or
   migration change, so no API e2e run.
 - **Docs:** VERSION "Unreleased (in 0.5.1)" Fixed; ED-69; guide 07 (Switch organisation forgets the list's columns);

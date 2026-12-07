@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, Text as RNText, StyleSheet, View } from 'react-native';
+import { Pressable, Text as RNText, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { can } from '@/lib/home';
 import { brandShadow, Icon, type IconName } from './kit';
@@ -10,7 +10,13 @@ import { useTheme } from './theme';
  * middle, Loaners, Me, each with a line icon and its label (the Scan button is labelled "Scan" for the
  * screen reader). The bar sits in the layout, not over it: the tab screens end above it, so it never
  * covers their content, and it keeps clear of the phone's home indicator (safe area). A tab the person
- * may not use is left out (`tabs`). Every target is at least 44 pt.
+ * may not use is left out (`tabs`). Every target is at least 48 dp.
+ *
+ * The bar is laid out as [left group | Scan | right group] (founder report 2026-12-07): the Scan slot
+ * takes a fifth of the bar and each group half of the rest, and the tabs of a group share its width
+ * evenly. So the Scan button is always exactly in the middle, whichever tabs are hidden (a Viewer has
+ * no Loaners tab: Home, Assets | Scan | Me), and with all five tabs every slot is a fifth of the bar as
+ * before. A side with no tab stays empty. The screen reader reads the tabs in order, left to right.
  */
 export interface TabSpec {
   name: string;
@@ -18,6 +24,25 @@ export interface TabSpec {
   icon: IconName;
   /** The raised middle button. */
   raised?: boolean;
+}
+
+/** The Scan slot's and each side group's share of the bar: 2 : 1 : 2, as five equal slots. */
+export const SIDE_FLEX = 2;
+export const MIDDLE_FLEX = 1;
+
+/** Splits the tabs around the raised one: those before it go left, those after it right. */
+export function splitTabs(tabs: readonly TabSpec[]): {
+  left: TabSpec[];
+  raised: TabSpec | null;
+  right: TabSpec[];
+} {
+  const at = tabs.findIndex((tab) => tab.raised);
+  if (at < 0) {
+    // No raised tab: the tabs split as evenly as they can around the empty middle.
+    const half = Math.ceil(tabs.length / 2);
+    return { left: tabs.slice(0, half), raised: null, right: tabs.slice(half) };
+  }
+  return { left: tabs.slice(0, at), raised: tabs[at]!, right: tabs.slice(at + 1) };
 }
 
 export function TabBar({
@@ -31,6 +56,80 @@ export function TabBar({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const groups = splitTabs(tabs);
+  const groupStyle: ViewStyle = { flex: SIDE_FLEX, flexDirection: 'row', alignItems: 'center' };
+
+  const renderRaised = (tab: TabSpec) => {
+    const focused = tab.name === current;
+    return (
+      <Pressable
+        key={tab.name}
+        accessibilityRole="tab"
+        accessibilityLabel={tab.label}
+        accessibilityState={{ selected: focused }}
+        onPress={() => onPress(tab.name)}
+        testID={`tab-${tab.name}`}
+        style={({ pressed }) => [
+          {
+            width: t.size.fab,
+            minHeight: t.size.fab,
+            marginTop: -30,
+            borderRadius: t.radius.hero,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: t.colors.brand.start,
+            borderWidth: 4,
+            borderColor: focused ? t.colors.primary.solid : t.colors.bg,
+            opacity: pressed ? 0.85 : 1,
+          },
+          brandShadow(t),
+        ]}
+      >
+        <LinearGradient
+          colors={t.gradient.brand}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: t.radius.hero - 4 }]}
+          pointerEvents="none"
+        />
+        <Icon name={tab.icon} size={26} color={t.colors.brand.on} />
+      </Pressable>
+    );
+  };
+
+  const renderTab = (tab: TabSpec) => {
+    const focused = tab.name === current;
+    const color = focused ? t.colors.primary.text : t.colors.muted;
+    return (
+      <Pressable
+        key={tab.name}
+        accessibilityRole="tab"
+        accessibilityLabel={tab.label}
+        accessibilityState={{ selected: focused }}
+        onPress={() => onPress(tab.name)}
+        testID={`tab-${tab.name}`}
+        style={({ pressed }) => ({
+          flex: 1,
+          minHeight: 52,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 3,
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <Icon name={tab.icon} size={22} color={color} />
+        <RNText
+          style={[
+            focused ? t.font.semibold : t.font.medium,
+            { color, fontSize: 11, lineHeight: 14 },
+          ]}
+        >
+          {tab.label}
+        </RNText>
+      </Pressable>
+    );
+  };
+
   return (
     <View
       style={{
@@ -42,6 +141,7 @@ export function TabBar({
     >
       <View
         accessibilityRole="tablist"
+        testID="tabbar"
         style={{
           minHeight: t.size.tabBar,
           flexDirection: 'row',
@@ -57,75 +157,15 @@ export function TabBar({
           elevation: 6,
         }}
       >
-        {tabs.map((tab) => {
-          const focused = tab.name === current;
-          if (tab.raised) {
-            return (
-              <View key={tab.name} style={{ flex: 1, alignItems: 'center' }}>
-                <Pressable
-                  accessibilityRole="tab"
-                  accessibilityLabel={tab.label}
-                  accessibilityState={{ selected: focused }}
-                  onPress={() => onPress(tab.name)}
-                  testID={`tab-${tab.name}`}
-                  style={({ pressed }) => [
-                    {
-                      width: t.size.fab,
-                      minHeight: t.size.fab,
-                      marginTop: -30,
-                      borderRadius: t.radius.hero,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: t.colors.brand.start,
-                      borderWidth: 4,
-                      borderColor: focused ? t.colors.primary.solid : t.colors.bg,
-                      opacity: pressed ? 0.85 : 1,
-                    },
-                    brandShadow(t),
-                  ]}
-                >
-                  <LinearGradient
-                    colors={t.gradient.brand}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={[StyleSheet.absoluteFill, { borderRadius: t.radius.hero - 4 }]}
-                    pointerEvents="none"
-                  />
-                  <Icon name={tab.icon} size={26} color={t.colors.brand.on} />
-                </Pressable>
-              </View>
-            );
-          }
-          const color = focused ? t.colors.primary.text : t.colors.muted;
-          return (
-            <Pressable
-              key={tab.name}
-              accessibilityRole="tab"
-              accessibilityLabel={tab.label}
-              accessibilityState={{ selected: focused }}
-              onPress={() => onPress(tab.name)}
-              testID={`tab-${tab.name}`}
-              style={({ pressed }) => ({
-                flex: 1,
-                minHeight: 52,
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 3,
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <Icon name={tab.icon} size={22} color={color} />
-              <RNText
-                style={[
-                  focused ? t.font.semibold : t.font.medium,
-                  { color, fontSize: 11, lineHeight: 14 },
-                ]}
-              >
-                {tab.label}
-              </RNText>
-            </Pressable>
-          );
-        })}
+        <View testID="tabbar-left" style={groupStyle}>
+          {groups.left.map(renderTab)}
+        </View>
+        <View testID="tabbar-middle" style={{ flex: MIDDLE_FLEX, alignItems: 'center' }}>
+          {groups.raised ? renderRaised(groups.raised) : null}
+        </View>
+        <View testID="tabbar-right" style={groupStyle}>
+          {groups.right.map(renderTab)}
+        </View>
       </View>
     </View>
   );

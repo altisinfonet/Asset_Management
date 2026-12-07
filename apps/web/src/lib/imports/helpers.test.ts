@@ -281,6 +281,31 @@ describe('editing the mapping', () => {
 });
 
 describe('what stops a dry run (the rules of the API)', () => {
+  it('licences (M5-LIC-04): a product and the seats; seats: a licence and a person or an asset', () => {
+    const cols = (targets: string[]): Partial<ImportMapping> => ({
+      columns: targets.map((target, index) => ({ index, target })),
+    });
+    expect(mappingProblems('license', cols(['name', 'seats']), {})).toEqual([]);
+    expect(mappingProblems('license', cols(['key']), {})).toEqual([
+      { kind: 'name' },
+      { kind: 'seats' },
+    ]);
+    expect(mappingProblems('license_seat', cols(['license', 'asset']), {})).toEqual([]);
+    expect(mappingProblems('license_seat', cols(['note']), {})).toEqual([
+      { kind: 'license' },
+      { kind: 'holder' },
+    ]);
+    expect(listRouteFor('license')).toBe('/licenses');
+    expect(listRouteFor('license_seat')).toBe('/licenses');
+    expect(kindOf({ entity_type: 'license_seat', source: 'csv', preset_key: null })).toBe(
+      'license_seat',
+    );
+    expect(mappedRefKinds('license', cols(['name', 'manufacturer', 'category']))).toEqual([
+      'category',
+      'manufacturer',
+    ]);
+  });
+
   it('asset: a category (a column, a fixed value or a default) and something that tells rows apart', () => {
     expect(mappingProblems('asset', mapping(['serial', 'category']), {})).toEqual([]);
     expect(mappingProblems('asset', mapping(['serial']), {})).toEqual([{ kind: 'category' }]);

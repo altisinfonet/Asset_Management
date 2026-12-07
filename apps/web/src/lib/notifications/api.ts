@@ -3,6 +3,7 @@ import {
   Boxes,
   DatabaseBackup,
   FileDown,
+  KeyRound,
   TriangleAlert,
   LogOut,
   Package,
@@ -128,6 +129,12 @@ const TYPES: Record<string, TypeInfo> = {
   // M4-SHA-02: the full data export (the API links to /settings/data-export)
   'data_export.ready': { icon: DatabaseBackup, label: 'notifications.types.data_export_ready' },
   'data_export.failed': { icon: TriangleAlert, label: 'notifications.types.data_export_failed' },
+  // M5-LIC-03: licence expiry and asset warranty alerts
+  'license.expiring': { icon: KeyRound, label: 'notifications.types.license_expiring' },
+  'asset.warranty_expiring': {
+    icon: ShieldAlert,
+    label: 'notifications.types.asset_warranty_expiring',
+  },
 };
 
 export function notificationIcon(type: string): LucideIcon {

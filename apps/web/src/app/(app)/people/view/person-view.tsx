@@ -28,6 +28,7 @@ import { useLookups } from '@/lib/registry/queries';
 import type { Asset, Assignment, HistoryEvent, Person } from '@/lib/registry/types';
 import { routes } from '@/lib/routes';
 import { PersonFormDialog } from '../person-form';
+import { LicenseSeatsCard } from '@/components/licenses/license-seats-card';
 import { PersonArchiveDialog } from './person-archive-dialog';
 
 const TABS = ['overview', 'assets', 'history'] as const;
@@ -226,6 +227,9 @@ function PersonById({ id }: { id: string }) {
             }
             loginEmail={loginEmail}
           />
+          <div className="mt-4">
+            <LicenseSeatsCard holder="person" id={value.id} />
+          </div>
         </TabsContent>
         <TabsContent value="assets">
           <HeldAssets

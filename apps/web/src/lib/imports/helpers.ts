@@ -23,7 +23,8 @@ import type {
 // ---- what is imported -----------------------------------------------------------------------------------
 
 /** What the user picks in step 1: a built-in preset (an entity type plus how its file is read). */
-export type ImportKind = 'asset' | 'person' | 'location' | 'department' | 'chromeos';
+export type ImportKind =
+  'asset' | 'person' | 'location' | 'department' | 'license' | 'license_seat' | 'chromeos';
 
 export const IMPORT_KINDS: ReadonlyArray<{
   id: ImportKind;
@@ -35,6 +36,9 @@ export const IMPORT_KINDS: ReadonlyArray<{
   { id: 'person', entity: 'person', preset: 'people' },
   { id: 'location', entity: 'location', preset: 'locations' },
   { id: 'department', entity: 'department', preset: 'departments' },
+  // M5-LIC-04 (ED-66)
+  { id: 'license', entity: 'license', preset: 'licenses' },
+  { id: 'license_seat', entity: 'license_seat', preset: 'license_seats' },
   { id: 'chromeos', entity: 'asset', preset: 'google_admin_chromeos' },
 ];
 
@@ -377,6 +381,9 @@ export type MappingProblem =
   | { kind: 'category' }
   | { kind: 'identity' }
   | { kind: 'name' }
+  | { kind: 'seats' }
+  | { kind: 'license' }
+  | { kind: 'holder' }
   | { kind: 'duplicate'; field: string };
 
 /**
@@ -418,6 +425,14 @@ export function mappingProblems(
     case 'department':
       if (!has('name')) problems.push({ kind: 'name' });
       break;
+    case 'license':
+      if (!has('name')) problems.push({ kind: 'name' });
+      if (!has('seats')) problems.push({ kind: 'seats' });
+      break;
+    case 'license_seat':
+      if (!has('license')) problems.push({ kind: 'license' });
+      if (!has('assigned_to') && !has('asset')) problems.push({ kind: 'holder' });
+      break;
   }
   return problems;
 }
@@ -426,6 +441,7 @@ export function mappingProblems(
 export const DATE_TARGETS: ReadonlySet<string> = new Set([
   'purchase_date',
   'warranty_end',
+  'expiration_date',
   'cf:last_sync',
   'cf:auto_update_expiration',
 ]);
@@ -471,6 +487,8 @@ export const REF_TARGET: Record<ImportEntity, Partial<Record<ImportRefKind, stri
   person: { department: 'department', location: 'location' },
   location: { location: 'parent_path' },
   department: { person: 'manager' },
+  license: { category: 'category', manufacturer: 'manufacturer', vendor: 'vendor' },
+  license_seat: { person: 'assigned_to' },
 };
 
 const REF_ORDER: readonly ImportRefKind[] = [
@@ -631,8 +649,11 @@ export function rowKey(row: Pick<ImportRow, 'mapped' | 'source'>): string {
 /** The entity's list, to open once rows were imported. */
 export function listRouteFor(
   entity: ImportEntity,
-): '/assets' | '/people' | '/locations' | '/settings/departments' {
+): '/assets' | '/people' | '/locations' | '/settings/departments' | '/licenses' {
   switch (entity) {
+    case 'license':
+    case 'license_seat':
+      return '/licenses';
     case 'person':
       return '/people';
     case 'location':

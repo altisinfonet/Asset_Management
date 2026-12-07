@@ -26,6 +26,7 @@ import { roleIdFor } from './registry-fixtures';
 import { registry } from './registry-state';
 import { locationScopeView, withScope } from './scope';
 import { dataExportHandlers } from './data-export-handlers';
+import { licenseHandlers } from './license-handlers';
 import { departmentHandlers } from './dept-handlers';
 import { lifecycleHandlers } from './lifecycle-handlers';
 import { linkHandlers } from './link-handlers';
@@ -320,6 +321,8 @@ export const handlers: HttpHandler[] = [
   ...operatorHandlers,
   ...onboardingHandlers,
   ...dataExportHandlers,
+  // M5-LIC: software licences and the expiry alert settings
+  ...licenseHandlers,
 
   http.get('/v1/health', () =>
     HttpResponse.json({

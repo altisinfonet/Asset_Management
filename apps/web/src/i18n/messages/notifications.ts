@@ -81,6 +81,8 @@ export const notificationsMessages = {
       repair_completed: 'Repair closed',
       data_export_ready: 'Data export ready',
       data_export_failed: 'Data export failed',
+      license_expiring: 'Licence expiring',
+      asset_warranty_expiring: 'Warranty ending',
     },
   },
 } as const;

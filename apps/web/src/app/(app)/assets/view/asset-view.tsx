@@ -21,6 +21,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useCustody } from '@/components/custody/custody-provider';
 import { AttachmentsPanel } from '@/components/files/attachments-panel';
+import { LicenseSeatsCard } from '@/components/licenses/license-seats-card';
 import { CustodyPhotosSection } from '@/components/files/custody-photos';
 import { useLabels } from '@/components/labels/labels-provider';
 import {
@@ -438,6 +439,9 @@ function AssetById({ id }: { id: string }) {
         <TabsContent value="overview">
           <div className="max-w-3xl">
             <AssetDetails asset={value} lookups={lookups} />
+          </div>
+          <div className="mt-4">
+            <LicenseSeatsCard holder="asset" id={value.id} />
           </div>
         </TabsContent>
         <TabsContent value="history">

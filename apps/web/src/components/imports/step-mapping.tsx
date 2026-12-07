@@ -150,6 +150,8 @@ const DEFAULT_FIELDS: Record<ImportJob['entity_type'], readonly DefaultKey[]> = 
   person: ['department', 'location'],
   location: [],
   department: [],
+  license: [],
+  license_seat: [],
 };
 
 interface ColumnRow {
@@ -569,7 +571,15 @@ export function StepMapping({
           ? t('importMapping.problems.personName')
           : entity === 'location'
             ? t('importMapping.problems.locationName')
-            : t('importMapping.problems.departmentName');
+            : entity === 'license'
+              ? t('importMapping.problems.licenseName')
+              : t('importMapping.problems.departmentName');
+      case 'seats':
+        return t('importMapping.problems.licenseSeats');
+      case 'license':
+        return t('importMapping.problems.seatLicense');
+      case 'holder':
+        return t('importMapping.problems.seatHolder');
     }
   };
 

@@ -14,6 +14,8 @@ import { MOCK_ACCOUNTS } from './fixtures';
 import { setMockScanDelay } from './m2-handlers';
 import { resetMockImportTiming, setMockImportTiming } from './w3-import-handlers';
 import { mutateW3, w3 } from './w3-state';
+import { licenseData, resetLicenses } from './license-handlers';
+import { registry } from './registry-state';
 
 /**
  * The Imports endpoints of the mock mirror the contract (docs/engineering/openapi.yaml, tag Imports)
@@ -131,13 +133,15 @@ beforeEach(() => {
 afterEach(() => resetMockImportTiming());
 
 describe('mock imports: presets and templates', () => {
-  it('lists the five presets with their data dictionary', async () => {
+  it('lists the seven presets with their data dictionary', async () => {
     const presets = await importsApi.presets();
     expect(presets.map((p) => p.key)).toEqual([
       'assets',
       'people',
       'locations',
       'departments',
+      'licenses',
+      'license_seats',
       'google_admin_chromeos',
     ]);
     const assets = presets.find((p) => p.key === 'assets')!;
@@ -922,7 +926,7 @@ describe('mock imports: lists, read and run permissions, retention', () => {
     expect(seen.samples).toBeNull();
     expect(seen.value_map).toEqual({});
     expect(seen.profile![0]).toMatchObject({ header: 'Serial Number', non_blank: 5, samples: [] });
-    expect((await importsApi.presets()).length).toBe(5);
+    expect((await importsApi.presets()).length).toBe(7);
     expect((await importTemplatesApi.list()).length).toBe(0);
     expect((await fails(importsApi.rows(job.id))).status).toBe(403);
     expect((await fails(importsApi.values(job.id, 'location'))).status).toBe(403);
@@ -976,5 +980,73 @@ describe('mock imports: lists, read and run permissions, retention', () => {
     expect((await fails(importsApi.get(missing))).status).toBe(404);
     expect((await fails(importsApi.startDryRun(missing))).status).toBe(404);
     expect((await fails(importsApi.cancel(missing))).status).toBe(404);
+  });
+});
+
+describe('mock imports: licences and licence seats (M5-LIC-04)', () => {
+  async function importLicences(text: string, key: string) {
+    const job = await analysed(text, { entity: 'license', name: 'licences.csv' });
+    await importsApi.startDryRun(job.id);
+    const done = await settle(job.id, 'dry_run_done');
+    return { job, done, commit: () => importsApi.commit(job.id, done.dry_run_digest!, key) };
+  }
+
+  it('imports licences: the key is stored, and masked in the row report and the error report', async () => {
+    resetLicenses();
+    const text = [
+      'Product,Licence key,Seats,Publisher,Expiry date',
+      'Mock Suite,MOCK-KEY-9999,2,Adobe,2027-03-31',
+      ',ORPHAN-KEY-1,1,,',
+    ].join('\n');
+    const { job, done, commit } = await importLicences(text, 'key-licences-0001');
+    expect(job.mapping.columns.map((c) => c.target)).toEqual([
+      'name',
+      'key',
+      'seats',
+      'manufacturer',
+      'expiration_date',
+    ]);
+    expect(done.counts.dry_run).toMatchObject({ create: 1, error: 1 });
+    const rows = await importsApi.rows(job.id);
+    expect(JSON.stringify(rows.data)).not.toContain('MOCK-KEY-9999');
+    expect(rows.data[0]!.source['Licence key']).toBe('[hidden]');
+    const report = await (await fetch(`/v1/imports/${job.id}/errors.csv`)).text();
+    expect(report).not.toContain('ORPHAN-KEY-1');
+    await commit();
+    await settle(job.id, 'completed');
+    const lic = licenseData().licenses.find((l) => l.name === 'Mock Suite')!;
+    expect(lic).toMatchObject({ seats: 2, key: 'MOCK-KEY-9999', expiration_date: '2027-03-31' });
+  });
+
+  it('imports seats: a person by email, an asset by tag; past the last seat is refused in the dry run', async () => {
+    resetLicenses();
+    const made = await importLicences('Product,Seats\nSeat Test Suite,2', 'key-licences-0002');
+    await made.commit();
+    await settle(made.job.id, 'completed');
+    const lic = licenseData().licenses.find((l) => l.name === 'Seat Test Suite')!;
+    const reg = registry();
+    const people = reg.people.filter((p) => !p.archived_at && p.status === 'active' && p.email);
+    const asset = reg.assets.find((a) => !a.archived_at)!;
+    const text = [
+      'Licence,Email,Asset tag',
+      `Seat Test Suite,${people[0]!.email},`,
+      `seat test suite,,${asset.asset_tag}`,
+      `Seat Test Suite,${people[1]!.email},`,
+      `No Such Licence,${people[0]!.email},`,
+    ].join('\n');
+    const job = await analysed(text, { entity: 'license_seat', name: 'seats.csv' });
+    expect(job.mapping.columns.map((c) => c.target)).toEqual(['license', 'assigned_to', 'asset']);
+    await importsApi.startDryRun(job.id);
+    const done = await settle(job.id, 'dry_run_done');
+    expect(done.counts.dry_run).toMatchObject({ create: 2, error: 2 });
+    const errors = await importsApi.rows(job.id, { outcome: ['error'] });
+    expect(errors.data.map((r) => r.errors[0]!.code).sort()).toEqual(['no-free-seat', 'not-found']);
+    await importsApi.commit(job.id, done.dry_run_digest!, 'key-seats-0001');
+    const finished = await settle(job.id, 'completed');
+    expect(finished.counts.commit.created).toBe(2);
+    const seats = licenseData().seats.filter((s) => s.license_id === lic.id && !s.unassigned_at);
+    expect(seats.map((s) => s.person_id ?? s.asset_id).sort()).toEqual(
+      [people[0]!.id, asset.id].sort(),
+    );
   });
 });

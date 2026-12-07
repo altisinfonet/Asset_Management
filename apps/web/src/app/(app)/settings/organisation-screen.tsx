@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { SectionHeader } from '@/components/registry/section-header';
 import { OrganisationForm } from '@/components/onboarding/organisation-form';
+import { ExpiryAlertSettings } from '@/components/licenses/expiry-alert-settings';
 import { CustodyDefaults } from '@/components/settings/custody-defaults';
 import { MobileAppConnect } from '@/components/settings/mobile-app-connect';
 import { Banner } from '@/components/ui/banner';
@@ -87,6 +88,7 @@ export function OrganisationScreen() {
             description={t('organisation.custody.description')}
           />
           <FileSettings />
+          <ExpiryAlertSettings />
         </>
       ) : null}
     </div>

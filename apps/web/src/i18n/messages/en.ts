@@ -22,6 +22,7 @@ import { orgSwitchMessages } from './org-switch';
 import { operatorMessages } from './operator';
 import { onboardingMessages } from './onboarding';
 import { dataExportMessages } from './data-export';
+import { licensesMessages } from './licenses';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -87,6 +88,7 @@ export const en = {
     locations: 'Locations',
     people: 'People',
     stock: 'Stock',
+    licenses: 'Licences',
     loanerPool: 'Loaners',
     repairs: 'Repairs',
     stocktake: 'Stocktakes',
@@ -214,6 +216,8 @@ export const en = {
     accessories_other: '{count} accessories',
     consumables_one: '{count} consumable',
     consumables_other: '{count} consumables',
+    seatsInUse_one: '{count} licence seat in use',
+    seatsInUse_other: '{count} licence seats in use',
   },
   dashboard: {
     title: 'Dashboard',
@@ -562,6 +566,7 @@ export const en = {
   ...operatorMessages,
   ...onboardingMessages,
   ...dataExportMessages,
+  ...licensesMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

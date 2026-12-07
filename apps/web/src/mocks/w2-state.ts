@@ -186,6 +186,23 @@ export const NOTIFICATION_TYPES: MockNotificationType[] = [
     role_configurable: true,
     defaults: { in_app: true, email: 'digest' },
   },
+  // M5-LIC-03 (ED-66): licence expiry and asset warranty alerts
+  {
+    type: 'license.expiring',
+    label: 'Licence expiring',
+    description: 'A software licence reaches one of the lead times before it expires.',
+    recipients: 'Users who manage licences.',
+    role_configurable: true,
+    defaults: { in_app: true, email: 'digest' },
+  },
+  {
+    type: 'asset.warranty_expiring',
+    label: 'Warranty ending',
+    description: "An asset's warranty reaches one of the lead times before it ends.",
+    recipients: 'Users who edit assets.',
+    role_configurable: true,
+    defaults: { in_app: true, email: 'digest' },
+  },
   {
     type: 'label.batch.ready',
     label: 'Labels ready',

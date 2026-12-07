@@ -152,11 +152,12 @@ beforeEach(() => {
 afterEach(() => resetMockImportTiming());
 
 describe('import: choose the data', () => {
-  it('offers the five kinds, preselects one from the link and explains the order', async () => {
+  it('offers the seven kinds, preselects one from the link and explains the order', async () => {
     window.history.pushState({}, '', '/imports/new?entity=person');
     const { container } = renderApp(<NewImportScreen />);
     const group = await screen.findByRole('group', { name: 'Kind of data' });
-    expect(within(group).getAllByRole('radio')).toHaveLength(5);
+    expect(within(group).getAllByRole('radio')).toHaveLength(7);
+    expect(within(group).getByRole('radio', { name: /Licence seats/ })).toBeInTheDocument();
     expect(within(group).getByRole('radio', { name: /People/ })).toBeChecked();
     expect(
       screen.getByText(

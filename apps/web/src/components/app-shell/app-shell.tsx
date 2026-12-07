@@ -643,6 +643,10 @@ export function breadcrumbTrail(pathname: string, t: ReturnType<typeof useT>): C
   if (pathname === '/stock/view') {
     return [{ label: t('nav.stock'), href: routes.stock() }, { label: t('stockView.title') }];
   }
+  if (pathname === '/licenses') return [{ label: t('nav.licenses') }];
+  if (pathname === '/licenses/view') {
+    return [{ label: t('nav.licenses'), href: routes.licenses }, { label: t('licenseView.title') }];
+  }
   if (pathname === '/repairs') return [{ label: t('nav.repairs') }];
   if (pathname === '/account/notifications') {
     return [{ label: t('nav.account') }, { label: t('notifications.settings.title') }];

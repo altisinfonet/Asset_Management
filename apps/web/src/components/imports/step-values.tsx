@@ -39,7 +39,7 @@ import {
   withEntry,
 } from '@/lib/imports/helpers';
 import { cn } from '@/lib/cn';
-import { useLookups } from '@/lib/registry/queries';
+import { useCategoriesOfAllKinds, useLookups } from '@/lib/registry/queries';
 import { useDebounced } from '@/lib/use-debounced';
 import { routes } from '@/lib/routes';
 
@@ -48,13 +48,19 @@ const AUTO = 'auto';
 type Policies = NonNullable<ImportOptions['references']>;
 
 /** The existing records of one kind, as select options (people use the type-ahead picker instead). */
-function useExistingOptions(kind: ImportRefKind) {
+function useExistingOptions(kind: ImportRefKind, entity: ImportJob['entity_type']) {
   const lookups = useLookups();
+  // M5-LIC-04: a licence import names licence categories (the registry lookups hold asset categories)
+  const allCategories = useCategoriesOfAllKinds();
   return useMemo(() => {
     const live = <T extends { archived_at?: string | null }>(list: T[]) =>
       list.filter((item) => !item.archived_at);
     switch (kind) {
       case 'category':
+        if (entity === 'license')
+          return live(allCategories.data ?? [])
+            .filter((c) => c.kind === 'license')
+            .map((c) => ({ value: c.id, label: c.name }));
         return live(lookups.categories).map((c) => ({ value: c.id, label: c.name }));
       case 'manufacturer':
         return live(lookups.manufacturers).map((c) => ({ value: c.id, label: c.name }));
@@ -74,7 +80,7 @@ function useExistingOptions(kind: ImportRefKind) {
       default:
         return [];
     }
-  }, [kind, lookups]);
+  }, [kind, lookups, entity, allCategories.data]);
 }
 
 /**
@@ -236,7 +242,7 @@ function ValueGroup({
   onChoose: (kind: ImportRefKind, value: string, entry: ImportValueEntry | null) => void;
 }) {
   const { t, formatNumber } = useI18n();
-  const existing = useExistingOptions(kind);
+  const existing = useExistingOptions(kind, job.entity_type);
   const refName = t(`importValues.refs.${kind}`);
   const creatable = canCreate(kind);
   const policy = policyOf({ references: policies }, kind);

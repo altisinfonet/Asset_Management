@@ -76,6 +76,8 @@ const VIEWER_PERMISSIONS = [
   'company:read',
   'search:read',
   'department:read',
+  // M5-LIC (ED-66): every built-in role reads licences (never their keys)
+  'license:read',
 ];
 
 export const SEED_USERS: Record<string, MockUser> = {
@@ -138,6 +140,8 @@ export const SEED_USERS: Record<string, MockUser> = {
       'view:share',
       'export:run',
       'department:manage',
+      'license:manage',
+      'license:reveal',
       'attachment:write',
       'audit:read',
       'role:read',

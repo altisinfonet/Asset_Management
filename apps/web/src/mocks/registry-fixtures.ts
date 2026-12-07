@@ -140,6 +140,7 @@ const READ = [
   'company:read',
   'search:read',
   'department:read',
+  'license:read',
 ];
 
 /** The built-in roles with the permission bundles of apps/api/src/auth/permissions.ts. */
@@ -184,6 +185,8 @@ export const MOCK_ROLES: S['Role'][] = [
       'view:share',
       'export:run',
       'department:manage',
+      'license:manage',
+      'license:reveal',
       'stocktake:read',
       'stocktake:manage',
     ],

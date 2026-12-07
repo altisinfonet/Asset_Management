@@ -61,6 +61,15 @@ export const importsMessages = {
         title: 'Departments',
         description: 'The departments assets and people belong to.',
       },
+      license: {
+        title: 'Licences',
+        description:
+          'Software licences with their seats, keys, costs and expiry dates. Keys are stored encrypted.',
+      },
+      license_seat: {
+        title: 'Licence seats',
+        description: 'Who holds a seat of which licence: a person or a device, one seat per row.',
+      },
       chromeos: {
         title: 'Google Admin ChromeOS',
         description:
@@ -106,7 +115,7 @@ export const importsMessages = {
       'Choose the kind of data. You can download a template with the columns we expect, or use your own file and match its columns in the next steps.',
     groupLabel: 'Kind of data',
     order:
-      'A good order for a first import: locations, departments, people, then assets. An asset can only point at a location or a person that exists, or that you let the import create.',
+      'A good order for a first import: locations, departments, people, then assets, then licences and their seats. An asset can only point at a location or a person that exists, or that you let the import create; a seat needs its licence and its person or device.',
     templateCsv: 'Download the {kind} template (CSV)',
     templateXlsx: 'Download the {kind} template (Excel)',
     templateFailed: 'We could not download the template.',
@@ -217,6 +226,10 @@ export const importsMessages = {
       personName: 'Map a column to the name (or first and last name, or the email address).',
       locationName: 'Map a column to the name or to the full path of the location.',
       departmentName: 'Map a column to the name of the department.',
+      licenseName: 'Map a column to the product of the licence.',
+      licenseSeats: 'Map a column to the number of seats.',
+      seatLicense: 'Map a column to the licence (its product name).',
+      seatHolder: 'Map a column to the person or to the asset who gets each seat.',
       duplicate: '"{field}" is chosen for more than one column.',
     },
     options: {
@@ -508,6 +521,8 @@ export const importsMessages = {
       person: 'View people',
       location: 'View locations',
       department: 'View departments',
+      license: 'View licences',
+      license_seat: 'View licences',
     },
     printLabels: 'Print labels for the new assets',
     errorsNote_one:

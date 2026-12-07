@@ -50,6 +50,18 @@ import {
   type MockImportRow,
   type MockMappingTemplate,
 } from './w3-state';
+import {
+  assetByCode,
+  categoryKindOf,
+  freeSeats,
+  holdsSeat,
+  liveLicenseByName,
+  maskCells,
+  secretColumns,
+  withoutKey,
+  writeLicense,
+  writeSeat,
+} from './w3-import-licenses';
 
 /**
  * Mock handlers of the Imports tag of docs/engineering/openapi.yaml, mirroring apps/api/src/importer:
@@ -64,7 +76,14 @@ import {
  * touches no registry data; a commit writes the rows through the mock registry.
  */
 
-const ENTITIES: readonly EntityType[] = ['asset', 'person', 'location', 'department'];
+const ENTITIES: readonly EntityType[] = [
+  'asset',
+  'person',
+  'location',
+  'department',
+  'license',
+  'license_seat',
+];
 const STATES = [
   'draft',
   'uploaded',
@@ -110,6 +129,8 @@ const WRITE_PERMISSION: Record<EntityType, string> = {
   person: 'person:manage',
   location: 'location:manage',
   department: 'department:manage',
+  license: 'license:manage',
+  license_seat: 'license:manage',
 };
 const CREATE_PERMISSION: Partial<Record<RefKind, string>> = {
   category: 'catalog:manage',
@@ -125,6 +146,8 @@ const ENTITY_REFS: Record<EntityType, RefKind[]> = {
   person: ['department', 'location'],
   location: ['location'],
   department: ['person'],
+  license: ['category', 'manufacturer', 'vendor'],
+  license_seat: ['person'],
 };
 /** The mapping target a reference kind is read from, per entity type. */
 const REF_TARGET: Record<EntityType, Partial<Record<RefKind, string>>> = {
@@ -141,6 +164,8 @@ const REF_TARGET: Record<EntityType, Partial<Record<RefKind, string>>> = {
   person: { department: 'department', location: 'location' },
   location: { location: 'parent_path' },
   department: { person: 'manager' },
+  license: { category: 'category', manufacturer: 'manufacturer', vendor: 'vendor' },
+  license_seat: { person: 'assigned_to' },
 };
 const REF_KINDS: readonly RefKind[] = [
   'category',
@@ -452,6 +477,20 @@ function mappingIssues(job: MockImportJob, mapping: MappingShape, options: Optio
         message: 'Map a column to Name or to Full path.',
       });
     }
+  } else if (entity === 'license') {
+    if (!has('name'))
+      issues.push({ field: 'name', code: 'required', message: 'Map a column to Product.' });
+    if (!has('seats'))
+      issues.push({ field: 'seats', code: 'required', message: 'Map a column to Seats.' });
+  } else if (entity === 'license_seat') {
+    if (!has('license'))
+      issues.push({ field: 'license', code: 'required', message: 'Map a column to Licence.' });
+    if (!has('assigned_to') && !has('asset'))
+      issues.push({
+        field: 'assigned_to',
+        code: 'required',
+        message: 'Map a column to Person or to Asset (who gets each seat).',
+      });
   } else if (!has('name')) {
     issues.push({ field: 'name', code: 'required', message: 'Map a column to Name.' });
   }
@@ -711,12 +750,15 @@ function locationLabel(data: RegistryData, id: string): string {
     .join(' > ');
 }
 
+/** The kind of the categories the job being worked on names (M5-LIC-04: licence imports, licence categories). */
+let categoryKindNow: 'asset' | 'license' = 'asset';
+
 function namedList(kind: RefKind): Named[] {
   const data = registry();
   switch (kind) {
     case 'category':
       return live(data.categories)
-        .filter((c) => c.kind === 'asset')
+        .filter((c) => c.kind === categoryKindNow)
         .map((c) => ({ id: c.id, name: c.name }));
     case 'manufacturer':
       return live(data.manufacturers).map((c) => ({ id: c.id, name: c.name }));
@@ -924,6 +966,7 @@ type Resolution =
   | { kind: 'missing' };
 
 function resolveRef(job: MockImportJob, options: Options, kind: RefKind, text: string): Resolution {
+  categoryKindNow = categoryKindOf(job.entity_type);
   const entry = (job.value_map[kind] as Record<string, Record<string, unknown>> | undefined)?.[
     normKey(text)
   ];
@@ -1024,6 +1067,26 @@ function matchExisting(
         ambiguous: false,
       };
     }
+    case 'license': {
+      const name = normKey(String(f.name ?? ''));
+      const hit = name ? liveLicenseByName(name)[0] : undefined;
+      return {
+        keys: name ? [`license:${name}`] : [],
+        existing: hit ? { id: hit.id, label: hit.name, version: hit._v } : null,
+        ambiguous: false,
+      };
+    }
+    case 'license_seat': {
+      const lic = normKey(String(f.license ?? ''));
+      const person = normKey(mapped.r.assigned_to ?? '');
+      const asset = normKey(String(f.asset ?? ''));
+      return {
+        keys:
+          lic && (person || asset) ? [`seat:${lic}|${person ? `p:${person}` : `a:${asset}`}`] : [],
+        existing: null,
+        ambiguous: false,
+      };
+    }
   }
 }
 
@@ -1050,6 +1113,8 @@ function planRows(job: MockImportJob): void {
   const options = optionsOf(job);
   const rows = rowsOf(job.id);
   const seen = new Map<string, number>();
+  /** M5-LIC-04: seats the rows above give, per licence (a file past the last free seat fails in the dry run). */
+  const plannedSeats = new Map<string, number>();
   for (const row of rows) {
     const { mapped, issues } = mapRow(job, row.raw, options);
     // ED-36: a lone "TOTAL ITEMS: 120" cell at the foot of the sheet is skipped as a summary line
@@ -1125,6 +1190,68 @@ function planRows(job: MockImportJob): void {
     if (job.entity_type === 'location' && !record.name && !record.path)
       required('name', 'Name is required.');
     if (job.entity_type === 'department' && !record.name) required('name', 'Name is required.');
+    if (job.entity_type === 'license') {
+      if (!record.name) required('name', 'Product is required.');
+      if (record.seats === undefined) required('seats', 'Seats is required.');
+    }
+    let seatHeld: string | null = null;
+    let seatLicenseId: string | null = null;
+    if (job.entity_type === 'license_seat') {
+      const personText = mapped.r.assigned_to ?? '';
+      const assetText = typeof record.asset === 'string' ? record.asset : '';
+      if (!record.license) required('license', 'Licence is required.');
+      if (!personText && !assetText) required('assigned_to', 'A person or an asset is required.');
+      if (personText && assetText)
+        errors.push({
+          field: 'asset',
+          code: 'invalid',
+          message: 'A seat goes to a person or to an asset, not both: leave one of the two empty.',
+        });
+      const found = record.license ? liveLicenseByName(String(record.license)) : [];
+      if (record.license && found.length === 0)
+        errors.push({
+          field: 'license',
+          code: 'not-found',
+          message: `No licence "${String(record.license)}". Import or create the licence first.`,
+        });
+      if (found.length > 1)
+        errors.push({
+          field: 'license',
+          code: 'ambiguous',
+          message: `Two licences are called "${String(record.license)}".`,
+        });
+      if (assetText && !personText) {
+        const asset = assetByCode(assetText);
+        if (asset === null)
+          errors.push({
+            field: 'asset',
+            code: 'not-found',
+            message: `No asset with the tag or serial number "${assetText}".`,
+          });
+        else if (asset === 'ambiguous')
+          errors.push({
+            field: 'asset',
+            code: 'ambiguous',
+            message: `More than one asset has the serial number "${assetText}"; use the asset tag.`,
+          });
+        else refs.asset = { id: asset.id, name: asset.label };
+      }
+      const lic = found.length === 1 ? found[0]! : null;
+      const personRef = refs.assigned_to as { id?: string } | undefined;
+      const holder = personText
+        ? personRef?.id
+          ? { person_id: personRef.id }
+          : null
+        : (refs.asset as { id?: string } | undefined)?.id
+          ? { asset_id: (refs.asset as { id: string }).id }
+          : null;
+      if (lic && holder && errors.length === 0) {
+        refs.license = { id: lic.id, name: lic.name };
+        seatLicenseId = lic.id;
+        if (holdsSeat(lic.id, holder))
+          seatHeld = `Already holds a seat of ${lic.name}; left unchanged.`;
+      }
+    }
 
     const match = matchExisting(job, options, mapped);
     let plan: NonNullable<MockImportRow['plan']> = 'create';
@@ -1150,7 +1277,21 @@ function planRows(job: MockImportJob): void {
         message: `Serial number ${String(mapped.f.serial)} is already used by ${match.serialTakenBy}.`,
       });
     }
+    if (errors.length === 0 && seatHeld) {
+      plan = 'skip';
+      warnings.push({ field: null, code: 'exists', message: seatHeld });
+    } else if (errors.length === 0 && seatLicenseId && dupOf === null) {
+      const lic = liveLicenseByName(String(record.license))[0]!;
+      if (freeSeats(lic, plannedSeats.get(lic.id) ?? 0) <= 0)
+        errors.push({
+          field: null,
+          code: 'no-free-seat',
+          message: `All ${lic.seats} seat(s) of the licence are in use.`,
+        });
+      else plannedSeats.set(lic.id, (plannedSeats.get(lic.id) ?? 0) + 1);
+    }
     if (errors.length > 0) plan = 'error';
+    else if (seatHeld) plan = 'skip';
     else if (dupOf !== null && options.on_match !== 'update') {
       if (options.on_match === 'error') {
         plan = 'error';
@@ -1311,7 +1452,7 @@ function ensureReference(
         ...base,
         id,
         name,
-        kind: 'asset',
+        kind: categoryKindNow,
         tag_prefix: null,
         description: null,
       } as never);
@@ -1419,6 +1560,7 @@ interface RowOutcome {
 }
 
 function applyRow(job: MockImportJob, row: MockImportRow, data: RegistryData): RowOutcome {
+  categoryKindNow = categoryKindOf(job.entity_type);
   const options = optionsOf(job);
   const mapped = row.mapped as unknown as MappedRecord & {
     refs: Record<string, { id?: string; create?: string }>;
@@ -1617,6 +1759,33 @@ function applyRow(job: MockImportJob, row: MockImportRow, data: RegistryData): R
         dept.description = (f.description as string | undefined) ?? null;
       }
       return { result: 'created', errors: [], createdId: id, entityId: id, before: null };
+    }
+    case 'license': {
+      const { id, before } = writeLicense(
+        f,
+        {
+          category_id: refId('category', 'category'),
+          manufacturer_id: refId('manufacturer', 'manufacturer'),
+          vendor_id: refId('vendor', 'vendor'),
+        },
+        updating ? row.entity_id : null,
+      );
+      return before
+        ? { result: 'updated', errors: [], createdId: null, entityId: id, before }
+        : { result: 'created', errors: [], createdId: id, entityId: id, before: null };
+    }
+    case 'license_seat': {
+      const licenseId = mapped.refs.license?.id;
+      const lic = licenseId ? liveLicenseByName(String(f.license ?? ''))[0] : undefined;
+      const personId = refId('assigned_to', 'person');
+      const assetId = mapped.refs.asset?.id ?? null;
+      const holder = personId ? { person_id: personId } : assetId ? { asset_id: assetId } : null;
+      if (!lic || !holder) return fail('not-found', 'The licence or the holder no longer exists.');
+      if (holdsSeat(lic.id, holder)) return fail('exists', 'Already holds a seat of this licence.');
+      if (freeSeats(lic) <= 0)
+        return fail('no-free-seat', `All ${lic.seats} seat(s) of the licence are in use.`);
+      const id = writeSeat(lic.id, holder, typeof f.note === 'string' ? f.note : null);
+      return { result: 'created', errors: [], createdId: id, entityId: lic.id, before: null };
     }
   }
 }
@@ -2735,12 +2904,14 @@ export const importHandlers: HttpHandler[] = [
     const slice = matching.slice(0, limit);
     const more = matching.length > limit;
     const headers = job.headers ?? [];
+    const secrets = secretColumns(job as never);
     return HttpResponse.json({
       data: slice.map((r) => {
         const commit = phase === 'commit';
         const source: Record<string, string> = {};
+        const cells = maskCells(r.raw, secrets);
         headers.forEach((h, i) => {
-          if (r.raw[i] !== undefined && r.raw[i] !== '') source[h] = r.raw[i]!;
+          if (cells[i] !== undefined && cells[i] !== '') source[h] = cells[i]!;
         });
         return {
           row_no: r.row_no,
@@ -2755,7 +2926,7 @@ export const importHandlers: HttpHandler[] = [
           errors: (commit ? (r.result_errors ?? r.errors) : r.errors) ?? [],
           warnings: r.warnings,
           source,
-          mapped: r.mapped,
+          mapped: withoutKey(r.mapped),
           before_image: r.before_image,
         };
       }),
@@ -2776,6 +2947,7 @@ export const importHandlers: HttpHandler[] = [
     const failing = rowsOf(job.id).filter((r) =>
       commit ? r.result === 'error' : r.plan === 'error',
     );
+    const secrets = secretColumns(job as never);
     const csvText = toCsv([
       ['Row', 'Line', 'Fields', 'Problems', 'Warnings', ...headers],
       ...failing.map((r) => {
@@ -2787,7 +2959,7 @@ export const importHandlers: HttpHandler[] = [
           fields,
           issues.map((i) => i.message).join(' | '),
           r.warnings.map((w) => w.message).join(' | '),
-          ...headers.map((_, i) => r.raw[i] ?? ''),
+          ...headers.map((_, i) => maskCells(r.raw, secrets)[i] ?? ''),
         ];
       }),
     ]);

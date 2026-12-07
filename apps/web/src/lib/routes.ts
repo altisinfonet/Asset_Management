@@ -85,6 +85,9 @@ export const routes = {
     model ? `/stock/receive?model=${encodeURIComponent(model)}` : '/stock/receive',
   stockView: (kind: 'accessory' | 'consumable', id: string, tab?: string) =>
     `/stock/view?kind=${kind}&id=${encodeURIComponent(id)}${tab ? `&tab=${tab}` : ''}`,
+  /** Software licences (M5-LIC): the list, and one licence with its seats. */
+  licenses: '/licenses',
+  licenseView: (id: string) => `/licenses/view?id=${encodeURIComponent(id)}`,
   /** Repair log; `id` opens one repair's drawer. */
   repairs: (id?: string) => (id ? `/repairs?id=${encodeURIComponent(id)}` : '/repairs'),
   /** Loaner dashboard: pool cards, overdue loans, recent activity. */

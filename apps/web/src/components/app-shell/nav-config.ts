@@ -1,6 +1,7 @@
 import {
   Boxes,
   ClipboardCheck,
+  KeyRound,
   LayoutDashboard,
   MapPin,
   Package,
@@ -86,6 +87,16 @@ export const NAV_ITEMS: NavItem[] = [
     available: true,
     // the Models tab (M2-REG-04) shows the units of each model to anyone who reads assets
     permission: ['accessory:read', 'consumable:read', 'asset:read'],
+  },
+  {
+    id: 'licenses',
+    labelKey: 'nav.licenses',
+    href: routes.licenses,
+    icon: KeyRound,
+    isActive: prefix('/licenses'),
+    available: true,
+    // M5-LIC (ED-66): organisation-wide; a location-scoped role never holds it
+    permission: 'license:read',
   },
   {
     id: 'loaner',

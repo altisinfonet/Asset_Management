@@ -137,7 +137,8 @@ export const normKey = (text: string | null | undefined): string =>
 
 // ---- fields ---------------------------------------------------------------------------------------------------
 
-export type EntityType = 'asset' | 'person' | 'location' | 'department';
+export type EntityType =
+  'asset' | 'person' | 'location' | 'department' | 'license' | 'license_seat';
 export type RefKind =
   | 'category'
   | 'manufacturer'
@@ -486,6 +487,113 @@ export const FIELD_SPECS: Record<EntityType, FieldSpec[]> = {
       { ref: 'person' },
     ),
   ],
+  // M5-LIC-04 (ED-66): the API's LICENSE_FIELDS / LICENSE_SEAT_FIELDS
+  license: [
+    f(
+      'name',
+      'Product',
+      'text',
+      'The software product; matched by name (ignoring case).',
+      'Adobe Creative Cloud',
+      ['product', 'product name', 'software'],
+      { required: true },
+    ),
+    f(
+      'seats',
+      'Seats',
+      'integer',
+      'How many seats the licence has.',
+      '25',
+      ['total seats', 'quantity', 'qty'],
+      { required: true },
+    ),
+    f(
+      'key',
+      'Licence key',
+      'text',
+      'The product key; stored encrypted, never shown in the import results.',
+      'ABCD-EFGH-IJKL-MNOP',
+      ['product key', 'license key', 'licence key', 'serial', 'activation key'],
+    ),
+    f(
+      'manufacturer',
+      'Publisher',
+      'ref',
+      'The publisher of the software.',
+      'Adobe',
+      ['publisher', 'manufacturer'],
+      { ref: 'manufacturer' },
+    ),
+    f(
+      'vendor',
+      'Vendor',
+      'ref',
+      'Where the licence was bought.',
+      'ABC Systems',
+      ['supplier', 'reseller'],
+      { ref: 'vendor' },
+    ),
+    f(
+      'category',
+      'Category',
+      'ref',
+      'A licence category.',
+      'Design software',
+      ['licence type', 'license type'],
+      { ref: 'category' },
+    ),
+    f('order_number', 'Order number', 'text', 'Purchase order or invoice number.', 'PO-2026-117', [
+      'order no',
+      'po',
+    ]),
+    f('purchase_date', 'Purchase date', 'date', 'When the licence was bought.', '2026-01-15', [
+      'purchased',
+    ]),
+    f('purchase_cost', 'Purchase cost', 'money', 'What it cost.', '44000.00', ['cost', 'price']),
+    f('currency', 'Currency', 'text', 'ISO 4217 code of the cost.', 'INR', ['currency code']),
+    f(
+      'expiration_date',
+      'Expiry date',
+      'date',
+      'When the licence ends; empty = perpetual.',
+      '2027-03-31',
+      ['expiration date', 'expires', 'expiry', 'renewal date'],
+    ),
+    f('licensed_to', 'Licensed to', 'text', 'Who the licence is registered to.', 'Design team', [
+      'licensed to name',
+      'registered to',
+    ]),
+    f('notes', 'Notes', 'long_text', 'Free text.', '', ['comments']),
+  ],
+  license_seat: [
+    f(
+      'license',
+      'Licence',
+      'text',
+      'The product name of an existing licence.',
+      'Adobe Creative Cloud',
+      ['licence', 'product', 'software'],
+      { required: true },
+    ),
+    f(
+      'assigned_to',
+      'Person',
+      'ref',
+      'The person who gets the seat (email or employee number).',
+      'anna.berg@example.com',
+      ['person', 'email', 'assigned to', 'user'],
+      { ref: 'person' },
+    ),
+    f(
+      'asset',
+      'Asset',
+      'text',
+      'The asset that gets the seat (asset tag, else serial number).',
+      'LAP-00042',
+      ['asset tag', 'device', 'tag'],
+    ),
+    f('note', 'Note', 'long_text', 'Free text.', '', ['notes', 'comment']),
+  ],
 };
 
 export const specOf = (entity: EntityType, key: string): FieldSpec | undefined =>
@@ -708,6 +816,74 @@ export const PRESETS: readonly Preset[] = [
     ],
     options: { on_match: 'skip' },
     notes: ['Matched by name (ignoring case). The manager is a person: import people first.'],
+  },
+  {
+    key: 'licenses',
+    label: 'Licences',
+    description: 'One row per software licence.',
+    entity_type: 'license',
+    source: 'csv',
+    columns: [
+      c('name', 'Product', 'Name', 'Software'),
+      c('seats', 'Seats', 'Total seats'),
+      c('key', 'Licence key', 'Product key', 'License key'),
+      c('manufacturer', 'Publisher', 'Manufacturer'),
+      c('vendor', 'Vendor', 'Supplier'),
+      c('category', 'Category'),
+      c('order_number', 'Order number'),
+      c('purchase_date', 'Purchase date'),
+      c('purchase_cost', 'Purchase cost'),
+      c('currency', 'Currency'),
+      c('expiration_date', 'Expiry date', 'Expiration date'),
+      c('licensed_to', 'Licensed to', 'Licensed to name'),
+      c('notes', 'Notes'),
+    ],
+    examples: [
+      [
+        'Adobe Creative Cloud',
+        '25',
+        'ABCD-EFGH-IJKL-MNOP',
+        'Adobe',
+        'ABC Systems',
+        'Design software',
+        'PO-2026-117',
+        '2026-04-01',
+        '44000.00',
+        'INR',
+        '2027-03-31',
+        'Design team',
+        '',
+      ],
+      ['Microsoft 365 Business', '120', '', 'Microsoft', '', '', '', '', '', '', '', '', 'Annual'],
+    ],
+    options: { on_match: 'skip' },
+    notes: [
+      'Matched by product name (ignoring case). Missing publishers, vendors and licence categories can be created by the import.',
+      'The licence key is stored encrypted and is never shown in the import results. An empty key cell never removes a stored key.',
+      'Import the licences before their seats (template "Licence seats").',
+    ],
+  },
+  {
+    key: 'license_seats',
+    label: 'Licence seats',
+    description: 'One row per seat: a licence given to a person or an asset.',
+    entity_type: 'license_seat',
+    source: 'csv',
+    columns: [
+      c('license', 'Licence', 'License', 'Product'),
+      c('assigned_to', 'Person', 'Assigned to', 'Email'),
+      c('asset', 'Asset', 'Asset tag'),
+      c('note', 'Note', 'Notes'),
+    ],
+    examples: [
+      ['Adobe Creative Cloud', 'anna.berg@example.com', '', 'Design team'],
+      ['Microsoft 365 Business', '', 'LAP-00042', ''],
+    ],
+    options: { on_match: 'skip' },
+    notes: [
+      'The licence must exist (import licences first). Each row gives one seat to a person (email address or employee number) or to an asset (asset tag, else serial number), never both.',
+      'A person or asset that already holds a seat of the licence is skipped. Rows past the last free seat are refused, in the dry run already.',
+    ],
   },
   {
     key: 'google_admin_chromeos',

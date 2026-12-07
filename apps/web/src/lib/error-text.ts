@@ -15,6 +15,7 @@ const USAGE_LABELS = {
   login_accounts: 'usage.loginAccounts',
   accessories: 'usage.accessories',
   consumables: 'usage.consumables',
+  seats_in_use: 'usage.seatsInUse',
 } as const;
 
 /** "12 assets, 3 models" for the `usage` of a 409; empty when the problem carried none. */

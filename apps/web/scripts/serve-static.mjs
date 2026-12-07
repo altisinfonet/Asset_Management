@@ -120,14 +120,22 @@ export function createStaticServer({ root, fallback = '404', redirectSlash = fal
  * @param {URL} upstream
  * @param {import('node:http').IncomingMessage} req
  * @param {import('node:http').ServerResponse} res
+ * @param {number} [attempt]
  */
-function forward(upstream, req, res) {
+function forward(upstream, req, res, attempt = 1) {
+  // AT-032: a fresh connection per request (`agent: false`): Node's default agent keeps idle sockets
+  // alive, and one the API has just closed failed the first request of a hard reload with the 502
+  // below. A GET or HEAD (no body, safe to repeat) whose connection fails before any answer is tried
+  // once more after a short pause (the API restarting); anything else is never sent twice.
+  const bodiless = req.method === 'GET' || req.method === 'HEAD';
+  const retryable = bodiless && attempt === 1;
   const proxied = httpRequest(
     {
       hostname: upstream.hostname,
       port: upstream.port || 80,
       method: req.method,
       path: req.url,
+      agent: false,
       headers: {
         ...req.headers,
         host: upstream.host,
@@ -141,10 +149,15 @@ function forward(upstream, req, res) {
     },
   );
   proxied.on('error', (err) => {
+    if (retryable && !res.headersSent && !res.destroyed) {
+      setTimeout(() => forward(upstream, req, res, attempt + 1), 200);
+      return;
+    }
     if (!res.headersSent) res.writeHead(502, { 'content-type': 'text/plain' });
     res.end(`API unreachable: ${err.message}`);
   });
-  req.pipe(proxied);
+  if (bodiless) proxied.end();
+  else req.pipe(proxied);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

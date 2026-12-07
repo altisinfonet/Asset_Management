@@ -65,7 +65,13 @@ const AuthContext = createContext<AuthContextValue>({
   signOut: async () => {},
 });
 
-async function bootstrap(): Promise<AuthState> {
+/**
+ * AT-032: how long the first session check waits before asking once more when the server did not
+ * answer (network error or 5xx): a hard reload can meet a connection the API or a proxy just closed.
+ */
+const BOOTSTRAP_RETRY_MS = 400;
+
+async function bootstrap(attempt = 1): Promise<AuthState> {
   try {
     const me = await authApi.getMe();
     // A limited session: /me answers 200 so the client learns its CSRF token, but nothing else
@@ -86,6 +92,11 @@ async function bootstrap(): Promise<AuthState> {
           : undefined;
       if (typeof csrf === 'string') setCsrfToken(csrf);
       return { status: 'tenant_inactive' };
+    }
+    // a short miss stays "Checking your session"; only a second one is the failure screen
+    if (attempt === 1 && (error.kind === 'network' || error.kind === 'server')) {
+      await new Promise((resolve) => setTimeout(resolve, BOOTSTRAP_RETRY_MS));
+      return bootstrap(2);
     }
     return { status: 'error', error };
   }

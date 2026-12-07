@@ -108,6 +108,28 @@ describe('RequireAuth (route guard)', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
     expect(router.replace).not.toHaveBeenCalled();
   });
+
+  it('a session check that misses once on a hard reload (502) is tried again, not shown as a failure (AT-032)', async () => {
+    seedSession();
+    let calls = 0;
+    server.use(
+      http.get('/v1/auth/me', () => {
+        calls += 1;
+        // the first answer of the reload is the local proxy's 502; later ones go to the mock API
+        return calls === 1
+          ? new HttpResponse('API unreachable: socket hang up', { status: 502 })
+          : undefined;
+      }),
+    );
+    renderApp(
+      <RequireAuth>
+        <p>secret page</p>
+      </RequireAuth>,
+    );
+    expect(await screen.findByText('secret page')).toBeVisible();
+    expect(calls).toBe(2);
+    expect(screen.queryByText('We could not check your session')).not.toBeInTheDocument();
+  });
 });
 
 describe('a suspended organisation (ED-58, B.60)', () => {

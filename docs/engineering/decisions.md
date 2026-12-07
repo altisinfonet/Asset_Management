@@ -72,6 +72,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-67 | External test report 2026-12-04, custody and inventory group (0.5.1, AUDIT B.65): an ordinary check-in of a loan without a place returns the device to its pool's home as the loaner return does (the web's check-in leaves the place empty for a loan and says so); an export refuses a filter its list does not know (`422 unknown-filter`); a path parameter error names the parameter; a duplicate tag is named as stored; labels print a Latin letter outside WinAnsi as its base letter; the people form checks a phone loosely and the asset form warns (never blocks) on a warranty before the purchase; the loaner desk counts returns, not log lines; the stocktake finish dialog splits the ignored number; the phone's "In repair" tile and chip say "Not deployable" | M5 | contract text of `createExport` and `checkinAsset` (gen.mjs; api-client regenerated); no schema change, no migration |
 | ED-68 | External bug report of 2026-12-04, security group (0.5.1, AUDIT B.66): every API answer without its own carries `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` (HSTS stays with the TLS edge); an attachment's name is stored sanitised by the download rule and the stored name answered; Account > Security gets **Sign out all other devices** on the existing `DELETE /v1/auth/sessions`. Lockout strategy, company scope, the Technician's rights and password strength left to the founder | M5 | `openapi.yaml` (description of `AttachmentCreate.filename` only), no migration |
 | ED-69 | Bug report 2026-12-04, web screens (0.5.1, AUDIT B.67): the assets list writes its search, filters, sort and page into its address (`router.replace`, the deep-link names; a linked page walks the cursors before it, up to page 100) and keeps its columns and density in this browser (`at-asset-list-layout`, forgotten on Switch organisation); the command palette searches people, locations, accessories and consumables, and offers **Open asset** only until the asset search has answered | M5 | web only; no contract change |
+| ED-70 | Bug report 2026-12-04, layout on phones and tablets (0.5.1, AUDIT B.68): from 1024 to 1279 px the sidebar starts as the 56 px rail, a choice kept per range (`at-sidebar-tablet`); a DataTable pins its trailing action column to the end edge, is its own stacking context and, below 768 px, has no height of its own; tabs never wrap; a dialog's body scrolls under a pinned header and close button; below 640 px the breadcrumb is a back arrow and the current name, the theme is in the user menu and the asset filters fold behind **Filters** | M5 | web only; no contract change |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -2558,4 +2559,34 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Consequences.** A label code (`LBL...`) or another code only the resolver knows is no longer offered as **Open
   asset** once the search has answered: the top bar's **Scan or type tag** field resolves every code. A
   second browser starts with the default columns. Tests: AUDIT B.67.
+- **Milestone.** M5 (0.5.1).
+
+## ED-70. Bug report 2026-12-04, layout on phones and tablets
+
+- **Context** (external bug report of 2026-12-04, [triage](../acceptance/bug-report-2026-12-04-triage.md), AUDIT
+  B.68). The tester found the full sidebar squeezing tablet windows (AT-041), row actions off-screen (AT-038), a table
+  header over the top bar (AT-039), wrapped tabs (AT-040), dialogs whose title scrolled away (AT-045) and cut
+  breadcrumbs and cramped filters on phones (AT-047, AT-037). Most are shared components, so the fix is a set of
+  layout rules rather than per-screen patches.
+- **Decision** (0.5.1). Breakpoints are the design tokens' (`sm` 640, `md` 768, `lg` 1024, `xl` 1280 px).
+  - **Sidebar.** Below `lg` the drawer (unchanged). From `lg` to below `xl` (a tablet in landscape) the 56 px rail by
+    default; the user may expand it and that choice is kept for this range only (`localStorage` `at-sidebar-tablet`).
+    From `xl` the full 232 px sidebar unless the user collapsed it (`at-sidebar`, unchanged).
+  - **Tables (DataTable).** A trailing action column (no visible header, last) is pinned to the end edge
+    (`stickyEnd`, can be set on any column); the table is its own stacking context (`isolate`), so its pinned header
+    and columns never cover the app's bars; below `md` it has no height of its own and the page is the one vertical
+    scroll. Long free-text columns set `maxWidth` (ellipsis, whole text as tooltip).
+  - **Tabs** never shrink and keep their label on one line; the strip scrolls sideways.
+  - **Dialogs.** The body scrolls inside the dialog; the header (title and description) is pinned to its top and
+    the close button to its corner.
+  - **Top bar below `sm`.** The breadcrumb is a back arrow to the nearest linked crumb plus the current page's name;
+    the theme choices are in the user menu. The scan field shows from `md`, the palette's label from `lg`.
+  - **Assets list below `sm`.** Only the search shows; the other filters fold behind **Filters**.
+  - **Text.** Page titles break anywhere; a mono field's placeholder is in the UI face, and an input's over-long
+    hint ends in an ellipsis.
+- **Rationale.** The rail is the existing collapsed sidebar, so no new navigation pattern; pinning and isolating in
+  the shared table fixes every list at once; a phone has no room for the trail, the page's own name matters most.
+- **Consequences.** The assets list on a phone stays a table (no card layout; founder choice in the triage). The tablet
+  and desktop sidebar choices are independent: expanding it at a tablet width does not change a desktop window.
+  Tests: `apps/web/e2e/responsive.spec.ts`, AUDIT B.68.
 - **Milestone.** M5 (0.5.1).

@@ -184,6 +184,22 @@ screens:
 - **The asset page's breadcrumb** (AT-044) reads "Assets > LAP00040" instead of "Assets > Asset".
 - **A tab icon** (AT-046): `favicon.ico`, an SVG icon and an Apple touch icon from the placeholder brand mark
   (founder item F-15).
+- **Layout on phones and tablets** (AUDIT B.68, ED-70; checked at 360 to 1280 px):
+  - A long asset name (AT-007) ends in an ellipsis in the assets list (whole name as tooltip) and wraps in the
+    asset page's title; it no longer widens the table or the page.
+  - Assets list on a phone (AT-037): only the search shows, the other filters fold behind **Filters**; below 768 px
+    tables no longer scroll inside the page.
+  - Row actions (AT-038) such as **Check out** on Stock and **Continue** / **View** on Imports stay at the table's
+    edge while it scrolls sideways.
+  - A table header no longer covers the top bar when the page scrolls (AT-039, Repairs).
+  - Tab labels stay on one line; a strip that does not fit scrolls sideways (AT-040, the stocktake tabs).
+  - From 1024 to 1279 px the sidebar starts as the icon rail; expanding it there is remembered for that width range
+    (AT-041).
+  - The notifications drawer is tighter on a phone and on a short window, so several notifications fit (AT-042).
+  - Dialogs keep their title and close button in view while a long form scrolls (AT-045, New accessory).
+  - On a phone the top bar shows the page's name whole after a back arrow, and the theme choice is in the user menu
+    (AT-047).
+  - Hints in tag fields are in the normal face and end in an ellipsis if still too long (AT-048, loaner desk).
 
 ### Security
 

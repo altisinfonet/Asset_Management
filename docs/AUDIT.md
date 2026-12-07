@@ -166,6 +166,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.65 | 2026-12-07 | External test report of 2026-12-04: custody, inventory and data integrity (ED-67; unreleased, in 0.5.1) | 17 findings triaged, each reproduced on `main` by a failing test first: 7 fixed (AT-003, AT-006, AT-016, AT-017, AT-021, AT-022, AT-025), 3 by design with better words (AT-026, AT-033, AT-035), 2 by design (AT-001, AT-002), 5 founder decisions (AT-013, AT-014, AT-029, AT-034, AT-036); API e2e 1006/1006 direct and pooled, 0 skipped; web unit 1128, mock browser 954; no migration |
 | B.66 | 2026-12-07 | External bug report of 2026-12-04, security group (unreleased, in 0.5.1) | 11 findings and every SECURITY.md item re-checked on `main` `1e7332b`: 3 fixed with a test that failed before (API baseline security headers AT-008, attachment names stored sanitised AT-011, Sign out all other devices AT-031), AT-008's web part already fixed by SR-11, 3 by design (AT-015, AT-018 with a clearer notice, AT-023), 2 planned (AT-012 M5-AUD-01, AT-030 M5-API-01), 4 founder decisions (AT-009, AT-010, AT-028, AT-015 option); ED-68 |
 | B.67 | 2026-12-07 | External bug report of 2026-12-04, web screens (unreleased, in 0.5.1; ED-69) | 10 findings (AT-004, 005, 019, 020, 024, 027, 032, 043, 044, 046) reproduced by failing unit or mock e2e tests on `main` and fixed in the web (no API change); 0 founder decisions; web unit 1152, mock e2e 963/963, real-stack check 2/2 on an own compose stack, turbo 24/24 |
+| B.68 | 2026-12-07 | External bug report of 2026-12-04, layout on phones and tablets (unreleased, in 0.5.1; ED-70) | 10 findings (AT-007, 037, 038, 039, 040, 041, 042, 045, 047, 048) and RESPONSIVE.md's gaps reproduced with Playwright at true CSS sizes (360 to 1280 px, two phone-landscape sizes) and fixed in the shared web components; mock e2e `responsive.spec.ts` 20 tests, failing on `main` but one; 3 founder choices with defaults taken; web unit 1152 (104 files), mock e2e 983/983, turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -3236,12 +3237,41 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Docs:** VERSION "Unreleased (in 0.5.1)" Fixed; ED-69; guide 07 (Switch organisation forgets the list's columns);
   m2-walkthrough step text for the banner.
 
+### B.68 External bug report of 2026-12-04, layout on phones and tablets - 2026-12-07 (unreleased, in 0.5.1)
+
+- **Scope:** the responsive group of the tester's report on `94505e9` (kept outside the repository): AT-007 long
+  asset name, AT-037 cramped assets list, AT-038 row actions off-screen, AT-039 table header over the top bar, AT-040
+  stocktake tabs, AT-041 tablet sidebar, AT-042 notifications drawer, AT-045 dialog clipped at the top, AT-047
+  breadcrumbs, AT-048 loaner desk hint; plus RESPONSIVE.md's "not covered" list. Branch from `main` `e1f25fa`, rebased
+  on `7aa1104` (counts after the rebase); [triage table](acceptance/bug-report-2026-12-04-triage.md#layout-on-phones-and-tablets);
+  layout rules ED-70.
+- **Method:** the tester used browser zoom (about 427 px, "860 px" for the drawer); we measured true CSS viewports
+  with Playwright on the mock export: 360 x 740, 390 x 844, 640 x 360, 768 x 1024, 820 x 1180, 1024 x 768, 1100 x 800,
+  1280 x 720, 15 screens each, plus the notifications drawer, the new accessory dialog, the repairs table scrolled
+  under the top bar and the stocktake tabs (screenshots before and after, kept outside the repository). Findings
+  then written as mock e2e checks in `apps/web/e2e/responsive.spec.ts` and run against the unchanged `main` build:
+  all failed except "several notifications fit" at 390 x 844 (portrait phones already fitted 4-5; the report's
+  window was short, covered by the 740 x 360 test, which failed). AT-039 needs a short window (640 x 360) to show;
+  AT-041's real threshold is 1024 px, not 860. Found beyond the report: the asset page's title with a 200-character
+  name widened the page to 1,609 px at every width; tabs wrapped even at 1100 px.
+- **Results:** 10 fixed, in shared components (DataTable, Tabs, Dialog, the app shell's sidebar and breadcrumb,
+  `globals.css`) and the assets list's filter fold, notifications drawer density and page title wrapping. Every
+  screen at 360, 390, 768 and 1024 px has no sideways page scroll, with the long name (one test per width); axe light
+  and dark at 390 px on the assets list with the filters open, the stock list and the new accessory dialog; existing
+  axe suites unchanged and green. Founder choices with defaults taken: the phone assets list stays a table (cards an
+  option), the rail for tablets, the theme in the user menu on phones. Web unit 1152 (104 files), mock e2e 983/983 (out-mock
+  rebuilt first), turbo lint, typecheck, test and build 24/24, `format:check` clean. No API, contract or migration
+  change. One flaky test outside the group fixed on the way: `auth.spec.ts` "signs out every other device at once"
+  (B.66) matched its toast text loosely and failed 2 in 5 when the toast's live region repeated it; now exact (10/10).
+- **Docs:** VERSION "Unreleased (in 0.5.1)" Fixed; ED-70; the triage's "Layout on phones and tablets" section.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Label die-lines and print calibration unverified                                                         | Labels may be off the physical stock until printed and measured       | Founder 👤, M2-TAG-04, F-02                                                                              |
 | Real USB scanner not yet tested                                                                          | Scanner input timing is only simulated                                | Founder 👤, LIFE-08, F-02                                                                                |
+| External bug report 2026-12-04, layout defaults to confirm: phone assets list as a table or cards (AT-037), tablet rail (AT-041), theme in the user menu on phones (AT-047) (B.68) | Low; defaults taken, options in the triage | Founder 👤 |
 | External bug report 2026-12-04, founder decisions AT-009 (lockout strategy), AT-010 (company-scoped grants), AT-028 (Technician rights), AT-015 (password strength option) (B.66) | Low; options and recommendations in the triage | Founder 👤 |
 | Security review deferrals SR-12, SR-13, SR-16 and founder items SR-14, SR-15, SR-17 (B.62)               | Low; listed with reasons in security-review-2026-12.md                | Founder 👤 / M6-SEC                                                                                      |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |

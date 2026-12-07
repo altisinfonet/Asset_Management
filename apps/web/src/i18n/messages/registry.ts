@@ -194,6 +194,9 @@ export const registryMessages = {
     tagAuto: 'Automatic',
     tagManual: 'Enter my own',
     tagAutoHint: 'The next number is assigned when you save. Prefix: {prefix}',
+    tagAutoHintNoPrefix: 'The next number is assigned when you save.',
+    tagAutoHintFromCategory:
+      'The next number is assigned when you save, with the prefix of the category you choose.',
     tagValue: 'Tag',
     serial: 'Serial number',
     status: 'Status',

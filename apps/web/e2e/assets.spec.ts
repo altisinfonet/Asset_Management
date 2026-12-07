@@ -398,6 +398,20 @@ test.describe('create, edit and clone (M1-WEB-08)', () => {
     await expect(page.getByRole('list', { name: 'History' })).toContainText('Updated');
   });
 
+  test('an edit started from the asset page shows the saved values on return (AT-005)', async ({
+    page,
+  }) => {
+    await page.goto(`/assets/view?id=${assetId(125)}`);
+    await expect(page.getByTestId('asset-tag')).toHaveText('AT-00125');
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Edit asset', level: 1 })).toBeVisible();
+    await page.getByLabel('Name', { exact: true }).fill('QA Edited');
+    await page.getByLabel('Serial number').fill('QA-SERIAL-1');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'QA Edited', level: 1 })).toBeVisible();
+    await expect(page.getByText('QA-SERIAL-1')).toBeVisible();
+  });
+
   test('a stale edit (412) offers to reload and keeps my changes when asked', async ({ page }) => {
     const id = assetId(30);
     await page.goto(`/assets/edit?id=${id}`);

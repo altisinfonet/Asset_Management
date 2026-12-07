@@ -8,6 +8,7 @@ import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
 import { renderApp, seedSession } from '@/test/render';
 import { AssetFormScreen } from './asset-form-screen';
+import { AssetView } from './view/asset-view';
 
 vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
 
@@ -101,6 +102,20 @@ describe('AssetFormScreen (create)', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalled());
   });
 
+  it('the automatic tag hint never shows an empty prefix (AT-020)', async () => {
+    renderApp(<AssetFormScreen kind="new" />);
+    expect(
+      await screen.findByText(
+        'The next number is assigned when you save, with the prefix of the category you choose.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Prefix:\s*$/)).not.toBeInTheDocument();
+    await pick(/^Category/, 'Laptop');
+    expect(
+      await screen.findByText('The next number is assigned when you save. Prefix: LAP-'),
+    ).toBeVisible();
+  });
+
   it('shows the server tag conflict on the tag field', async () => {
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="new" />);
@@ -146,6 +161,32 @@ describe('AssetFormScreen (edit, 412 conflict)', () => {
     const saved = (await assetsApi.get(id)).value;
     expect(saved.notes).toBe('changed by someone else');
     expect(saved.serial).toContain('-MINE');
+  });
+
+  it('a saved edit refreshes the asset page that is already loaded (AT-005)', async () => {
+    const id = uid('asset', 30);
+    window.history.pushState({}, '', `/assets/edit/?id=${id}`);
+    const user = userEvent.setup();
+    // the asset page was opened first (its query is cached and fresh), then Edit
+    renderApp(
+      <>
+        <AssetView />
+        <AssetFormScreen kind="edit" />
+      </>,
+      { workflows: true },
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: /^Tag/ })).toHaveValue('AT-00030'),
+    );
+    expect(await screen.findByTestId('asset-tag')).toHaveTextContent('AT-00030');
+
+    const name = screen.getByLabelText('Name', { exact: true });
+    await user.clear(name);
+    await user.type(name, 'QA Edited');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/assets/view?id=${id}`));
+    // without a reload: the page shows the saved name
+    expect(await screen.findByRole('heading', { name: 'QA Edited', level: 1 })).toBeVisible();
   });
 
   it('a clone starts without tag and serial', async () => {

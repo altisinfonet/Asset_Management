@@ -1,6 +1,6 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -22,7 +22,8 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { scanProblemText, uploadErrorText } from '@/lib/files/messages';
 import { useUnsavedPictures } from '@/lib/files/unsaved-pictures';
 import { uploadOne, UploadOneError } from '@/lib/files/upload-one';
-import { assetsApi } from '@/lib/registry/api';
+import { assetsApi, tagTemplateApi } from '@/lib/registry/api';
+import { autoTagPrefix, DEFAULT_TAG_TEMPLATE } from '@/lib/registry/tags';
 import {
   discardedCustom,
   emptyAssetForm,
@@ -70,6 +71,13 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const serialRef = useRef<HTMLInputElement>(null);
   const currency = me?.tenant.base_currency ?? 'USD';
+  // the numbering template (Settings > Asset tags), for the prefix the next tag gets (AT-020)
+  const tagTemplate = useQuery({
+    queryKey: ['settings', 'asset-tag-template'],
+    queryFn: () => tagTemplateApi.get(),
+    enabled: can('catalog:read'),
+    staleTime: 60_000,
+  });
 
   const defaultStatus = lookups.statuses.find((s) => s.is_default && !s.archived_at)?.id ?? '';
   const initial = () => {
@@ -315,7 +323,16 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
     }
   };
 
-  const invalidateAssets = () => queryClient.invalidateQueries({ queryKey: ['assets'] });
+  /**
+   * The list and the cached asset page (`['asset', id]`) with its history, so the page shows the
+   * saved values at once (AT-005; as the lifecycle dialogs do). The form's own copy
+   * (`['asset-source']`) is never cached.
+   */
+  const invalidateAssets = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['assets'] });
+    await queryClient.invalidateQueries({ queryKey: ['asset'] });
+    await queryClient.invalidateQueries({ queryKey: ['asset-history'] });
+  };
 
   const reload = async (keep: boolean) => {
     if (!base.asset) return;
@@ -334,6 +351,13 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
   };
 
   const category = lookups.categoryById.get(state.category_id);
+  const autoTagHint = () => {
+    const next = autoTagPrefix(tagTemplate.data?.value ?? DEFAULT_TAG_TEMPLATE, category);
+    if (next.kind === 'prefix') return t('assetForm.tagAutoHint', { prefix: next.prefix });
+    return next.kind === 'from-category'
+      ? t('assetForm.tagAutoHintFromCategory')
+      : t('assetForm.tagAutoHintNoPrefix');
+  };
   const heading =
     mode === 'edit'
       ? t('assetForm.editTitle')
@@ -497,9 +521,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
               )}
             </Field>
           ) : (
-            <p className="text-sm text-muted">
-              {t('assetForm.tagAutoHint', { prefix: category?.tag_prefix ?? '' })}
-            </p>
+            <p className="text-sm text-muted">{autoTagHint()}</p>
           )}
         </fieldset>
 

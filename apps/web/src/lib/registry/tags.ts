@@ -23,3 +23,19 @@ export function formatTag(
   const category = template.use_category_prefix ? (categoryPrefix ?? '') : '';
   return `${template.prefix}${category}${String(n).padStart(template.width, '0')}`;
 }
+
+/**
+ * What the asset form says about the prefix of the next generated tag (AT-020): the whole prefix,
+ * that it follows the category still to be chosen, or nothing when tags are plain numbers.
+ */
+export type AutoTagPrefix =
+  { kind: 'prefix'; prefix: string } | { kind: 'from-category' } | { kind: 'none' };
+
+export function autoTagPrefix(
+  template: TagTemplate,
+  category: { tag_prefix?: string | null } | undefined,
+): AutoTagPrefix {
+  if (template.use_category_prefix && !category) return { kind: 'from-category' };
+  const prefix = `${template.prefix}${template.use_category_prefix ? (category?.tag_prefix ?? '') : ''}`;
+  return prefix ? { kind: 'prefix', prefix } : { kind: 'none' };
+}

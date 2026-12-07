@@ -3,6 +3,7 @@ import pino, { type Logger, type LoggerOptions } from 'pino';
 import type { AppConfig } from '../config/env.js';
 import { currentRequestContext } from '../context/request-context.js';
 import { currentTenantContext } from '../tenancy/index.js';
+import { maskSecretPath } from './secret-paths.js';
 
 /**
  * Field names whose VALUE is never logged, at the top level and up to three levels deep
@@ -84,6 +85,19 @@ export function createLogger(config: AppConfig, destination?: pino.DestinationSt
   return pino(baseOptions(config), destination);
 }
 
+export { maskSecretPath };
+
+/** pino-http request serializer: the standard one, with the secret path segments and route params masked. */
+function serializeRequest(req: Record<string, unknown>): Record<string, unknown> {
+  const url = typeof req.url === 'string' ? maskSecretPath(req.url) : req.url;
+  if (url === req.url) return req;
+  const params =
+    req.params && typeof req.params === 'object'
+      ? { ...(req.params as Record<string, unknown>), token: '[REDACTED]' }
+      : req.params;
+  return { ...req, url, params };
+}
+
 /** nestjs-pino options: JSON logs, request id propagation, quiet health probes. */
 export function pinoHttpParams(config: AppConfig): Params {
   return {
@@ -98,6 +112,7 @@ export function pinoHttpParams(config: AppConfig): Params {
         },
       },
       customProps: () => ({ context: 'http' }),
+      serializers: { req: serializeRequest },
     },
   };
 }

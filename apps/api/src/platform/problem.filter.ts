@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
+import { maskSecretPath } from '../logging/secret-paths.js';
 import { sqlStateOf } from '../tenancy/index.js';
 import {
   ApiProblem,
@@ -53,7 +54,7 @@ export class ProblemFilter implements ExceptionFilter {
     if (status >= 500) {
       const err = exception instanceof Error ? exception : new Error(String(exception));
       this.logger.error(
-        `[${requestId}] ${request.method} ${request.url} -> ${status}: ${err.message}`,
+        `[${requestId}] ${request.method} ${maskSecretPath(request.url)} -> ${status}: ${err.message}`,
         err.stack,
       );
     }

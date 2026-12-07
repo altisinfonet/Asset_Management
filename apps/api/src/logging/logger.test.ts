@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../config/env.js';
 import { runWithRequestContext } from '../context/request-context.js';
-import { REDACTED_LOG_FIELDS, createLogger } from './logger.js';
+import { REDACTED_LOG_FIELDS, createLogger, maskSecretPath, pinoHttpParams } from './logger.js';
 
 function capture() {
   const lines: string[] = [];
@@ -83,5 +83,35 @@ describe('structured logging (M1-OPS-01)', () => {
     logger.info({ assetTag: 'LT-001', body: { name: 'Laptop' } }, 'ok');
     expect(output()).toContain('LT-001');
     expect(output()).toContain('Laptop');
+  });
+
+  it('never logs the secret of an invitation link or a signed file link in a request path (SR-07)', () => {
+    const secret = 'Zx9-invitation-secret_abc';
+    expect(maskSecretPath(`/v1/auth/invitations/${secret}`)).toBe(
+      '/v1/auth/invitations/[REDACTED]',
+    );
+    expect(maskSecretPath(`/v1/files/${secret}?download=1`)).toBe(
+      '/v1/files/[REDACTED]?download=1',
+    );
+    expect(maskSecretPath('/v1/auth/invitations/accept')).toBe('/v1/auth/invitations/accept');
+    expect(maskSecretPath('/v1/assets/123')).toBe('/v1/assets/123');
+    // the request serializer of the HTTP logger
+    const params = pinoHttpParams(
+      loadConfig({
+        DATABASE_URL: 'postgres://u:p@h:5432/d',
+        IDENTITY_DATABASE_URL: 'postgres://u:p@h:5432/d',
+      }),
+    );
+    const http = params.pinoHttp as { serializers?: { req?: (r: unknown) => unknown } };
+    expect(http.serializers?.req).toBeTypeOf('function');
+    const logged = JSON.stringify(
+      http.serializers!.req!({
+        method: 'GET',
+        url: `/v1/auth/invitations/${secret}`,
+        params: { token: secret },
+      }),
+    );
+    expect(logged).not.toContain(secret);
+    expect(logged).toContain('/v1/auth/invitations/[REDACTED]');
   });
 });

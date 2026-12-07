@@ -156,7 +156,8 @@ To move between them without signing out (since 0.4.0):
 5. The app starts again on the dashboard of the other organisation. Other tabs of the same browser reload too.
 
 What happens: you get a new session in the other organisation and the previous one ends. Nothing of the previous
-organisation stays on screen or in the browser (lists, recent assets in the command palette, the loaner desk's pool).
+organisation stays on screen or in the browser (lists, recent assets in the command palette, the loaner desk's pool,
+the columns chosen for the assets list).
 Both organisations' audit logs record the switch, without naming the other organisation. On the phone the same is on
 the **Me** tab: tap **Organisation** (see [the mobile app guide](10-mobile-app-testing.md)).
 

@@ -129,8 +129,6 @@ Milestone M5, first release (M5-LIC-01..04). Not merged, not tagged. Decision ED
   seat", "1 seat is in use" (were "All 1 seats are in use", "Free 1 seat(s)"), on the licence page, the seat
   dialogs, the `no-free-seat` problem detail and the licence expiry notification.
 
-### Fixed
-
 From the external test report of 2026-12-04 (build `94505e9`), custody, inventory and data integrity; triage
 [bug-report-2026-12-04-triage.md](acceptance/bug-report-2026-12-04-triage.md), decision ED-67, verification
 [AUDIT.md](AUDIT.md) B.65.
@@ -154,8 +152,6 @@ From the external test report of 2026-12-04 (build `94505e9`), custody, inventor
   status that blocks check-out, Broken too (AT-033).
 - Contract text of `createExport` and `checkinAsset`; no API shape, schema or migration change.
 
-### Fixed
-
 From the external bug report of 2026-12-04, security group ([triage](acceptance/bug-report-2026-12-04-triage.md),
 [AUDIT.md](AUDIT.md) B.66, ED-68).
 
@@ -164,6 +160,30 @@ From the external bug report of 2026-12-04, security group ([triage](acceptance/
   shows only when another device is signed in.
 - **Users page, read-only notice** (AT-018): it now says that inviting people and changing their roles needs a role
   that manages users, such as Administrator (the demo `admin@` is an Asset manager).
+
+From the external bug report of 2026-12-04 ([triage](acceptance/bug-report-2026-12-04-triage.md), AUDIT B.67), web
+screens:
+
+- **Search (Ctrl+K)** (AT-004): finds people and locations, and accessories and consumables by name (each for those
+  who may read them); "No results found." no longer appears next to results ("Searching..." while a search is out);
+  **Open asset** for a typed tag is offered only until the search has answered: a known tag is then a result, an
+  unknown one is not offered.
+- **The asset page after Edit** (AT-005) shows the saved name, serial and notes at once, without a reload.
+- **The assets list keeps its place** (AT-019): search, filters, sort and page are in the address, so a reload, Back
+  from an asset or a copied link opens the same rows (ED-69).
+- **The tag hint on New asset** (AT-020) names the real prefix ("Prefix: LAP"), or says the prefix comes from the
+  category still to be chosen; never an empty "Prefix:".
+- **Columns and density of the assets list** (AT-024) are remembered in this browser (forgotten on Switch
+  organisation); a saved view still brings its own columns (ED-69).
+- **The low-stock banner** (AT-027) counts the rows of the page it is on and names low and out of stock apart ("On
+  this page: 1 low on stock, 1 out of stock.").
+- **"API unreachable" on a hard reload** (AT-032): the local static server's proxy (`serve-static.mjs --proxy`, the
+  text's source; not used by the hosted product) opens a fresh connection per request and tries a GET once more; the
+  app's first session check waits out one missed answer before saying it could not check the session.
+- **Loaners, Overdue loans** (AT-043): the device shows its tag and, below, its name; no stray comma.
+- **The asset page's breadcrumb** (AT-044) reads "Assets > LAP00040" instead of "Assets > Asset".
+- **A tab icon** (AT-046): `favicon.ico`, an SVG icon and an Apple touch icon from the placeholder brand mark
+  (founder item F-15).
 
 ### Security
 

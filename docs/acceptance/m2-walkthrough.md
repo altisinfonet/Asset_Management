@@ -443,7 +443,7 @@ The laptop for steps 8 to 12 is **LAP00004** (EliteBook 840 G10 (Lab), Ready to 
   2. On **USB-C cable 1 m** press **Check out**. **Person** Alice Johansen, **Quantity** `3`, press **Check out**.
   3. Open **USB-C cable 1 m**. In **People and places holding this** press **Return** on Alice's row, **Units coming back** `1`, press **Return**.
 - **You should see:**
-  - Columns Name, Category, Total, Checked out, Available, Stock, Minimum, Location; **HDMI cable 2 m** says **Low stock** ("1 item is low on stock.").
+  - Columns Name, Category, Total, Checked out, Available, Stock, Minimum, Location; **HDMI cable 2 m** says **Low stock** ("1 item on this page is low on stock."; since 0.5.1, AT-027).
   - The check-out dialog says "74 available." and the quantity field "Up to 74."
   - On the item page after the check-out: Total 80, Checked out 9 (was 6), Available 71, Minimum 15, and Alice's row shows **Quantity 3**; after the return it shows **Returned 1**. The **Return** window says "Alice Johansen holds 3. Return some or all of them." and "Returning fewer leaves the rest checked out."
 

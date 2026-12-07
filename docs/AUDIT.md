@@ -165,6 +165,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.64 | 2026-12-07 | Automated run of the 0.5.1 checklist, software licences (no version) | Steps 1-22 with 2a on a stack upgraded from `9e3c6bc` with `docker compose up -d --build` (demo licences: 13 added for Acme and Globex), the web with Playwright and Chrome, the CLI steps as written; 21 OK, 1 Not OK (19: the import's Match columns shows the licence key in clear, kept in the job's samples after the commit); 5 checklist lines corrected; no app code changed. **Fixed** the same day (bug 1 and the observations on plurals, notification dates and the Publisher column; see the note) |
 | B.65 | 2026-12-07 | External test report of 2026-12-04: custody, inventory and data integrity (ED-67; unreleased, in 0.5.1) | 17 findings triaged, each reproduced on `main` by a failing test first: 7 fixed (AT-003, AT-006, AT-016, AT-017, AT-021, AT-022, AT-025), 3 by design with better words (AT-026, AT-033, AT-035), 2 by design (AT-001, AT-002), 5 founder decisions (AT-013, AT-014, AT-029, AT-034, AT-036); API e2e 1006/1006 direct and pooled, 0 skipped; web unit 1128, mock browser 954; no migration |
 | B.66 | 2026-12-07 | External bug report of 2026-12-04, security group (unreleased, in 0.5.1) | 11 findings and every SECURITY.md item re-checked on `main` `1e7332b`: 3 fixed with a test that failed before (API baseline security headers AT-008, attachment names stored sanitised AT-011, Sign out all other devices AT-031), AT-008's web part already fixed by SR-11, 3 by design (AT-015, AT-018 with a clearer notice, AT-023), 2 planned (AT-012 M5-AUD-01, AT-030 M5-API-01), 4 founder decisions (AT-009, AT-010, AT-028, AT-015 option); ED-68 |
+| B.67 | 2026-12-07 | External bug report of 2026-12-04, web screens (unreleased, in 0.5.1; ED-69) | 10 findings (AT-004, 005, 019, 020, 024, 027, 032, 043, 044, 046) reproduced by failing unit or mock e2e tests on `main` and fixed in the web (no API change); 0 founder decisions; web unit 1143, mock e2e 959/959, real-stack check 2/2 on an own compose stack, turbo 24/24 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -3209,6 +3210,31 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Tests:** each fix has a test that failed before it (the two API e2e tests run against the code of `1e7332b`: no CSP; `../../etc/passwd.csv` stored on all three storage/scanner variants; the web cases need the new button). API unit 839; API e2e 1003/1003 direct and 1003/1003 through PgBouncer, no skips (`assert-no-skips`); web unit 1122; web mock e2e 957 (956 + one loaner-desk case that failed once under the parallel load and passed alone, file unchanged); mobile 409; `turbo lint typecheck test build` 24/24 (a first run had one imports unit case time out under load, file unchanged, green alone and on the rerun); `format:check` clean; migration classifier OK (no migration); gitleaks 8.30.1 over the branch diff: no leaks; contract regenerated (`gen.mjs`, API.md, api-client).
 - **Not covered:** the Cloud edge's headers (SR-11 founder/infra step, M4-CLD-01); the look of the new button and
   dialog by eye 👤 (axe light and dark only).
+
+### B.67 External bug report of 2026-12-04, web screens - 2026-12-07 (unreleased, in 0.5.1)
+
+- **Scope:** the web group of the tester's report on `94505e9` (kept outside the repository): AT-004 global search,
+  AT-005 stale asset page after Edit, AT-019 sort and page not in the URL, AT-020 empty tag prefix, AT-024 columns and
+  density lost, AT-027 low-stock banner, AT-032 "API unreachable" on a hard reload, AT-043 stray comma, AT-044
+  breadcrumb "Asset", AT-046 no favicon. Branch from `main` `e1f25fa`;
+  [triage table](acceptance/bug-report-2026-12-04-triage.md#web-screens); behaviour changes ED-69.
+- **Method:** each finding reproduced first by a test that failed on `main` (checked by running it against the
+  unchanged file): unit tests for the asset form (AT-005, AT-020), the shell (AT-044, AT-004), the loaners overdue table
+  (AT-043), the stock banner (AT-027), the assets table and list state (AT-019, AT-024), the auth bootstrap and the
+  static server's proxy with a real dropped connection (AT-032); mock e2e for each screen; then fixed. Against the real
+  API (compose project `atbugs3`, own env file, ports 59500-59508, removed with `down -v` and its images): the
+  production export behind `serve-static.mjs --proxy`, `e2e-real/bug-report-web.spec.ts` (the palette with the API's own
+  search answers; ten hard reloads of a sorted second page) 2/2. AT-004 needed no API change: `GET /v1/search` already
+  searched people and locations (API e2e `people.e2e.test.ts`); the mock's search answered differently from the API
+  (tag and name in one label) and now matches it.
+- **Results:** 10 fixed (AT-032 as hardening: the 502 text is the local static server's proxy, the tester's setup;
+  not reproduced in ten hard reloads on our stack before or after the fix, the failure path reproduced by the proxy
+  test). No founder decision needed; two choices noted in the triage (where the list layout is kept; accessories and
+  consumables through their lists rather than the search endpoint). Web unit 1143 (103 files), mock e2e 959/959
+  (out-mock rebuilt first), turbo lint, typecheck, test and build 24/24, `format:check` clean. No API, contract or
+  migration change, so no API e2e run.
+- **Docs:** VERSION "Unreleased (in 0.5.1)" Fixed; ED-69; guide 07 (Switch organisation forgets the list's columns);
+  m2-walkthrough step text for the banner.
 
 ## C. Open items
 

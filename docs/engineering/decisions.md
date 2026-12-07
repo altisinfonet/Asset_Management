@@ -71,6 +71,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-65 | Security review before the Cloud beta (0.4.0, M4-SHA-04, AUDIT B.62): an email changed by an administrator is not proven (every sign-in of the user ends, the caller's too; the login's password and its outstanding reset and invitation links are deleted, so only a link to the new address opens it; Switch organisation can no longer be reached that way); a data export (ED-63) refuses API keys on list, read and download too; an export is listed and fetched only with its list's read permission; a label logo must be inside the caller's location scope; every API answer `no-store` and `nosniff` unless the route says otherwise; a phone link or setup QR only fills in the server address (Continue connects; the previous sign-in is revoked); the edge headers of the web written once with anti-framing | M4 | migration 0280 (`app_identity` DELETE on `identity.credential`); no contract change; [security-review-2026-12.md](security-review-2026-12.md) |
 | ED-67 | External test report 2026-12-04, custody and inventory group (0.5.1, AUDIT B.65): an ordinary check-in of a loan without a place returns the device to its pool's home as the loaner return does (the web's check-in leaves the place empty for a loan and says so); an export refuses a filter its list does not know (`422 unknown-filter`); a path parameter error names the parameter; a duplicate tag is named as stored; labels print a Latin letter outside WinAnsi as its base letter; the people form checks a phone loosely and the asset form warns (never blocks) on a warranty before the purchase; the loaner desk counts returns, not log lines; the stocktake finish dialog splits the ignored number; the phone's "In repair" tile and chip say "Not deployable" | M5 | contract text of `createExport` and `checkinAsset` (gen.mjs; api-client regenerated); no schema change, no migration |
 | ED-68 | External bug report of 2026-12-04, security group (0.5.1, AUDIT B.66): every API answer without its own carries `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` (HSTS stays with the TLS edge); an attachment's name is stored sanitised by the download rule and the stored name answered; Account > Security gets **Sign out all other devices** on the existing `DELETE /v1/auth/sessions`. Lockout strategy, company scope, the Technician's rights and password strength left to the founder | M5 | `openapi.yaml` (description of `AttachmentCreate.filename` only), no migration |
+| ED-69 | Bug report 2026-12-04, web screens (0.5.1, AUDIT B.67): the assets list writes its search, filters, sort and page into its address (`router.replace`, the deep-link names; a linked page walks the cursors before it, up to page 100) and keeps its columns and density in this browser (`at-asset-list-layout`, forgotten on Switch organisation); the command palette searches people, locations, accessories and consumables, and offers **Open asset** only until the asset search has answered | M5 | web only; no contract change |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -2525,4 +2526,36 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Consequences.** A client that framed an API answer or relied on a Referer from it (none known) stops working. An
   upload named `../a.pdf` is listed as `_a.pdf`; the web shows the answer's name, so nothing else changes. Tests: AUDIT
   B.66.
+
+## ED-69. Bug report 2026-12-04, web screens: the list's address, its layout, and what the palette offers
+
+- **Context** (external bug report of 2026-12-04, [triage](../acceptance/bug-report-2026-12-04-triage.md), AUDIT
+  B.67). The tester lost the assets list's sort and page on a reload (AT-019) and its columns and density (AT-024), and
+  found the command palette offering **Open asset** for tags that do not exist and nothing for people, accessories or
+  consumables (AT-004). The other fixes of the group only correct what was wrong (stale page, empty prefix, wording,
+  comma, breadcrumb, icon).
+- **Decision** (0.5.1).
+  - **The assets list's address is its state.** Search (`q`), status (`status`), category (`category`), location
+    (`location`, `sublocations=0` without its sublocations), department, holder (`person`), model (`model_id`), state
+    type, `assigned` (`yes` / `no`), `overdue=1`, `archived`, `receipt_id`, one custom field (`cf`, `cf_value`), sort
+    (`sort`, an allowed key, `-` for descending) and page (`page`) are written with `router.replace` (Back leaves the
+    list as before, it does not step through every sort), in the order of `routes.assetsFiltered`, so a link into the
+    list is already its address. A cursor only holds for its sort and filters, so a linked page is reached by reading
+    the pages before it for their cursors (cached, so **Previous** is instant), at most page 100; a page past the end
+    shows the last one. Unknown values are ignored, as in a saved view. Columns are not in the address.
+  - **Columns and density belong to this browser** (`localStorage` key `at-asset-list-layout`, read with try/catch,
+    a tampered value ignored), like the sidebar and the label template choice; a saved view (M2-REG-01) still applies
+    its own columns and is the way to share a layout. Custom field columns are organisation data, so the key is in
+    `ORGANISATION_LOCAL_KEYS` and forgotten on Switch organisation (ED-59).
+  - **The palette searches more, and guesses less.** `GET /v1/search` is asked for `asset`, `person`, `location`,
+    `model`, `category` (the API leaves out what the caller may not read); accessories and consumables come from
+    their lists' `q` (by `accessory:read` / `consumable:read`). **Open asset <typed text>** is offered only while the
+    asset search has not answered for that text (still typing, no `search:read`, or the search failed): once it has,
+    a known tag or serial is a result and an unknown one is not offered. "No results found." is never shown next to
+    results; "Searching..." while a search is out.
+- **Rationale.** The address is what a reload, Back and a copied link keep, and the deep links already used it; the
+  layout is a personal preference without an API to keep it; a palette row must lead somewhere that exists.
+- **Consequences.** A label code (`LBL...`) or another code only the resolver knows is no longer offered as **Open
+  asset** once the search has answered: the top bar's **Scan or type tag** field resolves every code. A
+  second browser starts with the default columns. Tests: AUDIT B.67.
 - **Milestone.** M5 (0.5.1).

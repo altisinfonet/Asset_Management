@@ -32,17 +32,25 @@ describe('asset summary (GET /v1/assets/summary)', () => {
     expect(pointCutoff('2026-12-31')).toBe('2027-01-01T00:00:00.000Z');
   });
 
-  it('each count uses exactly the conditions of the list query it names', () => {
+  it('each count is exactly the count statement of the list query it names', () => {
     const sql = assetSummarySql(trendWeekEnds('2026-12-02'));
     const text = flat(sql.text);
     for (const [key, query] of Object.entries(SUMMARY_COUNT_QUERIES)) {
       const list = flat(assetCountSql(assetListSchema.parse(query), []).text);
-      const where = list.slice(list.indexOf(' where ') + ' where '.length);
-      expect(text, key).toContain(`count(*) filter (where ${where}) as c_${key}`);
+      expect(text, key).toContain(`(${list}) as c_${key}`);
     }
-    // the counts leave archived assets out like the list's default; the scan reads them for the trend
+    // the counts leave archived assets out like the list's default; the trend scan reads them
     expect(text).toContain('a.archived_at is null');
-    expect(text).toMatch(/from app\.asset a where true$/);
+    expect(text).toContain('from app.asset a where true and a.created_at < $?::timestamptz');
+  });
+
+  it('no list condition is evaluated per row inside a count filter (B.49 note 2026-12-07)', () => {
+    // as `count(*) filter (where exists (...))` the custody and state-type conditions were
+    // correlated sub-plans run for every asset, and the plan's cost switched on JIT compilation
+    const text = flat(assetSummarySql(trendWeekEnds('2026-12-02')).text);
+    const filters = text.match(/count\(\*\) filter \(where [^)]*\)/g) ?? [];
+    expect(filters).toHaveLength(TREND_WEEKS);
+    for (const f of filters) expect(f).not.toMatch(/exists|select|status_label|assignment/);
   });
 
   it('a trend point counts assets created before its cutoff and not archived by then', () => {
@@ -54,5 +62,7 @@ describe('asset summary (GET /v1/assets/summary)', () => {
     );
     expect(sql.values).toContain('2026-12-03T00:00:00.000Z');
     expect(sql.values).toContain('2026-09-17T00:00:00.000Z');
+    // the scan skips assets that cannot be in any point: archived before the first, created after the last
+    expect(text).toContain('and (a.archived_at is null or a.archived_at >= $?::timestamptz)) t');
   });
 });

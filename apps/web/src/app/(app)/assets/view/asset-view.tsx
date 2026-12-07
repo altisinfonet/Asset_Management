@@ -39,6 +39,7 @@ import {
   type HistoryFilter,
 } from '@/components/registry/history-timeline';
 import { ConfirmDialog } from '@/components/registry/confirm-dialog';
+import { useBreadcrumbLabel } from '@/components/app-shell/breadcrumb-label';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
 import { Banner } from '@/components/ui/banner';
@@ -201,6 +202,8 @@ function AssetById({ id }: { id: string }) {
       last.page.has_more ? (last.page.next_cursor ?? undefined) : undefined,
     enabled: asset.isSuccess,
   });
+  // AT-044: the breadcrumb names the asset by its tag ("Assets > LAP00040")
+  useBreadcrumbLabel(asset.data?.value.asset_tag);
 
   // Arriving from a scan (`&scanned=1`), focus stays in the top bar's scan field so a scanner can read
   // label after label (founder decision, walk-through step 17); the scan provider announces the asset.

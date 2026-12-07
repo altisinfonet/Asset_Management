@@ -6,6 +6,8 @@ import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
 import { renderApp, seedSession } from '@/test/render';
+import { AssetView } from '@/app/(app)/assets/view/asset-view';
+import { uid } from '@/mocks/registry-fixtures';
 import { AppShell } from './app-shell';
 
 vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
@@ -96,6 +98,29 @@ describe('AppShell navigation', () => {
     await userEvent.click(screen.getByRole('button', { name: 'User menu' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login?reason=signed_out'));
+  });
+});
+
+describe('breadcrumbs', () => {
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.clear();
+  });
+
+  it('an asset\'s page names its breadcrumb by the tag, not "Asset" (AT-044)', async () => {
+    seedSession(MOCK_ACCOUNTS.owner);
+    window.history.pushState({}, '', `/assets/view/?id=${uid('asset', 30)}`);
+    renderApp(
+      <AppShell>
+        <AssetView />
+      </AppShell>,
+    );
+    const trail = await screen.findByRole('navigation', { name: 'Breadcrumbs' });
+    await waitFor(() =>
+      expect(within(trail).getByText('AT-00030')).toHaveAttribute('aria-current', 'page'),
+    );
+    expect(within(trail).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/assets');
+    expect(within(trail).queryByText('Asset')).not.toBeInTheDocument();
   });
 });
 

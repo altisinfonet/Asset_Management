@@ -54,6 +54,7 @@ import {
   useOrganisations,
   useReloadOnSwitchElsewhere,
 } from './organisation-switcher';
+import { BreadcrumbLabelContext, type DetailCrumb } from './breadcrumb-label';
 import { ScopeIndicator } from './scope-indicator';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { WorkflowProviders } from './workflow-providers';
@@ -100,6 +101,7 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   const canSwitch = (organisations.data?.length ?? 0) > 1;
   useReloadOnSwitchElsewhere();
   const [recent, setRecent] = useState<RecentEntry[]>([]);
+  const [detailLabel, setDetailLabel] = useState<DetailCrumb | null>(null);
   const scanRef = useRef<HTMLInputElement>(null);
   // the scan provider sends focus back here after a scan opens an asset
   const setScanField = scan.setScanField;
@@ -471,7 +473,7 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
             className="lg:hidden"
             onClick={() => setMobileNavOpen(true)}
           />
-          <Breadcrumbs pathname={pathname} />
+          <Breadcrumbs pathname={pathname} detailLabel={detailLabel} />
           <div className="flex-1" />
           {/* M2-LOC-03: why a location-scoped user sees only part of the organisation */}
           <ScopeIndicator className="max-w-[40vw] md:max-w-xs xl:max-w-md" />
@@ -567,7 +569,11 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
         </header>
 
         <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none lg:px-6">
-          <div className="mx-auto w-full max-w-(--size-content-max)">{children}</div>
+          <div className="mx-auto w-full max-w-(--size-content-max)">
+            <BreadcrumbLabelContext.Provider value={setDetailLabel}>
+              {children}
+            </BreadcrumbLabelContext.Provider>
+          </div>
         </main>
       </div>
 
@@ -590,9 +596,19 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   );
 }
 
-function Breadcrumbs({ pathname }: { pathname: string }) {
+function Breadcrumbs({
+  pathname,
+  detailLabel,
+}: {
+  pathname: string;
+  detailLabel: DetailCrumb | null;
+}) {
   const t = useT();
-  const trail = breadcrumbTrail(pathname, t);
+  const base = breadcrumbTrail(pathname, t);
+  const trail =
+    detailLabel && detailLabel.path === pathname && base.length > 1
+      ? [...base.slice(0, -1), { label: detailLabel.label }]
+      : base;
   return (
     <nav aria-label={t('nav.breadcrumbs')} className="min-w-0">
       <ol className="flex items-center gap-1 text-base">

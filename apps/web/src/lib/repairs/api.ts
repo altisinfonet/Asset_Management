@@ -64,6 +64,13 @@ export const repairsApi = {
     });
     return versioned(data as Repair, `/v1/repairs/${id}`);
   },
+  /** Soft delete (`DELETE /v1/repairs/{id}`, `repair:manage`): the API refuses an open repair (409). */
+  async archive(id: string, etag?: string): Promise<void> {
+    const ifMatch = await ifMatchOf(etag, () => repairsApi.get(id));
+    await http().DELETE('/v1/repairs/{id}', {
+      params: { path: { id }, header: { 'If-Match': ifMatch } },
+    });
+  },
   /** Close the repair: records cost and notes and restores the asset's status. */
   async complete(
     id: string,

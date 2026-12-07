@@ -1,0 +1,69 @@
+import { expect, test } from './fixtures';
+import { pick, readyAsset } from './m2-helpers';
+import { api } from './w3-helpers';
+
+/**
+ * The founder's decisions of 2026-12-07 on the custody, inventory and data-integrity findings of the
+ * external test report (ED-67 amendment): an open repair warns in the check-out dialog and never
+ * blocks (AT-014), a repair can be edited and deleted (AT-029), a consumable with stock on hand is not
+ * archived (AT-034). AT-036 (the import default for unknown locations) is in imports.spec.ts.
+ */
+test.describe('custody decisions of 2026-12-07', () => {
+  test('the check-out dialog warns about an open repair, links to it, and still checks out (AT-014)', async ({
+    page,
+  }) => {
+    const asset = await readyAsset(page);
+    const repair = await api<{ id: string }>(page, 'POST', '/v1/repairs', {
+      asset_id: asset.id,
+      title: 'Sticky keyboard',
+    });
+    expect(repair.status).toBe(201);
+    await page.goto(`/assets/view?id=${asset.id}`);
+    await page.getByRole('button', { name: 'Check out', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: `Check out ${asset.asset_tag}` });
+    const warning = dialog.getByTestId('custody-open-repair');
+    await expect(warning).toContainText('This asset has an open repair (logged');
+    await expect(warning).toContainText('Sticky keyboard). Check it out anyway?');
+    await expect(warning.getByRole('link', { name: 'Open the repair' })).toHaveAttribute(
+      'href',
+      // the static export's trailing slash
+      new RegExp(String.raw`^/repairs/?\?id=` + repair.json.id + '$'),
+    );
+    await pick(page, dialog.getByRole('combobox', { name: /Person/ }), 'Maria', /Maria Reyes/);
+    await dialog.getByRole('button', { name: 'Check out', exact: true }).click();
+    await expect(
+      page.getByText(`${asset.asset_tag} checked out to Maria Reyes.`).first(),
+    ).toBeVisible();
+  });
+
+  test('a closed repair is edited and deleted from its drawer (AT-029)', async ({ page }) => {
+    await page.goto('/repairs');
+    await page.getByRole('tab', { name: /Closed/ }).click();
+    await page.getByRole('button', { name: 'Open repair Replace screen' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Replace screen' });
+    await drawer.getByRole('button', { name: 'Edit' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit repair "Replace screen"' });
+    await edit.getByRole('textbox', { name: /^Final cost/ }).fill('99.00');
+    await edit.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Repair saved.').first()).toBeVisible();
+    await expect(drawer).toContainText('$99.00');
+
+    await drawer.getByRole('button', { name: 'Delete' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Delete repair "Replace screen"?' });
+    await confirm.getByRole('button', { name: 'Delete repair' }).click();
+    await expect(page.getByText('Repair deleted.').first()).toBeVisible();
+    await expect(page.getByRole('row', { name: /Replace screen/ })).toHaveCount(0);
+  });
+
+  test('a consumable with stock on hand is not archived (AT-034)', async ({ page }) => {
+    await page.goto('/stock');
+    await page.getByRole('tab', { name: 'Consumables' }).click();
+    await page.getByRole('link', { name: /Toner/ }).first().click();
+    await page.getByRole('button', { name: 'Archive' }).click();
+    const dialog = page.getByRole('dialog', { name: /^Archive "/ });
+    await dialog.getByRole('button', { name: 'Archive' }).click();
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Write off or correct the stock to 0 first',
+    );
+  });
+});

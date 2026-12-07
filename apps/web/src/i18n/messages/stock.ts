@@ -145,6 +145,11 @@ export const stockMessages = {
     archiveDescription:
       'It disappears from the lists and can no longer be handed out or used. Its history stays.',
     archived: '"{name}" archived.',
+    // AT-034 (ED-67 amendment): no archive while stock is on hand
+    stockOnHandConsumable:
+      'Still on hand: {qty}. Write off or correct the stock to 0 first (Save count with 0 on hand and say why), then archive.',
+    stockOnHandAccessory:
+      'Still on hand: {qty}. Write off or correct the stock to 0 first (Edit, set the total to 0), then archive.',
     details: {
       category: 'Category',
       location: 'Location',

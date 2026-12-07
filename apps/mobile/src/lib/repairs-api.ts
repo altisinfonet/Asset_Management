@@ -19,6 +19,32 @@ export async function listAssetRepairs(api: TypedClient, assetId: string): Promi
   return data?.data ?? [];
 }
 
+/**
+ * The asset's newest open repair (`open` or `in_progress`), or null (AT-014, ED-67 amendment): the
+ * check-out sheet warns with it and never blocks. Null too when the read fails: the check-out is
+ * allowed either way (only an In-repair status refuses it, 409).
+ */
+export async function openRepairOf(api: TypedClient, assetId: string): Promise<Repair | null> {
+  try {
+    const { data } = await withTimeout(REQUEST_TIMEOUT_MS, (signal) =>
+      api.GET('/v1/repairs', {
+        params: {
+          query: {
+            asset_id: assetId,
+            status: ['open', 'in_progress'],
+            sort: ['-reported_at'],
+            limit: 1,
+          },
+        },
+        signal,
+      }),
+    );
+    return data?.data?.[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function readRepair(
   api: TypedClient,
   id: string,

@@ -295,6 +295,20 @@ describe('StockView: accessory', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/in use/);
   });
 
+  it('refuses to archive an accessory whose units are on the shelf (AT-034)', async () => {
+    const user = userEvent.setup();
+    const all = (await accessoriesApi.list({ limit: 200 })).data;
+    const shelf = all.find((a) => (a.qty_available ?? 0) > 0 && a.qty_available === a.qty_total)!;
+    window.history.pushState({}, '', `/stock/view?kind=accessory&id=${shelf.id}`);
+    renderApp(<StockView />);
+    await user.click(await screen.findByRole('button', { name: 'Archive' }));
+    const dialog = await screen.findByRole('dialog', { name: `Archive "${shelf.name}"?` });
+    await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      `Still on hand: ${shelf.qty_total}. Write off or correct the stock to 0 first (Edit, set the total to 0)`,
+    );
+  });
+
   it('says so when the item does not exist', async () => {
     window.history.pushState(
       {},
@@ -317,6 +331,32 @@ describe('StockView: consumable', () => {
     window.history.pushState({}, '', `/stock/view?kind=consumable&id=${item.id}`);
     return item;
   }
+
+  it('refuses to archive a consumable with stock on hand and archives it once written off (AT-034)', async () => {
+    const user = userEvent.setup();
+    const toner = await openConsumable('Toner');
+    const first = renderApp(<StockView />);
+    await user.click(await screen.findByRole('button', { name: 'Archive' }));
+    let dialog = await screen.findByRole('dialog', { name: `Archive "${toner.name}"?` });
+    await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Still on hand: 2 each. Write off or correct the stock to 0 first',
+    );
+    expect((await consumablesApi.get(toner.id)).value.archived_at).toBeNull();
+
+    await consumablesApi.addMovement(
+      toner.id,
+      { qty_delta: -2, reason: 'correction', note: 'Written off' },
+      'at034-write-off-key',
+    );
+    first.unmount();
+    renderApp(<StockView />);
+    expect(await screen.findByTestId('figure-on-hand')).toHaveTextContent('0 each');
+    await user.click(await screen.findByRole('button', { name: 'Archive' }));
+    dialog = await screen.findByRole('dialog', { name: `Archive "${toner.name}"?` });
+    await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+    expect(await screen.findByText(`"${toner.name}" archived.`)).toBeVisible();
+  });
 
   it('shows the stock history newest first and filters it by reason', async () => {
     const user = userEvent.setup();

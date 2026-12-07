@@ -19,6 +19,7 @@ export default function CustodyRoute() {
   const kind = KINDS.find((k) => k === params.action) ?? 'checkout';
   const [start] = useState(() => cardFor(code));
   const mayRepair = can(me?.permissions ?? [], 'repair:manage');
+  const readsRepairs = can(me?.permissions ?? [], 'repair:read');
   return (
     <CustodyScreen
       key={`${code}-${kind}`}
@@ -28,6 +29,7 @@ export default function CustodyRoute() {
       {...(start ? { start } : {})}
       outbox={outbox}
       uploader={nativeUploader}
+      canReadRepairs={readsRepairs}
       onClose={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
       onScanNext={() => {
         router.dismissAll();

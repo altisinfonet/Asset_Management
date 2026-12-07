@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, Play, XCircle } from 'lucide-react';
+import { CircleCheck, Pencil, Play, Trash2, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { AttachmentsPanel } from '@/components/files/attachments-panel';
@@ -28,7 +28,7 @@ import { repairsApi } from '@/lib/repairs/api';
 import { isClosed } from '@/lib/repairs/helpers';
 import { routes } from '@/lib/routes';
 import { RepairStatusBadge, useMoneyText } from './repair-parts';
-import { CompleteRepairDialog } from './repair-dialogs';
+import { CompleteRepairDialog, EditRepairDialog } from './repair-dialogs';
 
 /**
  * One repair in a drawer (WEB-17): what was recorded, the quotes, receipts and photos, and the
@@ -50,6 +50,8 @@ export function RepairDrawer({
   const money = useMoneyText();
   const [closing, setClosing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const repair = useQuery({
     queryKey: ['repairs', 'one', repairId],
@@ -148,6 +150,23 @@ export function RepairDrawer({
             ) : null}
           </DrawerBody>
           <DrawerFooter>
+            {value && manage && !isClosed(value) ? (
+              <p className="mr-auto text-sm text-text" data-testid="repair-delete-hint">
+                {t('repairs.deleteOpenHint')}
+              </p>
+            ) : null}
+            {value && manage ? (
+              <Button onClick={() => setEditing(true)}>
+                <Pencil aria-hidden className="size-4" />
+                {t('repairs.edit')}
+              </Button>
+            ) : null}
+            {value && manage && isClosed(value) ? (
+              <Button variant="danger" onClick={() => setDeleting(true)}>
+                <Trash2 aria-hidden className="size-4" />
+                {t('repairs.deleteRepair')}
+              </Button>
+            ) : null}
             {value && manage && value.status === 'open' ? (
               <Button
                 onClick={() =>
@@ -185,6 +204,28 @@ export function RepairDrawer({
         onOpenChange={setClosing}
         repair={value ?? null}
         etag={etag}
+      />
+      <EditRepairDialog
+        open={editing}
+        onOpenChange={setEditing}
+        repair={value ?? null}
+        etag={etag}
+      />
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={t('repairs.deleteTitle', { title: value?.title ?? '' })}
+        description={t('repairs.deleteDescription')}
+        confirmLabel={t('repairs.deleteConfirm')}
+        destructive
+        onConfirm={async () => {
+          if (!value) return;
+          // AT-029: the API's soft delete (archive), audited as repair.archived; refused while open
+          await repairsApi.archive(value.id, etag);
+          onClose();
+          await refresh();
+          toast({ variant: 'success', title: t('repairs.deleted') });
+        }}
       />
       <ConfirmDialog
         open={cancelling}

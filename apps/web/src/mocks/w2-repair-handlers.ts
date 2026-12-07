@@ -322,6 +322,17 @@ export const repairHandlers: HttpHandler[] = [
     ) {
       return fail('conflict', { detail: 'A closed repair cannot be reopened.' });
     }
+    // the API's rule: only an open repair that moved the asset has a status to restore
+    const isOpen = found.status === 'open' || found.status === 'in_progress';
+    if (body.restore_status_id !== undefined && (!found.set_status_id || !isOpen)) {
+      return validation([
+        {
+          pointer: '/restore_status_id',
+          message: 'only an open repair that moved the asset has a status to restore',
+          code: 'invalid',
+        },
+      ]);
+    }
     const cancelling = body.status === 'cancelled' && found.status !== 'cancelled';
     mutateW2(() => {
       for (const key of UPDATE_KEYS) {
@@ -409,6 +420,12 @@ export const repairHandlers: HttpHandler[] = [
     if (!found) return notFound('Repair');
     const stale = checkIfMatch(request, found._v);
     if (stale) return stale;
+    // the API's rule: an open repair is cancelled or completed before it is deleted
+    if (found.status === 'open' || found.status === 'in_progress') {
+      return fail('conflict', {
+        detail: 'The repair is still open. Complete or cancel it first.',
+      });
+    }
     mutateW2(() => {
       found.archived_at = nowIso();
       found._v += 1;

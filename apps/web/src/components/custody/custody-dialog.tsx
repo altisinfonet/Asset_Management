@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import {
   useEffect,
   useRef,
@@ -47,6 +48,8 @@ import { useCustodySettings } from '@/lib/loaners/queries';
 import { assetsApi, custodyApi, type CustodyOutcome } from '@/lib/registry/api';
 import type { BulkResult } from '@/lib/registry/bulk';
 import { useLookups, type Lookups } from '@/lib/registry/queries';
+import { useOpenRepairs } from '@/lib/repairs/queries';
+import { routes } from '@/lib/routes';
 import type {
   Asset,
   CheckinRequest,
@@ -649,6 +652,7 @@ function CheckoutForm(props: FormProps) {
   return (
     <form onSubmit={onSubmit} onKeyDown={flow.onKeyDown} noValidate className="flex flex-col gap-4">
       {flow.banner}
+      <OpenRepairWarning assets={props.assets} />
       <TargetFields
         legend={t('custody.checkout.to')}
         value={target}
@@ -698,6 +702,55 @@ function CheckoutForm(props: FormProps) {
       />
       {flow.resultsDialog}
     </form>
+  );
+}
+
+/**
+ * AT-014 (founder decision 2026-12-07, ED-67 amendment): an asset with an open repair can still be
+ * checked out (only an In-repair status blocks it, 409), but the dialog says so, with the repair's day
+ * and title and a link to it; a selection names the affected tags.
+ */
+function OpenRepairWarning({ assets }: { assets: Asset[] }) {
+  const { t, formatDate } = useI18n();
+  const open = useOpenRepairs(assets.map((a) => a.id));
+  const affected = assets.filter((a) => open.has(a.id));
+  if (affected.length === 0) return null;
+  const linkClass = 'rounded-sm text-primary-text underline underline-offset-2';
+  if (assets.length === 1) {
+    const repair = open.get(affected[0]!.id)!;
+    return (
+      <Banner tone="warning" title={t('custody.openRepair.title')}>
+        <span data-testid="custody-open-repair">
+          {t('custody.openRepair.one', {
+            date: repair.reported_at ? formatDate(repair.reported_at) : '-',
+            summary: repair.title,
+          })}{' '}
+          <Link href={routes.repairs(repair.id)} className={linkClass}>
+            {t('custody.openRepair.link')}
+          </Link>
+        </span>
+      </Banner>
+    );
+  }
+  return (
+    <Banner tone="warning" title={t('custody.openRepair.title')}>
+      <span data-testid="custody-open-repair">
+        {t('custody.openRepair.bulk', { count: affected.length })}{' '}
+        {affected.map((a, i) => (
+          <span key={a.id}>
+            {i > 0 ? ', ' : null}
+            <Link
+              href={routes.repairs(open.get(a.id)!.id)}
+              className={`${linkClass} font-tag`}
+              aria-label={t('custody.openRepair.linkFor', { tag: a.asset_tag })}
+            >
+              {a.asset_tag}
+            </Link>
+          </span>
+        ))}
+        . {t('custody.openRepair.bulkAnyway')}
+      </span>
+    </Banner>
   );
 }
 

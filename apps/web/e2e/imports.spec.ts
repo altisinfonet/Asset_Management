@@ -96,7 +96,15 @@ test.describe('import wizard', () => {
     await page.getByRole('option', { name: 'Serial number', exact: true }).click();
     await page.getByRole('button', { name: 'Continue' }).click();
 
-    // every value matches a record or may be created, so the dry run starts straight away
+    // AT-036: the organisation has locations, so "Room 999" is an error unless created on purpose;
+    // the value step says why and keeps "Create all that are missing" one click away
+    await expect(page.getByTestId('import-location-default')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('import-values-open')).toContainText(
+      '1 value still needs a decision.',
+    );
+    await page.getByRole('button', { name: 'Create all that are missing' }).click();
+    await page.getByRole('button', { name: 'Run the dry run' }).click();
+
     await expect(page.getByText('Preview. Nothing has been saved yet.')).toBeVisible();
     await expect(page.getByTestId('import-tile-create')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('import-tile-create')).toContainText('4');

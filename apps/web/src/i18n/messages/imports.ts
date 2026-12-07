@@ -356,6 +356,8 @@ export const importsMessages = {
     pickPlaceholder: 'Choose a record',
     savedChoice: 'Chosen earlier',
     createAll: 'Create all that are missing',
+    locationMustExist:
+      'A location that matches nothing is reported as an error: your organisation already has locations, so a typo does not become a new place. To add them, choose Create all that are missing, or "Create it" here.',
     policy: 'When a name matches nothing',
     policyFor: 'When a {field} matches nothing',
     policyOptions: {

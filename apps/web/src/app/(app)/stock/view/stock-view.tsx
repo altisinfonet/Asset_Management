@@ -383,6 +383,15 @@ function StockItemView({ kind, id }: { kind: StockKind; id: string }) {
         description={t('stockView.archiveDescription')}
         confirmLabel={t('stockView.archive')}
         destructive
+        errorText={(error) =>
+          error.code === 'stock-on-hand'
+            ? accessory
+              ? t('stockView.stockOnHandAccessory', { qty: String(accessory.qty_total) })
+              : t('stockView.stockOnHandConsumable', {
+                  qty: `${consumable!.qty_on_hand} ${consumable!.unit ?? ''}`.trim(),
+                })
+            : undefined
+        }
         onConfirm={async () => {
           if (accessory) await accessoriesApi.archive(id, etag);
           else await consumablesApi.archive(id, etag);

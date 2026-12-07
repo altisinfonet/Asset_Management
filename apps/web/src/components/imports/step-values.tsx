@@ -417,6 +417,12 @@ function ValueGroup({
         ) : null}
       </div>
       {!creatable ? <p className="text-sm text-muted">{t('importValues.neverCreated')}</p> : null}
+      {creatable && kind === 'location' && policy === 'must_exist' ? (
+        // AT-036 (ED-67 amendment): why unknown locations are errors by default now
+        <p className="text-sm text-muted" data-testid="import-location-default">
+          {t('importValues.locationMustExist')}
+        </p>
+      ) : null}
       {distinct > values.length || q !== '' ? (
         <div className="flex flex-wrap items-end gap-3">
           <Field

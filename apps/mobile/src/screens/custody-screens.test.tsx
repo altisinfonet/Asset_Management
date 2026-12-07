@@ -252,6 +252,46 @@ async function choosePerson(name = 'Ana Silva') {
 // ------------------------------------------------------------------------------- check-out
 
 describe('check-out (MOB-04)', () => {
+  it('warns about an open repair and still checks the asset out (AT-014)', async () => {
+    const s = server({
+      on: (call) =>
+        call.method === 'GET' && call.path === '/v1/repairs'
+          ? new Response(
+              JSON.stringify({
+                data: [
+                  {
+                    id: 'r1',
+                    asset_id: 'a1',
+                    title: 'Cracked hinge',
+                    status: 'open',
+                    reported_at: '2026-12-01T12:00:00.000Z',
+                  },
+                ],
+                page: { has_more: false, next_cursor: null },
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            )
+          : undefined,
+    });
+    await openSheet('checkout', s, { canReadRepairs: true });
+    expect(await screen.findByTestId('custody-open-repair')).toHaveTextContent(
+      /This asset has an open repair \(logged 1\sDec\s2026: Cracked hinge\)\. Check it out anyway\?/,
+    );
+    const read = s.calls.find((c) => c.path === '/v1/repairs')!;
+    expect(read).toBeDefined();
+    await choosePerson();
+    await fireEvent.press(screen.getByTestId('custody-submit'));
+    await waitFor(() => expect(s.posts().map((c) => c.path)).toContain('/v1/assets/a1/checkout'));
+  });
+
+  it('reads no repairs without repair:read and shows no warning (AT-014)', async () => {
+    const s = server();
+    await openSheet('checkout', s);
+    await screen.findByTestId('custody-target-search');
+    expect(screen.queryByTestId('custody-open-repair')).toBeNull();
+    expect(s.calls.some((c) => c.path === '/v1/repairs')).toBe(false);
+  });
+
   it('pre-fills the return date from the organisation, needs a person, sends key and If-Match, then Done with Undo', async () => {
     const s = server();
     const { props } = await openSheet('checkout', s);

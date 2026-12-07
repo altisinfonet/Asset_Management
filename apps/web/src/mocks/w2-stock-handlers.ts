@@ -285,6 +285,13 @@ const accessoryHandlers: HttpHandler[] = [
         usage: { open_assignments: open },
       });
     }
+    // AT-034 (ED-67 amendment): units on the shelf refuse the archive until the total is 0
+    if (found.qty_total > 0) {
+      return fail('stock-on-hand', {
+        detail: `Still on hand: ${found.qty_total} ${found.qty_total === 1 ? 'unit' : 'units'}. Write off or correct the stock to 0 first (set the total to 0), then archive.`,
+        extensions: { qty_on_hand: found.qty_total },
+      });
+    }
     mutateW2(() => {
       found.archived_at = nowIso();
       found._v += 1;
@@ -673,6 +680,13 @@ const consumableHandlers: HttpHandler[] = [
     if (!found) return notFound('Consumable');
     const stale = checkIfMatch(request, found._v);
     if (stale) return stale;
+    // AT-034 (ED-67 amendment): stock on hand refuses the archive until a correction brings it to 0
+    if (found.qty_on_hand > 0) {
+      return fail('stock-on-hand', {
+        detail: `Still on hand: ${found.qty_on_hand} ${found.unit}. Write off or correct the stock to 0 first, then archive.`,
+        extensions: { qty_on_hand: found.qty_on_hand },
+      });
+    }
     mutateW2(() => {
       found.archived_at = nowIso();
       found._v += 1;

@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { custodySettingsApi, loanersApi } from '@/lib/loaners/api';
 import { assetsApi } from '@/lib/registry/api';
+import { repairsApi } from '@/lib/repairs/api';
 import type { Asset } from '@/lib/registry/types';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
 import { problem } from '@/mocks/http';
@@ -70,6 +71,49 @@ describe('CustodyDialog', () => {
     await waitFor(() => expect(expected).toHaveValue(iso));
     await user.clear(expected);
     expect(expected).toHaveValue('');
+  });
+
+  it('warns about an open repair, links to it, and still checks the asset out (AT-014)', async () => {
+    const [asset, other] = await ready(2);
+    const repair = await repairsApi.create({
+      asset_id: asset!.id,
+      title: 'Cracked hinge',
+      reported_at: '2026-12-01T12:00:00.000Z',
+    });
+    const { user, view } = await openDialog([asset!], 'checkout');
+    const dialog = await screen.findByRole('dialog', { name: `Check out ${asset!.asset_tag}` });
+    const warning = await within(dialog).findByTestId('custody-open-repair');
+    expect(warning).toHaveTextContent(
+      /This asset has an open repair \(logged .+: Cracked hinge\)\. Check it out anyway\?/,
+    );
+    expect(within(warning).getByRole('link', { name: 'Open the repair' })).toHaveAttribute(
+      'href',
+      `/repairs?id=${repair.value.id}`,
+    );
+    await expectNoA11yViolations(view.container.ownerDocument.body);
+    await choosePerson(user, dialog, 'Maria Reyes');
+    await user.click(within(dialog).getByRole('button', { name: 'Check out' }));
+    expect(
+      await screen.findByText(`${asset!.asset_tag} checked out to Maria Reyes.`),
+    ).toBeVisible();
+    expect(other).toBeDefined();
+  });
+
+  it('names the selected assets that have an open repair in a bulk check-out (AT-014)', async () => {
+    const [first, second] = await ready(2);
+    await repairsApi.create({ asset_id: second!.id, title: 'Battery swelling' });
+    await openDialog([first!, second!], 'checkout');
+    const dialog = await screen.findByRole('dialog', { name: 'Check out 2 assets' });
+    const warning = await within(dialog).findByTestId('custody-open-repair');
+    expect(warning).toHaveTextContent(
+      `1 of these assets has an open repair: ${second!.asset_tag}. Check them out anyway?`,
+    );
+    expect(
+      within(warning).getByRole('link', { name: `Open the repair of ${second!.asset_tag}` }),
+    ).toBeVisible();
+    expect(warning).not.toHaveTextContent(first!.asset_tag);
+    // the action stays offered
+    expect(within(dialog).getByRole('button', { name: 'Check out' })).toBeEnabled();
   });
 
   it('checks an asset out to a person, closes and leaves the asset with them', async () => {

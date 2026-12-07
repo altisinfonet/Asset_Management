@@ -64,6 +64,8 @@ import {
 import type { OutboxValue } from '@/lib/outbox-context';
 import { removeFile } from '@/lib/outbox-files';
 import { type Picture, pickFromGallery, preparePhoto } from '@/lib/photos';
+import type { Repair } from '@/lib/repairs';
+import { openRepairOf } from '@/lib/repairs-api';
 import { resolveCode } from '@/lib/scan';
 import { Chip, Segmented } from '@/ui/controls';
 import {
@@ -148,6 +150,7 @@ export function CustodyScreen({
   onClose,
   onScanNext,
   onLogRepair,
+  canReadRepairs = false,
   feedback = haptics,
   pickPicture = pickFromGallery,
   prepare = preparePhoto,
@@ -166,6 +169,8 @@ export function CustodyScreen({
   onScanNext: () => void;
   /** Roles that manage repairs: after a Poor or Damaged check-in, open the repair sheet (0.3.4). */
   onLogRepair?: () => void;
+  /** `repair:read`: a check-out warns when the asset has an open repair (AT-014). */
+  canReadRepairs?: boolean;
   feedback?: Feedback;
   pickPicture?: () => Promise<Picture | null>;
   prepare?: typeof preparePhoto;
@@ -186,6 +191,7 @@ export function CustodyScreen({
       : null,
   );
   const [loadFailed, setLoadFailed] = useState<false | 'offline' | 'missing'>(false);
+  const [openRepair, setOpenRepair] = useState<Repair | null>(null);
   const [step, setStep] = useState<Step>({ kind: 'form' });
   const [failure, setFailure] = useState<Explained | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -246,10 +252,12 @@ export function CustodyScreen({
       etag = null;
     }
     if (!locationText && base.locationId) locationText = await locationName(api, base.locationId);
-    const [statuses, defaultDays] = await Promise.all([
+    const [statuses, defaultDays, repair] = await Promise.all([
       listStatuses(api),
       kind === 'checkin' ? Promise.resolve(null) : custodyDefaultDays(api),
+      kind === 'checkout' && canReadRepairs ? openRepairOf(api, base.id) : Promise.resolve(null),
     ]);
+    if (live.current) setOpenRepair(repair);
     const next: Context = {
       card: { ...base, etag },
       etag,
@@ -263,7 +271,7 @@ export function CustodyScreen({
       setLoadFailed(false);
     }
     return next;
-  }, [api, code, kind]);
+  }, [api, code, kind, canReadRepairs]);
 
   useEffect(() => {
     void load();
@@ -686,6 +694,14 @@ export function CustodyScreen({
         <>
           {kind === 'checkout' ? (
             <>
+              {openRepair ? (
+                // AT-014 (ED-67 amendment): an open repair warns, it never blocks the check-out
+                <Banner tone="warning" title="Open repair" testID="custody-open-repair">
+                  {`This asset has an open repair (logged ${
+                    openRepair.reported_at ? formatDay(openRepair.reported_at.slice(0, 10)) : '-'
+                  }: ${openRepair.title}). Check it out anyway?`}
+                </Banner>
+              ) : null}
               {targetPicker('Check out to')}
               {returnDate}
               {deployed.length > 1 ? (

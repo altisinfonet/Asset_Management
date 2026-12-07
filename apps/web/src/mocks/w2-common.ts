@@ -15,6 +15,7 @@ const CATALOG = {
   'idempotency-key-required': [400, 'Idempotency-Key required'],
   'idempotency-key-reuse': [422, 'Idempotency-Key reused with a different request'],
   'insufficient-stock': [409, 'Not enough stock'],
+  'stock-on-hand': [409, 'Stock still on hand'],
   'asset-already-checked-out': [409, 'Asset already checked out'],
 } as const;
 

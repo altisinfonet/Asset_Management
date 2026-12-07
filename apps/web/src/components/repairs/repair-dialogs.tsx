@@ -30,8 +30,9 @@ import {
   type RepairCompleteRequest,
   type RepairCreate,
   type RepairKind,
+  type RepairUpdate,
 } from '@/lib/repairs/api';
-import { dayToInstant, instantToDay } from '@/lib/repairs/helpers';
+import { dayToInstant, instantToDay, isClosed } from '@/lib/repairs/helpers';
 
 const NONE = '__none__';
 
@@ -302,6 +303,222 @@ export function LogRepairDialog({
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+type MoneyValue = { amount_minor: number; currency: string } | null | undefined;
+
+/** The same amount in the same currency (no cost and an empty cost are equal). */
+const sameMoney = (a: MoneyValue, b: MoneyValue): boolean =>
+  !a || !b ? !a && !b : a.amount_minor === b.amount_minor && a.currency === b.currency;
+
+/**
+ * Edit a logged repair (AT-029, ED-67 amendment): `PATCH /v1/repairs/{id}` with `If-Match`, only the
+ * fields that changed (RFC 7396; an emptied field is sent as null). The fields are the ones the API's
+ * update accepts, and its rules are followed as they are: a closed repair keeps everything editable
+ * but its status, and "Asset status when done" is offered only for an open repair that moved the
+ * asset (the API refuses it otherwise). The API audits the change (`repair.updated`).
+ */
+export function EditRepairDialog({
+  open,
+  onOpenChange,
+  repair,
+  etag,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  repair: Repair | null;
+  etag?: string;
+}) {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const { me } = useAuth();
+  const lookups = useLookups();
+  const refresh = useRepairRefresh();
+  const currency = repair?.cost?.currency ?? me?.tenant.base_currency ?? 'USD';
+  const [kind, setKind] = useState<RepairKind>('repair');
+  const [what, setWhat] = useState('');
+  const [description, setDescription] = useState('');
+  const [vendorId, setVendorId] = useState('');
+  const [ticket, setTicket] = useState('');
+  const [cost, setCost] = useState('');
+  const [reported, setReported] = useState('');
+  const [statusId, setStatusId] = useState(NONE);
+
+  const closed = repair ? isClosed(repair) : false;
+  // the API accepts a status to restore only on an open repair that moved the asset
+  const restorable = !!repair && !closed && !!repair.set_status_id;
+  const afterStatuses = lookups.statuses.filter(
+    (s) => !s.archived_at && (s.state_type === 'deployable' || s.id === repair?.restore_status_id),
+  );
+  const vendors = lookups.vendors.filter((v) => !v.archived_at || v.id === repair?.vendor_id);
+
+  return (
+    <ActionDialog
+      open={open && !!repair}
+      onOpenChange={onOpenChange}
+      size="lg"
+      title={t('repairEdit.title', { title: repair?.title ?? '' })}
+      description={closed ? t('repairEdit.descriptionClosed') : t('repairEdit.description')}
+      submitLabel={t('repairEdit.submit')}
+      onOpen={() => {
+        setKind(repair?.kind ?? 'repair');
+        setWhat(repair?.title ?? '');
+        setDescription(repair?.description ?? '');
+        setVendorId(repair?.vendor_id ?? '');
+        setTicket(repair?.ticket_ref ?? '');
+        setCost(moneyInputValue(repair?.cost));
+        setReported(instantToDay(repair?.reported_at));
+        setStatusId(repair?.restore_status_id ?? NONE);
+      }}
+      validate={() => {
+        const errors: FieldErrors = {};
+        if (!what.trim()) errors.title = t('repairForm.errors.title');
+        if (parseMoney(cost, currency) === 'invalid') errors.cost = t('repairForm.errors.cost');
+        if (!reported) errors.reported_at = t('repairForm.errors.date');
+        return errors;
+      }}
+      onSubmit={async () => {
+        if (!repair) return;
+        const money = parseMoney(cost, currency);
+        const nextCost = money && money !== 'invalid' ? money : null;
+        const body: RepairUpdate = {};
+        if (kind !== (repair.kind ?? 'repair')) body.kind = kind;
+        if (what.trim() !== repair.title) body.title = what.trim();
+        if ((description.trim() || null) !== (repair.description ?? null)) {
+          body.description = description.trim() || null;
+        }
+        if (reported !== instantToDay(repair.reported_at))
+          body.reported_at = dayToInstant(reported);
+        if ((vendorId || null) !== (repair.vendor_id ?? null)) body.vendor_id = vendorId || null;
+        if ((ticket.trim() || null) !== (repair.ticket_ref ?? null)) {
+          body.ticket_ref = ticket.trim() || null;
+        }
+        if (!sameMoney(nextCost, repair.cost)) body.cost = nextCost;
+        if (restorable && statusId !== NONE && statusId !== repair.restore_status_id) {
+          body.restore_status_id = statusId;
+        }
+        if (Object.keys(body).length > 0) {
+          await repairsApi.update(repair.id, body, etag);
+          await refresh();
+        }
+        toast({ variant: 'success', title: t('repairEdit.saved') });
+      }}
+    >
+      {({ errors }) => (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t('repairForm.kind')} error={errors.kind}>
+              {(control) => (
+                <Select
+                  {...control}
+                  value={kind}
+                  onValueChange={(v) => setKind(v as RepairKind)}
+                  options={REPAIR_KINDS.map((k) => ({
+                    value: k,
+                    label: t(`repairs.kinds.${k}`),
+                  }))}
+                />
+              )}
+            </Field>
+            <Field label={t('repairForm.reported')} required error={errors.reported_at}>
+              {(control) => (
+                <Input
+                  {...control}
+                  type="date"
+                  max={today()}
+                  value={reported}
+                  onChange={(event) => setReported(event.target.value)}
+                  className="w-44"
+                />
+              )}
+            </Field>
+          </div>
+          <Field label={t('repairForm.what')} required error={errors.title}>
+            {(control) => (
+              <Input
+                {...control}
+                maxLength={200}
+                value={what}
+                onChange={(event) => setWhat(event.target.value)}
+              />
+            )}
+          </Field>
+          <Field label={t('repairForm.details')} error={errors.description}>
+            {(control) => (
+              <Textarea
+                {...control}
+                rows={3}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+            )}
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t('repairForm.vendor')} error={errors.vendor_id}>
+              {(control) => (
+                <Select
+                  {...control}
+                  value={vendorId || NONE}
+                  onValueChange={(v) => setVendorId(v === NONE ? '' : v)}
+                  options={[
+                    { value: NONE, label: t('repairForm.noVendor') },
+                    ...vendors.map((v) => ({ value: v.id, label: v.name })),
+                  ]}
+                />
+              )}
+            </Field>
+            <Field label={t('repairForm.ticket')} error={errors.ticket_ref}>
+              {(control) => (
+                <Input
+                  {...control}
+                  value={ticket}
+                  maxLength={200}
+                  onChange={(event) => setTicket(event.target.value)}
+                />
+              )}
+            </Field>
+            <Field
+              label={closed ? t('repairClose.cost') : t('repairForm.cost')}
+              hint={t('repairClose.costHint', { currency })}
+              error={errors.cost}
+            >
+              {(control) => (
+                <Input
+                  {...control}
+                  inputMode="decimal"
+                  value={cost}
+                  placeholder="0.00"
+                  onChange={(event) => setCost(event.target.value)}
+                  className="w-40"
+                />
+              )}
+            </Field>
+            {restorable ? (
+              <Field
+                label={t('repairEdit.statusAfter')}
+                hint={t('repairEdit.statusAfterHint')}
+                error={errors.restore_status_id}
+              >
+                {(control) => (
+                  <Select
+                    {...control}
+                    value={statusId}
+                    onValueChange={setStatusId}
+                    options={[
+                      ...(statusId === NONE
+                        ? [{ value: NONE, label: t('repairClose.statusDefault') }]
+                        : []),
+                      ...afterStatuses.map((s) => ({ value: s.id, label: s.name })),
+                    ]}
+                  />
+                )}
+              </Field>
+            ) : null}
+          </div>
+        </>
+      )}
+    </ActionDialog>
   );
 }
 

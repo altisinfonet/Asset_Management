@@ -67,12 +67,18 @@ async function uploaded(
     preset?: string;
     name?: string;
     type?: string;
+    /** `default`: leave the location policy to the organisation's default (AT-036). */
+    locations?: 'default';
   } = {},
 ) {
   const job = (
     await importsApi.create({
       entity_type: options.entity ?? 'asset',
       ...(options.preset ? { preset_key: options.preset } : {}),
+      // the files of these cases name new locations; the AT-036 default has its own cases
+      ...(options.locations === 'default'
+        ? {}
+        : { options: { references: { location: 'create' } } }),
     })
   ).value;
   const created = await attachmentsApi.create({
@@ -251,6 +257,29 @@ describe('mock imports: creating and analysing', () => {
       importsApi.create({ entity_type: 'asset', options: { match_on: 'colour' as never } }),
     );
     expect(field(options)?.[0]).toMatchObject({ pointer: '/options/match_on' });
+  });
+
+  it('defaults unknown locations to must_exist once the organisation has a location (AT-036)', async () => {
+    const asset = (await importsApi.create({ entity_type: 'asset' })).value;
+    expect(asset.options.references?.location).toBe('must_exist');
+    const people = (await importsApi.create({ entity_type: 'person' })).value;
+    expect(people.options.references?.location).toBe('must_exist');
+    const places = (await importsApi.create({ entity_type: 'location' })).value;
+    expect(places.options.references?.location).toBeUndefined();
+    const chosen = (
+      await importsApi.create({
+        entity_type: 'asset',
+        options: { references: { location: 'create' } },
+      })
+    ).value;
+    expect(chosen.options.references?.location).toBe('create');
+    const google = (
+      await importsApi.create({ entity_type: 'asset', preset_key: 'google_admin_chromeos' })
+    ).value;
+    expect(google.options.references).toMatchObject({
+      location: 'must_exist',
+      department: 'create',
+    });
   });
 
   it('creating a Google Admin import sets up the Chromebook category fields', async () => {

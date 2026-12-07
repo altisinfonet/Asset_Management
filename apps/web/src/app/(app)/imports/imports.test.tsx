@@ -72,7 +72,12 @@ const PRICE_MAPPING: ImportMapping = {
 /** A draft import with its file uploaded and scanned, not yet analysed (what the file step does first). */
 async function uploaded(text: string, name = 'devices.csv', preset?: string) {
   const job = (
-    await importsApi.create({ entity_type: 'asset', ...(preset ? { preset_key: preset } : {}) })
+    await importsApi.create({
+      entity_type: 'asset',
+      ...(preset ? { preset_key: preset } : {}),
+      // the files of these cases name new locations; the AT-036 default has its own case
+      options: { references: { location: 'create' } },
+    })
   ).value;
   const created = await attachmentsApi.create({
     entity_type: 'import_job',
@@ -740,6 +745,23 @@ describe('import: match the values', () => {
       ),
     ).toBeVisible();
     await expectNoA11yViolations(container);
+  });
+
+  it('says why an unknown location is an error by default and keeps Create all one click away (AT-036)', async () => {
+    const job = await mapped(CSV, { options: { references: { location: 'must_exist' } } });
+    open(job.id, 'values');
+    const user = userEvent.setup();
+    const { container } = renderApp(<JobScreen />);
+    const location = await screen.findByRole('table', { name: 'Values of Location' });
+    expect(within(location).getByRole('row', { name: /Room 999/ })).toHaveTextContent('Not found');
+    expect(screen.getByTestId('import-location-default')).toHaveTextContent(
+      'your organisation already has locations, so a typo does not become a new place',
+    );
+    await expectNoA11yViolations(container);
+    await user.click(screen.getByRole('button', { name: 'Create all that are missing' }));
+    await waitFor(() =>
+      expect(within(location).getByRole('row', { name: /Room 999/ })).toHaveTextContent('Decided'),
+    );
   });
 
   it('creates what is missing, picks an existing record, saves the value map and starts the dry run', async () => {

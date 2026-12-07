@@ -2435,6 +2435,17 @@ export const importHandlers: HttpHandler[] = [
       ...(preset?.options ?? {}),
       ...patch,
     };
+    // AT-036 (ED-67 amendment): unknown locations of an asset or people import are an error by
+    // default once the organisation has a location; the first import keeps "create"
+    const refs = { ...(options.references as Record<string, string>) };
+    if (
+      (entity === 'asset' || entity === 'person') &&
+      refs.location === undefined &&
+      registry().locations.some((l) => !l.archived_at)
+    ) {
+      refs.location = 'must_exist';
+    }
+    options.references = refs;
     const defaultsErrors = checkDefaults(optionsOf({ options }));
     if (defaultsErrors.length > 0) return validation(defaultsErrors);
     let setup: Record<string, unknown> | null = null;
@@ -2716,10 +2727,14 @@ export const importHandlers: HttpHandler[] = [
     });
     mutateW3(() => {
       job.mapping = { columns };
-      job.options = { ...optionsOf(job), ...template.options } as unknown as Record<
-        string,
-        unknown
-      >;
+      const current = optionsOf(job);
+      const saved = template.options as { references?: Record<string, string> };
+      // the template's reference policies override the job's kind by kind, as the API does
+      job.options = {
+        ...current,
+        ...template.options,
+        references: { ...current.references, ...(saved.references ?? {}) },
+      } as unknown as Record<string, unknown>;
       job.state = 'mapped';
       job.dry_run_digest = null;
       job.dry_run_at = null;

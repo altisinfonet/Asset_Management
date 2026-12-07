@@ -197,6 +197,11 @@ export async function importAt(
   const job = await api<{ id: string }>(page, 'POST', '/v1/imports', {
     entity_type: entity,
     preset_key: options.preset ?? (entity === 'asset' ? 'assets' : undefined),
+    // the sample files name new locations; the AT-036 default (must_exist once the organisation has
+    // a location) is checked through the wizard in imports.spec.ts
+    ...(entity === 'asset' || entity === 'person'
+      ? { options: { references: { location: 'create' } } }
+      : {}),
   });
   expect(job.status).toBe(201);
   const id = job.json.id;

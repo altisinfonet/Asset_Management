@@ -264,6 +264,16 @@ export const m2Messages = {
     dueBack: 'Due back',
     reload: 'Reload asset',
     shortcut: 'Ctrl+Enter submits',
+    // AT-014 (ED-67 amendment): an open repair warns, it never blocks the check-out
+    openRepair: {
+      title: 'Open repair',
+      one: 'This asset has an open repair (logged {date}: {summary}). Check it out anyway?',
+      bulk_one: '{count} of these assets has an open repair:',
+      bulk_other: '{count} of these assets have an open repair:',
+      bulkAnyway: 'Check them out anyway?',
+      link: 'Open the repair',
+      linkFor: 'Open the repair of {tag}',
+    },
     expectedReturn: 'Expected return',
     expectedReturnHint: 'Optional. Leave empty when there is no due date.',
     presets: { tomorrow: 'Tomorrow', week: 'In a week', month: 'In a month', clear: 'No date' },

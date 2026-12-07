@@ -68,6 +68,15 @@ export const repairsMessages = {
     cancelDescription:
       'Nothing was fixed: the repair is closed as cancelled and the asset returns to the status it had before.',
     cancelConfirm: 'Cancel repair',
+    // AT-029 (ED-67 amendment): edit and delete a logged repair
+    edit: 'Edit',
+    deleteRepair: 'Delete',
+    deleteTitle: 'Delete repair "{title}"?',
+    deleteDescription:
+      "Use this for a repair logged by mistake. It leaves the repair log and the asset's totals; the audit log keeps the record. The asset's history still shows when it was opened and closed.",
+    deleteConfirm: 'Delete repair',
+    deleted: 'Repair deleted.',
+    deleteOpenHint: 'To delete a repair logged by mistake, cancel it first.',
     noRepair: {
       text: 'No repair is logged for this asset. Log a repair to track the problem, supplier and cost.',
       action: 'Log a repair',
@@ -131,6 +140,16 @@ export const repairsMessages = {
       cost: 'Enter an amount such as 64.00.',
       date: 'Choose a date.',
     },
+  },
+  repairEdit: {
+    title: 'Edit repair "{title}"',
+    description: 'Correct what was recorded. Every change is kept in the audit log.',
+    descriptionClosed:
+      'This repair is closed: its details and cost can still be corrected, its status cannot change.',
+    statusAfter: 'Asset status when done',
+    statusAfterHint: 'Where the asset goes back to when the repair is closed or cancelled.',
+    submit: 'Save changes',
+    saved: 'Repair saved.',
   },
   repairClose: {
     title: 'Close repair "{title}"',

@@ -351,4 +351,20 @@ test.describe('security page', () => {
     await expect(page.getByText('Device signed out.', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Set up' })).toBeVisible();
   });
+
+  test('signs out every other device at once (AT-031)', async ({ page }) => {
+    await page.goto('/account/security');
+    const table = page.getByRole('table', { name: 'Signed-in devices' });
+    await expect(table.getByRole('row')).toHaveCount(5);
+    await page.getByRole('button', { name: 'Sign out all other devices' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Sign out all other devices?' });
+    await expect(dialog.getByText('3 other devices are signed out.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Sign out other devices' }).click();
+    await expect(page.getByText('All other devices are signed out.')).toBeVisible();
+    await expect(table.getByRole('row')).toHaveCount(2);
+    // the list comes back from the server the same after a reload
+    await page.reload();
+    await expect(table.getByRole('row')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Sign out all other devices' })).toHaveCount(0);
+  });
 });

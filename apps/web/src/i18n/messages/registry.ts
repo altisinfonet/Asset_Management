@@ -572,7 +572,8 @@ export const registryMessages = {
   },
   users: {
     description: 'People who can sign in, their roles and pending invitations.',
-    readOnly: 'You can see users but not change them.',
+    readOnly:
+      'You can see users but not change them. Inviting people and changing their roles needs a role that manages users, such as Administrator.',
     invite: 'Invite user',
     inviteTitle: 'Invite a user',
     inviteDescription: 'They get an email with a link to choose a password.',

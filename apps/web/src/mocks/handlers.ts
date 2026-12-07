@@ -662,6 +662,18 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ data: sessions });
   }),
 
+  // AT-031: every OTHER session of the caller (browsers and phones); this one stays
+  http.delete('/v1/auth/sessions', ({ request }) => {
+    const guard = requireSession(request, { mutation: true });
+    if (!guard.ok) return guard.response;
+    updateState((state) => {
+      for (const id of ['sess-phone', 'sess-app', 'sess-laptop']) {
+        if (!state.revokedSessions.includes(id)) state.revokedSessions.push(id);
+      }
+    });
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.delete('/v1/auth/sessions/:id', ({ request, params }) => {
     const guard = requireSession(request, { mutation: true });
     if (!guard.ok) return guard.response;

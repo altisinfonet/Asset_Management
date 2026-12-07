@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AccessDenied } from '@/components/auth/access-denied';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
+import { ConfirmDialog } from '@/components/registry/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
@@ -25,13 +26,15 @@ type Load =
   | { kind: 'ready'; sessions: SessionInfo[] }
   | { kind: 'error'; error: UiError };
 
-type OpenDialog = 'off' | 'codes' | null;
+type OpenDialog = 'off' | 'codes' | 'others' | null;
 
 /**
  * Account security: whether two-step verification is on, with "Turn off" and "New recovery codes"
  * (each re-authenticates with the password or an authenticator code) or "Set up" when it is off,
  * and the list of signed-in devices with a revoke button each (M1-WEB-03). Revoked sessions fail on
  * their next request (M1-AUTH-03). The current device is signed out with "Sign out", not revoked here.
+ * "Sign out all other devices" ends every other session at once (`DELETE /v1/auth/sessions`, ASVS 3.3.3,
+ * AT-031), after a confirmation that says how many devices it ends.
  *
  * `GET /v1/auth/me` says whether the organisation enforces MFA for this user (`mfa_policy.required`,
  * M2-AUTH-01): then "Turn off" is disabled up front with the explanation. The API's
@@ -80,6 +83,17 @@ export function SecurityScreen() {
     },
     [t, toast],
   );
+
+  const revokeOthers = async () => {
+    await authApi.revokeOtherSessions();
+    setLoad((current) =>
+      current.kind === 'ready'
+        ? { kind: 'ready', sessions: current.sessions.filter((s) => s.current) }
+        : current,
+    );
+    toast({ variant: 'success', title: t('security.revokedOthers') });
+  };
+  const otherCount = load.kind === 'ready' ? load.sessions.filter((s) => !s.current).length : 0;
 
   const mfaEnabled = auth.me?.user.mfa_enabled === true;
   const policyRequired = auth.me?.mfa_policy.required === true;
@@ -159,10 +173,19 @@ export function SecurityScreen() {
           aria-busy={load.kind === 'loading'}
           className="rounded-lg border border-border bg-surface p-4"
         >
-          <h2 id="security-sessions" className="text-lg font-semibold">
-            {t('security.sessionsHeading')}
-          </h2>
-          <p className="mt-1 mb-3 text-base text-muted">{t('security.sessionsDescription')}</p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="security-sessions" className="text-lg font-semibold">
+                {t('security.sessionsHeading')}
+              </h2>
+              <p className="mt-1 mb-3 text-base text-muted">{t('security.sessionsDescription')}</p>
+            </div>
+            {otherCount > 0 ? (
+              <Button className="text-danger-text" onClick={() => setDialog('others')}>
+                {t('security.revokeOthers')}
+              </Button>
+            ) : null}
+          </div>
 
           {load.kind === 'loading' ? (
             <div role="status" className="flex flex-col gap-2">
@@ -267,6 +290,19 @@ export function SecurityScreen() {
         policyTitle={t('security.mfaPolicyTitle')}
         policyBody={t('security.mfaPolicyBody')}
       />
+      <ConfirmDialog
+        open={dialog === 'others'}
+        onOpenChange={(open) => !open && setDialog(null)}
+        title={t('security.revokeOthersTitle')}
+        description={t('security.revokeOthersDescription')}
+        confirmLabel={t('security.revokeOthersConfirm')}
+        destructive
+        onConfirm={revokeOthers}
+      >
+        <p className="text-base text-muted">
+          {t('security.revokeOthersImpact', { count: otherCount })}
+        </p>
+      </ConfirmDialog>
       <NewRecoveryCodesDialog codes={newCodes} onClose={() => setNewCodes(null)} />
     </>
   );

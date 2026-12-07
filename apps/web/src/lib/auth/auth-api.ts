@@ -115,6 +115,11 @@ export const authApi = {
     await http().DELETE('/v1/auth/sessions/{id}', { params: { path: { id } } });
   },
 
+  /** Every session of the caller but this one (AT-031): browsers and phones alike (ED-44). */
+  async revokeOtherSessions(): Promise<void> {
+    await http().DELETE('/v1/auth/sessions', {});
+  },
+
   /** M4-TOPS-02 (ED-59): the current organisation first, then those a switch can reach. */
   async listOrganisations(signal?: AbortSignal): Promise<OrganisationChoice[]> {
     const { data } = await http().GET('/v1/auth/organisations', { signal });

@@ -49,6 +49,37 @@ describe('SecurityScreen', () => {
     expect(within(table).getAllByRole('row')).toHaveLength(4);
   });
 
+  it('signs out every other device at once after a confirmation (AT-031)', async () => {
+    seedSession(MOCK_ACCOUNTS.owner);
+    renderApp(<SecurityScreen />);
+    const table = await screen.findByRole('table', { name: 'Signed-in devices' });
+    expect(within(table).getAllByRole('row')).toHaveLength(5);
+
+    const user = userEvent.setup();
+    // cancelling ends nothing
+    await user.click(screen.getByRole('button', { name: 'Sign out all other devices' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Sign out all other devices?' });
+    expect(
+      within(dialog).getByText('3 other devices are signed out. This device stays signed in.'),
+    ).toBeVisible();
+    await expectNoA11yViolations(dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(within(table).getAllByRole('row')).toHaveLength(5);
+
+    await user.click(screen.getByRole('button', { name: 'Sign out all other devices' }));
+    dialog = await screen.findByRole('dialog', { name: 'Sign out all other devices?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Sign out other devices' }));
+    expect(await screen.findByText('All other devices are signed out.')).toBeVisible();
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]!).getByText('This device')).toBeVisible();
+    // nothing left to sign out: the action goes away
+    expect(
+      screen.queryByRole('button', { name: 'Sign out all other devices' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('offers MFA set-up when it is off and the two actions when it is on', async () => {
     seedSession(MOCK_ACCOUNTS.owner);
     const off = renderApp(<SecurityScreen />);

@@ -203,6 +203,10 @@ test.describe('users and invitations', () => {
       await page.goto('/settings/users');
       await expect(page.getByRole('row', { name: /Alice Owner/ })).toBeVisible();
       await expect(page.getByText('You can see users but not change them.')).toBeVisible();
+      // AT-018: says which role can change them (the demo admin@ is an Asset manager)
+      await expect(
+        page.getByText(/needs a role that manages users, such as Administrator/),
+      ).toBeVisible();
       await expect(page.getByRole('button', { name: 'Invite user' })).toHaveCount(0);
       await expect(page.getByRole('combobox', { name: 'Role of Vera Viewer' })).toBeDisabled();
       await expect(page.getByRole('button', { name: /Actions for/ })).toHaveCount(0);

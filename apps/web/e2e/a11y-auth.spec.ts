@@ -168,6 +168,15 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: 'security: sign out all other devices dialog',
+    session: MOCK_ACCOUNTS.owner,
+    open: async (page) => {
+      await page.goto('/account/security');
+      await page.getByRole('button', { name: 'Sign out all other devices' }).click();
+      await expect(page.getByRole('dialog', { name: 'Sign out all other devices?' })).toBeVisible();
+    },
+  },
+  {
     name: 'security: two-step verification on',
     session: MOCK_ACCOUNTS.mfaOwner,
     open: async (page) => {

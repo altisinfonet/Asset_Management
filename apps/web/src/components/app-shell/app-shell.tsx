@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ChevronLeft,
   ChevronRight,
   ArrowLeftRight,
   Bell,
@@ -24,7 +25,15 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { useT } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -64,10 +73,30 @@ import { ScopeIndicator } from './scope-indicator';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { WorkflowProviders } from './workflow-providers';
 import { Brand, SidebarCollapseButton, SidebarNav } from './sidebar';
-import { ThemeToggle } from './theme-toggle';
+import { ThemeMenuItems, ThemeToggle } from './theme-toggle';
 import { useShortcuts, type GoToTarget } from './use-shortcuts';
 
 const SIDEBAR_KEY = 'at-sidebar';
+/** The tablet range keeps its own choice: there the sidebar starts as the rail (AT-041, ED-70). */
+const SIDEBAR_TABLET_KEY = 'at-sidebar-tablet';
+/** From `lg` (1024 px, where the sidebar appears) to below `xl` (1280 px): a tablet in landscape. */
+const TABLET_QUERY = '(min-width: 1024px) and (max-width: 1279.98px)';
+
+function subscribeTablet(onChange: () => void) {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(TABLET_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+/** True while the window is in the tablet range (false on the server and without matchMedia). */
+function useTabletWidth(): boolean {
+  return useSyncExternalStore(
+    subscribeTablet,
+    () => typeof window.matchMedia === 'function' && window.matchMedia(TABLET_QUERY).matches,
+    () => false,
+  );
+}
 
 interface AppShellProps {
   children: ReactNode;
@@ -77,7 +106,7 @@ interface AppShellProps {
 
 /**
  * Application frame (design system W1/W2, wireframes WEB-04): skip link, sidebar (232px,
- * collapsible to a 56px rail, off-canvas below `lg`), top bar (breadcrumbs, scan field, command
+ * collapsible to a 56px rail, the rail by default from `lg` to below `xl`, off-canvas below `lg`), top bar (breadcrumbs, scan field, command
  * palette, theme, user menu) and the content area (max 1440px). Landmarks: header, nav, main.
  */
 export function AppShell(props: AppShellProps) {
@@ -95,7 +124,12 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   const pathname = normalizePathname(usePathname());
   const { setTheme } = useTheme();
   const auth = useAuth();
-  const [collapsed, setCollapsed] = useState(false);
+  // Desktop: the full sidebar unless the user collapsed it. Tablet (1024-1279 px): the 56px rail
+  // unless the user expanded it there, so the content column keeps its room (AT-041).
+  const tablet = useTabletWidth();
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+  const [tabletCollapsed, setTabletCollapsed] = useState(true);
+  const collapsed = tablet ? tabletCollapsed : desktopCollapsed;
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteSearch, setPaletteSearch] = useState('');
@@ -164,21 +198,23 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   useEffect(() => {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from localStorage
-      setCollapsed(window.localStorage.getItem(SIDEBAR_KEY) === 'collapsed');
+      setDesktopCollapsed(window.localStorage.getItem(SIDEBAR_KEY) === 'collapsed');
+      setTabletCollapsed(window.localStorage.getItem(SIDEBAR_TABLET_KEY) !== 'expanded');
     } catch {
       /* storage unavailable */
     }
   }, []);
 
   const toggleCollapsed = () => {
-    setCollapsed((current) => {
-      try {
-        window.localStorage.setItem(SIDEBAR_KEY, current ? 'expanded' : 'collapsed');
-      } catch {
-        /* storage unavailable */
-      }
-      return !current;
-    });
+    const key = tablet ? SIDEBAR_TABLET_KEY : SIDEBAR_KEY;
+    const next = !collapsed;
+    try {
+      window.localStorage.setItem(key, next ? 'collapsed' : 'expanded');
+    } catch {
+      /* storage unavailable */
+    }
+    if (tablet) setTabletCollapsed(next);
+    else setDesktopCollapsed(next);
   };
 
   const setPalette = useCallback((open: boolean) => {
@@ -582,7 +618,7 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
       </Drawer>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-(--z-sticky) flex min-h-14 items-center gap-2 border-b border-border bg-surface px-4 lg:px-6">
+        <header className="sticky top-0 z-(--z-sticky) flex min-h-14 items-center gap-1 border-b border-border bg-surface px-3 sm:gap-2 sm:px-4 lg:px-6">
           <IconButton
             icon={Menu}
             label={t('nav.openNavigation')}
@@ -594,7 +630,7 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
           {/* M2-LOC-03: why a location-scoped user sees only part of the organisation */}
           <ScopeIndicator className="max-w-[40vw] md:max-w-xs xl:max-w-md" />
 
-          <form onSubmit={onScanSubmit} role="search" className="hidden w-64 sm:block">
+          <form onSubmit={onScanSubmit} role="search" className="hidden w-48 md:block lg:w-64">
             <label className="relative flex items-center">
               <span className="sr-only">{t('topbar.scanLabel')}</span>
               <ScanLine
@@ -623,14 +659,15 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
 
           <Button variant="secondary" onClick={togglePalette}>
             <Search aria-hidden className="size-4" />
-            <span className="sr-only md:not-sr-only">{t('topbar.palette')}</span>
-            <Kbd aria-hidden className="hidden md:inline-flex">
+            <span className="sr-only lg:not-sr-only">{t('topbar.palette')}</span>
+            <Kbd aria-hidden className="hidden lg:inline-flex">
               {t('topbar.paletteShortcut')}
             </Kbd>
           </Button>
 
           <NotificationBell />
-          <ThemeToggle />
+          {/* on a phone the theme is in the user menu, leaving the top bar room for the page name */}
+          <ThemeToggle className="max-sm:hidden" />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -676,6 +713,10 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
                 <Kbd aria-hidden>{'?'}</Kbd>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
+              <div className="sm:hidden">
+                <ThemeMenuItems />
+                <DropdownMenuSeparator />
+              </div>
               <DropdownMenuItem onSelect={() => void onSignOut()}>
                 <LogOut aria-hidden className="size-4" />
                 {t('topbar.signOut')}
@@ -713,6 +754,11 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   );
 }
 
+/**
+ * The trail of the current page. On a phone (below `sm`) only the current page is shown, after a
+ * back arrow to the nearest linked crumb, so the name is not cut to fragments such as "Ass... > As..."
+ * (AT-047); the crumbs in between collapse into that arrow.
+ */
 function Breadcrumbs({
   pathname,
   detailLabel,
@@ -726,22 +772,47 @@ function Breadcrumbs({
     detailLabel && detailLabel.path === pathname && base.length > 1
       ? [...base.slice(0, -1), { label: detailLabel.label }]
       : base;
+  const parent = trail
+    .slice(0, -1)
+    .reverse()
+    .find((crumb) => crumb.href);
   return (
-    <nav aria-label={t('nav.breadcrumbs')} className="min-w-0">
-      <ol className="flex items-center gap-1 text-base">
+    <nav aria-label={t('nav.breadcrumbs')} className="flex min-w-0 items-center gap-1">
+      {parent?.href ? (
+        <Link
+          href={parent.href}
+          aria-label={t('nav.backTo', { label: parent.label })}
+          title={t('nav.backTo', { label: parent.label })}
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-sunken hover:text-text sm:hidden"
+        >
+          <ChevronLeft aria-hidden className="size-4" />
+        </Link>
+      ) : null}
+      <ol className="flex min-w-0 items-center gap-1 text-base">
         {trail.map((crumb, index) => {
           const last = index === trail.length - 1;
           return (
-            <li key={crumb.label} className="flex min-w-0 items-center gap-1">
+            <li
+              key={crumb.label}
+              className={cn('flex min-w-0 items-center gap-1', last ? null : 'max-sm:hidden')}
+            >
               {index > 0 ? (
-                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
+                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted max-sm:hidden" />
               ) : null}
               {crumb.href && !last ? (
-                <Link href={crumb.href} className="truncate rounded-sm text-muted hover:text-text">
+                <Link
+                  href={crumb.href}
+                  title={crumb.label}
+                  className="truncate rounded-sm text-muted hover:text-text"
+                >
                   {crumb.label}
                 </Link>
               ) : (
-                <span aria-current={last ? 'page' : undefined} className="truncate font-medium">
+                <span
+                  aria-current={last ? 'page' : undefined}
+                  title={crumb.label}
+                  className="truncate font-medium"
+                >
                   {crumb.label}
                 </span>
               )}

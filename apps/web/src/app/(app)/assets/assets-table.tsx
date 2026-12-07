@@ -12,6 +12,7 @@ import {
   Package,
   Plus,
   Printer,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -270,11 +271,14 @@ export function AssetsTable() {
         id: 'name',
         header: t('assets.columns.name'),
         sortable: true,
+        // a long name ends in an ellipsis with the whole name as the tooltip (AT-007)
+        maxWidth: '20rem',
         cell: (row) => row.name ?? lookups.modelById.get(row.model_id ?? '')?.name ?? '',
       },
       model: {
         id: 'model',
         header: t('assets.columns.model'),
+        maxWidth: '14rem',
         cell: (row) => lookups.modelById.get(row.model_id ?? '')?.name ?? '',
       },
       category: {
@@ -475,6 +479,7 @@ export function AssetsTable() {
   };
 
   const filtered = hasActiveFilters(state);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const canUpdate = can('asset:update');
   const canArchive = can('asset:delete');
   const loadFailed = list.error && !list.data;
@@ -500,8 +505,19 @@ export function AssetsTable() {
         column keeps about 195px, what "No custom field filter" needs. The checkboxes that refine a
         filter sit in one line under the grid, so they never make one column taller than the rest.
       */}
+      {/*
+        On a phone (below `sm`) only the search shows; the other filters fold behind a Filters
+        button (closed at first, it says when some are on), so the first rows are on the first
+        screen (AT-037).
+      */}
       <div className="@container flex flex-col gap-2">
-        <div className="grid grid-cols-1 items-end gap-3 @min-[29rem]:grid-cols-2 @min-[44rem]:grid-cols-3 @min-[59rem]:grid-cols-4 @min-[88rem]:grid-cols-6">
+        <div
+          id="asset-filters"
+          className={cn(
+            'grid grid-cols-1 items-end gap-3 @min-[29rem]:grid-cols-2 @min-[44rem]:grid-cols-3 @min-[59rem]:grid-cols-4 @min-[88rem]:grid-cols-6',
+            filtersOpen ? null : 'max-sm:[&>*:not(:first-child)]:hidden',
+          )}
+        >
           <label className={cn(FILTER_FIELD, '@min-[29rem]:col-span-2')}>
             {t('assets.search')}
             <Input
@@ -681,8 +697,25 @@ export function AssetsTable() {
             </label>
           ) : null}
         </div>
+        <Button
+          size="sm"
+          aria-expanded={filtersOpen}
+          aria-controls="asset-filters"
+          className="self-start sm:hidden"
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          <SlidersHorizontal aria-hidden className="size-4" />
+          {hasActiveFilters({ ...state, q: '' })
+            ? t('assets.filters.toggleActive')
+            : t('assets.filters.toggle')}
+        </Button>
         {/* Overdue first: it is always there, so it never moves when a location is chosen. */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-x-6 gap-y-1',
+            filtersOpen ? null : 'max-sm:hidden',
+          )}
+        >
           <Checkbox
             label={t('assets.filters.overdueOnly')}
             checked={state.overdue}

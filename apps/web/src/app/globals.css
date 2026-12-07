@@ -35,6 +35,10 @@
     opacity: 1;
   }
 
+  input {
+    text-overflow: ellipsis;
+  }
+
   ::selection {
     background: var(--color-primary-subtle);
     color: var(--color-primary-text);
@@ -135,6 +139,14 @@
   .font-tag {
     font-family: var(--font-mono);
     font-feature-settings: 'zero' 1;
+  }
+  /*
+   * A hint is prose, not a code: it is set in the UI face (narrower than the mono face), and a hint
+   * still too long for its field ends in an ellipsis instead of being cut mid-letter (AT-048).
+   */
+  .font-tag::placeholder {
+    font-family: var(--font-sans);
+    font-feature-settings: normal;
   }
 }
 

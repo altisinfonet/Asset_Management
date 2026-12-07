@@ -143,10 +143,15 @@ function NotificationsPanel({
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent>
-        <DrawerHeader>
+        {/* On a phone, or a window less than 32rem tall (a phone on its side), the header, rows and
+            footer are tighter and the description is for screen readers only, so several
+            notifications fit on the screen at once (AT-042). */}
+        <DrawerHeader className="max-sm:p-3 max-sm:pr-12 [@media(max-height:32rem)]:p-3 [@media(max-height:32rem)]:pr-12">
           <DrawerTitle>{t('notifications.panelTitle')}</DrawerTitle>
-          <DrawerDescription>{t('notifications.panelDescription')}</DrawerDescription>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <DrawerDescription className="max-sm:sr-only [@media(max-height:32rem)]:sr-only">
+            {t('notifications.panelDescription')}
+          </DrawerDescription>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 max-sm:mt-1 [@media(max-height:32rem)]:mt-1">
             <div
               role="group"
               aria-label={t('notifications.filterLabel')}
@@ -225,7 +230,7 @@ function NotificationsPanel({
             </div>
           ) : null}
         </DrawerBody>
-        <DrawerFooter className="justify-start">
+        <DrawerFooter className="justify-start max-sm:py-1 [@media(max-height:32rem)]:py-1">
           <Button asChild variant="link">
             <Link href={routes.notificationSettings} onClick={() => onOpenChange(false)}>
               {t('notifications.settings.link')}
@@ -252,7 +257,10 @@ function NotificationRow({
   const typeKey = typeLabelKey(notification.type);
   return (
     <li
-      className={cn('flex gap-3 p-4', unread && 'bg-primary-subtle/40')}
+      className={cn(
+        'flex gap-3 p-4 max-sm:gap-2 max-sm:p-3 [@media(max-height:32rem)]:p-3',
+        unread && 'bg-primary-subtle/40',
+      )}
       data-unread={unread || undefined}
     >
       <span className="mt-0.5 flex shrink-0 items-start gap-1.5" aria-hidden>
@@ -275,7 +283,7 @@ function NotificationRow({
           {' · '}
           {formatDateTime(notification.created_at)}
         </p>
-        <div className="mt-1 flex flex-wrap gap-2">
+        <div className="mt-1 flex flex-wrap gap-2 max-sm:mt-0">
           {href ? (
             <Button
               size="sm"

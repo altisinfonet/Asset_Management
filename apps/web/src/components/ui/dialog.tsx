@@ -52,7 +52,7 @@ export function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          'fixed top-1/2 left-1/2 z-(--z-dialog) flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-auto rounded-xl border border-border bg-surface p-6 text-text shadow-lg',
+          'fixed top-1/2 left-1/2 z-(--z-dialog) flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-surface text-text shadow-lg',
           size === 'md' ? 'max-w-[520px]' : 'max-w-[640px]',
           'data-[state=open]:animate-[at-pop-in_160ms_ease-out]',
           className,
@@ -64,14 +64,15 @@ export function DialogContent({
         }}
         {...props}
       >
-        {children}
+        {/* the body scrolls inside the dialog; the close button and the header stay in view (AT-045) */}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-6">{children}</div>
         {hideClose ? null : (
           <DialogPrimitive.Close asChild>
             <Button
               variant="ghost"
               size="icon-sm"
               aria-label={t('common.close')}
-              className="absolute top-3 right-3"
+              className="absolute top-3 right-3 z-[2]"
             >
               <X aria-hidden className="size-4" />
             </Button>
@@ -82,8 +83,20 @@ export function DialogContent({
   );
 }
 
+/**
+ * Title and description; pinned to the top of the dialog while a long body scrolls under it (`-top-6`:
+ * a sticky box stops at the scroll area's padding edge, so it reaches back over the padding).
+ */
 export function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex flex-col gap-1.5 pr-8', className)} {...props} />;
+  return (
+    <div
+      className={cn(
+        'sticky -top-6 z-[1] -mx-6 -mt-6 flex flex-col gap-1.5 bg-surface px-6 pt-6 pr-14 pb-1',
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function DialogFooter({ className, ...props }: ComponentProps<'div'>) {

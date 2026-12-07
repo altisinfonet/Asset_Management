@@ -70,6 +70,8 @@ export const registryMessages = {
       noCustomField: 'No custom field filter',
       customValue: 'Value of {field}',
       clearAll: 'Clear all filters',
+      toggle: 'Filters',
+      toggleActive: 'Filters (some on)',
     },
     views: {
       label: 'View',

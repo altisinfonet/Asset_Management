@@ -100,6 +100,7 @@ export const en = {
     openNavigation: 'Open navigation',
     closeNavigation: 'Close navigation',
     breadcrumbs: 'Breadcrumbs',
+    backTo: 'Back to {label}',
     account: 'Account',
   },
   theme: {

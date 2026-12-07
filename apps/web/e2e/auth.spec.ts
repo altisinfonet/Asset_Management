@@ -360,7 +360,10 @@ test.describe('security page', () => {
     const dialog = page.getByRole('dialog', { name: 'Sign out all other devices?' });
     await expect(dialog.getByText('3 other devices are signed out.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Sign out other devices' }).click();
-    await expect(page.getByText('All other devices are signed out.')).toBeVisible();
+    // exact: the toast region's live announcement ("Notifications ...") holds the same words for a moment
+    await expect(
+      page.getByText('All other devices are signed out.', { exact: true }),
+    ).toBeVisible();
     await expect(table.getByRole('row')).toHaveCount(2);
     // the list comes back from the server the same after a reload
     await page.reload();

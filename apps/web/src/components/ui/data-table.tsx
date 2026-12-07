@@ -1,7 +1,14 @@
 'use client';
 
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
-import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { useT } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { Checkbox } from './checkbox';
@@ -24,6 +31,11 @@ export interface DataTableColumn<T> {
   sortable?: boolean;
   /** Pin this column to the start edge while scrolling horizontally (use on the first column only). */
   sticky?: boolean;
+  /**
+   * Pin this column to the end edge while scrolling horizontally, so its row actions stay in reach on
+   * a narrow window (AT-038). Defaults to `true` for a trailing action column (`srOnlyHeader`, last).
+   */
+  stickyEnd?: boolean;
   /** Render the cell in the mono face (asset tags, serial numbers). */
   mono?: boolean;
   srOnlyHeader?: boolean;
@@ -188,6 +200,8 @@ export function DataTable<T>({
   };
 
   const stickyOffset = selectable ? 'left-10' : 'left-0';
+  const pinnedEnd = (column: DataTableColumn<T>, ci: number) =>
+    column.stickyEnd ?? (!!column.srOnlyHeader && ci === columns.length - 1);
 
   return (
     <div
@@ -195,8 +209,14 @@ export function DataTable<T>({
       aria-label={label}
       aria-busy={loading || undefined}
       tabIndex={0}
-      style={{ maxHeight }}
-      className={cn('relative overflow-auto rounded-lg border border-border bg-surface', className)}
+      style={{ '--table-max-h': maxHeight } as CSSProperties}
+      // `isolate`: the pinned header and columns stack inside the table, never above the app's top
+      // bar when the page scrolls (AT-039). On a phone the table has no height of its own, so the page
+      // is the one vertical scroll (AT-037); from `md` up it scrolls inside, under its pinned header.
+      className={cn(
+        'relative isolate overflow-auto rounded-lg border border-border bg-surface md:max-h-(--table-max-h)',
+        className,
+      )}
     >
       <table
         role={interactive ? 'grid' : undefined}
@@ -241,6 +261,7 @@ export function DataTable<T>({
                     'sticky top-0 z-(--z-sticky) border-b border-border bg-sunken px-3 text-xs font-semibold whitespace-nowrap text-muted shadow-sm',
                     column.align === 'end' ? 'text-right' : 'text-left',
                     column.sticky && ci === 0 ? cn(stickyOffset, 'z-[11]') : null,
+                    pinnedEnd(column, ci) ? 'right-0 z-[11]' : null,
                     column.hideBelow ? HIDE_BELOW[column.hideBelow] : null,
                   )}
                 >
@@ -346,6 +367,14 @@ export function DataTable<T>({
                             ? cn(
                                 'sticky z-(--z-sticky)',
                                 stickyOffset,
+                                isSelected
+                                  ? 'bg-primary-subtle'
+                                  : 'bg-surface group-hover:bg-sunken',
+                              )
+                            : null,
+                          pinnedEnd(column, ci)
+                            ? cn(
+                                'sticky right-0 z-(--z-sticky)',
                                 isSelected
                                   ? 'bg-primary-subtle'
                                   : 'bg-surface group-hover:bg-sunken',

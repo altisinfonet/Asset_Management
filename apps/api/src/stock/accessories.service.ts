@@ -77,6 +77,13 @@ export const insufficientStock = (
   extensions: Record<string, unknown>,
 ): ApiProblem => new ApiProblem({ code: 'insufficient-stock', detail, extensions });
 
+/**
+ * 409 `stock-on-hand` (AT-034, ED-67): a consumable or accessory is not archived while units are on
+ * the shelf, so the stock never vanishes from every list without a movement that says where it went.
+ */
+export const stockOnHand = (detail: string, qtyOnHand: number): ApiProblem =>
+  new ApiProblem({ code: 'stock-on-hand', detail, extensions: { qty_on_hand: qtyOnHand } });
+
 /** The database-level refusal of the stock triggers (assignment check, total guard, ledger CHECK). */
 export const isStockViolation = (err: unknown): boolean =>
   sqlStateOf(err) === '23514' &&
@@ -350,6 +357,13 @@ export class AccessoriesService extends RegistryBase {
       assertIfMatch(ifMatch, row.version);
       const open = await trx.assignment.count({ where: { accessory_id: id, checked_in_at: null } });
       if (open > 0) throw inUse('Accessory', { open_assignments: open });
+      // nothing is out, so every unit of the total is on the shelf
+      if (row.qty_total > 0) {
+        throw stockOnHand(
+          `Still on hand: ${row.qty_total} ${row.qty_total === 1 ? 'unit' : 'units'}. Write off or correct the stock to 0 first (set the total to 0), then archive.`,
+          row.qty_total,
+        );
+      }
       const result = await trx.accessory.updateMany({
         where: { id, version: row.version },
         data: { archived_at: new Date(), updated_by: auth.userId },

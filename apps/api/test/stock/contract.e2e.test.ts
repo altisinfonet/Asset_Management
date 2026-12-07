@@ -225,6 +225,14 @@ describe.skipIf(!dbEnabled)(`accessories and consumables contract (live, ${mode}
       body: { assignment_id: second.body.id },
       headers: keyed().headers,
     });
+    // AT-034: units on the shelf refuse the archive (`stock-on-hand`) until the total is 0
+    await hit('archiveAccessory', 'DELETE', `/v1/accessories/${acc.body.id}`, 409, {
+      headers: ifMatch('*').headers,
+    });
+    await hit('updateAccessory', 'PATCH', `/v1/accessories/${acc.body.id}`, 200, {
+      body: { qty_total: 0 },
+      headers: ifMatch('*').headers,
+    });
     await hit('archiveAccessory', 'DELETE', `/v1/accessories/${acc.body.id}`, 204, {
       headers: ifMatch('*').headers,
     });
@@ -324,6 +332,15 @@ describe.skipIf(!dbEnabled)(`accessories and consumables contract (live, ${mode}
       200,
     );
     await hit('listPersonStockMovements', 'GET', `/v1/people/${uuid()}/stock-movements`, 404);
+    // AT-034: stock on hand refuses the archive (`stock-on-hand`) until a correction brings it to 0
+    await hit('archiveConsumable', 'DELETE', `/v1/consumables/${con.body.id}`, 409, {
+      headers: ifMatch('*').headers,
+    });
+    const left = (await t.admin.get(`/v1/consumables/${con.body.id}`)).body.qty_on_hand as number;
+    await hit('createStockMovement', 'POST', `/v1/consumables/${con.body.id}/movements`, 201, {
+      body: { qty_delta: -left, reason: 'correction', note: 'write-off' },
+      headers: keyed().headers,
+    });
     await hit('archiveConsumable', 'DELETE', `/v1/consumables/${con.body.id}`, 204, {
       headers: ifMatch('*').headers,
     });

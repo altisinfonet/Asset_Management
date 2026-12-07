@@ -400,7 +400,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "Units are still checked out (`usage.open_assignments`); return them first. Codes: `conflict`."
+          description: "Units are still checked out (`conflict`, `usage.open_assignments`; return them first), or units are still on the shelf (`stock-on-hand`, `qty_on_hand`; set `qty_total` to 0 first). Codes: `conflict`, `stock-on-hand`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -416,6 +416,7 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - conflict
+            - stock-on-hand
         "412":
           $ref: "#/components/responses/PreconditionFailed"
         "426":
@@ -5706,7 +5707,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "Reserved for a uniqueness conflict; a consumable with stock can be archived (its ledger stays). Codes: `conflict`."
+          description: "Stock is still on hand (`stock-on-hand`, `qty_on_hand`): write it off or record a `correction` movement to 0 first; the ledger keeps every movement. Codes: `stock-on-hand`, `conflict`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -5715,12 +5716,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
               example:
-                type: https://api.assettracker.test/problems/conflict
-                title: conflict
+                type: https://api.assettracker.test/problems/stock-on-hand
+                title: stock on hand
                 status: 409
-                code: conflict
+                code: stock-on-hand
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
+            - stock-on-hand
             - conflict
         "412":
           $ref: "#/components/responses/PreconditionFailed"
@@ -17241,6 +17243,7 @@ components:
         - undo-not-possible
         - asset-not-deployable
         - insufficient-stock
+        - stock-on-hand
         - no-free-seat
         - no-loaner-available
         - import-stale-dry-run
@@ -24554,7 +24557,7 @@ components:
             enum:
               - create
               - must_exist
-          description: "Per reference kind (`category`, `manufacturer`, `model`, `status`, `location`, `department`, `vendor`, `person`): create what is missing, or require it to exist. Defaults: `create`, except `status` and `person` (`must_exist`; a status label is never created)."
+          description: "Per reference kind (`category`, `manufacturer`, `model`, `status`, `location`, `department`, `vendor`, `person`): create what is missing, or require it to exist. Defaults: `create`, except `status` and `person` (`must_exist`; a status label is never created). [AT-036] `location` of an asset or people import that names none (request, preset or template) is set when the import is created: `must_exist` once the organisation has a location, `create` for its first import (no location yet); the value is stored in the options of the import, so the dry run and the commit agree. Applying a template merges its policies kind by kind."
         defaults:
           type: object
           properties:
@@ -27692,6 +27695,10 @@ x-problem-codes:
     status:
       - 409
     description: Not enough quantity on hand.
+  stock-on-hand:
+    status:
+      - 409
+    description: "A consumable or accessory cannot be archived while stock is on hand: record a correction (consumable) or set `qty_total` (accessory) to 0 first. `qty_on_hand` says how much is left."
   no-free-seat:
     status:
       - 409

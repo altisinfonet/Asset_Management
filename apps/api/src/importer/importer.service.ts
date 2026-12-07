@@ -413,6 +413,7 @@ export class ImportsService extends RegistryBase {
     }
     const options = optionsSchema.parse({ ...(preset?.options ?? {}), ...(body.options ?? {}) });
     return this.tx(auth, async (trx) => {
+      await this.defaultLocationPolicy(trx, body.entity_type, options);
       const setup = preset?.setup ? await this.ensureSetup(trx, auth, preset) : null;
       const id = uuidv7();
       const row = await trx.import_job.create({
@@ -445,6 +446,28 @@ export class ImportsService extends RegistryBase {
       });
       return importDto(row, true);
     });
+  }
+
+  /**
+   * AT-036 (ED-67, founder decision 2026-12-07): an organisation that already has a location gets
+   * `must_exist` for unknown locations by default, so a typo in a later import does not become a new
+   * place; the first import (no location yet) keeps `create` and still builds the tree. Decided once,
+   * when the import is created, and stored in its options (explicit: the dry run and the commit agree,
+   * and the wizard shows it); a value set by the request, the preset or a template wins. A location
+   * import is the act of creating places, so its parent references keep `create`.
+   */
+  private async defaultLocationPolicy(
+    trx: Tx,
+    entity: EntityType,
+    options: ImportOptions,
+  ): Promise<void> {
+    if (entity !== 'asset' && entity !== 'person') return;
+    if (options.references.location !== undefined) return;
+    const any = await trx.location.findFirst({
+      where: { archived_at: null },
+      select: { id: true },
+    });
+    if (any) options.references.location = 'must_exist';
   }
 
   /** Makes sure the category and custom fields a preset needs exist (an explicit act: creating the import). */
@@ -965,7 +988,17 @@ export class ImportsService extends RegistryBase {
           ...(hit?.target && hit.currency !== undefined ? { currency: hit.currency } : {}),
         };
       });
-      const merged = optionsSchema.parse({ ...this.options(job), ...options });
+      const current = this.options(job);
+      // the template's reference policies override the job's kind by kind (AT-036: a template that
+      // names no location policy keeps the one the import was created with)
+      const merged = optionsSchema.parse({
+        ...current,
+        ...options,
+        references: {
+          ...current.references,
+          ...((options.references as Record<string, unknown> | undefined) ?? {}),
+        },
+      });
       const row = await trx.import_job.update({
         where: { id },
         data: {

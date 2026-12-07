@@ -9,6 +9,8 @@ import {
   basics,
   contractViolations,
   createTenant,
+  historyOf,
+  ifMatch,
   keyed,
   newAsset,
   newLocation,
@@ -17,6 +19,7 @@ import {
   startRegistryApp,
   unique,
 } from '../lifecycle/support.js';
+import { auditRows } from './support.js';
 
 /**
  * The external test report of 2026-12-04 (build 94505e9), custody, inventory and data-integrity group
@@ -145,17 +148,25 @@ describe.skipIf(!dbEnabled)(
       expect(res.body.detail).toBe(`Asset tag ${tag} is already used by another asset.`);
     });
 
-    it('AT-013 (by design, ED-35): two assets made by hand may share a serial number', async () => {
+    it('AT-013 (by design, ED-35; founder kept it 2026-12-07): two assets made by hand may share a serial number', async () => {
       const serial = unique('SN');
       await newAsset(a(), b.categoryId, { serial });
       const second = await a().post('/v1/assets', { category_id: b.categoryId, serial });
       expect(second.status).toBe(201);
     });
 
-    it('AT-014 (by design, 0.2.3): a repair opened without moving the status leaves the asset deployable', async () => {
+    it('AT-014 (founder decision 2026-12-07: warn, never block): a repair opened without moving the status leaves the asset deployable', async () => {
       const asset = await newAsset(a(), b.categoryId);
       const repair = await a().post('/v1/repairs', { asset_id: asset.id, title: 'Loose hinge' });
       expect(repair.status, repair.raw).toBe(201);
+      // what the check-out dialogs read to warn: the asset's open repairs (existing list filters)
+      const open = await a().get(
+        `/v1/repairs?asset_id=${asset.id}&status=open,in_progress&limit=1&sort=-reported_at`,
+      );
+      expect(open.status, open.raw).toBe(200);
+      expect(open.body.data).toEqual([
+        expect.objectContaining({ id: repair.body.id, title: 'Loose hinge', status: 'open' }),
+      ]);
       const who = await newPerson(a());
       const out = await a().post(`/v1/assets/${asset.id}/checkout`, { person_id: who.id }, keyed());
       expect(out.status).toBe(201);
@@ -174,6 +185,103 @@ describe.skipIf(!dbEnabled)(
       );
       expect(refused.status).toBe(409);
       expect(refused.body.code).toBe('asset-not-deployable');
+    });
+
+    it('AT-029 (founder decision 2026-12-07): a repair is edited and deleted by the rules of the API the web now uses', async () => {
+      const asset = await newAsset(a(), b.categoryId);
+      const made = await a().post('/v1/repairs', {
+        asset_id: asset.id,
+        title: 'Fan noise',
+        set_status_id: b.status['In repair'],
+      });
+      expect(made.status, made.raw).toBe(201);
+      const id = made.body.id as string;
+      // an open repair: every field, the status after included (it moved the asset)
+      const edited = await a().patch(
+        `/v1/repairs/${id}`,
+        {
+          title: 'Fan noise (CPU fan)',
+          description: 'Rattles at boot',
+          reported_at: '2026-12-01T12:00:00.000Z',
+          cost: { amount_minor: 4500, currency: 'EUR' },
+          restore_status_id: b.status['Ready to deploy'],
+        },
+        ifMatch(made.headers.etag),
+      );
+      expect(edited.status, edited.raw).toBe(200);
+      expect(edited.body).toMatchObject({
+        title: 'Fan noise (CPU fan)',
+        description: 'Rattles at boot',
+        cost: { amount_minor: 4500, currency: 'EUR' },
+        restore_status_id: b.status['Ready to deploy'],
+      });
+      // an open repair cannot be deleted: cancel or close it first
+      const early = await a().del(`/v1/repairs/${id}`, undefined, ifMatch(edited.headers.etag));
+      expect(early.status).toBe(409);
+      const done = await a().post(`/v1/repairs/${id}/complete`, {}, ifMatch(edited.headers.etag));
+      expect(done.status, done.raw).toBe(200);
+      // a closed repair: the details and the cost stay editable, the status after does not
+      const late = await a().patch(
+        `/v1/repairs/${id}`,
+        { cost: { amount_minor: 5000, currency: 'EUR' }, description: 'Fan replaced' },
+        ifMatch(done.headers.etag),
+      );
+      expect(late.status, late.raw).toBe(200);
+      expect(late.body.cost).toEqual({ amount_minor: 5000, currency: 'EUR' });
+      const noRestore = await a().patch(
+        `/v1/repairs/${id}`,
+        { restore_status_id: b.status['Ready to deploy'] },
+        ifMatch(late.headers.etag),
+      );
+      expect(noRestore.status).toBe(422);
+      const reopen = await a().patch(
+        `/v1/repairs/${id}`,
+        { status: 'open' },
+        ifMatch(late.headers.etag),
+      );
+      expect(reopen.status).toBe(409);
+      const gone = await a().del(`/v1/repairs/${id}`, undefined, ifMatch(late.headers.etag));
+      expect(gone.status, gone.raw).toBe(204);
+      expect((await a().get(`/v1/repairs?asset_id=${asset.id}`)).body.data).toEqual([]);
+      // both are audited; the asset's history keeps the repair's opening and closing
+      const audit = await auditRows(t.tenantId, `entity_id = '${id}'`);
+      expect(audit.map((r) => r.action)).toEqual(
+        expect.arrayContaining(['repair.updated', 'repair.archived']),
+      );
+      const history = await historyOf(a(), asset.id);
+      expect(JSON.stringify(history)).toContain('Fan noise');
+    });
+
+    it('AT-034 (founder decision 2026-12-07): a consumable or accessory with stock on hand is not archived', async () => {
+      const cat = await a().post('/v1/categories', { name: unique('Toner'), kind: 'consumable' });
+      expect(cat.status, cat.raw).toBe(201);
+      const c = await a().post('/v1/consumables', {
+        name: unique('Toner'),
+        category_id: cat.body.id,
+        initial_qty: 3,
+      });
+      expect(c.status, c.raw).toBe(201);
+      const refused = await a().del(
+        `/v1/consumables/${c.body.id}`,
+        undefined,
+        ifMatch(c.headers.etag),
+      );
+      expect(refused.status, refused.raw).toBe(409);
+      expect(refused.body).toMatchObject({ code: 'stock-on-hand', qty_on_hand: 3 });
+      const accCat = await a().post('/v1/categories', { name: unique('Cable'), kind: 'accessory' });
+      const acc = await a().post('/v1/accessories', {
+        name: unique('Cable'),
+        category_id: accCat.body.id,
+        qty_total: 2,
+      });
+      expect(acc.status, acc.raw).toBe(201);
+      const accRefused = await a().del(
+        `/v1/accessories/${acc.body.id}`,
+        undefined,
+        ifMatch(acc.headers.etag),
+      );
+      expect(accRefused.status).toBe(409);
+      expect(accRefused.body).toMatchObject({ code: 'stock-on-hand', qty_on_hand: 2 });
     });
   },
 );

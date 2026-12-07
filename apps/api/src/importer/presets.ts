@@ -399,7 +399,7 @@ export const PRESETS: readonly Preset[] = [
         category: 'create',
         model: 'create',
         manufacturer: 'create',
-        location: 'create',
+        // location: the organisation's default (AT-036: `must_exist` once it has a location)
         department: 'create',
         status: 'must_exist',
         person: 'must_exist',

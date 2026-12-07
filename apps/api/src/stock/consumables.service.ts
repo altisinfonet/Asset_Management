@@ -29,7 +29,7 @@ import {
   personInScope,
   type Tx,
 } from '../tenancy/index.js';
-import { insufficientStock, isStockViolation } from './accessories.service.js';
+import { insufficientStock, isStockViolation, stockOnHand } from './accessories.service.js';
 import {
   type ConsumableDto,
   type MovementDto,
@@ -378,6 +378,12 @@ export class ConsumablesService extends RegistryBase {
       const row = await trx.consumable.findUnique({ where: { id } });
       if (!row || row.archived_at) throw problem.notFound('Consumable not found.');
       assertIfMatch(ifMatch, row.version);
+      if (row.qty_on_hand > 0) {
+        throw stockOnHand(
+          `Still on hand: ${row.qty_on_hand} ${row.unit}. Write off or correct the stock to 0 first, then archive.`,
+          row.qty_on_hand,
+        );
+      }
       const result = await trx.consumable.updateMany({
         where: { id, version: row.version },
         data: { archived_at: new Date(), updated_by: auth.userId },

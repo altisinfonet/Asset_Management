@@ -204,6 +204,8 @@ const PROBLEM_CODES = {
   // [M2-W1 locations, people, custody]
   'asset-not-deployable': [[409], 'The asset\'s status does not allow this custody action: check-out (and a transfer out of stock) need a `deployable` state, so lost, archived, in-repair and pending assets cannot be checked out.'],
   'insufficient-stock': [[409], 'Not enough quantity on hand.'],
+  // [AT-034] ED-67 amendment 2026-12-07
+  'stock-on-hand': [[409], 'A consumable or accessory cannot be archived while stock is on hand: record a correction (consumable) or set `qty_total` (accessory) to 0 first. `qty_on_hand` says how much is left.'],
   // [M5-LIC] ED-66
   'no-free-seat': [[409], 'Every seat of the licence is in use (or the licence is over-assigned): unassign a seat or raise the number of seats first.'],
   'no-loaner-available': [[409], 'The loaner pool has no available member.'],
@@ -2000,7 +2002,7 @@ crud({
   const upd = doc.paths['/v1/accessories/{id}'].patch.responses;
   upd['409'] = specificProblem('409', ['insufficient-stock', 'conflict'], 'The new `qty_total` is below the units that are checked out (`insufficient-stock`), or another uniqueness conflict.');
   upd['422'] = R('Unprocessable');
-  doc.paths['/v1/accessories/{id}'].delete.responses['409'] = specificProblem('409', ['conflict'], 'Units are still checked out (`usage.open_assignments`); return them first.');
+  doc.paths['/v1/accessories/{id}'].delete.responses['409'] = specificProblem('409', ['conflict', 'stock-on-hand'], 'Units are still checked out (`conflict`, `usage.open_assignments`; return them first), or units are still on the shelf (`stock-on-hand`, `qty_on_hand`; set `qty_total` to 0 first).');
 }
 addOp('/v1/accessories/{id}/checkout', 'post', {
   tag: 'Accessories', id: 'checkoutAccessory', summary: 'Check out accessory units', perm: 'accessory:checkout', params: [ID], idem: 'required',
@@ -2032,7 +2034,7 @@ crud({
   sorts: ['name', 'qty_on_hand', 'created_at'], defSort: ['name'],
 });
 doc.paths['/v1/consumables'].post.description = 'A positive `initial_qty` is recorded as the first `receive` movement of the ledger (note: "Opening stock"), in the same transaction.\n\nRequires permission `consumable:manage`.';
-doc.paths['/v1/consumables/{id}'].delete.responses['409'] = specificProblem('409', ['conflict'], 'Reserved for a uniqueness conflict; a consumable with stock can be archived (its ledger stays).');
+doc.paths['/v1/consumables/{id}'].delete.responses['409'] = specificProblem('409', ['stock-on-hand', 'conflict'], 'Stock is still on hand (`stock-on-hand`, `qty_on_hand`): write it off or record a `correction` movement to 0 first; the ledger keeps every movement.');
 addOp('/v1/consumables/{id}/movements', 'get', {
   tag: 'Consumables', id: 'listStockMovements', summary: 'Stock ledger of a consumable', perm: 'consumable:read',
   description: 'The consume log of one consumable, newest first; filter by reason and by the person the stock went to.',
@@ -2760,7 +2762,7 @@ S_.Me.required.push('mfa_policy');
     number_format: en(['auto', 'dot', 'comma'], { default: 'auto', description: 'The decimal separator of numbers in the file; `auto` decides where the text is unambiguous (`1.234,50`, `1,234.50`) and reads `1,234` as a thousand.' }),
     default_currency: str({ pattern: '^[A-Z]{3}$', description: 'Currency of costs that name none, in the cell or in a Currency column; it comes before the currency the Purchase cost header names (ED-41). Else the header\'s, else the organisation\'s base currency.' }),
     external_source: str({ maxLength: 100, description: 'Source recorded with a mapped external id (default `import`; the Google preset uses `google_admin`).' }),
-    references: { type: 'object', additionalProperties: en(['create', 'must_exist']), description: 'Per reference kind (`category`, `manufacturer`, `model`, `status`, `location`, `department`, `vendor`, `person`): create what is missing, or require it to exist. Defaults: `create`, except `status` and `person` (`must_exist`; a status label is never created).' },
+    references: { type: 'object', additionalProperties: en(['create', 'must_exist']), description: 'Per reference kind (`category`, `manufacturer`, `model`, `status`, `location`, `department`, `vendor`, `person`): create what is missing, or require it to exist. Defaults: `create`, except `status` and `person` (`must_exist`; a status label is never created). [AT-036] `location` of an asset or people import that names none (request, preset or template) is set when the import is created: `must_exist` once the organisation has a location, `create` for its first import (no location yet); the value is stored in the options of the import, so the dry run and the commit agree. Applying a template merges its policies kind by kind.' },
     defaults: obj({ category: uuid(), status: uuid(), location: uuid(), department: uuid(), vendor: uuid() }, [], { additionalProperties: false, description: 'Ids used when a row\'s own cell is empty.' }),
     location_kind: en(['site', 'building', 'floor', 'room', 'storage', 'vehicle', 'other'], { default: 'other', description: 'Kind of the locations the import creates.' }),
     assign: bool({ default: true, description: 'Assets: check an asset out to the person in `assigned_to` (only when it can be checked out; otherwise a warning).' }),

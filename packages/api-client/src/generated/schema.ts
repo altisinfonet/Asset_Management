@@ -7754,7 +7754,7 @@ export interface components {
             default_currency?: string;
             /** @description Source recorded with a mapped external id (default `import`; the Google preset uses `google_admin`). */
             external_source?: string;
-            /** @description Per reference kind (`category`, `manufacturer`, `model`, `status`, `location`, `department`, `vendor`, `person`): create what is missing, or require it to exist. Defaults: `create`, except `status` and `person` (`must_exist`; a status label is never created). */
+            /** @description Per reference kind (`category`, `manufacturer`, `model`, `status`, `location`, `department`, `vendor`, `person`): create what is missing, or require it to exist. Defaults: `create`, except `status` and `person` (`must_exist`; a status label is never created). [AT-036] `location` of an asset or people import that names none (request, preset or template) is set when the import is created: `must_exist` once the organisation has a location, `create` for its first import (no location yet); the value is stored in the options of the import, so the dry run and the commit agree. Applying a template merges its policies kind by kind. */
             references?: {
                 [key: string]: "create" | "must_exist";
             };
@@ -9370,7 +9370,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Units are still checked out (`usage.open_assignments`); return them first. Codes: `conflict`. */
+            /** @description Units are still checked out (`conflict`, `usage.open_assignments`; return them first), or units are still on the shelf (`stock-on-hand`, `qty_on_hand`; set `qty_total` to 0 first). Codes: `conflict`, `stock-on-hand`. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -13995,7 +13995,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Reserved for a uniqueness conflict; a consumable with stock can be archived (its ledger stays). Codes: `conflict`. */
+            /** @description Stock is still on hand (`stock-on-hand`, `qty_on_hand`): write it off or record a `correction` movement to 0 first; the ledger keeps every movement. Codes: `stock-on-hand`, `conflict`. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -14004,10 +14004,10 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "type": "https://api.assettracker.test/problems/conflict",
-                     *       "title": "conflict",
+                     *       "type": "https://api.assettracker.test/problems/stock-on-hand",
+                     *       "title": "stock on hand",
                      *       "status": 409,
-                     *       "code": "conflict",
+                     *       "code": "stock-on-hand",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */

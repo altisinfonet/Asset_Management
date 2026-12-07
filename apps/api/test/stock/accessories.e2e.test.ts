@@ -237,11 +237,26 @@ describe.skipIf(!dbEnabled)(`accessories (${mode})`, () => {
       expect(blocked.body.usage).toEqual({ open_assignments: 1 });
       const open = (await a().get(`/v1/accessories/${acc.id}/assignments`)).body.data[0];
       expect((await checkin(acc.id, { assignment_id: open.id })).status).toBe(200);
+      // AT-034 (ED-67): nothing is out, but 4 units are on the shelf: refused until the total is 0
       const current = await a().get(`/v1/accessories/${acc.id}`);
-      const archived = await a().del(
+      const onShelf = await a().del(
         `/v1/accessories/${acc.id}`,
         undefined,
         ifMatch(current.headers.etag),
+      );
+      expect(onShelf.status, onShelf.raw).toBe(409);
+      expect(onShelf.body).toMatchObject({ code: 'stock-on-hand', qty_on_hand: 4 });
+      expect(onShelf.body.detail).toContain('Write off or correct the stock to 0 first');
+      const zero = await a().patch(
+        `/v1/accessories/${acc.id}`,
+        { qty_total: 0 },
+        ifMatch(current.headers.etag),
+      );
+      expect(zero.status, zero.raw).toBe(200);
+      const archived = await a().del(
+        `/v1/accessories/${acc.id}`,
+        undefined,
+        ifMatch(zero.headers.etag),
       );
       expect(archived.status).toBe(204);
       expect((await a().get(`/v1/accessories?archived=only&q=${acc.body.name}`)).status).toBe(200);

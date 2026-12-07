@@ -161,10 +161,29 @@ describe.skipIf(!dbEnabled)(`consumables (${mode})`, () => {
       expect(sneaky.status).toBe(422);
       expect(await onHand(x.id)).toBe(10);
 
-      const archived = await a().del(
+      // AT-034 (ED-67): 10 box on hand: refused until a correction brings the stock to 0
+      const onShelf = await a().del(
         `/v1/consumables/${x.id}`,
         undefined,
         ifMatch(renamed.headers.etag),
+      );
+      expect(onShelf.status, onShelf.raw).toBe(409);
+      expect(onShelf.body).toMatchObject({ code: 'stock-on-hand', qty_on_hand: 10 });
+      expect(onShelf.body.detail).toBe(
+        'Still on hand: 10 box. Write off or correct the stock to 0 first, then archive.',
+      );
+      expect(await onHand(x.id)).toBe(10);
+      const writeOff = await move(x.id, {
+        qty_delta: -10,
+        reason: 'correction',
+        note: 'write-off',
+      });
+      expect(writeOff.status, writeOff.raw).toBe(201);
+      const zeroed = await a().get(`/v1/consumables/${x.id}`);
+      const archived = await a().del(
+        `/v1/consumables/${x.id}`,
+        undefined,
+        ifMatch(zeroed.headers.etag),
       );
       expect(archived.status).toBe(204);
       expect((await move(x.id, { qty_delta: 1, reason: 'receive' })).status).toBe(409);

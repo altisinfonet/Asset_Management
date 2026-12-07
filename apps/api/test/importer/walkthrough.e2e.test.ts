@@ -124,10 +124,15 @@ describe.skipIf(!dbEnabled)(`import fixes from the M2 walk-through (${mode})`, (
     for (const order of ['bare-first', 'path-first'] as const) {
       const tag = unique('LOC');
       const building = unique('Main Building');
-      const job = await analyzed(ih, admin(), t.tenantId, 'asset', {
-        filename: `${order}.csv`,
-        body: rowsFor(order, tag, building),
-      });
+      // AT-036: the organisation has locations, so "create" is chosen explicitly here
+      const job = await analyzed(
+        ih,
+        admin(),
+        t.tenantId,
+        'asset',
+        { filename: `${order}.csv`, body: rowsFor(order, tag, building) },
+        { options: { references: { location: 'create' } } },
+      );
       // the value step says what the dry run will say: "Lab 1" is ambiguous, the path is created
       const shown = await values(job.id, 'location');
       const bare = shown.find((v) => v.value === 'Lab 1')!;
@@ -157,14 +162,22 @@ describe.skipIf(!dbEnabled)(`import fixes from the M2 walk-through (${mode})`, (
     const annex = unique('Annex');
     const store = unique('Store');
     const tag = unique('STO');
-    const job = await analyzed(ih, admin(), t.tenantId, 'asset', {
-      filename: 'store.csv',
-      body: csv([
-        ['Asset Tag', 'Category', 'Location'],
-        [`${tag}-1`, 'Laptops', store],
-        [`${tag}-2`, 'Laptops', `${annex} > ${store}`],
-      ]),
-    });
+    const job = await analyzed(
+      ih,
+      admin(),
+      t.tenantId,
+      'asset',
+      {
+        filename: 'store.csv',
+        body: csv([
+          ['Asset Tag', 'Category', 'Location'],
+          [`${tag}-1`, 'Laptops', store],
+          [`${tag}-2`, 'Laptops', `${annex} > ${store}`],
+        ]),
+      },
+      // AT-036: the organisation has locations, so "create" is chosen explicitly here
+      { options: { references: { location: 'create' } } },
+    );
     const dry = await dryRun(ih, admin(), t.tenantId, job.id);
     expect(dry.counts.dry_run).toMatchObject({ create: 2, error: 0 });
     const before = await registryCounts(t.tenantId);

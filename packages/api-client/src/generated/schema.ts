@@ -1824,7 +1824,7 @@ export interface paths {
          * Create an import
          * @description Creates a `draft` import. Then upload the file through the attachments API (`POST /v1/attachments` with `entity_type: "import_job"`, `entity_id` = this import, `kind: "import_file"`, content type `text/csv` or the XLSX type; a CSV may be UTF-8, UTF-16 or Windows-1252, comma-, semicolon- or tab-delimited, and named `.csv`, `.tsv` or `.txt` such as Excel's "Unicode text"), complete the upload, and call `POST /v1/imports/{id}/analyze`.
          *
-         *     The caller needs the write permission of the entity type (`asset:create`, `person:manage`, `location:manage`, `department:manage`). `preset_key: google_admin_chromeos` also creates the Chromebook category and its custom fields when missing.
+         *     The caller needs the write permission of the entity type (`asset:create`, `person:manage`, `location:manage`, `department:manage`, `license:manage` for licences and licence seats). `preset_key: google_admin_chromeos` also creates the Chromebook category and its custom fields when missing.
          *
          *     Every long step is a background job: poll `GET /v1/imports/{id}` (`state`, `progress`, `counts`) until it leaves the running state. Nothing is written to the registry before the commit; a dry run changes no registry data.
          *
@@ -7037,7 +7037,7 @@ export interface components {
             /** Format: uuid */
             role_id: string;
             /**
-             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`) do not apply. `company`: accepted, enforced like `tenant` until company scoping ships.
+             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:*`) do not apply. `company`: accepted, enforced like `tenant` until company scoping ships.
              * @default tenant
              * @enum {string}
              */

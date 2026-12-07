@@ -123,20 +123,22 @@ export class CategoriesService extends CatalogService<CategoryRow, CategoryCreat
       });
     },
     assertArchivable: async (trx, row) => {
-      const [assets, models, customFields, accessories, consumables] = await Promise.all([
+      const [assets, models, customFields, accessories, consumables, licenses] = await Promise.all([
         trx.asset.count({ where: { category_id: row.id } }),
         trx.asset_model.count({ where: { category_id: row.id, archived_at: null } }),
         trx.custom_field_def.count({ where: { category_id: row.id, archived_at: null } }),
         // [M2-W2 ACC]
         trx.accessory.count({ where: { category_id: row.id, archived_at: null } }),
         trx.consumable.count({ where: { category_id: row.id, archived_at: null } }),
+        // [M5-LIC]
+        trx.license.count({ where: { category_id: row.id, archived_at: null } }),
       ]);
-      if (assets + models + customFields + accessories + consumables > 0) {
+      if (assets + models + customFields + accessories + consumables + licenses > 0) {
         throw inUse('Category', {
           assets,
           models,
           custom_fields: customFields,
-          ...nonZero({ accessories, consumables }),
+          ...nonZero({ accessories, consumables, licenses }),
         });
       }
     },
@@ -188,14 +190,19 @@ export class ManufacturersService extends CatalogService<
     }),
     prepareUpdate: async (_trx, _auth, row, b) => changed(row, { ...b }),
     assertArchivable: async (trx, row) => {
-      const [models, accessories, consumables] = await Promise.all([
+      const [models, accessories, consumables, licenses] = await Promise.all([
         trx.asset_model.count({ where: { manufacturer_id: row.id, archived_at: null } }),
         // [M2-W2 ACC]
         trx.accessory.count({ where: { manufacturer_id: row.id, archived_at: null } }),
         trx.consumable.count({ where: { manufacturer_id: row.id, archived_at: null } }),
+        // [M5-LIC]
+        trx.license.count({ where: { manufacturer_id: row.id, archived_at: null } }),
       ]);
-      if (models + accessories + consumables > 0) {
-        throw inUse('Manufacturer', { models, ...nonZero({ accessories, consumables }) });
+      if (models + accessories + consumables + licenses > 0) {
+        throw inUse('Manufacturer', {
+          models,
+          ...nonZero({ accessories, consumables, licenses }),
+        });
       }
     },
     onUnique: (b) =>
@@ -244,14 +251,16 @@ export class VendorsService extends CatalogService<VendorRow, VendorCreate, Vend
     }),
     prepareUpdate: async (_trx, _auth, row, b) => changed(row, { ...b }),
     assertArchivable: async (trx, row) => {
-      const [assets, accessories, consumables] = await Promise.all([
+      const [assets, accessories, consumables, licenses] = await Promise.all([
         trx.asset.count({ where: { vendor_id: row.id } }),
         // [M2-W2 ACC]
         trx.accessory.count({ where: { vendor_id: row.id, archived_at: null } }),
         trx.consumable.count({ where: { vendor_id: row.id, archived_at: null } }),
+        // [M5-LIC]
+        trx.license.count({ where: { vendor_id: row.id, archived_at: null } }),
       ]);
-      if (assets + accessories + consumables > 0) {
-        throw inUse('Vendor', { assets, ...nonZero({ accessories, consumables }) });
+      if (assets + accessories + consumables + licenses > 0) {
+        throw inUse('Vendor', { assets, ...nonZero({ accessories, consumables, licenses }) });
       }
     },
     onUnique: (b) =>

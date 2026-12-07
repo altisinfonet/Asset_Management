@@ -2315,3 +2315,76 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   and noted for the release, not split. **Later (Self-hosted, section 7a):** the backup prompt, rollback by digest,
   the N-2 rule in the marker check and the N-2 upgrade test (M4-REL-05).
 - **Milestone.** M4 (0.4.0, Cloud beta).
+
+## ED-66. Software licences: organisation-wide records, an encrypted key shown only on an audited reveal, seats that never exceed the licence
+
+- **Context** (M5-LIC-01..04, release 0.5.1; plan 5.1, 5.2, 5.4; product J1, J2). An organisation must record the
+  software it pays for (product, publisher, vendor, key, seats, purchase, expiry), give seats to people or devices
+  without ever handing out more than it owns, and be warned before a licence expires; the same mechanism warns before
+  an asset's warranty ends. A licence key is a secret: the Viewer reads licences but must never see a key.
+- **Decision** (0.5.1).
+  - **Data** (migration 0300, expand-only, ED-64): `app.license` (product name, optional licence-kind category,
+    publisher = manufacturer, vendor, `seats` 0-1,000,000, order number, purchase date and cost, expiry date, "licensed
+    to", notes, `key_secret`), `app.license_seat` (one row per seat period: a person **or** an asset,
+    `assigned_at`/`unassigned_at`, notes; at most one active seat per holder and licence, unique partial indexes) and
+    `app.expiry_alert` (the alert ledger). All three through `create_tenant_table` (FORCE RLS, the tenant policy; the
+    retention role's SELECT and DELETE through `apply_tenant_conventions`). `seats_used` is computed per request, never
+    stored.
+  - **Organisation-wide.** Licences have no location: a licence's seats span every site. `license:read`,
+    `license:manage` and `license:reveal` are **org-only permissions** (a location-scoped role assignment never grants
+    them, 403); `GET /v1/assets/{id}/license-seats` keeps answering 404 for an asset outside the caller's scope.
+    Expiry notifications about licences go to org-wide users only; warranty notifications follow the asset's location.
+  - **The key.** Encrypted by the api with the SecretBox (AES-256-GCM envelope, the data key wrapped by the master key,
+    context `license-key:<tenant>:<licence>`, so a ciphertext copied to another organisation or licence cannot be
+    opened). Write-only in the contract (`key` on create and update; `null` removes it); every read and list carries
+    `has_key` only. `POST /v1/licenses/{id}/reveal-key` returns it with `Cache-Control: no-store` and writes the audit
+    row `license.key_revealed` (`sensitive_read`) in the same transaction. Never in an audit diff (`key_changed: true`
+    instead), an event, a notification, a log line, the import row reports or the data export.
+  - **Permissions** (built-in roles; migration 0300 updates the existing organisations and `provision_tenant`): every
+    role reads licences (`license:read` in the shared read set: Viewer, Technician, Auditor); the **Asset manager**
+    manages them and may reveal keys (`license:manage`, `license:reveal`); the **Administrator** holds `*`. Reveal is
+    deliberately separate from manage so a future custom role can manage seats without seeing keys.
+  - **Seats.** Every assignment locks the licence row (`FOR UPDATE`) and counts the active seats; the database repeats
+    the check in a BEFORE INSERT trigger, so concurrent assignments can never hold more seats than `seats` (409
+    `no-free-seat`; e2e: 40 parallel requests on 7 seats, exactly 7 succeed). Unassign closes the row (history kept),
+    reassign closes it and opens the new one in one transaction; a closed seat cannot be reopened and a seat keeps
+    its licence and holder (AFTER UPDATE trigger, after the foreign keys). **Lowering `seats` below the seats in use
+    is allowed** (a renewal with fewer seats): the licence is then `over_assigned` (filter `over_assigned=true`) and
+    takes no new seat until seats are freed. Archiving a licence with seats in use is refused (409, `usage`).
+  - **Alerts** (M5-LIC-03). Settings `GET/PUT /v1/settings/expiry-alerts` (`catalog:read` / `catalog:manage`, stored
+    in `tenant.settings.expiry_alerts`): licence lead times default **60, 30, 7** days, warranty **30**, up to 5 each,
+    0-365, an empty list turns them off. The daily per-tenant job `expiry.alerts` (scheduler producer
+    `expiry-alerts`) raises, for each live licence and asset, the **smallest lead time that covers the days left**
+    (25 days left with 60/30/7 is the 30-day alert, never the 60-day one too), **once** per subject, expiry date and
+    lead time: the row is written to `app.expiry_alert` under a unique index first and only the inserting run emits
+    `license.expiring` / `asset.warranty_expiring` (ids, dates and numbers only). A new expiry date re-arms the alerts.
+    Notification types of the same names, role-configurable, default **in-app plus the daily email digest**;
+    recipients the holders of `license:manage` (licences) and of `asset:update` (warranties). The tenant's day is UTC
+    (ED-21). `cli alerts:expiry --slug <slug> [--today YYYY-MM-DD]` runs the job for one organisation now (testing,
+    support).
+  - **Person erasure (ED-62): seats are kept, id only.** Like custody periods, a seat held by an erased person stays as
+    it is and now reads "Erased person"; an administrator frees it when the seat is wanted back. Unassigning on
+    erasure would need the retention role to UPDATE seat rows (a new grant) and would change history the erasure
+    otherwise keeps. The offboarding purge removes the three tables like every other tenant table.
+  - **Data export (ED-63).** `licenses.csv` (without `key_secret`, excluded by name and by the secret-column rule) and
+    `license_seats.csv` are exported; `expiry_alert` is not (computed alert state). **Keys are not exported** by
+    default: an export with keys would need a decrypting export path and a permission of its own; the key can be read
+    in the product by those allowed to reveal it.
+  - **Import** (M5-LIC-04): import types **Licences** (matched by product name; the key goes through the service,
+    encrypted; the key column shows `[hidden]` in the row report and the error file, which only need `import:read`)
+    and **Licence seats** (create only: licence by product name, a person by email or employee number, or an asset by
+    tag or serial; a holder that already has a seat is skipped; the seat limit applies row by row in the dry run).
+    Caveat: the uploaded file and the importer's stored rows hold the key in clear until the import's 30-day
+    retention (or the commit) clears them (ED-25).
+  - **Pricing:** the Free plan allows up to 25 licences (plan 8.2); **not enforced yet**, the quota arrives with
+    billing (M6).
+- **Rationale.** Org-wide licences avoid a half-visible seat list for a scoped user; a separate reveal permission keeps
+  "who saw the key" small and auditable; locking the licence row is the same proven pattern as accessories (ED-11) and
+  the trigger makes it hold even for a code path that forgets; the ledger makes "once" a database fact, like loan alerts.
+- **Consequences.** Migration 0300; contract: tag Licenses, 14 operations (CRUD, reveal, seats list / assign /
+  unassign / reassign, a person's and an asset's seats, the alert settings), problem code `no-free-seat`, schemas
+  `License*`, `LicenseSeat*`, `LicenseKeyReveal`, `ExpiryAlertSettings*`; importer entity types `license`,
+  `license_seat`; job `expiry.alerts`; notification types `license.expiring`, `asset.warranty_expiring`; CLI
+  `alerts:expiry`. Tests: AUDIT B.63. **Later:** the Free-plan quota (M6 billing); licence pools and suites (v2,
+  matrix 5.12); compliance against installed software (v2, 5.3); a key export behind its own permission if asked.
+- **Milestone.** M5 (0.5.1).

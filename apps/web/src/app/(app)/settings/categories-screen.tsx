@@ -27,15 +27,18 @@ import {
 } from '@/lib/registry/queries';
 import type { Category } from '@/lib/registry/types';
 import { routes } from '@/lib/routes';
+import { licensesApi } from '@/lib/licenses/api';
 import { accessoriesApi, consumablesApi } from '@/lib/stock/api';
 
-/** The kinds a category can be created with here (the contract also names component and license). */
-type CategoryKind = 'asset' | 'accessory' | 'consumable';
-const KINDS: CategoryKind[] = ['asset', 'accessory', 'consumable'];
+/** The kinds a category can be created with here (the contract also names component). */
+type CategoryKind = 'asset' | 'accessory' | 'consumable' | 'license';
+const KINDS: CategoryKind[] = ['asset', 'accessory', 'consumable', 'license'];
 const ALL = 'all';
 
 const kindOf = (category: Category): CategoryKind =>
-  category.kind === 'accessory' || category.kind === 'consumable' ? category.kind : 'asset';
+  category.kind === 'accessory' || category.kind === 'consumable' || category.kind === 'license'
+    ? category.kind
+    : 'asset';
 
 /**
  * Categories (WEB-08): create (with a kind: asset, accessory or consumable), rename, tag prefix,
@@ -321,7 +324,9 @@ function ArchiveCategoryDialog({
           ? await accessoriesApi.list({ category_id: id, limit: 1, include_total: true })
           : kind === 'consumable'
             ? await consumablesApi.list({ category_id: id, limit: 1, include_total: true })
-            : await assetsApi.list({ category_id: [id], limit: 1, include_total: true });
+            : kind === 'license'
+              ? await licensesApi.list({ category_id: id, limit: 1, include_total: true })
+              : await assetsApi.list({ category_id: [id], limit: 1, include_total: true });
       return list.page.total ?? 0;
     },
     enabled: !!category,
@@ -336,9 +341,13 @@ function ArchiveCategoryDialog({
         ? count > 0
           ? t('categories.impactConsumables', { count })
           : t('categories.impactConsumablesUnused')
-        : count > 0
-          ? t('categories.impactInUse', { count })
-          : t('categories.impactUnused');
+        : kind === 'license'
+          ? count > 0
+            ? t('categories.impactLicenses', { count })
+            : t('categories.impactLicensesUnused')
+          : count > 0
+            ? t('categories.impactInUse', { count })
+            : t('categories.impactUnused');
   return (
     <ConfirmDialog
       open={category !== null}

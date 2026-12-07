@@ -134,6 +134,18 @@ describe.skipIf(!dbEnabled)(`licences (${mode})`, () => {
       const bad = await a().post('/v1/licenses', { name: 'x', seats: 1, category_id: wrong.id });
       expect(bad.status).toBe(422);
       expect(bad.body.errors[0]).toMatchObject({ pointer: '/category_id', code: 'wrong-kind' });
+
+      // the category, the publisher and the vendor of a live licence cannot be archived
+      for (const [path, id] of [
+        ['categories', category.id],
+        ['manufacturers', publisher.id],
+        ['vendors', vendor.id],
+      ] as const) {
+        const etag = String((await a().get(`/v1/${path}/${id}`)).headers.etag);
+        const busy = await a().del(`/v1/${path}/${id}`, undefined, ifMatch(etag));
+        expect(busy.status, `${path} ${busy.raw}`).toBe(409);
+        expect(busy.body.usage.licenses).toBe(1);
+      }
     });
 
     it('reveals the key to the Administrator and the Asset manager only, audited, never cached', async () => {

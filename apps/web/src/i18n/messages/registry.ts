@@ -286,6 +286,7 @@ export const registryMessages = {
       asset: 'Asset',
       accessory: 'Accessory',
       consumable: 'Consumable',
+      license: 'Licence',
     },
     filterKind: 'Kind',
     allKinds: 'All kinds',
@@ -295,7 +296,7 @@ export const registryMessages = {
       name: 'Name',
       kind: 'Kind',
       kindHint:
-        'Asset categories group assets and carry custom fields. Accessory and consumable categories group stock items. The kind cannot be changed later.',
+        'Asset categories group assets and carry custom fields. Accessory and consumable categories group stock items, licence categories group software licences. The kind cannot be changed later.',
       kindFixed: 'The kind cannot be changed after the category is created.',
       prefix: 'Tag prefix',
       prefixHint: 'Used for automatic tags, for example LAP- gives LAP-00042.',
@@ -313,6 +314,8 @@ export const registryMessages = {
         'An archived category cannot be chosen for new accessories. A category that accessories still use cannot be archived.',
       consumable:
         'An archived category cannot be chosen for new consumables. A category that consumables still use cannot be archived.',
+      license:
+        'An archived category cannot be chosen for new licences. A category that licences still use cannot be archived.',
     },
     impactInUse_one: '{count} asset uses this category. Move or archive it first.',
     impactInUse_other: '{count} assets use this category. Move or archive them first.',
@@ -323,6 +326,9 @@ export const registryMessages = {
     impactConsumables_one: '{count} consumable uses this category. Move or archive it first.',
     impactConsumables_other: '{count} consumables use this category. Move or archive them first.',
     impactConsumablesUnused: 'No consumables use this category.',
+    impactLicenses_one: '{count} licence uses this category. Move or archive it first.',
+    impactLicenses_other: '{count} licences use this category. Move or archive them first.',
+    impactLicensesUnused: 'No licences use this category.',
     archived: 'Category archived.',
     restored: 'Category restored.',
     restoreFailed: 'The category was not restored.',
@@ -330,6 +336,7 @@ export const registryMessages = {
       asset: 'A live asset category already has this name. Rename one of them first.',
       accessory: 'A live accessory category already has this name. Rename one of them first.',
       consumable: 'A live consumable category already has this name. Rename one of them first.',
+      license: 'A live licence category already has this name. Rename one of them first.',
     },
     emptyTitle: 'No categories yet',
     emptyDescription: 'Create a category such as Laptop or Projector.',

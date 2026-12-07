@@ -32,10 +32,15 @@ export type AutoTagPrefix =
   { kind: 'prefix'; prefix: string } | { kind: 'from-category' } | { kind: 'none' };
 
 export function autoTagPrefix(
-  template: TagTemplate,
+  saved: Partial<TagTemplate> | undefined,
   category: { tag_prefix?: string | null } | undefined,
 ): AutoTagPrefix {
+  const template = {
+    prefix: saved?.prefix ?? DEFAULT_TAG_TEMPLATE.prefix,
+    use_category_prefix: saved?.use_category_prefix ?? DEFAULT_TAG_TEMPLATE.use_category_prefix,
+  };
   if (template.use_category_prefix && !category) return { kind: 'from-category' };
-  const prefix = `${template.prefix}${template.use_category_prefix ? (category?.tag_prefix ?? '') : ''}`;
+  const own = template.use_category_prefix ? (category?.tag_prefix ?? '') : '';
+  const prefix = `${template.prefix}${own}`;
   return prefix ? { kind: 'prefix', prefix } : { kind: 'none' };
 }

@@ -23,7 +23,7 @@ import { scanProblemText, uploadErrorText } from '@/lib/files/messages';
 import { useUnsavedPictures } from '@/lib/files/unsaved-pictures';
 import { uploadOne, UploadOneError } from '@/lib/files/upload-one';
 import { assetsApi, tagTemplateApi } from '@/lib/registry/api';
-import { autoTagPrefix, DEFAULT_TAG_TEMPLATE } from '@/lib/registry/tags';
+import { autoTagPrefix } from '@/lib/registry/tags';
 import {
   discardedCustom,
   emptyAssetForm,
@@ -352,7 +352,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
 
   const category = lookups.categoryById.get(state.category_id);
   const autoTagHint = () => {
-    const next = autoTagPrefix(tagTemplate.data?.value ?? DEFAULT_TAG_TEMPLATE, category);
+    const next = autoTagPrefix(tagTemplate.data?.value, category);
     if (next.kind === 'prefix') return t('assetForm.tagAutoHint', { prefix: next.prefix });
     return next.kind === 'from-category'
       ? t('assetForm.tagAutoHintFromCategory')

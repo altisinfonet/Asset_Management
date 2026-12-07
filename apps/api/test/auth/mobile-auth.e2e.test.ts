@@ -486,7 +486,7 @@ describe.skipIf(!dbEnabled)(`mobile sign-in (${mode})`, () => {
     expect(m.body.tenant.slug).toBe(other.slug);
   });
 
-  it('throttling: failed passwords lock the account for the app as for the browser; failed grants per IP', async () => {
+  it('throttling: failed passwords lock the account at that address for the app as for the browser; failed grants per IP', async () => {
     const u = await user();
     const ip = freshIp();
     let last = 0;
@@ -499,8 +499,10 @@ describe.skipIf(!dbEnabled)(`mobile sign-in (${mode})`, () => {
       if (i < 5) expect(res.status).toBe(401);
     }
     expect(last).toBe(429);
-    // the browser login is locked by the same counter
-    expect((await new Client(app).login(u.email, u.password)).status).toBe(429);
+    // the browser login from the same address is locked by the same counter (per account and address, AT-009)...
+    expect((await new Client(app, ip).login(u.email, u.password)).status).toBe(429);
+    // ...and the owner at another address is not
+    expect((await new Client(app).login(u.email, u.password)).status).toBe(200);
 
     const grantIp = freshIp();
     let status = 0;

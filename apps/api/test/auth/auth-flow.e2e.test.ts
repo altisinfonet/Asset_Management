@@ -49,7 +49,7 @@ describe.skipIf(!dbEnabled)('auth flows', () => {
       max_length: 128,
       composition_rules: false,
       breached_check: { enabled: true, sources: ['local_list'] },
-      rejection_codes: ['too-short', 'too-long', 'breached'],
+      rejection_codes: ['too-short', 'too-long', 'repetitive', 'breached'],
     });
   });
 

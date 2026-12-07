@@ -177,9 +177,9 @@ export const ORG_ONLY_PERMISSIONS: readonly string[] = [
   'audit:read',
   'catalog:manage',
   'department:manage',
-  // M5-LIC (ED-66): licences are organisation-wide records (seats span every site)
+  // M5-LIC (ED-66): licences are organisation-wide records (seats span every site): managing them and seeing a
+  // key need an org-wide assignment; READING them does not (a scoped reader sees only the seats held inside the scope)
   'license:manage',
-  'license:read',
   'license:reveal',
   'notification:manage',
   'organisation:manage',

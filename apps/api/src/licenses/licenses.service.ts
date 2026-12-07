@@ -29,6 +29,7 @@ import {
   asBytes,
   assetInScope,
   isUniqueViolation,
+  locationScopeSql,
   personInScope,
   sqlStateOf,
   type Tx,
@@ -698,13 +699,16 @@ export class LicensesService extends RegistryBase {
         : query.state === 'released'
           ? Prisma.sql`and s.unassigned_at is not null`
           : Prisma.empty;
+    // M2-LOC-03 (ED-26, ED-66): a location-scoped reader sees only the seats held by people and assets in scope
+    const inScope = Prisma.sql`and (s.person_id is null or ${locationScopeSql(Prisma.sql`p.location_id`)})
+      and (s.asset_id is null or ${locationScopeSql(Prisma.sql`a.location_id`)})`;
     const after = cursor.after
       ? Prisma.sql`and (s.assigned_at, s.id) < (${cursor.after.ts}::timestamptz, ${cursor.after.id}::uuid)`
       : Prisma.empty;
     const rows = await trx.$queryRaw<Array<SeatRow & { k0: string; k1: string }>>`
       select ${SEAT_SELECT}, ${Prisma.raw(tsText('s.assigned_at'))} as k0, s.id::text as k1
         ${SEAT_FROM}
-       where ${where} ${state} ${after}
+       where ${where} ${state} ${inScope} ${after}
        order by s.assigned_at desc, s.id desc
        limit ${query.limit + 1}`;
     const hasMore = rows.length > query.limit;
@@ -716,7 +720,7 @@ export class LicensesService extends RegistryBase {
     };
     if (query.include_total) {
       const [count] = await trx.$queryRaw<Array<{ n: number }>>`
-        select count(*)::int as n from app.license_seat s where ${where} ${state}`;
+        select count(*)::int as n ${SEAT_FROM} where ${where} ${state} ${inScope}`;
       page.total = count?.n ?? 0;
     }
     return { data: data.map(seatDto), page };

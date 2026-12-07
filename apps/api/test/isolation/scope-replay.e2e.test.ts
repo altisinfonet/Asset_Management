@@ -502,20 +502,21 @@ describe.skipIf(!dbEnabled)(
           list(`/v1/people/${c.personIn}/stock-movements`),
         ],
 
-        // ---- [M5-LIC] licences are organisation-wide (ED-66): every licence permission is org-only, so a
-        // location administrator gets 403 on every licence route; the alert settings follow the catalogue
+        // ---- [M5-LIC] licences are organisation-wide (ED-66): managing them and showing a key are org-only
+        // (403 for a location administrator); reading is not (an unknown licence is a 404; the seats of
+        // holders outside the scope are hidden, test/licenses); the alert settings follow the catalogue
         // permissions (read allowed, change org-only)
         ...(() => {
           const lic = randomUUID();
           const seat = randomUUID();
           return {
-            'get /v1/licenses': [orgOnly('GET', '/v1/licenses?limit=200')],
+            'get /v1/licenses': [list('/v1/licenses?limit=200&over_assigned=false')],
             'post /v1/licenses': [orgOnly('POST', '/v1/licenses', { name: 'scoped', seats: 1 })],
-            'get /v1/licenses/:id': [orgOnly('GET', `/v1/licenses/${lic}`)],
+            'get /v1/licenses/:id': [notFound('GET', `/v1/licenses/${lic}`)],
             'patch /v1/licenses/:id': [orgOnly('PATCH', `/v1/licenses/${lic}`, { notes: 'x' })],
             'delete /v1/licenses/:id': [orgOnly('DELETE', `/v1/licenses/${lic}`)],
             'post /v1/licenses/:id/reveal-key': [orgOnly('POST', `/v1/licenses/${lic}/reveal-key`)],
-            'get /v1/licenses/:id/seats': [orgOnly('GET', `/v1/licenses/${lic}/seats`)],
+            'get /v1/licenses/:id/seats': [notFound('GET', `/v1/licenses/${lic}/seats`)],
             'post /v1/licenses/:id/seats': [
               {
                 ...orgOnly('POST', `/v1/licenses/${lic}/seats`, { person_id: c.personIn }),
@@ -534,10 +535,12 @@ describe.skipIf(!dbEnabled)(
               },
             ],
             'get /v1/people/:id/license-seats': [
-              orgOnly('GET', `/v1/people/${c.personIn}/license-seats`),
+              list(`/v1/people/${c.personIn}/license-seats`),
+              notFound('GET', `/v1/people/${c.personOut}/license-seats`),
             ],
             'get /v1/assets/:id/license-seats': [
-              orgOnly('GET', `/v1/assets/${c.assetIn}/license-seats`),
+              list(`/v1/assets/${c.assetIn}/license-seats`),
+              notFound('GET', `/v1/assets/${c.assetOut}/license-seats`),
             ],
             'get /v1/settings/expiry-alerts': [list('/v1/settings/expiry-alerts')],
             'put /v1/settings/expiry-alerts': [

@@ -70,9 +70,9 @@ export const ORG_ONLY_PERMISSIONS = [
   'audit:read',
   'catalog:manage',
   'department:manage',
-  // M5-LIC (ED-66): licences are organisation-wide records
+  // M5-LIC (ED-66): licences are organisation-wide records; managing them and showing a key need an
+  // org-wide assignment, reading them does not
   'license:manage',
-  'license:read',
   'license:reveal',
   'notification:manage',
   'organisation:manage',

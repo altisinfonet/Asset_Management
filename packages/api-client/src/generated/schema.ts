@@ -2282,7 +2282,7 @@ export interface paths {
         };
         /**
          * Seats of a licence
-         * @description Newest first. `state=active` (default) lists the seats held now; `released` the freed ones; `all` the whole history.
+         * @description Newest first. `state=active` (default) lists the seats held now; `released` the freed ones; `all` the whole history. A location-scoped reader sees only the seats of people and assets inside its scope.
          *
          *     Requires permission `license:read`.
          */
@@ -7037,7 +7037,7 @@ export interface components {
             /** Format: uuid */
             role_id: string;
             /**
-             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:*`) do not apply. `company`: accepted, enforced like `tenant` until company scoping ships.
+             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:manage`, `license:reveal`) do not apply. `company`: accepted, enforced like `tenant` until company scoping ships.
              * @default tenant
              * @enum {string}
              */

@@ -21,7 +21,9 @@ import {
   ownerTenantSql,
   startRegistryApp,
   unique,
+  newLocation,
 } from '../stock/support.js';
+import { createScopedUser } from '../scoping/support.js';
 
 /** A JSON body as the test client returns it (untyped on purpose). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -396,6 +398,45 @@ describe.skipIf(!dbEnabled)(`licences (${mode})`, () => {
           [seat.id],
         ),
       ).rejects.toThrow(/stays unassigned/);
+    });
+  });
+
+  describe('a reader limited to a site (ED-26, ED-66)', () => {
+    it('sees the licences and only the seats of people and devices in its scope; never manages or reveals', async () => {
+      const siteIn = await newLocation(a(), { name: unique('Site in') });
+      const siteOut = await newLocation(a(), { name: unique('Site out') });
+      const pin = await newPerson(a(), { location_id: siteIn.id });
+      const pout = await newPerson(a(), { location_id: siteOut.id });
+      const devOut = await newAsset({ location_id: siteOut.id });
+      const lic = await newLicense({ seats: 5, key: 'SCOPED-KEY-1' });
+      for (const body of [{ person_id: pin.id }, { person_id: pout.id }, { asset_id: devOut.id }])
+        expect((await assign(lic.id, body)).status).toBe(201);
+      const tech = await createScopedUser(app, t, 'technician', [siteIn.id], 'lictech');
+      const read = await tech.client.get(`/v1/licenses/${lic.id}`);
+      expect(read.status, read.raw).toBe(200);
+      expect(read.body.seats_used).toBe(3);
+      const seats = await tech.client.get(`/v1/licenses/${lic.id}/seats?include_total=true`);
+      expect(seats.body.data.map((x: Json) => x.person_id)).toEqual([pin.id]);
+      expect(seats.body.page.total).toBe(1);
+      expect(seats.raw).not.toContain(pout.id);
+      expect(seats.raw).not.toContain(devOut.id);
+      expect((await tech.client.get(`/v1/people/${pout.id}/license-seats`)).status).toBe(404);
+      expect((await tech.client.get(`/v1/assets/${devOut.id}/license-seats`)).status).toBe(404);
+      expect((await tech.client.get(`/v1/people/${pin.id}/license-seats`)).body.data).toHaveLength(
+        1,
+      );
+      // a scoped Administrator still cannot manage licences or see a key (org-only)
+      const locAdmin = await createScopedUser(app, t, 'tenant_admin', [siteIn.id], 'licadmin');
+      expect((await locAdmin.client.post(`/v1/licenses/${lic.id}/reveal-key`, {})).status).toBe(
+        403,
+      );
+      expect((await locAdmin.client.post('/v1/licenses', { name: 'x', seats: 1 })).status).toBe(
+        403,
+      );
+      expect(
+        (await locAdmin.client.post(`/v1/licenses/${lic.id}/seats`, { person_id: pin.id }, keyed()))
+          .status,
+      ).toBe(403);
     });
   });
 

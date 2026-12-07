@@ -31,6 +31,7 @@ import {
   type GrantedRole,
   PolicyService,
   type PolicySubject,
+  grantPermissions,
   locationScopeFor,
   permits,
 } from './policy.service.js';
@@ -292,8 +293,15 @@ export class UsersService {
       }
     });
     if (errors.length > 0) throw problem.validation(errors);
-    for (const role of roles) {
-      if (!this.policy.canGrantRole(this.subject(auth), role.permissions)) {
+    // What each assignment really confers: a location-scoped one never carries the org-only permissions
+    // (ED-26), so a grantor need not hold those to grant the role at a location (since ED-66 every built-in
+    // role reads licences, an org-only permission).
+    const conferred = (a: (typeof assignments)[number]): readonly string[] => {
+      const role = byId.get(a.role_id)!;
+      return grantPermissions({ permissions: role.permissions, scopeType: a.scope_type });
+    };
+    for (const a of assignments) {
+      if (!this.policy.canGrantRole(this.subject(auth), conferred(a))) {
         throw problem.forbidden('You cannot grant a role with more privileges than your own.');
       }
     }
@@ -301,10 +309,9 @@ export class UsersService {
     // needs each permission of the role org-wide; granting at a location needs each permission
     // org-wide or in a subtree that contains that location.
     for (const a of assignments) {
-      const role = byId.get(a.role_id)!;
       const target =
         a.scope_type === 'location' ? (locations.get(a.location_id!)?.ancestor_ids ?? []) : null;
-      for (const permission of PERMISSIONS.filter((p) => permits(role.permissions, p))) {
+      for (const permission of PERMISSIONS.filter((p) => permits(conferred(a), p))) {
         const held = locationScopeFor(auth.grants, permission);
         if (held === null) continue;
         if (target === null || !held.some((root) => target.includes(root))) {

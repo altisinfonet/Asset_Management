@@ -100,6 +100,16 @@ describe.skipIf(!dbEnabled)(`API conventions (${mode})`, () => {
       });
     });
 
+    it('every API answer is not stored by browsers or proxies and is never content-sniffed (SR-09)', async () => {
+      for (const res of [
+        await app.inject({ method: 'GET', url: '/v1/demo/assets', headers: as(A, principalA) }),
+        await app.inject({ method: 'GET', url: '/v1/nope' }),
+      ]) {
+        expect(res.headers['cache-control']).toBe('no-store');
+        expect(res.headers['x-content-type-options']).toBe('nosniff');
+      }
+    });
+
     it('malformed JSON body is a 400 problem, not a stack trace', async () => {
       const res = await app.inject({
         method: 'POST',

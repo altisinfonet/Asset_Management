@@ -76,6 +76,11 @@ export async function createApiApp(
   });
   fastify.addHook('onSend', async (request, reply) => {
     reply.header(REQUEST_ID_HEADER, request.id);
+    // SR-09 (ED-65): tenant data is never kept by a browser cache or a shared proxy unless a route says
+    // otherwise (the contract document is public), and no answer is content-sniffed.
+    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
+    if (!reply.hasHeader('x-content-type-options'))
+      reply.header('x-content-type-options', 'nosniff');
   });
   app.enableShutdownHooks();
   return app;

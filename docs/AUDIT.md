@@ -2205,6 +2205,35 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   image), `expo config --type prebuild` (the splash plugin resolves), `turbo run lint typecheck test build --force`
   **24/24**, `format:check` pass. Not verifiable here: the native splash in a store build, how Expo Go's own loading
   screen hands over, the fade and Reduce motion on a phone (checklist 0.3.6 steps 22-24 👤).
+- **2026-12-07, the nightly Performance budgets run failed on the summary (unreleased, in 0.4.0; ED-55 note).**
+  `registry-perf.e2e.test.ts:280`: `GET /v1/assets/summary` p95 994.5 ms against the 500 ms budget on the 2 x 50,000
+  data set (GitHub runner). Reproduced on a local `atperf` stack (PERF=1): p50 / p95 648.5 / 792.6 ms. **Cause:**
+  inside `count(*) filter (where ...)` Postgres cannot turn the list's `exists (open assignment)` (on_loan, overdue)
+  into a semi-join, so both ran as correlated sub-plans once per active asset (2 x 48,485 index probes); their
+  estimate made the plan cost ~648,000, above `jit_above_cost` and `jit_optimize_above_cost` (Postgres defaults), so
+  every call compiled the statement with JIT: `EXPLAIN (ANALYZE, BUFFERS)` 584 ms, of which JIT 446 ms (inlining 60,
+  optimisation 206, emission 178); the same statement with `jit = off` 240 ms. (B.49's 184 ms was on another
+  machine; JIT compile time depends on the CPU, hence ~1 s on the runner.) **Fix** (`asset-summary.ts`;
+  no migration): each count is now a scalar sub-select that is exactly the list's own count statement
+  (`assetCountSql`, what `include_total=true` runs for `page.total`), so the equality with the list is now literal;
+  in a WHERE clause the custody conditions become hash / index semi-joins and the state type an index-only scan of
+  `asset_status_idx`. The trend keeps one scan in the scope, now without assets archived before the first point or
+  created after the last. Plan cost ~23,000 (no JIT), execution 45-65 ms. A trend index `(tenant_id, created_at,
+  archived_at)` was tried (index-only scan, about 10 ms less) and left out: not worth a migration and the write cost.
+  `GET /v1/assets` is not affected (its conditions are in WHERE with a LIMIT, already semi-joins): `assigned=true`
+  p95 32.6 ms, `include_total=true` 18.0 ms. **Numbers after** (PERF=1, 120 samples, same stack): summary p50 / p95 /
+  p99 **34.2 / 43.6 / 48.1 ms** (was 648.5 / 792.6 / 929.2), scoped to a site 134.8 / 155.2 ms (was 198.1 / 276.7),
+  to a room 34.2 / 72.5 ms (was 37.9 / 45.6); all 10 registry-perf tests pass, highest p95 of the file 163.2 ms. A
+  second PERF=1 run on a fresh stack: 51.1 / 66.6 ms org-wide, site 153.1 / 221.8, room 46.6 / 58.1. The slowest part
+  for a site-scoped user is the overdue count (the list's own `overdue=true` count in the scope: the planner crosses
+  the overdue assignments with the scope's locations before probing `asset_location_idx`, up to ~140 ms); it is the
+  same statement as the list's `include_total`, inside the budget, and left as it is. Unit
+  test: the five counts are the `assetCountSql` text and no count filter carries a sub-select. The nightly's own step
+  (`test:e2e test/perf`, PERF=1, IMPORT_PERF_ROWS=100000, all 7 files on one fresh stack): **20/20**, summary p95
+  63.9 ms, site 200.7, room 83.9. API unit **817** (64 files); API e2e **981/981** direct and **981/981** through
+  PgBouncer, each on fresh volumes, `assert-no-skips` 0 skipped (the summary equality tests among them); in that
+  shared run (sanity ceiling only) the site-scoped summary read p95 876 / 961 ms, the org-wide one 139 ms. `turbo run
+  lint typecheck test build` 24/24, `format:check` pass.
 
 ### B.50 Automated run of the 0.3.4 and 0.3.5 phone checklists - 2026-12-03 (no version)
 

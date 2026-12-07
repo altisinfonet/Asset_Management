@@ -226,6 +226,12 @@ Found by the automated run of the 0.4.0 checklist ([AUDIT.md](AUDIT.md) B.60, op
     front); signing in says the same sentence; queued actions stay queued until then.
 - **One size for one file:** the data export's mail and bell said "147 KB" where the screen said "150 KB" (1024 vs
   1000). The mail and the bell now use the web's rule (decimal units, 1 KB = 1000 bytes, the same rounding).
+- **The phone's Home counts answer in tens of milliseconds again** (`GET /v1/assets/summary`, ED-55; found by the
+  nightly Performance budgets run, [AUDIT.md](AUDIT.md) B.49 note 2026-12-07). With 50,000 assets it took about
+  0.8-1 s (p95 994.5 ms on the runner, budget 500 ms): its custody counts were checked once per asset and the
+  database compiled the statement on every call. Each count is now the asset list's own count statement, so the
+  numbers still equal the list totals: p95 792.6 ms > **43.6 ms** at 50,000 assets. No API or migration change;
+  `GET /v1/assets` was not affected.
 
 ### Security
 

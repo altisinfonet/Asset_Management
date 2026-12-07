@@ -1663,6 +1663,14 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     motion). The native splash is held until the launch screen has drawn in the person's theme (at most 3 s), so a
     store build shows no white flash; Expo Go shows its own loading screen and then the launch screen. Screen readers
     hear "Asset Tracker, loading" once; the overlay is hidden from them and never takes focus.
+- **Note 2026-12-07 (performance): the counts are the list's count statements.** The single scan with five
+  `count(*) filter (where <list conditions>)` columns ran the custody conditions (`exists` open assignment) as
+  correlated sub-plans for every asset, and the plan's cost at 50,000 assets switched on JIT compilation (p95 ~1 s on
+  the nightly runner). `assetSummarySql` now selects each count as a scalar sub-select that is exactly
+  `assetCountSql` (the statement of `include_total=true`), so the equality with the list's `page.total` is literal
+  and the planner uses semi-joins; the trend is still one scan in the scope (assets archived before the first point
+  and created after the last left out). No migration (a `(tenant_id, created_at, archived_at)` index was measured and
+  not needed). AUDIT B.49 note 2026-12-07.
 
 ## ED-56. The minimum app version: `X-App-Version`, `426 app-update-required`, Update required
 

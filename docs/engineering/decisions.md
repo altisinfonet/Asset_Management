@@ -69,6 +69,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-63 | Full data export (0.4.0, M4-SHA-02): an organisation-wide administrator (`organisation:manage`; never a location administrator, never an API key) asks for one zip of everything: a CSV and a JSON array per exported table (36 tables, all columns but generated, storage and secret-looking ones; the audit log of the last 365 days), re-importable CSVs of locations, departments, people and assets in the importers' layout, the original files, a manifest and a README; every `app` table is exported or listed as not exported with a reason (tested); the worker reads under RLS in its own long transaction, paged by key, streams the zip to a temporary file (fflate, no zip64: 4 GiB) and writes progress in short separate transactions; a signed link per download, audited; archives deleted after 7 days (`DATA_EXPORT_RETENTION_DAYS`) | M4 | migration 0260; contract tag Organisation (4 operations); `StorageAdapter.writeFile`; `withSeparateTenantTx`; web Settings > Data export and mock |
 | ED-64 | Upgrade mechanics, Cloud part (0.4.0, M4-REL-03): every migration after 0260 is classified by `apps/api/scripts/migration-classifier.mjs` (CI `check` job) as expand, contract, data or unknown against a model of the schema replayed from 0001; a contract step needs `-- contract: <what> (expanded in 0.x.y / migration NNNN; code stopped using it in 0.x.z)`, verified against the release tags (ships at least one release after the code stopped using the old shape), an unknown one `-- compatible: <why>`; CONCURRENTLY in a transactional file and table rewrites fail; index builds and validation scans warn; a nightly upgrade test runs the previous release against the new schema; backup prompt and rollback by digest wait for the Self-hosted edition | M4 | CI step and `upgrade.yml`; developer guide "Writing migrations: expand and contract"; past migrations reported in AUDIT B.61 (0240 was a contract step) |
 | ED-65 | Security review before the Cloud beta (0.4.0, M4-SHA-04, AUDIT B.62): an email changed by an administrator is not proven (every sign-in of the user ends, the caller's too; the login's password and its outstanding reset and invitation links are deleted, so only a link to the new address opens it; Switch organisation can no longer be reached that way); a data export (ED-63) refuses API keys on list, read and download too; an export is listed and fetched only with its list's read permission; a label logo must be inside the caller's location scope; every API answer `no-store` and `nosniff` unless the route says otherwise; a phone link or setup QR only fills in the server address (Continue connects; the previous sign-in is revoked); the edge headers of the web written once with anti-framing | M4 | migration 0280 (`app_identity` DELETE on `identity.credential`); no contract change; [security-review-2026-12.md](security-review-2026-12.md) |
+| ED-67 | External test report 2026-12-04, custody and inventory group (0.5.1, AUDIT B.65): an ordinary check-in of a loan without a place returns the device to its pool's home as the loaner return does (the web's check-in leaves the place empty for a loan and says so); an export refuses a filter its list does not know (`422 unknown-filter`); a path parameter error names the parameter; a duplicate tag is named as stored; labels print a Latin letter outside WinAnsi as its base letter; the people form checks a phone loosely and the asset form warns (never blocks) on a warranty before the purchase; the loaner desk counts returns, not log lines; the stocktake finish dialog splits the ignored number; the phone's "In repair" tile and chip say "Not deployable" | M5 | contract text of `createExport` and `checkinAsset` (gen.mjs; api-client regenerated); no schema change, no migration |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -2438,4 +2439,52 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   `license_seat`; job `expiry.alerts`; notification types `license.expiring`, `asset.warranty_expiring`; CLI
   `alerts:expiry`. Tests: AUDIT B.63. **Later:** the Free-plan quota (M6 billing); licence pools and suites (v2,
   matrix 5.12); compliance against installed software (v2, 5.3); a key export behind its own permission if asked.
+- **Milestone.** M5 (0.5.1).
+
+## ED-67. External test report of 2026-12-04: the custody, inventory and data-integrity fixes
+
+- **Context.** An external tester ran build `94505e9` (report folder `docs/asset-tracker-report/`, not in git; triage
+  [bug-report-2026-12-04-triage.md](../acceptance/bug-report-2026-12-04-triage.md)). The findings of this group were
+  reproduced on `main` by tests before any change; the ones that change what a person or a client sees are recorded
+  here. Findings judged by design or left to the founder are in the triage file with the decision they follow.
+- **Decision** (0.5.1).
+  - **A loan checked in by the ordinary check-in goes back to its pool's home** (AT-003). `POST
+    /v1/assets/{id}/checkin` of an open assignment that carries a `loaner_pool_id`, with no `checkin_location_id`,
+    moves the device to the pool's `home_location_id` when that location is live and inside the caller's location
+    scope (the rule of `POST /v1/loans/return`, ED-20 and ED-26); a named location still wins, and an ordinary
+    check-out keeps its old rule (no place = it stays where it is). The loaner return keeps its own resolution (an
+    explicit `null` there still means "do not move"), so it passes the place it decided. Refusing the ordinary
+    check-in of a loan was considered and rejected: the loan is closed the same way either way, the phone's pool
+    screen and the asset page both offer Check in, and a refusal would only send the person to another screen. The
+    web's check-in dialog leaves **Location now** empty for a loaned device and says "On loan from a pool: left empty,
+    it goes back to the pool's home location."
+  - **An export refuses a filter its list does not know** (AT-006). A list ignores an unknown query parameter (zod
+    strips it), so `POST /v1/exports` with a misspelled filter exported every row the caller could read. The request
+    is now `422` with `code: unknown-filter` at `/filters/<name>`; the known names are the list's own query
+    parameters (assets also `cf[key]`, stocktake items also `stocktake_id`). Stored jobs are not re-checked. The lists
+    themselves keep ignoring unknown parameters (a client that adds one keeps working).
+  - **Error wording** (AT-016, AT-017). A malformed path parameter names it (`path:id`, `Path parameter "id": ...`)
+    instead of a blank `path:` (the validation pipe takes the parameter's name from Nest's argument metadata). A
+    duplicate tag is named as it is stored ("Asset tag ABC-1 is already used by another asset." for a typed `abc-1`);
+    the casing of the stored tag is all it adds to "the value is used" (ED-26).
+  - **Labels** (AT-035). A Latin letter that Helvetica's WinAnsi cannot print is printed as its base letter (`Ą` ->
+    `A`, `Ł` -> `L`, `Ş` -> `S`) instead of `?`; CJK, Cyrillic, Greek and emoji stay `?` (ADR 0007: a Unicode font is
+    the follow-up when a customer needs it; the QR carries the tag whatever the font).
+  - **Form checks on the web** (AT-021, AT-022). The asset form warns under **Warranty ends** when it is before the
+    purchase date, and saves anyway (a device bought used can be past its warranty; the API accepts the dates). The
+    people form refuses a phone that is not digits with the usual separators and an optional extension (at least
+    three digits); the API keeps the phone as free text, because imports carry notes such as "ext." and a person's
+    record must not fail to import for its phone.
+  - **Counts on screen** (AT-025, AT-026, AT-033). The loaner desk's "N devices returned, M problems" counts the
+    returns of the session where they are answered (it counted every successful line of the log, lending included,
+    and only the last 40 lines). The stocktake finish dialog says how the ignored number splits: "Ignored: 6 missing,
+    1 found here but not expected or not known." The phone's Home tile and Assets chip "In repair" are named "Not
+    deployable", as the web named them in 0.2.3: they count every `undeployable` status (`in_repair` of
+    `GET /v1/assets/summary` keeps its name; its contract text already says so).
+- **Consequences.** Contract text of `createExport` and `checkinAsset` (gen.mjs; `openapi.yaml` and the api-client
+  regenerated; API.md unchanged); no schema change, no migration, no new endpoint or problem code (`unknown-filter`
+  is a field error code). Tests: API e2e `test/registry/tester-report.e2e.test.ts` (each fixed finding failed
+  before; the by-design findings AT-002, AT-013 and AT-014 are pinned so a change is deliberate), API unit (the pipe,
+  the label text), web unit (desk, finish dialog, check-in dialog, asset form, people form, the phone rule), app unit
+  (the chip). The mock API's check-in does not move a loan home (the web test reads the request body instead).
 - **Milestone.** M5 (0.5.1).

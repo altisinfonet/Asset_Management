@@ -107,6 +107,31 @@ Milestone M5, first release (M5-LIC-01..04). Not merged, not tagged. Decision ED
 - Contract: tag Licenses, 14 new operations (262 in all), problem code `no-free-seat`, import entity types `license`
   and `license_seat`.
 
+### Fixed
+
+From the external test report of 2026-12-04 (build `94505e9`), custody, inventory and data integrity; triage
+[bug-report-2026-12-04-triage.md](acceptance/bug-report-2026-12-04-triage.md), decision ED-67, verification
+[AUDIT.md](AUDIT.md) B.65.
+
+- **A loaned device checked in from the asset page goes back to its pool's home location** (AT-003), as a return at
+  the loaner desk does; a place chosen in the dialog still wins. The check-in dialog leaves **Location now** empty for
+  a loaned device and says where it goes.
+- **An export with a filter the list does not know is refused** (AT-006): `422` with `code: unknown-filter` at
+  `/filters/<name>`, instead of a file of every row.
+- **The loaner desk counts returns correctly** (AT-025): "1 device returned" after one return, also when devices were
+  lent before switching to Return.
+- **The stocktake finish dialog explains the ignored number** (AT-026): "Ignored: 6 missing, 1 found here but not
+  expected or not known."
+- The asset form warns when the warranty ends before the purchase date, and still saves (AT-021); the people form
+  refuses a phone such as "abc" (AT-022).
+- Error messages: a malformed id names its parameter (`path:id`, AT-016); a duplicate tag is named as it is stored,
+  not as typed (AT-017).
+- Labels print a Latin letter outside the PDF font as its base letter (`Ą` -> `A`, `Ł` -> `L`) instead of `?`
+  (AT-035); CJK, Cyrillic and emoji still print as `?`.
+- The phone's Home tile and Assets chip "In repair" are named **Not deployable**, as on the web: they count every
+  status that blocks check-out, Broken too (AT-033).
+- Contract text of `createExport` and `checkinAsset`; no API shape, schema or migration change.
+
 ### Security
 
 - Licence keys: envelope-encrypted per organisation and licence, revealed only with `license:reveal`, audited as a

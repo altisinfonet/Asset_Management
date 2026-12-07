@@ -163,6 +163,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.60 | 2026-12-04 | Automated run of the 0.4.0 checklist (no version) | Every section of the M4 checklist on a stack upgraded from `1f85655` (before 0232) with `docker compose up -d --build`, the web with Playwright and Chrome, the phone steps through a new walk of the real app (both fetch variants, airplane mode by the chaos proxy), operator step 21 waited out; database roles 21 OK, operator console 23 OK and 1 Not OK (a suspended organisation: sign-in says "You do not have access to this.", an open session says the server did not answer), switch organisation 29 OK, first-run set-up 19 OK, data export 17 OK (screen 150 KB vs mail 147 KB); 17 checklist lines corrected; no app code changed |
 | B.62 | 2026-12-07 | Security review before real users (M4-SHA-04, ED-65; unreleased, in 0.4.0) | Four fresh reviewers by area, every finding reproduced by a failing test: 1 High (email change + Switch organisation = takeover of another organisation's login), 5 Medium, 5 Low fixed (migration 0280); 3 Low deferred, founder items listed; ASVS L2 self-assessment; threat model for the hosted beta; scans clean; interim external test recommended (F-29) |
 | B.64 | 2026-12-07 | Automated run of the 0.5.1 checklist, software licences (no version) | Steps 1-22 with 2a on a stack upgraded from `9e3c6bc` with `docker compose up -d --build` (demo licences: 13 added for Acme and Globex), the web with Playwright and Chrome, the CLI steps as written; 21 OK, 1 Not OK (19: the import's Match columns shows the licence key in clear, kept in the job's samples after the commit); 5 checklist lines corrected; no app code changed |
+| B.65 | 2026-12-07 | External test report of 2026-12-04: custody, inventory and data integrity (ED-67; unreleased, in 0.5.1) | 17 findings triaged, each reproduced on `main` by a failing test first: 7 fixed (AT-003, AT-006, AT-016, AT-017, AT-021, AT-022, AT-025), 3 by design with better words (AT-026, AT-033, AT-035), 2 by design (AT-001, AT-002), 5 founder decisions (AT-013, AT-014, AT-029, AT-034, AT-036); API e2e 1006/1006 direct and pooled, 0 skipped; web unit 1128, mock browser 954; no migration |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -3118,6 +3119,37 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   `[hidden]` is in **Download error report**); 20 (**Import 1 row**, the licence found by its exact name); 21 (as the
   owner: the Asset manager has no **Data export**).
 - **Not verifiable here:** the look of the screens in light and dark by eye 👤, the phone (no licences on it yet).
+
+### B.65 External test report of 2026-12-04: custody, inventory and data integrity - 2026-12-07 (unreleased, in 0.5.1)
+
+- **Scope:** branch `worktree-agent-afe3f4e3b9e9c9241` from `main` `1e7332b`; the report of an external tester on
+  build `94505e9` (folder `docs/asset-tracker-report/` in the founder's checkout, not in git), findings AT-001,
+  AT-002, AT-003, AT-006, AT-013, AT-014, AT-016, AT-017, AT-021, AT-022, AT-025, AT-026, AT-029, AT-033, AT-034,
+  AT-035, AT-036 and the open defects of its MATERIAL-FLOW.md in this area. Triage with every verdict:
+  [bug-report-2026-12-04-triage.md](acceptance/bug-report-2026-12-04-triage.md). Decision ED-67. No migration, no
+  schema change, no new dependency.
+- **Method:** each finding reproduced on `main` first. The API findings in a new e2e file,
+  `apps/api/test/registry/tester-report.e2e.test.ts`, run on an own compose project (`-p atbugs1`, env file with ports
+  59300-59390, migrated from the working tree): before the change 4 of its 7 cases failed exactly as reported
+  (AT-003 the device stayed away from the pool home, AT-006 `202` for `statsu_id`, AT-016 pointer `path:`, AT-017
+  `tag-ab-...` for a stored `TAG-AB-...`); the 3 by-design cases (AT-002, AT-013, AT-014) passed and stay as pins.
+  The web findings in unit tests that failed first (the desk said "2 devices returned" after one loan and one
+  return). Label text by the renderer's unit test.
+- **Fixed:** AT-003 (an ordinary check-in of a loan without a place goes to the pool's live, in-scope home; the
+  loaner return passes its own decision; the web dialog leaves the place empty for a loan), AT-006 (`422
+  unknown-filter` for an export filter the list does not know), AT-016 (`path:id`), AT-017 (the stored tag), AT-025
+  (the desk counts returns where they are answered), AT-021 (a warning, never a refusal) and AT-022 (the web form
+  only); improved wording for AT-026, AT-033 (the phone says "Not deployable") and AT-035 (Latin letters print as
+  their base letter). Contract text of `createExport` and `checkinAsset` (gen.mjs; openapi.yaml and the api-client
+  regenerated; API.md unchanged).
+- **Not changed:** by design AT-001 (ED-32), AT-002 (the action table, ED-13 / ED-21); founder decisions with options
+  and a recommendation in the triage: AT-013, AT-014, AT-029, AT-034, AT-036 (and AT-001 optionally).
+- **Results:** API unit 841 passed (67 files); API e2e 1006/1006 (90 files) direct and 1006/1006 through PgBouncer, `assert-no-skips` 0
+  skipped in both; web unit 1128 passed (102 files); mock browser tests 954 passed (export `out-mock/` rebuilt); app unit 409 passed (40 suites);
+  `pnpm turbo run lint typecheck test build` 24/24 tasks; `format:check` clean; the migration classifier OK (no new
+  migration). Compose project `atbugs1` removed afterwards (`down -v`).
+- **Not verified:** the mock API's check-in does not move a loan home (the web test reads the request body); the
+  phone's renamed tile by eye 👤.
 
 ## C. Open items
 

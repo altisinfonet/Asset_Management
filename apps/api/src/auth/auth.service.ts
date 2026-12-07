@@ -25,6 +25,7 @@ import { locationScopeFor } from './policy.service.js';
 import { authProblem } from './problems.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
+import { LoginThrottle } from './login-throttle.service.js';
 import { bucketKey, ThrottleService } from './throttle.service.js';
 
 const MFA_CHALLENGE_TTL_MS = 5 * 60_000;
@@ -70,6 +71,7 @@ export class AuthService {
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly throttle: ThrottleService,
+    private readonly loginThrottle: LoginThrottle,
     private readonly securityLog: SecurityLogService,
     private readonly mfa: MfaService,
     private readonly mailer: AuthMailer,
@@ -86,27 +88,14 @@ export class AuthService {
 
   // ------------------------------------------------------------------------------------ throttling
 
-  private async assertNotThrottled(acctBucket: string, ipBucket: string): Promise<void> {
-    const acctWait = await this.throttle.blockedFor(
-      acctBucket,
-      this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT,
-    );
-    if (acctWait > 0) throw authProblem.accountLocked(acctWait);
-    const ipWait = await this.throttle.blockedFor(ipBucket, this.config.LOGIN_MAX_FAILURES_PER_IP);
-    if (ipWait > 0) {
-      throw new ApiProblem({
-        code: 'too-many-requests',
-        detail: 'Too many failed attempts from this address. Try again later.',
-        headers: { 'Retry-After': String(ipWait) },
-      });
-    }
-  }
-
-  private async recordFailure(
+  /**
+   * A failed second factor. The password sign-in has its own counters ({@link LoginThrottle}); an MFA guess needs the
+   * password first, so a stranger cannot lock anybody here and the MFA count stays per account (any address).
+   */
+  private async recordMfaFailure(
     acctBucket: string,
     ipBucket: string,
     event: {
-      eventType: 'login_failed' | 'mfa_failed';
       subject?: string;
       tenantId?: string;
       client: ClientInfo;
@@ -115,7 +104,7 @@ export class AuthService {
     const hits = await this.throttle.hit(acctBucket);
     await this.throttle.hit(ipBucket);
     await this.securityLog.record({
-      eventType: event.eventType,
+      eventType: 'mfa_failed',
       subject: event.subject,
       tenantId: event.tenantId,
       client: event.client,
@@ -144,9 +133,7 @@ export class AuthService {
     mobile?: MobileAuthRequest,
   ): Promise<AuthResult<LoginResponseDto>> {
     const email = lowerEmail(body.email);
-    const acctBucket = `login:acct:${bucketKey(email)}`;
-    const ipBucket = `login:ip:${client.ip ?? 'unknown'}`;
-    await this.assertNotThrottled(acctBucket, ipBucket);
+    await this.loginThrottle.assertNotLocked(email, client);
 
     // A tenant hostname (acme.<suffix>) selects the tenant like `tenant_slug`; the two must agree.
     const hostSlug = tenantSlugFromHost(client.host ?? undefined, this.config.TENANT_HOST_SUFFIX);
@@ -179,11 +166,7 @@ export class AuthService {
     if (candidates.length === 0) await this.passwords.verifyDummy(body.password);
 
     if (matched.length === 0) {
-      await this.recordFailure(acctBucket, ipBucket, {
-        eventType: 'login_failed',
-        subject: email,
-        client,
-      });
+      await this.loginThrottle.recordFailure(email, client);
       throw authProblem.invalidCredentials();
     }
 
@@ -290,14 +273,10 @@ export class AuthService {
     );
 
     if (outcome.kind === 'inactive') {
-      await this.recordFailure(acctBucket, ipBucket, {
-        eventType: 'login_failed',
-        subject: email,
-        client,
-      });
+      await this.loginThrottle.recordFailure(email, client);
       throw authProblem.invalidCredentials();
     }
-    await this.throttle.reset(acctBucket);
+    await this.loginThrottle.recordSuccess(email, client);
     if (outcome.kind === 'mfa') {
       return {
         body: {
@@ -457,8 +436,7 @@ export class AuthService {
 
     if (outcome.kind === 'expired') throw authProblem.mfaChallengeExpired();
     if (outcome.kind === 'invalid') {
-      await this.recordFailure(acctBucket, ipBucket, {
-        eventType: 'mfa_failed',
+      await this.recordMfaFailure(acctBucket, ipBucket, {
         subject: user.id,
         tenantId: user.tenantId,
         client,
@@ -782,9 +760,7 @@ export class AuthService {
         });
       },
     );
-    await this.throttle.reset(
-      `login:acct:${bucketKey(await this.emailOf(row.tenant_id, row.user_id))}`,
-    );
+    await this.loginThrottle.clearAccount(await this.emailOf(row.tenant_id, row.user_id));
   }
 
   private async emailOf(tenantId: string, userId: string): Promise<string> {

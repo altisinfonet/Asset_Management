@@ -210,13 +210,18 @@ const envSchema = z
     SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
     /** ...and, regardless of activity, after this long. */
     SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(720).default(12),
-    /** Failed logins (or re-authentications) per account (hashed email) before `429 account-locked`. */
+    /**
+     * Failed sign-ins (or re-authentications) per account (hashed email) FROM ONE ADDRESS within the window before
+     * `429 account-locked` for that account at that address (AT-009, ED-68): a stranger cannot lock the owner out.
+     */
     LOGIN_MAX_FAILURES_PER_ACCOUNT: z.coerce.number().int().min(1).max(1000).default(5),
+    /** Failed sign-ins per account from EVERY address together within the window before `429 account-locked` everywhere (AT-009). */
+    LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES: z.coerce.number().int().min(1).max(100_000).default(50),
     /** Scan resolves that match nothing, per signed-in principal and throttle window, before `429` (M2-TAG-01). */
     SCAN_RESOLVE_MAX_MISSES: z.coerce.number().int().min(1).max(100_000).default(60),
     /** Failed attempts per client IP before `429 too-many-requests`. */
     LOGIN_MAX_FAILURES_PER_IP: z.coerce.number().int().min(1).max(10_000).default(30),
-    /** Fixed throttling window; also the lockout duration. */
+    /** Sliding throttling window: the limits count failures in any window of this length; a lock ends this long after the last failure. */
     AUTH_THROTTLE_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
     /** argon2id parameters (OWASP minimum: m=19 MiB, t=2, p=1). Lower them only in tests. */
     ARGON2_MEMORY_KIB: z.coerce.number().int().min(8).max(1_048_576).default(19_456),

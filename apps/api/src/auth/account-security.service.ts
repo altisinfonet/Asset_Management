@@ -15,7 +15,8 @@ import { PasswordService } from './password.service.js';
 import { authProblem } from './problems.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService, sessionInfoDto } from './session.service.js';
-import { bucketKey, ThrottleService } from './throttle.service.js';
+import { LoginThrottle } from './login-throttle.service.js';
+import { ThrottleService } from './throttle.service.js';
 
 /**
  * The signed-in user's own security settings (M1-AUTH-03, M1-AUTH-04): TOTP enrolment and removal,
@@ -33,6 +34,7 @@ export class AccountSecurityService {
     private readonly sessions: SessionService,
     private readonly passwords: PasswordService,
     private readonly throttle: ThrottleService,
+    private readonly loginThrottle: LoginThrottle,
     private readonly securityLog: SecurityLogService,
     private readonly mailer: AuthMailer,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
@@ -145,10 +147,13 @@ export class AccountSecurityService {
   }
 
   /** Verifies the password or TOTP code of the signed-in user; throws 403 `reauth-failed` / 429 on lockout. */
-  private async reauthenticate(auth: AuthContext, body: ReauthBody): Promise<void> {
-    const bucket = `login:acct:${bucketKey(lowerEmail(auth.user.email))}`;
-    const wait = await this.throttle.blockedFor(bucket, this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT);
-    if (wait > 0) throw authProblem.accountLocked(wait);
+  private async reauthenticate(
+    auth: AuthContext,
+    body: ReauthBody,
+    client: ClientInfo,
+  ): Promise<void> {
+    const email = lowerEmail(auth.user.email);
+    await this.loginThrottle.assertNotLocked(email, client);
 
     let ok = false;
     if (body.password !== undefined) {
@@ -171,17 +176,20 @@ export class AccountSecurityService {
       );
     }
     if (!ok) {
-      await this.throttle.hit(bucket);
+      await this.loginThrottle.recordFailure(email, client, {
+        tenantId: auth.tenantId,
+        logFailure: false,
+      });
       throw authProblem.reauthFailed();
     }
   }
 
-  async regenerateRecoveryCodes(auth: AuthContext, body: ReauthBody) {
+  async regenerateRecoveryCodes(auth: AuthContext, body: ReauthBody, client: ClientInfo) {
     const codes = await this.tx(auth, async (trx) => {
       if (!(await this.identity.tx((itx) => this.mfa.hasActiveFactor(itx, auth.userId)))) {
         throw problem.conflict('MFA is not enabled for this user.');
       }
-      await this.reauthenticate(auth, body);
+      await this.reauthenticate(auth, body, client);
       // The new codes are handed out only when the audit row below commits too.
       const fresh = await this.identity.tx((itx) =>
         this.mfa.replaceRecoveryCodes(itx, {
@@ -199,12 +207,12 @@ export class AccountSecurityService {
     return { recovery_codes: codes };
   }
 
-  async disableMfa(auth: AuthContext, body: ReauthBody): Promise<void> {
+  async disableMfa(auth: AuthContext, body: ReauthBody, client: ClientInfo): Promise<void> {
     await this.tx(auth, async (trx) => {
       if (!(await this.identity.tx((itx) => this.mfa.hasActiveFactor(itx, auth.userId)))) {
         throw problem.conflict('MFA is not enabled for this user.');
       }
-      await this.reauthenticate(auth, body);
+      await this.reauthenticate(auth, body, client);
       const policy = await loadMfaPolicy(trx, auth.tenantId);
       if (mfaRequired(policy, auth.permissions)) throw authProblem.mfaRequiredByPolicy();
 

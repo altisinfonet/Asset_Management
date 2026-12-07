@@ -8,6 +8,7 @@ import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { AuthenticationService } from './authentication.service.js';
+import { LoginThrottle } from './login-throttle.service.js';
 import { MfaService } from './mfa.service.js';
 import { MobileAuthController } from './mobile-auth.controller.js';
 import { MobileTokenService } from './mobile-token.service.js';
@@ -34,6 +35,7 @@ import { UsersService } from './users.service.js';
     PolicyService,
     PasswordService,
     ThrottleService,
+    LoginThrottle,
     SecurityLogService,
     SessionService,
     MfaService,

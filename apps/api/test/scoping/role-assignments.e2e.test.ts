@@ -209,6 +209,89 @@ describe.skipIf(!dbEnabled)(`add and remove role assignments (${mode})`, () => {
     expect((await load(admin(), u.id)).user.role_assignments).toHaveLength(3);
   });
 
+  it('refuses a NEW company-scoped grant (422 company-scope-not-supported); an existing one keeps working (AT-010)', async () => {
+    const companyId = (
+      await ownerTenantSql(t.tenantId, `select id from app.company order by created_at limit 1`)
+    ).rows[0].id as string;
+    const message =
+      'Company-limited access is not available yet; grant the role for the whole organisation or a location.';
+    const company = { role_id: t.roles.technician, scope_type: 'company', company_id: companyId };
+
+    // one at a time
+    const u = await newViewer('company');
+    const added = await add(admin(), u.id, company);
+    expect(added.status).toBe(422);
+    expect(added.body.code).toBe('validation');
+    expect(added.body.errors).toEqual([
+      { pointer: '/scope_type', code: 'company-scope-not-supported', message },
+    ]);
+    // the whole set (PATCH) and a new user (POST)
+    const current = await load(admin(), u.id);
+    const patched = await admin().patch(
+      `/v1/users/${u.id}`,
+      { role_assignments: [{ role_id: t.roles.viewer }, company] },
+      ifMatch(current.etag),
+    );
+    expect(patched.status).toBe(422);
+    expect(patched.body.errors[0]).toMatchObject({
+      pointer: '/role_assignments/1/scope_type',
+      code: 'company-scope-not-supported',
+    });
+    const created = await admin().post('/v1/users', {
+      email: `company-${marker}@roleassign.example`,
+      display_name: 'Company scoped',
+      role_assignments: [company],
+    });
+    expect(created.status).toBe(422);
+    expect(created.body.errors[0]).toMatchObject({
+      pointer: '/role_assignments/0/scope_type',
+      code: 'company-scope-not-supported',
+    });
+    expect((await load(admin(), u.id)).user.role_assignments).toHaveLength(1);
+
+    // a company grant made before this rule (only the API could make one) keeps working and can be sent back
+    await ownerTenantSql(
+      t.tenantId,
+      `insert into app.role_assignment (id, tenant_id, user_id, role_id, scope_type, scope_company_id)
+       values (gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, 'company', $4::uuid)`,
+      [t.tenantId, u.id, t.roles.technician, companyId],
+    );
+    const before = await load(admin(), u.id);
+    const kept = before.user.role_assignments.map(
+      (a: { role_id: string; scope_type: string; company_id: string | null }) => ({
+        role_id: a.role_id,
+        scope_type: a.scope_type,
+        ...(a.company_id ? { company_id: a.company_id } : {}),
+      }),
+    );
+    expect(kept).toContainEqual(company);
+    const again = await admin().patch(
+      `/v1/users/${u.id}`,
+      { role_assignments: [...kept, { role_id: t.roles.auditor }] },
+      ifMatch(before.etag),
+    );
+    expect(again.status).toBe(200);
+    expect(again.body.role_assignments).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ scope_type: 'company', company_id: companyId }),
+      ]),
+    );
+    // ...but not given to another role
+    const after = await load(admin(), u.id);
+    const otherRole = await admin().patch(
+      `/v1/users/${u.id}`,
+      {
+        role_assignments: [
+          { role_id: t.roles.viewer },
+          { role_id: t.roles.auditor, scope_type: 'company', company_id: companyId },
+        ],
+      },
+      ifMatch(after.etag),
+    );
+    expect(otherRole.status).toBe(422);
+    expect(otherRole.body.errors[0].code).toBe('company-scope-not-supported');
+  });
+
   it('unknown or archived users and foreign assignments are 404; a viewer cannot manage users', async () => {
     const u = await newViewer('nf1');
     const other = await newViewer('nf2');

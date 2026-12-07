@@ -217,6 +217,8 @@ export class UsersService {
     assignments: RoleAssignmentBody[],
     /** Where the problem pointers of assignment `i` start (the request body is a list, or one assignment). */
     base: (i: number) => string = (i) => `/role_assignments/${i}`,
+    /** The user's grants before this request: an existing company grant may be kept (AT-010). */
+    existing: readonly GrantedRole[] = [],
   ): Promise<Map<string, { id: string; name: string; permissions: string[] }>> {
     const errors: FieldError[] = [];
     const roleIds = [...new Set(assignments.map((a) => a.role_id))];
@@ -249,6 +251,26 @@ export class UsersService {
           pointer: `${base(i)}/role_id`,
           message: 'Unknown role.',
           code: 'not-found',
+        });
+        return;
+      }
+      // AT-010 (ED-68 amendment 2026-12-07): a company scope is not enforced yet (it acts like the whole
+      // organisation), so no NEW company grant is made; one the user already holds (same role, same company) is
+      // kept as it is, so an edit of the user's other roles still works.
+      if (
+        a.scope_type === 'company' &&
+        !existing.some(
+          (g) =>
+            g.scopeType === 'company' &&
+            g.roleId === a.role_id &&
+            (g.scopeCompanyId ?? null) === (a.company_id ?? null),
+        )
+      ) {
+        errors.push({
+          pointer: `${base(i)}/scope_type`,
+          message:
+            'Company-limited access is not available yet; grant the role for the whole organisation or a location.',
+          code: 'company-scope-not-supported',
         });
         return;
       }
@@ -590,7 +612,13 @@ export class UsersService {
         }
 
         if (body.role_assignments !== undefined) {
-          const roles = await this.resolveRoles(trx, auth, body.role_assignments);
+          const roles = await this.resolveRoles(
+            trx,
+            auth,
+            body.role_assignments,
+            undefined,
+            before,
+          );
           const key = (a: {
             role_id: string;
             scope_type: string;
@@ -790,7 +818,7 @@ export class UsersService {
             `A user can hold at most ${UsersService.MAX_ASSIGNMENTS} role assignments.`,
           );
         }
-        const roles = await this.resolveRoles(trx, auth, [body], () => '');
+        const roles = await this.resolveRoles(trx, auth, [body], () => '', before);
         const role = roles.get(body.role_id)!;
         const companyId = body.scope_type === 'company' ? (body.company_id ?? null) : null;
         const locationId = body.scope_type === 'location' ? (body.location_id ?? null) : null;

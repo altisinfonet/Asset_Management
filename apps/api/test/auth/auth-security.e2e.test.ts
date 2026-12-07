@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuthService } from '../../src/auth/auth.service.js';
+import { bucketKey } from '../../src/auth/throttle.service.js';
 import { hotp } from '../../src/auth/totp.js';
 import {
   Client,
@@ -96,6 +97,7 @@ describe.skipIf(!dbEnabled)('auth security', () => {
         ARGON2_TIME_COST: '2',
         LOGIN_MAX_FAILURES_PER_ACCOUNT: '1000',
         LOGIN_MAX_FAILURES_PER_IP: '10000',
+        LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES: '100000',
       });
       try {
         const T = await createTenant(slow.app, tenancy, 'Timing');
@@ -196,8 +198,8 @@ describe.skipIf(!dbEnabled)('auth security', () => {
       expect(locked.body.code).toBe('account-locked');
       expect(Number(locked.headers['retry-after'])).toBeGreaterThan(0);
       expect(Number(locked.headers['retry-after'])).toBeLessThanOrEqual(15 * 60);
-      // Another client (another IP) is locked out of the same account too: it is per account, not per IP.
-      expect((await new Client(app).login(u.email, u.password)).status).toBe(429);
+      // AT-009: the lock is per account AND address: the owner at another address still signs in.
+      expect((await new Client(app).login(u.email, u.password)).status).toBe(200);
 
       // An unknown email is locked in exactly the same way (the lock itself reveals nothing).
       const ghost = `ghost-${uniq()}@nowhere.example`;
@@ -218,6 +220,90 @@ describe.skipIf(!dbEnabled)('auth security', () => {
       // The window passing ends the lock (simulated by clearing the counter).
       await ownerSql(`delete from identity.auth_throttle where bucket like 'login:acct:%'`);
       expect((await new Client(app).login(u.email, u.password)).status).toBe(200);
+    });
+
+    // AT-009 (ED-68 amendment 2026-12-07): sliding counts, a lock per account and address, an account-wide cap
+    const acctBuckets = (email: string) => `login:acct:${bucketKey(email)}%`;
+    /** The test clock: moves every recorded failure of the account `ms` into the past. */
+    const ageFailures = (email: string, ms: number) =>
+      ownerSql(
+        `update identity.auth_throttle set window_start = window_start - make_interval(secs => $2::double precision / 1000)
+         where bucket like $1`,
+        [acctBuckets(email), ms],
+      );
+
+    it("an attacker at one address cannot lock the owner out from the owner's address (AT-009)", async () => {
+      const u = await createUser(app, A, 'viewer', 'victim');
+      const attacker = new Client(app);
+      for (let i = 0; i < 12; i++) {
+        const res = await attacker.login(u.email, 'wrong-password-wrong');
+        expect(res.status).toBe(i < 5 ? 401 : 429);
+        if (i >= 5) expect(res.body.code).toBe('account-locked');
+      }
+      // the owner, at their own address, below the account-wide cap (5 counted failures of 50)
+      const owner = new Client(app);
+      expect((await owner.login(u.email, u.password)).status).toBe(200);
+      // a typo of someone else at a third address is an ordinary 401
+      expect((await new Client(app).login(u.email, 'wrong-password-wrong')).status).toBe(401);
+      const locks = await ownerSql(
+        `select detail->>'scope' as scope, host(ip) as ip from identity.security_event
+         where subject = $1 and event_type = 'account_locked'`,
+        [u.email.toLowerCase()],
+      );
+      expect(locks.rows).toEqual([{ scope: 'address', ip: attacker.ip }]);
+    });
+
+    it('the lock ends 15 minutes after the LAST failure, with no window boundary (AT-009)', async () => {
+      const u = await createUser(app, A, 'viewer', 'sliding');
+      const c = new Client(app);
+      for (let i = 0; i < 4; i++) await c.login(u.email, 'wrong-password-wrong');
+      await ageFailures(u.email, 10 * 60_000); // four failures 10 minutes ago...
+      expect((await c.login(u.email, 'wrong-password-wrong')).status).toBe(401); // ...and the 5th now
+      const locked = await c.login(u.email, u.password);
+      expect(locked.status).toBe(429);
+      expect(Number(locked.headers['retry-after'])).toBeGreaterThan(14 * 60);
+      expect(Number(locked.headers['retry-after'])).toBeLessThanOrEqual(15 * 60);
+      // 14 minutes after the last failure: still locked, about a minute left
+      await ageFailures(u.email, 14 * 60_000);
+      const still = await c.login(u.email, u.password);
+      expect(still.status).toBe(429);
+      expect(Number(still.headers['retry-after'])).toBeLessThanOrEqual(60);
+      // 15 minutes after it: open again
+      await ageFailures(u.email, 60_000);
+      expect((await c.login(u.email, u.password)).status).toBe(200);
+    });
+
+    it('the account-wide cap still locks every address, and the security log records it (AT-009)', async () => {
+      const capped = await startApp({ LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES: '8' });
+      try {
+        const u = await createUser(capped.app, A, 'viewer', 'capped');
+        // 4 failures each from two addresses: neither address reaches its own 5
+        for (const c of [new Client(capped.app), new Client(capped.app)]) {
+          for (let i = 0; i < 4; i++) {
+            expect((await c.login(u.email, 'wrong-password-wrong')).status).toBe(401);
+          }
+        }
+        const owner = await new Client(capped.app).login(u.email, u.password);
+        expect(owner.status).toBe(429);
+        expect(owner.body.code).toBe('account-locked');
+        expect(Number(owner.headers['retry-after'])).toBeGreaterThan(0);
+        const events = await ownerSql(
+          `select event_type, detail->>'scope' as scope, (detail->>'failures')::int as failures
+           from identity.security_event where subject = $1 order by at`,
+          [u.email.toLowerCase()],
+        );
+        expect(events.rows.filter((e) => e.event_type === 'login_failed')).toHaveLength(8);
+        expect(events.rows.filter((e) => e.event_type === 'account_locked')).toEqual([
+          { event_type: 'account_locked', scope: 'all_addresses', failures: 8 },
+        ]);
+        // the window passing (simulated by clearing the account's counters) ends it
+        await ownerSql(`delete from identity.auth_throttle where bucket like $1`, [
+          acctBuckets(u.email),
+        ]);
+        expect((await new Client(capped.app).login(u.email, u.password)).status).toBe(200);
+      } finally {
+        await capped.app.close();
+      }
     });
 
     it('throttles by IP across accounts (429 too-many-requests with Retry-After)', async () => {

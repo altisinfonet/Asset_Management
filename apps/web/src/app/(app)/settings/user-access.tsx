@@ -32,7 +32,10 @@ export function accessValues(assignments: readonly Assignment[], defaultRoleId =
   );
 }
 
-/** The `role_assignments` body of the form values (`original` keeps the company of a company grant). */
+/**
+ * The `role_assignments` body of the form values (`original` keeps the company of an unchanged company grant; a
+ * company grant given another role becomes organisation-wide, AT-010).
+ */
 export function assignmentsFrom(
   values: FormValues,
   count: number,
@@ -44,7 +47,9 @@ export function assignmentsFrom(
     if (scope === 'location') {
       return { role_id, scope_type: 'location', location_id: String(values[locationField(i)]) };
     }
-    if (scope === 'company') {
+    // AT-010: an existing company grant is kept as it is; with another role it becomes a new grant, and the API
+    // makes no new company grant (company scoping acts organisation-wide), so it is granted organisation-wide
+    if (scope === 'company' && original[i]?.role_id === role_id) {
       return { role_id, scope_type: 'company', company_id: original[i]?.company_id ?? null };
     }
     return { role_id, scope_type: 'tenant' };

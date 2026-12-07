@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MOCK_ACCOUNTS,
   MOCK_BREACHED_PASSWORD,
+  MOCK_REPETITIVE_PASSWORD,
   MOCK_INVITATIONS,
   MOCK_RESET_TOKENS,
 } from '@/mocks/fixtures';
@@ -125,6 +126,21 @@ describe('ResetPasswordScreen', () => {
     expect(await screen.findByText(/appeared in a data breach/)).toBeVisible();
   });
 
+  it('shows the server message for a repeated pattern (AT-015)', async () => {
+    window.history.pushState({}, '', `/reset-password/?token=${MOCK_RESET_TOKENS.valid}`);
+    renderApp(<ResetPasswordScreen />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/^New password/), MOCK_REPETITIVE_PASSWORD);
+    await user.type(screen.getByLabelText(/^Confirm new password/), MOCK_REPETITIVE_PASSWORD);
+    await user.click(screen.getByRole('button', { name: 'Set new password' }));
+    expect(
+      await screen.findByText(
+        'This password repeats a short pattern or a simple sequence. Use a longer passphrase.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByLabelText(/^New password/)).toHaveFocus();
+  });
+
   it('an expired token gets its own message', async () => {
     window.history.pushState({}, '', `/reset-password/?token=${MOCK_RESET_TOKENS.expired}`);
     renderApp(<ResetPasswordScreen />);
@@ -140,6 +156,18 @@ describe('ResetPasswordScreen', () => {
 
 describe('InvitationScreen', () => {
   beforeEach(() => resetRouter());
+
+  it('shows the repeated-pattern message on accepting an invitation (AT-015)', async () => {
+    window.history.pushState({}, '', `/invitation/?token=${MOCK_INVITATIONS.valid}`);
+    renderApp(<InvitationScreen />);
+    await screen.findByLabelText(/^Your name/);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/^Password/), MOCK_REPETITIVE_PASSWORD);
+    await user.type(screen.getByLabelText(/^Confirm password/), MOCK_REPETITIVE_PASSWORD);
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByText(/repeats a short pattern or a simple sequence/)).toBeVisible();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
 
   it('shows the organisation and role, then accepts with a name and password', async () => {
     window.history.pushState({}, '', `/invitation/?token=${MOCK_INVITATIONS.valid}`);

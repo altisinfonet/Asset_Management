@@ -16,7 +16,7 @@ info:
     - **Unauthenticated endpoints** (login, MFA verify, password forgot/reset, password policy, invitation lookup/accept) take no cookie and no CSRF header, and are throttled per IP and per account (`429`, `Retry-After`). Invitation accept and password reset tokens are single-use and stored hashed.
 
     ## Account security
-    - **Password policy:** minimum 12 and maximum 128 characters, no composition rules, Unicode NFKC-normalised, and a breached-password check (bundled offline list always on; an optional online k-anonymity provider can be enabled). A rejected password returns `422` with an `errors[]` entry at pointer `/password` (code `too-short`, `too-long` or `breached`). Clients read the live limits from `GET /v1/auth/password-policy` instead of hardcoding them (schema `PasswordPolicy`).
+    - **Password policy:** minimum 12 and maximum 128 characters, no composition rules, Unicode NFKC-normalised, no short repeated pattern or plain sequence (AT-015), and a breached-password check (bundled offline list always on; an optional online k-anonymity provider can be enabled). A rejected password returns `422` with an `errors[]` entry at pointer `/password` (code `too-short`, `too-long`, `repetitive` or `breached`). Clients read the live limits from `GET /v1/auth/password-policy` instead of hardcoding them (schema `PasswordPolicy`).
     - **MFA enrolment enforcement:** when the tenant requires MFA for the user's role and the user has not enrolled, the session is *limited*: `GET /v1/auth/me` returns `mfa_enrolment_required: true` and every other endpoint except `/v1/auth/logout` and `/v1/auth/mfa/enrol*` answers `403` with code `mfa-enrolment-required`. Completing `POST /v1/auth/mfa/enrol/confirm` lifts the limit.
     - **Re-authentication:** regenerating recovery codes and disabling MFA need the current password or a current TOTP code in the body (`ReauthRequest`); a wrong value returns `403` `reauth-failed` (never `401`, which clients treat as "session gone").
     - **Self-service endpoints** (`/v1/auth/sessions`, `/v1/auth/mfa/*`) need a signed-in person (a browser session or the mobile app's access token), not an API key, and no permission beyond being signed in (marked `x-self-service: true`).
@@ -3187,7 +3187,7 @@ paths:
           x-problem-codes:
             - invitation-expired
         "422":
-          description: "Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long` or `breached`. Codes: `validation`."
+          description: "Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long`, `repetitive` or `breached`. Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -4642,7 +4642,7 @@ paths:
         - Auth
       operationId: resetPassword
       summary: Set a new password with a reset token
-      description: "Consumes a single-use reset token and sets the new password (policy: see `PasswordPolicy` and `GET /v1/auth/password-policy`). On success **every session of the user is revoked** and no session is created: the user signs in again. Failure modes: `404 token-invalid` (unknown or already used), `410 token-expired`, `422` with `errors[]` at pointer `/password` (code `too-short`, `too-long` or `breached`); a rejected password does not consume the token."
+      description: "Consumes a single-use reset token and sets the new password (policy: see `PasswordPolicy` and `GET /v1/auth/password-policy`). On success **every session of the user is revoked** and no session is created: the user signs in again. Failure modes: `404 token-invalid` (unknown or already used), `410 token-expired`, `422` with `errors[]` at pointer `/password` (code `too-short`, `too-long`, `repetitive` or `breached`); a rejected password does not consume the token."
       security: []
       requestBody:
         required: true
@@ -4714,7 +4714,7 @@ paths:
           x-problem-codes:
             - token-expired
         "422":
-          description: "Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long` or `breached`. Codes: `validation`."
+          description: "Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long`, `repetitive` or `breached`. Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -17276,7 +17276,7 @@ components:
           type: string
         code:
           type: string
-          description: Per-field code, e.g. `pattern`, `required`; for passwords `too-short`, `too-long`, `breached`.
+          description: Per-field code, e.g. `pattern`, `required`; for passwords `too-short`, `too-long`, `repetitive`, `breached`; for a role assignment `company-scope-not-supported`.
       required:
         - pointer
         - message
@@ -22672,8 +22672,9 @@ components:
             enum:
               - too-short
               - too-long
+              - repetitive
               - breached
-          description: Field codes returned in `errors[].code` at pointer `/password` on a 422.
+          description: "Field codes returned in `errors[].code` at pointer `/password` on a 422. `repetitive`: the password is one short block repeated (at least three times) or a few plain runs (`abcd`, `4321`, a keyboard row such as `qwerty`); a passphrase is never affected."
       required:
         - min_length
         - max_length
@@ -22685,7 +22686,7 @@ components:
       format: password
       minLength: 12
       maxLength: 128
-      description: "New password. Policy: 12-128 characters, no composition rules, NFKC-normalised, rejected if found in the breached-password list. A violation returns 422 with `errors[]` pointer `/password` and code `too-short`, `too-long` or `breached`. Live limits: `GET /v1/auth/password-policy`."
+      description: "New password. Policy: 12-128 characters, no composition rules, NFKC-normalised, rejected if found in the breached-password list or made of a short repeated pattern or a plain sequence (`Aa1!Aa1!Aa1!`, `abcabcabcabc`, `qwertyuiop12`). A violation returns 422 with `errors[]` pointer `/password` and code `too-short`, `too-long`, `repetitive` or `breached`. Live limits: `GET /v1/auth/password-policy`."
     ForgotPasswordRequest:
       type: object
       properties:
@@ -22942,7 +22943,7 @@ components:
             - company
             - location
           default: tenant
-          description: "`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:manage`, `license:reveal`) do not apply. `company`: accepted, enforced like `tenant` until company scoping ships."
+          description: "`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68)."
         company_id:
           type:
             - string
@@ -27774,7 +27775,7 @@ x-problem-codes:
   account-locked:
     status:
       - 429
-    description: Too many failed sign-in or re-authentication attempts; locked until Retry-After elapses.
+    description: "Too many failed sign-in or re-authentication attempts for this account: from this address (`LOGIN_MAX_FAILURES_PER_ACCOUNT`, 5) or from every address together (`LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES`, 50) within a sliding `AUTH_THROTTLE_WINDOW_MINUTES` (15); the lock ends that long after the last failure, see Retry-After."
   too-many-requests:
     status:
       - 429

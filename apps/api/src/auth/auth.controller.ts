@@ -217,8 +217,9 @@ export class AuthController {
   regenerateRecoveryCodes(
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(reauthSchema)) body: ReauthBody,
+    @Client() client: ClientInfo,
   ) {
-    return this.account.regenerateRecoveryCodes(auth, body);
+    return this.account.regenerateRecoveryCodes(auth, body, client);
   }
 
   @Delete('mfa')
@@ -227,8 +228,9 @@ export class AuthController {
   async disableMfa(
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(reauthSchema)) body: ReauthBody,
+    @Client() client: ClientInfo,
   ): Promise<void> {
-    await this.account.disableMfa(auth, body);
+    await this.account.disableMfa(auth, body, client);
   }
 
   // --------------------------------------------------------------------------------- sessions

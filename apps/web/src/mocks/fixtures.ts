@@ -115,6 +115,9 @@ export const MOCK_RESET_TOKENS = {
 /** A password the mock rejects as breached (server-side validation example). */
 export const MOCK_BREACHED_PASSWORD = 'password1234';
 
+/** A password the mock rejects as a short repeated pattern (AT-015, the API's `repetitive` field code). */
+export const MOCK_REPETITIVE_PASSWORD = 'Aa1!Aa1!Aa1!';
+
 /**
  * The operator console's account (M4-TOPS-01): our own staff, never a tenant login. The mock accepts
  * `code` as the authenticator code; `lockedEmail` answers 429 with `Retry-After: 90`.

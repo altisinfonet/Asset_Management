@@ -3897,6 +3897,35 @@ S_.Me.required.push('mfa_policy');
 }
 // [OPS] END
 
+// [ED-68 amendment 2026-12-07] BEGIN
+// External bug report of 2026-12-04, security group, founder decisions: the sliding sign-in lockout per account and
+// address (AT-009, no contract change but the words), no new company-scoped grants (AT-010), the `repetitive`
+// password code (AT-015).
+{
+  const walk = (node, fn) => {
+    if (Array.isArray(node)) return node.forEach((v, i) => { if (typeof v === 'string') node[i] = fn(v); else walk(v, fn); });
+    if (node && typeof node === 'object') {
+      for (const [k, v] of Object.entries(node)) { if (typeof v === 'string') node[k] = fn(v); else walk(v, fn); }
+    }
+  };
+  const rewrite = (text) => text
+    .replaceAll('code `too-short`, `too-long` or `breached`', 'code `too-short`, `too-long`, `repetitive` or `breached`')
+    .replaceAll('for passwords `too-short`, `too-long`, `breached`', 'for passwords `too-short`, `too-long`, `repetitive`, `breached`; for a role assignment `company-scope-not-supported`')
+    .replaceAll('no composition rules, NFKC-normalised, rejected if found in the breached-password list', 'no composition rules, NFKC-normalised, rejected if found in the breached-password list or made of a short repeated pattern or a plain sequence (`Aa1!Aa1!Aa1!`, `abcabcabcabc`, `qwertyuiop12`)')
+    .replaceAll('no composition rules, Unicode NFKC-normalised, and a breached-password check', 'no composition rules, Unicode NFKC-normalised, no short repeated pattern or plain sequence (AT-015), and a breached-password check');
+  walk(doc.info, rewrite);
+  walk(doc.paths, rewrite);
+  walk(C.schemas, rewrite);
+  S_.PasswordPolicy.properties.rejection_codes = arr(en(['too-short', 'too-long', 'repetitive', 'breached']), { description: 'Field codes returned in `errors[].code` at pointer `/password` on a 422. `repetitive`: the password is one short block repeated (at least three times) or a few plain runs (`abcd`, `4321`, a keyboard row such as `qwerty`); a passphrase is never affected.' });
+  S_.RoleAssignment.properties.scope_type.description =
+    '`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68).';
+  const locked = doc['x-problem-codes']?.['account-locked'] ?? null;
+  if (locked && typeof locked === 'object' && 'description' in locked) {
+    locked.description = 'Too many failed sign-in or re-authentication attempts for this account: from this address (`LOGIN_MAX_FAILURES_PER_ACCOUNT`, 5) or from every address together (`LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES`, 50) within a sliding `AUTH_THROTTLE_WINDOW_MINUTES` (15); the lock ends that long after the last failure, see Retry-After.';
+  }
+}
+// [ED-68 amendment 2026-12-07] END
+
 // ---------------------------------------------------------------- prune unused components, order, emit
 const text =() => JSON.stringify({ paths: doc.paths, security: doc.security });
 function prune() {

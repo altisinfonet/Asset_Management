@@ -202,7 +202,13 @@ function UsersTable({
       });
       await usersApi.update(user.id, {
         role_assignments: [
-          first ? { ...keep(first), role_id: roleId } : { role_id: roleId, scope_type: 'tenant' },
+          // AT-010: no new company grant can be made; a company grant acts organisation-wide, so the new
+          // role is granted for the whole organisation (the same access)
+          first && first.scope_type !== 'company'
+            ? { ...keep(first), role_id: roleId }
+            : first && first.role_id === roleId
+              ? keep(first)
+              : { role_id: roleId, scope_type: 'tenant' },
           ...rest.map(keep),
         ],
       });

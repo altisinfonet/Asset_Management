@@ -11,6 +11,7 @@ import type {
 } from '@/lib/auth/types';
 import {
   MOCK_BREACHED_PASSWORD,
+  MOCK_REPETITIVE_PASSWORD,
   MOCK_ACCOUNTS,
   MOCK_FRESH_TENANT,
   MOCK_INVITATIONS,
@@ -155,6 +156,16 @@ function passwordProblems(password: unknown) {
         pointer: '/password',
         message: `Password must be at least ${MIN_PASSWORD} characters.`,
         code: 'too-short',
+      },
+    ];
+  }
+  if (password === MOCK_REPETITIVE_PASSWORD) {
+    return [
+      {
+        pointer: '/password',
+        message:
+          'This password repeats a short pattern or a simple sequence. Use a longer passphrase.',
+        code: 'repetitive',
       },
     ];
   }

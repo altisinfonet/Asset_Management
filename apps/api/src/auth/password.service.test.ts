@@ -1,7 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../config/env.js';
 import { BREACHED_PASSWORD_LIST } from './data/breached-passwords.js';
-import { PasswordService } from './password.service.js';
+import { isRepetitivePassword, PasswordService } from './password.service.js';
+
+/** A deterministic string of `n` characters with no pattern (a small LCG over letters, digits and signs). */
+const noise = (n: number): string => {
+  const alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789#%+=?@';
+  let x = 12345;
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    x = (x * 1103515245 + 12345) % 2147483648;
+    out += alphabet[Math.floor((x / 2147483648) * alphabet.length)];
+  }
+  return out;
+};
+const EMOJI_12 = '😀🐙🌵🚲🎈🧭🍋🦊🎻🌋🧩🚀';
 
 const config = (extra: Record<string, string> = {}) =>
   loadConfig({
@@ -21,23 +34,77 @@ describe('password policy', () => {
       max_length: 128,
       composition_rules: false,
       breached_check: { enabled: true, sources: ['local_list'] },
-      rejection_codes: ['too-short', 'too-long', 'breached'],
+      rejection_codes: ['too-short', 'too-long', 'repetitive', 'breached'],
     });
   });
 
   it('counts Unicode code points after NFKC, not UTF-16 units', async () => {
     expect(await svc.validate('a'.repeat(11))).toBe('too-short');
     expect(await svc.validate('Zq9#kLm2!xPv')).toBeNull(); // exactly 12
-    expect(await svc.validate('😀'.repeat(12))).toBeNull(); // 12 code points, 24 UTF-16 units
-    expect(await svc.validate('😀'.repeat(11))).toBe('too-short');
-    expect(await svc.validate('x9'.repeat(64))).toBeNull(); // exactly 128
-    expect(await svc.validate('x9'.repeat(64) + 'y')).toBe('too-long');
+    expect(await svc.validate(EMOJI_12)).toBeNull(); // 12 code points, 24 UTF-16 units
+    expect(await svc.validate([...EMOJI_12].slice(1).join(''))).toBe('too-short');
+    expect(await svc.validate(noise(128))).toBeNull(); // exactly 128
+    expect(await svc.validate(noise(128) + 'y')).toBe('too-long');
     // NFKC: full-width characters fold to ASCII (12 wide chars = 12 chars either way, but they are compared folded).
     expect(await svc.validate('ｐａｓｓｗｏｒｄ１２３４')).toBe('breached');
   });
 
   it('has no composition rules: a long all-lowercase passphrase is fine', async () => {
     expect(await svc.validate('mildly unusual sentence about harbours')).toBeNull();
+  });
+
+  // AT-015 (ED-68 amendment 2026-12-07): short repeated patterns and plain sequences are refused
+  const refused = [
+    'Aa1!Aa1!Aa1!', // the tester's example: one 4-character block, three times
+    'abcabcabcabc',
+    'aaaaaaaaaaaa',
+    'AbcAbcAbcAbcAbc',
+    'x9x9x9x9x9x9x9',
+    '😀😀😀😀😀😀😀😀😀😀😀😀',
+    '123456789012', // digits in order, then again
+    '0987654321098',
+    'qwertyuiop12', // a keyboard row and two digits
+    'asdfghjkl;123',
+    'abcdefghijklmn',
+    'zyxwvutsrqpo',
+    'aaaabbbbcccc',
+    'ABCDEFGH1234',
+    'mnbvcxzlkjhg',
+    'abc123def456ghi', // nothing but short runs
+  ];
+  const accepted = [
+    'correct horse battery staple',
+    'mildly unusual sentence about harbours',
+    'Zq9#kLm2!xPv',
+    'Tr0ub4dor&3xyz',
+    'purple-monkey-dishwasher',
+    'my cat sleeps on the radiator',
+    'my abc and 123 are short runs', // short runs among other characters
+    'Password1234xQ', // a word and digits: allowed here (the breached list catches the common ones)
+    'Grüße aus Köln 2026',
+    'пароль для склада',
+    EMOJI_12,
+  ];
+  it.each(refused)('refuses the repeated or sequential %j', async (password) => {
+    expect(isRepetitivePassword(password)).toBe(true);
+    // a few of them are on the bundled breached list too, which answers first
+    expect(['repetitive', 'breached']).toContain(await svc.validate(password));
+  });
+  it('answers `repetitive` for a pattern the breached list does not know', async () => {
+    expect(svc.isBreachedLocally('aa1!aa1!aa1!')).toBe(false);
+    expect(await svc.validate('Aa1!Aa1!Aa1!')).toBe('repetitive');
+  });
+  it.each(accepted)('accepts the passphrase %j', async (password) => {
+    expect(isRepetitivePassword(password)).toBe(false);
+    expect(await svc.validate(password)).toBeNull();
+  });
+  it('words the refusal plainly at /password', () => {
+    expect(PasswordService.fieldError('repetitive')).toEqual({
+      pointer: '/password',
+      code: 'repetitive',
+      message:
+        'This password repeats a short pattern or a simple sequence. Use a longer passphrase.',
+    });
   });
 
   it('rejects entries of the bundled list, case-insensitively', async () => {

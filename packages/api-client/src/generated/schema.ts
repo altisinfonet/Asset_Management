@@ -1190,7 +1190,7 @@ export interface paths {
         put?: never;
         /**
          * Set a new password with a reset token
-         * @description Consumes a single-use reset token and sets the new password (policy: see `PasswordPolicy` and `GET /v1/auth/password-policy`). On success **every session of the user is revoked** and no session is created: the user signs in again. Failure modes: `404 token-invalid` (unknown or already used), `410 token-expired`, `422` with `errors[]` at pointer `/password` (code `too-short`, `too-long` or `breached`); a rejected password does not consume the token.
+         * @description Consumes a single-use reset token and sets the new password (policy: see `PasswordPolicy` and `GET /v1/auth/password-policy`). On success **every session of the user is revoked** and no session is created: the user signs in again. Failure modes: `404 token-invalid` (unknown or already used), `410 token-expired`, `422` with `errors[]` at pointer `/password` (code `too-short`, `too-long`, `repetitive` or `breached`); a rejected password does not consume the token.
          */
         post: operations["resetPassword"];
         delete?: never;
@@ -4526,7 +4526,7 @@ export interface components {
             /** @description JSON pointer into the request body, or `query:<name>`. */
             pointer: string;
             message: string;
-            /** @description Per-field code, e.g. `pattern`, `required`; for passwords `too-short`, `too-long`, `breached`. */
+            /** @description Per-field code, e.g. `pattern`, `required`; for passwords `too-short`, `too-long`, `repetitive`, `breached`; for a role assignment `company-scope-not-supported`. */
             code?: string;
         };
         PageInfo: {
@@ -6920,12 +6920,12 @@ export interface components {
                 /** @description Always includes `local_list` (bundled, works offline and in self-hosted installs). `online_k_anonymity` is present only when the operator enabled the optional provider; only a hash prefix ever leaves the server. */
                 sources: ("local_list" | "online_k_anonymity")[];
             };
-            /** @description Field codes returned in `errors[].code` at pointer `/password` on a 422. */
-            rejection_codes?: ("too-short" | "too-long" | "breached")[];
+            /** @description Field codes returned in `errors[].code` at pointer `/password` on a 422. `repetitive`: the password is one short block repeated (at least three times) or a few plain runs (`abcd`, `4321`, a keyboard row such as `qwerty`); a passphrase is never affected. */
+            rejection_codes?: ("too-short" | "too-long" | "repetitive" | "breached")[];
         };
         /**
          * Format: password
-         * @description New password. Policy: 12-128 characters, no composition rules, NFKC-normalised, rejected if found in the breached-password list. A violation returns 422 with `errors[]` pointer `/password` and code `too-short`, `too-long` or `breached`. Live limits: `GET /v1/auth/password-policy`.
+         * @description New password. Policy: 12-128 characters, no composition rules, NFKC-normalised, rejected if found in the breached-password list or made of a short repeated pattern or a plain sequence (`Aa1!Aa1!Aa1!`, `abcabcabcabc`, `qwertyuiop12`). A violation returns 422 with `errors[]` pointer `/password` and code `too-short`, `too-long`, `repetitive` or `breached`. Live limits: `GET /v1/auth/password-policy`.
          */
         Password: string;
         ForgotPasswordRequest: {
@@ -7038,7 +7038,7 @@ export interface components {
             /** Format: uuid */
             role_id: string;
             /**
-             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:manage`, `license:reveal`) do not apply. `company`: accepted, enforced like `tenant` until company scoping ships.
+             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68).
              * @default tenant
              * @enum {string}
              */
@@ -11659,7 +11659,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long` or `breached`. Codes: `validation`. */
+            /** @description Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long`, `repetitive` or `breached`. Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -13163,7 +13163,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long` or `breached`. Codes: `validation`. */
+            /** @description Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long`, `repetitive` or `breached`. Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

@@ -11,15 +11,75 @@ export const PASSWORD_MAX_LENGTH = 128;
 /** `Algorithm.Argon2id` (a `const enum` in the package typings, so the literal is used). */
 const ARGON2ID = 2;
 
-export type PasswordViolation = 'too-short' | 'too-long' | 'breached';
+export type PasswordViolation = 'too-short' | 'too-long' | 'repetitive' | 'breached';
 
 /** NFKC-normalised, so the same visible password always hashes the same (policy: NFKC, no trimming). */
 export const normalisePassword = (password: string): string => password.normalize('NFKC');
 
+/** Keyboard rows a "sequence" may run along (forwards or backwards), besides the alphabet and the digits. */
+const KEYBOARD_ROWS = ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+
+/** The step from `a` to `b` along a keyboard row (+1 / -1), or 0 when they are not neighbours on one. */
+function keyboardStep(a: string, b: string): number {
+  for (const row of KEYBOARD_ROWS) {
+    const i = row.indexOf(a);
+    const j = row.indexOf(b);
+    if (i >= 0 && j >= 0 && Math.abs(i - j) === 1) return j - i;
+  }
+  return 0;
+}
+
+/**
+ * AT-015 (ED-68 amendment 2026-12-07): a password made of one short block repeated (`Aa1!Aa1!Aa1!`, `abcabcabcabc`,
+ * `aaaaaaaaaaaa`) or of a few plain runs (`123456789012`, `qwertyuiop12`, `abcdefghijkl`). NIST SP 800-63B lists
+ * "repetitive or sequential characters" among what a blocklist should refuse; there are still no composition rules.
+ *
+ *  - repeated: the password (lower-cased, by code point) has a period p with at least three repetitions (length >= 3p);
+ *  - sequential: split greedily into runs where each character repeats the previous one or steps by one, in one
+ *    direction, through the code points (`abc`, `321`) or along a keyboard row (`qwe`, `lkj`, `890`); refused when
+ *    there are at most a third as many runs as characters. A passphrase has nearly one run per character.
+ */
+export function isRepetitivePassword(password: string): boolean {
+  const chars = [...normalisePassword(password).toLowerCase()];
+  const n = chars.length;
+  if (n === 0) return false;
+  for (let p = 1; 3 * p <= n; p++) {
+    let periodic = true;
+    for (let i = p; i < n && periodic; i++) periodic = chars[i] === chars[i - p];
+    if (periodic) return true;
+  }
+  const step = (a: string, b: string): Array<[kind: string, dir: number]> => {
+    const out: Array<[string, number]> = [];
+    if (a === b) out.push(['same', 0]);
+    const d = b.codePointAt(0)! - a.codePointAt(0)!;
+    if (d === 1 || d === -1) out.push(['code', d]);
+    const k = keyboardStep(a, b);
+    if (k !== 0) out.push(['keys', k]);
+    return out;
+  };
+  let runs = 1;
+  let current: Array<[string, number]> = [];
+  for (let i = 1; i < n; i++) {
+    const options = step(chars[i - 1]!, chars[i]!);
+    const continuing =
+      current.length === 0
+        ? options
+        : options.filter(([kind, dir]) => current.some(([k, d]) => k === kind && d === dir));
+    if (continuing.length > 0) {
+      current = continuing;
+    } else {
+      runs += 1;
+      current = [];
+    }
+  }
+  return runs * 3 <= n;
+}
+
 /**
  * Passwords (M1-AUTH-02): argon2id with OWASP-minimum parameters (m=19 MiB, t=2, p=1, configurable),
- * a length-only policy (12-128 code points, no composition rules) and a breached-password check
- * against the bundled list, plus an optional online k-anonymity provider.
+ * a length policy (12-128 code points, no composition rules), a refusal of short repeated patterns and plain
+ * sequences ({@link isRepetitivePassword}, AT-015) and a breached-password check against the bundled list, plus an
+ * optional online k-anonymity provider.
  */
 @Injectable()
 export class PasswordService {
@@ -69,7 +129,7 @@ export class PasswordService {
       max_length: PASSWORD_MAX_LENGTH,
       composition_rules: false,
       breached_check: { enabled: true, sources },
-      rejection_codes: ['too-short', 'too-long', 'breached'] as PasswordViolation[],
+      rejection_codes: ['too-short', 'too-long', 'repetitive', 'breached'] as PasswordViolation[],
     };
   }
 
@@ -80,6 +140,7 @@ export class PasswordService {
     if (length < PASSWORD_MIN_LENGTH) return 'too-short';
     if (length > PASSWORD_MAX_LENGTH) return 'too-long';
     if (await this.isBreached(normalised)) return 'breached';
+    if (isRepetitivePassword(normalised)) return 'repetitive';
     return null;
   }
 
@@ -88,6 +149,8 @@ export class PasswordService {
     const message = {
       'too-short': `The password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
       'too-long': `The password must be at most ${PASSWORD_MAX_LENGTH} characters.`,
+      repetitive:
+        'This password repeats a short pattern or a simple sequence. Use a longer passphrase.',
       breached:
         'This password appears in a list of breached or commonly used passwords. Choose another.',
     }[violation];

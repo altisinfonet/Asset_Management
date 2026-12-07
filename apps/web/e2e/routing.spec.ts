@@ -24,6 +24,28 @@ test('the same route works with and without a trailing slash', async ({ page }) 
   await expect(page.getByTestId('asset-id')).toHaveText(ID);
 });
 
+test('the export ships a tab icon: /favicon.ico, an SVG and an Apple icon (AT-046)', async ({
+  page,
+  request,
+}) => {
+  const ico = await request.get('/favicon.ico');
+  expect(ico.status()).toBe(200);
+  expect(ico.headers()['content-type']).toContain('image/x-icon');
+  const bytes = await ico.body();
+  // ICO header: reserved 0, type 1 (icon), three images (16, 32 and 48 px)
+  expect([bytes.readUInt16LE(0), bytes.readUInt16LE(2), bytes.readUInt16LE(4)]).toEqual([0, 1, 3]);
+
+  await page.goto('/login');
+  const icons = page.locator('head link[rel="icon"], head link[rel="apple-touch-icon"]');
+  const hrefs = await icons.evaluateAll((links) =>
+    links.map((link) => (link as HTMLLinkElement).getAttribute('href') ?? ''),
+  );
+  expect(hrefs.some((href) => href.startsWith('/favicon.ico'))).toBe(true);
+  expect(hrefs.some((href) => href.startsWith('/icon.svg'))).toBe(true);
+  expect(hrefs.some((href) => href.startsWith('/apple-icon.png'))).toBe(true);
+  for (const href of hrefs) expect((await request.get(href)).status()).toBe(200);
+});
+
 test('missing id shows the empty state, not a crash', async ({ page }) => {
   await page.goto('/assets/view');
   await expect(page.getByTestId('no-asset')).toBeVisible();

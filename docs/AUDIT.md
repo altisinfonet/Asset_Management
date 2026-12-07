@@ -2867,6 +2867,63 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   `turbo lint typecheck test build` 24/24; `format:check` clean. Not verified: a real browser by hand and a real
   phone.
 
+### B.61 Upgrade mechanics: the migration classifier and the upgrade test - 2026-12-07 (unreleased, in 0.4.0)
+
+- **Scope:** branch `worktree-agent-a595ede1d4edbf082` from `main` `94505e9`, `b3ba934` merged in. M4-REL-03, the Cloud
+  part (the backup prompt and rollback by digest wait for the Self-hosted edition). Decision ED-64. No migration, no API
+  or app change, no new dependency.
+- **Built:** `apps/api/scripts/migration-classifier.mjs` (plain Node, no build; with `migration-classifier.d.mts` for
+  the tests): SQL lexer, a schema model replayed from 0001, a class per statement (expand, contract, data, unknown),
+  `-- contract:` markers verified against the release tags and `-- compatible:` markers, failures for CONCURRENTLY in a
+  transactional file and table rewrites, warnings for index builds without CONCURRENTLY, validation scans and backfills
+  in the migration. CI: two steps in `Lint, typecheck, test, build` (fetch the `v*` tags at depth 1, run the
+  classifier; enforced after **0260**). `scripts/ci/upgrade-test.sh` with `scripts/ci/upgrade-smoke.mjs` and the nightly
+  workflow `.github/workflows/upgrade.yml` (not required). Docs: developer guide "Writing migrations: expand and
+  contract", ci.md section 7, ED-64, ADR 0001 note.
+- **The past migrations, classified once** (`node apps/api/scripts/migration-classifier.mjs --all`; nothing changed in
+  them): 45 migrations, 496 statements: **469 expand, 12 contract, 2 data, 13 unknown**. **8 migrations** held a
+  contract step and 10 an unknown one (all `DO` blocks); under today's rule **16** would have failed CI (the 8 with a
+  contract step and the 10 with a `DO` block; 0040 and 0240 are in both). The contract steps:
+  - 0030: `asset_tag_counter_prefix_check` replaced by a regular expression (wider, but not provable), the unique
+    index `asset_tag_uq` dropped and re-created on the new stored key `asset_tag_key` (same rule, other keys), and
+    three stored generated columns added to `app.asset` (a table rewrite);
+  - 0040: foreign keys on the existing `asset.location_id` and `role_assignment.scope_location_id`;
+  - 0050: the check `attachment_clean_needs_upload` on existing attachment columns;
+  - 0080 and 0120: foreign keys on the existing `assignment.accessory_id` and `assignment.loaner_pool_id`;
+  - 0140: `DROP DEFAULT` on `loaner_pool.default_loan_days`;
+  - 0210: the check `session_client_shape_check` on existing `identity.session` columns;
+  - **0240** (0.4.0): `REVOKE` of the sign-in tables from `app_user`. This one really breaks the previous release
+    (below). The others were harmless in practice (the foreign keys were placeholder columns the previous code left
+    NULL, the checks matched what it wrote, 0030's rule was equivalent), which is what the markers and the upgrade test
+    now make explicit instead of assumed.
+  - Warnings only (not failures): 36, mostly indexes built without CONCURRENTLY on existing tables and constraints
+    validated under the table's lock, all on tables that were small then.
+- **Upgrade test, run locally** (compose project `atrel`, env file with ports 63300/63301/63433/63432/63025/63825/
+  63900/63901/63310; images `assettracker-api:atrel-v0.3.6` from `git archive v0.3.6` and `assettracker-api:atrel-new`
+  of this branch; three runs, the first stopped by a Windows env-file path, fixed with `cygpath`; `down -v` each time,
+  no container or volume left): **baseline PASS** (0.3.6 on its own schema: ready, health, sign in, list, check-out
+  of CHR-00010 to a person, listed as checked out, check-in); the upgrade applied 5 migrations (0232, 0233, 0240, 0241,
+  0260; 40 -> 45); **0.3.6 against the 0.4.0 schema: sign-in FAILS** with 500, logged as `42501 permission denied
+  for table auth_throttle` (0240), for the api that kept running and for a restarted one; ready and health pass; the
+  0.3.6 worker and scheduler stay healthy; **the new api on the upgraded database PASS**. So the script exits 1, as it
+  must: a rolling deploy from 0.3.6 to 0.4.0 has a sign-in outage on the old tasks until they are replaced. Accepted
+  (ED-64): 0.4.0 is the first Cloud deployment, nothing runs 0.3.6 in the Cloud; the nightly run turns green once
+  0.4.0 is tagged and becomes the base.
+- **Tests:** classifier unit tests `apps/api/src/db/migration-classifier.test.ts` (**76**: splitting with strings,
+  dollar quotes, nested comments and `E''` strings; 25 expand cases, 21 contract cases, data and unknown cases;
+  markers valid and five invalid forms, no tags, a migration in its own release, `-- compatible:`; CONCURRENTLY in a
+  transaction; table rewrites; Postgres's check naming; the shipped migrations: nothing after 0260 fails, every
+  statement parses, 0240 found as a contract). A real `0270` in a copy of the migrations (unmarked drop, a valid marker
+  against `v0.3.6` and migration 0231, a marker naming 0260 which is in no release, CONCURRENTLY in a transaction)
+  printed the three expected errors and exit 1 with the real tags. API unit **816** (64 files; 740 before, +76); turbo
+  `lint typecheck test build` 24/24; `format:check` clean; the two workflow files parse (YAML).
+- **Not verified:**
+  - CI on GitHub: the tag fetch in the shallow checkout and the nightly `upgrade.yml` (two image builds, the
+    `fetch-depth: 0` checkout); actionlint was not run (not installed here, and pulling its image was not allowed).
+  - The API e2e suites (no API code changed).
+  - Whether the code really stopped using what a `-- contract:` marker says: the marker states it, review checks it.
+  - Meaning changes of a column (same type, new values or units) are invisible to the classifier.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

@@ -429,6 +429,17 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
 Started 2026-12-03 (Cloud first, plan decision 29). Entries collect under "Unreleased (in 0.4.0)" in
 [VERSION.md](VERSION.md) as the M4 branches land.
 
+### Safe database upgrades (migration classifier) 🟡 (branch `worktree-agent-a595ede1d4edbf082`, unreleased, in 0.4.0)
+
+- **Story:** M4-REL-03, the Cloud part. Decision ED-64; verification [AUDIT.md](AUDIT.md) B.61; developer guide
+  "Writing migrations: expand and contract"; [engineering/ci.md](engineering/ci.md) section 7.
+- **Built:** a CI step that classifies every new migration (after 0260) as expand, contract, data or unknown and fails
+  a contract step that is not marked and verified against the release tags; a nightly upgrade test (the previous
+  release against the new schema: sign in, list, check out and in). No app change, no migration.
+- **Found:** migration 0240 (0.4.0) is a contract step: the 0.3.6 code cannot sign in against the 0.4.0 schema, so
+  0.4.0 cannot be rolled out over a running 0.3.6 without a sign-in outage (accepted: 0.4.0 is the first Cloud deploy).
+- **Not built:** the Self-hosted parts (backup prompt, rollback by digest, N-2 direct upgrades), section 7a.
+
 ### Retention, offboarding and erasure 🟡 (merged into `main`, unreleased, in 0.4.0)
 
 - **Story:** M4-DB-02 (after ED-06; serves M4-CLD-03). Decision ED-62; verification [AUDIT.md](AUDIT.md) B.58; migration

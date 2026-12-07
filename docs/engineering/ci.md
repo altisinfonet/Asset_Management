@@ -11,6 +11,7 @@ a required check on `main`, it stays one (`docs/05_backlog.md` 9.3).
 | `.github/workflows/security.yml`  | PR, push to `main`, daily (03:41 UTC), manual         | `dependency-audit`, `secret-scan`                                                                      |
 | `.github/workflows/codeql.yml`    | PR, push to `main`, weekly (Wed), manual              | CodeQL for `javascript-typescript` and `actions`                                                       |
 | `.github/workflows/perf.yml`      | nightly (01:30 UTC), manual                           | `perf` (performance budgets)                                                                           |
+| `.github/workflows/upgrade.yml`   | nightly (02:45 UTC), manual (`from_ref`)              | `upgrade` (the previous release against the new schema; section 7)                                     |
 | `.github/actions/setup`           | composite action                                      | Node from `.nvmrc`, pnpm via corepack, cached pnpm store, `pnpm install --frozen-lockfile`            |
 | `.github/dependabot.yml`          | weekly                                                | grouped updates for npm (pnpm workspace), GitHub Actions, Dockerfiles and compose images                |
 
@@ -22,7 +23,7 @@ runs are never cancelled. Caching: the pnpm store (key = lockfile hash), the Tur
 
 | Job (check name)                                       | Proves                                                                                                                                                                                  |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Lint, typecheck, test, build`                         | Prettier, ESLint (including the module-boundary and database-client import rules), typecheck, unit tests, build of every package, web static export without forbidden features (ADR 0002) |
+| `Lint, typecheck, test, build`                         | Every migration after 0260 is expand-only or a verified, marked contract step (migration classifier, section 7); Prettier, ESLint (including the module-boundary and database-client import rules), typecheck, unit tests, build of every package, web static export without forbidden features (ADR 0002) |
 | `API e2e + tenant isolation (Postgres 16)` and `(... 18)` | Migrations apply twice (second is a no-op), schema lint and role audit, Prisma `schema.prisma` has not drifted (Postgres 18), the isolation and e2e suites pass DIRECT and THROUGH PgBouncer 1.26.1 (with the negative control), with every environment variable set so that **no test is skipped** (`scripts/ci/assert-no-skips.mjs`), against Mailpit for the mail path; the bootstrap CLI and seed are idempotent |
 | `Mobile app (Expo)`                                    | The Expo app (`apps/mobile`): its workspace packages build, typecheck, ESLint, unit tests (jest-expo), one React / React Native in the graph, every native dependency bundled in Expo Go of the SDK (`check:expo-go`), `expo install --check`, and the Android and iOS bundles export |
 | `Image build (api runtime)`                            | The runtime image builds from the monorepo root, once; the same image is used by the next three jobs                                                                                   |
@@ -34,6 +35,7 @@ runs are never cancelled. Caching: the pnpm store (key = lockfile hash), the Tur
 | `Dependency audit`                                     | `pnpm audit --prod` is clean (no exceptions for what ships); `scripts/ci/audit.mjs` finds no unlisted high or critical advisory and no expired exception                                |
 | `Secret scan (gitleaks)`                               | No secret in the PR's commits (or the whole history on `main`) and none in the working tree                                                                                             |
 | `CodeQL (javascript-typescript)` / `CodeQL (actions)`  | CodeQL `security-extended` queries find nothing new on the code and on the workflow files                                                                                               |
+| `Previous release against the new schema` (nightly, not a PR check) | The newest release's api, worker and scheduler keep working after this commit's migrations: sign in, list assets, check out and in, kept running and restarted; then the new roles on the upgraded database (section 7) |
 | `Performance budgets` (nightly, not a PR check)        | `/v1/health` p95 within budget; asset list, search and tag lookup over HTTP; in process (PERF=1): list, search, lookup, scan, check-out, scoped access, the 500-label PDF, import throughput and dry run, the stocktake (section 4) |
 
 Reading a hosted failure without signing in: the API e2e steps add vitest's `github-actions` reporter, so every
@@ -235,3 +237,29 @@ plan includes it), Dependabot parsing of the config (check Insights, Dependency 
 first push), the gitleaks pull-request range scan, branch protection and CODEOWNERS (needs `@OWNER`
 replaced), the real pipeline time against the 15 minute target, and the Trivy database download (GitHub
 runners share rate limits on `mirror.gcr.io`; the daily cache key keeps it to one pull a day).
+
+## 7. Migration classifier and upgrade test (M4-REL-03, ED-64)
+
+**Classifier** (`node apps/api/scripts/migration-classifier.mjs`, a step of `Lint, typecheck, test, build`, under a
+second): replays every migration into a schema model and classifies each statement of the migrations numbered after
+0260 as expand, contract, data or unknown. An unmarked contract or unknown step, an invalid `-- contract:` marker,
+`CONCURRENTLY` in a transactional file and a table rewrite fail the job with the reason and how to split the change
+(rules and examples: [developer-guide.md](developer-guide.md), "Writing migrations: expand and contract"). The step
+before it fetches the release tags (`git fetch --depth=1 origin '+refs/tags/v*:refs/tags/v*'`), because a contract
+marker is checked against them. `--all` prints the report on every migration (0001-0260 were classified once, AUDIT
+B.61), `--verbose` every statement, `--json` the same as JSON. Unit tests: `apps/api/src/db/migration-classifier.test.ts`.
+
+**Upgrade test** (`scripts/ci/upgrade-test.sh`, nightly workflow `upgrade.yml`; not a required check, because it
+builds two images, about 10 minutes): builds the previous release (newest `v*` tag, or `FROM_REF`) from `git archive`,
+migrates and demo-seeds with it and runs the custody smoke (`scripts/ci/upgrade-smoke.mjs`: `/readyz`, `/v1/health`,
+sign in as the demo Asset Manager, list assets and people, check an asset out to a person and in again) as a
+baseline; applies this checkout's migrations (no seed) while the old roles keep running; runs the smoke against the
+old api that kept running and after a restart, and checks that the old worker and scheduler stay healthy; replaces the
+roles with the new image and runs the smoke again; `down -v` always. Locally, with your own project and ports:
+
+```bash
+COMPOSE_PROJECT=atrel ENV_FILE=ports.env scripts/ci/upgrade-test.sh    # ports.env: API_PORT=63300, POSTGRES_PORT=..., ...
+```
+
+A red run means a migration broke the previous release (split it), or the release being upgraded from has a known
+contract with this one (0.3.6 to 0.4.0: migration 0240, AUDIT B.61); the nightly run turns green once 0.4.0 is tagged.

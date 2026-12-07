@@ -67,6 +67,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-61 | The sign-in tables get their own role (0.4.0, M4-DB-01, closes ED-05): login role `app_identity` with its own pool through PgBouncer and `IDENTITY_DATABASE_URL` (api role only, required), granted exactly the `identity` tables of authentication and nothing in schema `app`; `app_user` keeps only SELECT and INSERT on `tenant_directory` (42501 on `credential`, `session` and every other sign-in table); the role audit checks the narrow sets both ways; no transaction spans the two pools: spent secrets and revocations commit first, new factors / passwords / email lookups last, rows pointing at new tenant rows after the tenant commit (`afterTenantCommit`) | M4 | migration 0240; role `app_identity` (01-roles.sql, compose `postgres-roles`, PgBouncer userlist); no contract change |
 | ED-62 | Retention role (0.4.0, M4-DB-02, after ED-06): login role `app_retention` with its own pool and `RETENTION_DATABASE_URL` (scheduler and CLI only), SELECT and DELETE on every tenant table (never INSERT, never UPDATE of the audit log or the history), the personal columns of person / login, the organisation's sign-in rows; it OWNS the monthly partitions of `audit_log` / `asset_history` and drops those past `AUDIT_LOG_RETENTION_MONTHS` (36) / `ASSET_HISTORY_RETENTION_MONTHS` (84) in the daily partition job; `tenant:purge` (suspended organisations only, slug typed again: every row, file and sign-in in one transaction) and `person:erase` (sign-in and personal rows deleted, person and login anonymised, history and audit kept, last administrator refused); each recorded in the control-plane operator audit in the same transaction | M4 | migration 0241 (`ensure_partitions`, `apply_tenant_conventions` replaced); role `app_retention` (01-roles.sql, `app_owner` member of it, PgBouncer userlist); CLI `tenant:purge`, `person:erase`, `retention:run`; no contract change |
 | ED-63 | Full data export (0.4.0, M4-SHA-02): an organisation-wide administrator (`organisation:manage`; never a location administrator, never an API key) asks for one zip of everything: a CSV and a JSON array per exported table (36 tables, all columns but generated, storage and secret-looking ones; the audit log of the last 365 days), re-importable CSVs of locations, departments, people and assets in the importers' layout, the original files, a manifest and a README; every `app` table is exported or listed as not exported with a reason (tested); the worker reads under RLS in its own long transaction, paged by key, streams the zip to a temporary file (fflate, no zip64: 4 GiB) and writes progress in short separate transactions; a signed link per download, audited; archives deleted after 7 days (`DATA_EXPORT_RETENTION_DAYS`) | M4 | migration 0260; contract tag Organisation (4 operations); `StorageAdapter.writeFile`; `withSeparateTenantTx`; web Settings > Data export and mock |
+| ED-64 | Upgrade mechanics, Cloud part (0.4.0, M4-REL-03): every migration after 0260 is classified by `apps/api/scripts/migration-classifier.mjs` (CI `check` job) as expand, contract, data or unknown against a model of the schema replayed from 0001; a contract step needs `-- contract: <what> (expanded in 0.x.y / migration NNNN; code stopped using it in 0.x.z)`, verified against the release tags (ships at least one release after the code stopped using the old shape), an unknown one `-- compatible: <why>`; CONCURRENTLY in a transactional file and table rewrites fail; index builds and validation scans warn; a nightly upgrade test runs the previous release against the new schema; backup prompt and rollback by digest wait for the Self-hosted edition | M4 | CI step and `upgrade.yml`; developer guide "Writing migrations: expand and contract"; past migrations reported in AUDIT B.61 (0240 was a contract step) |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -2247,4 +2248,70 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   `withSeparateTenantTx`; jobs `data_export.run`, `data_export.sweep`; config `DATA_EXPORT_RETENTION_DAYS`;
   notification types `data_export.ready`, `data_export.failed`. Tests: AUDIT B.59. **Later:** zip64 or parts for
   archives over 4 GiB; a dedicated permission if custom roles arrive; a per-person extract for DPDP requests.
+- **Milestone.** M4 (0.4.0, Cloud beta).
+
+## ED-64. Expand/contract enforced: a migration classifier in CI, markers checked against the release tags, a nightly upgrade test
+
+- **Context** (M4-REL-03; plan 6.13, architecture 8.5; plan decision 29, the Cloud beta). A Cloud deploy runs
+  `migrate` first and then replaces the api, worker and scheduler tasks one by one, so the previous release serves
+  against the new schema for minutes (and is what a rollback returns to). The rule "expand only; contract in a later
+  release" was written down (developer guide, ADR 0001) but nothing checked it, and nothing ran the previous release
+  against a new schema. The Self-hosted parts of the story (the `upgrade.sh` backup prompt, rollback by digest,
+  N-2 direct upgrades, downtime under 5 minutes) wait for that edition (backlog section 7a).
+- **Decision** (0.4.0).
+  - **The classifier** `apps/api/scripts/migration-classifier.mjs` (plain JavaScript, no dependency, no build, under a
+    second): a SQL lexer (comments, nested block comments, strings, `E''` strings, quoted identifiers, dollar quotes)
+    splits each file into statements with the comments directly above them; every migration since 0001 is replayed
+    into a schema model (tables and columns with NOT NULL and default, constraints with their IN-lists and Postgres's
+    own naming, indexes with uniqueness and keys, functions by argument types, views, triggers, policies, schemas,
+    the tables made by `app.create_tenant_table`), and each statement is classified against the objects that
+    existed **before its migration** (anything created in the same migration is new, so changing it is an expand).
+    Classes: **expand**, **contract**, **data**, **unknown**; the rules are the table in the developer guide
+    ("Writing migrations: expand and contract"). Postgres specifics: a constant or stable default is metadata-only
+    since PostgreSQL 11 (expand), a volatile default or a stored generated column rewrites the table (fails); `NOT
+    NULL` without a default, `SET NOT NULL`, type changes, `DROP DEFAULT`, renames, drops, `REVOKE`, `TRUNCATE`,
+    restrictive policies, new checks / foreign keys / unique indexes on existing columns are contract; widening an
+    IN-list check (drop and re-add with every old value) is an expand, removing a value a contract; a foreign key or
+    unique index through a new nullable column is an expand (NULLs are not checked and never conflict); a
+    `CREATE OR REPLACE FUNCTION` with the same argument types is an expand (Postgres refuses a return-type change; the
+    body must keep doing what the previous release expects), a drop or a new signature of a function the code calls
+    is a contract; `CREATE OR REPLACE VIEW` is an expand (Postgres only adds columns at the end); `ENABLE`/`FORCE
+    ROW LEVEL SECURITY` and permissive policies are expands (`schema:lint` and the role audit stay the gate for
+    isolation); `DO` blocks are unknown (opaque); `REVOKE ... FROM PUBLIC` on a function (re)declared in the same
+    migration is the standard hardening idiom and an expand.
+  - **Markers.** A contract step carries `-- contract: <what> (expanded in 0.x.y / migration NNNN; code stopped
+    using it in 0.x.z)`. Verified: NNNN exists and is earlier; tag `v0.x.z` exists and contained NNNN; the
+    migration itself is not in `v0.x.z`; "expanded in" (optional) is a tag no later than `v0.x.z` that contained
+    NNNN. So the contract ships at least **one release** after the release that stopped using the old shape: the
+    Cloud rule. (The Self-hosted N-2 rule, three minors, is M4-REL-05's.) A statement the classifier cannot prove
+    safe and a reviewer can carries `-- compatible: <why>` (a real sentence). Whether the code really stopped using a
+    column is not provable from SQL: the marker states it, review checks it.
+  - **Enforcement.** CI `check` job: fetch the release tags (depth 1), run the classifier; a problem in a migration
+    numbered **after 0260** fails the job with the reason and how to split the change. 0001-0260 predate the rule and
+    are applied everywhere (they are checksummed and never edited): they were classified once (AUDIT B.61) and are
+    only reported (`--all`). Also failing: `CONCURRENTLY` in a transactional file (the runner wraps every file without
+    `-- migrate:no-transaction` in a transaction, so Postgres would refuse it at deploy).
+  - **Index builds and validation scans warn, do not fail.** A plain `CREATE INDEX` blocks writes to the table while
+    it builds, and `ADD CONSTRAINT` (not `NOT VALID`) scans every row under the table's lock. At the beta's sizes
+    (thousands of assets per organisation) both take well under a second, so requiring `CONCURRENTLY` (one
+    non-transactional file per index, no rollback of a half-done file) would cost more than it saves; the warning
+    names the big-table alternative. Revisit when a table passes about a million rows (M6 load).
+  - **Upgrade test.** `scripts/ci/upgrade-test.sh` with the smoke `scripts/ci/upgrade-smoke.mjs`: the previous
+    release (newest `v*` tag, or `FROM_REF`) is built from `git archive`, migrates and demo-seeds, passes the smoke on
+    its own schema (baseline), then this checkout's migrations are applied while it keeps running; the smoke (ready,
+    health, sign in, list assets, check out to a person, check in) runs against the old api that kept running and
+    against a restarted one, the old worker and scheduler must stay healthy; finally the new roles replace them and
+    the smoke runs again. Own compose project and ports, `down -v` always. Nightly workflow `upgrade.yml` (and on
+    demand with a `from_ref`), **not a required check**: two image builds take about 10 minutes.
+- **Rationale.** A static check in the PR is fast and explains itself ("split it like this"); replaying the history
+  lets it tell a new table from an existing one and a widened check from a narrowed one, which a diff of one file
+  cannot. Release tags, not `main` commits, are the unit, because a release is what runs side by side with the next.
+  The upgrade test catches what static rules cannot (a changed function body, a privilege the old code needs, a
+  meaning change).
+- **Consequences.** New CI step and `upgrade.yml`; `docs/engineering/ci.md`, the developer guide. The 0.4.0 history
+  holds a real contract step: migration **0240** revokes the sign-in tables from `app_user`, which 0.3.6 uses to sign
+  in, so a rolling deploy from 0.3.6 to 0.4.0 breaks sign-in on the old tasks until they are replaced (AUDIT B.61, the
+  upgrade test shows it). 0.4.0 is the first Cloud deployment (nothing runs 0.3.6 in the Cloud), so this is accepted
+  and noted for the release, not split. **Later (Self-hosted, section 7a):** the backup prompt, rollback by digest,
+  the N-2 rule in the marker check and the N-2 upgrade test (M4-REL-05).
 - **Milestone.** M4 (0.4.0, Cloud beta).

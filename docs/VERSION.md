@@ -50,6 +50,15 @@ Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries col
 
 ### Added
 
+- **Safe database upgrades: the migration classifier** (M4-REL-03, ED-64; [AUDIT.md](AUDIT.md) B.61): during a deploy
+  the previous version keeps running against the new database for a few minutes, so every database change must keep
+  it working. CI now checks every new migration (after 0260) and fails one that would break the previous version
+  (dropping or renaming something, a new NOT NULL or narrower rule on existing data, a revoked privilege, ...) unless
+  it is marked as a planned "contract" step whose earlier "expand" step and release are named and checked against
+  the release tags; the failure says how to split the change (developer guide, "Writing migrations: expand and
+  contract"). A nightly **upgrade test** runs the previous release's api, worker and scheduler against the new
+  database: sign in, list assets, check out and in. No change to the app; the pre-upgrade backup prompt and rollback
+  wait for the Self-hosted edition.
 - **Full data export** (M4-SHA-02, ED-63; branch `worktree-agent-aba612b4818da9641`, [AUDIT.md](AUDIT.md) B.59): **Settings >
   Data export** lets an Administrator of the whole organisation download everything as one zip file: `README.md`,
   `manifest.json` (versions, created at, row counts), a spreadsheet (CSV) and a JSON list of every kind of record (36

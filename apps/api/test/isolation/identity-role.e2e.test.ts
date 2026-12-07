@@ -146,7 +146,13 @@ describe.skipIf(!dbEnabled || !env.identityUrl)(`the sign-in role app_identity (
           ]),
         ),
       ).toBe('42501');
-      expect(await sqlState(c.query('delete from identity.credential'))).toBe('42501');
+      // a password is deleted when an administrator changes the login's email (ED-65, migration 0280); never
+      // truncated. Checked by privilege, not by deleting every password of the database.
+      const { rows: priv } = await c.query<{ del: boolean; trunc: boolean }>(
+        `select has_table_privilege('identity.credential', 'delete') as del,
+                has_table_privilege('identity.credential', 'truncate') as trunc`,
+      );
+      expect(priv[0]).toEqual({ del: true, trunc: false });
     });
   });
 

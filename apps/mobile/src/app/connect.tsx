@@ -9,6 +9,7 @@ export default function Connect() {
     <ConnectScreen
       {...(params.server ? { initialUrl: params.server } : {})}
       {...(params.tenant ? { initialTenant: params.tenant } : {})}
+      {...(session.server ? { currentServerUrl: session.server.url } : {})}
       onConnected={async (server) => {
         await session.connect(server);
         router.replace('/sign-in');

@@ -2998,8 +2998,8 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 
 ### B.63 Software licences - 2026-12-07 (unreleased, in 0.5.1)
 
-- **Scope:** branch `worktree-agent-af485f589a7c23b9f` from `main` `94505e9`, `b3ba934` and `67d4ec1` (ED-64, the
-  migration classifier) merged in. M5-LIC-01..04. Decision ED-66. Migration 0300 (expand-only; the classifier passes it,
+- **Scope:** branch `worktree-agent-af485f589a7c23b9f` from `main` `94505e9`, `b3ba934`, `67d4ec1` (ED-64, the
+  migration classifier) and `16f71d1` (ED-65 security review, migration 0280; the asset summary fix) merged in. M5-LIC-01..04. Decision ED-66. Migration 0300 (expand-only; the classifier passes it,
   the one `DO` block marked `-- compatible:`). No new dependency.
 - **Built:** `apps/api/src/licenses` (records, key encryption with the SecretBox, the audited reveal, seats with
   assign / unassign / reassign, a person's and an asset's seats, the expiry alert settings and the daily
@@ -3024,10 +3024,10 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   - The import row report and error CSV (readable with `import:read`, every role) would have shown the key cells;
     masked as `[hidden]`.
 - **Tests:**
-  - API unit: **832** (66 files; 816 on main after ED-64, +16) (licences 11: lead-time choice, settings parsing, ids-only events, the DTO never holds the
+  - API unit: **837** after merging `16f71d1` (832 before it; +16 for the licences and their import) (licences 11: lead-time choice, settings parsing, ids-only events, the DTO never holds the
     key, schemas; importer 5).
   - API e2e, own compose project `atlic` (env file with ports 65433/65432/65025/65026/65090/65091/65310; `-p atlic`
-    and `--env-file` every time; `down -v` after): **direct 995, pooled 995, no skipped test**
+    and `--env-file` every time; `down -v` after): **direct 998, pooled 998 after merging `16f71d1` (995 each before it), no skipped test**
     (`assert-no-skips`). New: `test/licenses/licenses.e2e.test.ts` (10): the key in no read, list, audit row,
     event, notification or stored plaintext; reveal for Administrator and Asset manager, 403 for Viewer, Technician,
     Auditor; key change and removal audited as `key_changed`; seats for a person and an asset, a second seat of one
@@ -3043,8 +3043,9 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   - Speed (`test/perf/licenses-perf.e2e.test.ts`, 5,000 licences, 50,000 seats, direct, a shared developer machine,
     budgets not enforced without `PERF=1`): list 16 ms, by expiry 15 ms, over-assigned filter 124 ms, free-seats filter
     96 ms, expiring 16 ms, search 15 ms, the seats of one licence 12 ms, one assignment 40 ms.
-  - Web: unit **1114** (99 files); mock e2e (static export, full suite with axe) **950 passed**; turbo `lint typecheck test build`
-    24/24; `format:check` clean.
+  - Web: unit **1116** after the merge (1114 before); mock e2e (static export, full suite with axe) **950 passed**
+    (before merging `16f71d1`; not run again after it); turbo `lint typecheck test build` 24/24 after the merge;
+    `format:check` clean; the migration classifier OK with 0280 and 0300; Prisma schema without drift.
 - **Not verified:**
   - CI on GitHub; the real-stack web e2e (`e2e-real`) and the phone app (no licence on the phone's asset card yet).
   - No log-capture test: the key is never passed to a logger (code review; pino request logs do not log bodies).

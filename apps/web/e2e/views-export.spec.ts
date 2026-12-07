@@ -21,7 +21,10 @@ test.describe('saved views', () => {
     await save.getByRole('button', { name: 'Save view' }).click();
     await expect(page.getByRole('combobox', { name: 'View' })).toContainText('Tablets');
 
+    // a reload keeps the filter in the address (AT-019); a fresh visit starts from all assets
     await page.reload();
+    await expect(range(page)).toHaveText('Showing 1-19 of 19');
+    await page.goto('/assets');
     await expect(range(page)).toHaveText('Showing 1-50 of 195');
     await choose(page, page.getByRole('combobox', { name: 'View' }), 'Tablets', true);
     await expect(range(page)).toHaveText('Showing 1-19 of 19');

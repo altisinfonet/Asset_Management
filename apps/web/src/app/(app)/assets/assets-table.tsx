@@ -166,7 +166,6 @@ export function AssetsTable() {
       searchSettled.current = true;
       return;
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- debounced text drives the query
     update({ q: debouncedSearch });
   }, [debouncedSearch, update]);
 

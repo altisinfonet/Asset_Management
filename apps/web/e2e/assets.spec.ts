@@ -455,7 +455,8 @@ test.describe('create, edit and clone (M1-WEB-08)', () => {
     await page.getByLabel('Serial number').fill('QA-SERIAL-1');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'QA Edited', level: 1 })).toBeVisible();
-    await expect(page.getByText('QA-SERIAL-1')).toBeVisible();
+    await expect(page.getByText('QA-SERIAL-1').first()).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Breadcrumbs' })).toContainText('AT-00125');
   });
 
   test('a stale edit (412) offers to reload and keeps my changes when asked', async ({ page }) => {

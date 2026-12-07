@@ -119,16 +119,44 @@ export function qrMatrix(text: string): QrMatrix {
 
 // ------------------------------------------------------------------------------------- text
 
-/** Characters Helvetica (WinAnsi) can print; everything else becomes `?`. */
+/**
+ * Characters Helvetica (WinAnsi) can print. A Latin letter outside it prints as its base letter
+ * (`Ą` -> `A`, `ł` -> `l`, AT-035: "Łódź" reads "Lodz", not "?ódz"); everything else becomes `?`
+ * (CJK, Cyrillic, emoji: the standard fonts cannot draw them, ADR 0007; the QR still carries the tag).
+ */
 const WIN_ANSI_EXTRA = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ'.split(''));
+/** Latin letters with a stroke or other mark that Unicode does not decompose. */
+const BASE_LETTER: Record<string, string> = {
+  Ł: 'L',
+  ł: 'l',
+  Đ: 'D',
+  đ: 'd',
+  Ħ: 'H',
+  ħ: 'h',
+  ı: 'i',
+  Ŀ: 'L',
+  ŀ: 'l',
+  Ŧ: 'T',
+  ŧ: 't',
+  Ŋ: 'N',
+  ŋ: 'n',
+  ĸ: 'k',
+};
+const inWinAnsi = (ch: string): boolean => {
+  const c = ch.codePointAt(0)!;
+  return (c >= 0x20 && c <= 0x7e) || (c >= 0xa0 && c <= 0xff) || WIN_ANSI_EXTRA.has(ch);
+};
 export function toWinAnsi(text: string): string {
   let out = '';
   for (const ch of text.normalize('NFC')) {
     const c = ch.codePointAt(0)!;
     if (c === 0x09 || c === 0x0a || c === 0x0d) out += ' ';
-    else if ((c >= 0x20 && c <= 0x7e) || (c >= 0xa0 && c <= 0xff) || WIN_ANSI_EXTRA.has(ch)) {
-      out += ch;
-    } else out += '?';
+    else if (inWinAnsi(ch)) out += ch;
+    else if (BASE_LETTER[ch]) out += BASE_LETTER[ch];
+    else {
+      const base = ch.normalize('NFD').replace(/\p{M}/gu, '');
+      out += base.length === 1 && base !== ch && inWinAnsi(base) ? base : '?';
+    }
   }
   return out.replace(/\s+/g, ' ').trim();
 }

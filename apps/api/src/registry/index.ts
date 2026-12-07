@@ -74,6 +74,7 @@ export {
 } from './catalog-services.js';
 export {
   assetCreateSchema,
+  assetListSchema,
   assetUpdateSchema,
   type AssetCreate,
   type AssetUpdate,

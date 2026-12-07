@@ -1,4 +1,4 @@
-import { Injectable, type PipeTransform } from '@nestjs/common';
+import { Injectable, type ArgumentMetadata, type PipeTransform } from '@nestjs/common';
 import type { ZodError, ZodType, z } from 'zod';
 import { ApiProblem, type FieldError } from './problem.js';
 
@@ -20,9 +20,15 @@ function fieldCode(issue: ZodError['issues'][number]): string {
  * `query:<name>` for query parameters and `path:<name>` for path parameters (pointer = first path
  * segment only, so nested query objects still point at the parameter the client sent).
  */
-export function fieldErrorsFromZod(error: ZodError, source: ValidationSource): FieldError[] {
+export function fieldErrorsFromZod(
+  error: ZodError,
+  source: ValidationSource,
+  name?: string,
+): FieldError[] {
   return error.issues.map((issue) => {
-    const path = issue.path.map(String);
+    // a pipe bound to one parameter (`@Param('id', pipe)`) validates a bare value: its issues have no
+    // path, so the parameter's own name is the pointer (AT-016: "path:" named nothing)
+    const path = issue.path.length > 0 ? issue.path.map(String) : name ? [name] : [];
     let pointer: string;
     if (source === 'body') pointer = path.length ? `/${path.map(escapePointer).join('/')}` : '/';
     else if (source === 'query') pointer = `query:${path[0] ?? ''}`;
@@ -48,10 +54,10 @@ export class ZodValidationPipe<S extends ZodType> implements PipeTransform<unkno
     private readonly source: ValidationSource = 'body',
   ) {}
 
-  transform(value: unknown): z.output<S> {
+  transform(value: unknown, metadata?: ArgumentMetadata): z.output<S> {
     const result = this.schema.safeParse(value);
     if (result.success) return result.data;
-    const errors = fieldErrorsFromZod(result.error, this.source);
+    const errors = fieldErrorsFromZod(result.error, this.source, metadata?.data);
     if (this.source === 'body') {
       throw new ApiProblem({
         code: 'validation',

@@ -221,12 +221,24 @@ export class CustodyService extends RegistryBase {
     auth: AuthContext,
     assetId: string,
     ifMatch: IfMatch,
-    body: CheckinBody,
+    request: CheckinBody,
+    opts: { loanHome?: boolean } = {},
   ): Promise<CustodyResult> {
     return this.tx(auth, async (trx) => {
       const current = await this.lock(trx, assetId, ifMatch);
       assertAssetAction('checkin', stateOf(current));
       const open = current.assignment!;
+      let body = request;
+      // AT-003: a loan checked in here without a place goes back to its pool's home location, as
+      // `POST /v1/loans/return` does (which resolves the home itself and passes `loanHome: false`)
+      if (
+        open.loaner_pool_id &&
+        body.checkin_location_id === undefined &&
+        opts.loanHome !== false
+      ) {
+        const home = await this.poolHome(trx, open.loaner_pool_id);
+        if (home) body = { ...body, checkin_location_id: home };
+      }
 
       const errors: FieldError[] = [];
       if (body.checkin_location_id) {
@@ -910,6 +922,20 @@ export class CustodyService extends RegistryBase {
       throw problem.conflict('The custody period was closed by another request. Reload and retry.');
     }
     return (await loadAssignment(trx, assignmentId))!;
+  }
+
+  /**
+   * The home location of a loaner pool when it is still live and inside the caller's scope, else null
+   * (a gone home never fails a check-in; a device is never moved out of the scope, ED-26).
+   */
+  private async poolHome(trx: Tx, poolId: string): Promise<string | null> {
+    const pool = await trx.loaner_pool.findUnique({
+      where: { id: poolId },
+      select: { home_location_id: true },
+    });
+    if (!pool?.home_location_id) return null;
+    const location = await this.scopedLocation(trx, pool.home_location_id);
+    return location && !location.archived_at ? location.id : null;
   }
 
   /** A location a custody action may name: outside the location scope it does not exist (ED-26). */

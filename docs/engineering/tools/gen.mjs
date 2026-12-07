@@ -1890,7 +1890,7 @@ addOp('/v1/assets/{id}/checkout', 'post', {
 });
 addOp('/v1/assets/{id}/checkin', 'post', {
   tag: 'Custody', id: 'checkinAsset', summary: 'Check in an asset', perm: 'asset:checkin', params: [ID], ifMatchOptional: true, idem: 'required',
-  description: 'Closes the open custody period (409 `asset-not-checked-out` if none) and optionally moves the asset and sets a new status.',
+  description: 'Closes the open custody period (409 `asset-not-checked-out` if none) and optionally moves the asset and sets a new status. A loan from a loaner pool checked in here without `checkin_location_id` goes back to the home location of the pool (when it is live and inside the location scope of the caller), as `POST /v1/loans/return` does; a named location still wins.',
   body: jsonBody(S('CheckinRequest'), false),
   problems: { 409: { codes: ['asset-not-checked-out', 'conflict', 'idempotency-key-in-flight'], text: 'The asset has no open check-out, or a request with the same Idempotency-Key is still running.' } },
   success: { 200: okResp(200, 'Checked in. Returns the updated asset and the closed assignment; `ETag` is the new version of the asset.', S('CustodyResult'), { etag: true }) },
@@ -2693,7 +2693,7 @@ S_.Me.required.push('mfa_policy');
 
 // ---- M2-REG-02: CSV export of lists
 {
-  const FILTER_NOTE = 'The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`).';
+  const FILTER_NOTE = 'The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row.';
   S_.ExportCreate = obj({
     resource: en(['assets', 'people', 'locations', 'stocktake_items']),
     format: en(['csv'], { default: 'csv' }),

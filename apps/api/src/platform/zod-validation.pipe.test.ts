@@ -71,6 +71,21 @@ describe('ZodValidationPipe', () => {
     expect(err.errors?.[0]?.pointer).toBe('path:id');
   });
 
+  it('params: a pipe bound to one parameter names it (AT-016), not a blank "path:"', () => {
+    const pipe = new ZodValidationPipe(z.uuid(), 'params');
+    let err: ApiProblem | undefined;
+    try {
+      pipe.transform('not-a-uuid', { type: 'param', data: 'id' });
+    } catch (e) {
+      err = e as ApiProblem;
+    }
+    expect(err?.getStatus()).toBe(400);
+    expect(err?.errors?.[0]?.pointer).toBe('path:id');
+    expect(err?.detail).toMatch(/^Path parameter "id": /);
+    // without the metadata (a direct call) the old pointer stays
+    expect(failure(pipe, 'x').errors?.[0]?.pointer).toBe('path:');
+  });
+
   it('fieldErrorsFromZod maps format failures to the stable `format`/`pattern` codes', () => {
     const r = z.object({ id: z.uuid(), email: z.email() }).safeParse({ id: 'x', email: 'y' });
     expect(fieldErrorsFromZod(r.error!, 'body').map((e) => e.code)).toEqual(['format', 'format']);

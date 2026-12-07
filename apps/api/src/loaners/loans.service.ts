@@ -407,6 +407,8 @@ export class LoansService extends RegistryBase {
                 ...(body.condition ? { condition: body.condition } : {}),
                 ...(body.note ? { note: body.note } : {}),
               },
+              // the place was decided above (an explicit null keeps the device where it is)
+              { loanHome: false },
             );
             return item(res);
           }),

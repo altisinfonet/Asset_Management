@@ -52,7 +52,7 @@ import {
   withStatus,
   splitCustomFieldParams,
 } from './asset-queries.js';
-import { AssetTagService, tagExists } from './asset-tags.js';
+import { AssetTagService, takenTag } from './asset-tags.js';
 import { ScanResolverRegistry } from './scan-resolvers.js';
 import { ScanResolveThrottle } from './scan-throttle.js';
 import { mergeCustomData, missingRequired, validateProvided } from './custom-fields.js';
@@ -460,7 +460,8 @@ export class AssetsFacade extends RegistryBase {
     let tag = '';
     if (manual) {
       tag = body.asset_tag!;
-      if (await tagExists(trx, tag)) throw this.tagTaken(tag, pointerBase);
+      const taken = await takenTag(trx, tag);
+      if (taken) throw this.tagTaken(taken, pointerBase);
     }
     // M2-IMP-04: a dry run stops here, after every check and before the first write (an automatic tag is
     // only allocated on the real path: there is nothing to number).

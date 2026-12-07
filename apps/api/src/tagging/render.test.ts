@@ -80,6 +80,15 @@ describe('code helpers', () => {
     expect(toWinAnsi('a\tb\nc')).toBe('a b c');
     expect(toWinAnsi('  \u0007 ')).toBe('?');
   });
+
+  it('a Latin letter outside WinAnsi prints as its base letter, not "?" (AT-035)', () => {
+    // the report's own sample: Polish letters were "?", the rest stays as before
+    expect(toWinAnsi('日本語 ĄŁ 😀 Ünï')).toBe('??? AL ? Ünï');
+    expect(toWinAnsi('Łódź, Đorđe, Şişli, Čapek')).toBe('Lódz, Dorde, Sisli, Capek');
+    expect(toWinAnsi('SN-ü')).toBe('SN-ü');
+    // Cyrillic and Greek have no Latin base: still "?"
+    expect(toWinAnsi('Жук Ω')).toBe('??? ?');
+  });
 });
 
 describe('template geometry', () => {

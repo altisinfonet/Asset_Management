@@ -144,7 +144,15 @@ export class AssetTagService extends RegistryBase {
 }
 
 export async function tagExists(trx: Tx, tag: string): Promise<boolean> {
-  const rows = await trx.$queryRaw<Array<{ one: number }>>`
-    select 1 as one from app.asset where asset_tag_key = lower(${tag}) limit 1`;
-  return rows.length > 0;
+  return (await takenTag(trx, tag)) !== null;
+}
+
+/**
+ * The tag as it is stored when an asset (live or archived: a tag is never reused, ED-12) already has
+ * `tag` ignoring case, else null. The conflict names the stored spelling, not what was typed (AT-017).
+ */
+export async function takenTag(trx: Tx, tag: string): Promise<string | null> {
+  const rows = await trx.$queryRaw<Array<{ asset_tag: string }>>`
+    select asset_tag from app.asset where asset_tag_key = lower(${tag}) limit 1`;
+  return rows[0]?.asset_tag ?? null;
 }

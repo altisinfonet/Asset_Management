@@ -23,7 +23,7 @@ import {
   type OutboxPublisher,
   type StorageAdapter,
 } from '../ports/index.js';
-import { AssetsFacade, RegistryBase } from '../registry/index.js';
+import { AssetsFacade, RegistryBase, assetListSchema } from '../registry/index.js';
 import { StocktakesService, itemListSchema } from '../stocktakes/index.js';
 import {
   TenancyService,
@@ -133,6 +133,18 @@ export class ExportsService extends RegistryBase {
           pointer: `/filters/${k}`,
           message: 'paging and presentation parameters do not apply to an export',
           code: 'invalid',
+        })),
+      );
+    }
+    const unknown = unknownFilters(body.resource, Object.keys(body.filters));
+    if (unknown.length > 0) {
+      // AT-006: a list ignores a query parameter it does not know, so a misspelled filter would export
+      // every row; an export refuses it instead
+      throw problem.validation(
+        unknown.map((k) => ({
+          pointer: `/filters/${k}`,
+          message: `is not a filter of the ${body.resource} list`,
+          code: 'unknown-filter',
         })),
       );
     }
@@ -310,6 +322,20 @@ export class ExportsService extends RegistryBase {
       throw err;
     }
   }
+}
+
+/** The filter names each export accepts: the query parameters of its list (custom fields as `cf[key]`). */
+const KNOWN_FILTERS: Record<ExportResource, ReadonlySet<string>> = {
+  assets: new Set(Object.keys(assetListSchema.shape)),
+  people: new Set(Object.keys(personListSchema.shape)),
+  locations: new Set(Object.keys(locationListSchema.shape)),
+  stocktake_items: new Set([...Object.keys(itemListSchema.shape), 'stocktake_id']),
+};
+
+/** The names in `keys` that the list of `resource` does not know. */
+export function unknownFilters(resource: ExportResource, keys: readonly string[]): string[] {
+  const known = KNOWN_FILTERS[resource];
+  return keys.filter((k) => !known.has(k) && !(resource === 'assets' && /^cf\[[^\]]+\]$/.test(k)));
 }
 
 function invalid(issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>): ApiProblem {

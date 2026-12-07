@@ -2924,6 +2924,62 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   - Whether the code really stopped using what a `-- contract:` marker says: the marker states it, review checks it.
   - Meaning changes of a column (same type, new values or units) are invisible to the classifier.
 
+### B.63 Software licences - 2026-12-07 (unreleased, in 0.5.1)
+
+- **Scope:** branch `worktree-agent-af485f589a7c23b9f` from `main` `94505e9`, `b3ba934` and `67d4ec1` (ED-64, the
+  migration classifier) merged in. M5-LIC-01..04. Decision ED-66. Migration 0300 (expand-only; the classifier passes it,
+  the one `DO` block marked `-- compatible:`). No new dependency.
+- **Built:** `apps/api/src/licenses` (records, key encryption with the SecretBox, the audited reveal, seats with
+  assign / unassign / reassign, a person's and an asset's seats, the expiry alert settings and the daily
+  `expiry.alerts` job, CLI `alerts:expiry`); notification types `license.expiring`, `asset.warranty_expiring`
+  (subscriptions, templates, org-wide recipients for licences); permissions `license:read` (every built-in role),
+  `license:manage` and `license:reveal` (Asset manager; org-only); the data export catalogue (`licenses`,
+  `license_seats`; `expiry_alert` not exported; the key excluded); the importer (`license`, `license_seat`; the key
+  `[hidden]` in row reports and error files); category / manufacturer / vendor archive refused while a licence uses
+  them; the grant rule of ED-26 now checks what an assignment confers (a location-scoped grant never carries the
+  org-only permissions). Web: Licences list and page, seat dialogs, Show key, the Licences card on assets and people,
+  Expiry alerts settings, licence categories, the two import types, the mock API and `e2e/licenses.spec.ts`. Contract:
+  tag Licenses, 14 operations (262 in all), `no-free-seat`; openapi.yaml, API.md and the api-client regenerated
+  (Redocly valid, `gen-api-md --check` and `generate:check` clean).
+- **Found and fixed on the way:**
+  - `license:read` was first org-only; the full suite then failed two ED-26 tests: a user manager whose other roles are
+    limited to a site could no longer grant the Technician role at that site, nor manage a Viewer, because both roles
+    now carry `license:read`. Fixed by making reading licences scoped (seats outside the scope hidden) and by checking
+    a location-scoped grant against the permissions it really confers.
+  - The seat guard trigger (a seat keeps its licence and holder) ran BEFORE the foreign keys, so the catalogue FK probe
+    saw 23514 instead of 23503; it is an AFTER trigger now (the RI triggers fire first by name).
+  - The licence list sorted by expiry needed a non-null keyset key: a generated `expiry_sort` (perpetual last).
+  - The import row report and error CSV (readable with `import:read`, every role) would have shown the key cells;
+    masked as `[hidden]`.
+- **Tests:**
+  - API unit: **832** (66 files; 816 on main after ED-64, +16) (licences 11: lead-time choice, settings parsing, ids-only events, the DTO never holds the
+    key, schemas; importer 5).
+  - API e2e, own compose project `atlic` (env file with ports 65433/65432/65025/65026/65090/65091/65310; `-p atlic`
+    and `--env-file` every time; `down -v` after): **direct 995, pooled 995, no skipped test**
+    (`assert-no-skips`). New: `test/licenses/licenses.e2e.test.ts` (10): the key in no read, list, audit row,
+    event, notification or stored plaintext; reveal for Administrator and Asset manager, 403 for Viewer, Technician,
+    Auditor; key change and removal audited as `key_changed`; seats for a person and an asset, a second seat of one
+    holder 409, over-assignment 409 `no-free-seat`; unassign, reassign, history, archive refused with seats;
+    lowering seats -> over-assigned, the filters and the expiry sort with a cursor; **40 concurrent assignments on 7
+    seats: exactly 7 succeed, 33 `no-free-seat`, 7 rows**; the database refuses a seat beyond the licence and a
+    reopened seat; a site-limited reader sees only its seats and cannot manage or reveal; alerts once per lead time,
+    the 30-day alert for 25 days left, the 7-day one later, re-armed by a renewal, off with empty lists, notifications
+    in the bell; catalogue records used by a licence cannot be archived. `test/importer/license-import.e2e.test.ts`
+    (3). Extended: route replay (14 licence routes, A's licence, seats and alert row unchanged), scope replay, the
+    data export (licences and seats in the archive, no key column, the key text nowhere), retention (purge counts the
+    three tables; an erased person's seat stays, reads "Erased person").
+  - Speed (`test/perf/licenses-perf.e2e.test.ts`, 5,000 licences, 50,000 seats, direct, a shared developer machine,
+    budgets not enforced without `PERF=1`): list 16 ms, by expiry 15 ms, over-assigned filter 124 ms, free-seats filter
+    96 ms, expiring 16 ms, search 15 ms, the seats of one licence 12 ms, one assignment 40 ms.
+  - Web: unit **1114** (99 files); mock e2e (static export, full suite with axe) **950 passed**; turbo `lint typecheck test build`
+    24/24; `format:check` clean.
+- **Not verified:**
+  - CI on GitHub; the real-stack web e2e (`e2e-real`) and the phone app (no licence on the phone's asset card yet).
+  - No log-capture test: the key is never passed to a logger (code review; pino request logs do not log bodies).
+  - The upgrade test (ED-64) of 0.4.0 code against this schema (classifier only).
+  - The import keeps the key in clear in the uploaded file and the importer's staged rows until the import's retention
+    (30 days) or the commit clears them (ED-66, ED-25).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

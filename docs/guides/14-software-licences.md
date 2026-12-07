@@ -1,0 +1,89 @@
+# 14. Software licences
+
+Record the software your organisation pays for, give its seats to people or devices, keep the licence key safe and be
+told before a licence runs out (and before a device's warranty ends). Written for **version 0.5.1** (unreleased); no
+screenshots yet.
+
+**Who can do what**
+
+| Role          | See licences and seats | Add, edit, give and free seats | Show a licence key |
+| ------------- | ---------------------- | ------------------------------ | ------------------ |
+| Administrator | yes                    | yes                            | yes                |
+| Asset manager | yes                    | yes                            | yes                |
+| Technician    | yes                    | no                             | no                 |
+| Auditor       | yes                    | no                             | no                 |
+| Viewer        | yes                    | no                             | no                 |
+
+Licences belong to the whole organisation. Somebody whose role is limited to one site (guide 6) sees every licence,
+but only the seats held by the people and devices of that site, and cannot add, edit, give seats or show a key (even an
+Administrator limited to a site).
+
+## Before you start
+
+- Optional: a licence category (**Settings > Categories**, kind **Licence**), a publisher (**Manufacturers**) and the
+  vendor you bought from (**Vendors**). You can add a licence without any of them.
+- The people and devices that will get seats are already in the tracker (guides 1 and 7).
+
+## Steps
+
+### Add a licence
+
+1. Open **Licences** in the menu and choose **New licence**.
+2. Fill in **Product** (for example "Adobe Creative Cloud") and **Seats** (how many people or devices may use it).
+   Add the **Publisher**, **Vendor**, **Order number**, **Purchase date**, **Purchase cost** and **Expiry date** if you
+   have them. Leave **Expiry date** empty for a licence that does not end.
+3. Paste the key into **Licence key** if there is one. It is stored encrypted and is never shown in a list.
+4. Choose **Create licence**.
+
+### Give seats
+
+1. Open the licence. The top says how many seats are used, for example "3 of 25 seats used".
+2. Choose **Assign seat**, pick a **Person** or a **Device**, add a note if you like, and choose **Assign seat**.
+3. A person or a device gets at most one seat of a licence. When every seat is in use the tracker says
+   "All 25 seats of Adobe Creative Cloud are in use..." and gives no seat: free one first, or raise **Seats**.
+4. To take a seat back choose **Free seat**; to hand it to somebody else in one step choose **Give to someone else**.
+   Both stay in the **History** tab.
+5. A device's page and a person's page show the licences they hold in a **Licences** card.
+
+### Show the key
+
+1. Open the licence and choose **Show key** (Administrators and Asset managers only).
+2. The key appears with a copy button. Every time somebody shows a key the audit log records who did it and when; the
+   key itself is never written to the log.
+
+### Find the licences that need attention
+
+On **Licences** use the filters: **Expiring** (within 30, 60 or 90 days), **Expired only**, **Over-assigned only**
+(more seats in use than the licence has, after you lowered **Seats** at a renewal) and **With free seats**.
+
+### Expiry and warranty alerts
+
+1. **Settings > Organisation > Expiry alerts** holds the lead times: licences 60, 30 and 7 days before they end,
+   warranties 30 days before, until you change them (up to 5 numbers each; empty = no alerts).
+2. Once a day the tracker tells the people who manage licences (and, for warranties, those who edit assets) when a
+   date comes within a lead time: in the bell and in the daily email digest. Each lead time alerts once per date; a
+   new expiry date (a renewal) starts them again.
+
+### Import licences and seats from a spreadsheet
+
+1. **Imports > New import**, choose **Licences** (download the template if you want one) and upload your file: one row
+   per licence with at least the product and the seats; a key column is imported encrypted and shows as `[hidden]` in
+   the results and the error file.
+2. Then a second import of type **Licence seats**: one row per seat with the licence (its product name) and either the
+   person (email or employee number) or the device (asset tag or serial number).
+3. As always, the dry run shows what will happen first. Rows beyond the free seats of a licence are reported as errors.
+
+## If something goes wrong
+
+- **"All N seats ... are in use"**: free a seat or edit the licence and raise **Seats**.
+- **"Over-assigned"**: the licence has fewer seats than are in use; free seats until the badge goes.
+- **No Show key button**: your role cannot see keys; ask an Administrator or an Asset manager.
+- **Archive refused**: seats are still in use; free them first (the history stays).
+- **The uploaded import file keeps the key** until the import is removed after 30 days; delete the file from your own
+  computer after the import.
+
+## Related
+
+- [1. Import your spreadsheet](01-import-your-spreadsheet.md)
+- [6. Limit a user to a site](06-limit-a-user-to-a-site.md)
+- [13. Export all your data](13-export-all-your-data.md): licences and seats are in the export, the keys are not.

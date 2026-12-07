@@ -44,6 +44,59 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.5.1) - Software licences
+
+Milestone M5, first release (M5-LIC-01..04). Not merged, not tagged. Decision ED-66; verification
+[AUDIT.md](AUDIT.md) B.63; user guide [14](guides/14-software-licences.md); founder checklist
+[m5-checklist.md](acceptance/m5-checklist.md#051-checklist-software-licences).
+
+### Added
+
+- **Software licences** (M5-LIC-01, M5-LIC-04): a **Licences** page with the product, publisher, vendor, seats used of
+  seats owned, expiry and whether a key is stored; filters **Expiring** (30, 60 or 90 days), **Expired only**,
+  **Over-assigned only**, **With free seats** and vendor; **New licence** with product, seats, publisher, vendor,
+  licence category, order number, purchase date and cost, expiry date, licensed to, notes and the licence key. API
+  `GET/POST /v1/licenses`, `GET/PATCH/DELETE /v1/licenses/{id}`, audited, with outbox events.
+- **The licence key, kept secret** (ED-66): stored encrypted with the organisation's envelope encryption, never in a
+  list, a read, the audit log, an event or the data export; **Show key** (`POST /v1/licenses/{id}/reveal-key`) for the
+  Administrator and the Asset manager only (new permission `license:reveal`), every time recorded in the audit log.
+- **Seats** (M5-LIC-02): give a seat to a person or a device, free it, give it to somebody else in one step, with the
+  history; never more seats than the licence has, also when many people assign at the same moment (409
+  `no-free-seat`); a holder has at most one seat of a licence; lowering the seats at a renewal marks the licence
+  **Over-assigned** until seats are freed. A **Licences** card on the asset and person pages
+  (`GET /v1/assets/{id}/license-seats`, `GET /v1/people/{id}/license-seats`).
+- **Expiry and warranty alerts** (M5-LIC-03): licences 60, 30 and 7 days before they end and asset warranties 30 days
+  before (Settings > Organisation > **Expiry alerts**, `GET/PUT /v1/settings/expiry-alerts`), once per lead time and
+  date, in the bell and the daily email digest (notification types **Licence expiring**, **Warranty ending**); a
+  renewal re-arms them. Daily job `expiry.alerts`; `cli alerts:expiry --slug <slug>` runs it now.
+- **Import licences and licence seats** (M5-LIC-04): two import types and templates; the key is imported encrypted and
+  shows as `[hidden]` in the results and the error file; seats by licence name and a person's email or employee
+  number or a device's tag or serial.
+- Categories can be of kind **Licence** on the web (Settings > Categories).
+
+### Changed
+
+- Permissions: every built-in role gets `license:read`; the Asset manager also `license:manage` and `license:reveal`
+  (existing organisations are updated by migration 0300). Managing licences and showing a key need an
+  organisation-wide role; a role limited to a site reads the licences and only the seats of its own people and
+  devices.
+- A category, manufacturer or vendor still used by a licence cannot be archived (`usage.licenses`).
+- The full data export (ED-63) includes `licenses.csv` and `license_seats.csv` (never the keys).
+- Contract: tag Licenses, 14 new operations (262 in all), problem code `no-free-seat`, import entity types `license`
+  and `license_seat`.
+
+### Security
+
+- Licence keys: envelope-encrypted per organisation and licence, revealed only with `license:reveal`, audited as a
+  sensitive read, `Cache-Control: no-store`.
+
+### Notes
+
+- The Free plan's limit of 25 licences (plan 8.2) is not enforced yet: it comes with billing (M6).
+- Migration 0300 (expand-only, passes the migration classifier of ED-64).
+
+---
+
 ## Unreleased (in 0.4.0) - Cloud beta
 
 Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries collect here as the M4 branches land.

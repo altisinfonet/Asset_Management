@@ -2330,9 +2330,14 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     `app.expiry_alert` (the alert ledger). All three through `create_tenant_table` (FORCE RLS, the tenant policy; the
     retention role's SELECT and DELETE through `apply_tenant_conventions`). `seats_used` is computed per request, never
     stored.
-  - **Organisation-wide.** Licences have no location: a licence's seats span every site. `license:read`,
-    `license:manage` and `license:reveal` are **org-only permissions** (a location-scoped role assignment never grants
-    them, 403); `GET /v1/assets/{id}/license-seats` keeps answering 404 for an asset outside the caller's scope.
+  - **Organisation-wide.** Licences have no location: a licence's seats span every site. `license:manage` and
+    `license:reveal` are **org-only permissions** (a location-scoped role assignment never grants them, 403).
+    `license:read` is **not** org-only, like `catalog:read`: a reader limited to a site sees every licence (with the
+    organisation-wide seat counts) but **only the seats held by people and assets inside its scope**;
+    `GET /v1/people|assets/{id}/license-seats` answer 404 for a holder outside the scope. (Making `license:read`
+    org-only was tried first: since every built-in role reads licences, a user manager whose roles are limited to a
+    site could then no longer grant or manage the Viewer and Technician roles, an ED-26 rule; the scoped read with
+    filtered seats keeps those rules and shows a site technician the licences of the devices in front of them.)
     Expiry notifications about licences go to org-wide users only; warranty notifications follow the asset's location.
   - **The key.** Encrypted by the api with the SecretBox (AES-256-GCM envelope, the data key wrapped by the master key,
     context `license-key:<tenant>:<licence>`, so a ciphertext copied to another organisation or licence cannot be

@@ -1400,14 +1400,14 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E5.2 Licences
 
 - **M5-LIC-01** - Software licence records. Size: M - Owner: Claude - Deps: M1-REG-01, M1-REG-11
-  - [ ] `license` tenant table (product, vendor, key stored envelope-encrypted, seats, purchase date/cost, expiry, notes, category kind=license); CRUD API, audit, events.
+  - [x] `license` tenant table (product, vendor, key stored envelope-encrypted, seats, purchase date/cost, expiry, notes, category kind=license); CRUD API, audit, events. (0.5.1, ED-66, B.63)
 - **M5-LIC-02** - Seat assignment. Size: M - Owner: Claude - Deps: M5-LIC-01, M2-USR-01
-  - [ ] `license_seat` assigned to a person or an asset; over-assignment refused; unassign/reassign with history; concurrent assignment cannot exceed seats (test).
+  - [x] `license_seat` assigned to a person or an asset; over-assignment refused; unassign/reassign with history; concurrent assignment cannot exceed seats (test). (0.5.1, ED-66, B.63)
 - **M5-LIC-03** - Expiry and renewal alerts. Size: M - Owner: Claude - Deps: M5-LIC-01, M2-NOT-01
-  - [ ] Scheduler emits `license.expiring` at configurable lead times (for example 60/30/7 days) once each; included in digests; warranty-expiry alerts for assets added on the same mechanism.
+  - [x] Scheduler emits `license.expiring` at configurable lead times (for example 60/30/7 days) once each; included in digests; warranty-expiry alerts for assets added on the same mechanism. (0.5.1, ED-66, B.63)
 - **M5-LIC-04** - Licence UI and CSV import. Size: L - Owner: Both - Deps: M5-LIC-02, M2-IMP-08
-  - [ ] List/detail/seat management UI, filter by expiring/over-assigned; licence key reveal is permission-gated and audited.
-  - [ ] CSV template and importer support for licences and seats.
+  - [x] List/detail/seat management UI, filter by expiring/over-assigned; licence key reveal is permission-gated and audited. (0.5.1, ED-66, B.63)
+  - [x] CSV template and importer support for licences and seats. (0.5.1, ED-66, B.63)
 
 ### E5.3 Reports and dashboard
 

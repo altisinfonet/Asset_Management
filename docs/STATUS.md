@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-07 (v0.5.1 released 2026-12-07: software licences on the web and the phone, the fixes of the external test report of 2026-12-04, and released with it: 0.4.0 Cloud beta work, the operator console, Switch organisation and the first-run set-up guide, ED-58, ED-59, ED-60; 0.3.7 built, unreleased: web camera scanning, **Scan with camera** in the scan panel, stocktake counting and the loan desk with the browser's detector or a ZXing WebAssembly fallback, ED-57; v0.3.6: the app redesigned to the founder's design, System / Light / Dark and eight accent colours on Me, five tabs with Assets and a raised Scan button, Home counts and a 12-week trend from the new `GET /v1/assets/summary`, ED-55; v0.3.5: stocktake on the phone and the web: count a room, a saved filter or a category by scanning, several people at once, finish with mark lost or move through the asset services, the variance CSV, stocktake permissions never for the Viewer, migration 0230, ED-51, ED-52, ED-53; a checked-out asset found during a count reads "Checked out, found here" with Check in here and never a Move to where it is registered, Flag for review on the server, migration 0231, ED-54; with it the picture clean-up, ED-48; v0.3.4: loans and returns by scanning on the phone with the web desk's rules, the repair log on the phone, quick-create from an unknown scan for asset managers, the card's repairs and custody photos, every write through the retry queue, ED-49, ED-50; check-out and check-in photos on the web; v0.3.3: check out, check in and transfer from the phone with photos, Undo and a retry queue that sends an action exactly once after a dropped connection, ED-47; v0.3.2: scan a label with the phone's camera and see the asset card, not found without a leak, scan timings, ED-45; the asset's photo in the web form and page, ED-46; v0.3.1: the first M3 release: the Expo app in Expo Go, connect by address or setup QR, mobile sign-in with PKCE and rotating refresh tokens, a role-aware home, ED-44; v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
+_Last updated: 2026-12-07 (v0.5.1 released 2026-12-07: software licences on the web and the phone, the fixes of the external test report of 2026-12-04, and released with it: 0.4.0 Cloud beta work, the operator console, Switch organisation and the first-run set-up guide, ED-58, ED-59, ED-60; 0.3.7 released in v0.5.1: web camera scanning, **Scan with camera** in the scan panel, stocktake counting and the loan desk with the browser's detector or a ZXing WebAssembly fallback, ED-57; v0.3.6: the app redesigned to the founder's design, System / Light / Dark and eight accent colours on Me, five tabs with Assets and a raised Scan button, Home counts and a 12-week trend from the new `GET /v1/assets/summary`, ED-55; v0.3.5: stocktake on the phone and the web: count a room, a saved filter or a category by scanning, several people at once, finish with mark lost or move through the asset services, the variance CSV, stocktake permissions never for the Viewer, migration 0230, ED-51, ED-52, ED-53; a checked-out asset found during a count reads "Checked out, found here" with Check in here and never a Move to where it is registered, Flag for review on the server, migration 0231, ED-54; with it the picture clean-up, ED-48; v0.3.4: loans and returns by scanning on the phone with the web desk's rules, the repair log on the phone, quick-create from an unknown scan for asset managers, the card's repairs and custody photos, every write through the retry queue, ED-49, ED-50; check-out and check-in photos on the web; v0.3.3: check out, check in and transfer from the phone with photos, Undo and a retry queue that sends an action exactly once after a dropped connection, ED-47; v0.3.2: scan a label with the phone's camera and see the asset card, not found without a leak, scan timings, ED-45; the asset's photo in the web form and page, ED-46; v0.3.1: the first M3 release: the Expo app in Expo Go, connect by address or setup QR, mobile sign-in with PKCE and rotating refresh tokens, a role-aware home, ED-44; v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
 one-screen summary._
 
 Related pages: [PLAN-OVERVIEW.md](PLAN-OVERVIEW.md) (the whole plan, which feature comes when) · [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
@@ -17,9 +17,9 @@ Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 ne
 | Sprint 0 (scaffold, data model, design) | ✅     | Monorepo, API contract, design system, backlog                                            |
 | **M1** Tenancy, sign-in, asset registry | ✅     | Accepted by the founder walk-through on 2026-11-19                                        |
 | **M2** Custody, labels, import          | 🟡     | Waves 1 and 2 merged; review fixes, managed departments and location editing done (v0.2.4); wave 3 part 1 released as v0.2.5 (import backend and wizard, loaner pools, desk and dashboard, three deferred stories); location scoping for roles released as v0.2.6; isolation harness extension, performance harness, add and remove access, user guides, the ED-29 fixes and LAN access in development (ED-30) released as v0.2.7, together with the console-style dashboard and teal palette (GitHub PR #15) and the CI fix (PR #16); v0.2.8 closed the gaps found while preparing the founder walk-through (lost, found and dispose screens, bulk move, the Organisation settings page, the unlink duplicates, doc fixes) and added the import test corpus and the walk-through checklist; v0.2.9 fixed what an automated run of that checklist found (saved views, print labels for an import, five import rules, the scan box keeps focus, checklist and guide text); v0.2.10 polished the importer (Unicode text and .tsv files, IMP-10; rupee prices; uniqueness errors that name the record; row counts on Match values; "Nothing to change" on an unchanged re-import; ED-40); v0.2.11 reads the currency a price column's title names ("Price (Rs)", ED-41); v0.2.12 adds model stock and receiving (units of each model by state, a minimum per model with a low-stock alert, a delivery received by serial number; REG-04, ED-42); v0.2.13 to v0.2.15 followed founder reports (tidy asset list filters; accessory and consumable categories on screen and deleted files removed from the storage, ED-43; copy on a LAN address; a polished sign-in and two-step verification). **All M2 features are built and released.** The founder acceptance (M2-UX-01) and the real-file import trial (IMP-09) are **deferred until the founder has the hardware (USB scanner, label stock, printer) and real files** 👤: only the founder's five steps remain (17, 19, 28, 37 on a real device, wrap-up) |
-| **M3** Expo mobile app                  | 🟡     | Started 2026-11-30. **0.3.1 released** (2026-12-01): the app foundation in `apps/mobile` (Expo SDK 58, runs in Expo Go), mobile sign-in with PKCE and rotating refresh tokens (phones listed and signed out with the browsers), connect to a server by address or by the setup QR of Settings > Organisation, sign-in on the phone with the 6-digit code, a role-aware home (MOB-01, AUTH-01, MOB-03, MOB-04, MOB-05; ED-44, ADR 0012); the founder's Android run of its checklist passed. **0.3.2 released** (2026-12-01): scan a label (QR, Code128, DataMatrix) with the phone's camera and see the asset card with the actions of the role, unknown, foreign and out-of-scope labels read "No asset with that label", scan timings on the Me tab (SCAN-01, SCAN-02; ED-45; no API change); with it the two fixes of the automated checklist run and CI green part 2 (B.42). The founder's phone run of its checklist passed (steps 1-17). **0.3.3 released** (2026-12-01): check-out, check-in and transfer from the card with the web's rules, photos taken or chosen on the phone, a done screen with Undo, conflicts explained, and a retry queue that keeps an action when no answer came back and sends it exactly once when the connection returns (FLOW-01, FLOW-02, FLOW-03; ED-47; no API change). The founder's phone run of its checklist (2026-12-02): steps 1-19 OK ("more or less"; issues to be reported later), the airplane-mode check-in queued and sent. **0.3.4 released** (2026-12-02): loaner quick flows (pools with counts, quick check-out by badge and scanned devices, lend next available, bulk check-in, overdue badges), the repair log (log and close with cost and photos), quick-create from an unknown scan for asset managers, the card's repairs and last check-out and check-in photos, every write through the retry queue (FLOW-04, FLOW-05, FLOW-06; ED-49, ED-50; no API change); with it the web's check-out and check-in photos (B.45). The founder's phone check is the [0.3.4 section of m3-checklist.md](acceptance/m3-checklist.md#034-checklist-loans-repairs-quick-create) 👤. **0.3.5 released** (2026-12-02): stocktake on the phone and the web (a place, a saved filter or a category snapshotted at the start; scans found / unexpected / unknown, never counted twice with several phones; Found / Missing by hand; finish with mark lost, move or ignore through the asset services; the variance CSV; STK-01, STK-02, STK-03; ED-51, ED-52, ED-53; migration 0230, two new permissions, never for the Viewer; no new app module; folded in after the founder's first stocktake: a checked-out asset found during a count reads "Checked out, found here" with the holder, Check in here, never a Move to where it is registered, Flag for review on the server, ED-54, migration 0231), with the picture clean-up (ED-48, migration 0220). The founder's check is the [0.3.5 section of m3-checklist.md](acceptance/m3-checklist.md#035-checklist-stocktake) 👤. **0.3.6 merged** (2026-12-03, release with the Expo patch updates after 16:00 UTC; Android check by the founder "more or less OK"): the app redesigned to the founder's design (`docs/design/mobile-dark-redesign`), System / Light / Dark and eight accent colours on Me, five tabs (Home, Assets, a raised Scan button, Loaners, Me) with icons and a new Assets list, Home counts and a 12-week trend from the new `GET /v1/assets/summary` (ED-55, B.49); the founder's check is the [0.3.6 section of m3-checklist.md](acceptance/m3-checklist.md#036-checklist-the-app-redesigned) 👤. **0.3.7 merged** (2026-12-03, unreleased): web camera scanning, **Scan with camera** beside the scan panel's field, stocktake counting and the loan desk (WEB-01; ED-57, B.53; no API change); the founder's check is the [0.3.7 section of m3-checklist.md](acceptance/m3-checklist.md#037-checklist-web-camera-scanning) 👤. Then: store builds and the device test matrix (MOB-02, QA-01). Founder decisions: testing on physical phones through **Expo Go** (QR code, same Wi-Fi), no emulator; the first live deployment is the M4 Cloud beta (Cloud first, founder decision 2026-12-02, plan decision 29; this replaces "live deployment after M6") |
-| **M4** Cloud beta (first real users)    | 🟡     | **Security review before real users done** (2026-12-07, branch `worktree-agent-a28c266d03f3cfbfe`, unreleased, in 0.4.0; M4-SHA-04, ED-65, B.62; migration 0280): 1 High, 5 Medium and 5 Low findings fixed with tests, ASVS L2 self-assessment, threat model for the hosted beta, scans clean; an interim external test is recommended to the founder (F-29), see section 3b. **Retention role built** (2026-12-04, merged into `main`, unreleased, in 0.4.0; M4-DB-02, ED-62, B.58; migration 0241): months past retention dropped daily, the offboarding purge of a suspended organisation and the erasure of one person on request, by the CLI as the role `app_retention`, recorded in the operator audit, see section 3b. **Sign-in on its own database role built** (2026-12-04, branch `worktree-agent-a0e98ef464314ceb7`, not merged, in 0.4.0; M4-DB-01, ED-61, B.57; migration 0240): the role every tenant query runs as can no longer read or change a password, session or token; the new role `app_identity` cannot read tenant data, see section 3b. **Full data export built** (2026-12-04, on branch `worktree-agent-aba612b4818da9641`, unreleased, in 0.4.0; M4-SHA-02, ED-63, B.59; migration 0260): Settings > Data export gives an organisation-wide Administrator one zip of everything (CSV and JSON per kind of record, import files that round-trip into a new organisation, the original files), with progress, a notification and email, signed download links and deletion after 7 days, see section 3b. **First-run set-up guide merged** (2026-12-03, merged into `main`, unreleased, in 0.4.0; M4-TOPS-03, ED-60, B.56; migration 0233): the invited owner's first sign-in opens Settings > Set-up guide (name, currency, team, import, labels; every step skippable, reachable again from Settings), activation events recorded once and shown in the operator console, see section 3b. **Switch organisation merged** (2026-12-03, merged into `main`, unreleased, in 0.4.0; M4-TOPS-02, ED-59, B.55): one email in several organisations switches between them from the web's user menu and the phone's Me tab, see section 3b. **Operator console merged** (2026-12-03, merged into `main`, unreleased, in 0.4.0; M4-TOPS-01, ED-58, B.54): our staff sign in separately (MFA always, CLI-only accounts), list organisations with counts only (own database role, no tenant data), create one and invite its owner, resend, suspend and reactivate, with an operator audit log, see section 3b. Re-planned 2026-12-02 (Cloud first, plan decision 29): our hosted multi-tenant service in an India region, managed Postgres with a restore drill, production configuration (HTTPS, secure cookies, real email, final domain for labels, real client IP), monitoring and alerting to the founder's phone, operator console (create an organisation, invite its owner, suspend), invite-based onboarding, Switch organisation on web and phone, DPDP and legal documents, mobile app defaulting to the Cloud address; 5-10 design partners. Story mapping in [05_backlog.md](05_backlog.md) section 5 |
-| **M5** Snipe-IT importer, reports, webhooks, licences | 🟡 | **Software licences built** (2026-12-07, branch `worktree-agent-af485f589a7c23b9f`, unreleased, in 0.5.1; M5-LIC-01..04, ED-66, B.63; migration 0300): licences with an encrypted key shown only to Administrators and Asset managers (audited), seats for people and devices that never exceed the licence, expiry and warranty alerts, screens and CSV import, see section 3c. Next: the Snipe-IT importer (0.5.2), reports (0.5.3), webhooks and the audit screen (0.5.4), the complete API (0.5.5); shipped to the Cloud beta |
+| **M3** Expo mobile app                  | 🟡     | Started 2026-11-30. **0.3.1 released** (2026-12-01): the app foundation in `apps/mobile` (Expo SDK 58, runs in Expo Go), mobile sign-in with PKCE and rotating refresh tokens (phones listed and signed out with the browsers), connect to a server by address or by the setup QR of Settings > Organisation, sign-in on the phone with the 6-digit code, a role-aware home (MOB-01, AUTH-01, MOB-03, MOB-04, MOB-05; ED-44, ADR 0012); the founder's Android run of its checklist passed. **0.3.2 released** (2026-12-01): scan a label (QR, Code128, DataMatrix) with the phone's camera and see the asset card with the actions of the role, unknown, foreign and out-of-scope labels read "No asset with that label", scan timings on the Me tab (SCAN-01, SCAN-02; ED-45; no API change); with it the two fixes of the automated checklist run and CI green part 2 (B.42). The founder's phone run of its checklist passed (steps 1-17). **0.3.3 released** (2026-12-01): check-out, check-in and transfer from the card with the web's rules, photos taken or chosen on the phone, a done screen with Undo, conflicts explained, and a retry queue that keeps an action when no answer came back and sends it exactly once when the connection returns (FLOW-01, FLOW-02, FLOW-03; ED-47; no API change). The founder's phone run of its checklist (2026-12-02): steps 1-19 OK ("more or less"; issues to be reported later), the airplane-mode check-in queued and sent. **0.3.4 released** (2026-12-02): loaner quick flows (pools with counts, quick check-out by badge and scanned devices, lend next available, bulk check-in, overdue badges), the repair log (log and close with cost and photos), quick-create from an unknown scan for asset managers, the card's repairs and last check-out and check-in photos, every write through the retry queue (FLOW-04, FLOW-05, FLOW-06; ED-49, ED-50; no API change); with it the web's check-out and check-in photos (B.45). The founder's phone check is the [0.3.4 section of m3-checklist.md](acceptance/m3-checklist.md#034-checklist-loans-repairs-quick-create) 👤. **0.3.5 released** (2026-12-02): stocktake on the phone and the web (a place, a saved filter or a category snapshotted at the start; scans found / unexpected / unknown, never counted twice with several phones; Found / Missing by hand; finish with mark lost, move or ignore through the asset services; the variance CSV; STK-01, STK-02, STK-03; ED-51, ED-52, ED-53; migration 0230, two new permissions, never for the Viewer; no new app module; folded in after the founder's first stocktake: a checked-out asset found during a count reads "Checked out, found here" with the holder, Check in here, never a Move to where it is registered, Flag for review on the server, ED-54, migration 0231), with the picture clean-up (ED-48, migration 0220). The founder's check is the [0.3.5 section of m3-checklist.md](acceptance/m3-checklist.md#035-checklist-stocktake) 👤. **0.3.6 merged** (2026-12-03, release with the Expo patch updates after 16:00 UTC; Android check by the founder "more or less OK"): the app redesigned to the founder's design (`docs/design/mobile-dark-redesign`), System / Light / Dark and eight accent colours on Me, five tabs (Home, Assets, a raised Scan button, Loaners, Me) with icons and a new Assets list, Home counts and a 12-week trend from the new `GET /v1/assets/summary` (ED-55, B.49); the founder's check is the [0.3.6 section of m3-checklist.md](acceptance/m3-checklist.md#036-checklist-the-app-redesigned) 👤. **0.3.7 released in v0.5.1** (2026-12-07): web camera scanning, **Scan with camera** beside the scan panel's field, stocktake counting and the loan desk (WEB-01; ED-57, B.53; no API change); the founder's check is the [0.3.7 section of m3-checklist.md](acceptance/m3-checklist.md#037-checklist-web-camera-scanning) 👤. Then: store builds and the device test matrix (MOB-02, QA-01). Founder decisions: testing on physical phones through **Expo Go** (QR code, same Wi-Fi), no emulator; the first live deployment is the M4 Cloud beta (Cloud first, founder decision 2026-12-02, plan decision 29; this replaces "live deployment after M6") |
+| **M4** Cloud beta (first real users)    | 🟡     | **Security review before real users done** (2026-12-07, released in v0.5.1, 2026-12-07; M4-SHA-04, ED-65, B.62; migration 0280): 1 High, 5 Medium and 5 Low findings fixed with tests, ASVS L2 self-assessment, threat model for the hosted beta, scans clean; an interim external test is recommended to the founder (F-29), see section 3b. **Retention role built** (2026-12-04, released in v0.5.1, 2026-12-07; M4-DB-02, ED-62, B.58; migration 0241): months past retention dropped daily, the offboarding purge of a suspended organisation and the erasure of one person on request, by the CLI as the role `app_retention`, recorded in the operator audit, see section 3b. **Sign-in on its own database role built** (2026-12-04, branch `worktree-agent-a0e98ef464314ceb7`, not merged, in 0.4.0; M4-DB-01, ED-61, B.57; migration 0240): the role every tenant query runs as can no longer read or change a password, session or token; the new role `app_identity` cannot read tenant data, see section 3b. **Full data export built** (2026-12-04, on released in v0.5.1, 2026-12-07; M4-SHA-02, ED-63, B.59; migration 0260): Settings > Data export gives an organisation-wide Administrator one zip of everything (CSV and JSON per kind of record, import files that round-trip into a new organisation, the original files), with progress, a notification and email, signed download links and deletion after 7 days, see section 3b. **First-run set-up guide merged** (2026-12-03, released in v0.5.1, 2026-12-07; M4-TOPS-03, ED-60, B.56; migration 0233): the invited owner's first sign-in opens Settings > Set-up guide (name, currency, team, import, labels; every step skippable, reachable again from Settings), activation events recorded once and shown in the operator console, see section 3b. **Switch organisation merged** (2026-12-03, released in v0.5.1, 2026-12-07; M4-TOPS-02, ED-59, B.55): one email in several organisations switches between them from the web's user menu and the phone's Me tab, see section 3b. **Operator console merged** (2026-12-03, released in v0.5.1, 2026-12-07; M4-TOPS-01, ED-58, B.54): our staff sign in separately (MFA always, CLI-only accounts), list organisations with counts only (own database role, no tenant data), create one and invite its owner, resend, suspend and reactivate, with an operator audit log, see section 3b. Re-planned 2026-12-02 (Cloud first, plan decision 29): our hosted multi-tenant service in an India region, managed Postgres with a restore drill, production configuration (HTTPS, secure cookies, real email, final domain for labels, real client IP), monitoring and alerting to the founder's phone, operator console (create an organisation, invite its owner, suspend), invite-based onboarding, Switch organisation on web and phone, DPDP and legal documents, mobile app defaulting to the Cloud address; 5-10 design partners. Story mapping in [05_backlog.md](05_backlog.md) section 5 |
+| **M5** Snipe-IT importer, reports, webhooks, licences | 🟡 | **Software licences built** (2026-12-07, released as v0.5.1, 2026-12-07; M5-LIC-01..04, ED-66, B.63; migration 0300): licences with an encrypted key shown only to Administrators and Asset managers (audited), seats for people and devices that never exceed the licence, expiry and warranty alerts, screens and CSV import, see section 3c. Next: the Snipe-IT importer (0.5.2), reports (0.5.3), webhooks and the audit screen (0.5.4), the complete API (0.5.5); shipped to the Cloud beta |
 | **M6** Cloud launch                     | ⏳     | Billing (Stripe or Razorpay: founder decision), public self-serve sign-up, App Store / Play Store review, external pen test, hardening, docs, onboarding polish, SAML/SCIM add-on |
 | Self-hosted edition (later)             | ⏳     | Postponed 2026-12-02 (plan decision 29): built only if customers ask; the old M4 stories (Compose bundle, install/upgrade scripts, licence, signed images, Caddy image) are kept, backlog section 7a |
 
@@ -314,7 +314,7 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   web with Chrome); step 7 Not OK (the open pool's Overdue badge keeps its old count after a return); checklist text
   corrected (the demo pool lends 2 per borrower). Founder on the phone (2026-12-03): steps 18-20 (dark mode, larger
   text, TalkBack) OK. **0.3.4 done on Android** (founder, 2026-12-03); 👤 an iPhone run is still open.
-- The run's three phone-UI findings are fixed (branch `phone-ui-fixes`, unreleased, in 0.3.6; AUDIT B.51): the loan
+- The run's three phone-UI findings are fixed (released in v0.3.6; AUDIT B.51): the loan
   desk's badges follow loans and returns (step 7), offline a scanned QR label reads "the scanned label" or its tag
   instead of its long code (0.3.4 step 8, 0.3.5 step 9), and the scanner drops its old answer after **Create asset**
   or **Cancel** (steps 13-14).
@@ -387,7 +387,7 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
 - Founder's phone check of the [0.3.6 section of m3-checklist.md](acceptance/m3-checklist.md#036-checklist-the-app-redesigned)
   (2026-12-03, Android): "more or less OK"; issues or design changes to be reported later. 👤 An iPhone run is still
   open.
-- **Update required and store readiness** (merged into `main`, unreleased, in 0.3.6; ED-56, AUDIT B.52):
+- **Update required and store readiness** (released in v0.3.6; ED-56, AUDIT B.52):
   - the app sends its version with every request; when the server needs a newer one (`MOBILE_MIN_APP_VERSION`) a
     full-screen **Update required** appears (the queue is kept and sent after the update), and a dismissable "A newer
     version is available" on Home (`MOBILE_LATEST_APP_VERSION`); the API refuses an older app with `426
@@ -397,7 +397,7 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
     permissions removed, the encryption answer, Me > About with Privacy policy and Help and support links;
   - 👤 Founder: steps 18-21 of the 0.3.6 checklist (Update required on the phone by setting the variable on the stack);
     the founder's store list in store-readiness.md section 4 (F-11, F-15, F-24, F-27, F-30).
-- **Founder's change request 2026-12-03, done** (merged into `main` through branch `release-0.3.6`, unreleased, in 0.3.6; ED-55 note,
+- **Founder's change request 2026-12-03, done** (released in v0.3.6; ED-55 note,
   AUDIT B.49): eight accent colours (Rose, Purple and Graphite added) as a 4 x 2 grid of equal tiles; a splash screen
   and an in-app launch screen with a **placeholder** app mark, icon and adaptive icon (replaced by the brand, F-15).
   👤 Founder: steps 22-24 of the 0.3.6 checklist (restart Metro with `npx expo start -c` first).
@@ -405,7 +405,7 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   updates (expo 58.1.1, expo-router 58.0.34, @expo/metro-runtime 58.0.18, expo-file-system 58.0.16), installed
   after pnpm's one-day minimum release age with no exception.
 
-### 0.3.7 — web camera scanning 🟡 (merged into `main`, unreleased, in 0.3.7)
+### 0.3.7 — web camera scanning ✅ (released in v0.5.1, 2026-12-07)
 
 - **Web camera scanning** (M3-WEB-01, Should; ED-57, AUDIT B.53; no API change):
   - **Scan with camera** beside the scan panel's field (also from a phone or tablet browser), stocktake counting and
@@ -429,7 +429,7 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
 Started 2026-12-03 (Cloud first, plan decision 29). Its entries are in the 0.4.0 section (released with v0.5.1) of
 [VERSION.md](VERSION.md) as the M4 branches land.
 
-### Safe database upgrades (migration classifier) 🟡 (merged into `main`, unreleased, in 0.4.0)
+### Safe database upgrades (migration classifier) ✅ (released in v0.5.1, 2026-12-07)
 
 - **Story:** M4-REL-03, the Cloud part. Decision ED-64; verification [AUDIT.md](AUDIT.md) B.61; developer guide
   "Writing migrations: expand and contract"; [engineering/ci.md](engineering/ci.md) section 7.
@@ -440,7 +440,7 @@ Started 2026-12-03 (Cloud first, plan decision 29). Its entries are in the 0.4.0
   0.4.0 cannot be rolled out over a running 0.3.6 without a sign-in outage (accepted: 0.4.0 is the first Cloud deploy).
 - **Not built:** the Self-hosted parts (backup prompt, rollback by digest, N-2 direct upgrades), section 7a.
 
-### Security review before real users 🟡 (merged into `main`, unreleased, in 0.4.0)
+### Security review before real users ✅ (released in v0.5.1, 2026-12-07)
 
 - **Story:** M4-SHA-04. Decision ED-65; verification [AUDIT.md](AUDIT.md) B.62; migration 0280; report and ASVS L2
   self-assessment [engineering/security-review-2026-12.md](engineering/security-review-2026-12.md); threat model
@@ -456,7 +456,7 @@ Started 2026-12-03 (Cloud first, plan decision 29). Its entries are in the 0.4.0
   report); pin GitHub Actions by SHA (SR-14); dev compose ports on 127.0.0.1 (SR-15); `SCAN_REQUIRED=true` and the
   real `WEB_BASE_URL` in the Cloud configuration (SR-17).
 
-### Retention, offboarding and erasure 🟡 (merged into `main`, unreleased, in 0.4.0)
+### Retention, offboarding and erasure ✅ (released in v0.5.1, 2026-12-07)
 
 - **Story:** M4-DB-02 (after ED-06; serves M4-CLD-03). Decision ED-62; verification [AUDIT.md](AUDIT.md) B.58; migration
   0241; runbook [engineering/database-roles.md](engineering/database-roles.md) section 4.
@@ -475,7 +475,7 @@ Started 2026-12-03 (Cloud first, plan decision 29). Its entries are in the 0.4.0
 - 👤 Founder: the retention steps of the
   [0.4.0 database roles and retention section of m4-checklist.md](acceptance/m4-checklist.md#040-checklist-database-roles-and-retention).
 
-### Sign-in on its own database role 🟡 (merged into `main`, unreleased, in 0.4.0)
+### Sign-in on its own database role ✅ (released in v0.5.1, 2026-12-07)
 
 - **Story:** M4-DB-01 (closes ED-05). Decision ED-61; verification [AUDIT.md](AUDIT.md) B.57; migration 0240; runbook
   [engineering/database-roles.md](engineering/database-roles.md).
@@ -490,7 +490,7 @@ Started 2026-12-03 (Cloud first, plan decision 29). Its entries are in the 0.4.0
     operator console unchanged for people (the full API suite, both ways).
 - 👤 Founder: `docker compose up -d --build`, then the
   [0.4.0 database roles section of m4-checklist.md](acceptance/m4-checklist.md#040-checklist-database-roles-and-retention).
-### Full data export 🟡 (merged into `main`, unreleased, in 0.4.0)
+### Full data export ✅ (released in v0.5.1, 2026-12-07)
 
 - **Story:** M4-SHA-02. Decision ED-63; verification [AUDIT.md](AUDIT.md) B.59; migration 0260; user guide
   [13](guides/13-export-all-your-data.md).
@@ -509,7 +509,7 @@ Started 2026-12-03 (Cloud first, plan decision 29). Its entries are in the 0.4.0
 - 👤 Founder: the [0.4.0 data export section of m4-checklist.md](acceptance/m4-checklist.md#040-checklist-data-export)
   on the local stack (the ready mail in Mailpit at http://localhost:8025).
 
-### First-run set-up guide 🟡 (merged into `main`, unreleased, in 0.4.0)
+### First-run set-up guide ✅ (released in v0.5.1, 2026-12-07)
 
 - **Story:** M4-TOPS-03. Decision ED-60; verification [AUDIT.md](AUDIT.md) B.56; migration 0233; user guide
   [12](guides/12-set-up-your-organisation.md).
@@ -527,7 +527,7 @@ Started 2026-12-03 (Cloud first, plan decision 29). Its entries are in the 0.4.0
   on the local stack (create an organisation in the operator console, accept the invitation from Mailpit, walk the
   guide).
 
-### Switch organisation 🟡 (merged into `main`, unreleased, in 0.4.0)
+### Switch organisation ✅ (released in v0.5.1, 2026-12-07)
 
 - **Story:** M4-TOPS-02. Decision ED-59; verification [AUDIT.md](AUDIT.md) B.55. No migration; the app still runs in
   Expo Go (no new module).
@@ -546,7 +546,7 @@ Started 2026-12-03 (Cloud first, plan decision 29). Its entries are in the 0.4.0
 - 👤 Founder: the [0.4.0 switch organisation section of m4-checklist.md](acceptance/m4-checklist.md#040-checklist-switch-organisation)
   on the local stack and on the phone in Expo Go.
 
-### Operator console 🟡 (merged into `main`, unreleased, in 0.4.0)
+### Operator console ✅ (released in v0.5.1, 2026-12-07)
 
 - **Story:** M4-TOPS-01. Decision ED-58; verification [AUDIT.md](AUDIT.md) B.54; runbook
   [engineering/operator-console.md](engineering/operator-console.md).
@@ -560,7 +560,7 @@ Started 2026-12-03 (Cloud first, plan decision 29). Its entries are in the 0.4.0
   - the operator audit log (every action and sign-in attempt: operator, action, organisation, time, IP).
 - 👤 Founder: create your operator account with the CLI and run the
   [0.4.0 operator console section of m4-checklist.md](acceptance/m4-checklist.md#040-checklist-operator-console) on the local stack.
-### Fixes after the founder's first look (2026-12-03, unreleased, in 0.4.0)
+### Fixes after the founder's first look ✅ (2026-12-03, released in v0.5.1, 2026-12-07)
 
 - **Operator sign-in "Something went wrong on our side"**: the founder's PgBouncer had been running since before the
   `app_operator` role was added to its user list, so the api's operator pool was refused (`SASL authentication
@@ -600,9 +600,13 @@ Started 2026-12-03 (Cloud first, plan decision 29). Its entries are in the 0.4.0
 ## 3c. M5 — migration, licences, reports, API 🟡
 
 Started 2026-12-07 with the licences (they come first: the Snipe-IT importer and the reports use licence seats).
-Released as v0.5.1 (2026-12-07), see [VERSION.md](VERSION.md).
+Licences released as **v0.5.1** (2026-12-07), see [VERSION.md](VERSION.md). **In progress:** **0.5.2 Snipe-IT
+importer** (M5-SNIPE-01..05: a saved connection with an encrypted token, a rate-limited, resumable, SSRF-safe API
+client, every object type staged with a dry run and a reconciliation report, optional history, a web wizard) and
+**0.5.3 reports and dashboard** (M5-RPT-01..04: ten standard reports with CSV and Excel export, depreciation, the
+fixed-widget dashboard). Then 0.5.4 webhooks and the audit log screen, 0.5.5 API keys and the complete API.
 
-### 0.5.1 — Software licences 🟡 (branch `worktree-agent-af485f589a7c23b9f`, unreleased, in 0.5.1)
+### v0.5.1 — Software licences ✅ (2026-12-07)
 
 - **Stories:** M5-LIC-01, M5-LIC-02, M5-LIC-03, M5-LIC-04. Decision ED-66; verification [AUDIT.md](AUDIT.md) B.63;
   migration 0300; user guide [14](guides/14-software-licences.md).
@@ -627,11 +631,22 @@ Released as v0.5.1 (2026-12-07), see [VERSION.md](VERSION.md).
 - **Not built:** the Free plan's 25-licence limit (with billing, M6); on the phone a licence list (M5-LIC-05) and Show
   key (M5-LIC-06), both noted, on request.
 - 👤 Founder: the [0.5.1 section of m5-checklist.md](acceptance/m5-checklist.md#051-checklist-software-licences).
-- **External bug report of 2026-12-04, security group** (B.66, ED-68,
-  [triage](acceptance/bug-report-2026-12-04-triage.md)): baseline security headers on every API answer, attachment
-  names stored sanitised, **Sign out all other devices** on Account > Security. 👤 Founder decisions: the lockout
-  strategy (AT-009), company-scoped grants (AT-010), the Technician's rights (AT-028), an optional password
-  repetition check (AT-015).
+
+### External test report of 2026-12-04 ✅ (released in v0.5.1, 2026-12-07)
+
+- An outside tester's report on `94505e9`: 48 findings (7 Medium, 35 Low, 6 Cosmetic, no High), every one reproduced
+  on `main` first and given a verdict in [the triage](acceptance/bug-report-2026-12-04-triage.md): about 38 fixed,
+  about 8 by design (with the reason), 2 planned (AT-012 audit log screen M5-AUD-01, AT-030 API key screen M5-API-01).
+  Groups: custody and data integrity (B.65, ED-67), security and sign-in (B.66, ED-68), web screens (B.67, ED-69),
+  phone and tablet layout (B.68, ED-70). The report folder itself was removed by the founder; the triage is the record.
+- **Founder decisions 2026-12-07 ("go with your recommendations"), done:** a warning (never a block) when checking out
+  an asset with an open repair (AT-014); Edit and Delete for repairs on the web (AT-029); no archive of a consumable or
+  accessory with stock on hand (AT-034); imports default to "locations must exist" once an organisation has any
+  (AT-036); a sliding login lockout per account and address with an account-wide cap (AT-009); new company-limited
+  grants refused (AT-010); passwords repeating a short pattern refused (AT-015); kept as they are: Retired does not
+  archive (AT-001), duplicate serials warn (AT-013), the Technician's rights, now documented in guide 07 (AT-028).
+- Also on the founder's reports: the phone tab bar keeps the raised **Scan** centred when a tab is hidden (a Viewer
+  has no Loaners tab).
 
 ## 4. Waiting on the founder 👤
 

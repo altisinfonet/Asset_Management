@@ -70,7 +70,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-64 | Upgrade mechanics, Cloud part (0.4.0, M4-REL-03): every migration after 0260 is classified by `apps/api/scripts/migration-classifier.mjs` (CI `check` job) as expand, contract, data or unknown against a model of the schema replayed from 0001; a contract step needs `-- contract: <what> (expanded in 0.x.y / migration NNNN; code stopped using it in 0.x.z)`, verified against the release tags (ships at least one release after the code stopped using the old shape), an unknown one `-- compatible: <why>`; CONCURRENTLY in a transactional file and table rewrites fail; index builds and validation scans warn; a nightly upgrade test runs the previous release against the new schema; backup prompt and rollback by digest wait for the Self-hosted edition | M4 | CI step and `upgrade.yml`; developer guide "Writing migrations: expand and contract"; past migrations reported in AUDIT B.61 (0240 was a contract step) |
 | ED-65 | Security review before the Cloud beta (0.4.0, M4-SHA-04, AUDIT B.62): an email changed by an administrator is not proven (every sign-in of the user ends, the caller's too; the login's password and its outstanding reset and invitation links are deleted, so only a link to the new address opens it; Switch organisation can no longer be reached that way); a data export (ED-63) refuses API keys on list, read and download too; an export is listed and fetched only with its list's read permission; a label logo must be inside the caller's location scope; every API answer `no-store` and `nosniff` unless the route says otherwise; a phone link or setup QR only fills in the server address (Continue connects; the previous sign-in is revoked); the edge headers of the web written once with anti-framing | M4 | migration 0280 (`app_identity` DELETE on `identity.credential`); no contract change; [security-review-2026-12.md](security-review-2026-12.md) |
 | ED-67 | External test report 2026-12-04, custody and inventory group (0.5.1, AUDIT B.65): an ordinary check-in of a loan without a place returns the device to its pool's home as the loaner return does (the web's check-in leaves the place empty for a loan and says so); an export refuses a filter its list does not know (`422 unknown-filter`); a path parameter error names the parameter; a duplicate tag is named as stored; labels print a Latin letter outside WinAnsi as its base letter; the people form checks a phone loosely and the asset form warns (never blocks) on a warranty before the purchase; the loaner desk counts returns, not log lines; the stocktake finish dialog splits the ignored number; the phone's "In repair" tile and chip say "Not deployable" | M5 | contract text of `createExport` and `checkinAsset` (gen.mjs; api-client regenerated); no schema change, no migration |
-| ED-68 | External bug report of 2026-12-04, security group (0.5.1, AUDIT B.66): every API answer without its own carries `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` (HSTS stays with the TLS edge); an attachment's name is stored sanitised by the download rule and the stored name answered; Account > Security gets **Sign out all other devices** on the existing `DELETE /v1/auth/sessions`. Lockout strategy, company scope, the Technician's rights and password strength left to the founder | M5 | `openapi.yaml` (description of `AttachmentCreate.filename` only), no migration |
+| ED-68 | External bug report of 2026-12-04, security group (0.5.1, AUDIT B.66): every API answer without its own carries `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` (HSTS stays with the TLS edge); an attachment's name is stored sanitised by the download rule and the stored name answered; Account > Security gets **Sign out all other devices** on the existing `DELETE /v1/auth/sessions`. Lockout strategy, company scope, the Technician's rights and password strength left to the founder. **Amended 2026-12-07** (founder decisions): sliding sign-in lockout per account and address with an account-wide cap of 50 (AT-009), no new company-scoped grants (AT-010), passwords of a short repeated pattern or plain sequence refused (AT-015), Technician kept (AT-028) | M5 | `openapi.yaml` (description of `AttachmentCreate.filename`; amendment: descriptions, `PasswordPolicy.rejection_codes`), no migration |
 | ED-69 | Bug report 2026-12-04, web screens (0.5.1, AUDIT B.67): the assets list writes its search, filters, sort and page into its address (`router.replace`, the deep-link names; a linked page walks the cursors before it, up to page 100) and keeps its columns and density in this browser (`at-asset-list-layout`, forgotten on Switch organisation); the command palette searches people, locations, accessories and consumables, and offers **Open asset** only until the asset search has answered | M5 | web only; no contract change |
 | ED-70 | Bug report 2026-12-04, layout on phones and tablets (0.5.1, AUDIT B.68): from 1024 to 1279 px the sidebar starts as the 56 px rail, a choice kept per range (`at-sidebar-tablet`); a DataTable pins its trailing action column to the end edge, is its own stacking context and, below 768 px, has no height of its own; tabs never wrap; a dialog's body scrolls under a pinned header and close button; below 640 px the breadcrumb is a back arrow and the current name, the theme is in the user menu and the asset filters fold behind **Filters** | M5 | web only; no contract change |
 
@@ -2575,6 +2575,38 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Consequences.** A client that framed an API answer or relied on a Referer from it (none known) stops working. An
   upload named `../a.pdf` is listed as `_a.pdf`; the web shows the answer's name, so nothing else changes. Tests: AUDIT
   B.66.
+- **Amendment 2026-12-07 (founder decisions on the security group: "go with your recommendations").**
+  - **Sign-in lockout, sliding and per address** (AT-009, options B + C). `ThrottleService` keeps its table
+    (`identity.auth_throttle`, no migration) but counts in one-second slots and decides by a sliding rule: a bucket is
+    blocked when its last event and those in the window before it reach the limit, until one window after that last
+    event (`slidingBlockSeconds`). No fixed boundaries, so 5 guesses always need 5 failures in one window. Every user of
+    the service (MFA, reset requests, invitation and token endpoints, scan misses) slides the same way. The password
+    sign-in uses three counters (`LoginThrottle`): per account (hash of the email) **and** address,
+    `LOGIN_MAX_FAILURES_PER_ACCOUNT` = 5, `429 account-locked` for that address only; per account from every address,
+    `LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES` = 50 (new), `429 account-locked` everywhere; per address,
+    `LOGIN_MAX_FAILURES_PER_IP` = 30, `429 too-many-requests`; window `AUTH_THROTTLE_WINDOW_MINUTES` = 15 for all.
+    A correct password clears only the counter of its own account and address (the account-wide count keeps sliding,
+    so a guesser spread over many addresses gains nothing from the owner signing in); a password reset clears every
+    counter of the account; failed re-authentication counts in the same counters. `account_locked` security events
+    carry `detail.scope` `address` or `all_addresses`. Same answers as before. Kept: MFA guesses count per account from
+    any address (a stranger needs the password first, so cannot lock anyone there). **Operator sign-in left as it is**
+    (ED-58): it already counts sliding from the operator audit log (failures per email since the last success and per
+    address in the last window); operators are few, created by the CLI and use MFA on every sign-in, so the
+    per-address split brings little; its `Retry-After` is the whole window. Sign-in timing (SR-13) stays deferred to
+    the M6 pen test.
+  - **No new company-scoped grants** (AT-010, option B). `422 validation`, field code `company-scope-not-supported`
+    at `/role_assignments/<n>/scope_type` (`/scope_type` on the one-at-a-time endpoint). A company grant the user
+    already holds (same role and company) is kept and still acts like the whole organisation. Real company scoping
+    (option C) waits for a customer with several companies in one organisation.
+  - **Repeated patterns and plain sequences refused** (AT-015). `isRepetitivePassword`: a period repeated at least
+    three times, or at most one run per three characters, a run stepping by one through the code points or along a
+    keyboard row (or repeating). Field code `repetitive` after the length and breached checks; no composition rules.
+  - **The Technician keeps `asset:update`** (AT-028, option A); the role matrix is in guide 07.
+  - **Consequences.** A guesser at one address can no longer lock the owner out; 50 failures from many addresses still
+    lock everywhere (raise the cap with care: it is the only brake on a distributed guess). An office behind one NAT
+    address shares the per-address 30 as before. A client that created company grants gets a 422 (none known; the web
+    never did). Users who chose a password like `abcabcabcabc` keep it until they change it. Contract: descriptions
+    and `PasswordPolicy.rejection_codes` only.
 
 ## ED-69. Bug report 2026-12-04, web screens: the list's address, its layout, and what the palette offers
 

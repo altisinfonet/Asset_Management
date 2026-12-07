@@ -134,6 +134,20 @@ Milestone M5, first release (M5-LIC-01..04). Not merged, not tagged. Decision ED
     merge kind by kind).
   - AT-001 (Retired without Dispose, ED-32) and AT-013 (equal serials allowed for assets made by hand, ED-35) are
     kept as they are.
+- **Sign-in lockout** (AT-009, ED-68 amendment, founder decision 2026-12-07): failed passwords are counted over any 15
+  minutes instead of fixed quarter-hours, and a lock ends 15 minutes after the last failure. 5 failures lock a login
+  **for the address they came from only**, so somebody who knows an e-mail address can no longer lock its owner out;
+  50 failures from all addresses together lock the login everywhere (new setting
+  `LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES`, default 50); 30 failures from one address block that address as
+  before. A password reset ends the locks at once. The API answers are unchanged (`429 account-locked` /
+  `too-many-requests` with `Retry-After`).
+- **No new role limited to a company** (AT-010, founder decision 2026-12-07): `POST /v1/users`, `PATCH /v1/users/{id}`
+  and `POST /v1/users/{id}/role-assignments` answer `422` with field code `company-scope-not-supported` ("Company-limited
+  access is not available yet; grant the role for the whole organisation or a location."). A company grant a login
+  already has keeps working, as the whole organisation; changing its role on the Users screen grants the new role
+  organisation-wide (the same access). The web never offered company access for a new grant.
+- **Roles written down** (AT-028, founder kept the Technician's rights): guide 07 has a table of what the
+  Administrator, Asset manager, Technician, Auditor and Viewer may do, and how passwords and the lockout work.
 
 ### Fixed
 
@@ -232,6 +246,12 @@ screens:
   already send it (control characters, path separators, `:*?"<>|` and bidi overrides become `_`, no leading dots) and
   answers the stored name, so no export, mail or tool ever reads `../` or a line break from it. Existing names are
   left as they are (every reader already sanitises).
+- **Passwords made of a short repeated pattern or a plain sequence are refused** (AT-015, founder decision
+  2026-12-07): `Aa1!Aa1!Aa1!`, `abcabcabcabc`, `123456789012`, `qwertyuiop12` and the like answer `422` at `/password`
+  with code `repetitive` ("This password repeats a short pattern or a simple sequence. Use a longer passphrase."), on
+  invitation acceptance and password reset, next to the length rule and the breached-password list; still no rules
+  about capitals or digits, and passphrases such as "correct horse battery staple" pass. Existing passwords are not
+  affected until they are changed. `GET /v1/auth/password-policy` lists `repetitive` in `rejection_codes`.
 
 ### Notes
 

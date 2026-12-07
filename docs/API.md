@@ -115,8 +115,9 @@ throttled per IP and per account (section 3.7). Password-reset and invitation to
 "forgot password" always answers `202` so it never reveals whether an account exists.
 
 Password rules (read the live values from `GET /v1/auth/password-policy`): 12 to 128 characters, no composition rules,
-Unicode NFKC-normalised, rejected when found in a breached-password list. A rejected password is `422 validation` with an
-`errors[]` entry at `/password` (`too-short`, `too-long` or `breached`).
+Unicode NFKC-normalised, rejected when found in a breached-password list or when it is a short repeated pattern or a
+plain sequence (`Aa1!Aa1!Aa1!`, `abcabcabcabc`, `qwertyuiop12`; AT-015, since 0.5.1). A rejected password is
+`422 validation` with an `errors[]` entry at `/password` (`too-short`, `too-long`, `repetitive` or `breached`).
 
 ## 3. Conventions
 
@@ -204,7 +205,7 @@ Generated from the root `x-problem-codes` of the contract: **61 codes**. Branch 
 | 422       | `validation`                | Validation failed; see errors[] (JSON pointer + message + field code).                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | 426       | `app-update-required`       | The request's `X-App-Version` is older than the oldest app version this server serves (`min_app_version` in the problem and in `GET /v1/capabilities`). Nothing was done: update the app, then send the request again.                                                                                                                                                                                                                                                                                         |
 | 428       | `precondition-required`     | `If-Match` is required for this operation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 429       | `account-locked`            | Too many failed sign-in or re-authentication attempts; locked until Retry-After elapses.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 429       | `account-locked`            | Too many failed sign-in or re-authentication attempts for this account: from this address (`LOGIN_MAX_FAILURES_PER_ACCOUNT`, 5) or from every address together (`LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES`, 50) within a sliding `AUTH_THROTTLE_WINDOW_MINUTES` (15); the lock ends that long after the last failure, see Retry-After.                                                                                                                                                                     |
 | 429       | `import-quota-exceeded`     | The organisation already runs the maximum number of imports at once; retry after the time in `Retry-After`.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 429       | `too-many-requests`         | Rate limit exceeded; wait for Retry-After.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 500       | `internal`                  | Unexpected server error; quote request_id.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -274,10 +275,13 @@ the audit log, so quote it when reporting a problem.
 
 What is enforced today:
 
-- **Sign-in and recovery throttling.** Failed logins and re-authentications are counted per account and per client IP in a
-  fixed window (15 minutes by default). After 5 failures for an account the answer is `429 account-locked`; after 30 failures
-  from one IP, `429 too-many-requests`. Both send `Retry-After`. Password-reset requests and invitation lookups are throttled the
-  same way.
+- **Sign-in and recovery throttling** (sliding since 0.5.1, AT-009, ED-68). Failed logins and re-authentications are
+  counted over any 15 minutes (`AUTH_THROTTLE_WINDOW_MINUTES`), and a lock ends 15 minutes after the last failure: after 5
+  failures for an account **from one address** that address gets `429 account-locked` for that account (others,
+  the owner included, do not); after 50 failures for an account from every address together, `429 account-locked`
+  everywhere; after 30 failures from one address over any accounts, `429 too-many-requests`. All send `Retry-After`.
+  A password reset ends the account's locks. Password-reset requests and invitation lookups are throttled the same
+  (sliding) way.
 - **Scan-resolve enumeration guard.** `GET /v1/scan/resolve` answers `429` after 60 lookups that match nothing within the
   window, per signed-in principal. The loaner scan flows (`POST /v1/loaner-pools/{id}/quick-checkout`,
   `POST /v1/loans/return`) count their unknown codes towards the same limit.
@@ -348,7 +352,9 @@ This table is the catalogue in `apps/api/src/auth/permissions.ts`; a unit test f
 - **Grant rules.** Nobody can hand out a role holding permissions they do not hold themselves; a user manager cannot change,
   archive or reset a more privileged user; the last active administrator cannot be demoted, disabled or archived (`409`).
 - **Scope (M2-LOC-03, ED-26).** A role assignment is org-wide (`scope_type=tenant`) or limited to a location subtree
-  (`scope_type=location` with `location_id`). A location-scoped principal sees and changes only records inside the
+  (`scope_type=location` with `location_id`). A new `scope_type=company` grant is refused (`422`, field code
+  `company-scope-not-supported`, AT-010): company scoping is not built, so an existing company grant acts like the
+  whole organisation. A location-scoped principal sees and changes only records inside the
   subtree: assets, accessories, consumables and loaner pools by their location, people by their home location, repairs,
   loans, custody records and attachments through their asset or item, and the locations themselves. A record outside the
   scope (or with no location at all) behaves exactly like a record that does not exist: `404` on a path id, absent from

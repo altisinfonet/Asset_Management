@@ -172,6 +172,58 @@ proven yet, so saving a new address signs that user out everywhere and removes t
 again with **Forgot password** at the new address (an invited user who has not accepted yet: choose **Resend
 invitation**, which goes to the new address). If you change your own address, you are signed out when you save.
 
+## What each role can do
+
+Every login has one or more roles (**Settings**, **Users and roles**, tab **Roles** lists them). There are five
+built-in roles; custom roles come later. A role can be given for the whole organisation or limited to one location
+and everything inside it ([Limit a user to a site](06-limit-a-user-to-a-site.md)); limited to a location, the rows
+marked "whole organisation only" below do not apply. This table is the rule the server enforces (since 0.5.1 it is
+also the founder's confirmed design, AT-028).
+
+| What                                                          | Administrator | Asset manager | Technician | Auditor | Viewer |
+| ------------------------------------------------------------- | :-----------: | :-----------: | :--------: | :-----: | :----: |
+| See assets, people, locations, models, accessories, consumables, repairs, loaner pools, imports | yes | yes | yes | yes | yes |
+| Add and delete assets                                         | yes           | yes           | -          | -       | -      |
+| Edit an asset (serial, status, location, notes ...)           | yes           | yes           | yes        | -       | -      |
+| Check out, check in, transfer; print labels                   | yes           | yes           | yes        | -       | -      |
+| Add files and photos                                          | yes           | yes           | yes        | -       | -      |
+| Hand out accessories; adjust consumable stock                 | yes           | yes           | yes        | -       | -      |
+| Set up accessories, consumables, receive stock                | yes           | yes           | -          | -       | -      |
+| Models, categories, manufacturers, locations, people, departments | yes       | yes           | -          | -       | -      |
+| Loaner pools: lend and take back at the desk                  | yes           | yes           | yes        | -       | -      |
+| Loaner pools: create and change them (they open read-only otherwise) | yes    | yes           | -          | -       | -      |
+| Repairs: log and update                                       | yes           | yes           | yes        | -       | -      |
+| Stocktakes: see and run                                       | yes           | yes           | yes        | yes     | -      |
+| Software licences: see (keys hidden)                          | yes           | yes           | yes        | yes     | yes    |
+| Software licences: add, change, assign seats, show a key (whole organisation only) | yes | yes | -    | -       | -      |
+| Imports: run one                                              | yes           | yes           | -          | -       | -      |
+| Export a list to CSV; share a saved view                      | yes           | yes           | -          | -       | -      |
+| Export all of the organisation's data                         | yes           | -             | -          | -       | -      |
+| History and audit log (whole organisation only)               | yes           | yes           | -          | yes     | -      |
+| Users and roles: see them (whole organisation only)           | yes           | yes           | -          | yes     | -      |
+| Users and roles: invite, change roles, deactivate (whole organisation only) | yes | -         | -          | -       | -      |
+| Organisation settings, notification rules, API keys (whole organisation only) | yes | -       | -          | -       | -      |
+
+Why the Technician edits assets: field staff fix a serial number, a status, a location or a note on the spot, on the
+phone too; adding and deleting assets stays with the Asset manager. Nobody can give a role with more rights than they
+hold themselves.
+
+**Access limited to a company** cannot be given (since 0.5.1): companies are not a boundary yet, so such a grant would
+look narrower than it is. Give the role for the whole organisation or limit it to a location. A login that already had
+a company grant keeps it; it is shown as "Whole company" and works like the whole organisation.
+
+### Signing in: passwords and lockout
+
+- **Passwords** are 12 to 128 characters, with no rules about capitals or digits; a long sentence works best. Refused:
+  passwords from lists of breached or common passwords, and (since 0.5.1) passwords made of a short repeated pattern
+  or a plain sequence, such as `Aa1!Aa1!Aa1!`, `abcabcabcabc`, `123456789012` or `qwertyuiop12`. The screen says
+  "This password repeats a short pattern or a simple sequence. Use a longer passphrase."
+- **Lockout** (since 0.5.1): after 5 wrong passwords for one e-mail address **from one network address** within 15
+  minutes, that address is locked out of that login until 15 minutes after the last wrong try. Somebody guessing
+  elsewhere does not lock the owner out at their own desk. After 50 wrong passwords for one login **from all
+  addresses together**, the login is locked everywhere, until 15 minutes after the last one. Resetting the password
+  ends a lockout at once. 30 wrong passwords from one address (for any logins) block that address for 15 minutes.
+
 ## Related guides
 
 - [Limit a user to a site](06-limit-a-user-to-a-site.md): the role of a login.

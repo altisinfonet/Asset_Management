@@ -73,7 +73,9 @@ Summarised; the evidence is in section 4.
 - **Every new 0.4.0 surface:** operator routes never read tenant credentials and tenant routes never the operator
   cookie; Switch checks the target login, its organisation and its own factor; onboarding is org-only; the retention
   role is NOBYPASSRLS and cannot insert; the data export reads under RLS and its link is per request and audited.
-- **Authentication:** argon2id, breached-password list, per-account and per-IP throttling, `__Host-` cookie,
+- **Authentication:** argon2id, breached-password list (and, since the bug report of 2026-12-04, no short repeated
+  pattern or plain sequence, AT-015), per-account and per-IP throttling (sliding, per account and address with an
+  account-wide cap since AT-009, ED-68 amendment; SR-13 sign-in timing stays deferred), `__Host-` cookie,
   derived CSRF token, MFA with replay protection, single-use challenges, recovery codes and links; PKCE S256 with a
   60 s single-use code bound to client, redirect URI, device and challenge; refresh rotation with reuse detection
   revoking the family; suspended organisations refused for every credential (B.60).

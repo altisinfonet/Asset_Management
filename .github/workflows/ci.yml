@@ -47,6 +47,16 @@ jobs:
           restore-keys: turbo-${{ runner.os }}-
 
       - run: pnpm format:check
+
+      # M4-REL-03 (ED-64): every migration after 0260 must be expand-only (the previous release keeps running against
+      # the new schema during a rolling deploy), or a contract step marked `-- contract: ...` that names an earlier
+      # expand migration and a release that stopped using the old shape. The markers are checked against the
+      # release tags, which the shallow checkout does not have: fetch them (tag commits only, depth 1).
+      - name: Fetch release tags (the migration classifier checks contract markers against them)
+        run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*' || echo "::warning::release tags could not be fetched; a contract marker will fail"
+      - name: Migration classifier (expand / contract)
+        run: node apps/api/scripts/migration-classifier.mjs
+
       # lint includes the module-boundary and DB-driver import rules (ESLint no-restricted-imports, ADR 0003).
       - run: pnpm turbo run lint typecheck test build --cache-dir=.turbo
 

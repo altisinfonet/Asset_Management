@@ -1,0 +1,60 @@
+# Nightly upgrade test (M4-REL-03, ED-64): the previous release's api, worker and scheduler against the schema of
+# main, as during a rolling deploy (scripts/ci/upgrade-test.sh; docs/engineering/ci.md). Not a required check: it
+# builds two images (about 10 minutes), too slow for every PR. A red run is a defect to triage next morning: either a
+# migration broke the previous release (split it, developer guide "Writing migrations: expand and contract") or
+# the release being upgraded from carries a known contract (AUDIT B.61: 0.3.6 -> 0.4.0, migration 0240).
+name: Upgrade
+
+on:
+  schedule:
+    - cron: '45 2 * * *'
+  workflow_dispatch:
+    inputs:
+      from_ref:
+        description: Release tag to upgrade from (empty = the newest v* tag)
+        default: ''
+
+concurrency:
+  group: upgrade
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NEW_IMAGE: assettracker-api:ci
+  COMPOSE_PROJECT: ci-upgrade
+
+jobs:
+  upgrade:
+    name: Previous release against the new schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # the release tags and their trees (git archive of the previous release)
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: docker/setup-buildx-action@v4
+      - name: Build api image of this commit (runtime target)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: runtime
+          load: true
+          push: false
+          tags: ${{ env.NEW_IMAGE }}
+          build-args: GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # Builds the previous release's image from its tag, migrates and seeds with it, applies this commit's
+      # migrations, runs the custody smoke against the old api (kept running and restarted) and the new one, and
+      # tears the stack down (down -v), also on failure.
+      - name: Upgrade test
+        env:
+          FROM_REF: ${{ inputs.from_ref }}
+        run: scripts/ci/upgrade-test.sh

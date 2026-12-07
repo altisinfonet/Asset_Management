@@ -30,7 +30,9 @@ column is which, look at a preview, and only then save. This guide uses a small 
 - **One row per device.** Every device needs a **category** (for example "Laptops" or "Phones and tablets"). If your
   sheet has no category column, you can choose one category for the whole file in step 4.
 - **Get the order right.** An asset can only point at things that exist, or that the import is allowed to create:
-  - Created for you if missing: categories, manufacturers, models, locations, departments and suppliers (vendors).
+  - Created for you if missing: categories, manufacturers, models, departments and suppliers (vendors). Locations
+    too on your organisation's first import; once it has any location, a location the file names that does not exist
+    is an error unless you choose to create it in step 5 (so a typo does not become a new place).
   - **Must exist already:** people (the "Assigned to" column) and status labels. Import your people first if you want
     devices checked out to them (use **People** on the first screen of the same wizard).
   - A good order for a first import: locations, departments, people, then assets.
@@ -122,6 +124,12 @@ This screen uses the same rules as the dry run, so a word it shows as matched ne
 decide, use **Your choice**: **Use an existing one**, **Create it** or **Leave it empty**. Status labels are never
 created by an import, so words such as "Good" or "Needs repair" must be pointed at a status you have (here **Ready to
 deploy** and **In repair**). The shortcut **Create all that are missing** creates everything that can be created.
+
+Locations work like this once your organisation has any location: a place in the file that matches nothing is **Not
+found: its rows will be errors**, and the screen says why ("your organisation already has locations, so a typo does not
+become a new place"). Check the spelling first; if the places are really new, press **Create all that are missing**, or
+set **When a location matches nothing** to **Create it**. Your organisation's first import (no location yet) creates the
+places as before. A saved mapping template that sets this choice keeps it.
 
 ![Matching the statuses of the file to your status labels](img/01-import-values.png)
 

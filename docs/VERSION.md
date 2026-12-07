@@ -114,6 +114,26 @@ Milestone M5, first release (M5-LIC-01..04). Not merged, not tagged. Decision ED
 - The uploaded file of a **licence** import (it holds the keys in clear until the import's 30-day retention removes
   it) is downloadable only by people who may show keys (`license:reveal`): `GET /v1/attachments/{id}` and the
   attachment list answer `download_url: null` to everyone else (B.64). Other import files are unchanged.
+- External bug report of 2026-12-04, founder decisions of 2026-12-07 on custody, inventory and data integrity (ED-67
+  amendment, AUDIT B.65, [triage](acceptance/bug-report-2026-12-04-triage.md)):
+  - **Check out warns about an open repair** (AT-014): the web's Check out dialog (one asset or a selection, naming
+    the tags) and the phone's check-out sheet say "This asset has an open repair (logged <date>: <title>). Check it
+    out anyway?", the web with a link to the repair. The check-out stays allowed; an In-repair status still refuses
+    it (`409 asset-not-deployable`). Shown to roles that may read repairs.
+  - **Repairs can be edited and deleted on the web** (AT-029): **Edit** in the repair drawer (kind, date, what,
+    details, supplier, ticket, cost, and the asset status when done for an open repair that moved the asset) and
+    **Delete** for a completed or cancelled repair, after a confirmation (cancel a repair logged by mistake first),
+    for `repair:manage`. The existing `PATCH` and `DELETE` of the API, audited; a closed repair keeps its status.
+  - **A consumable or accessory with stock on hand is not archived** (AT-034): `409` with the new problem code
+    `stock-on-hand` (`qty_on_hand`): write off or correct the stock to 0 first (a consumable's count or correction,
+    an accessory's total). Units checked out still refuse an accessory's archive as before (`conflict`).
+  - **Imports: unknown locations are errors by default once the organisation has a location** (AT-036): a new asset
+    or people import (Google Admin preset included) gets `references.location: must_exist` when the organisation
+    already has a location; its first import still creates them. The value step says why and keeps **Create all
+    that are missing** one click away; a choice in the request or a saved template wins (a template's policies now
+    merge kind by kind).
+  - AT-001 (Retired without Dispose, ED-32) and AT-013 (equal serials allowed for assets made by hand, ED-35) are
+    kept as they are.
 
 ### Fixed
 

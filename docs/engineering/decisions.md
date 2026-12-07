@@ -2505,6 +2505,54 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   before; the by-design findings AT-002, AT-013 and AT-014 are pinned so a change is deliberate), API unit (the pipe,
   the label text), web unit (desk, finish dialog, check-in dialog, asset form, people form, the phone rule), app unit
   (the chip). The mock API's check-in does not move a loan home (the web test reads the request body instead).
+- **Amendment 2026-12-07: the founder's decisions** ("go with your recommendations" on the six open findings of
+  this group; AUDIT B.65 note of 2026-12-07).
+  - **AT-001 kept (ED-32).** A Retired or Lost status set by edit, bulk edit or import is allowed and does not
+    archive; the form and bulk edit point at **Dispose**. Nothing changed.
+  - **AT-013 kept (ED-35).** Imports and receipts refuse a serial a live asset has; an asset made by hand may share
+    one, and the asset form warns with a link. Nothing changed; to revisit when a customer asks for unique serials.
+  - **AT-014: warn, never block.** The web's Check out dialog (one asset, or a selection, which names the affected
+    tags with a link to each repair) and the phone's check-out sheet show "This asset has an open repair (logged
+    <date>: <title>). Check it out anyway?" when the asset has a repair in `open` or `in_progress`; the web links to
+    the repair. The check-out stays allowed: a repair opened with "keep its status" (a scheduled service of a
+    device in use) must not stop custody. The status rule is unchanged: an In-repair (undeployable) status refuses
+    the check-out, `409 asset-not-deployable`. The clients read the existing list: one asset
+    `GET /v1/repairs?asset_id=&status=open,in_progress&limit=1`, a selection the organisation's open repairs (up to
+    10 pages of 200) kept for the selected assets; only for `repair:read`, and a failed read shows no warning. No new
+    endpoint.
+  - **AT-029: Edit and Delete on the web.** The repair drawer offers **Edit** (`PATCH /v1/repairs/{id}`, only the
+    changed fields, `If-Match`) and, for a completed or cancelled repair, **Delete** (`DELETE`, the soft delete,
+    after a confirmation), for `repair:manage`. The API's rules apply unchanged: every field of the update but the
+    asset; a closed repair cannot change status; the status to restore only on an open repair that moved the asset
+    (else `422 /restore_status_id`); an open repair is refused deletion (`409`, "cancel or complete it first"). Both
+    are audited (`repair.updated`, `repair.archived`); the asset's history keeps its opening and closing events.
+    `resolution_notes` and `completed_at` are not in the update and stay as the close wrote them.
+  - **AT-034: no archive while stock is on hand.** `DELETE /v1/consumables/{id}` with `qty_on_hand > 0` and
+    `DELETE /v1/accessories/{id}` with units on the shelf (`qty_total > 0` once nothing is out) answer `409` with
+    the new problem code **`stock-on-hand`** (title "Stock still on hand", extension member `qty_on_hand`, detail
+    "Still on hand: 10 box. Write off or correct the stock to 0 first, then archive."). A consumable's count or
+    correction movement (the ledger keeps it) or an accessory's total of 0 comes first; units still checked out
+    refuse an accessory as before (`conflict`, `usage.open_assignments`). A new problem code rather than
+    `conflict` + `usage`: `usage` lists what references a record, and the stock is the record's own quantity. The
+    web's archive dialog shows the refusal in place. A "Write off N and archive" button (option c) is a later
+    convenience, if people find the two steps tedious.
+  - **AT-036: unknown locations must exist once the organisation has one.** `POST /v1/imports` of an asset or
+    people import whose options (request, preset) name no location policy stores `references.location:
+    must_exist` when the organisation has a live location, and leaves it unset (`create`) otherwise, so its first
+    import still builds the tree. Decided once, at creation, and stored (the dry run and the commit agree; the
+    wizard shows it). A location import keeps `create` for its parents (it is the act of creating places). The
+    Google Admin preset no longer forces `location: create` (its other policies are unchanged; it maps no location
+    column by default). Applying a template merges its reference policies kind by kind, so a template that sets
+    the location policy keeps it and one that does not keeps the import's. The value step says why ("your
+    organisation already has locations, so a typo does not become a new place") next to the existing **Create all
+    that are missing**.
+  - **Consequences.** Problem catalogue +1 (`stock-on-hand`; gen.mjs, openapi.yaml, API.md, api-client), contract
+    text of the import options and of the two archive operations; no migration, no new endpoint. Tests: API e2e
+    `tester-report.e2e.test.ts` (AT-013 and AT-014 pins renamed, AT-029 and AT-034 cases),
+    `importer/location-default.e2e.test.ts`, the stock e2e and contract walks; web unit (check-out dialog, repairs,
+    stock view, value step, mock handlers); mock e2e `custody-decisions.spec.ts` and `imports.spec.ts`; app unit
+    (the check-out sheet). Mock API parity: open repairs refuse deletion, the restore-status rule, `stock-on-hand`,
+    the location default and the template merge.
 ## ED-68. External bug report of 2026-12-04: security, sign-in and access fixes
 
 - **Context** ([triage](../acceptance/bug-report-2026-12-04-triage.md), AUDIT B.66). An external tester checked build

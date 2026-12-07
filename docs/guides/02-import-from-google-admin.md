@@ -61,7 +61,8 @@ Check these three things, which surprise people most:
   **Students / Grade 9**. An existing department with the same name, or named after the last part (**Grade 9**), is
   used instead of a new one. Google's own **Location** note goes to the custom field **Annotated location
   (Chromebook)**; it does not create a location. To give the devices a location, add your own location column and map it
-  to **Location**.
+  to **Location**. Once your organisation has any location, a place in that column that does not exist is an error until
+  you choose **Create all that are missing** (or **Create it**) on **Match values**, so a typo does not become a new place.
 - **User** goes to **Assigned to**: the Chromebook is checked out to that person. (The setting **Check an asset out to
   the person in "Assigned to"** under **Duplicates and settings** is ticked for you. Untick it if you only want the
   devices, not who has them.)

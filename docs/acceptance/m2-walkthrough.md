@@ -520,7 +520,7 @@ The laptop for steps 8 to 12 is **LAP00004** (EliteBook 840 G10 (Lab), Ready to 
 - **You should see:**
   - The repair in the list: Reported today, Asset LAP00025, Kind Repair, Cost $120.00, Status **Open**; the tabs read Open 13.
   - LAP00025 is **In repair** (not deployable: no **Check out** button); the Dashboard's **Not deployable** and **Open repairs** are each one higher.
-  - The details drawer has **Start work**, **Cancel repair**, **Close repair**. After closing: the toast **Repair closed.**, LAP00025 is **Ready to deploy**, the counts are back down.
+  - The details drawer has **Edit**, **Start work**, **Cancel repair**, **Close repair** (and "To delete a repair logged by mistake, cancel it first."). After closing: the toast **Repair closed.**, LAP00025 is **Ready to deploy**, the counts are back down; the closed repair's drawer offers **Edit** and **Delete** (AT-029).
 
 - [ ] OK - [ ] Not OK — note: ____
 
@@ -592,11 +592,11 @@ The laptop for steps 8 to 12 is **LAP00004** (EliteBook 840 G10 (Lab), Ready to 
 - **Do:**
   1. Choose **Assets**, press **Continue**. (**Download the Assets template (CSV)** is on this screen: it saves `assets-template.csv`.)
   2. **Choose a file** and select `school-devices.csv`. Read **Match your columns** and **Duplicates and settings**. Press **Continue**.
-  3. On **Match values** the statuses **Good** and **Needs repair** say "Not found: its rows will be errors". For **What to do with "Good"** choose **Use an existing one** and **Existing record for "Good"** **Ready to deploy**; for "Needs repair" choose **In repair**.
+  3. On **Match values** the statuses **Good** and **Needs repair** say "Not found: its rows will be errors". For **What to do with "Good"** choose **Use an existing one** and **Existing record for "Good"** **Ready to deploy**; for "Needs repair" choose **In repair**. The location **Room 205** says "Not found: its rows will be errors" too (Acme has locations, AT-036): set **When a location matches nothing** to **Create it**.
   4. Press **Run the dry run**. Read the result. Press **Download error report** and open the CSV.
 - **You should see:**
   - "We matched 10 of your columns."; **Tag** to **Asset tag** (Suggested), **Type** to **Category (required)**, **Model** (Exact) and so on; "Recognise existing assets by: Tag, else serial number", "When the record exists already: Leave it as it is".
-  - **Match values**: the location **Room 205** says "Will be created".
+  - **Match values**: the location **Room 205** first says "Not found: its rows will be errors", with the note "A location that matches nothing is reported as an error: your organisation already has locations, so a typo does not become a new place. ..."; after **Create it** it says "Will be created".
   - "Preview. Nothing has been saved yet." Tiles **7 Will create, 0 Will update, 1 Skipped, 2 Errors**. **Why rows were rejected**: "1 row: a number cannot be read (purchase_cost)", "1 row: a required value is missing (category)", "1 row: a value is not valid (model)".
   - Rows: 6 TAB-106 **Error** `Purchase cost "about 389" is not a number`; 8 TAB-108 **Error** "The row has no category ..."; 9 TAB-103 **Skip** "Same tag or serial number as row 3 of the file; skipped."
   - The error report starts `Row,Line,Fields,Problems,Warnings,Tag,Device,...` and holds exactly the two rejected rows, your own columns unchanged.

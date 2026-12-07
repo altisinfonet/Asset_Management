@@ -163,7 +163,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.60 | 2026-12-04 | Automated run of the 0.4.0 checklist (no version) | Every section of the M4 checklist on a stack upgraded from `1f85655` (before 0232) with `docker compose up -d --build`, the web with Playwright and Chrome, the phone steps through a new walk of the real app (both fetch variants, airplane mode by the chaos proxy), operator step 21 waited out; database roles 21 OK, operator console 23 OK and 1 Not OK (a suspended organisation: sign-in says "You do not have access to this.", an open session says the server did not answer), switch organisation 29 OK, first-run set-up 19 OK, data export 17 OK (screen 150 KB vs mail 147 KB); 17 checklist lines corrected; no app code changed |
 | B.62 | 2026-12-07 | Security review before real users (M4-SHA-04, ED-65; unreleased, in 0.4.0) | Four fresh reviewers by area, every finding reproduced by a failing test: 1 High (email change + Switch organisation = takeover of another organisation's login), 5 Medium, 5 Low fixed (migration 0280); 3 Low deferred, founder items listed; ASVS L2 self-assessment; threat model for the hosted beta; scans clean; interim external test recommended (F-29) |
 | B.64 | 2026-12-07 | Automated run of the 0.5.1 checklist, software licences (no version) | Steps 1-22 with 2a on a stack upgraded from `9e3c6bc` with `docker compose up -d --build` (demo licences: 13 added for Acme and Globex), the web with Playwright and Chrome, the CLI steps as written; 21 OK, 1 Not OK (19: the import's Match columns shows the licence key in clear, kept in the job's samples after the commit); 5 checklist lines corrected; no app code changed. **Fixed** the same day (bug 1 and the observations on plurals, notification dates and the Publisher column; see the note) |
-| B.65 | 2026-12-07 | External test report of 2026-12-04: custody, inventory and data integrity (ED-67; unreleased, in 0.5.1) | 17 findings triaged, each reproduced on `main` by a failing test first: 7 fixed (AT-003, AT-006, AT-016, AT-017, AT-021, AT-022, AT-025), 3 by design with better words (AT-026, AT-033, AT-035), 2 by design (AT-001, AT-002), 5 founder decisions (AT-013, AT-014, AT-029, AT-034, AT-036); API e2e 1006/1006 direct and pooled, 0 skipped; web unit 1128, mock browser 954; no migration |
+| B.65 | 2026-12-07 | External test report of 2026-12-04: custody, inventory and data integrity (ED-67; unreleased, in 0.5.1) | 17 findings triaged, each reproduced on `main` by a failing test first: 7 fixed (AT-003, AT-006, AT-016, AT-017, AT-021, AT-022, AT-025), 3 by design with better words (AT-026, AT-033, AT-035), 2 by design (AT-001, AT-002), 5 founder decisions (AT-013, AT-014, AT-029, AT-034, AT-036); API e2e 1006/1006 direct and pooled, 0 skipped; web unit 1128, mock browser 954; no migration. Note 2026-12-07: founder decisions taken (AT-001, AT-013 kept; AT-014 warn, AT-029 Edit/Delete, AT-034 `stock-on-hand`, AT-036 `must_exist` fixed); API e2e 1017/1017 direct and pooled, web unit 1161, mock e2e 986, app 428 |
 | B.66 | 2026-12-07 | External bug report of 2026-12-04, security group (unreleased, in 0.5.1) | 11 findings and every SECURITY.md item re-checked on `main` `1e7332b`: 3 fixed with a test that failed before (API baseline security headers AT-008, attachment names stored sanitised AT-011, Sign out all other devices AT-031), AT-008's web part already fixed by SR-11, 3 by design (AT-015, AT-018 with a clearer notice, AT-023), 2 planned (AT-012 M5-AUD-01, AT-030 M5-API-01), 4 founder decisions (AT-009, AT-010, AT-028, AT-015 option); ED-68 |
 | B.67 | 2026-12-07 | External bug report of 2026-12-04, web screens (unreleased, in 0.5.1; ED-69) | 10 findings (AT-004, 005, 019, 020, 024, 027, 032, 043, 044, 046) reproduced by failing unit or mock e2e tests on `main` and fixed in the web (no API change); 0 founder decisions; web unit 1152, mock e2e 963/963, real-stack check 2/2 on an own compose stack, turbo 24/24 |
 | B.68 | 2026-12-07 | External bug report of 2026-12-04, layout on phones and tablets (unreleased, in 0.5.1; ED-70) | 10 findings (AT-007, 037, 038, 039, 040, 041, 042, 045, 047, 048) and RESPONSIVE.md's gaps reproduced with Playwright at true CSS sizes (360 to 1280 px, two phone-landscape sizes) and fixed in the shared web components; mock e2e `responsive.spec.ts` 20 tests, failing on `main` but one; 3 founder choices with defaults taken; web unit 1152 (104 files), mock e2e 983/983, turbo 24/24 |
@@ -3184,6 +3184,31 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   migration). Compose project `atbugs1` removed afterwards (`down -v`).
 - **Not verified:** the mock API's check-in does not move a loan home (the web test reads the request body); the
   phone's renamed tile by eye 👤.
+- **Note 2026-12-07: the founder's decisions** ("go with your recommendations"; ED-67 amendment, triage section
+  "Custody, inventory and data integrity"). Commits `5fe2286` (API, contract, API tests) and `faba6ad` (web, app,
+  mock API), on `main` `2c09cf3`.
+  - **Kept:** AT-001 (ED-32) and AT-013 (ED-35), no code change; the AT-013 pin renamed.
+  - **AT-014 (warn):** the web's Check out dialog (one asset; a selection names the tags) and the phone's check-out
+    sheet warn about an open repair, the web with a link to it; the check-out stays allowed, an In-repair status
+    still refuses it (`409 asset-not-deployable`). Read from the existing `GET /v1/repairs` filters; no new endpoint.
+  - **AT-029 (Edit, Delete):** the repair drawer's **Edit** (`PATCH`, changed fields only) and **Delete** (closed
+    repairs, confirmation) for `repair:manage`, by the API's rules (pinned by a new `tester-report` case: a closed
+    repair keeps its status and has no status to restore, an open one is refused deletion; both audited). Mock API
+    aligned (it allowed deleting an open repair and a restore status on a closed one).
+  - **AT-034 (refuse):** new problem code `stock-on-hand` (`409`, `qty_on_hand`) for archiving a consumable with
+    stock or an accessory with units on the shelf; the web's archive dialog explains it. "Write off N and archive"
+    (option c) left for later.
+  - **AT-036 (`must_exist` once a location exists):** set on the import's options when it is created (asset and
+    people imports; the first import keeps `create`; the Google Admin preset no longer forces `create`); templates
+    merge their policies kind by kind. Two `walkthrough.e2e.test.ts` cases and the web test helpers now choose
+    `create` explicitly (their files name new places); the mock e2e wizard case now presses **Create all that are
+    missing**.
+  - **Results:** API unit 847 (68 files); API e2e 1017/1017 (91 files) direct and 1017/1017 through PgBouncer,
+    `assert-no-skips` 0 skipped in both (own compose project `atdec1`, ports 59601-59609, `-p` and `--env-file` each
+    time, `down -v` after); web unit 1161 (104 files); mock e2e 986/986 (export rebuilt); app unit 428 (42 suites);
+    `pnpm turbo run lint typecheck test build` 24/24; `format:check` clean; migration classifier OK (no migration).
+  - **Not verified:** the phone warning on a device and the web dialogs by eye 👤; the bulk lookup reads at most 10
+    pages of 200 open repairs (an organisation with more open repairs could miss a warning on a bulk check-out).
 
 ### B.66 External bug report of 2026-12-04, security group - 2026-12-07 (unreleased, in 0.5.1)
 

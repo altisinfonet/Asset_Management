@@ -78,6 +78,19 @@ had before.
 
 ![The details of a repair](img/05-repair-drawer.png)
 
+**Edit** corrects what was recorded: kind, **Reported on**, **What needs doing**, **Details**, supplier, ticket and the
+cost, and for an open repair that moved the device to **In repair**, the **Asset status when done**. A closed repair can
+still be corrected (for example the final cost once the invoice arrives), but its status stays. **Delete** removes a
+completed or cancelled repair from the repair log and the device's totals, after a confirmation; it is meant for a
+repair logged by mistake, so cancel an open one first. Both are kept in the audit log, and the device's history still
+shows when the repair was opened and closed. Edit and Delete need a role that manages repairs (Administrator, Asset
+manager).
+
+A device with an open repair can still be checked out when its status allows it (you chose **Keep its current
+status**, for example a planned service of a device in use). The **Check out** window then says "This asset has an
+open repair (logged Dec 1, 2026: Cracked screen, replace). Check it out anyway?" with a link to the repair, and the
+phone's check-out says the same. A device whose status is **In repair** cannot be checked out at all.
+
 ### 5. Close the repair
 
 When the device is back, open the repair and press **Close repair**.
@@ -113,7 +126,9 @@ them yet) need no repair record, but then nobody tracks the cost either.
 | You cannot find the asset in the list                         | Type the tag exactly as printed on the label, or the serial number.                                          |
 | The device is **In repair** but not on the **Repairs** page   | Nobody logged a repair for it (see above). Press **Log a repair** on the asset.                              |
 | You closed a repair and the device is not **Ready to deploy** | You chose another status in **Asset status when done**. Edit the asset to change it.                         |
-| You logged the repair on the wrong device                     | Open the repair and press **Cancel repair**, then log it on the right device.                                |
+| You logged the repair on the wrong device                     | Open the repair and press **Cancel repair**, then log it on the right device. To remove it from the log, press **Delete**. |
+| A detail or the cost of a repair is wrong                     | Open the repair and press **Edit**. A closed repair can be corrected too; its status cannot change.          |
+| **Delete** is not offered                                     | The repair is still open: press **Cancel repair** (or **Close repair**) first.                                |
 
 ## Related guides
 

@@ -4,6 +4,7 @@ import { explainFailure } from './custody';
 import { type CustodyDone, REQUEST_TIMEOUT_MS, sendCustody, withTimeout } from './custody-api';
 import { explainLoanFailure } from './loans';
 import { explainRepairFailure } from './repairs';
+import { explainLicenseFailure } from './licenses';
 import { explainCreateFailure } from './quick-create';
 import { explainStocktakeFailure } from './stocktake';
 
@@ -12,7 +13,8 @@ import { explainStocktakeFailure } from './stocktake';
  * custody actions of 0.3.3 and, since 0.3.4, a loan (`quick-checkout` of one scanned device), a loan of
  * the next available device, a return by scan, a repair logged or closed, and a quick-created asset.
  * Since 0.3.5 the stocktake's writes too: start, each scan, a Found / Missing mark, a Flag for review
- * (and its clearing, ED-54), complete and cancel (M3-STK-02). Each one is a single request with its own `Idempotency-Key` (made when the action was
+ * (and its clearing, ED-54), complete and cancel (M3-STK-02). Since 0.5.1 a licence seat given to an
+ * asset or a person, or freed (`license-assign`, `license-free`). Each one is a single request with its own `Idempotency-Key` (made when the action was
  * taken, reused by every retry), so the server applies it exactly once. This file turns a queued entry
  * into its request.
  */
@@ -42,7 +44,11 @@ export type ActionKind =
   /** `POST /v1/stocktakes/{ref}/complete` (the key is required). */
   | 'stocktake-complete'
   /** `POST /v1/stocktakes/{ref}/cancel`. */
-  | 'stocktake-cancel';
+  | 'stocktake-cancel'
+  /** `POST /v1/licenses/{ref}/seats`: a seat for an asset or a person (0.5.1). */
+  | 'license-assign'
+  /** `POST /v1/licenses/{ref}/seats/{ref2}/unassign`: Free seat (0.5.1). */
+  | 'license-free';
 
 /** The JSON body of a queued request (custody bodies, loan, repair and asset bodies alike). */
 export type ActionBody = Record<string, unknown>;
@@ -99,7 +105,12 @@ const OTHER_PATHS: Record<Exclude<ActionKind, CustodyKind>, string> = {
   'stocktake-flag': '/v1/stocktakes/{id}/items/{item_id}/flag',
   'stocktake-complete': '/v1/stocktakes/{id}/complete',
   'stocktake-cancel': '/v1/stocktakes/{id}/cancel',
+  'license-assign': '/v1/licenses/{id}/seats',
+  'license-free': '/v1/licenses/{id}/seats/{seat_id}/unassign',
 };
+
+/** The name of the path's second id (`ref2`): the stocktake item, or the licence seat. */
+const SECOND_ID: Partial<Record<ActionKind, string>> = { 'license-free': 'seat_id' };
 
 /** One item of a bulk answer (`quick-checkout`, `loans/return`). */
 export interface BulkItem {
@@ -145,7 +156,12 @@ export async function sendAction(
     post(path, {
       params: {
         ...(entry.ref
-          ? { path: { id: entry.ref, ...(entry.ref2 ? { item_id: entry.ref2 } : {}) } }
+          ? {
+              path: {
+                id: entry.ref,
+                ...(entry.ref2 ? { [SECOND_ID[entry.kind] ?? 'item_id']: entry.ref2 } : {}),
+              },
+            }
           : {}),
         header,
       },
@@ -187,6 +203,9 @@ export function explainAction(
     case 'stocktake-complete':
     case 'stocktake-cancel':
       return explainStocktakeFailure(err);
+    case 'license-assign':
+    case 'license-free':
+      return explainLicenseFailure(err);
     default:
       return explainFailure(err);
   }

@@ -13,6 +13,7 @@ import {
 } from '@/lib/asset-card';
 import { type CustodyKind, custodyActions, TITLES } from '@/lib/custody';
 import type { OutboxSnapshot } from '@/lib/outbox';
+import type { OutboxValue } from '@/lib/outbox-context';
 import { formatMoney, isOpen, type Repair, STATUS_LABELS } from '@/lib/repairs';
 import { listAssetRepairs } from '@/lib/repairs-api';
 import { problemText, resolveCode, type ScanOutcome } from '@/lib/scan';
@@ -33,6 +34,7 @@ import {
 } from '@/ui/kit';
 import { OutboxBanner } from '@/ui/OutboxBanner';
 import { useTheme } from '@/ui/theme';
+import { LicencesSection } from './LicencesSection';
 
 type Problem = Exclude<ScanOutcome, { kind: 'asset' }>;
 
@@ -42,7 +44,9 @@ type Problem = Exclude<ScanOutcome, { kind: 'asset' }>;
  * server's `allowed_actions`): **Check in**, **Check out** and **Transfer** open their sheet (0.3.3,
  * M3-FLOW-01); **Log a repair** opens the repair sheet (0.3.4, M3-FLOW-05). Below: the asset's open
  * and recent **Repairs** (each open one with **Close repair** for roles that manage repairs) and the
- * photos of its last check-out and last check-in. An action of this asset still waiting in the retry
+ * photos of its last check-out and last check-in. Since 0.5.1 the **Licences** it holds (`license:read`),
+ * with **Add licence** and **Free seat** for `license:manage`, and a link to the holding person's
+ * licences. An action of this asset still waiting in the retry
  * queue is shown, and new actions wait until it is sent or discarded. Pull down to read it again (it
  * is also read again when a sheet closes); Back returns to the scanner.
  */
@@ -60,6 +64,9 @@ export function AssetCardScreen({
   canManageRepairs = false,
   onLogRepair,
   onCloseRepair,
+  canReadLicenses = false,
+  canManageLicenses = false,
+  onOpenPerson,
   now = clock,
   timings = scanTimings,
 }: {
@@ -72,7 +79,9 @@ export function AssetCardScreen({
   /** Opens the sheet of a custody action for this card. */
   onAction?: (kind: CustodyKind, card: AssetCard) => void;
   /** The retry queue (its banner and this asset's waiting actions). */
-  outbox?: { snapshot: OutboxSnapshot; drain: () => Promise<void> };
+  outbox?: { snapshot: OutboxSnapshot; drain: () => Promise<void> } & Partial<
+    Pick<OutboxValue, 'submit' | 'onSettled'>
+  >;
   onViewQueue?: () => void;
   /** Changes when the card should be read again (a sheet closed). */
   reloadSignal?: number;
@@ -84,6 +93,12 @@ export function AssetCardScreen({
   canManageRepairs?: boolean;
   onLogRepair?: (card: AssetCard) => void;
   onCloseRepair?: (card: AssetCard, repair: Repair) => void;
+  /** `license:read`: the card lists the licence seats the asset holds (0.5.1). */
+  canReadLicenses?: boolean;
+  /** `license:manage`: Add licence and Free seat on the card. */
+  canManageLicenses?: boolean;
+  /** Opens the person view of the holder (their licences). */
+  onOpenPerson?: (id: string, name: string) => void;
   now?: () => number;
   timings?: ScanTimings;
 }) {
@@ -172,8 +187,10 @@ export function AssetCardScreen({
     if (custody.includes(autoAction) && pending.length === 0) onAction(autoAction, card);
   }, [autoAction, card, custody, pending.length, onAction, onLogRepair]);
 
+  const [pulled, setPulled] = useState(0);
   const refresh = async () => {
     setRefreshing(true);
+    setPulled((n) => n + 1);
     try {
       await load(null);
     } finally {
@@ -390,6 +407,20 @@ export function AssetCardScreen({
         <Text muted={!card.overdue} testID="card-due">{`Due ${formatDay(card.due)}`}</Text>
       ) : null}
 
+      {card.holder?.type === 'person' && canReadLicenses && onOpenPerson ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button
+            label={`Licences of ${card.holder.name}`}
+            variant="ghost"
+            size="regular"
+            icon="key"
+            onPress={() => onOpenPerson(card.holder!.id, card.holder!.name)}
+            accessibilityHint="Opens the person and the licences they hold"
+            testID="card-holder-licences"
+          />
+        </View>
+      ) : null}
+
       {card.archived ? (
         <Banner tone="warning" testID="card-archived">
           This asset is archived.
@@ -491,6 +522,21 @@ export function AssetCardScreen({
             </View>
           ))}
         </Card>
+      ) : null}
+
+      {canReadLicenses ? (
+        <LicencesSection
+          api={api}
+          holder={{ type: 'asset', id: card.id, label: card.tag, labelCode: card.labelCode }}
+          outbox={
+            outbox?.submit
+              ? { snapshot: outbox.snapshot, submit: outbox.submit, onSettled: outbox.onSettled }
+              : undefined
+          }
+          canManage={canManageLicenses && !card.archived}
+          reloadSignal={reloadSignal + pulled}
+          testID="card-licences"
+        />
       ) : null}
 
       {photos?.checkout || photos?.checkin ? (

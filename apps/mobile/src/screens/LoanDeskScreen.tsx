@@ -99,6 +99,7 @@ export function LoanDeskScreen({
   outbox,
   onBack,
   onViewQueue,
+  onOpenPerson,
   active = true,
   feedback = haptics,
 }: {
@@ -109,6 +110,8 @@ export function LoanDeskScreen({
   outbox: OutboxValue;
   onBack: () => void;
   onViewQueue?: () => void;
+  /** Opens the borrower's person view (their licences, 0.5.1); given with `license:read`. */
+  onOpenPerson?: (id: string, name: string) => void;
   /** The screen is in front (the camera runs only then). */
   active?: boolean;
   feedback?: Feedback;
@@ -547,6 +550,16 @@ export function LoanDeskScreen({
                     accessibilityHint="Choose another borrower"
                     testID="desk-borrower-change"
                   />
+                  {onOpenPerson ? (
+                    <Button
+                      label="Licences"
+                      variant="ghost"
+                      size="regular"
+                      onPress={() => onOpenPerson(borrower.id, borrower.label)}
+                      accessibilityHint={`Opens ${borrower.label} and the licences they hold`}
+                      testID="desk-borrower-licences"
+                    />
+                  ) : null}
                 </View>
                 <TextField
                   label="Due date"

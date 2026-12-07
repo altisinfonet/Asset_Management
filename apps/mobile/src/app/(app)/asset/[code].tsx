@@ -42,6 +42,9 @@ export default function AssetCardRoute() {
       reloadSignal={signal}
       canReadRepairs={can(permissions, 'repair:read')}
       canManageRepairs={can(permissions, 'repair:manage')}
+      canReadLicenses={can(permissions, 'license:read')}
+      canManageLicenses={can(permissions, 'license:manage')}
+      onOpenPerson={(id, name) => router.push({ pathname: '/person/[id]', params: { id, name } })}
       onViewQueue={() => router.push('/queue')}
       onAction={(kind, card) => {
         rememberCard(value, card);

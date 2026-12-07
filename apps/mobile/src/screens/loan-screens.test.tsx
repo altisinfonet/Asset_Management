@@ -289,6 +289,36 @@ describe('quick check-out (FLOW-04)', () => {
     expect(screen.getAllByTestId('desk-result-success')).toHaveLength(3);
   });
 
+  it("the borrower's Licences opens the person view (0.5.1), only when given", async () => {
+    const f = api();
+    await openDesk(f);
+    await screen.findByTestId('borrower-strip');
+    await scan('B-100');
+    await screen.findByTestId('desk-borrower');
+    expect(screen.queryByTestId('desk-borrower-licences')).toBeNull();
+    screen.unmount();
+
+    const g = api();
+    const q = await queueFor(g.api);
+    const onOpenPerson = jest.fn();
+    await wrap(
+      <LoanDeskScreen
+        api={g.api}
+        poolId="pool-1"
+        initialMode="lend"
+        outbox={q.value}
+        onBack={jest.fn()}
+        onOpenPerson={onOpenPerson}
+        feedback={{ ok: jest.fn(), warn: jest.fn() }}
+      />,
+    );
+    await screen.findByText('Student Chromebooks');
+    await screen.findByTestId('borrower-strip');
+    await scan('B-100');
+    await fireEvent.press(await screen.findByTestId('desk-borrower-licences'));
+    expect(onOpenPerson).toHaveBeenCalledWith('p1', 'Ana Silva');
+  });
+
   it('refusals: In repair by its status (no request), not in this pool and the limit in the desk words', async () => {
     const f = api({
       refuse: {

@@ -1,4 +1,5 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { can } from '@/lib/home';
 import { useOutbox } from '@/lib/outbox-context';
 import { useSession } from '@/lib/session';
 import { LoanDeskScreen } from '@/screens/LoanDeskScreen';
@@ -8,7 +9,7 @@ import { LoanDeskScreen } from '@/screens/LoanDeskScreen';
  * and bulk check-in), or `/loan-desk?mode=return` (bulk check-in of any pool).
  */
 export default function LoanDeskRoute() {
-  const { api } = useSession();
+  const { api, me } = useSession();
   const outbox = useOutbox();
   const focused = useIsFocused();
   const params = useLocalSearchParams<{ pool?: string; mode?: string }>();
@@ -22,6 +23,12 @@ export default function LoanDeskRoute() {
       outbox={outbox}
       active={focused}
       onViewQueue={() => router.push('/queue')}
+      {...(can(me?.permissions ?? [], 'license:read')
+        ? {
+            onOpenPerson: (id: string, name: string) =>
+              router.push({ pathname: '/person/[id]', params: { id, name } }),
+          }
+        : {})}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/loaners'))}
     />
   );

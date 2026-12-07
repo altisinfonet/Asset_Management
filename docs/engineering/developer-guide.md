@@ -267,7 +267,74 @@ step is missing. See migration `0004_catalog.sql` for the pattern.
    changing a type is a *contract*: first release writes both shapes and reads the new one, a later release
    removes the old one. Never rename in place, never drop in the same release that stops using it
    (`docs/03_system_architecture.md` 8.5, `docs/02_product_plan.md` 6.13). Long index builds use
-   `-- migrate:no-transaction` with `CREATE INDEX CONCURRENTLY`.
+   `-- migrate:no-transaction` with `CREATE INDEX CONCURRENTLY`. CI checks this with the migration classifier: see
+   [Writing migrations: expand and contract](#writing-migrations-expand-and-contract) below.
+
+### Writing migrations: expand and contract
+
+During a rolling deploy `migrate` runs first and the **previous release keeps serving against the new schema**
+until its tasks are replaced (and it is what a rollback goes back to). So every migration must keep the previous
+release working: it may only **expand** the schema. A step that would break the previous release is a **contract**
+step and ships in a **later release**, after a release whose code no longer uses the old shape (ED-64, M4-REL-03).
+
+`node apps/api/scripts/migration-classifier.mjs` (a step of the CI `check` job; under a second) replays every
+migration into a small schema model and classifies each statement of the migrations **after 0260** against what
+existed before its migration (objects created in the same migration are new, so changing them there is always fine):
+
+| Class        | Examples                                                                                                                                                                                                                                                                                                                       | CI      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| **expand**   | new table (also through `app.create_tenant_table`), partition, view, function, overload, trigger, permissive policy, index; nullable column; column with a constant or stable default (`now()`); `DROP NOT NULL`; `SET DEFAULT`; a check widened (dropped and re-added with every old IN-list value); dropping a check, a foreign key or a non-unique index; a foreign key or unique index through a new nullable column; `CREATE OR REPLACE FUNCTION` with the same argument types; `CREATE OR REPLACE VIEW`; `ENABLE` / `FORCE ROW LEVEL SECURITY`; grants; comments | passes  |
+| **data**     | `INSERT`, `UPDATE`, `DELETE`, a function call (`select app.recount()`)                                                                                                                                                                                                                                                           | passes (an `UPDATE` / `DELETE` of an existing table warns: big backfills belong in a worker job per tenant, and FORCE RLS shows the owner 0 rows without a tenant context) |
+| **contract** | `DROP` of a column, table, view, function, trigger, policy, unique index or unique constraint; any `RENAME`; `NOT NULL` column without a default, `SET NOT NULL`; a type change; `DROP DEFAULT`; a narrower check (an IN-list value removed) or another check expression; a new check, foreign key or unique index on existing columns; `REVOKE`; a restrictive policy; `TRUNCATE`; `DETACH PARTITION`; disabling a trigger for good | fails unless marked |
+| **unknown**  | `DO` blocks, `ALTER POLICY`, a policy dropped and re-created, `DISABLE ROW LEVEL SECURITY`, transaction control, anything not recognised                                                                                                                                                                                        | fails unless marked |
+
+It also fails `CREATE INDEX CONCURRENTLY` / `DROP INDEX CONCURRENTLY` in a transactional file (the runner wraps every
+file in a transaction unless its first line is `-- migrate:no-transaction`), and a **table rewrite** of an existing
+table (a column with a volatile default such as `gen_random_uuid()`, a stored generated column), which holds an
+exclusive lock while every row is rewritten. It warns (does not fail) about an index built without `CONCURRENTLY` on
+an existing table and a constraint that validates every existing row under the table's lock: at the beta's sizes both
+take well under a second; for a big table use `CREATE INDEX CONCURRENTLY` in its own `-- migrate:no-transaction` file,
+and `ADD CONSTRAINT ... NOT VALID` followed by `VALIDATE CONSTRAINT`. It cannot see a column whose **meaning** changes
+(same type, new values or units): treat that as a rename (new column, dual write, later contract).
+
+**Splitting a breaking change.** Renaming `asset.notes` to `asset.description`:
+
+```sql
+-- 0.4.x, migration 0275 (expand): the new column, filled by a worker job per tenant, not here
+alter table app.asset add column description text;
+```
+
+The 0.4.x code writes both columns and reads `description` (falling back to `notes` until the backfill job has
+run). The release after it (0.5.0) neither reads nor writes `notes`. Then, in a release after 0.5.0 is tagged:
+
+```sql
+-- contract: asset.notes, replaced by asset.description (expanded in 0.4.1 / migration 0275; code stopped using it in 0.5.0)
+alter table app.asset drop column notes;
+```
+
+The marker is the comment directly above the statement. The classifier accepts it only when migration 0275 exists
+and is earlier, the tag `v0.5.0` exists and already contained migration 0275, the migration itself is not in
+`v0.5.0` (so the contract ships at least one release after the code stopped using the old shape), and `expanded in`
+names a tagged release no later than that one which contained 0275. Other common splits:
+
+- **NOT NULL on an existing column:** release 1 writes the value everywhere and backfills; release 2 adds
+  `check (x is not null) not valid`, then `validate constraint` (or `set not null`), marked as a contract.
+- **Narrowing a check / removing an allowed value:** release 1 stops writing the value and migrates the rows;
+  release 2 drops and re-adds the check without it, marked.
+- **A new unique rule on existing data:** release 1 deduplicates and refuses duplicates in the code; release 2
+  creates the unique index (`CONCURRENTLY` for a big table), marked.
+- **Dropping a table, function or privilege the code uses:** stop using it in one release; drop it, marked, in the
+  next.
+
+**`-- compatible: <why>`** marks a statement the classifier cannot prove safe but a reviewer can: a `DO` block that
+only grants a new role, an `integer` to `bigint` widening on a small table, a policy replaced by an equivalent one.
+The reason is printed in CI and read in review; give a real sentence.
+
+Run it yourself before pushing a migration: `node apps/api/scripts/migration-classifier.mjs` (`--verbose` prints
+every statement, `--all` the report on every migration since 0001). The nightly **Upgrade** workflow
+(`scripts/ci/upgrade-test.sh`, [ci.md](ci.md)) proves it end to end: the previous release's api, worker and scheduler
+against this checkout's schema, with a sign-in and a check-out. Run it locally with your own compose project and
+ports: `COMPOSE_PROJECT=atrel ENV_FILE=ports.env scripts/ci/upgrade-test.sh`.
 
 ### Add a route
 

@@ -110,6 +110,20 @@ describe.skipIf(!dbEnabled)(`API conventions (${mode})`, () => {
       }
     });
 
+    it('every API answer forbids framing, sub-resources and a Referer (AT-008)', async () => {
+      for (const res of [
+        await app.inject({ method: 'GET', url: '/v1/demo/assets', headers: as(A, principalA) }),
+        await app.inject({ method: 'GET', url: '/v1/nope' }),
+        await app.inject({ method: 'GET', url: '/healthz' }),
+      ]) {
+        expect(res.headers['content-security-policy']).toBe(
+          "default-src 'none'; frame-ancestors 'none'",
+        );
+        expect(res.headers['x-frame-options']).toBe('DENY');
+        expect(res.headers['referrer-policy']).toBe('no-referrer');
+      }
+    });
+
     it('malformed JSON body is a 400 problem, not a stack trace', async () => {
       const res = await app.inject({
         method: 'POST',

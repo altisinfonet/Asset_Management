@@ -13,6 +13,17 @@ import { registerAppVersionCheck, REQUEST_ID_HEADER, resolveRequestId } from './
 export const UNVERSIONED_ROUTES = ['healthz', 'readyz'];
 
 /**
+ * Baseline headers of every API answer that does not set its own (AT-008, after SR-09's `no-store` and
+ * `nosniff`): JSON and CSV need no sub-resources, so the policy forbids everything, framing included.
+ * The web app's own set lives in `apps/web/scripts/lib/security-headers.mjs` (SR-11).
+ */
+export const API_SECURITY_HEADERS: Readonly<Record<string, string>> = Object.freeze({
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+});
+
+/**
  * Raw upload bodies (M2-FILE-01, local storage driver): `PUT /v1/files/<token>` carries the file
  * bytes under its own content type (image/png, application/pdf, ...). Fastify rejects a content type
  * with no parser, so a catch-all parser hands the request STREAM through, but ONLY for that path;
@@ -81,6 +92,12 @@ export async function createApiApp(
     if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
     if (!reply.hasHeader('x-content-type-options'))
       reply.header('x-content-type-options', 'nosniff');
+    // AT-008 (bug report 2026-12-04): the API answers data, never a page, so nothing it sends may load
+    // anything, be framed or leak its URL in a Referer (a file download sets its own stricter set first).
+    // HSTS stays with the TLS edge (ADR 0002): a LAN install on plain HTTP must not pin it.
+    for (const [name, value] of Object.entries(API_SECURITY_HEADERS)) {
+      if (!reply.hasHeader(name)) reply.header(name, value);
+    }
   });
   app.enableShutdownHooks();
   return app;

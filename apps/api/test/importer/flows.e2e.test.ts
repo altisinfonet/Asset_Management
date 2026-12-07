@@ -440,6 +440,8 @@ describe.skipIf(!dbEnabled)(`import flows (${mode})`, { timeout: 120_000 }, () =
       'people',
       'locations',
       'departments',
+      'licenses',
+      'license_seats',
       'google_admin_chromeos',
     ]);
     expect(presets.body.data[0].columns[0]).toMatchObject({

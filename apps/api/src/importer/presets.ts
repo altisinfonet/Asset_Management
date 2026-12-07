@@ -4,7 +4,7 @@ import { looseKey, normKey } from './values.js';
 import type { ImportOptions, Mapping, ValueMap } from './types.js';
 
 /**
- * Built-in import presets (M2-IMP-06, M2-IMP-07): the downloadable templates of the four entity types and
+ * Built-in import presets (M2-IMP-06, M2-IMP-07, M5-LIC-04): the downloadable templates of the six entity types and
  * the one-click mapping preset of the Google Admin ChromeOS device export. Code, not data: a preset is
  * matched to a file by header text, so a column that is missing from the file is simply not mapped.
  */
@@ -145,7 +145,7 @@ export const PRESETS: readonly Preset[] = [
     ],
     options: { match_on: 'auto', on_match: 'skip' },
     notes: [
-      'Recommended order: locations, departments, people, then assets, so every reference exists. Missing categories, manufacturers, models, locations, departments and vendors can be created by the import; people and status labels must exist.',
+      'Recommended order: locations, departments, people, then assets (then licences and licence seats), so every reference exists. Missing categories, manufacturers, models, locations, departments and vendors can be created by the import; people and status labels must exist.',
       'An empty asset tag gets the next tag of the numbering template. With "Tag, else serial number" a row is the existing asset with its tag (or, when it has no tag, its serial number): skipped, updated or reported, as the import option says. A new tag with a serial number another asset already has is a row error: a serial number is never used twice. A summary line such as "TOTAL ITEMS: 120" at the end of the sheet is skipped.',
     ],
   },
@@ -248,6 +248,75 @@ export const PRESETS: readonly Preset[] = [
     ],
     options: { on_match: 'skip' },
     notes: ['Matched by name (ignoring case). The manager is a person: import people first.'],
+  },
+  // M5-LIC-04 (ED-66)
+  {
+    key: 'licenses',
+    label: 'Licences',
+    description: 'One row per software licence.',
+    entity_type: 'license',
+    source: 'csv',
+    columns: [
+      col('name', 'Product', 'Name', 'Software'),
+      col('seats', 'Seats', 'Total seats'),
+      col('key', 'Licence key', 'Product key', 'License key', 'Serial'),
+      col('manufacturer', 'Publisher', 'Manufacturer'),
+      col('vendor', 'Vendor', 'Supplier'),
+      col('category', 'Category'),
+      col('order_number', 'Order number'),
+      col('purchase_date', 'Purchase date'),
+      col('purchase_cost', 'Purchase cost'),
+      col('currency', 'Currency'),
+      col('expiration_date', 'Expiry date', 'Expiration date'),
+      col('licensed_to', 'Licensed to', 'Licensed to name'),
+      col('notes', 'Notes'),
+    ],
+    examples: [
+      [
+        'Adobe Creative Cloud',
+        '25',
+        'ABCD-EFGH-IJKL-MNOP',
+        'Adobe',
+        'ABC Systems',
+        'Design software',
+        'PO-2026-117',
+        '2026-04-01',
+        '44000.00',
+        'INR',
+        '2027-03-31',
+        'Design team',
+        '',
+      ],
+      ['Microsoft 365 Business', '120', '', 'Microsoft', '', '', '', '', '', '', '', '', 'Annual'],
+    ],
+    options: { on_match: 'skip' },
+    notes: [
+      'Matched by product name (ignoring case). Missing publishers, vendors and licence categories can be created by the import.',
+      'The licence key is stored encrypted and is never shown in the import results; the importer blanks it from its copy of each row when the row is imported. An empty key cell never removes a stored key.',
+      'Import the licences before their seats (template "Licence seats").',
+    ],
+  },
+  {
+    key: 'license_seats',
+    label: 'Licence seats',
+    description: 'One row per seat: a licence given to a person or an asset.',
+    entity_type: 'license_seat',
+    source: 'csv',
+    columns: [
+      col('license', 'Licence', 'License', 'Product'),
+      col('assigned_to', 'Person', 'Assigned to', 'Email'),
+      col('asset', 'Asset', 'Asset tag'),
+      col('note', 'Note', 'Notes'),
+    ],
+    examples: [
+      ['Adobe Creative Cloud', 'anna.berg@example.com', '', 'Design team'],
+      ['Microsoft 365 Business', '', 'LAP-00042', ''],
+    ],
+    options: { on_match: 'skip' },
+    notes: [
+      'The licence must exist (import licences first). Each row gives one seat to a person (email address or employee number) or to an asset (asset tag, else serial number), never both.',
+      'A person or asset that already holds a seat of the licence is skipped. Rows past the last free seat are refused, in the dry run already.',
+    ],
   },
   {
     key: 'google_admin_chromeos',

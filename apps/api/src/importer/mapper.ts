@@ -165,6 +165,23 @@ export function checkMapping(
       if (!has('name'))
         issues.push({ field: 'name', code: 'required', message: 'Map a column to Name.' });
       break;
+    // M5-LIC-04
+    case 'license':
+      if (!has('name'))
+        issues.push({ field: 'name', code: 'required', message: 'Map a column to Product.' });
+      if (!has('seats'))
+        issues.push({ field: 'seats', code: 'required', message: 'Map a column to Seats.' });
+      break;
+    case 'license_seat':
+      if (!has('license'))
+        issues.push({ field: 'license', code: 'required', message: 'Map a column to Licence.' });
+      if (!has('assigned_to') && !has('asset'))
+        issues.push({
+          field: 'assigned_to',
+          code: 'required',
+          message: 'Map a column to Person or to Asset (who gets each seat).',
+        });
+      break;
   }
   return issues;
 }

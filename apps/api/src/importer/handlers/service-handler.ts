@@ -104,6 +104,7 @@ export abstract class ServiceHandler implements EntityHandler {
       (kind) => this.refField(kind),
       { import_job_id: env.job.id },
     );
+    if (env.job.entity_type === 'license') r.withCategoryKind('license');
     // ED-37: the `location` column of a people import counts the locations the file creates
     if (env.job.entity_type === 'person' && createsLocations(env.options))
       r.planLocations(() => locationTextsOf(env.tx, env.job));

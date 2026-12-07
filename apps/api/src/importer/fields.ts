@@ -6,7 +6,14 @@ import { looseKey } from './values.js';
  * dictionary of the downloadable templates and of `GET /v1/imports/presets`.
  */
 
-export const ENTITY_TYPES = ['asset', 'person', 'location', 'department'] as const;
+export const ENTITY_TYPES = [
+  'asset',
+  'person',
+  'location',
+  'department',
+  'license',
+  'license_seat',
+] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
 export type FieldKind =
@@ -614,11 +621,186 @@ const DEPARTMENT_FIELDS: FieldSpec[] = [
   }),
 ];
 
+// M5-LIC-04 (ED-66): software licences. Matched by product name (ignoring case and spaces) among live licences.
+const LICENSE_FIELDS: FieldSpec[] = [
+  f({
+    key: 'name',
+    label: 'Product',
+    kind: 'text',
+    required: true,
+    description:
+      'The software product; an existing licence of the same name (ignoring case) is the same licence.',
+    example: 'Adobe Creative Cloud',
+    synonyms: ['name', 'product', 'product name', 'software', 'licence', 'license', 'title'],
+  }),
+  f({
+    key: 'seats',
+    label: 'Seats',
+    kind: 'integer',
+    required: true,
+    description: 'How many seats the licence has.',
+    example: '25',
+    synonyms: ['seats', 'total seats', 'quantity', 'qty', 'licenses', 'licences', 'users'],
+  }),
+  f({
+    key: 'key',
+    label: 'Licence key',
+    kind: 'text',
+    description:
+      'The product key or serial. Stored encrypted; only users allowed to reveal keys can show it. The importer blanks it from its own copy of the row once the row is imported.',
+    example: 'ABCD-EFGH-IJKL-MNOP',
+    synonyms: [
+      'key',
+      'product key',
+      'license key',
+      'licence key',
+      'serial',
+      'serial number',
+      'activation key',
+    ],
+  }),
+  f({
+    key: 'manufacturer',
+    label: 'Publisher',
+    kind: 'ref',
+    ref: 'manufacturer',
+    description: 'The publisher of the software (a manufacturer).',
+    example: 'Adobe',
+    synonyms: ['manufacturer', 'publisher', 'vendor of software', 'maker', 'developer'],
+  }),
+  f({
+    key: 'vendor',
+    label: 'Vendor',
+    kind: 'ref',
+    ref: 'vendor',
+    description: 'Where the licence was bought.',
+    example: 'ABC Systems',
+    synonyms: ['vendor', 'supplier', 'reseller', 'bought from', 'seller'],
+  }),
+  f({
+    key: 'category',
+    label: 'Category',
+    kind: 'ref',
+    ref: 'category',
+    description: 'A licence category (created as a licence category when missing and allowed).',
+    example: 'Design software',
+    synonyms: ['category', 'type', 'licence type', 'license type'],
+  }),
+  f({
+    key: 'order_number',
+    label: 'Order number',
+    kind: 'text',
+    description: 'Purchase order or invoice number.',
+    example: 'PO-2026-117',
+    synonyms: ['order number', 'order no', 'po', 'po number', 'purchase order', 'invoice'],
+  }),
+  f({
+    key: 'purchase_date',
+    label: 'Purchase date',
+    kind: 'date',
+    description: 'When the licence was bought.',
+    example: '2026-01-15',
+    synonyms: ['purchase date', 'purchased', 'bought', 'date purchased', 'invoice date'],
+  }),
+  f({
+    key: 'purchase_cost',
+    label: 'Purchase cost',
+    kind: 'money',
+    description: 'What it cost, in major units (1234.50).',
+    example: '44000.00',
+    synonyms: ['purchase cost', 'cost', 'price', 'purchase price', 'amount'],
+  }),
+  f({
+    key: 'currency',
+    label: 'Currency',
+    kind: 'text',
+    description:
+      'ISO 4217 code of the cost (USD). Defaults to the import option, then to the organisation currency.',
+    example: 'INR',
+    synonyms: ['currency', 'currency code', 'curr'],
+  }),
+  f({
+    key: 'expiration_date',
+    label: 'Expiry date',
+    kind: 'date',
+    description: 'When the licence ends; empty = perpetual.',
+    example: '2027-03-31',
+    synonyms: [
+      'expiration date',
+      'expiry date',
+      'expires',
+      'expiry',
+      'expiration',
+      'renewal date',
+      'end date',
+      'valid until',
+    ],
+  }),
+  f({
+    key: 'licensed_to',
+    label: 'Licensed to',
+    kind: 'text',
+    description: 'The name or address the licence is registered to.',
+    example: 'Design team',
+    synonyms: ['licensed to', 'licensed to name', 'licensed to email', 'registered to', 'owner'],
+  }),
+  f({
+    key: 'notes',
+    label: 'Notes',
+    kind: 'long_text',
+    description: '',
+    example: '',
+    synonyms: ['notes', 'comments', 'remarks'],
+  }),
+];
+
+// M5-LIC-04: one seat of a licence per row, held by a person or an asset. Created only (never updated).
+const LICENSE_SEAT_FIELDS: FieldSpec[] = [
+  f({
+    key: 'license',
+    label: 'Licence',
+    kind: 'text',
+    required: true,
+    description: 'The product name of an existing licence (ignoring case).',
+    example: 'Adobe Creative Cloud',
+    synonyms: ['license', 'licence', 'product', 'software', 'name', 'license name', 'licence name'],
+  }),
+  f({
+    key: 'assigned_to',
+    label: 'Person',
+    kind: 'ref',
+    ref: 'person',
+    description:
+      'The person who gets the seat: email address or employee number (exactly one of Person or Asset per row).',
+    example: 'anna.berg@example.com',
+    synonyms: ['assigned to', 'person', 'user', 'email', 'employee', 'checked out to', 'assignee'],
+  }),
+  f({
+    key: 'asset',
+    label: 'Asset',
+    kind: 'text',
+    description:
+      'The asset (device) that gets the seat: its asset tag or serial number (exactly one of Person or Asset per row).',
+    example: 'LAP-00042',
+    synonyms: ['asset', 'asset tag', 'device', 'computer', 'tag', 'serial', 'serial number'],
+  }),
+  f({
+    key: 'note',
+    label: 'Note',
+    kind: 'long_text',
+    description: '',
+    example: 'Design team',
+    synonyms: ['note', 'notes', 'comment', 'comments'],
+  }),
+];
+
 export const FIELD_SPECS: Record<EntityType, readonly FieldSpec[]> = {
   asset: ASSET_FIELDS,
   person: PERSON_FIELDS,
   location: LOCATION_FIELDS,
   department: DEPARTMENT_FIELDS,
+  license: LICENSE_FIELDS,
+  license_seat: LICENSE_SEAT_FIELDS,
 };
 
 /** A custom field of a category, as a mapping target `cf:<key>`. */

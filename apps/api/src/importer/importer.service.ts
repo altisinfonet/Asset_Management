@@ -84,6 +84,17 @@ const WRITE_PERMISSION: Record<EntityType, string> = {
   person: 'person:manage',
   location: 'location:manage',
   department: 'department:manage',
+  license: 'license:manage',
+  license_seat: 'license:manage',
+};
+/** The entity types in words. */
+const ENTITY_PLURAL: Record<EntityType, string> = {
+  asset: 'assets',
+  person: 'people',
+  location: 'locations',
+  department: 'departments',
+  license: 'licences',
+  license_seat: 'licence seats',
 };
 /** What creating missing references needs. */
 const CREATE_PERMISSION: Partial<Record<RefKind, string>> = {
@@ -101,6 +112,8 @@ const ENTITY_REFS: Record<EntityType, RefKind[]> = {
   person: ['department', 'location'],
   location: ['location'],
   department: ['person'],
+  license: ['category', 'manufacturer', 'vendor'],
+  license_seat: ['person'],
 };
 /** The mapping target a reference kind is read from, per entity type. */
 const REF_TARGET: Record<EntityType, Partial<Record<RefKind, string>>> = {
@@ -117,6 +130,8 @@ const REF_TARGET: Record<EntityType, Partial<Record<RefKind, string>>> = {
   person: { department: 'department', location: 'location' },
   location: { location: 'parent_path' },
   department: { person: 'manager' },
+  license: { category: 'category', manufacturer: 'manufacturer', vendor: 'vendor' },
+  license_seat: { person: 'assigned_to' },
 };
 
 const policyOf = (options: ImportOptions, kind: RefKind): 'create' | 'must_exist' =>
@@ -384,7 +399,7 @@ export class ImportsService extends RegistryBase {
     }
     if (!permits(auth.permissions, WRITE_PERMISSION[body.entity_type])) {
       throw problem.forbidden(
-        `Importing ${body.entity_type === 'asset' ? 'assets' : body.entity_type === 'person' ? 'people' : `${body.entity_type}s`} needs the ${WRITE_PERMISSION[body.entity_type]} permission as well as import:run.`,
+        `Importing ${ENTITY_PLURAL[body.entity_type]} needs the ${WRITE_PERMISSION[body.entity_type]} permission as well as import:run.`,
       );
     }
     const options = optionsSchema.parse({ ...(preset?.options ?? {}), ...(body.options ?? {}) });
@@ -1017,7 +1032,7 @@ export class ImportsService extends RegistryBase {
       const slice = rows.slice(0, q.limit);
       const headers = (job.headers ?? []) as string[];
       return {
-        data: slice.map((r) => rowDto(r, headers, phase)),
+        data: slice.map((r) => rowDto(withoutSecrets(r, secretColumns(job)), headers, phase)),
         page: {
           next_cursor: more
             ? Buffer.from(String(slice[slice.length - 1]!.row_no)).toString('base64url')
@@ -1048,9 +1063,10 @@ export class ImportsService extends RegistryBase {
     return this.tx(auth, async (trx) => {
       const job = await trx.import_job.findFirst({
         where: { id, ...this.mine(auth) },
-        select: { headers: true, state: true },
+        select: { headers: true, state: true, entity_type: true, mapping: true },
       });
       if (!job) return null;
+      const secrets = secretColumns(job);
       const commit = job.state === 'committing' || job.state === 'completed';
       const rows = await trx.import_row.findMany({
         where: commit
@@ -1073,7 +1089,7 @@ export class ImportsService extends RegistryBase {
         rows: rows.map((r) => ({
           row_no: r.row_no,
           line_no: r.line_no,
-          raw: r.raw as string[],
+          raw: maskCells(r.raw as string[], secrets),
           issues: ((commit ? r.result_errors : r.errors) ??
             r.errors ??
             []) as unknown as RowIssue[],
@@ -1234,7 +1250,7 @@ export class ImportsService extends RegistryBase {
           valueMap,
           this.refServices,
           'dry',
-        );
+        ).withCategoryKind(entity === 'license' ? 'license' : 'asset');
       const valueMap = (job.value_map ?? {}) as ValueMap;
       // the value itself is looked up by name (its own entry is shown apart, as `entry`) ...
       const resolver = lookOnly({});
@@ -1302,6 +1318,47 @@ export class ImportsService extends RegistryBase {
       };
     });
   }
+}
+
+/** What an import row report shows instead of a secret cell. */
+export const MASKED = '[hidden]';
+
+/**
+ * The columns of an import whose cells are secrets (M5-LIC-04, ED-66): the licence key of a licence import. The row
+ * reports and the error report (readable with `import:read`) never show them; only the reveal of the licence does.
+ */
+export function secretColumns(job: { entity_type: string; mapping: unknown }): Set<number> {
+  if (job.entity_type !== 'license') return new Set();
+  const columns =
+    (job.mapping as { columns?: Array<{ index: number; target: string | null }> } | null)
+      ?.columns ?? [];
+  return new Set(columns.filter((c) => c.target === 'key').map((c) => c.index));
+}
+
+/** The cells with every secret column masked (an empty cell stays empty). */
+export function maskCells(raw: string[], secrets: ReadonlySet<number>): string[] {
+  if (secrets.size === 0) return raw;
+  return raw.map((v, i) => (secrets.has(i) && v !== '' ? MASKED : v));
+}
+
+/** A row without its secrets: the masked cells, and the mapped record without the key. */
+function withoutSecrets<R extends { raw: unknown; mapped: unknown }>(
+  r: R,
+  secrets: ReadonlySet<number>,
+): R {
+  if (secrets.size === 0) return r;
+  const mapped = r.mapped as { f?: Record<string, unknown> } | null;
+  return {
+    ...r,
+    raw: maskCells((r.raw ?? []) as string[], secrets),
+    mapped:
+      mapped?.f && 'key' in mapped.f
+        ? {
+            ...mapped,
+            f: Object.fromEntries(Object.entries(mapped.f).filter(([k]) => k !== 'key')),
+          }
+        : r.mapped,
+  };
 }
 
 export function rowDto(

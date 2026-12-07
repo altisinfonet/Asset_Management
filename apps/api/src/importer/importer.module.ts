@@ -4,6 +4,7 @@ import type { AppConfig } from '../config/env.js';
 import { DepartmentsModule, DepartmentsService } from '../departments/index.js';
 import { PURGE_JOB } from '../files/index.js';
 import { JobHandlerRegistry, type TenantJobContext } from '../jobs/index.js';
+import { LicensesModule, LicensesService } from '../licenses/index.js';
 import { LifecycleModule, CustodyService } from '../lifecycle/index.js';
 import { LocationsModule, LocationsService } from '../locations/index.js';
 import { PeopleModule, PeopleService } from '../people/index.js';
@@ -28,6 +29,8 @@ import {
 import { ImportEngine, IMPORT_ANALYZE_JOB, IMPORT_STEP_JOB } from './engine.js';
 import { AssetHandler } from './handlers/asset.js';
 import { DepartmentHandler } from './handlers/department.js';
+import { LicenseSeatHandler } from './handlers/license-seat.js';
+import { LicenseHandler } from './handlers/license.js';
 import { LocationHandler } from './handlers/location.js';
 import { PersonHandler } from './handlers/person.js';
 import { ImportsController, ImportTemplatesController } from './importer.controller.js';
@@ -160,10 +163,17 @@ export class ImportRunner {
  * Imports (M2-IMP-01..07, ED-18, ADR 0010): CSV / XLSX import with a mandatory dry run. The API moves a job
  * through its states and queues worker jobs (ids only); the worker (`ImportRunner` over `ImportEngine`)
  * parses the file, validates and writes through the same services as the API (assets facade, people,
- * locations, departments, catalogue and custody services), one transaction per batch.
+ * locations, departments, licences, catalogue and custody services), one transaction per batch.
  */
 @Module({
-  imports: [RegistryModule, PeopleModule, LocationsModule, DepartmentsModule, LifecycleModule],
+  imports: [
+    RegistryModule,
+    PeopleModule,
+    LocationsModule,
+    DepartmentsModule,
+    LifecycleModule,
+    LicensesModule,
+  ],
   controllers: [ImportsController, ImportTemplatesController],
   providers: [
     {
@@ -209,6 +219,7 @@ export class ImportRunner {
         PeopleService,
         LocationsService,
         DepartmentsService,
+        LicensesService,
         APP_CONFIG,
       ],
       useFactory: (
@@ -222,6 +233,7 @@ export class ImportRunner {
         people: PeopleService,
         locations: LocationsService,
         departments: DepartmentsService,
+        licenses: LicensesService,
         config: AppConfig,
       ) =>
         new ImportEngine({
@@ -235,6 +247,8 @@ export class ImportRunner {
             person: new PersonHandler(people),
             location: new LocationHandler(locations),
             department: new DepartmentHandler(departments),
+            license: new LicenseHandler(licenses),
+            license_seat: new LicenseSeatHandler(licenses),
           },
           config: { batchRows: config.IMPORT_BATCH_ROWS, maxRows: config.IMPORT_MAX_ROWS },
         }),

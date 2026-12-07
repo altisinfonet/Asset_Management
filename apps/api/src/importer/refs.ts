@@ -142,6 +142,8 @@ export class RefResolver {
   readonly created: Record<string, number> = {};
   /** The records this resolver created, by id, with the words of the dry run's "Will create" warning. */
   private readonly made = new Map<string, string>();
+  /** The kind of the categories a cell names and creates: asset categories, or licence ones (M5-LIC-04). */
+  private categoryKind: 'asset' | 'license' = 'asset';
 
   constructor(
     private readonly tx: Tx,
@@ -159,6 +161,11 @@ export class RefResolver {
    * The name a record was created under when THIS resolver created it (the rehearsal of a dry run
    * reports it as "Will create"), else undefined.
    */
+  withCategoryKind(kind: 'asset' | 'license'): this {
+    this.categoryKind = kind;
+    return this;
+  }
+
   createdName(id: string): string | undefined {
     return this.made.get(id);
   }
@@ -195,7 +202,7 @@ export class RefResolver {
       const select = { id: true, name: true };
       switch (kind) {
         case 'category':
-          hit = this.tx.category.findMany({ where: { ...live, kind: 'asset' }, select });
+          hit = this.tx.category.findMany({ where: { ...live, kind: this.categoryKind }, select });
           break;
         case 'manufacturer':
           hit = this.tx.manufacturer.findMany({ where: live, select });
@@ -580,7 +587,7 @@ export class RefResolver {
         case 'category':
           ({ data } = await this.services.categories.create(this.auth, {
             name: clean,
-            kind: 'asset',
+            kind: this.categoryKind,
           } as never));
           break;
         case 'manufacturer':

@@ -62,7 +62,7 @@ describe('Home: the counts and the trend line', () => {
     expect(screen.getByLabelText('Available: 842')).toBeTruthy();
     expect(screen.getByLabelText('On loan: 213')).toBeTruthy();
     expect(screen.getByLabelText('Overdue: 17')).toBeTruthy();
-    expect(screen.getByLabelText('In repair: 9')).toBeTruthy();
+    expect(screen.getByLabelText('Not deployable: 9')).toBeTruthy();
     expect(screen.getByLabelText('Last 12 weeks: from 1,100 to 1,243')).toBeTruthy();
     expect(s.calls.some((c) => c.path === '/v1/assets/summary')).toBe(true);
   });

@@ -242,6 +242,31 @@ describe('loaner desk', () => {
     expect((await pool('Student')).checked_out_count).toBe(1);
   });
 
+  it('counts only returns in the return summary, not the lending before it (AT-025)', async () => {
+    const staff = await pool('Staff');
+    const [free] = (await members(staff.id, true)).map(tagOf);
+    const user = userEvent.setup();
+    renderApp(<DeskScreen />, { workflows: true });
+    await user.type(await screen.findByLabelText('Device'), `${free}{Enter}`);
+    await user.type(await screen.findByLabelText('Borrower'), 'Alice Owner{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Lend 1 device' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('desk-feedback')).toHaveTextContent(`${free} lent to Alice Owner`),
+    );
+    // the desk switches to returning (the mode lives in the URL; any next render reads it) and one
+    // device comes back
+    router.replace.mockImplementation((url: string) => window.history.pushState({}, '', url));
+    await user.click(screen.getByRole('button', { name: 'Return' }));
+    await user.click(screen.getByRole('checkbox', { name: /sound/i }));
+    await user.type(await screen.findByLabelText('Returned device'), `${free}{Enter}`);
+    await waitFor(() =>
+      expect(screen.getByTestId('desk-feedback')).toHaveTextContent(`${free} returned.`),
+    );
+    expect(screen.getByTestId('desk-return-summary')).toHaveTextContent(/^1 device returned$/);
+    // both lines stay in the log
+    expect(within(screen.getByTestId('desk-log')).getAllByRole('listitem')).toHaveLength(2);
+  });
+
   it('refuses a device that is in no pool when returning', async () => {
     window.history.pushState({}, '', '/loaners/desk?mode=return');
     const taken = new Set(

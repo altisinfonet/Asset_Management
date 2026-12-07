@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  warrantyBeforePurchase,
   changedKeys,
   discardedCustom,
   emptyAssetForm,
@@ -88,6 +89,19 @@ describe('asset form state', () => {
     expect(toMinorUnits('')).toBeNull();
     expect(toMinorUnits('abc')).toBeNull();
     expect(toMinorUnits('-1')).toBeNull();
+  });
+});
+
+describe('warranty before purchase (AT-021)', () => {
+  it('warns only when both dates are set and the warranty ends first', () => {
+    const at = (purchase_date: string, warranty_end: string) =>
+      warrantyBeforePurchase({ purchase_date, warranty_end });
+    expect(at('2026-03-01', '2025-12-31')).toBe(true);
+    expect(at('2026-03-01', '2026-03-01')).toBe(false);
+    expect(at('2026-03-01', '2029-03-01')).toBe(false);
+    expect(at('', '2025-12-31')).toBe(false);
+    expect(at('2026-03-01', '')).toBe(false);
+    expect(at('2026-3-1', '2025-12-31')).toBe(false);
   });
 });
 

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { json, routedApi, wrap } from '@/test/routed';
-import { filterQuery, mergePages } from '@/lib/assets-list';
+import { ASSET_FILTERS, filterQuery, mergePages } from '@/lib/assets-list';
 import { AssetsScreen } from './AssetsScreen';
 
 /** The Assets tab (0.3.6, ED-55) over a routed fake of `GET /v1/assets`. */
@@ -91,6 +91,8 @@ describe('the Assets tab', () => {
     expect(filterQuery('out')).toEqual({ assigned: true });
     expect(filterQuery('overdue')).toEqual({ overdue: true });
     expect(filterQuery('repair')).toEqual({ state_type: ['undeployable'] });
+    // AT-033: the chip counts every undeployable status (Broken too), so it says so, as the web does
+    expect(ASSET_FILTERS.find((f) => f.key === 'repair')?.label).toBe('Not deployable');
     expect(filterQuery('all')).toEqual({});
     const a = asset(1) as never;
     const b = asset(2) as never;

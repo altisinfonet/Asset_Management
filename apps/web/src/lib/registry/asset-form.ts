@@ -96,6 +96,21 @@ export interface FormProblem {
 }
 
 /** Client-side checks before a request is sent (the server re-validates everything). */
+/**
+ * The warranty ends before the purchase date (AT-021). A warning only, never a refusal: equipment
+ * bought used can be past its maker's warranty, and the API accepts the dates as they are.
+ */
+export function warrantyBeforePurchase(
+  state: Pick<AssetFormState, 'purchase_date' | 'warranty_end'>,
+): boolean {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  return (
+    iso.test(state.purchase_date) &&
+    iso.test(state.warranty_end) &&
+    state.warranty_end < state.purchase_date
+  );
+}
+
 export function validateAssetForm(
   state: AssetFormState,
   fields: readonly CustomFieldDef[],

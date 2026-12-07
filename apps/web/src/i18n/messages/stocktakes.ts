@@ -228,6 +228,8 @@ export const stocktakesMessages = {
         'No choices per item: the defaults apply. Choose per item in the table, or select rows to choose for many.',
       remove: 'Use the default for {tag}',
       plan: 'Completing will mark {lost} lost, move {moved}, check in {checkedIn} and ignore {ignored}.',
+      planIgnored:
+        'Ignored: {missing} missing, {other} found here but not expected or not known. Ignored items stay as they are.',
       note: 'Note',
       submit: 'Complete stocktake',
       done: 'Stocktake completed',

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { custodySettingsApi } from '@/lib/loaners/api';
+import { custodySettingsApi, loanersApi } from '@/lib/loaners/api';
 import { assetsApi } from '@/lib/registry/api';
 import type { Asset } from '@/lib/registry/types';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
@@ -201,6 +201,32 @@ describe('CustodyDialog', () => {
     ).toEqual(['Check in', 'Transfer']);
     await user.click(within(dialog).getByRole('button', { name: 'Transfer' }));
     expect(await within(dialog).findByText('Choose who or where it goes.')).toBeVisible();
+  });
+
+  it('a loaned device goes back to its pool home unless a place is chosen (AT-003)', async () => {
+    // the seeded staff laptop pool has one device out on loan
+    const staff = (await loanersApi.pools()).data.find((p) => p.name.startsWith('Staff'))!;
+    const out = (await loanersApi.members(staff.id, { available: false })).data.find(
+      (m) => m.asset?.current_assignment,
+    )!;
+    const loaned = (await assetsApi.get(out.asset!.id)).value;
+    expect(loaned.current_assignment?.loaner_pool_id).toBe(staff.id);
+    const bodies: unknown[] = [];
+    server.use(
+      http.post('/v1/assets/:id/checkin', async ({ request }) => {
+        bodies.push(await request.clone().json());
+        return undefined;
+      }),
+    );
+    const { user } = await openDialog([loaned], 'checkin');
+    const dialog = await screen.findByRole('dialog', { name: `Check in ${loaned.asset_tag}` });
+    expect(dialog).toHaveTextContent(
+      "On loan from a pool: left empty, it goes back to the pool's home location.",
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Check in' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty('checkin_location_id');
+    await expectNoA11yViolations(document.body);
   });
 
   it('checks in a selection, reports each outcome and lists the ones that failed', async () => {

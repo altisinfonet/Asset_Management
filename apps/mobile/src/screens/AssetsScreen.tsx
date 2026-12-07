@@ -24,7 +24,7 @@ import { useTheme } from '@/ui/theme';
 
 /**
  * The Assets tab (0.3.6, ED-55): the assets in the person's scope, newest change first, a search
- * (name, tag, serial: the list's `q`), the status chips All / Available / On loan / Overdue / In repair
+ * (name, tag, serial: the list's `q`), the status chips All / Available / On loan / Overdue / Not deployable
  * (the same filters as the Home counts), 25 a page with more loaded at the end of the list, pull to
  * refresh. A tap opens the asset card. Offline or on an error it says so and offers Try again; what
  * was shown stays.

@@ -207,6 +207,8 @@ export const registryMessages = {
     vendor: 'Supplier',
     orderNumber: 'Order number',
     warrantyEnd: 'Warranty ends',
+    warrantyBeforePurchase:
+      'This is before the purchase date. Check the dates; an asset bought used may have no warranty left.',
     notes: 'Notes',
     saveAndAdd: 'Save and add another',
     saveShortcut: 'Ctrl+Enter saves',

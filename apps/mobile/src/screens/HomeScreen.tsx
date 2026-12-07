@@ -37,7 +37,7 @@ type Asset = components['schemas']['Asset'];
 /**
  * M3-MOB-05: the role-aware home, redesigned in 0.3.6 (ED-55). Who is signed in and where, a button to
  * the retry queue with the number waiting, the queue's banner (MOB-10), the assets in the person's scope
- * on a highlight card with the 12-week trend line and the Available / On loan / Overdue / In repair
+ * on a highlight card with the 12-week trend line and the Available / On loan / Overdue / Not deployable
  * counts (`GET /v1/assets/summary`; the last answer when offline, dashes before the first), the actions
  * this role can use as tiles (Scan a label since 0.3.2; Check out, Check in and Transfer since 0.3.3
  * open the scanner, then the card's sheet; Loaner pool opens the pools and Repairs the scanner, then the
@@ -358,7 +358,7 @@ function Totals({ t, state, scope }: { t: Theme; state: SummaryState; scope: str
     ['Available', s?.available, t.colors.success.text, 'available'],
     ['On loan', s?.on_loan, t.colors.info.text, 'on-loan'],
     ['Overdue', s?.overdue, t.colors.danger.text, 'overdue'],
-    ['In repair', s?.in_repair, t.colors.warning.text, 'in-repair'],
+    ['Not deployable', s?.in_repair, t.colors.warning.text, 'in-repair'],
   ];
   return (
     <>

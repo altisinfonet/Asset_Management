@@ -4,7 +4,7 @@ export type AssetSummary = components['schemas']['AssetSummary'];
 
 /**
  * The Home counts and trend line (0.3.6, ED-55): `GET /v1/assets/summary`, the assets in the person's
- * scope (total, Available, On loan, Overdue, In repair, each the total of an asset-list filter) and the
+ * scope (total, Available, On loan, Overdue, Not deployable (AT-033: every undeployable status), each the total of an asset-list filter) and the
  * total at the end of each of the last 12 weeks. The last answer is kept in memory for the sign-in, so
  * when the server cannot be reached Home shows it (marked as such), and dashes before the first one.
  */

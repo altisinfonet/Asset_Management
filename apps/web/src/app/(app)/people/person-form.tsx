@@ -7,6 +7,7 @@ import { LocationPicker } from '@/components/registry/location-picker';
 import { useT } from '@/i18n';
 import { useAuth } from '@/lib/auth/auth-context';
 import { peopleApi } from '@/lib/registry/api';
+import { looksLikePhone } from '@/lib/registry/phone';
 import { PERSON_KINDS, type Person, type PersonKind } from '@/lib/registry/types';
 import { routes } from '@/lib/routes';
 
@@ -47,7 +48,15 @@ export function PersonFormDialog({ open, onOpenChange, person, onSaved }: Person
       kind: 'email',
       hint: t('people.form.emailHint'),
     },
-    { name: 'phone', label: t('people.form.phone'), kind: 'text' },
+    {
+      name: 'phone',
+      label: t('people.form.phone'),
+      kind: 'text',
+      validate: (value) =>
+        typeof value === 'string' && !looksLikePhone(value)
+          ? t('people.form.phoneInvalid')
+          : undefined,
+    },
     {
       name: 'employee_ref',
       label: t('people.form.employeeRef'),

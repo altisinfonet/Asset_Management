@@ -15,7 +15,7 @@ export const ASSET_FILTERS: ReadonlyArray<{ key: AssetFilter; label: string }> =
   { key: 'ready', label: 'Available' },
   { key: 'out', label: 'On loan' },
   { key: 'overdue', label: 'Overdue' },
-  { key: 'repair', label: 'In repair' },
+  { key: 'repair', label: 'Not deployable' },
 ];
 
 export const PAGE_SIZE = 25;

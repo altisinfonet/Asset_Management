@@ -88,6 +88,19 @@ describe('AssetFormScreen (create)', () => {
     expect(created.location_id).toBeNull();
   });
 
+  it('warns, without blocking, when the warranty ends before the purchase date (AT-021)', async () => {
+    const user = userEvent.setup();
+    renderApp(<AssetFormScreen kind="new" />);
+    await pick(/^Category/, 'Projector');
+    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours' }), '10');
+    const warning = /This is before the purchase date/;
+    await user.type(screen.getByLabelText(/^Purchase date/), '2026-03-01');
+    await user.type(screen.getByLabelText(/^Warranty ends/), '2025-12-31');
+    expect(await screen.findByText(warning)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+  });
+
   it('shows the server tag conflict on the tag field', async () => {
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="new" />);

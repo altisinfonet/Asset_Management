@@ -709,7 +709,12 @@ function CheckinForm(props: FormProps) {
   const single = props.assets.length === 1;
   const [condition, setCondition] = useState<Condition | ''>('');
   const [statusId, setStatusId] = useState('');
-  const [locationId, setLocationId] = useState(single ? (props.asset.location_id ?? '') : '');
+  // AT-003: a loan comes back to its pool's home location unless a place is chosen (as the loaner
+  // desk's return does), so the field starts empty for a loaned device
+  const onLoan = single && !!props.asset.current_assignment?.loaner_pool_id;
+  const [locationId, setLocationId] = useState(
+    single && !onLoan ? (props.asset.location_id ?? '') : '',
+  );
   const [note, setNote] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -772,7 +777,13 @@ function CheckinForm(props: FormProps) {
       </Field>
       <Field
         label={t('custody.checkin.locationAfter')}
-        hint={single ? undefined : t('custody.checkin.locationBulkHint')}
+        hint={
+          onLoan
+            ? t('custody.checkin.loanHomeHint')
+            : single
+              ? undefined
+              : t('custody.checkin.locationBulkHint')
+        }
         error={errors.checkin_location_id}
       >
         {(control) => (
@@ -782,7 +793,13 @@ function CheckinForm(props: FormProps) {
             clearable
             value={locationId}
             onChange={setLocationId}
-            placeholder={single ? undefined : t('custody.checkin.keepLocation')}
+            placeholder={
+              onLoan
+                ? t('custody.checkin.loanHomePlaceholder')
+                : single
+                  ? undefined
+                  : t('custody.checkin.keepLocation')
+            }
           />
         )}
       </Field>

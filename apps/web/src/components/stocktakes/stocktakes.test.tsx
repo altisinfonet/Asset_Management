@@ -291,6 +291,12 @@ describe('one stocktake', () => {
     await waitFor(() =>
       expect(within(dialog).getByTestId('finish-plan')).toHaveTextContent(/mark 0 lost, move 0/),
     );
+    // AT-026: the ignored number is split into missing and the rest, so it adds up with the counts
+    const plan = within(dialog).getByTestId('finish-plan').textContent ?? '';
+    const ignored = Number(/and ignore (\d+)\./.exec(plan)?.[1]);
+    const split = /Ignored: (\d+) missing, (\d+) found here/.exec(plan);
+    expect(split).not.toBeNull();
+    expect(Number(split![1]) + Number(split![2])).toBe(ignored);
     await user.click(within(dialog).getByRole('button', { name: 'Complete stocktake' }));
     expect(await within(dialog).findByTestId('finish-result')).toHaveTextContent('0 applied');
   });

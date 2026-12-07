@@ -122,6 +122,11 @@ export function DeskScreen() {
   const [dueTouched, setDueTouched] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
+  /**
+   * What the returns of this session did (AT-025): counted where a return is answered, not from the
+   * log, which also holds the lending messages and keeps only the last {@link LOG_LIMIT} lines.
+   */
+  const [returns, setReturns] = useState({ ok: 0, problems: 0 });
   const [busy, setBusy] = useState(false);
   const [sound, setSound] = useState(true);
   const [dueError, setDueError] = useState('');
@@ -459,9 +464,11 @@ export function DeskScreen() {
         const result = await loanersApi.returnLoans(body, createKeyKeeper().keyFor(body));
         const item = result.results[0]!;
         if (item.status !== 200) {
+          setReturns((r) => ({ ...r, problems: r.problems + 1 }));
           announce({ kind: 'error', message: itemText(code, item.status, item.error) });
           return;
         }
+        setReturns((r) => ({ ...r, ok: r.ok + 1 }));
         const tag = item.data?.asset.asset_tag ?? code;
         const days = lateDays(item.data?.assignment.expected_return);
         announce({
@@ -476,6 +483,7 @@ export function DeskScreen() {
         });
         await refresh();
       } catch (err) {
+        setReturns((r) => ({ ...r, problems: r.problems + 1 }));
         announce({ kind: 'error', message: uiErrorText(t, getApi().toUiError(err)) });
       } finally {
         setBusy(false);
@@ -529,8 +537,6 @@ export function DeskScreen() {
 
   const setMode = (next: Mode) => router.replace(routes.loanerDesk(next));
 
-  const okCount = log.filter((entry) => entry.ok).length;
-  const problemCount = log.length - okCount;
   const dueDefault = defaultDueDate(pool);
   const ready = !hasQueue
     ? t('loanerDesk.ready.device')
@@ -936,9 +942,9 @@ export function DeskScreen() {
               <CameraScanButton continuous className="min-h-12" onCode={onCameraCode} />
             </div>
             <p className="text-base font-medium text-text" data-testid="desk-return-summary">
-              {t('loanerDesk.returnMode.summary', { count: okCount })}
-              {problemCount > 0
-                ? `, ${t('loanerDesk.returnMode.problems', { count: problemCount })}`
+              {t('loanerDesk.returnMode.summary', { count: returns.ok })}
+              {returns.problems > 0
+                ? `, ${t('loanerDesk.returnMode.problems', { count: returns.problems })}`
                 : ''}
             </p>
           </form>
@@ -959,7 +965,14 @@ export function DeskScreen() {
               {t('loanerDesk.log.heading')}
             </h2>
             {log.length > 0 ? (
-              <Button size="sm" variant="ghost" onClick={() => setLog([])}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setLog([]);
+                  setReturns({ ok: 0, problems: 0 });
+                }}
+              >
                 {t('loanerDesk.log.clear')}
               </Button>
             ) : null}

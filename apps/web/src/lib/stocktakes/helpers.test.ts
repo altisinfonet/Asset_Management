@@ -296,12 +296,14 @@ describe('finish body', () => {
       move: 2,
       check_in: 1,
       ignore: 2,
+      ignore_missing: 0,
     });
     expect(planSummary(items, plan, ACT, AUDITOR)).toEqual({
       mark_lost: 0,
       move: 0,
       check_in: 0,
       ignore: 7,
+      ignore_missing: 2,
     });
   });
 });

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { assetsApi } from '@/lib/registry/api';
+import { assetsApi, peopleApi } from '@/lib/registry/api';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
@@ -54,6 +54,26 @@ describe('PeopleScreen', () => {
     await user.type(email, 'dana.reyes@school.example');
     await user.click(within(dialog).getByRole('button', { name: 'Add person' }));
     expect(await screen.findByText('Dana Reyes added.')).toBeVisible();
+  });
+
+  it('refuses a phone like "abc" on the field and accepts a real number (AT-022)', async () => {
+    const user = userEvent.setup();
+    const create = vi.spyOn(peopleApi, 'create');
+    renderApp(<PeopleScreen />);
+    await user.click(await screen.findByRole('button', { name: 'Add person' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a person' });
+    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Phone Test');
+    const phone = within(dialog).getByRole('textbox', { name: /^Phone/ });
+    await user.type(phone, 'abc');
+    await user.click(within(dialog).getByRole('button', { name: 'Add person' }));
+    expect(await within(dialog).findByText(/^Enter a phone number/)).toBeVisible();
+    expect(create).not.toHaveBeenCalled();
+    await user.clear(phone);
+    await user.type(phone, '+91 98765 43210');
+    await user.click(within(dialog).getByRole('button', { name: 'Add person' }));
+    expect(await screen.findByText('Phone Test added.')).toBeVisible();
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ phone: '+91 98765 43210' }));
+    create.mockRestore();
   });
 
   it('shows the department of each person and filters by it with the picker', async () => {

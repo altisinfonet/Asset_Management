@@ -176,6 +176,8 @@ export const m2Messages = {
       email: 'E-mail',
       emailHint: 'Used to tell people apart. Never used to send sign-in mail.',
       phone: 'Phone',
+      phoneInvalid:
+        'Enter a phone number: digits, spaces, + - ( ) and an extension such as "ext 12".',
       employeeRef: 'Employee or student number',
       employeeRefHint: 'Must be unique in your organisation.',
       department: 'Department',
@@ -289,6 +291,8 @@ export const m2Messages = {
       locationAfter: 'Location now',
       locationBulkHint: 'Leave empty to keep each asset where it is.',
       keepLocation: 'Keep current location',
+      loanHomeHint: "On loan from a pool: left empty, it goes back to the pool's home location.",
+      loanHomePlaceholder: "The pool's home location",
       submit: 'Check in',
     },
     conditions: {

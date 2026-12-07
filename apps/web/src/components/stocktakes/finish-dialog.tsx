@@ -279,6 +279,12 @@ export function FinishDialog({
                     checkedIn: summary.check_in,
                     ignored: summary.ignore,
                   })}
+              {!variance.isLoading && summary.ignore > 0
+                ? ` ${t('stocktakes.finish.planIgnored', {
+                    missing: summary.ignore_missing,
+                    other: summary.ignore - summary.ignore_missing,
+                  })}`
+                : ''}
             </p>
 
             <Field label={t('stocktakes.finish.note')}>

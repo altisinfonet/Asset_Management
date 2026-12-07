@@ -33,6 +33,7 @@ import {
   toCreateBody,
   toUpdateBody,
   validateAssetForm,
+  warrantyBeforePurchase,
   type AssetFormState,
   type FormProblem,
   type PhotoChoice,
@@ -670,7 +671,11 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
               />
             )}
           </Field>
-          <Field label={t('assetForm.warrantyEnd')} error={errors.warranty_end || undefined}>
+          <Field
+            label={t('assetForm.warrantyEnd')}
+            error={errors.warranty_end || undefined}
+            hint={warrantyBeforePurchase(state) ? t('assetForm.warrantyBeforePurchase') : undefined}
+          >
             {(c) => (
               <Input
                 {...c}

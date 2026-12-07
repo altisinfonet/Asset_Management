@@ -262,6 +262,11 @@ export interface PlanSummary {
   move: number;
   check_in: number;
   ignore: number;
+  /**
+   * Of `ignore`, the expected assets that were not found (Missing): the rest are unexpected assets and
+   * unknown codes. The dialog says both, so "ignore 7" with 6 missing adds up on screen (AT-026).
+   */
+  ignore_missing: number;
 }
 
 /** How many items completing will mark lost, move, check in and ignore. */
@@ -274,10 +279,12 @@ export function planSummary(
   const body = finishBody(items, plan, defaults, perms);
   const explicit = new Map((body.resolutions ?? []).map((r) => [r.item_id, r.action]));
   const safe = safeDefaults(defaults, perms);
-  const summary: PlanSummary = { mark_lost: 0, move: 0, check_in: 0, ignore: 0 };
+  const summary: PlanSummary = { mark_lost: 0, move: 0, check_in: 0, ignore: 0, ignore_missing: 0 };
   for (const item of items) {
     const action = explicit.get(item.id) ?? defaultAction(item, safe);
     if (action) summary[action] += 1;
+    if (action === 'ignore' && item.expected && item.result !== 'found')
+      summary.ignore_missing += 1;
   }
   return summary;
 }

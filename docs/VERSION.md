@@ -84,6 +84,17 @@ Milestone M5, first release (M5-LIC-01..04). Not merged, not tagged. Decision ED
   Pro), one full (AutoCAD LT) and one over-assigned (Visual Studio Professional 2022); two loaner Chromebooks get a
   warranty ending within 30 days. Dates are relative to the day of seeding. An existing demo stack gets them on its
   next `docker compose up -d --build` (added by name, never duplicated, edits kept).
+- **Licences on the phone** (founder decision 2026-12-07; Expo Go, no new package, no API change): a scanned or opened
+  asset's card shows a **Licences** section when it holds seats (product, publisher, **Expired** / **Expiring soon**
+  as on the web, "since <date>"; nothing when it holds none, a quiet "No licences" for people who can add one); a
+  small **person** view (from **Licences** next to the loan desk's borrower and **Licences of <name>** under the
+  card's holder) lists a person's seats the same way. With `license:manage` (Asset manager, Administrator) **Add
+  licence** opens a bottom sheet: search, "40 of 60 seats used", full and over-assigned licences (and ones already
+  held) disabled with the reason, then **Give a seat to <holder>**; each seat has **Free seat** with a confirm. Both go
+  through the retry queue like every phone write (one `Idempotency-Key`, sent exactly once, saved on the phone when
+  there is no answer); a refusal is never queued and is shown plainly (no free seat: the API's own words); **Undo**
+  for 10 seconds after a seat was given or freed; the list is read again after each write. Noted for later, on
+  request: a licence list on the phone (M5-LIC-05) and **Show key** on the phone (M5-LIC-06, held back).
 
 ### Changed
 

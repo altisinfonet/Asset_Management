@@ -3069,6 +3069,28 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   assigned)` for Acme and Globex; a second `up -d --build`: `0 added`, still 26 licences and 396 seat rows; the API
   revealed a seeded key and listed Visual Studio under **Over-assigned only**. turbo `lint typecheck test build` 24/24,
   `format:check` clean, migration classifier OK (no new migration).
+- **Licences on the phone (note 2026-12-07, founder decision; closes "no licence on the phone's asset card yet"):**
+  `apps/mobile/src/lib/licenses.ts` (seats of an asset or a person with their licence and publisher, search, the web's
+  expiry rule, `pickable`, queue drafts, Undo, refusal words), `LicencesSection` on the asset card and the new
+  `PersonScreen` (`/person/[id]`, from the loan desk's borrower and the card's holder), `AddLicenceSheet` (React Native
+  `Modal` bottom sheet as Switch organisation). Writes are two new queue kinds `license-assign`
+  (`POST /v1/licenses/{id}/seats`) and `license-free` (`POST .../seats/{seat_id}/unassign`) through the one `Outbox`
+  (ED-47 / ED-49): key made when the action is taken, saved before it leaves, sent again with the same key when no
+  answer came, a refusal never queued; Undo (10 s) sent at once with its own key, as the custody Undo. Gated by
+  `license:read` / `license:manage` (the server decides; a technician's assign is 403). Expo Go only, no new package, no
+  API change. Tests: mobile unit **426** (409 before; +7 `licenses.test.ts`, +9 `licence-screens.test.tsx`, +1 loan
+  desk); new `live-licences.test.ts` **10 passed** (both fetch variants: scan by tag, give, list, free, Undo; full
+  licence 409 `no-free-seat` not queued; technician 403 not queued; airplane mode (proxy down) sent once on the drain;
+  answer dropped after the API gave the seat, replayed with the same key: exactly one seat, `seats_used` 1). Full
+  `test:live` on its own compose project `atmlic` (ports 59200-59290, own env file, `down -v` after): **111 passed, 5
+  skipped**, one suite failed to run (`live-checklist-035`, a 5 s hook timeout, untouched; alone it failed once on a
+  stocktake step and then passed 2/2). typecheck, lint, `check:react`, `check:expo-go`, `expo export --platform
+  android`, turbo `lint typecheck test build` 24/24 and `format:check` clean.
+  - Not verified: on a real phone in Expo Go (the checklist's phone section P1-P9), TalkBack / VoiceOver reading,
+    every accent on a device (the section uses only theme tokens). While a licence action of an asset waits in the
+    queue, the card holds back its custody actions too (the card's rule for any waiting action of the asset).
+  - Noted for later, unscheduled: M5-LIC-05 (a read-only licence list on the phone) and M5-LIC-06 (Show key on the
+    phone, held back).
 
 ### B.64 Automated run of the 0.5.1 checklist (software licences) - 2026-12-07 (no version)
 

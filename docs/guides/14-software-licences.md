@@ -101,6 +101,27 @@ On **Licences** use the filters: **Expiring** (within 30, 60 or 90 days), **Expi
    person (email or employee number) or the device (asset tag or serial number).
 3. As always, the dry run shows what will happen first. Rows beyond the free seats of a licence are reported as errors.
 
+### On the phone
+
+The phone app (guide 10) shows licences where you already are with a device or a person; it has no licence list and
+never shows a key.
+
+1. **Scan a device** (or open it from **Assets**). When it holds licence seats, its card has a **Licences** section:
+   each licence with its publisher, **Expired** or **Expiring soon** when that applies, and since when the device has
+   it. A device without licences shows nothing (Asset managers see "No licences" and **Add licence**).
+2. **A person's licences**: on a card of a device checked out to somebody, choose **Licences of <name>**; on the loan
+   desk, **Licences** next to the borrower. The person view lists the seats they hold the same way.
+3. **Add licence** (Administrators and Asset managers): a sheet slides up with the licences, each with "40 of 60 seats
+   used"; a full or over-assigned licence, or one the device or person already has, cannot be chosen and says why.
+   Type to search, choose a licence, then **Give a seat to <tag or name>**. The section says **Seat given**, with
+   **Undo** for 10 seconds, and the seat is on the web at once.
+4. **Free seat** under a licence asks first; choose **Free seat** again to confirm (**Keep** to stop). **Undo** for 10
+   seconds gives it back.
+5. **No connection**: the seat is saved on the phone ("Saved on this phone") and sent when the connection is back, once,
+   like every other action of the app (the queue on Home and on the card shows it). If the server refuses it (for
+   example the last seat went to somebody else meanwhile) the phone says so in the server's words and nothing is
+   queued.
+
 ## If something goes wrong
 
 - **"All N seats ... are in use"**: free a seat or edit the licence and raise **Seats**.

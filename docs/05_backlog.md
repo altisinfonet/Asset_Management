@@ -1409,6 +1409,20 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 - **M5-LIC-04** - Licence UI and CSV import. Size: L - Owner: Both - Deps: M5-LIC-02, M2-IMP-08
   - [x] List/detail/seat management UI, filter by expiring/over-assigned; licence key reveal is permission-gated and audited. (0.5.1, ED-66, B.63)
   - [x] CSV template and importer support for licences and seats. (0.5.1, ED-66, B.63)
+  - [x] On the phone (founder decision 2026-12-07): the Licences of a scanned asset on its card and of a person (a
+    small person view from the loan desk's borrower and the card's holder); Add licence (a bottom sheet: search,
+    seats used, full and over-assigned licences disabled with the reason) and Free seat for `license:manage`,
+    through the retry queue (exactly once) with Undo for 10 s. (0.5.1, B.63)
+- **M5-LIC-05** - (Could, on request) A read-only licence list on the phone (search, seats used, expiring/over-assigned
+  badges). Size: S - Owner: Claude - Deps: M5-LIC-04 - **unscheduled** (founder decision 2026-12-07: noted, built on
+  request)
+  - [ ] A Licences list reachable from the phone's Assets or Me tab: search, "40 of 60 seats used", Expired / Expiring
+    soon / Over-assigned badges; read-only (`license:read`), the server's scope.
+- **M5-LIC-06** - (Could, on request) Show key on the phone for `license:reveal` holders, audited like the web, hidden
+  again after a few seconds. Size: S - Owner: Claude - Deps: M5-LIC-04 - **unscheduled**; held back because a key on
+  a phone screen leaks more easily (founder decision 2026-12-07)
+  - [ ] **Show key** through `POST /v1/licenses/{id}/reveal-key` (audited `license.key_revealed`), the key hidden again
+    after a few seconds and when the app goes to the background, never cached or logged, screenshots discouraged.
 
 ### E5.3 Reports and dashboard
 

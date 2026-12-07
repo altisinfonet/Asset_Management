@@ -615,6 +615,9 @@ currency ✅ 0.2.11 (`M2-IMP-01..05`, `M2-IMP-08`, `M2-IMP-10`)
 - **How it works:** add "Adobe CC, 25 seats, expires 31 March"; assign seats to the design team.
 - **Why v1:** table-stakes [matrix 5.1, 5.2]; Asset Panda has no licences at all [plan 1]. The Free plan allows up to
   25 licences [plan 8.2]. Seats are assigned by hand in v1; "installed versus owned" needs the v2 agent.
+- **On the phone (0.5.1):** a scanned asset's card and a person show the licences they hold; Add licence and Free seat
+  for those who manage licences. Noted, on request: a read-only licence list on the phone (`M5-LIC-05`) and Show key
+  on the phone (`M5-LIC-06`, held back: a key on a phone screen leaks more easily; founder decision 2026-12-07).
 
 **J2. Expiry, renewal and warranty alerts** — Must · ⏳ M5 (`M5-LIC-03`)
 

@@ -915,7 +915,10 @@ workflow, and an automatic check proves every screen action has an API call.
 8. **Expiry and renewal alerts** — warnings at 60, 30 and 7 days (adjustable); warranty-expiry alerts for assets use
    the same mechanism. `M5-LIC-03` · Must · ⏳
 9. **Licence screens and CSV import** — list, detail, seats, "expiring" and "over-assigned" filters; showing a key is
-   recorded. `M5-LIC-04` · Must · ⏳
+   recorded. `M5-LIC-04` · Must · ⏳ On the phone (0.5.1, founder decision 2026-12-07): the licences of a scanned
+   asset and of a person, Add licence and Free seat through the retry queue.
+   - Noted, on request: a read-only licence list on the phone (`M5-LIC-05`, Could) and Show key on the phone for
+     `license:reveal` holders, held back because a key on a phone screen leaks more easily (`M5-LIC-06`, Could).
 
 ### Reports and dashboard
 

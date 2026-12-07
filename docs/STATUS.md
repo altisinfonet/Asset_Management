@@ -619,9 +619,12 @@ Entries collect under "Unreleased (in 0.5.1)" in [VERSION.md](VERSION.md).
     the digest; `cli alerts:expiry --slug <slug>` runs it now;
   - permissions: everyone reads licences (a site-limited reader sees only the seats of its site), the Asset manager
     manages them and may reveal keys (org-wide only);
-  - the offboarding purge, the person erasure (seats kept, id only) and the full data export cover the new tables.
-- **Not built:** the Free plan's 25-licence limit (with billing, M6); licences on the phone's asset card (optional,
-  later).
+  - the offboarding purge, the person erasure (seats kept, id only) and the full data export cover the new tables;
+  - the phone (founder decision 2026-12-07): **Licences** on a scanned asset's card and on a small person view (from
+    the loan desk's borrower and the card's holder); **Add licence** (bottom sheet) and **Free seat** for Asset
+    managers, through the retry queue (exactly once), with Undo for 10 s.
+- **Not built:** the Free plan's 25-licence limit (with billing, M6); on the phone a licence list (M5-LIC-05) and Show
+  key (M5-LIC-06), both noted, on request.
 - 👤 Founder: the [0.5.1 section of m5-checklist.md](acceptance/m5-checklist.md#051-checklist-software-licences).
 
 ## 4. Waiting on the founder 👤

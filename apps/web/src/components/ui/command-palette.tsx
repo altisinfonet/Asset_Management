@@ -35,6 +35,8 @@ export interface CommandPaletteProps {
   /** Controlled search text. Leave both undefined for an uncontrolled palette. */
   search?: string;
   onSearchChange?: (search: string) => void;
+  /** A live search is still running: say so instead of "No results found." */
+  loading?: boolean;
 }
 
 /**
@@ -48,8 +50,12 @@ export function CommandPalette({
   groups,
   search,
   onSearchChange,
+  loading = false,
 }: CommandPaletteProps) {
   const t = useT();
+  // cmdk counts only rows that match the typed text; always-shown rows (live results, the tag
+  // quick-jump) are results too, so "No results found." never sits next to them (AT-004)
+  const forced = groups.some((group) => group.items.some((item) => item.alwaysShow));
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -77,9 +83,16 @@ export function CommandPalette({
               />
             </div>
             <Command.List className="max-h-80 overflow-auto p-2">
-              <Command.Empty className="px-3 py-6 text-center text-base text-muted">
-                {t('palette.empty')}
-              </Command.Empty>
+              {loading && !forced ? (
+                <div role="status" className="px-3 py-6 text-center text-base text-muted">
+                  {t('palette.searching')}
+                </div>
+              ) : null}
+              {!loading && !forced ? (
+                <Command.Empty className="px-3 py-6 text-center text-base text-muted">
+                  {t('palette.empty')}
+                </Command.Empty>
+              ) : null}
               {groups.map((group) => (
                 <Command.Group
                   key={group.id}

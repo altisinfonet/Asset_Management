@@ -1,7 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import { RECENT_STORAGE_KEY } from '@/lib/recent-items';
+import { peopleApi } from '@/lib/registry/api';
+import { consumablesApi } from '@/lib/stock/api';
+import { server } from '@/mocks/server';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
@@ -150,15 +154,75 @@ describe('command palette', () => {
     expect(screen.queryByRole('dialog', { name: 'Command palette' })).not.toBeInTheDocument();
   });
 
-  it('a typed tag becomes an "Open asset" quick-jump to /assets/view?code=', async () => {
+  it('a typed tag becomes an "Open asset" quick-jump to /assets/view?code= while search cannot answer', async () => {
+    server.use(http.get('/v1/search', () => HttpResponse.json({}, { status: 503 })));
     await renderShell();
     const user = userEvent.setup();
     await user.keyboard('{Control>}k{/Control}');
     const dialog = await screen.findByRole('dialog', { name: 'Command palette' });
     await user.type(within(dialog).getByRole('combobox'), 'AT-00124');
     const option = await within(dialog).findByRole('option', { name: 'Open asset AT-00124' });
+    await waitFor(() => expect(within(dialog).queryByRole('status')).not.toBeInTheDocument());
     await user.click(option);
     expect(router.push).toHaveBeenCalledWith('/assets/view?code=AT-00124');
+  });
+
+  it('a known tag lists the asset once, with no "No results found." and no second quick-jump (AT-004)', async () => {
+    await renderShell();
+    const user = userEvent.setup();
+    await user.keyboard('{Control>}k{/Control}');
+    const dialog = await screen.findByRole('dialog', { name: 'Command palette' });
+    await user.type(within(dialog).getByRole('combobox'), 'AT-00124');
+    const hit = await within(dialog).findByRole('option', { name: /^AT-00124 \(/ });
+    await waitFor(() =>
+      expect(within(dialog).queryByRole('option', { name: /Open asset/ })).not.toBeInTheDocument(),
+    );
+    expect(within(dialog).queryByText('No results found.')).not.toBeInTheDocument();
+    await user.click(hit);
+    expect(router.push).toHaveBeenCalledWith(`/assets/view?id=${uid('asset', 124)}`);
+  });
+
+  it('an unknown tag is not offered as "Open asset" once the search has answered (AT-004)', async () => {
+    await renderShell();
+    const user = userEvent.setup();
+    await user.keyboard('{Control>}k{/Control}');
+    const dialog = await screen.findByRole('dialog', { name: 'Command palette' });
+    await user.type(within(dialog).getByRole('combobox'), 'ZZ-99999');
+    expect(await within(dialog).findByText('No results found.')).toBeVisible();
+    expect(within(dialog).queryByRole('option', { name: /Open asset/ })).not.toBeInTheDocument();
+  });
+
+  it('finds people, accessories and consumables by name and opens their pages (AT-004)', async () => {
+    await renderShell();
+    const user = userEvent.setup();
+    await user.keyboard('{Control>}k{/Control}');
+    let dialog = await screen.findByRole('dialog', { name: 'Command palette' });
+    const person = (await peopleApi.list({ limit: 1, sort: ['display_name'] })).data[0]!;
+    await user.type(within(dialog).getByRole('combobox'), person.display_name);
+    const people = await within(dialog).findByRole('group', { name: 'People' });
+    // every person of that name is listed (with an email to tell them apart)
+    const named = within(people).getAllByRole('option', {
+      name: new RegExp(`^${person.display_name}`),
+    });
+    await user.click(named[0]!);
+    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/people\/view\?id=/));
+
+    await user.keyboard('{Control>}k{/Control}');
+    dialog = await screen.findByRole('dialog', { name: 'Command palette' });
+    await user.type(within(dialog).getByRole('combobox'), 'HDMI');
+    const accessories = await within(dialog).findByRole('group', { name: 'Accessories' });
+    await user.click(within(accessories).getByRole('option', { name: 'HDMI cable 2 m' }));
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^\/stock\/view\?kind=accessory&id=/),
+    );
+
+    const consumable = (await consumablesApi.list({ limit: 1 })).data[0]!;
+    await user.keyboard('{Control>}k{/Control}');
+    dialog = await screen.findByRole('dialog', { name: 'Command palette' });
+    await user.type(within(dialog).getByRole('combobox'), consumable.name);
+    const consumables = await within(dialog).findByRole('group', { name: 'Consumables' });
+    await user.click(within(consumables).getByRole('option', { name: consumable.name }));
+    expect(router.push).toHaveBeenLastCalledWith(`/stock/view?kind=consumable&id=${consumable.id}`);
   });
 
   it('text that is not tag-like (spaces) offers no quick-jump', async () => {
@@ -176,7 +240,7 @@ describe('command palette', () => {
     await user.keyboard('{Control>}k{/Control}');
     let dialog = await screen.findByRole('dialog', { name: 'Command palette' });
     await user.type(within(dialog).getByRole('combobox'), 'AT-00124');
-    await user.click(await within(dialog).findByRole('option', { name: 'Open asset AT-00124' }));
+    await user.click(await within(dialog).findByRole('option', { name: /^AT-00124 \(/ }));
     expect(JSON.parse(window.localStorage.getItem(RECENT_STORAGE_KEY)!)).toEqual([
       { type: 'asset', code: 'AT-00124' },
     ]);

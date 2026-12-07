@@ -314,9 +314,15 @@ export const lifecycleApi = {
   },
 };
 
+/**
+ * The command palette's search (`GET /v1/search`): assets, people, locations, models and categories;
+ * the server leaves out each type the caller may not read (AT-004 added people and locations).
+ */
 export async function search(q: string, signal?: AbortSignal): Promise<SearchResult[]> {
   const { data } = await http().GET('/v1/search', {
-    params: { query: { q, limit: 5, types: ['asset', 'model', 'category'] } },
+    params: {
+      query: { q, limit: 5, types: ['asset', 'person', 'location', 'model', 'category'] },
+    },
     signal,
   });
   return (data as { data: SearchResult[] }).data;

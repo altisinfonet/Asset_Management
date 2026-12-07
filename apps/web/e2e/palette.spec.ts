@@ -14,12 +14,18 @@ test.describe('command palette', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('a typed asset tag jumps to the asset', async ({ page }) => {
+  test('a typed asset tag finds the asset once, without "No results found." (AT-004)', async ({
+    page,
+  }) => {
     await gotoApp(page, '/');
     await page.keyboard.press('Control+k');
     const dialog = page.getByRole('dialog', { name: 'Command palette' });
     await dialog.getByRole('combobox').fill('AT-00124');
-    await dialog.getByRole('option', { name: 'Open asset AT-00124' }).click();
+    const hit = dialog.getByRole('option', { name: /^AT-00124 \(/ });
+    await expect(hit).toBeVisible();
+    await expect(dialog.getByRole('option', { name: /Open asset/ })).toHaveCount(0);
+    await expect(dialog.getByText('No results found.')).toHaveCount(0);
+    await hit.click();
     await expect(page.getByTestId('asset-tag')).toHaveText('AT-00124');
     expect(new URL(page.url()).searchParams.get('id')).toBe(assetId(124));
   });
@@ -28,7 +34,7 @@ test.describe('command palette', () => {
     await gotoApp(page, '/');
     await page.keyboard.press('Control+k');
     await page.getByRole('combobox').fill('AT-00124');
-    await page.getByRole('option', { name: 'Open asset AT-00124' }).click();
+    await page.getByRole('option', { name: /^AT-00124 \(/ }).click();
     await expect(page.getByTestId('asset-tag')).toHaveText('AT-00124');
 
     await page.reload();

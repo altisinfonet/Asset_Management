@@ -4,9 +4,11 @@ import {
   ChevronRight,
   ArrowLeftRight,
   Bell,
+  Boxes,
   History,
   Keyboard,
   LogOut,
+  MapPin,
   Menu,
   Package,
   Plus,
@@ -16,6 +18,8 @@ import {
   ShieldCheck,
   Upload,
   User,
+  Users,
+  type LucideIcon,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -27,6 +31,7 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { hasAnyPermission } from '@/lib/auth/permissions';
 import { isAssetCode, pushRecent, readRecent, type RecentEntry } from '@/lib/recent-items';
 import { search } from '@/lib/registry/api';
+import { accessoriesApi, consumablesApi } from '@/lib/stock/api';
 import { useDebounced } from '@/lib/use-debounced';
 import { routes } from '@/lib/routes';
 import { useTheme } from '@/lib/theme';
@@ -112,15 +117,38 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   const canCreateAsset = auth.can('asset:create');
   const canImport = auth.can('import:run');
   const canLoanerDesk = auth.can('loaner:checkout');
-  // Live search (GET /v1/search) while the palette is open, debounced so typing does not flood it.
+  // Live search (GET /v1/search) while the palette is open, debounced so typing does not flood it;
+  // accessories and consumables come from their own lists' search (AT-004), each by permission.
   const liveQuery = useDebounced(paletteSearch.trim(), 250);
+  const liveOn = paletteOpen && liveQuery.length >= 2;
+  const canSearch = auth.can('search:read');
   const live = useQuery({
     queryKey: ['palette-search', liveQuery],
     queryFn: ({ signal }) => search(liveQuery, signal),
-    enabled: paletteOpen && liveQuery.length >= 2 && auth.can('search:read'),
+    enabled: liveOn && canSearch,
     staleTime: 10_000,
     retry: false,
   });
+  const liveAccessories = useQuery({
+    queryKey: ['palette-accessories', liveQuery],
+    queryFn: () => accessoriesApi.list({ q: liveQuery, limit: 5 }),
+    enabled: liveOn && auth.can('accessory:read'),
+    staleTime: 10_000,
+    retry: false,
+  });
+  const liveConsumables = useQuery({
+    queryKey: ['palette-consumables', liveQuery],
+    queryFn: () => consumablesApi.list({ q: liveQuery, limit: 5 }),
+    enabled: liveOn && auth.can('consumable:read'),
+    staleTime: 10_000,
+    retry: false,
+  });
+  const typed = paletteSearch.trim();
+  /** Typing has not settled or a search is still out: "Searching", not "No results found." */
+  const searching =
+    typed.length >= 2 &&
+    (liveQuery !== typed ||
+      [live, liveAccessories, liveConsumables].some((q) => q.fetchStatus === 'fetching'));
 
   // Role-aware navigation: hide what the signed-in user has no permission for.
   const permissions = auth.me?.permissions;
@@ -348,37 +376,121 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
         ],
       },
     );
-    // Live results from the API: assets first, then models and categories (always shown: the server
-    // already matched them, the palette must not re-filter on a different field).
-    const results = live.data ?? [];
-    for (const [type, heading] of [
-      ['asset', t('palette.assets')],
-      ['model', t('palette.models')],
-      ['category', t('palette.categories')],
-    ] as const) {
-      const items = results
-        .filter((r) => r.type === type && liveQuery === code)
-        .map((r) => ({
-          id: `live-${r.type}-${r.id}`,
-          label: r.sublabel ? `${r.label} (${r.sublabel})` : r.label,
-          icon: type === 'asset' ? Package : undefined,
-          alwaysShow: true,
-          onSelect: () => {
-            if (type === 'asset') {
+    // Live results: assets first, then people, locations, stock, models and categories (always
+    // shown: the server already matched them, the palette must not re-filter on a different field).
+    const fresh = liveQuery === code;
+    const results = fresh ? (live.data ?? []) : [];
+    const withSub = (r: { label: string; sublabel?: string | null }) =>
+      r.sublabel ? `${r.label} (${r.sublabel})` : r.label;
+    const liveGroups: Array<{
+      id: string;
+      heading: string;
+      icon?: LucideIcon;
+      rows: Array<{ id: string; label: string; open: () => void }>;
+    }> = [
+      {
+        id: 'asset',
+        heading: t('palette.assets'),
+        icon: Package,
+        rows: results
+          .filter((r) => r.type === 'asset')
+          .map((r) => ({
+            id: r.id,
+            label: withSub(r),
+            open: () => {
               const tag = r.label.split(' ')[0] ?? '';
               if (isAssetCode(tag)) pushRecent({ type: 'asset', code: tag });
               router.push(routes.assetView(r.id));
-            } else
-              router.push(
-                type === 'model' ? routes.settings('models') : routes.settings('categories'),
-              );
-          },
-        }));
-      if (items.length > 0) list.push({ id: `live-${type}`, heading, items });
+            },
+          })),
+      },
+      {
+        id: 'person',
+        heading: t('palette.people'),
+        icon: Users,
+        rows: results
+          .filter((r) => r.type === 'person')
+          .map((r) => ({
+            id: r.id,
+            label: withSub(r),
+            open: () => router.push(routes.personView(r.id)),
+          })),
+      },
+      {
+        id: 'location',
+        heading: t('palette.locations'),
+        icon: MapPin,
+        rows: results
+          .filter((r) => r.type === 'location')
+          .map((r) => ({
+            id: r.id,
+            label: r.label,
+            open: () => router.push(routes.locations(r.id)),
+          })),
+      },
+      {
+        id: 'accessory',
+        heading: t('palette.accessories'),
+        icon: Boxes,
+        rows: (fresh ? (liveAccessories.data?.data ?? []) : []).map((item) => ({
+          id: item.id,
+          label: item.name,
+          open: () => router.push(routes.stockView('accessory', item.id)),
+        })),
+      },
+      {
+        id: 'consumable',
+        heading: t('palette.consumables'),
+        icon: Boxes,
+        rows: (fresh ? (liveConsumables.data?.data ?? []) : []).map((item) => ({
+          id: item.id,
+          label: item.name,
+          open: () => router.push(routes.stockView('consumable', item.id)),
+        })),
+      },
+      {
+        id: 'model',
+        heading: t('palette.models'),
+        rows: results
+          .filter((r) => r.type === 'model')
+          .map((r) => ({
+            id: r.id,
+            label: withSub(r),
+            open: () => router.push(routes.settings('models')),
+          })),
+      },
+      {
+        id: 'category',
+        heading: t('palette.categories'),
+        rows: results
+          .filter((r) => r.type === 'category')
+          .map((r) => ({
+            id: r.id,
+            label: withSub(r),
+            open: () => router.push(routes.settings('categories')),
+          })),
+      },
+    ];
+    for (const group of liveGroups) {
+      if (group.rows.length === 0) continue;
+      list.push({
+        id: `live-${group.id}`,
+        heading: group.heading,
+        items: group.rows.map((row) => ({
+          id: `live-${group.id}-${row.id}`,
+          label: row.label,
+          icon: group.icon,
+          alwaysShow: true,
+          onSelect: row.open,
+        })),
+      });
     }
-    // Tag quick-jump: whatever tag-like text is typed can be opened directly. It comes last so
+    // Tag quick-jump: tag-like text can be opened directly while the asset search has not answered
+    // for it (still typing, no search permission, or the search failed). Once it has answered, a
+    // known tag is among the results and an unknown one is not offered (AT-004). It comes last so
     // Enter prefers a real match (typing "settings" must not open an asset called settings).
-    if (code && isAssetCode(code)) {
+    const searchAnswered = canSearch && fresh && live.isSuccess;
+    if (code && isAssetCode(code) && !searchAnswered) {
       list.push({
         id: 'asset-jump',
         heading: t('palette.assets'),
@@ -405,7 +517,11 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
     openShortcuts,
     onSignOut,
     live.data,
+    live.isSuccess,
+    liveAccessories.data,
+    liveConsumables.data,
     liveQuery,
+    canSearch,
     canCreateAsset,
     canImport,
     canLoanerDesk,
@@ -583,6 +699,7 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
         groups={groups}
         search={paletteSearch}
         onSearchChange={setPaletteSearch}
+        loading={searching}
       />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       {canSwitch ? (

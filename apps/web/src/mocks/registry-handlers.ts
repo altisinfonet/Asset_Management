@@ -1861,9 +1861,11 @@ const searchHandler = http.get('/v1/search', ({ request }) => {
     user.permissions.includes(`${permission.split(':')[0]}:*`);
   const results: S['SearchResult'][] = [];
 
+  const scope = user.locationScope;
+  // as the API: the label is the tag, the sublabel the name (or the serial without a name)
   if (wants('asset') && can('asset:read')) {
     data.assets
-      .filter((a) => !a.archived_at)
+      .filter((a) => !a.archived_at && inScope(scope, a.location_id))
       .map((a) => ({ a, r: rank(q, a.asset_tag, a.serial, a.name) }))
       .filter((x) => x.r < 99)
       .sort((x, y) => x.r - y.r || x.a.asset_tag.localeCompare(y.a.asset_tag))
@@ -1872,8 +1874,8 @@ const searchHandler = http.get('/v1/search', ({ request }) => {
         results.push({
           type: 'asset',
           id: a.id,
-          label: `${a.asset_tag} ${a.name ?? ''}`.trim(),
-          sublabel: a.serial ?? null,
+          label: a.asset_tag,
+          sublabel: a.name ?? a.serial ?? null,
           href_hint: `/assets/view?id=${a.id}`,
         }),
       );
@@ -1903,6 +1905,37 @@ const searchHandler = http.get('/v1/search', ({ request }) => {
           label: c.name,
           sublabel: c.tag_prefix ?? null,
           href_hint: '/settings/categories',
+        }),
+      );
+  }
+  if (wants('person') && can('person:read')) {
+    data.people
+      .filter((p) => !p.archived_at && inScope(scope, p.location_id ?? null))
+      .map((p) => ({ p, r: rank(q, p.display_name, p.email, p.employee_ref) }))
+      .filter((x) => x.r < 99)
+      .sort((x, y) => x.r - y.r || x.p.display_name.localeCompare(y.p.display_name))
+      .slice(0, limit)
+      .forEach(({ p }) =>
+        results.push({
+          type: 'person',
+          id: p.id,
+          label: p.display_name,
+          sublabel: p.email ?? p.employee_ref ?? null,
+          href_hint: `/people/view?id=${p.id}`,
+        }),
+      );
+  }
+  if (wants('location') && can('location:read')) {
+    data.locations
+      .filter((l) => !l.archived_at && inScope(scope, l.id) && rank(q, l.name, l.code) < 99)
+      .slice(0, limit)
+      .forEach((l) =>
+        results.push({
+          type: 'location',
+          id: l.id,
+          label: l.name,
+          sublabel: [l.kind, l.code].filter(Boolean).join(' '),
+          href_hint: `/locations/view?id=${l.id}`,
         }),
       );
   }

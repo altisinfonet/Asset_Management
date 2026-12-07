@@ -273,7 +273,7 @@ const SCENARIOS: Scenario[] = [
       await gotoApp(page, '/');
       await page.keyboard.press('Control+k');
       await page.getByRole('combobox').fill('AT-00124');
-      await expect(page.getByRole('option', { name: 'Open asset AT-00124' })).toBeVisible();
+      await expect(page.getByRole('option', { name: /^AT-00124 \(/ })).toBeVisible();
     },
   },
 ];

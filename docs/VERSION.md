@@ -106,6 +106,28 @@ Milestone M5, first release (M5-LIC-01..04). Not merged, not tagged. Decision ED
 - The full data export (ED-63) includes `licenses.csv` and `license_seats.csv` (never the keys).
 - Contract: tag Licenses, 14 new operations (262 in all), problem code `no-free-seat`, import entity types `license`
   and `license_seat`.
+- The **Licences** list shows the **Publisher** column at every width (it was hidden below a very wide window) and
+  has a **Publisher** filter next to **Vendor** (`manufacturer_id`, no API change) (AUDIT B.64).
+- Dates in notification texts (the bell, the notification emails and the daily digest) are written as the screens
+  write them: "Zoom Pro ends on Dec 17, 2026" instead of "2026-12-17", for licence expiry, warranty end and loan
+  due / overdue alerts (B.64). Notifications already delivered keep their text.
+- The uploaded file of a **licence** import (it holds the keys in clear until the import's 30-day retention removes
+  it) is downloadable only by people who may show keys (`license:reveal`): `GET /v1/attachments/{id}` and the
+  attachment list answer `download_url: null` to everyone else (B.64). Other import files are unchanged.
+
+### Fixed
+
+- **Licence keys shown during a licence import** (AUDIT B.64, step 19 of the 0.5.1 checklist): **Match columns**
+  showed the key column's values in **Examples** and **First rows of your file**, and `GET /v1/imports/{id}` kept
+  returning them in `profile[].samples` and `samples` after the commit. Now a licence import masks, for every role,
+  the column mapped to the licence key and every column whose header names a key ("Key", "Product key", "Licence
+  key", "Serial", "Serial key", "Activation key", any header with the word "key"), whatever it is mapped to: the
+  examples, the first rows, the row reports, the error report and the values of the column show `[hidden]`. The
+  stored samples are masked from the analysis on and again when the import is committed, cancelled or fails; the
+  importer's copy of the rows loses every such cell at the commit.
+- Singular and plural in the licence texts: "The only seat is in use. Free it first.", "2 of 1 seat used", "Free 1
+  seat", "1 seat is in use" (were "All 1 seats are in use", "Free 1 seat(s)"), on the licence page, the seat
+  dialogs, the `no-free-seat` problem detail and the licence expiry notification.
 
 ### Fixed
 

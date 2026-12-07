@@ -162,7 +162,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.59 | 2026-12-04 | Full data export (M4-SHA-02, unreleased, in 0.4.0) | Settings > Data export for organisation-wide Administrators: one zip with README, manifest, a CSV and JSON for 36 tables (audit log 365 days), import files that round-trip into a new organisation through the M2 importers, the original files; worker reads under RLS, streams to disk, progress in separate transactions, signed links audited, deleted after 7 days; every table classified, no secrets, no other organisation's rows (tested); migration 0260; ED-63; API unit 731, API e2e 939/939 direct and 939/939 through PgBouncer (0 skipped), web unit 1083, web mock e2e 934, turbo 24/24; 10,000 assets exported in about 2 s (2.9 MB) |
 | B.60 | 2026-12-04 | Automated run of the 0.4.0 checklist (no version) | Every section of the M4 checklist on a stack upgraded from `1f85655` (before 0232) with `docker compose up -d --build`, the web with Playwright and Chrome, the phone steps through a new walk of the real app (both fetch variants, airplane mode by the chaos proxy), operator step 21 waited out; database roles 21 OK, operator console 23 OK and 1 Not OK (a suspended organisation: sign-in says "You do not have access to this.", an open session says the server did not answer), switch organisation 29 OK, first-run set-up 19 OK, data export 17 OK (screen 150 KB vs mail 147 KB); 17 checklist lines corrected; no app code changed |
 | B.62 | 2026-12-07 | Security review before real users (M4-SHA-04, ED-65; unreleased, in 0.4.0) | Four fresh reviewers by area, every finding reproduced by a failing test: 1 High (email change + Switch organisation = takeover of another organisation's login), 5 Medium, 5 Low fixed (migration 0280); 3 Low deferred, founder items listed; ASVS L2 self-assessment; threat model for the hosted beta; scans clean; interim external test recommended (F-29) |
-| B.64 | 2026-12-07 | Automated run of the 0.5.1 checklist, software licences (no version) | Steps 1-22 with 2a on a stack upgraded from `9e3c6bc` with `docker compose up -d --build` (demo licences: 13 added for Acme and Globex), the web with Playwright and Chrome, the CLI steps as written; 21 OK, 1 Not OK (19: the import's Match columns shows the licence key in clear, kept in the job's samples after the commit); 5 checklist lines corrected; no app code changed |
+| B.64 | 2026-12-07 | Automated run of the 0.5.1 checklist, software licences (no version) | Steps 1-22 with 2a on a stack upgraded from `9e3c6bc` with `docker compose up -d --build` (demo licences: 13 added for Acme and Globex), the web with Playwright and Chrome, the CLI steps as written; 21 OK, 1 Not OK (19: the import's Match columns shows the licence key in clear, kept in the job's samples after the commit); 5 checklist lines corrected; no app code changed. **Fixed** the same day (bug 1 and the observations on plurals, notification dates and the Publisher column; see the note) |
 | B.65 | 2026-12-07 | External test report of 2026-12-04: custody, inventory and data integrity (ED-67; unreleased, in 0.5.1) | 17 findings triaged, each reproduced on `main` by a failing test first: 7 fixed (AT-003, AT-006, AT-016, AT-017, AT-021, AT-022, AT-025), 3 by design with better words (AT-026, AT-033, AT-035), 2 by design (AT-001, AT-002), 5 founder decisions (AT-013, AT-014, AT-029, AT-034, AT-036); API e2e 1006/1006 direct and pooled, 0 skipped; web unit 1128, mock browser 954; no migration |
 
 ### B.1 Desk validation - 2026-11-17
@@ -3119,6 +3119,37 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   `[hidden]` is in **Download error report**); 20 (**Import 1 row**, the licence found by its exact name); 21 (as the
   owner: the Asset manager has no **Data export**).
 - **Not verifiable here:** the look of the screens in light and dark by eye 👤, the phone (no licences on it yet).
+- **Fixed (note 2026-12-07, branch `worktree-agent-a223b4c3cef624ad7` from `main` `1e7332b`; ED-66 note):**
+  - **The key on Match columns (bug 1, security).** New `apps/api/src/importer/secrets.ts`: for a licence import the
+    secret columns are the column mapped to `key` and every column whose header names a key (the key field's words
+    plus "serial key", "cd key", "activation code", "licence/license code", or any header with the word "key"),
+    whatever it is mapped to. They show `[hidden]` for every role in `profile[].samples`, `samples` (`importDto`), the
+    row reports (also the field they were mapped to), the error report and `/values` (no values). The stored samples
+    are masked when the analysis stores them and again on commit, cancel and failure (`forgetSecretSamples`); the
+    commit blanks every secret cell of `import_row.raw`. The uploaded file is kept for the 30-day retention (a failed
+    import is analysed again from it) but its download URL (`GET /v1/attachments/{id}`, the list) goes only to
+    `license:reveal` holders (it went to every `attachment:read` holder, a Viewer included, who can list imports).
+    Site-limited users cannot start a licence import (`license:manage` org-only) and see only their own imports.
+    The web mock masks the same way.
+  - **Plurals:** the `no-free-seat` detail ("The only seat of the licence is in use.", "... 1 seat is in use and it
+    has only 0"), the licence expiry notification ("0 of 1 seat is in use."), the web's `_one` / `_other` messages
+    (seats used, the over-assigned banner "Free 1 seat", the seat dialogs, the refusal).
+  - **Dates in notifications:** `renderNotification` writes the day variables (`date`, `due_date`) as the web does
+    (`dateStyle: 'medium'`, UTC: "Dec 17, 2026") for licence, warranty and loan alerts, in the bell, the emails and
+    the digest; English while only the English catalogue exists.
+  - **Publisher:** the Licences list shows the column at every width (it was `hideBelow: 'wide'`) and has a
+    **Publisher** filter (`manufacturer_id`, already in the API); no sort (the list has no sort control).
+  - Guide 14: the demo alerts on an upgrade day come with the next daily run or `alerts:expiry` at once; checklist
+    step 19's expectation now says Match columns shows `[hidden]`.
+  - Tests: API unit **845** (+6: the masking rule, the date format, the seat sentences); API e2e, own compose project
+    `atlicfix` (ports 59110-59190, `-p` and `--env-file` every time, `down -v` after): **direct 1001, pooled 1001, no
+    skipped test** (+2 in `license-import.e2e.test.ts`: no import response (job, list, rows of both phases, error
+    report, values) holds a key for the Administrator, the Asset manager, a custom licence importer without
+    `license:reveal`, a Viewer, a Technician or a site-limited Asset manager, after the analysis, the dry run and the
+    commit; nothing left in the job's samples or rows; the file's URL only with `license:reveal`; a cancelled import
+    forgets a hand-mapped key column at once; the loan due-soon test now expects "Dec 10, 2026"). Web unit **1122**
+    (+1: the Publisher column and filter), mock e2e (static export, full suite with axe, own port) **954 passed**, 1 flaky passed on retry (the operator console toast, unrelated) (new: a licence import's Match columns and job show `[hidden]`; the seat texts in
+    `licenses.spec.ts`); turbo `lint typecheck test build` 24/24; `format:check` clean; gitleaks clean. No migration, no contract change.
 
 ### B.65 External test report of 2026-12-04: custody, inventory and data integrity - 2026-12-07 (unreleased, in 0.5.1)
 

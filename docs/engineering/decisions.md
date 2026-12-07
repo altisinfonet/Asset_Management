@@ -2428,6 +2428,21 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     tag or serial; a holder that already has a seat is skipped; the seat limit applies row by row in the dry run).
     Caveat: the uploaded file and the importer's stored rows hold the key in clear until the import's 30-day
     retention (or the commit) clears them (ED-25).
+    **Note 2026-12-07 (AUDIT B.64): the key in no import response, for anyone.** The checklist run found the key in
+    clear on **Match columns** (the job's `profile[].samples` and `samples`, returned to `import:run` holders and kept
+    after the commit). Now `secretColumns` (`apps/api/src/importer/secrets.ts`) names, for a licence import, the
+    column mapped to `key` **and** every column whose header names a key (the key field's own words "key", "product
+    key", "licence key", "serial", "serial number", "activation key", plus "serial key", "cd key", "activation code",
+    "licence code", or any header with the word "key"/"keys"), whatever it is mapped to. Those cells are `[hidden]` for
+    every role (the uploader and the Administrator included: the key is read only through the audited reveal) in the
+    job's samples and column examples, the row reports (and the fields they were mapped to), the error report and
+    `GET /v1/imports/{id}/values` (no values listed). The stored samples are masked when the analysis stores them and
+    again when the import is committed, cancelled or fails; the commit blanks every such cell in `import_row.raw`.
+    A licence (seat) import is impossible for a site-limited user (`license:manage` is org-only) and a site-limited
+    user sees only its own imports, so nobody without `license:reveal` gets a key from an import. **The uploaded file
+    stays** for the 30-day retention (a failed import is analysed again from it, ED-25), but its download URL
+    (`GET /v1/attachments/{id}`, the attachment list) is given only to holders of `license:reveal`; everyone else sees
+    the attachment with `download_url: null`. The data export never contained import files.
   - **Pricing:** the Free plan allows up to 25 licences (plan 8.2); **not enforced yet**, the quota arrives with
     billing (M6).
 - **Rationale.** Org-wide licences avoid a half-visible seat list for a scoped user; a separate reveal permission keeps

@@ -36,9 +36,11 @@ has something to show; their dates are counted from the day the demo data was cr
 | Microsoft 365 Business Standard, Google Workspace for Education Plus, Minecraft Education, JetBrains All Products Pack | Subscriptions with seats for staff or students |
 
 Seven of them have a key (fake, starting with `DEMO-`), stored encrypted like any other: **Show key** reveals it. Two
-loaner Chromebooks get a warranty ending in 12 and 25 days, so the warranty alert has something too. The scheduler raises the alerts when it
-starts and once a day (Adobe Creative Cloud the 30-day one, Slack Business+ and ESET PROTECT Entry the 60-day one); to
-run the job now: `docker compose run --rm --entrypoint node scheduler dist/cli/main.js alerts:expiry --slug acme`. A stack created before the licences existed gets the demo licences on its next `docker compose up -d --build`.
+loaner Chromebooks get a warranty ending in 12 and 25 days, so the warranty alert has something too. The scheduler raises the alerts once a day
+(Adobe Creative Cloud the 30-day one, Slack Business+ and ESET PROTECT Entry the 60-day one); on a new stack the first
+run is when it starts, but on the day a stack is upgraded the day's run may already have happened before the demo
+licences arrived, so they alert the next day. To raise them at once: `docker compose run --rm --entrypoint node
+scheduler dist/cli/main.js alerts:expiry --slug acme`. A stack created before the licences existed gets the demo licences on its next `docker compose up -d --build`.
 The demo data adds a demo licence only when the organisation has no licence of that name (archived ones count) and
 never changes one that is there, so your edits stay.
 
@@ -95,8 +97,10 @@ On **Licences** use the filters: **Expiring** (within 30, 60 or 90 days), **Expi
 ### Import licences and seats from a spreadsheet
 
 1. **Imports > New import**, choose **Licences** (download the template if you want one) and upload your file: one row
-   per licence with at least the product and the seats; a key column is imported encrypted and shows as `[hidden]` in
-   the results and the error file.
+   per licence with at least the product and the seats; a key column is imported encrypted and shows as `[hidden]`
+   everywhere in the import, for everyone, you included: **Match columns** (Examples, First rows of your file), the
+   dry run, the results and the error file. A column whose header names a key ("Product Key", "Serial", "Activation
+   key", ...) is hidden even before you match it.
 2. Then a second import of type **Licence seats**: one row per seat with the licence (its product name) and either the
    person (email or employee number) or the device (asset tag or serial number).
 3. As always, the dry run shows what will happen first. Rows beyond the free seats of a licence are reported as errors.
@@ -124,12 +128,14 @@ never shows a key.
 
 ## If something goes wrong
 
-- **"All N seats ... are in use"**: free a seat or edit the licence and raise **Seats**.
+- **"All N seats ... are in use"** (or "The only seat ... is in use"): free a seat or edit the licence and raise
+  **Seats**.
 - **"Over-assigned"**: the licence has fewer seats than are in use; free seats until the badge goes.
 - **No Show key button**: your role cannot see keys; ask an Administrator or an Asset manager.
 - **Archive refused**: seats are still in use; free them first (the history stays).
-- **The uploaded import file keeps the key** until the import is removed after 30 days; delete the file from your own
-  computer after the import.
+- **The uploaded import file keeps the key** until the import is removed after 30 days (like every import file;
+  a failed import can be analysed again from it); only people who may show keys can download it again. Delete the file from your own computer after the
+  import.
 
 ## Related
 

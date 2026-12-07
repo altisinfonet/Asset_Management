@@ -607,13 +607,14 @@ Entries collect under "Unreleased (in 0.5.1)" in [VERSION.md](VERSION.md).
 - **Stories:** M5-LIC-01, M5-LIC-02, M5-LIC-03, M5-LIC-04. Decision ED-66; verification [AUDIT.md](AUDIT.md) B.63;
   migration 0300; user guide [14](guides/14-software-licences.md).
 - **Built:**
-  - web: **Licences** (list with the filters expiring, expired, over-assigned, with free seats, vendor; new and edit;
+  - web: **Licences** (list with the filters expiring, expired, over-assigned, with free seats, publisher, vendor; new and edit;
     archive), a licence's page with **Show key** (Administrator and Asset manager only, audited), seats **In use** and
     **History**, **Assign seat** to a person or a device, **Free seat**, **Give to someone else**; a **Licences** card on
     the asset and person pages; Settings > Organisation > **Expiry alerts**; categories of kind **Licence**; import
     types **Licences** and **Licence seats**; the mock API and a mock e2e spec;
-  - the key envelope-encrypted per organisation and licence, never in a read, a list, the audit log, an event, the
-    import reports or the data export (tested);
+  - the key envelope-encrypted per organisation and licence, never in a read, a list, the audit log, an event, any
+    import response (Match columns included, for every role, since the B.64 fix) or the data export (tested); a
+    licence import's uploaded file downloadable only with `license:reveal`;
   - seats never exceed the licence, also under concurrency (40 parallel assignments on 7 seats: exactly 7);
   - the daily `expiry.alerts` job: licences 60/30/7 days before, warranties 30 days before, each once, in the bell and
     the digest; `cli alerts:expiry --slug <slug>` runs it now;

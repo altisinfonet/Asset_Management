@@ -1335,6 +1335,9 @@ From [02_product_plan.md](02_product_plan.md) section 12 (decisions 1 to 30).
 17. **Cloud first** (2026-12-02): the Cloud beta is M4 in India, the Cloud launch M6, the Self-hosted edition only on
     demand (decision 29).
 18. **One Free organisation per person** (2026-12-03), from public sign-up (decision 30).
+19. **Self-service for the many, hands-on for the few big ones** (2026-12-07, decision 31): public sign-up is the main
+    way in from M6; the operator console stays, and Enterprise / invoiced customers get their plan set by hand
+    (`M6-BILL-05`).
 
 ---
 

@@ -1,7 +1,7 @@
 # The product versions v1, v1.1, v2 and v3 in full
 
 Everything the plan says about the three product versions, in plain words: what each version is for, every feature
-in it, how a user would use it, why it is there, and (for v1) what is built today. Updated **2026-12-04**.
+in it, how a user would use it, why it is there, and (for v1) what is built today. Updated **2026-12-07**.
 
 Nothing here is new. It is a readable view of the plan and the backlog. If this page and those documents ever
 differ, they win:
@@ -26,7 +26,8 @@ v2 ("committed deferral") [plan 5.2].
 **Status today (v1 only).**
 
 - ✅ built and released (the version number says in which release; released today: **0.3.6**)
-- 🟢 built, not yet released (on `main`, goes out with 0.3.7 or 0.4.0)
+- 🟢 built, not yet released (on `main`); since 2026-12-07 everything built for 0.3.7, 0.4.0 and 0.5.1 is released as
+  **v0.5.1** (✅)
 - 🟡 partly built (the gap is named)
 - ⏳ not started (the milestone is named)
 - 👤 needs you, the founder (F-numbers are your tasks in [05_backlog.md](05_backlog.md) section 8)
@@ -91,15 +92,15 @@ of v1 [plan 5.4]; v2 multi-company uses the `company_id` column that v1 already 
 agent's software inventory [plan 5.4]; v3 SaaS discovery and reclamation build on v2 licence compliance; the v3 EU
 region is a second "cell", which v1 prepared by mapping every organisation to a cell from day one [plan 6.1, D2].
 
-### 1.3 Where v1 stands today (2026-12-04)
+### 1.3 Where v1 stands today (2026-12-07)
 
 | Milestone                                | What it delivers                                                                     | Status                                                                                                                                |
 | ---------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | **M1** Foundations                       | Organisations kept apart, sign-in, the asset register, the web app                   | ✅ accepted 2026-11-19 (0.1.0)                                                                                                        |
 | **M2** Custody, labels, import           | Locations, people, check-out/in, labels, spreadsheet import, stock, loaners, repairs | ✅ every feature released (0.2.1-0.2.15); 👤 5 steps of your walk-through wait for a scanner, label stock and real files (F-02, F-09) |
-| **M3** Phone app                         | Scan, custody, loans, repairs, stocktake on a phone                                  | 🟡 app built and released (0.3.1-0.3.6), web camera scanning built (0.3.7 🟢); store builds and device tests remain                   |
-| **M4** Cloud beta                        | Our hosted service in India for 5-10 invited design partners                         | 🟡 6 of 25 stories built (0.4.0 🟢)                                                                                                   |
-| **M5** Migration, licences, reports, API | Snipe-IT importer, licences, reports, webhooks, audit screen, complete API           | ⏳                                                                                                                                    |
+| **M3** Phone app                         | Scan, custody, loans, repairs, stocktake on a phone                                  | 🟡 app built and released (0.3.1-0.3.6), web camera scanning released (0.3.7, in v0.5.1); store builds and device tests remain                   |
+| **M4** Cloud beta                        | Our hosted service in India for 5-10 invited design partners                         | 🟡 9 of 25 stories built and released in v0.5.1 (operator console, Switch organisation, set-up guide, data export, the two database roles, upgrade safety, security review); the rest needs the cloud account and domain 👤                                                                                                   |
+| **M5** Migration, licences, reports, API | Snipe-IT importer, licences, reports, webhooks, audit screen, complete API           | 🟡 licences released (v0.5.1); Snipe-IT importer (0.5.2) and reports (0.5.3) in progress                                                                                                                                    |
 | **M6** Cloud launch                      | Billing, public sign-up, store apps, penetration test                                | ⏳                                                                                                                                    |
 
 Story counts per milestone: M1 63 · M2 63 · M3 22 · M4 25 · M5 27 · M6 21 (plus 17 for the postponed Self-hosted
@@ -443,7 +444,7 @@ history)
   after a scan the cursor stays in the scan box for the next one.
 - **Why v1:** the web app's scanning Must; field scanning is in the phone app [plan 5.2, 6.5].
 
-**D4. Camera scanning in the web app** — Should · 🟢 built for 0.3.7 (`M3-WEB-01`)
+**D4. Camera scanning in the web app** — Should · ✅ released in 0.5.1 (built as 0.3.7) (`M3-WEB-01`)
 
 - **What:** "Scan with camera" in the scan panel, stocktake counting and the loan desk; reads QR, Code128,
   DataMatrix, Code39 and EAN-13 with a laptop webcam or a tablet or phone browser; a fallback reader for iPhone Safari.
@@ -608,7 +609,7 @@ currency ✅ 0.2.11 (`M2-IMP-01..05`, `M2-IMP-08`, `M2-IMP-10`)
 
 #### J. Software licences
 
-**J1. Licence records and seats** — Must · ⏳ M5 (`M5-LIC-01`, `M5-LIC-02`, `M5-LIC-04`)
+**J1. Licence records and seats** — Must · ✅ 0.5.1 (`M5-LIC-01`, `M5-LIC-02`, `M5-LIC-04`)
 
 - **What:** product, vendor, key (stored encrypted; showing it is recorded), seats, purchase, expiry, notes; give a
   seat to a person or an asset, never more than you own; filters for "expiring" and "over-assigned"; CSV import.
@@ -619,7 +620,7 @@ currency ✅ 0.2.11 (`M2-IMP-01..05`, `M2-IMP-08`, `M2-IMP-10`)
   for those who manage licences. Noted, on request: a read-only licence list on the phone (`M5-LIC-05`) and Show key
   on the phone (`M5-LIC-06`, held back: a key on a phone screen leaks more easily; founder decision 2026-12-07).
 
-**J2. Expiry, renewal and warranty alerts** — Must · ⏳ M5 (`M5-LIC-03`)
+**J2. Expiry, renewal and warranty alerts** — Must · ✅ 0.5.1 (`M5-LIC-03`)
 
 - **What:** warnings at 60, 30 and 7 days before a licence expires (adjustable); the same mechanism warns before an
   asset's warranty ends.
@@ -761,7 +762,7 @@ F-18)
 - **What:** secrets (two-step seeds, integration keys, licence keys, webhook secrets) stored encrypted with envelope
   encryption; passwords hashed; API keys stored hashed; HTTPS everywhere [plan 9].
 
-**N10. Sign-in on its own database account** — Must · 🟢 0.4.0 (`M4-DB-01`)
+**N10. Sign-in on its own database account** — Must · ✅ 0.5.1 (built as 0.4.0) (`M4-DB-01`)
 
 - **What:** passwords, sessions and tokens are out of reach of every other query; the sign-in account cannot read
   customer data.
@@ -786,7 +787,7 @@ in M6; 👤 F-21, F-29)
 
 #### O. Organisations, onboarding and data
 
-**O1. Operator console** — Must · 🟢 0.4.0 (`M4-TOPS-01`)
+**O1. Operator console** — Must · ✅ 0.5.1 (built as 0.4.0) (`M4-TOPS-01`)
 
 - **What:** our own sign-in at `/operator` (code every time; accounts made only from the command line); the list of
   organisations with counts only (no customer data); create an organisation and invite its owner; resend, suspend,
@@ -794,14 +795,17 @@ in M6; 👤 F-21, F-29)
 - **How it works:** a design partner signs; you create "Green Valley School", type the IT head's email; she gets the
   invitation.
 - **Why v1:** the Cloud beta onboards invited organisations before public sign-up exists [D29].
+- **After the launch:** it stays permanently: self-service for the many, hands-on for the few big ones [D31]. The
+  operator sets up Enterprise and invoiced customers, approves a second Free organisation [D30] and handles
+  suspensions and deletions; plans set by hand come with billing (Q4).
 
-**O2. First-run set-up guide** — Must · 🟢 0.4.0 (`M4-TOPS-03`)
+**O2. First-run set-up guide** — Must · ✅ 0.5.1 (built as 0.4.0) (`M4-TOPS-03`)
 
 - **What:** the invited owner's first sign-in opens five skippable steps: name, currency, invite the team, import,
   print labels. First asset, 100 assets and first label are recorded for the beta measures.
 - **Why v1:** P1 time to value; the activation metric "100 assets or first stocktake within 7 days" [plan 10 item 10].
 
-**O3. Switch organisation** — Must · 🟢 0.4.0 (`M4-TOPS-02`)
+**O3. Switch organisation** — Must · ✅ 0.5.1 (built as 0.4.0) (`M4-TOPS-02`)
 
 - **What:** one email in several organisations switches from the web's user menu or the phone's Me tab; nothing of the
   old organisation stays behind.
@@ -824,14 +828,14 @@ in M6; 👤 F-21, F-29)
 
 - **What:** suspend, cancel, a waiting period, then a full scheduled delete; single-organisation restore on request.
 
-**O7. Full data export** — Must · 🟢 0.4.0 (`M4-SHA-02`)
+**O7. Full data export** — Must · ✅ 0.5.1 (built as 0.4.0) (`M4-SHA-02`)
 
 - **What:** Settings > Data export: one zip with every record (CSV and JSON), the original files, and import files
   that load into a new organisation; a notification and email when ready; deleted after 7 days.
 - **Why v1:** differentiator [matrix 12.9]; builds trust ("make migration trivial in both directions") [risk 2]; how
   support answers a data-access request under the DPDP Act.
 
-**O8. Retention, offboarding purge, erasure of a person** — Must · 🟢 0.4.0 (`M4-DB-02`; run from the command line,
+**O8. Retention, offboarding purge, erasure of a person** — Must · ✅ 0.5.1 (built as 0.4.0) (`M4-DB-02`; run from the command line,
 no console button yet)
 
 - **What:** old audit history dropped after 36 months (asset history after 84); a departed organisation deleted
@@ -910,6 +914,17 @@ speed check `M5-QA-01` ⏳)
 
 - **What:** change plans with fair pro-rating, grace on failed payments, invoices, GST; tests prove "no minimum band"
   and "retired assets don't count".
+
+**Q4. Plans set by hand for invoiced customers** — Must · ⏳ M6 (`M6-BILL-05`, decision 31 of 2026-12-07)
+
+- **What:** in the operator console a **Plan** action per organisation sets the plan, how it is paid (card or invoiced
+  by us), limit overrides and add-ons (e.g. more assets, SAML), contract start and end dates with a reminder, and a
+  note (invoice or PO number); every change is audited.
+- **How it works:** a school district signs a yearly agreement and pays by bank transfer; you set "Enterprise,
+  invoiced, 5,000 assets, SAML, 1 Apr 2027 to 31 Mar 2028"; their billing page says the plan is managed by their
+  account manager, with no card form; without renewal they fall back to the Free limits after a grace period.
+- **Why v1:** bigger customers buy by quote, agreement and invoice, not by card; without this they would have no way
+  in after the launch [D31]. The product does not create invoices (the accounting tool or the payment provider does).
 
 #### R. The apps in the stores
 
@@ -1881,12 +1896,13 @@ Every feature → its version. For v1, the status today and the area code from s
 - **Audit log SIEM streaming, tamper evidence** — v3 (V3-H3)
 - **Backups and restore drill** — v1 (P6) · ⏳ M4
 - **BI export** — v2 Could; v3 Should (V3-F3)
-- **Billing** — v1 (Q1-Q3) · ⏳ M6
+- **Billing** — v1 (Q1-Q4) · ⏳ M6
+- **Plans set by hand (invoiced customers)** — v1 (Q4) · ⏳ M6
 - **Biometric unlock on the phone** — v1 (E1) · 🟡 needs a store build
 - **Bulk edit, clone** — v1 (A7) · ✅ 0.1.0
 - **Calibration** — v3 Should (V3-E3)
 - **Camera scanning (phone)** — v1 (E2) · ✅ 0.3.2
-- **Camera scanning (web)** — v1 Should (D4) · 🟢 0.3.7
+- **Camera scanning (web)** — v1 Should (D4) · ✅ 0.5.1 (built as 0.3.7)
 - **Categories** — v1 (A2) · ✅ 0.1.0
 - **Check-out, check-in, transfer** — v1 (C1-C3; phone E3) · ✅ 0.2.1, phone 0.3.3
 - **Cloud infrastructure discovery** — v3 Should (V3-A3)
@@ -1904,7 +1920,7 @@ Every feature → its version. For v1, the status today and the area code from s
 - **Custom report builder** — v2 Must (V2-J1)
 - **Custom roles** — v2 Must (V2-L1)
 - **Dashboard (fixed)** — v1 (K1) · 🟡 ✅ 0.2.7, fuller ⏳ M5
-- **Data export (full)** — v1 (O7) · 🟢 0.4.0
+- **Data export (full)** — v1 (O7) · ✅ 0.5.1 (built as 0.4.0)
 - **Data protection (DPDP) and legal documents** — v1 (O9) · ⏳ M4
 - **Departments** — v1 (A12) · ✅ 0.2.4
 - **Dependency map / relationships** — v2 Could; v3 Should (V3-C3)
@@ -1919,7 +1935,7 @@ Every feature → its version. For v1, the status today and the area code from s
 - **Escalations** — v3 Could (V3-G2)
 - **EU data region** — v3 Must (V3-H1)
 - **Files and photos** — v1 (A11) · ✅ 0.2.1
-- **First-run set-up guide** — v1 (O2) · 🟢 0.4.0
+- **First-run set-up guide** — v1 (O2) · ✅ 0.5.1 (built as 0.4.0)
 - **Generic HTTP / JSON connector** — v2 Should (V2-K5)
 - **Google Admin ChromeOS template (CSV)** — v1 (F3) · 🟡 0.2.5
 - **Google Admin ChromeOS sync** — v1.1 (V1.1-2); v2 Must
@@ -1946,7 +1962,7 @@ Every feature → its version. For v1, the status today and the area code from s
 - **LDAP / Active Directory** — v2 Could (V2-K9)
 - **Lease tracking** — v1 Could (A15); v2 Should (V2-E9)
 - **Licence compliance (installed vs owned)** — v2 Must (V2-B1)
-- **Licence records, seats, expiry alerts** — v1 (J1, J2) · ⏳ M5
+- **Licence records, seats, expiry alerts** — v1 (J1, J2) · ✅ 0.5.1
 - **Load test and cost model** — v1 (P8) · ⏳ M6
 - **Loaner pool, loan desk, overdue alerts** — v1 (H1, H2) · ✅ 0.2.5, phone 0.3.4
 - **Locations (tree), moves** — v1 (B1, B2) · ✅ 0.2.1
@@ -1964,7 +1980,7 @@ Every feature → its version. For v1, the status today and the area code from s
 - **OAuth2 client credentials** — v2 (V2-K8)
 - **Offline mode on the phone** — v2 Must (V2-C1); v1 has the retry queue (E4) · ✅ 0.3.3
 - **One Free organisation per person** — v1 (O4) · ⏳ M6
-- **Operator console** — v1 (O1) · 🟢 0.4.0
+- **Operator console** — v1 (O1) · ✅ 0.5.1 (built as 0.4.0)
 - **Organisation lifecycle** — v1 (O6) · ⏳ M4
 - **Over-the-air phone fixes** — v1 (R4) · ⏳ M6
 - **Parent-child assets** — v1 Could, data only (A14) · 🟡 column exists; v2 Must (V2-F2)
@@ -1987,7 +2003,7 @@ Every feature → its version. For v1, the status today and the area code from s
 - **Reports (ten standard)** — v1 (K2) · ⏳ M5
 - **Requestable assets and self-service portal** — v2 Must (V2-G1); fuller portal v3 Should (V3-G4)
 - **Reservations / booking** — v2 Should (V2-G2); v3 Could
-- **Retention, purge, erasure** — v1 (O8) · 🟢 0.4.0
+- **Retention, purge, erasure** — v1 (O8) · ✅ 0.5.1 (built as 0.4.0)
 - **Retry queue (phone)** — v1 (E4) · ✅ 0.3.3
 - **RFID** — v3 Could (V3-I1)
 - **Roles and permissions (five built-in)** — v1 (N4) · ✅ 0.1.0
@@ -2006,7 +2022,7 @@ Every feature → its version. For v1, the status today and the area code from s
 - **Self-hosted edition** — postponed, on demand (section 2.7); extras v1.1 and v2 (V2-N)
 - **Shadow IT / prohibited software** — v2 Could; v3 Should (V3-B3)
 - **Sign-in (email, password, two-step)** — v1 (N2, N3) · ✅ 0.1.0
-- **Sign-in on its own database account** — v1 (N10) · 🟢 0.4.0
+- **Sign-in on its own database account** — v1 (N10) · ✅ 0.5.1 (built as 0.4.0)
 - **Signature capture** — v1 Could; v2 Must (V2-C2)
 - **Site limits for a person (location scoping)** — v1 Should (B5) · ✅ 0.2.6
 - **Slack and Teams** — v1 Should, moved to v1.1 (V1.1-3); v2 Must
@@ -2020,7 +2036,7 @@ Every feature → its version. For v1, the status today and the area code from s
 - **Store submission** — v1 (R2) · ⏳ M6
 - **Support console** — v1 (N13) · ⏳ M6
 - **Support process** — v1 (P9) · ⏳ M4
-- **Switch organisation** — v1 (O3) · 🟢 0.4.0
+- **Switch organisation** — v1 (O3) · ✅ 0.5.1 (built as 0.4.0)
 - **TCO (total cost of ownership)** — v2 Must (V2-E2)
 - **Thermal label printers** — v2 Should (V2-M1)
 - **Two-step verification** — v1 (N3) · ✅ 0.1.0
@@ -2032,7 +2048,7 @@ Every feature → its version. For v1, the status today and the area code from s
 - **Vendor contacts and documents** — v2 Should (V2-E7)
 - **Visual workflow designer** — v3 Should (V3-G1)
 - **Vulnerability / EOL risk view** — v3 (V3-F2)
-- **Warranty alerts** — v1 with the licence alerts (J2) · ⏳ M5; warranty reports v2 Should (V2-E8)
+- **Warranty alerts** — v1 with the licence alerts (J2) · ✅ 0.5.1; warranty reports v2 Should (V2-E8)
 - **Web app (shell, themes, accessibility, translation-ready)** — v1 (S1, D5) · ✅ 0.1.0
 - **Webhooks (signed)** — v1 (M3) · ⏳ M5
 - **Work orders** — v2 Should (V2-D3); v3 Must (V3-E1); on the phone v2 Should (V2-C3)

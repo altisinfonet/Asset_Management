@@ -502,6 +502,50 @@ describe.skipIf(!dbEnabled)(
           list(`/v1/people/${c.personIn}/stock-movements`),
         ],
 
+        // ---- [M5-LIC] licences are organisation-wide (ED-66): every licence permission is org-only, so a
+        // location administrator gets 403 on every licence route; the alert settings follow the catalogue
+        // permissions (read allowed, change org-only)
+        ...(() => {
+          const lic = randomUUID();
+          const seat = randomUUID();
+          return {
+            'get /v1/licenses': [orgOnly('GET', '/v1/licenses?limit=200')],
+            'post /v1/licenses': [orgOnly('POST', '/v1/licenses', { name: 'scoped', seats: 1 })],
+            'get /v1/licenses/:id': [orgOnly('GET', `/v1/licenses/${lic}`)],
+            'patch /v1/licenses/:id': [orgOnly('PATCH', `/v1/licenses/${lic}`, { notes: 'x' })],
+            'delete /v1/licenses/:id': [orgOnly('DELETE', `/v1/licenses/${lic}`)],
+            'post /v1/licenses/:id/reveal-key': [orgOnly('POST', `/v1/licenses/${lic}/reveal-key`)],
+            'get /v1/licenses/:id/seats': [orgOnly('GET', `/v1/licenses/${lic}/seats`)],
+            'post /v1/licenses/:id/seats': [
+              {
+                ...orgOnly('POST', `/v1/licenses/${lic}/seats`, { person_id: c.personIn }),
+                headers: { 'idempotency-key': `scope-lic-${lic}` },
+              },
+            ],
+            'post /v1/licenses/:id/seats/:seat_id/unassign': [
+              orgOnly('POST', `/v1/licenses/${lic}/seats/${seat}/unassign`, {}),
+            ],
+            'post /v1/licenses/:id/seats/:seat_id/reassign': [
+              {
+                ...orgOnly('POST', `/v1/licenses/${lic}/seats/${seat}/reassign`, {
+                  person_id: c.personIn,
+                }),
+                headers: { 'idempotency-key': `scope-lic-re-${lic}` },
+              },
+            ],
+            'get /v1/people/:id/license-seats': [
+              orgOnly('GET', `/v1/people/${c.personIn}/license-seats`),
+            ],
+            'get /v1/assets/:id/license-seats': [
+              orgOnly('GET', `/v1/assets/${c.assetIn}/license-seats`),
+            ],
+            'get /v1/settings/expiry-alerts': [list('/v1/settings/expiry-alerts')],
+            'put /v1/settings/expiry-alerts': [
+              orgOnly('PUT', '/v1/settings/expiry-alerts', { license_days: [1] }),
+            ],
+          };
+        })(),
+
         // ---- stock
         ...scopedCrud('accessories', [c.accOut], { notes: 'scoped was here' }),
         'get /v1/accessories': [

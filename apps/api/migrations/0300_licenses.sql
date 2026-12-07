@@ -145,10 +145,12 @@ begin
   if old.unassigned_at is not null and new.unassigned_at is distinct from old.unassigned_at then
     raise exception 'an unassigned licence seat stays unassigned' using errcode = 'check_violation';
   end if;
-  return new;
+  return null;
 end
 $$;
-create trigger license_seat_guard before update on app.license_seat
+-- AFTER, so that the foreign keys (their RI triggers sort before it by name) answer a reference into another
+-- tenant with 23503 first; the exception still undoes the statement.
+create trigger license_seat_guard after update on app.license_seat
   for each row execute function app.license_seat_guard();
 
 -- -----------------------------------------------------------------------------
@@ -185,6 +187,7 @@ alter table app.import_template drop constraint import_template_entity_type_chec
 -- reveal a key; the Administrator holds `*`. The licence permissions are org-only (src/auth/permissions.ts).
 -- -----------------------------------------------------------------------------
 
+-- compatible: only APPENDS three new permission strings to the built-in roles of every organisation; the previous release never checks them, and every permission it checks is unchanged
 do $$
 declare
   t uuid;

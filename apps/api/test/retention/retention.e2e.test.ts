@@ -22,6 +22,7 @@ import {
   createUser,
   enrolMfa,
   newTenancy,
+  ownerTenantSql,
   startApp,
   type TenantFixture,
 } from '../auth/support.js';
@@ -137,6 +138,35 @@ async function seed(tenancy: TenancyService, storage: FakeStorageAdapter, t: Ten
       storage.putObject(key, 'jpg', 'image/jpeg');
       keys.push(key);
     }
+    // [M5-LIC] a licence with a seat of the person and one of the asset, and an expiry alert row (ED-66)
+    const licenseId = uuidv7();
+    await trx.license.create({
+      data: {
+        id: licenseId,
+        tenant_id: t.tenantId,
+        company_id: company.id,
+        name: 'Retention suite',
+        seats: 2,
+        key_secret: new Uint8Array([1, 2, 3]),
+      },
+    });
+    await trx.license_seat.create({
+      data: { id: uuidv7(), tenant_id: t.tenantId, license_id: licenseId, person_id: personId },
+    });
+    await trx.license_seat.create({
+      data: { id: uuidv7(), tenant_id: t.tenantId, license_id: licenseId, asset_id: assetId },
+    });
+    await trx.expiry_alert.create({
+      data: {
+        id: uuidv7(),
+        tenant_id: t.tenantId,
+        subject_type: 'license',
+        subject_id: licenseId,
+        expires_on: new Date('2030-01-01T00:00:00Z'),
+        lead_days: 30,
+        alert_date: new Date('2029-12-05T00:00:00Z'),
+      },
+    });
     // a finished full data export (M4-SHA-02) with its archive in storage
     const admin = await trx.user_account.findFirstOrThrow({
       where: { email: t.adminEmail },
@@ -277,6 +307,10 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
         expect(result.rows['app.tenant']).toBe(1);
         expect(result.rows['app.asset']).toBe(1);
         expect(result.rows['app.data_export']).toBe(1);
+        // [M5-LIC] the licences, their seats and the alert ledger go with the organisation
+        expect(result.rows['app.license']).toBe(1);
+        expect(result.rows['app.license_seat']).toBe(2);
+        expect(result.rows['app.expiry_alert']).toBe(1);
         expect(result.rows['app.audit_log']).toBeGreaterThan(0);
         expect(result.rows['identity.credential']).toBe(1);
         expect(result.rows['identity.tenant_directory']).toBe(1);
@@ -475,6 +509,15 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
         expect(storage.objects.has(seededB.keys[1]!)).toBe(false);
         // the asset's photo stays
         expect(storage.objects.has(seededB.keys[0]!)).toBe(true);
+        // [M5-LIC] ED-66: the person's licence seat stays as it was (id only, like custody periods), and now
+        // resolves to "Erased person"; an administrator frees it when they want the seat back
+        const seats = await ownerTenantSql(
+          B.tenantId,
+          `select s.unassigned_at, p.display_name from app.license_seat s
+             join app.person p on p.id = s.person_id where s.person_id = $1`,
+          [seededB.personId],
+        );
+        expect(seats.rows).toEqual([{ unassigned_at: null, display_name: 'Erased person' }]);
       });
     });
 

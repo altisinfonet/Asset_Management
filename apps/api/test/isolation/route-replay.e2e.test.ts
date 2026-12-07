@@ -88,6 +88,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     /** an accessory and a consumable of tenant B */
     ownAccessoryId: string;
     ownConsumableId: string;
+    /** [M5-LIC] A's licence (with a key), a seat of A's person and one of A's asset; B's own licence */
+    licenseId: string;
+    licenseKey: string;
+    licensePersonSeatId: string;
+    licenseAssetSeatId: string;
+    ownLicenseId: string;
     // [M2-W2 LABELS] a template and a label batch of A
     labelTemplateId: string;
     labelBatchId: string;
@@ -576,6 +582,64 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           method: 'PUT',
           url: '/v1/settings/custody',
           body: { default_expected_return_days: 30, loan_reminder_days: 7 },
+          expect: [200],
+        },
+      ],
+      // ---- [M5-LIC] licences (ED-66)
+      ...crud('licenses', c.licenseId, { notes: 'b was here' }),
+      'get /v1/licenses': [
+        list(`/v1/licenses?q=${c.markers[0]}`),
+        list(`/v1/licenses?vendor_id=${c.vendorId}`),
+        list(`/v1/licenses?manufacturer_id=${c.manufacturerId}`),
+        list('/v1/licenses?over_assigned=false&limit=200&archived=include'),
+        list('/v1/licenses?has_free_seats=true&expiring_within_days=3650&include_total=true'),
+        list('/v1/licenses?expired=false&sort=expiration_date'),
+      ],
+      'post /v1/licenses': [
+        refused('POST', '/v1/licenses', { name: 'b', seats: 1, vendor_id: c.vendorId }),
+        refused('POST', '/v1/licenses', { name: 'b', seats: 1, manufacturer_id: c.manufacturerId }),
+      ],
+      'post /v1/licenses/:id/reveal-key': [
+        notFound('POST', `/v1/licenses/${c.licenseId}/reveal-key`),
+      ],
+      'get /v1/licenses/:id/seats': [
+        notFound('GET', `/v1/licenses/${c.licenseId}/seats?state=all`),
+      ],
+      'post /v1/licenses/:id/seats': [
+        custody(`/v1/licenses/${c.licenseId}/seats`, { person_id: c.ownPersonId }),
+        // B's own licence to A's person / A's asset: refused
+        custody(`/v1/licenses/${c.ownLicenseId}/seats`, { person_id: c.personId }, [422]),
+        custody(`/v1/licenses/${c.ownLicenseId}/seats`, { asset_id: c.assetId }, [422]),
+      ],
+      'post /v1/licenses/:id/seats/:seat_id/unassign': [
+        notFound('POST', `/v1/licenses/${c.licenseId}/seats/${c.licensePersonSeatId}/unassign`, {}),
+        notFound(
+          'POST',
+          `/v1/licenses/${c.ownLicenseId}/seats/${c.licenseAssetSeatId}/unassign`,
+          {},
+        ),
+      ],
+      'post /v1/licenses/:id/seats/:seat_id/reassign': [
+        custody(`/v1/licenses/${c.licenseId}/seats/${c.licensePersonSeatId}/reassign`, {
+          person_id: c.ownPersonId,
+        }),
+        custody(`/v1/licenses/${c.ownLicenseId}/seats/${c.licensePersonSeatId}/reassign`, {
+          person_id: c.ownPersonId,
+        }),
+      ],
+      'get /v1/people/:id/license-seats': [
+        notFound('GET', `/v1/people/${c.personId}/license-seats?state=all`),
+      ],
+      'get /v1/assets/:id/license-seats': [
+        notFound('GET', `/v1/assets/${c.assetId}/license-seats?state=all`),
+      ],
+      'get /v1/settings/expiry-alerts': [list('/v1/settings/expiry-alerts')],
+      'put /v1/settings/expiry-alerts': [
+        // B changes ITS settings; A's are checked untouched at the end
+        {
+          method: 'PUT',
+          url: '/v1/settings/expiry-alerts',
+          body: { license_days: [90], warranty_days: [] },
           expect: [200],
         },
       ],
@@ -1246,6 +1310,33 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       await b().post('/v1/consumables', { category_id: bConCategory.id, name: unique('B-toner') })
     ).body;
     // [M2-W2 ACC]: END
+    // [M5-LIC]: A's licence with a key and two seats; B's own licence
+    const licenseKey = `${marker}-KEY-ABCD-1234`;
+    const license = (
+      await a.post('/v1/licenses', {
+        name: `${marker} office suite`,
+        seats: 5,
+        key: licenseKey,
+        vendor_id: vendor.id,
+        manufacturer_id: manufacturer.id,
+        expiration_date: '2099-12-31',
+      })
+    ).body;
+    const personSeat = (
+      await a.post(
+        `/v1/licenses/${license.id}/seats`,
+        { person_id: person.id },
+        { headers: { 'idempotency-key': `seed-lic-person-${marker}` } },
+      )
+    ).body;
+    const assetSeat = (
+      await a.post(
+        `/v1/licenses/${license.id}/seats`,
+        { asset_id: asset.id },
+        { headers: { 'idempotency-key': `seed-lic-asset-${marker}` } },
+      )
+    ).body;
+    const bLicense = (await b().post('/v1/licenses', { name: unique('B-lic'), seats: 3 })).body;
     const attachmentName = `${marker}-secret.png`;
     const attachment = (
       await a.post('/v1/attachments', {
@@ -1394,6 +1485,13 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
        values ($1, $2, $3, 'due_soon', current_date, current_date + 1)`,
       [randomUUID(), A.tenantId, loan.assignment.id],
     );
+    // [M5-LIC] the expiry alert ledger
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.expiry_alert (id, tenant_id, subject_type, subject_id, expires_on, lead_days, alert_date)
+       values ($1, $2, 'license', $3, current_date + 20, 30, current_date)`,
+      [randomUUID(), A.tenantId, license.id],
+    );
     await ownerTenantSql(
       A.tenantId,
       `insert into app.mail_outbox (id, tenant_id, template) values ($1, $2, 'auth.mfa-enabled')`,
@@ -1541,6 +1639,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       consumableCategoryId: conCategory.id,
       ownAccessoryId: bAccessory.id,
       ownConsumableId: bConsumable.id,
+      licenseId: license.id,
+      licenseKey,
+      licensePersonSeatId: personSeat.id,
+      licenseAssetSeatId: assetSeat.id,
+      ownLicenseId: bLicense.id,
       labelTemplateId: aTemplates[0]!.id,
       labelBatchId: aBatch.id,
       markers: [
@@ -1596,6 +1699,10 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         loanerAsset.asset_tag,
         loanerAsset.label_code,
         loan.assignment.id,
+        license.id,
+        licenseKey,
+        personSeat.id,
+        assetSeat.id,
       ],
     };
   });
@@ -1643,6 +1750,14 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         ),
       ),
       custodySettings: await etag('/v1/settings/custody'),
+      // [M5-LIC] A's licence, its seats and its alert settings are exactly as they were
+      license: await etag(`/v1/licenses/${fx.licenseId}`),
+      licenseSeats: JSON.stringify(
+        (await A.admin.get(`/v1/licenses/${fx.licenseId}/seats?state=all`)).body.data.map(
+          (x: { id: string; active: boolean }) => [x.id, x.active],
+        ),
+      ),
+      expirySettings: await etag('/v1/settings/expiry-alerts'),
       organisation: await etag('/v1/settings/organisation'),
       onboarding: JSON.stringify((await A.admin.get('/v1/onboarding')).body),
       // custody of A's asset is untouched: the same open assignment and the same history

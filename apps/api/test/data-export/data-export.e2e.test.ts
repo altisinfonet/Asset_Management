@@ -45,6 +45,7 @@ describe.skipIf(!dbEnabled)(`full data export (${mode})`, () => {
   let A: TenantFixture;
   let B: TenantFixture;
   const MARKER = `ZZ-OTHER-ORG-${unique('m')}`;
+  const LICENSE_KEY = `LICKEY-${unique('k')}-SECRET9`;
   const FILE_BYTES = Buffer.from(
     `%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n% ${unique('w')}\n%%EOF\n`,
   );
@@ -191,6 +192,21 @@ describe.skipIf(!dbEnabled)(`full data export (${mode})`, () => {
       [up.id],
     );
     fileId = up.id;
+    // [M5-LIC] a licence with a key and a seat: the licence and the seat are exported, the key never is (ED-66)
+    const lic = await a.post('/v1/licenses', {
+      name: 'Office suite',
+      seats: 3,
+      key: LICENSE_KEY,
+      vendor_id: vendor.id,
+      expiration_date: '2027-06-30',
+    });
+    expect(lic.status, lic.raw).toBe(201);
+    const seat = await a.post(
+      `/v1/licenses/${lic.body.id}/seats`,
+      { person_id: ada.body.id },
+      keyed(),
+    );
+    expect(seat.status, seat.raw).toBe(201);
 
     // ---- B: another organisation with recognisable rows
     await B.admin.post('/v1/people', {
@@ -340,7 +356,7 @@ describe.skipIf(!dbEnabled)(`full data export (${mode})`, () => {
         format: 'asset-tracker-data-export',
         format_version: 1,
         app_version: expect.any(String),
-        database_schema: expect.stringMatching(/^0260_data_export$|^02\d\d_/),
+        database_schema: expect.stringMatching(/^0[2-9]\d\d_[a-z0-9_]+$/),
         organisation: { id: A.tenantId, name: A.name },
         audit_log_window_days: 365,
         files: { count: 1, missing: [] },
@@ -401,6 +417,7 @@ describe.skipIf(!dbEnabled)(`full data export (${mode})`, () => {
         /\$argon2(id|i|d)\$/,
         /password_hash|secret_encrypted|token_hash|code_hash|key_hash/i,
       ];
+      secrets.push(LICENSE_KEY);
       for (const [name, body] of archive) {
         if (name.startsWith('files/') || name === 'README.md') continue;
         const text = body.toString('utf8');
@@ -413,6 +430,11 @@ describe.skipIf(!dbEnabled)(`full data export (${mode})`, () => {
           expect(SECRET_COLUMN.test(column), `${file}.${column}`).toBe(false);
         }
       }
+      // [M5-LIC] the licence and its seat are there, without the key column
+      const licences = csvObjects(archive.get('data/licenses.csv'));
+      expect(licences.map((l) => l.name)).toContain('Office suite');
+      expect(Object.keys(licences[0]!)).not.toContain('key_secret');
+      expect(csvObjects(archive.get('data/license_seats.csv'))).toHaveLength(1);
       // the users file has the people who sign in, and nothing about how
       const users = csvObjects(archive.get('data/users.csv'));
       expect(users.map((u) => u.email)).toContain(A.adminEmail);

@@ -109,17 +109,26 @@ export function parseDate(text: string, format: DateFormat = 'auto'): Parsed<str
   );
 }
 
+/** The longest text read as a number (an amount with currency words and separators is far shorter). */
+const MAX_NUMBER_CHARS = 64;
+
 /** A number; the decimal separator follows `format` (`auto` decides where the text is unambiguous). */
 export function parseNumber(text: string, format: NumberFormat = 'auto'): Parsed<number> {
   let t = cellText(text);
   if (t === '') return fail('is empty', 'required');
+  // SR-05 (ED-65): no amount is this long; a hostile cell of thousands of spaces must not reach the
+  // patterns below (one of them used to backtrack in quadratic time: 330 ms per 32,000-character cell).
+  if (t.length > MAX_NUMBER_CHARS) {
+    return fail(`"${text.trim().slice(0, 40)}" is not a number`, 'number');
+  }
   let negative = false;
   if (/^\(.*\)$/.test(t)) {
     negative = true;
     t = t.slice(1, -1);
   }
   // the "/-" or "/=" an amount ends with on Indian and East African bills ("Rs.44000/-": no paise)
-  t = t.replace(/\s*\/\s*[-=]$/, '');
+  const billEnding = /\/\s*[-=]$/.exec(t);
+  if (billEnding) t = t.slice(0, billEnding.index).trimEnd();
   // currency symbols, words, codes, spaces and apostrophe separators around the number
   t = t
     .replace(/^(?:rs\.?|inr\.?)\s*/i, '')

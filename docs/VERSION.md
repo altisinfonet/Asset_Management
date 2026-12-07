@@ -78,6 +78,12 @@ Milestone M5, first release (M5-LIC-01..04). Not merged, not tagged. Decision ED
   dialog asking for the name, creates the manufacturer (`POST /v1/manufacturers`, no API change) and chooses it in the
   field, focus back on the field; a name already in use is refused on the dialog's field. Shown only to people who may
   change the catalogue (`catalog:manage`), as **New category** in the accessory and consumable form (ED-43).
+- **Demo licences in the demo data**: 13 licences per demo organisation (Acme, Globex) with publishers, vendors,
+  licence categories, costs, fake keys (`DEMO-...`, encrypted like any key) and seats for demo people and computers,
+  including freed seats in the history; one expiring in 20 days (Adobe Creative Cloud), one expired (Zoom Workplace
+  Pro), one full (AutoCAD LT) and one over-assigned (Visual Studio Professional 2022); two loaner Chromebooks get a
+  warranty ending within 30 days. Dates are relative to the day of seeding. An existing demo stack gets them on its
+  next `docker compose up -d --build` (added by name, never duplicated, edits kept).
 
 ### Changed
 

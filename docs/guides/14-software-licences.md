@@ -18,6 +18,30 @@ Licences belong to the whole organisation. Somebody whose role is limited to one
 but only the seats held by the people and devices of that site, and cannot add, edit, give seats or show a key (even an
 Administrator limited to a site).
 
+## The demo licences
+
+The demo organisations Acme and Globex (getting started, section 3) come with 13 licences, so every screen and filter
+has something to show; their dates are counted from the day the demo data was created:
+
+| Licence                             | Shows                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| Adobe Creative Cloud All Apps       | **Expiring soon**: ends in 20 days (the 30-day alert); 4 of 10 seats used, one freed seat in **History** |
+| Zoom Workplace Pro                  | **Expired** 10 days ago; 5 of 15 seats still given out                    |
+| AutoCAD LT                          | Full: 3 of 3 seats used, one freed seat in **History**                    |
+| Visual Studio Professional 2022     | **Over-assigned**: renewed with 4 seats while 6 are in use                |
+| Windows 11 Pro (volume licence), Microsoft Office LTSC Standard 2021 | Perpetual (no expiry date), seats held by devices (40 and 15 computers) |
+| ESET PROTECT Entry                  | 90 of 120 seats on computers; ends in 60 days                             |
+| Slack Business+                     | Ends in 45 days (the 60-day alert)                                        |
+| Canva for Education                 | Costs nothing; no expiry                                                  |
+| Microsoft 365 Business Standard, Google Workspace for Education Plus, Minecraft Education, JetBrains All Products Pack | Subscriptions with seats for staff or students |
+
+Seven of them have a key (fake, starting with `DEMO-`), stored encrypted like any other: **Show key** reveals it. Two
+loaner Chromebooks get a warranty ending in 12 and 25 days, so the warranty alert has something too. The scheduler raises the alerts when it
+starts and once a day (Adobe Creative Cloud the 30-day one, Slack Business+ and ESET PROTECT Entry the 60-day one); to
+run the job now: `docker compose run --rm --entrypoint node scheduler dist/cli/main.js alerts:expiry --slug acme`. A stack created before the licences existed gets the demo licences on its next `docker compose up -d --build`.
+The demo data adds a demo licence only when the organisation has no licence of that name (archived ones count) and
+never changes one that is there, so your edits stay.
+
 ## Before you start
 
 - Optional: a licence category (**Settings > Categories**, kind **Licence**), a publisher (**Manufacturers**) and the

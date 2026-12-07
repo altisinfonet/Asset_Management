@@ -3052,6 +3052,22 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   - The upgrade test (ED-64) of 0.4.0 code against this schema (classifier only).
   - The import keeps the key in clear in the uploaded file and the importer's staged rows until the import's retention
     (30 days) or the commit clears them (ED-66, ED-25).
+- **Demo licences (note 2026-12-07, founder request):** `apps/api/src/seed/licenses.ts` gives each demo organisation 13
+  licences (publishers, the seed's vendors, six licence categories, costs in the organisation's currency, order numbers,
+  `licensed_to` = the organisation) with seats for demo people (by employee ref) and computers, three freed seats in the
+  history, Adobe Creative Cloud expiring in 20 days, Zoom Workplace Pro expired 10 days ago, AutoCAD LT full (3 of 3),
+  Visual Studio Professional 2022 over-assigned (6 seats used, lowered to 4 after the seats were assigned, as the API
+  allows); dates relative to the seed run; two loaner Chromebooks without a warranty date get one in 12 and 25 days.
+  Seven fake keys (`DEMO-XXXXX-...`) are encrypted with the SecretBox under `keyContext` (the API's own context): the
+  API's **Show key** reveals them. Top-up by licence name (archived ones count): an already seeded tenant gets the
+  missing ones, never duplicates, edits kept; the seed's log line counts them; the demo logins now only touch the
+  seeded slugs. Tests: API unit **839** (+2), API e2e **direct 999, pooled 999, no skipped test** (+1: seed with
+  encrypted keys, every state, idempotent second run, a founder edit kept, the clear key nowhere in the table), own
+  compose project `atseedlic` (ports 57700-57790, `down -v` after). **Top-up path:** stack started from `94505e9`
+  (seeded, no licence table), then this branch `up -d --build`: migrate logged `demo licences: 13 added (195 seats
+  assigned)` for Acme and Globex; a second `up -d --build`: `0 added`, still 26 licences and 396 seat rows; the API
+  revealed a seeded key and listed Visual Studio under **Over-assigned only**. turbo `lint typecheck test build` 24/24,
+  `format:check` clean, migration classifier OK (no new migration).
 
 ## C. Open items
 

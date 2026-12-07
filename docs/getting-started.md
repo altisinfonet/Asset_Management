@@ -62,6 +62,17 @@ Open **http://localhost:3001**. Every demo user's password is `Demo-Passw0rd-202
 
 Emails (invitations, password resets) appear at **http://localhost:8025**.
 
+**The demo data.** Each organisation has 200 assets (laptops, desktops, monitors, phones, network gear) with places,
+departments, people and check-outs, repairs, accessories and consumables, a loaner cart of ten Chromebooks and
+**13 software licences** with seats for people and computers (guide [14](guides/14-software-licences.md)): Adobe
+Creative Cloud expires in 20 days, Zoom Workplace Pro expired 10 days ago, AutoCAD LT has every seat in use and Visual
+Studio Professional is over-assigned; the keys are fake (`DEMO-...`) and stored encrypted. Dates are counted from the
+day the data was created. A stack created before a kind of demo data existed gets it on its next
+`docker compose up -d --build` (the `migrate` log says `demo licences: 13 added`); running it again adds nothing and
+never changes what you edited. The scheduler raises the expiry and warranty alerts (bell, digest) when it starts and
+once a day; to run the job now:
+`docker compose run --rm --entrypoint node scheduler dist/cli/main.js alerts:expiry --slug acme`.
+
 ## 4. Three ways to run the website
 
 | Mode                                   | Command                                                                                     | Use it for                                                                                   |

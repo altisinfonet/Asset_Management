@@ -361,7 +361,10 @@ function validateHolder(body: Body): FieldError[] {
 
 const noFreeSeat = (l: MockLicense, used: number) =>
   problem(409, 'no-free-seat', 'No free seat', {
-    detail: `All ${l.seats} seats of ${l.name} are in use (${used} held).`,
+    detail:
+      l.seats === 1
+        ? `The only seat of ${l.name} is in use (${used} held).`
+        : `All ${l.seats} seats of ${l.name} are in use (${used} held).`,
   });
 
 /** `Idempotency-Key` replay of the seat-taking POSTs (same key, same request: the first answer). */

@@ -34,6 +34,7 @@ interface Filters {
   expired: boolean;
   overAssigned: boolean;
   freeSeats: boolean;
+  publisher: string;
   vendor: string;
 }
 const NO_FILTERS: Filters = {
@@ -42,12 +43,13 @@ const NO_FILTERS: Filters = {
   expired: false,
   overAssigned: false,
   freeSeats: false,
+  publisher: '',
   vendor: '',
 };
 
 /**
  * Licences (M5-LIC-04): the organisation's software licences with server-side search, filters
- * (expiring within 30/60/90 days, expired, over-assigned, with free seats, vendor) and cursor
+ * (expiring within 30/60/90 days, expired, over-assigned, with free seats, publisher, vendor) and cursor
  * pagination. Each row shows the seats in use against the seats owned, the expiry and whether a key
  * is stored (never the key).
  */
@@ -83,6 +85,7 @@ export function LicensesScreen() {
     ...(filters.expired ? { expired: true } : {}),
     ...(filters.overAssigned ? { over_assigned: true } : {}),
     ...(filters.freeSeats ? { has_free_seats: true } : {}),
+    ...(filters.publisher ? { manufacturer_id: filters.publisher } : {}),
     ...(filters.vendor ? { vendor_id: filters.vendor } : {}),
   };
   const list = useQuery<Page<License>>({
@@ -99,6 +102,7 @@ export function LicensesScreen() {
     filters.expired ||
     filters.overAssigned ||
     filters.freeSeats ||
+    !!filters.publisher ||
     !!filters.vendor;
 
   const columns = useMemo<DataTableColumn<License>[]>(
@@ -120,7 +124,6 @@ export function LicensesScreen() {
       {
         id: 'publisher',
         header: t('licenses.columns.publisher'),
-        hideBelow: 'wide',
         cell: (row) => lookups.manufacturerById.get(row.manufacturer_id ?? '')?.name ?? '',
       },
       {
@@ -200,6 +203,18 @@ export function LicensesScreen() {
                   value: days,
                   label: t('licenses.filters.expiringWithin', { days }),
                 })),
+              ]}
+            />
+          </label>
+          <label className="flex min-w-44 flex-col gap-1.5 text-sm font-medium">
+            {t('licenses.filters.publisher')}
+            <Select
+              aria-label={t('licenses.filters.publisher')}
+              value={filters.publisher || ALL}
+              onValueChange={(v) => update({ publisher: v === ALL ? '' : v })}
+              options={[
+                { value: ALL, label: t('licenses.filters.allPublishers') },
+                ...lookups.manufacturers.map((m) => ({ value: m.id, label: m.name })),
               ]}
             />
           </label>

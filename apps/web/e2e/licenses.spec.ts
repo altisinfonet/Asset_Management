@@ -137,13 +137,13 @@ test.describe('licences', () => {
     await expect(page.getByTestId('over-assigned-banner')).toBeVisible();
     await page.getByRole('button', { name: 'Assign seat' }).click();
     const dialog = page.getByRole('dialog', { name: 'Assign a seat of Endpoint antivirus' });
-    await expect(dialog).toContainText('All 1 seats are in use.');
+    await expect(dialog).toContainText('The only seat is in use. Free it first.');
     await pick(page, dialog.getByRole('combobox', { name: /Person/ }), 'Alice', /Alice Owner/);
     await dialog.getByRole('button', { name: 'Assign seat' }).click();
     await expect(
-      dialog.getByText(/All 1 seats of Endpoint antivirus are in use/).first(),
+      dialog.getByText(/The only seat of Endpoint antivirus is in use/).first(),
     ).toBeVisible();
-    await expect(page.getByTestId('license-seat-summary')).toHaveText('2 of 1 seats used');
+    await expect(page.getByTestId('license-seat-summary')).toHaveText('2 of 1 seat used');
   });
 
   test.describe('as a viewer', () => {

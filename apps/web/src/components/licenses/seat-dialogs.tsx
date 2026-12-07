@@ -183,8 +183,8 @@ export function AssignSeatDialog({
         reassigning
           ? t('licenseSeats.reassignDescription')
           : free > 0
-            ? t('licenseSeats.assignDescription', { available: free, total })
-            : t('licenseSeats.noneFree', { total })
+            ? t('licenseSeats.assignDescription', { count: free, total })
+            : t('licenseSeats.noneFree', { count: total })
       }
       submitLabel={reassigning ? t('licenseSeats.reassignSubmit') : t('licenseSeats.submit')}
       onOpen={() => {
@@ -205,7 +205,7 @@ export function AssignSeatDialog({
           }
         } catch (err) {
           await refresh();
-          throw rewordNoFreeSeat(err, t('licenseSeats.noFreeSeat', { total, name }));
+          throw rewordNoFreeSeat(err, t('licenseSeats.noFreeSeat', { count: total, name }));
         }
         keys.current.renew();
         await refresh();

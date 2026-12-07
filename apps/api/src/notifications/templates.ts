@@ -98,6 +98,30 @@ export interface RenderedNotification {
   body: string;
 }
 
+/** The variables that hold a calendar day (`YYYY-MM-DD`): written the way the screens write dates. */
+const DATE_VARS: readonly string[] = ['date', 'due_date'];
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A calendar day as the web app shows it (`Intl.DateTimeFormat` with `dateStyle: 'medium'`, so "Dec 17, 2026" in
+ * English), in the recipient's locale (English when it has none or an unknown one). The day is a date without a
+ * time, so it is formatted in UTC and never moves by a time zone.
+ * (The web's catalogue is English only, `defaultI18nConfig.locale = 'en'`.)
+ */
+export function formatDay(day: string, locale: string | null | undefined): string {
+  if (!ISO_DAY.test(day)) return day;
+  const date = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return day;
+  const tag = locale && LOCALE.test(locale) ? locale : DEFAULT_LOCALE;
+  try {
+    return new Intl.DateTimeFormat(tag, { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat(DEFAULT_LOCALE, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+      date,
+    );
+  }
+}
+
 /** The title and body of `type` for `locale` (unknown locales fall back to English). */
 export function renderNotification(
   type: NotificationType | 'digest',
@@ -105,9 +129,17 @@ export function renderNotification(
   vars: Vars,
 ): RenderedNotification {
   const catalogue = catalogueFor(locale);
+  const days: Record<string, string> = {};
+  for (const name of DATE_VARS) {
+    const value = vars[name];
+    // the language of the sentence decides (English for a locale without a catalogue, as the web does)
+    if (typeof value === 'string')
+      days[name] = formatDay(value, catalogue === en ? DEFAULT_LOCALE : locale);
+  }
+  const filled = { ...vars, ...days };
   const text = (part: 'title' | 'body') => {
     const key = `notification.${type}.${part}`;
-    return fill(catalogue[key] ?? en[key] ?? key, vars);
+    return fill(catalogue[key] ?? en[key] ?? key, filled);
   };
   return { title: text('title').slice(0, 300), body: text('body').slice(0, 2000) };
 }

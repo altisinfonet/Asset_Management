@@ -5,7 +5,7 @@ import type { Tx } from '../tenancy/index.js';
 import { payloadUser } from './recipients.js';
 import { NotificationSubscribers } from './subscribers.js';
 import { NOTIFICATION_SUBSCRIPTIONS, type Subscription, sizeText } from './subscriptions.js';
-import { CATALOGUES, en, renderMore, renderNotification } from './templates.js';
+import { CATALOGUES, en, formatDay, renderMore, renderNotification } from './templates.js';
 import { NOTIFICATION_TYPES, NOTIFICATION_TYPE_KEYS, isNotificationType } from './types.js';
 
 const EVENT_TYPE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
@@ -250,5 +250,33 @@ describe('sizes in mails and the bell (B.60)', () => {
     expect(sizeText(2_400_000n)).toBe('2.4 MB');
     expect(sizeText(125_000_000n)).toBe('125 MB');
     expect(sizeText(3_900_000_000n)).toBe('3.9 GB');
+  });
+});
+
+describe('notification dates (B.64): written as the screens write them', () => {
+  it('formats the day variables like the web ("Dec 17, 2026"), in English for a locale without a catalogue', () => {
+    expect(formatDay('2026-12-17', 'en')).toBe('Dec 17, 2026');
+    expect(formatDay('2026-01-01', null)).toBe('Jan 1, 2026');
+    expect(formatDay('not a day', 'en')).toBe('not a day');
+    const lic = renderNotification('license.expiring', 'fr-CA', {
+      name: 'Zoom Pro',
+      date: '2026-12-17',
+      when: 'in 10 days',
+      seats: '0 of 5 seats are in use.',
+    });
+    expect(lic.body).toBe(
+      'Zoom Pro ends on Dec 17, 2026 (in 10 days). 0 of 5 seats are in use. Renew it or plan the change.',
+    );
+    const warranty = renderNotification('asset.warranty_expiring', 'en', {
+      asset: 'MON00033',
+      date: '2026-12-27',
+      when: 'in 20 days',
+    });
+    expect(warranty.body).toContain('ends on Dec 27, 2026 (in 20 days)');
+    const loan = renderNotification('loan.due_soon', 'en', {
+      asset: 'LAP-1',
+      due_date: '2026-12-01',
+    });
+    expect(loan.body).toBe('LAP-1 is due back on Dec 1, 2026.');
   });
 });

@@ -6,7 +6,7 @@ import {
   dueLead,
   parseExpiryAlertSettings,
 } from './expiry-alerts.js';
-import { keyContext } from './licenses.service.js';
+import { keyContext, seatsInUse } from './licenses.service.js';
 import {
   expiryAlertSettingsSchema,
   licenseCreateSchema,
@@ -175,5 +175,13 @@ describe('licences: request schemas', () => {
       unassign_note: null,
     };
     expect(seatDto(base)).toMatchObject({ holder_name: 'LAP-1 Anna laptop', active: true });
+  });
+});
+
+describe('licences: seat sentences (B.64)', () => {
+  it('singular and plural', () => {
+    expect(seatsInUse(1)).toBe('1 seat is in use');
+    expect(seatsInUse(0)).toBe('0 seats are in use');
+    expect(seatsInUse(6)).toBe('6 seats are in use');
   });
 });

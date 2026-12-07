@@ -416,7 +416,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           name: lic.name,
           date: lic.expiration_date.toISOString().slice(0, 10),
           when: whenText(days),
-          seats: `${used} of ${lic.seats} seats are in use.`,
+          seats: `${used} of ${lic.seats} ${lic.seats === 1 ? 'seat is' : 'seats are'} in use.`,
         },
         entity: { type: 'license', id: lic.id },
         link: `/licenses/view?id=${encodeURIComponent(lic.id)}`,

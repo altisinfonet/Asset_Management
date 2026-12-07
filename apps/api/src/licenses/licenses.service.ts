@@ -81,6 +81,10 @@ export const keyContext = (tenantId: string, licenseId: string): string =>
 export const noFreeSeat = (detail: string, extensions: Record<string, unknown> = {}): ApiProblem =>
   new ApiProblem({ code: 'no-free-seat', detail, extensions });
 
+/** "1 seat is in use", "3 seats are in use". */
+export const seatsInUse = (n: number): string =>
+  n === 1 ? '1 seat is in use' : `${n} seats are in use`;
+
 /** The holder of a seat, validated (422 with a pointer). */
 interface Holder {
   type: 'person' | 'asset';
@@ -565,8 +569,12 @@ export class LicensesService extends RegistryBase {
     if (used >= lic.seats) {
       throw noFreeSeat(
         used > lic.seats
-          ? `The licence is over-assigned: ${used} seats are in use and it has ${lic.seats}. Free a seat first.`
-          : `All ${lic.seats} seat(s) of the licence are in use.`,
+          ? `The licence is over-assigned: ${seatsInUse(used)} and it has only ${lic.seats}. Free a seat first.`
+          : lic.seats === 0
+            ? 'The licence has no seats.'
+            : lic.seats === 1
+              ? 'The only seat of the licence is in use.'
+              : `All ${lic.seats} seats of the licence are in use.`,
         { seats: lic.seats, seats_used: used },
       );
     }

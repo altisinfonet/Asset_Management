@@ -204,16 +204,16 @@ function LicenseItemView({ id }: { id: string }) {
         className="mb-4 flex max-w-3xl flex-col gap-3 rounded-lg border border-border bg-surface p-4"
       >
         <p className="text-2xl font-semibold" data-testid="license-seat-summary">
-          {t('licenseView.seatsUsed', { used: value.seats_used, total: value.seats })}
+          {t('licenseView.seatsUsed', { used: value.seats_used, count: value.seats })}
         </p>
         <SeatsBadge license={value} />
         {value.over_assigned ? (
           <Banner tone="warning">
             <span data-testid="over-assigned-banner">
               {t('licenseView.overAssignedBanner', {
-                used: value.seats_used,
+                inUse: t('licenseView.seatsInUse', { count: value.seats_used }),
                 total: value.seats,
-                extra: value.seats_used - value.seats,
+                free: t('licenseView.freeSeats', { count: value.seats_used - value.seats }),
               })}
             </span>
           </Banner>

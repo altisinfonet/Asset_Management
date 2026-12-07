@@ -7,6 +7,7 @@ import { mode } from '../support/db.js';
 import { LoanAlerts } from '../../src/loaners/index.js';
 import { OutboxRelay, OutboxSubscribers } from '../../src/outbox/index.js';
 import { TenancyService } from '../../src/tenancy/index.js';
+import { formatDay } from '../../src/notifications/templates.js';
 import {
   type App,
   type Basics,
@@ -1884,7 +1885,9 @@ describe.skipIf(!dbEnabled)(`loaner pools (${mode})`, () => {
       const soon = (await notes('loan.due_soon')).filter((n) => n.user_id === who.id);
       expect(soon).toHaveLength(1);
       expect(soon[0]!.title).toBe(`Due back soon: ${devs[0]!.tag}`);
-      expect(soon[0]!.body).toContain(due);
+      // the date as the screens write it ("Dec 10, 2026", B.64), never the ISO day
+      expect(soon[0]!.body).toContain(formatDay(due, 'en'));
+      expect(soon[0]!.body).not.toContain(due);
       // extending the loan moves the due date: the reminder fires again for the new date
       const ext = await alert.admin.post(`/v1/loans/${l.body.assignment.id}/extend`, {
         expected_return: inDays(10),

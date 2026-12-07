@@ -49,6 +49,23 @@ describe('LicensesScreen', () => {
     expect(await screen.findByRole('row', { name: /Zoom Pro/ })).toBeVisible();
   });
 
+  it('shows the publisher and filters by it (B.64)', async () => {
+    const user = userEvent.setup();
+    renderApp(<LicensesScreen />);
+    expect(await screen.findByRole('columnheader', { name: 'Publisher' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('row', { name: /Microsoft 365/ })).toHaveTextContent('Dell'),
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Publisher' }));
+    await user.click(screen.getByRole('option', { name: 'Dell' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('row', { name: /Zoom Pro/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('row', { name: /Microsoft 365/ })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByRole('row', { name: /Zoom Pro/ })).toBeVisible();
+  });
+
   it('offers no "New licence" to a viewer', async () => {
     seedSession(MOCK_ACCOUNTS.viewer);
     renderApp(<LicensesScreen />);
@@ -84,8 +101,10 @@ describe('LicenseView', () => {
     openLicense(MOCK_LICENSE_IDS.antivirus);
     renderApp(<LicenseView />);
     expect(await screen.findByTestId('over-assigned-banner')).toHaveTextContent(
-      '2 seats are in use but the licence has only 1',
+      '2 seats are in use but the licence has only 1. Free 1 seat: no new seat can be given until then.',
     );
+    // singular and plural by the numbers (B.64: "Free 1 seat(s)", "All 1 seats")
+    expect(screen.getByTestId('license-seat-summary')).toHaveTextContent('2 of 1 seat used');
   });
 
   it('frees a seat; it moves to the history', async () => {

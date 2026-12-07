@@ -136,6 +136,7 @@ model asset {
   asset_history                                          asset_history[]
   assignment_assignment_tenant_id_asset_idToasset        assignment?         @relation("assignment_tenant_id_asset_idToasset")
   assignment_assignment_tenant_id_target_asset_idToasset assignment[]        @relation("assignment_tenant_id_target_asset_idToasset")
+  license_seat                                           license_seat[]
   loaner_pool_member                                     loaner_pool_member?
   maintenance_record                                     maintenance_record?
   stocktake_item                                         stocktake_item[]
@@ -422,6 +423,7 @@ model category {
   tenant           tenant             @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   consumable       consumable[]
   custom_field_def custom_field_def[]
+  license          license[]
   stocktake        stocktake[]
 
   @@unique([tenant_id, id])
@@ -448,6 +450,7 @@ model company {
   asset           asset[]
   tenant          tenant            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   consumable      consumable[]
+  license         license[]
   location        location[]
   person          person[]
   role_assignment role_assignment[]
@@ -590,6 +593,30 @@ model department {
   @@unique([tenant_id, name_key], map: "department_name_uq", where: raw("(archived_at IS NULL)"))
   @@unique([tenant_id, id])
   @@index([tenant_id, manager_person_id], map: "department_manager_idx", where: raw("(manager_person_id IS NOT NULL)"))
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model expiry_alert {
+  id           String    @id @db.Uuid
+  tenant_id    String    @db.Uuid
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  created_by   String?   @db.Uuid
+  updated_by   String?   @db.Uuid
+  archived_at  DateTime? @db.Timestamptz(6)
+  version      Int       @default(1)
+  subject_type String
+  subject_id   String    @db.Uuid
+  expires_on   DateTime  @db.Date
+  lead_days    Int
+  alert_date   DateTime  @db.Date
+  tenant       tenant    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, subject_type, subject_id, expires_on, lead_days], map: "expiry_alert_once_uq")
+  @@unique([tenant_id, id])
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "expiry_alert_tenant_created_idx")
   @@schema("app")
 }
 
@@ -875,6 +902,86 @@ model label_template {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model license {
+  id                  String         @id @db.Uuid
+  tenant_id           String         @db.Uuid
+  company_id          String         @db.Uuid
+  created_at          DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime       @default(now()) @db.Timestamptz(6)
+  created_by          String?        @db.Uuid
+  updated_by          String?        @db.Uuid
+  archived_at         DateTime?      @db.Timestamptz(6)
+  version             Int            @default(1)
+  name                String
+  category_id         String?        @db.Uuid
+  category_kind       String         @default("license")
+  manufacturer_id     String?        @db.Uuid
+  vendor_id           String?        @db.Uuid
+  key_secret          Bytes?
+  seats               Int
+  order_number        String?
+  purchase_date       DateTime?      @db.Date
+  purchase_cost_minor BigInt?
+  currency            String?
+  expiration_date     DateTime?      @db.Date
+  licensed_to         String?
+  notes               String?
+  search_text         String?        @default(dbgenerated("lower(((((name || chr(31)) || COALESCE(order_number, ''::text)) || chr(31)) || COALESCE(licensed_to, ''::text)))"))
+  category            category?      @relation(fields: [tenant_id, category_id, category_kind], references: [tenant_id, id, kind], onDelete: NoAction, onUpdate: NoAction)
+  company             company        @relation(fields: [tenant_id, company_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenant              tenant         @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  manufacturer        manufacturer?  @relation(fields: [tenant_id, manufacturer_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  vendor              vendor?        @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  license_seat        license_seat[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, category_id], map: "license_category_idx", where: raw("(category_id IS NOT NULL)"))
+  @@index([tenant_id, expiration_date, id], map: "license_expiry_idx", where: raw("((expiration_date IS NOT NULL) AND (archived_at IS NULL))"))
+  @@index([tenant_id, manufacturer_id], map: "license_manufacturer_idx", where: raw("(manufacturer_id IS NOT NULL)"))
+  @@index([tenant_id, name, id], map: "license_name_idx")
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "license_tenant_created_idx")
+  @@index([tenant_id, vendor_id], map: "license_vendor_idx", where: raw("(vendor_id IS NOT NULL)"))
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model license_seat {
+  id            String    @id @db.Uuid
+  tenant_id     String    @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  created_by    String?   @db.Uuid
+  updated_by    String?   @db.Uuid
+  archived_at   DateTime? @db.Timestamptz(6)
+  version       Int       @default(1)
+  license_id    String    @db.Uuid
+  person_id     String?   @db.Uuid
+  asset_id      String?   @db.Uuid
+  assigned_at   DateTime  @default(now()) @db.Timestamptz(6)
+  assigned_by   String?   @db.Uuid
+  note          String?
+  unassigned_at DateTime? @db.Timestamptz(6)
+  unassigned_by String?   @db.Uuid
+  unassign_note String?
+  asset         asset?    @relation(fields: [tenant_id, asset_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenant        tenant    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  license       license   @relation(fields: [tenant_id, license_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  person        person?   @relation(fields: [tenant_id, person_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, license_id, asset_id], map: "license_seat_asset_uq", where: raw("((asset_id IS NOT NULL) AND (unassigned_at IS NULL))"))
+  @@unique([tenant_id, license_id, person_id], map: "license_seat_person_uq", where: raw("((person_id IS NOT NULL) AND (unassigned_at IS NULL))"))
+  @@unique([tenant_id, id])
+  @@index([tenant_id, license_id], map: "license_seat_active_idx", where: raw("(unassigned_at IS NULL)"))
+  @@index([tenant_id, asset_id], map: "license_seat_asset_idx", where: raw("(asset_id IS NOT NULL)"))
+  @@index([tenant_id, license_id, assigned_at(sort: Desc), id(sort: Desc)], map: "license_seat_license_idx")
+  @@index([tenant_id, person_id], map: "license_seat_person_idx", where: raw("(person_id IS NOT NULL)"))
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "license_seat_tenant_created_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model loan_alert {
   id              String     @id @db.Uuid
   tenant_id       String     @db.Uuid
@@ -1079,6 +1186,7 @@ model manufacturer {
   accessory     accessory[]
   asset_model   asset_model[]
   consumable    consumable[]
+  license       license[]
   tenant        tenant        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([tenant_id, id])
@@ -1248,6 +1356,7 @@ model person {
   department_id                                             String?              @db.Uuid
   assignment                                                assignment[]
   department_department_tenant_id_manager_person_idToperson department[]         @relation("department_tenant_id_manager_person_idToperson")
+  license_seat                                              license_seat[]
   maintenance_record                                        maintenance_record[]
   department_person_tenant_id_department_idTodepartment     department?          @relation("person_tenant_id_department_idTodepartment", fields: [tenant_id, department_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "person_department_fk")
   company                                                   company              @relation(fields: [tenant_id, company_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1502,6 +1611,7 @@ model tenant {
   custom_field_def        custom_field_def[]
   data_export             data_export[]
   department              department[]
+  expiry_alert            expiry_alert[]
   export_job              export_job[]
   idempotency_key         idempotency_key[]
   import_job              import_job[]
@@ -1510,6 +1620,8 @@ model tenant {
   invitation              invitation[]
   label_batch             label_batch[]
   label_template          label_template[]
+  license                 license[]
+  license_seat            license_seat[]
   loan_alert              loan_alert[]
   loaner_pool             loaner_pool[]
   loaner_pool_member      loaner_pool_member[]
@@ -1661,6 +1773,7 @@ model vendor {
   accessory          accessory[]
   asset              asset[]
   consumable         consumable[]
+  license            license[]
   maintenance_record maintenance_record[]
   tenant             tenant               @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 

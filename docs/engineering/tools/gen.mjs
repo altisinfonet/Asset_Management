@@ -116,11 +116,12 @@ const tagDefs = {
   Departments: 'Managed departments (ED-17): the list people and assets are assigned to, instead of free text.',
   Accessories: 'Quantity-tracked items that are checked out and returned.',
   Consumables: 'Quantity-tracked items that are used up, with a stock ledger.',
+  Licenses: 'Software licences (M5-LIC, ED-66): records with an encrypted key, seats held by people or assets, expiry and warranty alerts.',
   Loaners: 'Loaner pools: spare devices with quick check-out, due dates and overdue tracking.',
   Repairs: 'Repair and maintenance log.',
   Stocktakes: 'Physical audits: counting sessions over a location, a saved filter or a category, scanned by the phone, with variance and resolutions (M3-STK, ED-51).',
   Labels: 'Fixed label templates and PDF label sheets.',
-  Imports: 'CSV/XLSX imports (assets, people, locations, departments; Google Admin ChromeOS preset) with a mandatory dry run.',
+  Imports: 'CSV/XLSX imports (assets, people, locations, departments, licences and licence seats; Google Admin ChromeOS preset) with a mandatory dry run.',
   Attachments: 'File metadata and presigned upload/download.',
   Audit: 'Append-only audit log.',
   Organisation: 'The organisation\'s own name and currency, and its first-run set-up guide with the activation events of the beta metrics (M4-TOPS-03, ED-60). Administrators only (`organisation:manage`).',
@@ -203,6 +204,8 @@ const PROBLEM_CODES = {
   // [M2-W1 locations, people, custody]
   'asset-not-deployable': [[409], 'The asset\'s status does not allow this custody action: check-out (and a transfer out of stock) need a `deployable` state, so lost, archived, in-repair and pending assets cannot be checked out.'],
   'insufficient-stock': [[409], 'Not enough quantity on hand.'],
+  // [M5-LIC] ED-66
+  'no-free-seat': [[409], 'Every seat of the licence is in use (or the licence is over-assigned): unassign a seat or raise the number of seats first.'],
   'no-loaner-available': [[409], 'The loaner pool has no available member.'],
   'import-stale-dry-run': [[409], 'The dry run being committed is not the one reviewed: the file, mapping, options or value mapping changed after it, or a newer dry run exists.'],
   'import-wrong-state': [[409], 'The import is not in a state that allows this action (for example a commit before a dry run, or editing a running import). `state` and `allowed` say which.'],
@@ -2050,6 +2053,165 @@ addOp('/v1/people/{id}/stock-movements', 'get', {
 });
 // [M2-W2 ACC]: END
 
+// ---------------------------------------------------------------- LICENSES
+// [M5-LIC]: BEGIN software licences (M5-LIC-01..04, ED-66). Organisation-wide records (no location); the key is
+// envelope-encrypted, never returned by a read or a list, and shown only by the audited reveal operation.
+{
+  const keyProp = (create) => ({
+    type: ['string', 'null'], minLength: 1, maxLength: 4000, writeOnly: true,
+    description: create
+      ? 'The licence key or serial. Write-only: stored envelope-encrypted, never returned by a read or a list (`has_key` says whether there is one); `POST /v1/licenses/{id}/reveal-key` shows it (permission `license:reveal`, audited).'
+      : 'A new licence key (write-only, stored encrypted); `null` removes the key; omitted leaves it as it is. The audit records that the key changed, never the key.',
+  });
+  defineResource('License', {
+    props: {
+      name: str({ minLength: 1, maxLength: 200, description: 'The product, for example `Adobe Creative Cloud`.' }),
+      category_id: nuuid('A licence-kind category (422 at `/category_id` otherwise).'),
+      manufacturer_id: nuuid('The publisher of the software.'),
+      vendor_id: nuuid('Where the licence was bought.'),
+      company_id: uuid(),
+      seats: int({ minimum: 0, maximum: 1000000, description: 'How many seats the licence has. Lowering it below `seats_used` is allowed (a renewal with fewer seats): the licence is then `over_assigned` and takes no new seat until seats are freed.' }),
+      order_number: nstr({ maxLength: 100 }),
+      purchase_date: ndate(),
+      purchase_cost: { oneOf: [S('Money'), { type: 'null' }], description: 'What the licence cost.' },
+      expiration_date: ndate({ description: 'When the licence ends; the expiry alerts are raised before it (settings `GET /v1/settings/expiry-alerts`). `null` = perpetual.' }),
+      licensed_to: nstr({ maxLength: 200, description: 'The name or address the licence is registered to.' }),
+      notes: nstr({ maxLength: 10000 }),
+    },
+    required: ['name', 'seats'],
+    readOnly: {
+      seats_used: ro(int({ minimum: 0, description: 'Seats held right now (by people and assets).' })),
+      seats_available: ro(int({ minimum: 0, description: '`max(0, seats - seats_used)`: seats that can be assigned now.' })),
+      over_assigned: ro(bool({ description: 'True while `seats_used > seats` (the seats were lowered below the seats in use).' })),
+      has_key: ro(bool({ description: 'A key is stored. The key itself is never in a read; see `POST /v1/licenses/{id}/reveal-key`.' })),
+      expired: ro(bool({ description: 'True when `expiration_date` is before today (UTC).' })),
+    },
+  });
+  S_.License.required.push('seats_used', 'seats_available', 'over_assigned', 'has_key', 'expired');
+  S_.LicenseCreate.properties.key = keyProp(true);
+  S_.LicenseUpdate.properties.key = keyProp(false);
+
+  S_.LicenseSeat = obj({
+    id: ro(uuid()),
+    license_id: uuid(),
+    person_id: nuuid('The person who holds the seat (exactly one of `person_id` / `asset_id`).'),
+    asset_id: nuuid('The asset (device) that holds the seat.'),
+    holder_name: ro(str({ description: 'Display name of the person, or tag and name of the asset.' })),
+    license_name: ro(str({ description: 'The product name of the licence.' })),
+    active: ro(bool({ description: 'True while the seat is held (`unassigned_at` is null).' })),
+    assigned_at: ro(dt()),
+    assigned_by: ro(nuuid()),
+    note: nstr({ maxLength: 2000 }),
+    unassigned_at: ro(ndt({ description: 'When the seat was freed; the row stays as history.' })),
+    unassigned_by: ro(nuuid()),
+    unassign_note: ro(nstr({ maxLength: 2000 })),
+  }, ['id', 'license_id', 'person_id', 'asset_id', 'holder_name', 'license_name', 'active', 'assigned_at', 'unassigned_at'], { description: 'One seat of a licence held by a person or an asset for a period.' });
+  S_.LicenseSeatList = obj({ data: arr(S('LicenseSeat')), page: S('PageInfo') }, ['data', 'page']);
+  S_.LicenseSeatAssignRequest = {
+    type: 'object',
+    description: 'Exactly one holder: a person (active, not archived) or an asset (not archived).',
+    properties: { person_id: uuid(), asset_id: uuid(), note: str({ maxLength: 2000 }) },
+    additionalProperties: false,
+    oneOf: [{ required: ['person_id'] }, { required: ['asset_id'] }],
+  };
+  S_.LicenseSeatUnassignRequest = obj({ note: str({ maxLength: 2000 }) }, [], { additionalProperties: false });
+  S_.LicenseKeyReveal = obj({
+    key: nstr({ description: 'The licence key in clear; `null` when the licence has none.' }),
+  }, ['key']);
+  const days = (def) => arr(int({ minimum: 0, maximum: 365 }), { minItems: 0, maxItems: 5, uniqueItems: true, default: def });
+  S_.ExpiryAlertSettings = obj({
+    license_days: days([60, 30, 7]),
+    warranty_days: days([30]),
+  }, ['license_days', 'warranty_days'], { description: 'Lead times of the expiry alerts, in days before the date (UTC). Each lead time raises one alert per licence (or asset warranty) and expiry date; an empty list turns the alerts off.' });
+  S_.ExpiryAlertSettingsUpdate = obj({
+    license_days: days(),
+    warranty_days: days(),
+  }, [], { additionalProperties: false, description: 'Replaces the settings; an omitted member is reset to its default (`[60, 30, 7]` / `[30]`).' });
+  delete S_.ExpiryAlertSettingsUpdate.properties.license_days.default;
+  delete S_.ExpiryAlertSettingsUpdate.properties.warranty_days.default;
+
+  crud({
+    tag: 'Licenses', base: 'licenses', name: 'License', plural: 'Licenses', singular: 'licence', readPerm: 'license:read', writePerm: 'license:manage',
+    filters: [
+      qp('category_id', uuid(), 'Filter by category.'),
+      qp('manufacturer_id', uuid(), 'Filter by publisher.'),
+      qp('vendor_id', uuid(), 'Filter by vendor.'),
+      qp('expiring_within_days', int({ minimum: 0, maximum: 3650 }), 'Only licences whose `expiration_date` is between today and today + N days (UTC); expired ones are not included.'),
+      qp('expired', bool(), 'true = only licences whose `expiration_date` is before today; false = the others (perpetual ones included).'),
+      qp('over_assigned', bool(), 'true = only licences with more seats in use than seats; false = the others.'),
+      qp('has_free_seats', bool(), 'true = only licences with at least one seat available; false = the full and over-assigned ones.'),
+    ],
+    sorts: ['name', 'expiration_date', 'seats', 'created_at'], defSort: ['name'],
+  });
+  doc.paths['/v1/licenses'].get.description = 'Cursor-paginated list. `q` matches the product name, the order number and "licensed to". Every licence carries its seat counts. The key is never in a list (`has_key` only).\n\nRequires permission `license:read`.';
+  doc.paths['/v1/licenses'].post.description = 'Creates a licence; a `key` is stored envelope-encrypted (bound to the organisation and the licence) and never returned. Audited as `license.created` (the audit records `has_key`, never the key); outbox `license.created`.\n\nRequires permission `license:manage`.';
+  doc.paths['/v1/licenses/{id}'].get.description = 'The licence with its seat counts; never the key.\n\nRequires permission `license:read`.';
+  {
+    const upd = doc.paths['/v1/licenses/{id}'].patch;
+    upd.description = 'Partial update. `key` replaces or (with `null`) removes the stored key; the audit says `key_changed`, never the key. Lowering `seats` below the seats in use is allowed and makes the licence over-assigned.\n\nRequires permission `license:manage`.';
+    upd.responses['422'] = R('Unprocessable');
+  }
+  doc.paths['/v1/licenses/{id}'].delete.description = 'Soft delete (`archived_at`). `409 conflict` with `usage.seats_in_use` while seats are held: unassign them first. The seat history stays.\n\nRequires permission `license:manage`.';
+  doc.paths['/v1/licenses/{id}'].delete.responses['409'] = specificProblem('409', ['conflict'], 'Seats are still held (`usage.seats_in_use`); unassign them first.');
+
+  addOp('/v1/licenses/{id}/reveal-key', 'post', {
+    tag: 'Licenses', id: 'revealLicenseKey', summary: 'Show the licence key', perm: 'license:reveal', params: [ID], idem: 'none', conflict: false,
+    description: 'Decrypts and returns the licence key. Every call is audited as `license.key_revealed` (a sensitive read: who, when, from where; never the key). The answer is `Cache-Control: no-store`. The Viewer, Technician and Auditor roles cannot reveal keys (403); the Asset manager and the Administrator can.',
+    success: { 200: okResp(200, 'The key (or `null` when the licence has none).', S('LicenseKeyReveal'), { replay: false }) },
+  });
+  const SEAT = { name: 'seat_id', in: 'path', required: true, description: 'Licence seat id.', schema: uuid() };
+  addOp('/v1/licenses/{id}/seats', 'get', {
+    tag: 'Licenses', id: 'listLicenseSeats', summary: 'Seats of a licence', perm: 'license:read',
+    description: 'Newest first. `state=active` (default) lists the seats held now; `released` the freed ones; `all` the whole history.',
+    params: [ID, P('Cursor'), P('Limit'), qp('state', en(['active', 'released', 'all']), 'Defaults to `active`.')],
+    success: { 200: okResp(200, 'A page of seats.', S('LicenseSeatList'), { replay: false }) },
+  });
+  addOp('/v1/licenses/{id}/seats', 'post', {
+    tag: 'Licenses', id: 'assignLicenseSeat', summary: 'Assign a seat', perm: 'license:manage', params: [ID], idem: 'required',
+    description: 'Gives one seat to a person or an asset. Refused with 409 `no-free-seat` when every seat is in use (or the licence is over-assigned): concurrent assignments are serialised on the licence, so the seats held can never exceed `seats`. A holder has at most one seat of a licence (409 `conflict`). The person must be active, the asset live (422). Audited as `license.seat_assigned`; outbox `license.seat_assigned`.',
+    problems: { 409: { codes: ['no-free-seat', 'conflict', 'idempotency-key-in-flight'], text: 'No free seat (`no-free-seat`), the holder has a seat of this licence already or the licence is archived (`conflict`), or a request with the same Idempotency-Key is still running.' } },
+    body: jsonBody(S('LicenseSeatAssignRequest'), true, { person_id: '0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d91', note: 'Design team' }),
+    success: { 201: okResp(201, 'Assigned.', S('LicenseSeat'), { location: true }) },
+  });
+  addOp('/v1/licenses/{id}/seats/{seat_id}/unassign', 'post', {
+    tag: 'Licenses', id: 'unassignLicenseSeat', summary: 'Free a seat', perm: 'license:manage', params: [ID, SEAT],
+    description: 'Ends the seat (`unassigned_at`); the row stays in the history. 409 `conflict` when it was already freed. Audited as `license.seat_unassigned`.',
+    body: jsonBody(S('LicenseSeatUnassignRequest'), false),
+    success: { 200: okResp(200, 'The freed seat.', S('LicenseSeat')) },
+  });
+  addOp('/v1/licenses/{id}/seats/{seat_id}/reassign', 'post', {
+    tag: 'Licenses', id: 'reassignLicenseSeat', summary: 'Give a seat to someone else', perm: 'license:manage', params: [ID, SEAT], idem: 'required',
+    description: 'Frees the seat and gives a new one to another person or asset in one transaction (works on a full licence; an over-assigned one stays over-assigned only if it already was, the new seat is refused with `no-free-seat`). Both rows stay in the history. Audited as `license.seat_unassigned` and `license.seat_assigned`.',
+    problems: { 409: { codes: ['no-free-seat', 'conflict', 'idempotency-key-in-flight'], text: 'No free seat after freeing this one (over-assigned licence), the seat was already freed or the new holder has a seat of this licence (`conflict`), or a request with the same Idempotency-Key is still running.' } },
+    body: jsonBody(S('LicenseSeatAssignRequest')),
+    success: { 201: okResp(201, 'The new seat.', S('LicenseSeat'), { location: true }) },
+  });
+  addOp('/v1/people/{id}/license-seats', 'get', {
+    tag: 'Licenses', id: 'listPersonLicenseSeats', summary: 'Licences held by a person', perm: 'license:read',
+    description: 'The seats the person holds now (`state=all` for the history), newest first, each with `license_name`.',
+    params: [ID, P('Cursor'), P('Limit'), qp('state', en(['active', 'released', 'all']), 'Defaults to `active`.')],
+    success: { 200: okResp(200, 'A page of seats.', S('LicenseSeatList'), { replay: false }) },
+  });
+  addOp('/v1/assets/{id}/license-seats', 'get', {
+    tag: 'Licenses', id: 'listAssetLicenseSeats', summary: 'Licences held by an asset', perm: 'license:read',
+    description: 'The seats the asset holds now (`state=all` for the history), newest first, each with `license_name`. 404 for an asset outside the caller\'s scope.',
+    params: [ID, P('Cursor'), P('Limit'), qp('state', en(['active', 'released', 'all']), 'Defaults to `active`.')],
+    success: { 200: okResp(200, 'A page of seats.', S('LicenseSeatList'), { replay: false }) },
+  });
+  addOp('/v1/settings/expiry-alerts', 'get', {
+    tag: 'Licenses', id: 'getExpiryAlertSettings', summary: 'Get the expiry alert settings', perm: 'catalog:read', hasId: false,
+    description: 'The lead times of the licence expiry alerts (`license.expiring`) and the asset warranty alerts (`asset.warranty_expiring`), raised by the daily job. Versioned with the organisation (`ETag`).',
+    success: { 200: okResp(200, 'The settings.', S('ExpiryAlertSettings'), { etag: true, replay: false }) },
+  });
+  addOp('/v1/settings/expiry-alerts', 'put', {
+    tag: 'Licenses', id: 'putExpiryAlertSettings', summary: 'Replace the expiry alert settings', perm: 'catalog:manage', ifMatch: true, conflict: false, hasId: false,
+    description: 'Replaces the lead times (an omitted list is reset to its default). Audited as `tenant_settings.expiry_alerts_updated`.',
+    body: jsonBody(S('ExpiryAlertSettingsUpdate'), true, { license_days: [60, 30, 7], warranty_days: [30] }),
+    success: { 200: okResp(200, 'The settings.', S('ExpiryAlertSettings'), { etag: true }) },
+  });
+}
+// [M5-LIC]: END
+
 // ---------------------------------------------------------------- LOANERS
 // [LOAN] BEGIN - loaner pools (M2-LOAN-01, ED-20, ED-21, ADR 0011)
 crud({
@@ -2585,7 +2747,7 @@ S_.Me.required.push('mfa_policy');
 // M2-IMP-01..07: CSV / XLSX import with a mandatory dry run (ED-18, ADR 0010). Replaces the contract-only
 // placeholders of the first drafts (states draft..committed, source snipe_it, `match_on` options).
 {
-  const ENTITY = ['asset', 'person', 'location', 'department'];
+  const ENTITY = ['asset', 'person', 'location', 'department', 'license', 'license_seat'];
   const STATES = ['draft', 'uploaded', 'analyzing', 'analyzed', 'mapped', 'dry_running', 'dry_run_done', 'committing', 'completed', 'failed', 'cancelled'];
   const REFS = ['category', 'manufacturer', 'model', 'status', 'location', 'department', 'vendor', 'person'];
   const DATE_FORMATS = ['auto', 'iso', 'dmy', 'mdy'];

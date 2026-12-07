@@ -95,6 +95,8 @@ tags:
     description: Quantity-tracked items that are checked out and returned.
   - name: Consumables
     description: Quantity-tracked items that are used up, with a stock ledger.
+  - name: Licenses
+    description: "Software licences (M5-LIC, ED-66): records with an encrypted key, seats held by people or assets, expiry and warranty alerts."
   - name: Loaners
     description: "Loaner pools: spare devices with quick check-out, due dates and overdue tracking."
   - name: Repairs
@@ -104,7 +106,7 @@ tags:
   - name: Labels
     description: Fixed label templates and PDF label sheets.
   - name: Imports
-    description: CSV/XLSX imports (assets, people, locations, departments; Google Admin ChromeOS preset) with a mandatory dry run.
+    description: CSV/XLSX imports (assets, people, locations, departments, licences and licence seats; Google Admin ChromeOS preset) with a mandatory dry run.
   - name: Attachments
     description: File metadata and presigned upload/download.
   - name: Audit
@@ -1788,6 +1790,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HistoryEventList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/assets/{id}/license-seats:
+    get:
+      tags:
+        - Licenses
+      operationId: listAssetLicenseSeats
+      summary: Licences held by an asset
+      description: |-
+        The seats the asset holds now (`state=all` for the history), newest first, each with `license_name`. 404 for an asset outside the caller's scope.
+
+        Requires permission `license:read`.
+      x-permission: license:read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: state
+          in: query
+          description: Defaults to `active`.
+          schema:
+            type: string
+            enum:
+              - active
+              - released
+              - all
+      responses:
+        "200":
+          description: A page of seats.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseSeatList"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -6991,6 +7045,8 @@ paths:
               - person
               - location
               - department
+              - license
+              - license_seat
       responses:
         "200":
           description: A page of templates, by name.
@@ -7251,6 +7307,8 @@ paths:
               - person
               - location
               - department
+              - license
+              - license_seat
       responses:
         "200":
           description: A page of imports.
@@ -8458,6 +8516,637 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/licenses:
+    get:
+      tags:
+        - Licenses
+      operationId: listLicenses
+      summary: List licenses
+      description: |-
+        Cursor-paginated list. `q` matches the product name, the order number and "licensed to". Every licence carries its seat counts. The key is never in a list (`has_key` only).
+
+        Requires permission `license:read`.
+      x-permission: license:read
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/IncludeTotal"
+        - $ref: "#/components/parameters/Q"
+        - $ref: "#/components/parameters/Archived"
+        - name: category_id
+          in: query
+          description: Filter by category.
+          schema:
+            type: string
+            format: uuid
+        - name: manufacturer_id
+          in: query
+          description: Filter by publisher.
+          schema:
+            type: string
+            format: uuid
+        - name: vendor_id
+          in: query
+          description: Filter by vendor.
+          schema:
+            type: string
+            format: uuid
+        - name: expiring_within_days
+          in: query
+          description: Only licences whose `expiration_date` is between today and today + N days (UTC); expired ones are not included.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 3650
+        - name: expired
+          in: query
+          description: true = only licences whose `expiration_date` is before today; false = the others (perpetual ones included).
+          schema:
+            type: boolean
+        - name: over_assigned
+          in: query
+          description: true = only licences with more seats in use than seats; false = the others.
+          schema:
+            type: boolean
+        - name: has_free_seats
+          in: query
+          description: true = only licences with at least one seat available; false = the full and over-assigned ones.
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          style: form
+          explode: false
+          description: "Comma-separated sort keys, `-` prefix = descending. Allowed: name, expiration_date, seats, created_at. A unique tiebreaker (`id`) is always appended."
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - name
+                - -name
+                - expiration_date
+                - -expiration_date
+                - seats
+                - -seats
+                - created_at
+                - -created_at
+            default:
+              - name
+      responses:
+        "200":
+          description: A page of results.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    post:
+      tags:
+        - Licenses
+      operationId: createLicense
+      summary: Create licence
+      description: |-
+        Creates a licence; a `key` is stored envelope-encrypted (bound to the organisation and the licence) and never returned. Audited as `license.created` (the audit records `has_key`, never the key); outbox `license.created`.
+
+        Requires permission `license:manage`.
+      x-permission: license:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseCreate"
+      responses:
+        "201":
+          description: License created.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/License"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/licenses/{id}:
+    get:
+      tags:
+        - Licenses
+      operationId: getLicense
+      summary: Get licence
+      description: |-
+        The licence with its seat counts; never the key.
+
+        Requires permission `license:read`.
+      x-permission: license:read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The licence.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/License"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    patch:
+      tags:
+        - Licenses
+      operationId: updateLicense
+      summary: Update licence
+      description: |-
+        Partial update. `key` replaces or (with `null`) removes the stored key; the audit says `key_changed`, never the key. Lowering `seats` below the seats in use is allowed and makes the licence over-assigned.
+
+        Requires permission `license:manage`.
+      x-permission: license:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseUpdate"
+      responses:
+        "200":
+          description: Updated licence.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/License"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    delete:
+      tags:
+        - Licenses
+      operationId: archiveLicense
+      summary: Archive licence
+      description: |-
+        Soft delete (`archived_at`). `409 conflict` with `usage.seats_in_use` while seats are held: unassign them first. The seat history stays.
+
+        Requires permission `license:manage`.
+      x-permission: license:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Archived.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "Seats are still held (`usage.seats_in_use`); unassign them first. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/licenses/{id}/reveal-key:
+    post:
+      tags:
+        - Licenses
+      operationId: revealLicenseKey
+      summary: Show the licence key
+      description: |-
+        Decrypts and returns the licence key. Every call is audited as `license.key_revealed` (a sensitive read: who, when, from where; never the key). The answer is `Cache-Control: no-store`. The Viewer, Technician and Auditor roles cannot reveal keys (403); the Asset manager and the Administrator can.
+
+        Requires permission `license:reveal`.
+      x-permission: license:reveal
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: The key (or `null` when the licence has none).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseKeyReveal"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/licenses/{id}/seats:
+    get:
+      tags:
+        - Licenses
+      operationId: listLicenseSeats
+      summary: Seats of a licence
+      description: |-
+        Newest first. `state=active` (default) lists the seats held now; `released` the freed ones; `all` the whole history.
+
+        Requires permission `license:read`.
+      x-permission: license:read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: state
+          in: query
+          description: Defaults to `active`.
+          schema:
+            type: string
+            enum:
+              - active
+              - released
+              - all
+      responses:
+        "200":
+          description: A page of seats.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseSeatList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    post:
+      tags:
+        - Licenses
+      operationId: assignLicenseSeat
+      summary: Assign a seat
+      description: |-
+        Gives one seat to a person or an asset. Refused with 409 `no-free-seat` when every seat is in use (or the licence is over-assigned): concurrent assignments are serialised on the licence, so the seats held can never exceed `seats`. A holder has at most one seat of a licence (409 `conflict`). The person must be active, the asset live (422). Audited as `license.seat_assigned`; outbox `license.seat_assigned`.
+
+        Requires permission `license:manage`.
+      x-permission: license:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseSeatAssignRequest"
+            example:
+              person_id: 0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d91
+              note: Design team
+      responses:
+        "201":
+          description: Assigned.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Location:
+              $ref: "#/components/headers/Location"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseSeat"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "No free seat (`no-free-seat`), the holder has a seat of this licence already or the licence is archived (`conflict`), or a request with the same Idempotency-Key is still running. Codes: `no-free-seat`, `conflict`, `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/no-free-seat
+                title: no free seat
+                status: 409
+                code: no-free-seat
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - no-free-seat
+            - conflict
+            - idempotency-key-in-flight
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/licenses/{id}/seats/{seat_id}/reassign:
+    post:
+      tags:
+        - Licenses
+      operationId: reassignLicenseSeat
+      summary: Give a seat to someone else
+      description: |-
+        Frees the seat and gives a new one to another person or asset in one transaction (works on a full licence; an over-assigned one stays over-assigned only if it already was, the new seat is refused with `no-free-seat`). Both rows stay in the history. Audited as `license.seat_unassigned` and `license.seat_assigned`.
+
+        Requires permission `license:manage`.
+      x-permission: license:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: seat_id
+          in: path
+          required: true
+          description: Licence seat id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseSeatAssignRequest"
+      responses:
+        "201":
+          description: The new seat.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Location:
+              $ref: "#/components/headers/Location"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseSeat"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "No free seat after freeing this one (over-assigned licence), the seat was already freed or the new holder has a seat of this licence (`conflict`), or a request with the same Idempotency-Key is still running. Codes: `no-free-seat`, `conflict`, `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/no-free-seat
+                title: no free seat
+                status: 409
+                code: no-free-seat
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - no-free-seat
+            - conflict
+            - idempotency-key-in-flight
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/licenses/{id}/seats/{seat_id}/unassign:
+    post:
+      tags:
+        - Licenses
+      operationId: unassignLicenseSeat
+      summary: Free a seat
+      description: |-
+        Ends the seat (`unassigned_at`); the row stays in the history. 409 `conflict` when it was already freed. Audited as `license.seat_unassigned`.
+
+        Requires permission `license:manage`.
+      x-permission: license:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: seat_id
+          in: path
+          required: true
+          description: Licence seat id.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenseSeatUnassignRequest"
+      responses:
+        "200":
+          description: The freed seat.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseSeat"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/loaner-pools:
@@ -12418,6 +13107,58 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/people/{id}/license-seats:
+    get:
+      tags:
+        - Licenses
+      operationId: listPersonLicenseSeats
+      summary: Licences held by a person
+      description: |-
+        The seats the person holds now (`state=all` for the history), newest first, each with `license_name`.
+
+        Requires permission `license:read`.
+      x-permission: license:read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: state
+          in: query
+          description: Defaults to `active`.
+          schema:
+            type: string
+            enum:
+              - active
+              - released
+              - all
+      responses:
+        "200":
+          description: A page of seats.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseSeatList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/people/{id}/link-user:
     post:
       tags:
@@ -13741,6 +14482,106 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustodySettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/settings/expiry-alerts:
+    get:
+      tags:
+        - Licenses
+      operationId: getExpiryAlertSettings
+      summary: Get the expiry alert settings
+      description: |-
+        The lead times of the licence expiry alerts (`license.expiring`) and the asset warranty alerts (`asset.warranty_expiring`), raised by the daily job. Versioned with the organisation (`ETag`).
+
+        Requires permission `catalog:read`.
+      x-permission: catalog:read
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryAlertSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      tags:
+        - Licenses
+      operationId: putExpiryAlertSettings
+      summary: Replace the expiry alert settings
+      description: |-
+        Replaces the lead times (an omitted list is reset to its default). Audited as `tenant_settings.expiry_alerts_updated`.
+
+        Requires permission `catalog:manage`.
+      x-permission: catalog:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpiryAlertSettingsUpdate"
+            example:
+              license_days:
+                - 60
+                - 30
+                - 7
+              warranty_days:
+                - 30
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryAlertSettings"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -16400,6 +17241,7 @@ components:
         - undo-not-possible
         - asset-not-deployable
         - insufficient-stock
+        - no-free-seat
         - no-loaner-available
         - import-stale-dry-run
         - import-wrong-state
@@ -22616,6 +23458,468 @@ components:
           type: string
           maxLength: 2000
       additionalProperties: false
+    License:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        archived_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          readOnly: true
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The product, for example `Adobe Creative Cloud`.
+        category_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: A licence-kind category (422 at `/category_id` otherwise).
+        manufacturer_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The publisher of the software.
+        vendor_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Where the licence was bought.
+        company_id:
+          type: string
+          format: uuid
+        seats:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          description: "How many seats the licence has. Lowering it below `seats_used` is allowed (a renewal with fewer seats): the licence is then `over_assigned` and takes no new seat until seats are freed."
+        order_number:
+          type:
+            - string
+            - "null"
+          maxLength: 100
+        purchase_date:
+          type:
+            - string
+            - "null"
+          format: date
+        purchase_cost:
+          oneOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+          description: What the licence cost.
+        expiration_date:
+          type:
+            - string
+            - "null"
+          format: date
+          description: When the licence ends; the expiry alerts are raised before it (settings `GET /v1/settings/expiry-alerts`). `null` = perpetual.
+        licensed_to:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+          description: The name or address the licence is registered to.
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 10000
+        seats_used:
+          type: integer
+          minimum: 0
+          description: Seats held right now (by people and assets).
+          readOnly: true
+        seats_available:
+          type: integer
+          minimum: 0
+          description: "`max(0, seats - seats_used)`: seats that can be assigned now."
+          readOnly: true
+        over_assigned:
+          type: boolean
+          description: True while `seats_used > seats` (the seats were lowered below the seats in use).
+          readOnly: true
+        has_key:
+          type: boolean
+          description: A key is stored. The key itself is never in a read; see `POST /v1/licenses/{id}/reveal-key`.
+          readOnly: true
+        expired:
+          type: boolean
+          description: True when `expiration_date` is before today (UTC).
+          readOnly: true
+      required:
+        - id
+        - name
+        - seats
+        - seats_used
+        - seats_available
+        - over_assigned
+        - has_key
+        - expired
+    LicenseCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The product, for example `Adobe Creative Cloud`.
+        category_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: A licence-kind category (422 at `/category_id` otherwise).
+        manufacturer_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The publisher of the software.
+        vendor_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Where the licence was bought.
+        company_id:
+          type: string
+          format: uuid
+        seats:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          description: "How many seats the licence has. Lowering it below `seats_used` is allowed (a renewal with fewer seats): the licence is then `over_assigned` and takes no new seat until seats are freed."
+        order_number:
+          type:
+            - string
+            - "null"
+          maxLength: 100
+        purchase_date:
+          type:
+            - string
+            - "null"
+          format: date
+        purchase_cost:
+          oneOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+          description: What the licence cost.
+        expiration_date:
+          type:
+            - string
+            - "null"
+          format: date
+          description: When the licence ends; the expiry alerts are raised before it (settings `GET /v1/settings/expiry-alerts`). `null` = perpetual.
+        licensed_to:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+          description: The name or address the licence is registered to.
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 10000
+        key:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 4000
+          writeOnly: true
+          description: "The licence key or serial. Write-only: stored envelope-encrypted, never returned by a read or a list (`has_key` says whether there is one); `POST /v1/licenses/{id}/reveal-key` shows it (permission `license:reveal`, audited)."
+      required:
+        - name
+        - seats
+      additionalProperties: false
+    LicenseUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The product, for example `Adobe Creative Cloud`.
+        category_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: A licence-kind category (422 at `/category_id` otherwise).
+        manufacturer_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The publisher of the software.
+        vendor_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Where the licence was bought.
+        company_id:
+          type: string
+          format: uuid
+        seats:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          description: "How many seats the licence has. Lowering it below `seats_used` is allowed (a renewal with fewer seats): the licence is then `over_assigned` and takes no new seat until seats are freed."
+        order_number:
+          type:
+            - string
+            - "null"
+          maxLength: 100
+        purchase_date:
+          type:
+            - string
+            - "null"
+          format: date
+        purchase_cost:
+          oneOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+          description: What the licence cost.
+        expiration_date:
+          type:
+            - string
+            - "null"
+          format: date
+          description: When the licence ends; the expiry alerts are raised before it (settings `GET /v1/settings/expiry-alerts`). `null` = perpetual.
+        licensed_to:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+          description: The name or address the licence is registered to.
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 10000
+        key:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 4000
+          writeOnly: true
+          description: A new licence key (write-only, stored encrypted); `null` removes the key; omitted leaves it as it is. The audit records that the key changed, never the key.
+      additionalProperties: false
+      description: "Partial update (RFC 7396 merge semantics): omitted fields are unchanged, `null` clears a nullable field."
+    LicenseList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/License"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
+    LicenseSeat:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        license_id:
+          type: string
+          format: uuid
+        person_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The person who holds the seat (exactly one of `person_id` / `asset_id`).
+        asset_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The asset (device) that holds the seat.
+        holder_name:
+          type: string
+          description: Display name of the person, or tag and name of the asset.
+          readOnly: true
+        license_name:
+          type: string
+          description: The product name of the licence.
+          readOnly: true
+        active:
+          type: boolean
+          description: True while the seat is held (`unassigned_at` is null).
+          readOnly: true
+        assigned_at:
+          type: string
+          format: date-time
+          readOnly: true
+        assigned_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+          readOnly: true
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 2000
+        unassigned_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the seat was freed; the row stays as history.
+          readOnly: true
+        unassigned_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+          readOnly: true
+        unassign_note:
+          type:
+            - string
+            - "null"
+          maxLength: 2000
+          readOnly: true
+      required:
+        - id
+        - license_id
+        - person_id
+        - asset_id
+        - holder_name
+        - license_name
+        - active
+        - assigned_at
+        - unassigned_at
+      description: One seat of a licence held by a person or an asset for a period.
+    LicenseSeatList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/LicenseSeat"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
+    LicenseSeatAssignRequest:
+      type: object
+      description: "Exactly one holder: a person (active, not archived) or an asset (not archived)."
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        asset_id:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 2000
+      additionalProperties: false
+      oneOf:
+        - required:
+            - person_id
+        - required:
+            - asset_id
+    LicenseSeatUnassignRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 2000
+      additionalProperties: false
+    LicenseKeyReveal:
+      type: object
+      properties:
+        key:
+          type:
+            - string
+            - "null"
+          description: The licence key in clear; `null` when the licence has none.
+      required:
+        - key
+    ExpiryAlertSettings:
+      type: object
+      properties:
+        license_days:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 365
+          minItems: 0
+          maxItems: 5
+          uniqueItems: true
+          default:
+            - 60
+            - 30
+            - 7
+        warranty_days:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 365
+          minItems: 0
+          maxItems: 5
+          uniqueItems: true
+          default:
+            - 30
+      required:
+        - license_days
+        - warranty_days
+      description: Lead times of the expiry alerts, in days before the date (UTC). Each lead time raises one alert per licence (or asset warranty) and expiry date; an empty list turns the alerts off.
+    ExpiryAlertSettingsUpdate:
+      type: object
+      properties:
+        license_days:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 365
+          minItems: 0
+          maxItems: 5
+          uniqueItems: true
+        warranty_days:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 365
+          minItems: 0
+          maxItems: 5
+          uniqueItems: true
+      additionalProperties: false
+      description: Replaces the settings; an omitted member is reset to its default (`[60, 30, 7]` / `[30]`).
     RepairSummary:
       type: object
       properties:
@@ -23516,6 +24820,8 @@ components:
             - person
             - location
             - department
+            - license
+            - license_seat
         source:
           type: string
           enum:
@@ -23759,6 +25065,8 @@ components:
             - person
             - location
             - department
+            - license
+            - license_seat
         preset_key:
           type: string
           minLength: 1
@@ -24060,6 +25368,8 @@ components:
             - person
             - location
             - department
+            - license
+            - license_seat
         source:
           type: string
           enum:
@@ -24155,6 +25465,8 @@ components:
             - person
             - location
             - department
+            - license
+            - license_seat
         columns:
           type: array
           items:
@@ -24213,6 +25525,8 @@ components:
             - person
             - location
             - department
+            - license
+            - license_seat
         columns:
           type: array
           items:
@@ -26377,6 +27691,10 @@ x-problem-codes:
     status:
       - 409
     description: Not enough quantity on hand.
+  no-free-seat:
+    status:
+      - 409
+    description: "Every seat of the licence is in use (or the licence is over-assigned): unassign a seat or raise the number of seats first."
   no-loaner-available:
     status:
       - 409

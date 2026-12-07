@@ -415,6 +415,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assets/{id}/license-seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Licences held by an asset
+         * @description The seats the asset holds now (`state=all` for the history), newest first, each with `license_name`. 404 for an asset outside the caller's scope.
+         *
+         *     Requires permission `license:read`.
+         */
+        get: operations["listAssetLicenseSeats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/assets/{id}/mark-found": {
         parameters: {
             query?: never;
@@ -2167,6 +2189,162 @@ export interface paths {
         patch: operations["updateLabelTemplate"];
         trace?: never;
     };
+    "/v1/licenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List licenses
+         * @description Cursor-paginated list. `q` matches the product name, the order number and "licensed to". Every licence carries its seat counts. The key is never in a list (`has_key` only).
+         *
+         *     Requires permission `license:read`.
+         */
+        get: operations["listLicenses"];
+        put?: never;
+        /**
+         * Create licence
+         * @description Creates a licence; a `key` is stored envelope-encrypted (bound to the organisation and the licence) and never returned. Audited as `license.created` (the audit records `has_key`, never the key); outbox `license.created`.
+         *
+         *     Requires permission `license:manage`.
+         */
+        post: operations["createLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/licenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get licence
+         * @description The licence with its seat counts; never the key.
+         *
+         *     Requires permission `license:read`.
+         */
+        get: operations["getLicense"];
+        put?: never;
+        post?: never;
+        /**
+         * Archive licence
+         * @description Soft delete (`archived_at`). `409 conflict` with `usage.seats_in_use` while seats are held: unassign them first. The seat history stays.
+         *
+         *     Requires permission `license:manage`.
+         */
+        delete: operations["archiveLicense"];
+        options?: never;
+        head?: never;
+        /**
+         * Update licence
+         * @description Partial update. `key` replaces or (with `null`) removes the stored key; the audit says `key_changed`, never the key. Lowering `seats` below the seats in use is allowed and makes the licence over-assigned.
+         *
+         *     Requires permission `license:manage`.
+         */
+        patch: operations["updateLicense"];
+        trace?: never;
+    };
+    "/v1/licenses/{id}/reveal-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show the licence key
+         * @description Decrypts and returns the licence key. Every call is audited as `license.key_revealed` (a sensitive read: who, when, from where; never the key). The answer is `Cache-Control: no-store`. The Viewer, Technician and Auditor roles cannot reveal keys (403); the Asset manager and the Administrator can.
+         *
+         *     Requires permission `license:reveal`.
+         */
+        post: operations["revealLicenseKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/licenses/{id}/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seats of a licence
+         * @description Newest first. `state=active` (default) lists the seats held now; `released` the freed ones; `all` the whole history.
+         *
+         *     Requires permission `license:read`.
+         */
+        get: operations["listLicenseSeats"];
+        put?: never;
+        /**
+         * Assign a seat
+         * @description Gives one seat to a person or an asset. Refused with 409 `no-free-seat` when every seat is in use (or the licence is over-assigned): concurrent assignments are serialised on the licence, so the seats held can never exceed `seats`. A holder has at most one seat of a licence (409 `conflict`). The person must be active, the asset live (422). Audited as `license.seat_assigned`; outbox `license.seat_assigned`.
+         *
+         *     Requires permission `license:manage`.
+         */
+        post: operations["assignLicenseSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/licenses/{id}/seats/{seat_id}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a seat to someone else
+         * @description Frees the seat and gives a new one to another person or asset in one transaction (works on a full licence; an over-assigned one stays over-assigned only if it already was, the new seat is refused with `no-free-seat`). Both rows stay in the history. Audited as `license.seat_unassigned` and `license.seat_assigned`.
+         *
+         *     Requires permission `license:manage`.
+         */
+        post: operations["reassignLicenseSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/licenses/{id}/seats/{seat_id}/unassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Free a seat
+         * @description Ends the seat (`unassigned_at`); the row stays in the history. 409 `conflict` when it was already freed. Audited as `license.seat_unassigned`.
+         *
+         *     Requires permission `license:manage`.
+         */
+        post: operations["unassignLicenseSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/loaner-pools": {
         parameters: {
             query?: never;
@@ -3227,6 +3405,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/people/{id}/license-seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Licences held by a person
+         * @description The seats the person holds now (`state=all` for the history), newest first, each with `license_name`.
+         *
+         *     Requires permission `license:read`.
+         */
+        get: operations["listPersonLicenseSeats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/people/{id}/link-user": {
         parameters: {
             query?: never;
@@ -3554,6 +3754,34 @@ export interface paths {
          *     Requires permission `catalog:manage`.
          */
         put: operations["putCustodySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/expiry-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the expiry alert settings
+         * @description The lead times of the licence expiry alerts (`license.expiring`) and the asset warranty alerts (`asset.warranty_expiring`), raised by the daily job. Versioned with the organisation (`ETag`).
+         *
+         *     Requires permission `catalog:read`.
+         */
+        get: operations["getExpiryAlertSettings"];
+        /**
+         * Replace the expiry alert settings
+         * @description Replaces the lead times (an omitted list is reset to its default). Audited as `tenant_settings.expiry_alerts_updated`.
+         *
+         *     Requires permission `catalog:manage`.
+         */
+        put: operations["putExpiryAlertSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7042,6 +7270,218 @@ export interface components {
             location_id?: string | null;
             note?: string;
         };
+        License: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+            /** Format: date-time */
+            readonly archived_at?: string | null;
+            /** @description The product, for example `Adobe Creative Cloud`. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description A licence-kind category (422 at `/category_id` otherwise).
+             */
+            category_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The publisher of the software.
+             */
+            manufacturer_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Where the licence was bought.
+             */
+            vendor_id?: string | null;
+            /** Format: uuid */
+            company_id?: string;
+            /** @description How many seats the licence has. Lowering it below `seats_used` is allowed (a renewal with fewer seats): the licence is then `over_assigned` and takes no new seat until seats are freed. */
+            seats: number;
+            order_number?: string | null;
+            /** Format: date */
+            purchase_date?: string | null;
+            /** @description What the licence cost. */
+            purchase_cost?: components["schemas"]["Money"] | null;
+            /**
+             * Format: date
+             * @description When the licence ends; the expiry alerts are raised before it (settings `GET /v1/settings/expiry-alerts`). `null` = perpetual.
+             */
+            expiration_date?: string | null;
+            /** @description The name or address the licence is registered to. */
+            licensed_to?: string | null;
+            notes?: string | null;
+            /** @description Seats held right now (by people and assets). */
+            readonly seats_used: number;
+            /** @description `max(0, seats - seats_used)`: seats that can be assigned now. */
+            readonly seats_available: number;
+            /** @description True while `seats_used > seats` (the seats were lowered below the seats in use). */
+            readonly over_assigned: boolean;
+            /** @description A key is stored. The key itself is never in a read; see `POST /v1/licenses/{id}/reveal-key`. */
+            readonly has_key: boolean;
+            /** @description True when `expiration_date` is before today (UTC). */
+            readonly expired: boolean;
+        };
+        LicenseCreate: {
+            /** @description The product, for example `Adobe Creative Cloud`. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description A licence-kind category (422 at `/category_id` otherwise).
+             */
+            category_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The publisher of the software.
+             */
+            manufacturer_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Where the licence was bought.
+             */
+            vendor_id?: string | null;
+            /** Format: uuid */
+            company_id?: string;
+            /** @description How many seats the licence has. Lowering it below `seats_used` is allowed (a renewal with fewer seats): the licence is then `over_assigned` and takes no new seat until seats are freed. */
+            seats: number;
+            order_number?: string | null;
+            /** Format: date */
+            purchase_date?: string | null;
+            /** @description What the licence cost. */
+            purchase_cost?: components["schemas"]["Money"] | null;
+            /**
+             * Format: date
+             * @description When the licence ends; the expiry alerts are raised before it (settings `GET /v1/settings/expiry-alerts`). `null` = perpetual.
+             */
+            expiration_date?: string | null;
+            /** @description The name or address the licence is registered to. */
+            licensed_to?: string | null;
+            notes?: string | null;
+            /** @description The licence key or serial. Write-only: stored envelope-encrypted, never returned by a read or a list (`has_key` says whether there is one); `POST /v1/licenses/{id}/reveal-key` shows it (permission `license:reveal`, audited). */
+            key?: string | null;
+        };
+        /** @description Partial update (RFC 7396 merge semantics): omitted fields are unchanged, `null` clears a nullable field. */
+        LicenseUpdate: {
+            /** @description The product, for example `Adobe Creative Cloud`. */
+            name?: string;
+            /**
+             * Format: uuid
+             * @description A licence-kind category (422 at `/category_id` otherwise).
+             */
+            category_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The publisher of the software.
+             */
+            manufacturer_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Where the licence was bought.
+             */
+            vendor_id?: string | null;
+            /** Format: uuid */
+            company_id?: string;
+            /** @description How many seats the licence has. Lowering it below `seats_used` is allowed (a renewal with fewer seats): the licence is then `over_assigned` and takes no new seat until seats are freed. */
+            seats?: number;
+            order_number?: string | null;
+            /** Format: date */
+            purchase_date?: string | null;
+            /** @description What the licence cost. */
+            purchase_cost?: components["schemas"]["Money"] | null;
+            /**
+             * Format: date
+             * @description When the licence ends; the expiry alerts are raised before it (settings `GET /v1/settings/expiry-alerts`). `null` = perpetual.
+             */
+            expiration_date?: string | null;
+            /** @description The name or address the licence is registered to. */
+            licensed_to?: string | null;
+            notes?: string | null;
+            /** @description A new licence key (write-only, stored encrypted); `null` removes the key; omitted leaves it as it is. The audit records that the key changed, never the key. */
+            key?: string | null;
+        };
+        LicenseList: {
+            data: components["schemas"]["License"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        /** @description One seat of a licence held by a person or an asset for a period. */
+        LicenseSeat: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            license_id: string;
+            /**
+             * Format: uuid
+             * @description The person who holds the seat (exactly one of `person_id` / `asset_id`).
+             */
+            person_id: string | null;
+            /**
+             * Format: uuid
+             * @description The asset (device) that holds the seat.
+             */
+            asset_id: string | null;
+            /** @description Display name of the person, or tag and name of the asset. */
+            readonly holder_name: string;
+            /** @description The product name of the licence. */
+            readonly license_name: string;
+            /** @description True while the seat is held (`unassigned_at` is null). */
+            readonly active: boolean;
+            /** Format: date-time */
+            readonly assigned_at: string;
+            /** Format: uuid */
+            readonly assigned_by?: string | null;
+            note?: string | null;
+            /**
+             * Format: date-time
+             * @description When the seat was freed; the row stays as history.
+             */
+            readonly unassigned_at: string | null;
+            /** Format: uuid */
+            readonly unassigned_by?: string | null;
+            readonly unassign_note?: string | null;
+        };
+        LicenseSeatList: {
+            data: components["schemas"]["LicenseSeat"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        /** @description Exactly one holder: a person (active, not archived) or an asset (not archived). */
+        LicenseSeatAssignRequest: {
+            /** Format: uuid */
+            person_id?: string;
+            /** Format: uuid */
+            asset_id?: string;
+            note?: string;
+        } & (unknown | unknown);
+        LicenseSeatUnassignRequest: {
+            note?: string;
+        };
+        LicenseKeyReveal: {
+            /** @description The licence key in clear; `null` when the licence has none. */
+            key: string | null;
+        };
+        /** @description Lead times of the expiry alerts, in days before the date (UTC). Each lead time raises one alert per licence (or asset warranty) and expiry date; an empty list turns the alerts off. */
+        ExpiryAlertSettings: {
+            /**
+             * @default [
+             *       60,
+             *       30,
+             *       7
+             *     ]
+             */
+            license_days: number[];
+            /**
+             * @default [
+             *       30
+             *     ]
+             */
+            warranty_days: number[];
+        };
+        /** @description Replaces the settings; an omitted member is reset to its default (`[60, 30, 7]` / `[30]`). */
+        ExpiryAlertSettingsUpdate: {
+            license_days?: number[];
+            warranty_days?: number[];
+        };
         RepairSummary: {
             /** Format: uuid */
             asset_id: string;
@@ -7432,7 +7872,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            entity_type: "asset" | "person" | "location" | "department";
+            entity_type: "asset" | "person" | "location" | "department" | "license" | "license_seat";
             /** @enum {string} */
             source: "csv" | "xlsx" | "google_admin_csv";
             /** @description The built-in preset the import was created from (`GET /v1/imports/presets`). */
@@ -7521,7 +7961,7 @@ export interface components {
         };
         ImportCreate: {
             /** @enum {string} */
-            entity_type: "asset" | "person" | "location" | "department";
+            entity_type: "asset" | "person" | "location" | "department" | "license" | "license_seat";
             /** @description A built-in preset of the same entity type. `google_admin_chromeos` creates the Chromebook category and its custom fields when they do not exist (needs `catalog:manage` then); it maps the org unit path to the department (one value-map entry per unit, created when missing: `department:manage`) and Disabled / Deprovisioned devices to the archived (Retired) status (ED-29). */
             preset_key?: string;
             options?: components["schemas"]["ImportOptions"];
@@ -7641,7 +8081,7 @@ export interface components {
             label: string;
             description: string;
             /** @enum {string} */
-            entity_type: "asset" | "person" | "location" | "department";
+            entity_type: "asset" | "person" | "location" | "department" | "license" | "license_seat";
             /** @enum {string} */
             source: "csv" | "google_admin_csv";
             notes: string[];
@@ -7670,7 +8110,7 @@ export interface components {
             name: string;
             description: string | null;
             /** @enum {string} */
-            entity_type: "asset" | "person" | "location" | "department";
+            entity_type: "asset" | "person" | "location" | "department" | "license" | "license_seat";
             columns: components["schemas"]["ImportTemplateColumn"][];
             options: components["schemas"]["ImportOptions"];
             /** Format: date-time */
@@ -7689,7 +8129,7 @@ export interface components {
             name: string;
             description?: string | null;
             /** @enum {string} */
-            entity_type?: "asset" | "person" | "location" | "department";
+            entity_type?: "asset" | "person" | "location" | "department" | "license" | "license_seat";
             columns?: components["schemas"]["ImportTemplateColumn"][];
             options?: components["schemas"]["ImportOptions"];
             /**
@@ -10039,6 +10479,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HistoryEventList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listAssetLicenseSeats: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Defaults to `active`. */
+                state?: "active" | "released" | "all";
+            };
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of seats. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseSeatList"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -14702,7 +15182,7 @@ export interface operations {
                 /** @description Page size. */
                 limit?: components["parameters"]["Limit"];
                 /** @description Filter by entity type. */
-                entity_type?: "asset" | "person" | "location" | "department";
+                entity_type?: "asset" | "person" | "location" | "department" | "license" | "license_seat";
             };
             header?: never;
             path?: never;
@@ -14905,7 +15385,7 @@ export interface operations {
                 /** @description Filter by state. */
                 state?: ("draft" | "uploaded" | "analyzing" | "analyzed" | "mapped" | "dry_running" | "dry_run_done" | "committing" | "completed" | "failed" | "cancelled")[];
                 /** @description Filter by entity type. */
-                entity_type?: "asset" | "person" | "location" | "department";
+                entity_type?: "asset" | "person" | "location" | "department" | "license" | "license_seat";
             };
             header?: never;
             path?: never;
@@ -15889,6 +16369,505 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             426: components["responses"]["AppUpdateRequired"];
             428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listLicenses: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Also return `page.total` (an extra count query; avoid on large lists). */
+                include_total?: components["parameters"]["IncludeTotal"];
+                /** @description Free-text search (trigram / prefix match). */
+                q?: components["parameters"]["Q"];
+                /** @description Archived (soft-deleted) records: `exclude` (default), `include` or `only`. */
+                archived?: components["parameters"]["Archived"];
+                /** @description Filter by category. */
+                category_id?: string;
+                /** @description Filter by publisher. */
+                manufacturer_id?: string;
+                /** @description Filter by vendor. */
+                vendor_id?: string;
+                /** @description Only licences whose `expiration_date` is between today and today + N days (UTC); expired ones are not included. */
+                expiring_within_days?: number;
+                /** @description true = only licences whose `expiration_date` is before today; false = the others (perpetual ones included). */
+                expired?: boolean;
+                /** @description true = only licences with more seats in use than seats; false = the others. */
+                over_assigned?: boolean;
+                /** @description true = only licences with at least one seat available; false = the full and over-assigned ones. */
+                has_free_seats?: boolean;
+                /** @description Comma-separated sort keys, `-` prefix = descending. Allowed: name, expiration_date, seats, created_at. A unique tiebreaker (`id`) is always appended. */
+                sort?: ("name" | "-name" | "expiration_date" | "-expiration_date" | "seats" | "-seats" | "created_at" | "-created_at")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of results. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createLicense: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenseCreate"];
+            };
+        };
+        responses: {
+            /** @description License created. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["License"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The licence. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["License"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    archiveLicense: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Seats are still held (`usage.seats_in_use`); unassign them first. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateLicense: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenseUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated licence. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["License"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    revealLicenseKey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key (or `null` when the licence has none). */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseKeyReveal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listLicenseSeats: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Defaults to `active`. */
+                state?: "active" | "released" | "all";
+            };
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of seats. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseSeatList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    assignLicenseSeat: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "person_id": "0197a3c2-1b6e-7c3a-8d41-2f5b6a7c8d91",
+                 *       "note": "Design team"
+                 *     }
+                 */
+                "application/json": components["schemas"]["LicenseSeatAssignRequest"];
+            };
+        };
+        responses: {
+            /** @description Assigned. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    Location: components["headers"]["Location"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseSeat"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description No free seat (`no-free-seat`), the holder has a seat of this licence already or the licence is archived (`conflict`), or a request with the same Idempotency-Key is still running. Codes: `no-free-seat`, `conflict`, `idempotency-key-in-flight`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/no-free-seat",
+                     *       "title": "no free seat",
+                     *       "status": 409,
+                     *       "code": "no-free-seat",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    reassignLicenseSeat: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key (8-255 chars) so the operation can be retried without being applied twice. Required. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+                /** @description Licence seat id. */
+                seat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenseSeatAssignRequest"];
+            };
+        };
+        responses: {
+            /** @description The new seat. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    Location: components["headers"]["Location"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseSeat"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description No free seat after freeing this one (over-assigned licence), the seat was already freed or the new holder has a seat of this licence (`conflict`), or a request with the same Idempotency-Key is still running. Codes: `no-free-seat`, `conflict`, `idempotency-key-in-flight`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/no-free-seat",
+                     *       "title": "no free seat",
+                     *       "status": 409,
+                     *       "code": "no-free-seat",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    unassignLicenseSeat: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+                /** @description Licence seat id. */
+                seat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LicenseSeatUnassignRequest"];
+            };
+        };
+        responses: {
+            /** @description The freed seat. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseSeat"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -19233,6 +20212,46 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    listPersonLicenseSeats: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Defaults to `active`. */
+                state?: "active" | "released" | "all";
+            };
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of seats. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseSeatList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     linkPersonToUser: {
         parameters: {
             query?: never;
@@ -20289,6 +21308,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustodySettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getExpiryAlertSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiryAlertSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    putExpiryAlertSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "license_days": [
+                 *         60,
+                 *         30,
+                 *         7
+                 *       ],
+                 *       "warranty_days": [
+                 *         30
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["ExpiryAlertSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiryAlertSettings"];
                 };
             };
             400: components["responses"]["BadRequest"];

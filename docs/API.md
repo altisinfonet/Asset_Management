@@ -144,7 +144,7 @@ The catalogue of codes (generated from the contract):
 
 <!-- problem-codes:start -->
 
-Generated from the root `x-problem-codes` of the contract: **59 codes**. Branch on `code`, not on the title; the set grows over time.
+Generated from the root `x-problem-codes` of the contract: **60 codes**. Branch on `code`, not on the title; the set grows over time.
 
 | Status    | Code                        | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -186,6 +186,7 @@ Generated from the root `x-problem-codes` of the contract: **59 codes**. Branch 
 | 409       | `login-already-linked`      | The login account is already linked to a person that somebody chose (not the placeholder the system made for it). Unlink that person first.                                                                                                                                                                                                                                                                                                                                                                    |
 | 409       | `login-person-in-use`       | The login account's own person record still holds assets, so it cannot be replaced by the person being linked: check them in or transfer them first (`usage.open_assignments`).                                                                                                                                                                                                                                                                                                                                |
 | 409       | `mfa-already-enrolled`      | The user already has an active TOTP factor; disable it first.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 409       | `no-free-seat`              | Every seat of the licence is in use (or the licence is over-assigned): unassign a seat or raise the number of seats first.                                                                                                                                                                                                                                                                                                                                                                                     |
 | 409       | `no-loaner-available`       | The loaner pool has no available member.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | 409       | `person-already-linked`     | The person is already linked to a login account (the same or another one). Unlink it first.                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 409       | `stocktake-closed`          | The stocktake is completed or cancelled: it takes no more scans, marks or changes.                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -374,7 +375,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **248 operations on 177 paths in 29 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **262 operations on 186 paths in 30 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -638,6 +639,27 @@ Quantity-tracked items that are used up, with a stock ledger.
 | POST   | `/v1/consumables/{id}/movements`  | `consumable:adjust` | Idempotency-Key | Receive, issue or adjust stock |
 | GET    | `/v1/people/{id}/stock-movements` | `consumable:read`   | -               | Consumption log of a person    |
 
+### Licenses
+
+Software licences (M5-LIC, ED-66): records with an encrypted key, seats held by people or assets, expiry and warranty alerts.
+
+| Method | Path                                         | Permission       | Requires        | Purpose                           |
+| ------ | -------------------------------------------- | ---------------- | --------------- | --------------------------------- |
+| GET    | `/v1/assets/{id}/license-seats`              | `license:read`   | -               | Licences held by an asset         |
+| GET    | `/v1/licenses`                               | `license:read`   | -               | List licenses                     |
+| POST   | `/v1/licenses`                               | `license:manage` | -               | Create licence                    |
+| GET    | `/v1/licenses/{id}`                          | `license:read`   | -               | Get licence                       |
+| PATCH  | `/v1/licenses/{id}`                          | `license:manage` | If-Match        | Update licence                    |
+| DELETE | `/v1/licenses/{id}`                          | `license:manage` | If-Match        | Archive licence                   |
+| POST   | `/v1/licenses/{id}/reveal-key`               | `license:reveal` | -               | Show the licence key              |
+| GET    | `/v1/licenses/{id}/seats`                    | `license:read`   | -               | Seats of a licence                |
+| POST   | `/v1/licenses/{id}/seats`                    | `license:manage` | Idempotency-Key | Assign a seat                     |
+| POST   | `/v1/licenses/{id}/seats/{seat_id}/reassign` | `license:manage` | Idempotency-Key | Give a seat to someone else       |
+| POST   | `/v1/licenses/{id}/seats/{seat_id}/unassign` | `license:manage` | -               | Free a seat                       |
+| GET    | `/v1/people/{id}/license-seats`              | `license:read`   | -               | Licences held by a person         |
+| GET    | `/v1/settings/expiry-alerts`                 | `catalog:read`   | -               | Get the expiry alert settings     |
+| PUT    | `/v1/settings/expiry-alerts`                 | `catalog:manage` | If-Match        | Replace the expiry alert settings |
+
 ### Loaners
 
 Loaner pools: spare devices with quick check-out, due dates and overdue tracking.
@@ -711,7 +733,7 @@ Fixed label templates and PDF label sheets.
 
 > **Contract only (planned for M2 wave 3, stories IMP-01..09).** These operations are specified in the contract but have no routes in the running API yet.
 
-CSV/XLSX imports (assets, people, locations, departments; Google Admin ChromeOS preset) with a mandatory dry run.
+CSV/XLSX imports (assets, people, locations, departments, licences and licence seats; Google Admin ChromeOS preset) with a mandatory dry run.
 
 | Method | Path                                 | Permission    | Requires        | Purpose                                 |
 | ------ | ------------------------------------ | ------------- | --------------- | --------------------------------------- |

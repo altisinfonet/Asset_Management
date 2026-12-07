@@ -154,10 +154,28 @@ From the external test report of 2026-12-04 (build `94505e9`), custody, inventor
   status that blocks check-out, Broken too (AT-033).
 - Contract text of `createExport` and `checkinAsset`; no API shape, schema or migration change.
 
+### Fixed
+
+From the external bug report of 2026-12-04, security group ([triage](acceptance/bug-report-2026-12-04-triage.md),
+[AUDIT.md](AUDIT.md) B.66, ED-68).
+
+- **Sign out all other devices** on Account > Security (AT-031): one button, after a confirmation that says how many
+  browsers and phones it ends, signs out every session but this one (the existing `DELETE /v1/auth/sessions`); it
+  shows only when another device is signed in.
+- **Users page, read-only notice** (AT-018): it now says that inviting people and changing their roles needs a role
+  that manages users, such as Administrator (the demo `admin@` is an Asset manager).
+
 ### Security
 
 - Licence keys: envelope-encrypted per organisation and licence, revealed only with `license:reveal`, audited as a
   sensitive read, `Cache-Control: no-store`.
+- **Security headers on every API answer** (AT-008, ED-68): `Content-Security-Policy: default-src 'none';
+  frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` next to SR-09's `no-store` and
+  `nosniff`, unless a route sets its own (file downloads keep their stricter set). HSTS stays with the TLS edge.
+- **Attachment names are stored sanitised** (AT-011, ED-68): `POST /v1/attachments` keeps the name the way downloads
+  already send it (control characters, path separators, `:*?"<>|` and bidi overrides become `_`, no leading dots) and
+  answers the stored name, so no export, mail or tool ever reads `../` or a line break from it. Existing names are
+  left as they are (every reader already sanitises).
 
 ### Notes
 

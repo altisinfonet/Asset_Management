@@ -164,6 +164,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.62 | 2026-12-07 | Security review before real users (M4-SHA-04, ED-65; unreleased, in 0.4.0) | Four fresh reviewers by area, every finding reproduced by a failing test: 1 High (email change + Switch organisation = takeover of another organisation's login), 5 Medium, 5 Low fixed (migration 0280); 3 Low deferred, founder items listed; ASVS L2 self-assessment; threat model for the hosted beta; scans clean; interim external test recommended (F-29) |
 | B.64 | 2026-12-07 | Automated run of the 0.5.1 checklist, software licences (no version) | Steps 1-22 with 2a on a stack upgraded from `9e3c6bc` with `docker compose up -d --build` (demo licences: 13 added for Acme and Globex), the web with Playwright and Chrome, the CLI steps as written; 21 OK, 1 Not OK (19: the import's Match columns shows the licence key in clear, kept in the job's samples after the commit); 5 checklist lines corrected; no app code changed. **Fixed** the same day (bug 1 and the observations on plurals, notification dates and the Publisher column; see the note) |
 | B.65 | 2026-12-07 | External test report of 2026-12-04: custody, inventory and data integrity (ED-67; unreleased, in 0.5.1) | 17 findings triaged, each reproduced on `main` by a failing test first: 7 fixed (AT-003, AT-006, AT-016, AT-017, AT-021, AT-022, AT-025), 3 by design with better words (AT-026, AT-033, AT-035), 2 by design (AT-001, AT-002), 5 founder decisions (AT-013, AT-014, AT-029, AT-034, AT-036); API e2e 1006/1006 direct and pooled, 0 skipped; web unit 1128, mock browser 954; no migration |
+| B.66 | 2026-12-07 | External bug report of 2026-12-04, security group (unreleased, in 0.5.1) | 11 findings and every SECURITY.md item re-checked on `main` `1e7332b`: 3 fixed with a test that failed before (API baseline security headers AT-008, attachment names stored sanitised AT-011, Sign out all other devices AT-031), AT-008's web part already fixed by SR-11, 3 by design (AT-015, AT-018 with a clearer notice, AT-023), 2 planned (AT-012 M5-AUD-01, AT-030 M5-API-01), 4 founder decisions (AT-009, AT-010, AT-028, AT-015 option); ED-68 |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -3182,12 +3183,40 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Not verified:** the mock API's check-in does not move a loan home (the web test reads the request body); the
   phone's renamed tile by eye 👤.
 
+### B.66 External bug report of 2026-12-04, security group - 2026-12-07 (unreleased, in 0.5.1)
+
+- **Scope:** the tester's AT-008, AT-009, AT-010, AT-011, AT-012, AT-015, AT-018, AT-023, AT-028, AT-030, AT-031 and
+  every item of the report's SECURITY.md (headers, throttle, scopes, filenames, password policy, sessions, deployment
+  notes, `pnpm audit`), found on `94505e9`, re-checked on `main` `1e7332b`; branch `worktree-agent-a8429c252cf28f3a7`;
+  decision ED-68; [triage](acceptance/bug-report-2026-12-04-triage.md) (security group table). The report stays
+  outside git.
+- **Method:** each finding reproduced on current `main` first: a failing e2e test against an own compose project
+  (`atbugs2`, ports 59400-59490, own env file; Postgres, PgBouncer, MinIO, ClamAV, Mailpit; removed with `down -v`),
+  or the code and an existing test when the behaviour is a documented rule; then fixed only where the fix is cheap and
+  changes no product rule.
+- **Results:** **fixed** AT-008 API part (`ff85cf3`: `Content-Security-Policy: default-src 'none'; frame-ancestors
+  'none'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` on every answer without its own; HSTS left to the
+  edge), AT-011 (`a3c06e6`: the name stored and answered sanitised by the download rule; contract description only),
+  AT-031 (`e00d341`: **Sign out all other devices** with a confirmation, on the existing `DELETE /v1/auth/sessions`);
+  **already fixed** AT-008 web part (SR-11 `e18c0e3`, SR-09 `60e6cd0`); **by design** AT-015 (length and breached list,
+  ASVS 2.1.9), AT-018 (the demo `admin@` is an Asset manager; the read-only notice now names the role, `e00d341`),
+  AT-023 (every role reads imports, `import:run` gates starting one, both already tested); **planned** AT-012
+  (M5-AUD-01), AT-030 (M5-API-01); **founder decisions** AT-009 (lockout: recommended sliding count plus a lock per
+  account and address with a higher account-wide cap), AT-010 (recommended: refuse new company grants until company
+  scoping ships), AT-028 (recommended: keep the Technician's `asset:update`), AT-015 option (a repetition/sequence
+  check). SECURITY.md: the deployment notes are already enforced or tracked (SR-17); the four moderate audit findings
+  are Jest and ESLint tooling only (`pnpm why --prod` finds none in the API, web or app).
+- **Tests:** each fix has a test that failed before it (the two API e2e tests run against the code of `1e7332b`: no CSP; `../../etc/passwd.csv` stored on all three storage/scanner variants; the web cases need the new button). API unit 839; API e2e 1003/1003 direct and 1003/1003 through PgBouncer, no skips (`assert-no-skips`); web unit 1122; web mock e2e 957 (956 + one loaner-desk case that failed once under the parallel load and passed alone, file unchanged); mobile 409; `turbo lint typecheck test build` 24/24 (a first run had one imports unit case time out under load, file unchanged, green alone and on the rerun); `format:check` clean; migration classifier OK (no migration); gitleaks 8.30.1 over the branch diff: no leaks; contract regenerated (`gen.mjs`, API.md, api-client).
+- **Not covered:** the Cloud edge's headers (SR-11 founder/infra step, M4-CLD-01); the look of the new button and
+  dialog by eye 👤 (axe light and dark only).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Label die-lines and print calibration unverified                                                         | Labels may be off the physical stock until printed and measured       | Founder 👤, M2-TAG-04, F-02                                                                              |
 | Real USB scanner not yet tested                                                                          | Scanner input timing is only simulated                                | Founder 👤, LIFE-08, F-02                                                                                |
+| External bug report 2026-12-04, founder decisions AT-009 (lockout strategy), AT-010 (company-scoped grants), AT-028 (Technician rights), AT-015 (password strength option) (B.66) | Low; options and recommendations in the triage | Founder 👤 |
 | Security review deferrals SR-12, SR-13, SR-16 and founder items SR-14, SR-15, SR-17 (B.62)               | Low; listed with reasons in security-review-2026-12.md                | Founder 👤 / M6-SEC                                                                                      |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | Isolation re-verification on the real cloud stack, RDS Proxy test                                        | The spike covered PgBouncer only                                      | M6-SEC-01                                                                                                |

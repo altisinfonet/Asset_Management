@@ -10,9 +10,80 @@ Verdicts: **fixed** (a test that failed before passes now), **already fixed** (d
 commit or decision), **by design** (a recorded decision says so; at most the words were improved), **founder
 decision** (changing it changes a product rule: the options and a recommendation are below, nothing was changed).
 
-## Security, sessions and access
+## Security, sign-in, accounts and access
 
-Triaged by a separate change; that change fills in this section and its table.
+Re-checked on `main` `1e7332b`. AUDIT B.66; ED-68 for the behaviour changes.
+
+| ID | Title | Verdict | Commit | Test | Note |
+| --- | --- | --- | --- | --- | --- |
+| AT-008 | API and web responses have no security headers | **fixed** (API); **already fixed** (web, SR-11 `e18c0e3`; `no-store` / `nosniff` SR-09 `60e6cd0`) | `ff85cf3` | `api-conventions.e2e.test.ts` "every API answer forbids framing, sub-resources and a Referer (AT-008)" (failed before: no CSP) | The web's edge set (`apps/web/scripts/lib/security-headers.mjs`: CSP `frame-ancestors 'none'`, `X-Frame-Options`, nosniff, `Referrer-Policy`, `Permissions-Policy`, COOP; HSTS over HTTPS) is sent by the static server and copied into the Caddyfile / CloudFront notes since SR-11. The API sent only SR-09's `no-store` and `nosniff`; it now adds `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` to every answer without its own (files keep their stricter set). HSTS stays with the TLS edge (ADR 0002): a LAN install on plain HTTP must not pin it. Open: the Cloud edge must carry the headers (SR-11 founder/infra step, M4-CLD-01); `script-src` deferred (SR-16). |
+| AT-009 | Login lockout uses fixed windows and can be used to lock an account | **founder decision** | - | - | Reproduced from the code: `ThrottleService.window()` floors to `AUTH_THROTTLE_WINDOW_MINUTES` (15) boundaries, so up to 2 x 5 guesses fit around a boundary, and 5 failures for anyone's email give `429 account-locked` until the window ends. Built as specified (M1-AUTH-02: "throttling and lockout per account and per IP"). Options and recommendation below. |
+| AT-010 | Company-scoped roles are not restricted to that company | **founder decision** | - | - | As documented (`policy.service.ts`, OpenAPI `RoleAssignment`, ED-26): a `company` grant acts like the whole organisation until company scoping ships. The web never offers it for a new grant (only an existing one is shown, as "Whole company"); only the API can create one. Options and recommendation below. |
+| AT-011 | Attachment filenames are stored as uploaded | **fixed** | `a3c06e6` | `attachments.e2e.test.ts` "stores the filename sanitised, the way downloads send it (AT-011)" (failed before: `../../etc/passwd.csv` stored) | `POST /v1/attachments` stores `sanitizeFilename()` of the name, the rule downloads already used (control characters, path separators, `:*?"<>\|`, bidi overrides become `_`, leading dots removed; letters, accents and spaces kept), and answers it. Existing rows are not rewritten: every reader already sanitises (downloads, the data export's `safeName`). Contract: description of `AttachmentCreate.filename`. |
+| AT-012 | `GET /v1/audit-log` returns 404 | **planned** (M5-AUD-01) | - | - | The read side of the audit log (filters, screen, CSV export) is story M5-AUD-01; the write side and asset history work. The path stays in the contract as the agreed design (AUDIT C "No audit-log read endpoint"). |
+| AT-015 | Weak but long passwords such as `Aa1!Aa1!Aa1!` pass the policy | **by design** (M1-AUTH-02, ASVS 2.1.9) | - | - | 12 to 128 characters after NFKC, no composition rules, breached-password list (`auth-security.md`; `password.service.test.ts`). Option for the founder: a repetition/sequence check or a strength meter (see below); no change made. |
+| AT-018 | The admin account cannot edit users | **by design** (built-in roles, `permissions.ts`; README and getting-started: `admin@` is an Asset manager, the full Administrator is the Owner) | `e00d341` | `users.spec.ts` "a manager can read users but every control is gone" | The Asset manager holds `user:read`, not `user:manage` (ED-26 keeps user management organisation-wide). The read-only notice now says who can change users: "... needs a role that manages users, such as Administrator." |
+| AT-023 | A viewer can open the Imports pages | **by design** (the built-in `READ` set gives every role `import:read`) | - | `imports.test.tsx` "a viewer cannot reach it: the list has no New import", "without import:run it shows the file but offers nothing to change"; e2e `imports.spec.ts` "import wizard as a viewer" | The API lets a Viewer list and read imports (`import:read`) and refuses starting one (`import:run`, 403); the web matches: `/imports` read-only, `/imports/new` the 403 screen. Imports is not in the Viewer's menu only because its link sits in Settings, which a Viewer cannot open. |
+| AT-028 | Technicians can edit assets and open loaner pools | **founder decision** (as built: Technician = `asset:update` without create/delete, `loaner:read` + `loaner:checkout`, no `loaner:manage`) | - | - | The loaner pools open read-only (no `loaner:manage`); editing an asset is the bundle's `asset:update`. Options and recommendation below. |
+| AT-030 | There is no screen for API keys | **planned** (M5-API-01) | - | - | `GET/POST/DELETE /v1/api-keys` exist (hashed, scoped, `apikey:manage`); the screen, expiry and last-used tracking are story M5-API-01 ("... revocation and last-used tracking; UI"). |
+| AT-031 | Security page lists many sessions and has no "sign out all other sessions" | **fixed** | `e00d341` | `security-screen.test.tsx` "signs out every other device at once after a confirmation (AT-031)"; e2e `auth.spec.ts` "signs out every other device at once (AT-031)"; axe `a11y-auth.spec.ts` "security: sign out all other devices dialog" (light and dark) | **Sign out all other devices** on Account > Security, with a confirmation that says how many devices it ends, calls the existing `DELETE /v1/auth/sessions` (ASVS 3.3.3; browsers and phones, ED-44); shown only when another session exists. The ~23 rows the tester saw were the test harness's own sign-ins (each `python-requests` login is a session until its 30-minute idle timeout); no paging needed for real use. |
+
+### SECURITY.md items without an AT number
+
+| Item | Verdict | Note |
+| --- | --- | --- |
+| Session idle 30 min / absolute 12 h, `Me.session` expiries | as designed (M1-AUTH-03) | Informational. |
+| Master key file, HTTPS in production, `SESSION_COOKIE_SECURE` | already enforced | `SESSION_COOKIE_SECURE=false` is refused when `NODE_ENV=production` (`config/env.ts`, test `session-cookie-insecure.e2e.test.ts`); production without a master key refuses to start. The tester's box ran development settings, as documented. |
+| `TRUST_PROXY` default `false` | as designed | Correct for a directly reached API; behind a proxy the addresses must be set (`.env.example`, developer guide; test `trust-proxy.e2e.test.ts`). The Cloud configuration is M4-CLD-01. |
+| `STORAGE_DRIVER=local`, `SCAN_REQUIRED=false`, SMTP sink on the box | already tracked (SR-17, founder decision) | The Cloud configuration must set `SCAN_REQUIRED=true` with clamd and real mail. |
+| `pnpm audit`: 4 moderate (minimatch 9.0.9 / 10.2.6, glob 10.5.0 / 13.0.7), reported as production-reachable | no change (dev tooling only) | Re-run on `1e7332b`: the same packages (plus glob 7.2.3 GHSA-c6wh-w8c3-cv3g, moderate, and minimatch 11.0.8 GHSA-3924-r96c-gp9w, low, through `eslint-config-next`), every path ends in Jest's `babel-plugin-istanbul > test-exclude` (the mobile app's tests) or ESLint; `pnpm why minimatch --prod` in `apps/api` and `apps/web` and `pnpm why test-exclude --prod` in `apps/mobile` find nothing. The CI gate (`AUDIT_LEVEL=high`) passes; they go away with the next Jest / Expo upgrade. |
+
+### Founder decisions (security group)
+
+Nothing was changed for these; each changes a product rule.
+
+**AT-009, the sign-in lockout.** Today: per account 5 failures and per IP 30 failures in a fixed 15-minute window;
+the lock lasts until the window ends (`ThrottleService`, M1-AUTH-02). Two weaknesses: up to 10 guesses around a window
+boundary, and anyone who knows an email can lock that person out for up to 15 minutes, again and again.
+
+| Option | Effect | Cost |
+| --- | --- | --- |
+| A. Keep | Both weaknesses stay; argon2 plus the breached-password list keep online guessing slow | none |
+| B. Sliding count | Failures counted over the last 15 minutes (this window plus the weighted rest of the previous one), the lock ends 15 minutes after the last failure: no boundary gap | small, no migration (the rows are already per bucket and window) |
+| C. Lock per account **and address** | 5 failures lock the account only for that IP; a higher account-wide cap (for example 50 per window) still stops guessing from many addresses; the per-IP 30 stays | small, no migration; a stranger can no longer lock a victim from one address |
+| D. Slow down instead of locking | an increasing delay per account (for example 1, 2, 4 ... 60 s) and never a hard lock | medium; the sign-in answer changes (a wait instead of `429 account-locked`) |
+
+**Recommendation: B + C** together (about a day with tests, same API answers). Captcha is out (no third party in
+the self-hosted design).
+
+**AT-010, a role limited to a company.** Today a `company` grant acts like the whole organisation; the web never
+creates one, the API accepts it.
+
+| Option | Effect |
+| --- | --- |
+| A. Keep, document | Status quo; an API client can still create a grant that looks narrower than it is |
+| B. Refuse new company grants (`422` at `/role_assignments/n/scope_type`) until company scoping ships | Nobody can create a misleading grant; existing ones keep working and are shown as "Whole company"; a contract change (one more 422 reason) |
+| C. Build company scoping | Assets, people, licences ... filtered by `company_id` like the location scope (ED-26); a story of its own (M) |
+
+**Recommendation: B now, C** only when a customer with several companies in one organisation asks for it.
+
+**AT-028, what a Technician may do.** Today the Technician edits assets (`asset:update`, no create or delete), checks
+out, in and transfers, labels, logs repairs, runs stocktakes and lends from a loaner pool (`loaner:checkout`); pools
+open read-only (no `loaner:manage`). There are no custom roles yet.
+
+| Option | Effect |
+| --- | --- |
+| A. Keep | Field staff fix a serial, status, location or notes on the spot (the phone app's technician flows assume it) |
+| B. Remove `asset:update` from the Technician | Only an Asset manager edits asset records; a migration updates the built-in role of every organisation; technicians lose quick fixes on the phone |
+| C. Field-level edit rights | Technician edits only some fields; needs a new permission model (larger) |
+
+**Recommendation: A**, and state the role matrix in the users guide so testers and customers can check it.
+
+**AT-015, password strength (optional).** By design today (NIST SP 800-63B, ASVS 2.1.9: length and a breached list,
+no composition rules). If wanted: reject passwords made of one short repeated block or a plain sequence (NIST lists
+"repetitive or sequential characters" among blocklist examples), or show a strength meter on the password forms.
+**Recommendation:** the repetition/sequence check, a small server-side rule with the same `422` answer; no
+composition rules.
 
 ## Custody, inventory and data integrity
 

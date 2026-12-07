@@ -21,6 +21,11 @@ The details behind each item are in [05_backlog.md](05_backlog.md) (the F-number
   - verify `milan@altisinfonet.in` on the GitHub account, so the commits are credited;
   - turn on branch protection and the required checks on `main` (see [engineering/ci.md](engineering/ci.md));
   - look at the open Dependabot pull requests.
+- [ ] **Four decisions from the external bug report** (security group,
+      [triage](acceptance/bug-report-2026-12-04-triage.md#founder-decisions-security-group)), each with options and my
+      recommendation: the sign-in lockout (AT-009: recommended a sliding count and a lock per account and address),
+      company-scoped roles (AT-010: recommended refusing new ones until company scoping ships), what a Technician may
+      edit (AT-028: recommended keep), a password repetition check (AT-015: optional). A letter per item is enough.
 - [ ] **Approve the design records** still marked PROPOSED: ADR 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0011, 0012
       (in `docs/adr/`). A "yes, accepted" is enough.
 

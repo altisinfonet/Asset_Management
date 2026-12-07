@@ -70,6 +70,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-64 | Upgrade mechanics, Cloud part (0.4.0, M4-REL-03): every migration after 0260 is classified by `apps/api/scripts/migration-classifier.mjs` (CI `check` job) as expand, contract, data or unknown against a model of the schema replayed from 0001; a contract step needs `-- contract: <what> (expanded in 0.x.y / migration NNNN; code stopped using it in 0.x.z)`, verified against the release tags (ships at least one release after the code stopped using the old shape), an unknown one `-- compatible: <why>`; CONCURRENTLY in a transactional file and table rewrites fail; index builds and validation scans warn; a nightly upgrade test runs the previous release against the new schema; backup prompt and rollback by digest wait for the Self-hosted edition | M4 | CI step and `upgrade.yml`; developer guide "Writing migrations: expand and contract"; past migrations reported in AUDIT B.61 (0240 was a contract step) |
 | ED-65 | Security review before the Cloud beta (0.4.0, M4-SHA-04, AUDIT B.62): an email changed by an administrator is not proven (every sign-in of the user ends, the caller's too; the login's password and its outstanding reset and invitation links are deleted, so only a link to the new address opens it; Switch organisation can no longer be reached that way); a data export (ED-63) refuses API keys on list, read and download too; an export is listed and fetched only with its list's read permission; a label logo must be inside the caller's location scope; every API answer `no-store` and `nosniff` unless the route says otherwise; a phone link or setup QR only fills in the server address (Continue connects; the previous sign-in is revoked); the edge headers of the web written once with anti-framing | M4 | migration 0280 (`app_identity` DELETE on `identity.credential`); no contract change; [security-review-2026-12.md](security-review-2026-12.md) |
 | ED-67 | External test report 2026-12-04, custody and inventory group (0.5.1, AUDIT B.65): an ordinary check-in of a loan without a place returns the device to its pool's home as the loaner return does (the web's check-in leaves the place empty for a loan and says so); an export refuses a filter its list does not know (`422 unknown-filter`); a path parameter error names the parameter; a duplicate tag is named as stored; labels print a Latin letter outside WinAnsi as its base letter; the people form checks a phone loosely and the asset form warns (never blocks) on a warranty before the purchase; the loaner desk counts returns, not log lines; the stocktake finish dialog splits the ignored number; the phone's "In repair" tile and chip say "Not deployable" | M5 | contract text of `createExport` and `checkinAsset` (gen.mjs; api-client regenerated); no schema change, no migration |
+| ED-68 | External bug report of 2026-12-04, security group (0.5.1, AUDIT B.66): every API answer without its own carries `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` (HSTS stays with the TLS edge); an attachment's name is stored sanitised by the download rule and the stored name answered; Account > Security gets **Sign out all other devices** on the existing `DELETE /v1/auth/sessions`. Lockout strategy, company scope, the Technician's rights and password strength left to the founder | M5 | `openapi.yaml` (description of `AttachmentCreate.filename` only), no migration |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -2502,4 +2503,26 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   before; the by-design findings AT-002, AT-013 and AT-014 are pinned so a change is deliberate), API unit (the pipe,
   the label text), web unit (desk, finish dialog, check-in dialog, asset form, people form, the phone rule), app unit
   (the chip). The mock API's check-in does not move a loan home (the web test reads the request body instead).
+## ED-68. External bug report of 2026-12-04: security, sign-in and access fixes
+
+- **Context** ([triage](../acceptance/bug-report-2026-12-04-triage.md), AUDIT B.66). An external tester checked build
+  `94505e9`. On `main` the web's edge headers (SR-11) and `no-store` / `nosniff` (SR-09) were already there; three
+  findings were still open and cheap to close without changing a product rule.
+- **Decision** (0.5.1).
+  - **API baseline headers** (AT-008): `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`,
+    `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` on every answer that does not set its own
+    (`API_SECURITY_HEADERS`, `apps/api/src/app.ts`); a file download keeps `FILE_RESPONSE_HEADERS`. The API answers
+    JSON and CSV only, so nothing it sends needs a sub-resource. **No HSTS from the API:** it is the TLS edge's header
+    (ADR 0002, `EDGE_HSTS`); a LAN install on plain HTTP or a self-signed certificate must not pin it.
+  - **Attachment names stored sanitised** (AT-011): `POST /v1/attachments` stores and answers `sanitizeFilename()` of
+    the name (the rule `Content-Disposition` already applied). The name stays readable (letters, accents, spaces);
+    existing rows are not rewritten, as every reader already sanitised.
+  - **Sign out all other devices** (AT-031): a button on Account > Security with a confirmation stating how many
+    sessions end; `DELETE /v1/auth/sessions` existed since M1-AUTH-03 (ASVS 3.3.3) and also ends phones (ED-44).
+- **Not changed (founder decisions):** the lockout's fixed window and per-account lock (AT-009), company-scoped grants
+  acting organisation-wide (AT-010), the Technician's `asset:update` (AT-028), password strength rules (AT-015).
+  Options and recommendations are in the triage.
+- **Consequences.** A client that framed an API answer or relied on a Referer from it (none known) stops working. An
+  upload named `../a.pdf` is listed as `_a.pdf`; the web shows the answer's name, so nothing else changes. Tests: AUDIT
+  B.66.
 - **Milestone.** M5 (0.5.1).

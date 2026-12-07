@@ -627,6 +627,11 @@ Entries collect under "Unreleased (in 0.5.1)" in [VERSION.md](VERSION.md).
 - **Not built:** the Free plan's 25-licence limit (with billing, M6); on the phone a licence list (M5-LIC-05) and Show
   key (M5-LIC-06), both noted, on request.
 - 👤 Founder: the [0.5.1 section of m5-checklist.md](acceptance/m5-checklist.md#051-checklist-software-licences).
+- **External bug report of 2026-12-04, security group** (B.66, ED-68,
+  [triage](acceptance/bug-report-2026-12-04-triage.md)): baseline security headers on every API answer, attachment
+  names stored sanitised, **Sign out all other devices** on Account > Security. 👤 Founder decisions: the lockout
+  strategy (AT-009), company-scoped grants (AT-010), the Technician's rights (AT-028), an optional password
+  repetition check (AT-015).
 
 ## 4. Waiting on the founder 👤
 

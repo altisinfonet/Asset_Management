@@ -6,7 +6,7 @@ Information disclosure, Denial of service, Elevation of privilege) over six area
 mitigation and the test or file that is the **evidence**; a row whose evidence says *none yet* is a gap, and
 the gaps are collected in section 9.
 
-Status: written 2026-11-18 against `main` at M1 wave 2b plus the wave 3 CI work. Review at every
+Status: written 2026-11-18 against `main` at M1 wave 2b plus the wave 3 CI work; section 8a (the hosted Cloud beta) added 2026-12-07 by the security review (M4-SHA-04, [security-review-2026-12.md](security-review-2026-12.md)). Review at every
 milestone and whenever a new tenant table, a new credential type or a new background component is added
 (the PR template asks). Paths are relative to the repository root; `apps/api/test` is the integration
 suite (needs a database, see [`developer-guide.md`](developer-guide.md) section 5), `apps/api/src/**/*.test.ts`
@@ -159,13 +159,38 @@ watched. This section is the answer to backlog M1-DOC-01 ("known exposures").
 | T-SH-6 | D | Data loss: no backup, lost master key | Backup and restore tooling, drills and the support bundle are M4 work; today the operator must back up Postgres and the master key | none yet (section 9) |
 | T-SH-7 | I | The operator reads tenant data | Not a threat the platform defends against in self-hosted mode (operator holds the database); stated in the self-hosted terms. Multi-tenant isolation matters when one install serves several tenants | T-ISO-8, exposure 3 |
 
+## 8a. Hosted Cloud beta (M4, updated 2026-12-07 by the security review, M4-SHA-04)
+
+Since the re-plan of 2026-12-02 the first real users run on **our hosted multi-tenant service** (an India region,
+managed Postgres, design partners' real data) instead of a self-hosted install. What changes against sections 2 to 8,
+and what must be true before the first partner's data arrives. Findings and the ASVS L2 assessment:
+[security-review-2026-12.md](security-review-2026-12.md).
+
+| ID | STRIDE | Threat in the hosted beta | Mitigation | Evidence / owner |
+| -- | ------ | ------------------------- | ---------- | ---------------- |
+| T-CL-1 | I, T | TLS terminates at our edge (CloudFront for the web, a load balancer for `/v1`); traffic behind it, and a misconfigured edge, are exposed | HTTPS only at the edge with HSTS; the API is not reachable except through the load balancer (security group); `__Host-` Secure cookies (production refuses the insecure dev cookie, ED-30); TLS to managed Postgres and SMTP | edge headers `apps/web/scripts/lib/security-headers.mjs` (SR-11); network: M4-CLD-01 (not built) |
+| T-CL-2 | S | Per-IP throttling and audit IPs trust a forged `X-Forwarded-For` | `TRUST_PROXY` set to the load balancer's address range (never `true`), the API listener reachable only from it | `apps/api/src/config/trust-proxy.ts`, `test/auth/trust-proxy.e2e.test.ts`; value: M4-CLD-01 |
+| T-CL-3 | I | Secrets (master key, five database role passwords, SMTP, S3) leak from environment, image or repo | Secrets manager mounted as files (`*_FILE`, `MASTER_KEY_FILE`); nothing in the image (Trivy secret scan 0); gitleaks on history and tree; one role per component (api: `app_user` + `app_identity` + `app_operator`; scheduler/CLI: `app_retention`; migrate: `app_owner` only) | scans in the review (section 5); M4-CLD-01 for the secrets manager |
+| T-CL-4 | D, I | Backups: data lost, or a backup copy read outside RLS | Managed Postgres point-in-time recovery with a restore drill (M4-CLD-01); backups encrypted by the provider; the **master key backed up separately** from the database (losing it loses TOTP secrets and queued mail); restore of one organisation via its data export (ED-63) | M4-CLD-01, M6-TOPS-02 |
+| T-CL-5 | E, I | Operator access: our staff reach partner data | The operator console has no tenant data (own role `app_operator`, counts only, ED-58), MFA always, CLI-only accounts, audited; database superuser and `app_owner` only through audited break-glass; the console should sit behind an IP allow-list or a separate address (founder decision, STATUS 3b) | ED-58, `test/operator/*`; break-glass and allow-list: M4-CLD-01 |
+| T-CL-6 | R, D | An attack or a failure is not noticed | Health and RED metrics on the internal ops port, error logs with request ids, security events in `identity.security_event` and the operator audit; alerting to the founder's phone (M4 re-plan) on 5xx rate, sign-in failure spikes, `tenant_inactive` and `organisation_switch_refused` bursts, job dead-letters | metrics T-SH-1; alerting: M4-CLD-02 (not built) |
+| T-CL-7 | I | One administrator of a partner reaches another partner (cross-organisation features) | Switch organisation only to logins of a **proven** email (SR-01 fix: an email changed by an administrator ends its sign-ins and password); data export never by API key (SR-02); the isolation and scope-replay suites cover every route, the operator and switch routes included | `test/auth/organisation-switch.e2e.test.ts`, `test/isolation/route-replay.e2e.test.ts`, `scope-replay.e2e.test.ts` |
+| T-CL-8 | I | Logs and traces shipped to a third party carry secrets or personal data | pino redaction, secret path segments masked in request logs, span names and error logs (SR-07); no tenant id as a metric label; the subprocessor list names the log/trace vendor (M4-CLD-03) | `apps/api/src/logging/*`; DPDP: M4-CLD-03 |
+| T-CL-9 | S | A link or QR sticker points phones at an impostor server | The phone only fills in an address from a link or code; the person confirms; the old sign-in is revoked (SR-10); the store app defaults to the Cloud address (M4 re-plan) | `apps/mobile/src/screens/ConnectScreen.tsx`, `screens.test.tsx` |
+| T-CL-10 | D | One tenant exhausts shared workers or the database | Per-tenant job fairness, import concurrency caps, parser limits (SR-05, SR-06), auth throttles; no general per-tenant API rate limit yet (edge/WAF rate limit in M4-CLD-01) | section 9 |
+
+Self-hosted rows (section 8) stay valid for the postponed Self-hosted edition; T-SH-7 (the operator reads tenant data)
+does not apply to the Cloud, where T-CL-5 replaces it.
+
 ## 9. Gaps and follow-ups
 
 | Gap | Where it should land |
 | --- | -------------------- |
 | No general per-tenant request rate limit (only auth throttling) | M1-PLAT follow-up or M4 hardening; add a test beside T-ISO-10 |
 | No load test of concurrent argon2 logins (T-AUTH-10) | M1-CI-05 performance job once login is in the scripted scenarios |
-| Pre-tenant lookups still use `app_user` with narrow grants | ED-05: separate role and pool before M4 |
+| Pre-tenant lookups still use `app_user` with narrow grants | **Done** (M4-DB-01, ED-61) |
+| Cloud network, TLS policy, secrets manager, backups, alerting, edge rate limit and headers (T-CL-1 to T-CL-6, T-CL-10) | M4-CLD-01 / M4-CLD-02 before the first partner's data |
+| No web `script-src` (per-page hashes), no suspended-organisation check on reset and invitation acceptance, sign-in time grows with the number of organisations | security-review-2026-12.md SR-12, SR-13, SR-16 |
 | No single-tenant restore test or runbook | M6-TOPS-02, restore drills (architecture section 8) |
 | No production compose, credential generation or "refuse default password" start-up check | M4-REL (self-hosted bundle) |
 | SPF/DKIM/DMARC and SMTP relay guidance | M4 operator documentation |

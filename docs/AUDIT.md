@@ -161,6 +161,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.58 | 2026-12-04 | Retention, offboarding and erasure on a retention role (M4-DB-02, unreleased, in 0.4.0) | Role `app_retention` (`RETENTION_DATABASE_URL`, scheduler and CLI) owns and drops the monthly partitions past 36 / 84 months, purges a suspended organisation (two-tenant test: the other unchanged row for row) and erases one person (sign-ins deleted, person and login anonymised, audit kept); every action in the operator audit; migration 0241; ED-62; API unit 729, API e2e 939/939 direct and through PgBouncer (one stale bundled spec, rerun), turbo 24/24, compose smoke PASS, upgrade of a 0233 stack with `docker compose up -d --build` (old session kept), mobile test:live 101 passed |
 | B.59 | 2026-12-04 | Full data export (M4-SHA-02, unreleased, in 0.4.0) | Settings > Data export for organisation-wide Administrators: one zip with README, manifest, a CSV and JSON for 36 tables (audit log 365 days), import files that round-trip into a new organisation through the M2 importers, the original files; worker reads under RLS, streams to disk, progress in separate transactions, signed links audited, deleted after 7 days; every table classified, no secrets, no other organisation's rows (tested); migration 0260; ED-63; API unit 731, API e2e 939/939 direct and 939/939 through PgBouncer (0 skipped), web unit 1083, web mock e2e 934, turbo 24/24; 10,000 assets exported in about 2 s (2.9 MB) |
 | B.60 | 2026-12-04 | Automated run of the 0.4.0 checklist (no version) | Every section of the M4 checklist on a stack upgraded from `1f85655` (before 0232) with `docker compose up -d --build`, the web with Playwright and Chrome, the phone steps through a new walk of the real app (both fetch variants, airplane mode by the chaos proxy), operator step 21 waited out; database roles 21 OK, operator console 23 OK and 1 Not OK (a suspended organisation: sign-in says "You do not have access to this.", an open session says the server did not answer), switch organisation 29 OK, first-run set-up 19 OK, data export 17 OK (screen 150 KB vs mail 147 KB); 17 checklist lines corrected; no app code changed |
+| B.62 | 2026-12-07 | Security review before real users (M4-SHA-04, ED-65; unreleased, in 0.4.0) | Four fresh reviewers by area, every finding reproduced by a failing test: 1 High (email change + Switch organisation = takeover of another organisation's login), 5 Medium, 5 Low fixed (migration 0280); 3 Low deferred, founder items listed; ASVS L2 self-assessment; threat model for the hosted beta; scans clean; interim external test recommended (F-29) |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2923,6 +2924,48 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   - The API e2e suites (no API code changed).
   - Whether the code really stopped using what a `-- contract:` marker says: the marker states it, review checks it.
   - Meaning changes of a column (same type, new values or units) are invisible to the classifier.
+### B.62 Security review before real users - 2026-12-07 (unreleased, in 0.4.0)
+
+- **Scope:** M4-SHA-04 on `main` `b3ba934` (0.4.0 unreleased) and the fixes below, branch
+  `worktree-agent-a28c266d03f3cfbfe`; decision ED-65; report and ASVS 4.0.3 L2 self-assessment
+  [engineering/security-review-2026-12.md](engineering/security-review-2026-12.md); threat model section 8a (the hosted
+  Cloud beta). Every API route (the operator, switch, onboarding, data export routes included), the retention CLI,
+  the web and phone clients, the Dockerfile, the dev compose file and the CI security jobs.
+- **Method:** four fresh reviewers, each with only the repository and an adversarial brief for one area
+  (authentication and sessions; isolation and authorisation; input, secrets and errors; web, phone and
+  infrastructure); every reported finding reproduced by a test that **failed before the fix** against a live stack
+  (own compose project `atsec`, ports 64xxx, own env file; Postgres, PgBouncer, MinIO, ClamAV, Mailpit), then fixed in
+  a small commit per area. Scans: `pnpm audit`, `scripts/ci/audit.mjs`, gitleaks 8.30.1 over the history (816 commits)
+  and the tracked tree, Trivy 0.76.2 over the API image built from `apps/api/Dockerfile`.
+- **Findings and fixes** (report section 2):
+  - **High, fixed:** SR-01, cross-organisation takeover: an administrator changed an email to another organisation's
+    person and switched into that login without a password. An email change now ends every sign-in of the user and
+    deletes the login's password and open links (migration 0280: `app_identity` DELETE on `identity.credential`; role
+    audit updated). Commit `f7955c1`.
+  - **Medium, fixed:** SR-02 data export by API key (`1fd7e98`); SR-05 ReDoS in the import number parser, 330 ms per
+    cell (`cc55761`); SR-06 XLSX text node without a cap (`5970ba2`); SR-10 phone links and QR codes connected to any
+    server by themselves (`144995e`); SR-11 no anti-framing for the web, the edge headers now written once
+    (`e18c0e3`; the Cloud edge must copy them, M4-CLD-01).
+  - **Low, fixed:** SR-03 exports without a re-checked read permission (`5994032`); SR-04 label logo outside the
+    location scope (`d43b52d`); SR-07 invitation and file-link secrets in request logs and span names (`21d337f`);
+    SR-08 prototype keys as sort and import keys (`741d136`); SR-09 no default `no-store`/`nosniff` (`60e6cd0`).
+  - **Low, deferred:** SR-12 (suspended organisation not checked on reset and invitation acceptance; needs a contract
+    change, no access results), SR-13 (sign-in time grows with the number of organisations), SR-16 (no web
+    `script-src`; per-page hashes). **Founder:** SR-14 (pin Actions by SHA), SR-15 (dev compose ports), SR-17
+    (`SCAN_REQUIRED` and `WEB_BASE_URL` in the Cloud configuration), SR-20 (CODEOWNERS). Info: SR-18, SR-19.
+- **Scans:** production audit 0 high/critical (2 moderate, minimatch); full audit OK (4 moderate below the gate);
+  gitleaks no leaks in history or tree; Trivy 0 fixable HIGH/CRITICAL, 0 secrets; the image runs as `uid=1000(node)`.
+- **F-29:** an interim external test of the staging Cloud stack (3-5 days) before the first partner's data is
+  recommended (report section 6).
+- **Tests:** every fix has a test that failed before it (named in the report). API unit 744 (740 before); API e2e
+  984/984 direct and 984/984 through PgBouncer, no skips (`assert-no-skips`; own compose project `atsec`, ports 64xxx,
+  removed with `down -v` afterwards); web unit 1090; web mock e2e 939; mobile 409 (`jest --ci`); `turbo lint typecheck
+  test build` 24/24 (a first run had one web unit failure under the parallel load that did not reproduce alone or on
+  the rerun); `format:check` clean. The identity-role suite now checks the new DELETE grant by privilege (its old
+  unfiltered `DELETE` would have removed every password of the test database once 0280 applied).
+- **Not covered:** the Cloud stack (not built: TLS, trusted proxy value, secrets manager, backups, alerting, WAF); a
+  device test of the phone change (screen tests only); the edge headers against a real CloudFront distribution;
+  network-level denial of service.
 
 ## C. Open items
 
@@ -2930,6 +2973,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Label die-lines and print calibration unverified                                                         | Labels may be off the physical stock until printed and measured       | Founder 👤, M2-TAG-04, F-02                                                                              |
 | Real USB scanner not yet tested                                                                          | Scanner input timing is only simulated                                | Founder 👤, LIFE-08, F-02                                                                                |
+| Security review deferrals SR-12, SR-13, SR-16 and founder items SR-14, SR-15, SR-17 (B.62)               | Low; listed with reasons in security-review-2026-12.md                | Founder 👤 / M6-SEC                                                                                      |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | Isolation re-verification on the real cloud stack, RDS Proxy test                                        | The spike covered PgBouncer only                                      | M6-SEC-01                                                                                                |
 | Hosted CI: run 46588395418 confirmed B.40 but for three failures, fixed in B.42 on branch `ci-green-2` (not yet run on GitHub); CodeQL availability unknown; branch protection and CODEOWNERS inactive | Gates exist but are not enforced on the hosted repository             | Founder 👤, F-01; STATUS.md section 4; the first hosted run of `ci-green-2` confirms B.42                 |

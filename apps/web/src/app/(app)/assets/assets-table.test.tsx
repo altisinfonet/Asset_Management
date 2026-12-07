@@ -6,7 +6,7 @@ import { uid } from '@/mocks/registry-fixtures';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
 import { renderApp, seedSession } from '@/test/render';
-import { SAVED_VIEWS_KEY } from '@/lib/registry/asset-view';
+import { LIST_LAYOUT_KEY, SAVED_VIEWS_KEY } from '@/lib/registry/asset-view';
 import { AssetsTable } from './assets-table';
 
 vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
@@ -49,6 +49,70 @@ describe('AssetsTable against the mock registry', () => {
     expect(await screen.findByText('Showing 51-100 of 195')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Previous page' }));
     expect(await screen.findByText('Showing 1-50 of 195')).toBeVisible();
+  });
+
+  it('keeps the sort, the page and the search in the address (AT-019)', async () => {
+    const user = userEvent.setup();
+    renderApp(<AssetsTable />, { workflows: true });
+    await loaded();
+    await user.click(within(screen.getByRole('columnheader', { name: /Tag/ })).getByRole('button'));
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenLastCalledWith('/assets?sort=asset_tag', { scroll: false }),
+    );
+    await screen.findByRole('row', { name: /AT-00001/ });
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenLastCalledWith('/assets?sort=asset_tag&page=2', {
+        scroll: false,
+      }),
+    );
+    await user.type(screen.getByPlaceholderText('Tag, serial or name'), 'LAP');
+    // a new search starts again from page one
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenLastCalledWith('/assets?q=LAP&sort=asset_tag', {
+        scroll: false,
+      }),
+    );
+  });
+
+  it('a reload of a sorted second page opens that page, sorted (AT-019)', async () => {
+    window.history.pushState({}, '', '/assets?sort=asset_tag&page=2');
+    const user = userEvent.setup();
+    renderApp(<AssetsTable />, { workflows: true });
+    expect(await screen.findByText('Showing 51-100 of 195')).toBeVisible();
+    expect(screen.getByRole('columnheader', { name: /Tag/ })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    // the address is already right: nothing to replace
+    expect(router.replace).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(await screen.findByText('Showing 1-50 of 195')).toBeVisible();
+    await screen.findByRole('row', { name: /AT-00001/ });
+  });
+
+  it('remembers the columns and the density in this browser (AT-024)', async () => {
+    const user = userEvent.setup();
+    const first = renderApp(<AssetsTable />, { workflows: true });
+    await loaded();
+    await user.click(screen.getByRole('combobox', { name: 'Row density' }));
+    await user.click(await screen.findByRole('option', { name: 'Compact' }));
+    await user.click(screen.getByRole('button', { name: 'Columns' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Columns' });
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Model' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Serial' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(JSON.parse(window.localStorage.getItem(LIST_LAYOUT_KEY)!)).toMatchObject({
+      density: 'compact',
+    });
+    first.unmount();
+
+    // the next visit (a reload) starts with them
+    renderApp(<AssetsTable />, { workflows: true });
+    await loaded();
+    expect(screen.getByRole('combobox', { name: 'Row density' })).toHaveTextContent('Compact');
+    expect(screen.getByRole('columnheader', { name: 'Serial' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: 'Model' })).not.toBeInTheDocument();
   });
 
   it('search narrows the list (debounced) and shows the filtered-empty state with a way out', async () => {

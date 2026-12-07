@@ -1,3 +1,4 @@
+import { LIST_LAYOUT_KEY } from '@/lib/registry/asset-view';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,6 +76,10 @@ describe('Switch organisation (M4-TOPS-02)', () => {
       JSON.stringify([{ type: 'asset', code: 'AT-00001' }]),
     );
     window.localStorage.setItem('at-loaner-desk-pool', 'pool-1');
+    window.localStorage.setItem(
+      LIST_LAYOUT_KEY,
+      JSON.stringify({ columns: ['tag', 'cf:screen_size'], density: 'compact' }),
+    );
     window.sessionStorage.setItem('at-stocktake-plan:st-1', '[]');
     window.localStorage.setItem('at-theme', 'dark');
     const reload = vi.fn();
@@ -118,6 +123,7 @@ describe('Switch organisation (M4-TOPS-02)', () => {
     // what this browser kept of the previous organisation is gone; preferences stay
     expect(window.localStorage.getItem(RECENT_STORAGE_KEY)).toBeNull();
     expect(window.localStorage.getItem('at-loaner-desk-pool')).toBeNull();
+    expect(window.localStorage.getItem(LIST_LAYOUT_KEY)).toBeNull();
     expect(window.sessionStorage.getItem('at-stocktake-plan:st-1')).toBeNull();
     expect(window.localStorage.getItem('at-theme')).toBe('dark');
     // the signal for the other tabs was written (a tab never hears its own storage events)

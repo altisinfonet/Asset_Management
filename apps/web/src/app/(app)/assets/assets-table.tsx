@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCustody } from '@/components/custody/custody-provider';
 import { DisposeDialog } from '@/components/lifecycle/lifecycle-dialogs';
 import { AssetDetails, AssetStatusBadge } from '@/components/registry/asset-details';
@@ -65,9 +65,14 @@ import {
   NOT_DEPLOYABLE_STATE_TYPES,
   STATE_TYPE_FILTERS,
   hasActiveFilters,
+  linkFromState,
+  pageFromLink,
+  readListLayout,
   stateFromLink,
   toAssetQuery,
+  writeListLayout,
   type AssetViewState,
+  type ListDensity,
 } from '@/lib/registry/asset-view';
 import { runBulk, type BulkItem, type BulkResult } from '@/lib/registry/bulk';
 import { formatValue } from '@/lib/registry/custom-fields';
@@ -106,17 +111,26 @@ export function AssetsTable() {
   const params = useSearchParams();
 
   // Deep links start filtered: the locations tree (`?location=`), a person's page (`?person=`) and the
-  // dashboard tiles (`?state_type=`, `?assigned=yes`, `?overdue=1`).
-  const [state, setState] = useState<AssetViewState>(() => stateFromLink(params));
+  // dashboard tiles (`?state_type=`, `?assigned=yes`, `?overdue=1`). The list keeps its address up to
+  // date (search, filters, sort, page: AT-019), so a reload or a copied link opens the same rows; the
+  // columns and the density come from this browser (AT-024).
+  const [layout] = useState(() => (typeof window === 'undefined' ? null : readListLayout()));
+  const [state, setState] = useState<AssetViewState>(() => ({
+    ...stateFromLink(params),
+    ...(layout ? { columns: layout.columns } : {}),
+  }));
   const personFromLink = useQuery({
     queryKey: ['person', state.person_id],
     queryFn: () => peopleApi.get(state.person_id),
     enabled: !!state.person_id && !state.person_name,
     retry: false,
   });
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useState(state.q);
   const [cursors, setCursors] = useState<string[]>([]);
-  const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable');
+  // a linked page (`?page=3`) is reached by reading the pages before it for their cursors
+  const [linkedPage] = useState(() => pageFromLink(params));
+  const [restoring, setRestoring] = useState(linkedPage > 1);
+  const [density, setDensity] = useState<ListDensity>(layout?.density ?? 'comfortable');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<Asset | null>(null);
   const [columnsOpen, setColumnsOpen] = useState(false);
@@ -145,10 +159,47 @@ export function AssetsTable() {
   }, [followedBatch, params, labels, router]);
 
   const debouncedSearch = useDebounced(searchText, 300);
+  const searchSettled = useRef(false);
   useEffect(() => {
+    // the first value is the search the list opened with (a link's `q`): nothing to start again
+    if (!searchSettled.current) {
+      searchSettled.current = true;
+      return;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- debounced text drives the query
     update({ q: debouncedSearch });
   }, [debouncedSearch, update]);
+
+  // AT-019: open a linked page by walking the cursors of the pages before it (cached for Previous)
+  useEffect(() => {
+    if (linkedPage <= 1) return;
+    let cancelled = false;
+    const opened = state;
+    void (async () => {
+      const found: string[] = [];
+      try {
+        while (found.length < linkedPage - 1) {
+          const query = toAssetQuery(opened, found[found.length - 1]);
+          const page = await queryClient.fetchQuery({
+            queryKey: ['assets', 'list', query],
+            queryFn: () => assetsApi.list(query),
+          });
+          if (!page.page.has_more || !page.page.next_cursor) break;
+          found.push(page.page.next_cursor);
+        }
+      } catch {
+        found.length = 0; // the list shows page one and its own error, if any
+      }
+      if (cancelled) return;
+      setCursors(found);
+      setRestoring(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // once, for the page the list was opened on
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const cursor = cursors[cursors.length - 1];
   const query = toAssetQuery(state, cursor);
@@ -156,7 +207,22 @@ export function AssetsTable() {
     queryKey: ['assets', 'list', query],
     queryFn: () => assetsApi.list(query),
     placeholderData: keepPreviousData,
+    enabled: !restoring,
   });
+
+  // AT-019: the address follows the list (replace, not push: Back leaves the list as before)
+  const address = linkFromState(state, cursors.length + 1).toString();
+  const following = !!followedBatch || !!params.get('export');
+  useEffect(() => {
+    if (restoring || following) return;
+    if (new URLSearchParams(window.location.search).toString() === address) return;
+    router.replace(address ? `${routes.assets}?${address}` : routes.assets, { scroll: false });
+  }, [address, restoring, following, router]);
+
+  // AT-024: this browser keeps the columns and the density for the next visit
+  useEffect(() => {
+    writeListLayout({ columns: state.columns, density });
+  }, [state.columns, density]);
   const rows = useMemo(() => list.data?.data ?? [], [list.data]);
   const total = list.data?.page.total;
   const pageStart = cursors.length * PAGE_SIZE;
@@ -700,7 +766,7 @@ export function AssetsTable() {
           <Select
             aria-label={t('table.density')}
             value={density}
-            onValueChange={(v) => setDensity(v as typeof density)}
+            onValueChange={(v) => setDensity(v === 'compact' ? 'compact' : 'comfortable')}
             options={[
               { value: 'comfortable', label: t('table.comfortable') },
               { value: 'compact', label: t('table.compact') },

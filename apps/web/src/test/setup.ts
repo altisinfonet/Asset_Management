@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
+import { LIST_LAYOUT_KEY } from '@/lib/registry/asset-view';
 import { server } from '@/mocks/server';
 import { resetMockState } from '@/mocks/state';
 
@@ -16,6 +17,12 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
 afterEach(() => {
   server.resetHandlers();
   resetMockState();
+  // the asset list remembers its columns and density in this browser (AT-024): not from test to test
+  try {
+    window.localStorage.removeItem(LIST_LAYOUT_KEY);
+  } catch {
+    // a node-environment test has no window
+  }
 });
 afterAll(() => server.close());
 

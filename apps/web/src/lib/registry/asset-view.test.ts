@@ -1,14 +1,21 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_COLUMNS,
+  LIST_LAYOUT_KEY,
+  MAX_LINKED_PAGE,
   SAVED_VIEWS_KEY,
   defaultViewState,
   hasActiveFilters,
+  linkFromState,
+  pageFromLink,
+  readListLayout,
   readSavedViews,
   sanitiseState,
   stateFromLink,
   toAssetQuery,
+  writeListLayout,
 } from './asset-view';
+import { routes } from '@/lib/routes';
 
 describe('assets list state', () => {
   it('the default view has no filters and the default columns', () => {
@@ -145,6 +152,75 @@ describe('assets list state', () => {
   it('a custom field filter without a value is not sent', () => {
     const query = toAssetQuery({ ...defaultViewState(), cf: { key: 'x', value: '' } });
     expect(query.cf).toBeUndefined();
+  });
+});
+
+describe('the list address (AT-019)', () => {
+  it('writes search, filters, sort and page, and reads them back', () => {
+    const state = {
+      ...defaultViewState(),
+      q: ' lap ',
+      status_id: 's1',
+      category_id: 'c1',
+      location_id: 'l1',
+      include_sublocations: false,
+      assigned: 'no' as const,
+      archived: 'include' as const,
+      cf: { key: 'screen_size', value: '14' },
+      sort: '-asset_tag',
+    };
+    const link = linkFromState(state, 3);
+    expect(link.toString()).toBe(
+      'q=lap&status=s1&category=c1&location=l1&sublocations=0&assigned=no&archived=include&cf=screen_size&cf_value=14&sort=-asset_tag&page=3',
+    );
+    expect(stateFromLink(link)).toEqual({ ...state, q: 'lap' });
+    expect(pageFromLink(link)).toBe(3);
+  });
+
+  it('the default list has a plain address', () => {
+    expect(linkFromState(defaultViewState()).toString()).toBe('');
+    expect(linkFromState(defaultViewState(), 1).toString()).toBe('');
+    // the dashboard and model stock links keep their names
+    const tile = { ...defaultViewState(), state_type: 'deployable' as const, overdue: true };
+    expect(linkFromState(tile).toString()).toBe('state_type=deployable&overdue=1');
+    const stock = routes.assetsFiltered({
+      location: 'l1',
+      model: 'm1',
+      stateType: 'deployable',
+      archived: 'only',
+    });
+    expect(`/assets?${linkFromState(stateFromLink(new URL(stock, 'http://x').searchParams))}`).toBe(
+      stock,
+    );
+  });
+
+  it('ignores a made-up sort, page or custom field key', () => {
+    const params = new URLSearchParams('sort=-password&page=-2&cf=%3Cscript%3E&cf_value=x');
+    expect(stateFromLink(params)).toEqual(defaultViewState());
+    expect(pageFromLink(params)).toBe(1);
+    expect(pageFromLink(new URLSearchParams('page=2.5'))).toBe(1);
+    expect(pageFromLink(new URLSearchParams('page=99999'))).toBe(MAX_LINKED_PAGE);
+    expect(stateFromLink(new URLSearchParams('sort=-warranty_end')).sort).toBe('-warranty_end');
+  });
+});
+
+describe('the columns and density this browser keeps (AT-024)', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it('reads back what was written, and nothing from a tampered value', () => {
+    expect(readListLayout()).toBeNull();
+    writeListLayout({ columns: ['tag', 'serial', 'cf:screen_size'], density: 'compact' });
+    expect(readListLayout()).toEqual({
+      columns: ['tag', 'serial', 'cf:screen_size'],
+      density: 'compact',
+    });
+    window.localStorage.setItem(
+      LIST_LAYOUT_KEY,
+      JSON.stringify({ columns: ['<script>'], density: 'tiny' }),
+    );
+    expect(readListLayout()).toEqual({ columns: DEFAULT_COLUMNS, density: 'comfortable' });
+    window.localStorage.setItem(LIST_LAYOUT_KEY, '{not json');
+    expect(readListLayout()).toBeNull();
   });
 });
 

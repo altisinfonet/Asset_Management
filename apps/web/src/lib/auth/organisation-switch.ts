@@ -1,4 +1,5 @@
 import { RECENT_STORAGE_KEY } from '@/lib/recent-items';
+import { LIST_LAYOUT_KEY } from '@/lib/registry/asset-view';
 
 /**
  * Switch organisation (M4-TOPS-02, ED-59): what the browser forgets when the person moves to another
@@ -8,12 +9,16 @@ import { RECENT_STORAGE_KEY } from '@/lib/recent-items';
  * loads the app again from `/` (a full page load), so no query cache, ETag, form draft, scan panel or
  * other in-memory state of the previous organisation survives. What this browser keeps in its own
  * storage about the previous organisation is removed here: the command palette's recent assets, the
- * loaner desk's pool and the stocktake count plans. Preferences that are not organisation data (theme,
+ * loaner desk's pool, the asset list's columns (custom field keys, AT-024) and the stocktake count plans. Preferences that are not organisation data (theme,
  * sidebar, label template choice) stay.
  */
 
 /** localStorage keys holding the current organisation's ids or asset tags. */
-export const ORGANISATION_LOCAL_KEYS = [RECENT_STORAGE_KEY, 'at-loaner-desk-pool'] as const;
+export const ORGANISATION_LOCAL_KEYS = [
+  RECENT_STORAGE_KEY,
+  'at-loaner-desk-pool',
+  LIST_LAYOUT_KEY,
+] as const;
 /** sessionStorage key prefixes holding the current organisation's data (stocktake count plans). */
 export const ORGANISATION_SESSION_PREFIXES = ['at-stocktake-plan:'] as const;
 /** Written by the tab that switched; every other tab of the browser hears it (`storage` event). */

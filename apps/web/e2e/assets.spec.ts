@@ -136,10 +136,56 @@ test.describe('assets list (M1-WEB-07)', () => {
     await save.getByRole('button', { name: 'Save view' }).click();
     await expect(page.getByRole('combobox', { name: 'View' })).toContainText('Laptops');
 
-    await page.reload();
+    // a fresh visit (the address of a reload keeps the filter, AT-019); the columns stay (AT-024)
+    await page.goto('/assets');
     await expect(range(page)).toHaveText('Showing 1-50 of 195');
     await choose(page, 'View', 'Laptops');
     await expect(range(page)).toHaveText('Showing 1-39 of 39');
+    await expect(page.getByRole('columnheader', { name: 'Serial' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Model' })).toHaveCount(0);
+  });
+
+  test('sort, page and search are in the address: a reload or a copied link opens the same rows (AT-019)', async ({
+    page,
+  }) => {
+    await page.goto('/assets');
+    await expect(range(page)).toHaveText('Showing 1-50 of 195');
+    await page.getByRole('columnheader', { name: /Tag/ }).getByRole('button').click();
+    await expect(page).toHaveURL(/\/assets\/?\?sort=asset_tag$/);
+    await page.getByRole('button', { name: 'Next page' }).click();
+    await expect(range(page)).toHaveText('Showing 51-100 of 195');
+    await expect(page).toHaveURL(/\?sort=asset_tag&page=2$/);
+
+    await page.reload();
+    await expect(range(page)).toHaveText('Showing 51-100 of 195');
+    await expect(page.getByRole('columnheader', { name: /Tag/ })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    await page.getByRole('button', { name: 'Previous page' }).click();
+    await expect(page.getByRole('row').nth(1)).toContainText('AT-00001');
+
+    // a copied link with a search opens filtered
+    const copied = new URL(page.url());
+    copied.searchParams.set('q', 'LAP-0002');
+    await page.goto(copied.pathname + copied.search);
+    await expect(range(page)).toHaveText('Showing 1-10 of 10');
+    await expect(page.getByPlaceholder('Tag, serial or name')).toHaveValue('LAP-0002');
+  });
+
+  test('the columns and the density survive a reload (AT-024)', async ({ page }) => {
+    await page.goto('/assets');
+    await expect(range(page)).toHaveText('Showing 1-50 of 195');
+    await choose(page, 'Row density', 'Compact');
+    await page.getByRole('button', { name: 'Columns' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Columns' });
+    await dialog.getByRole('checkbox', { name: 'Model' }).click();
+    await dialog.getByRole('checkbox', { name: 'Serial' }).click();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+
+    await page.reload();
+    await expect(range(page)).toHaveText('Showing 1-50 of 195');
+    await expect(page.getByRole('combobox', { name: 'Row density' })).toContainText('Compact');
     await expect(page.getByRole('columnheader', { name: 'Serial' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Model' })).toHaveCount(0);
   });

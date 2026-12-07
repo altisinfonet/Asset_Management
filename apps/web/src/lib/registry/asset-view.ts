@@ -160,18 +160,113 @@ export function defaultViewState(): AssetViewState {
 export function stateFromLink(params: { get(name: string): string | null }): AssetViewState {
   const overdue = params.get('overdue');
   const archived = params.get('archived');
+  const assigned = params.get('assigned');
+  const cfKey = params.get('cf') ?? '';
+  const sort = params.get('sort') ?? '';
   return {
     ...defaultViewState(),
+    // AT-019: what the list writes back to its address (search, filters, sort; `linkFromState`)
+    q: (params.get('q') ?? '').slice(0, 200),
+    status_id: params.get('status') ?? '',
+    category_id: params.get('category') ?? '',
     location_id: params.get('location') ?? '',
+    include_sublocations: params.get('sublocations') !== '0',
     department_id: params.get('department') ?? '',
     person_id: params.get('person') ?? '',
     model_id: params.get('model_id') ?? '',
     state_type: stateTypeFromLink(params.get('state_type')),
-    assigned: params.get('assigned') === 'yes' ? 'yes' : '',
+    assigned: assigned === 'yes' || assigned === 'no' ? assigned : '',
     overdue: overdue === '1' || overdue === 'true',
     archived: archived === 'only' || archived === 'include' ? archived : 'exclude',
     receipt_id: params.get('receipt_id') ?? '',
+    cf: /^[a-z0-9_]{1,40}$/.test(cfKey)
+      ? { key: cfKey, value: params.get('cf_value') ?? '' }
+      : null,
+    sort: SORTABLE_KEYS.has(sort.replace(/^-/, '')) ? sort : '',
   };
+}
+
+const SORTABLE_KEYS = new Set<string>(Object.values(SORT_KEY_BY_COLUMN));
+
+/** The deepest page a link restores (each page before it is read once to find its cursor). */
+export const MAX_LINKED_PAGE = 100;
+
+/** The page of a list link (`?page=3`), 1 when absent or not a sensible number. */
+export function pageFromLink(params: { get(name: string): string | null }): number {
+  const page = Number(params.get('page'));
+  return Number.isInteger(page) && page > 1 ? Math.min(page, MAX_LINKED_PAGE) : 1;
+}
+
+/**
+ * The address of the list as it is now (AT-019): search, filters, sort and page, so a reload or a
+ * copied link opens the same rows. The columns and the density are this browser's layout, not part of
+ * the address (`readListLayout`). The parameter names are those of `stateFromLink`.
+ */
+export function linkFromState(state: AssetViewState, page = 1): URLSearchParams {
+  const params = new URLSearchParams();
+  const set = (name: string, value: string | false | null | undefined) => {
+    if (value) params.set(name, value);
+  };
+  set('q', state.q.trim());
+  set('status', state.status_id);
+  set('category', state.category_id);
+  // then in the order of `routes.assetsFiltered`, so the links into the list are already its address
+  set('location', state.location_id);
+  set('sublocations', !!state.location_id && !state.include_sublocations && '0');
+  set('department', state.department_id);
+  set('person', state.person_id);
+  set('model_id', state.model_id);
+  set('state_type', state.state_type);
+  set('assigned', state.assigned);
+  set('overdue', state.overdue && '1');
+  set('archived', state.archived !== 'exclude' && state.archived);
+  set('receipt_id', state.receipt_id);
+  if (state.cf?.key) {
+    params.set('cf', state.cf.key);
+    set('cf_value', state.cf.value);
+  }
+  set('sort', state.sort);
+  set('page', page > 1 && String(page));
+  return params;
+}
+
+// ---- the columns and density this browser keeps (AT-024) ---------------------------------------------
+
+export type ListDensity = 'comfortable' | 'compact';
+
+export interface ListLayout {
+  columns: string[];
+  density: ListDensity;
+}
+
+/**
+ * Where this browser keeps the list's columns and density (AT-024), a convenience like the sidebar
+ * state: a saved view still carries its own columns. Custom field columns are organisation data, so
+ * the key is forgotten on Switch organisation (`ORGANISATION_LOCAL_KEYS`).
+ */
+export const LIST_LAYOUT_KEY = 'at-asset-list-layout';
+
+/** The stored layout, or null when there is none (or storage is unavailable or tampered with). */
+export function readListLayout(): ListLayout | null {
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem(LIST_LAYOUT_KEY) ?? 'null');
+    if (typeof raw !== 'object' || raw === null) return null;
+    const record = raw as Record<string, unknown>;
+    return {
+      columns: sanitiseState({ columns: record.columns }).columns,
+      density: record.density === 'compact' ? 'compact' : 'comfortable',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeListLayout(layout: ListLayout): void {
+  try {
+    window.localStorage.setItem(LIST_LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    // storage unavailable: the layout lasts until the page is left
+  }
 }
 
 export function hasActiveFilters(state: AssetViewState): boolean {

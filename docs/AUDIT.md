@@ -162,6 +162,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.59 | 2026-12-04 | Full data export (M4-SHA-02, unreleased, in 0.4.0) | Settings > Data export for organisation-wide Administrators: one zip with README, manifest, a CSV and JSON for 36 tables (audit log 365 days), import files that round-trip into a new organisation through the M2 importers, the original files; worker reads under RLS, streams to disk, progress in separate transactions, signed links audited, deleted after 7 days; every table classified, no secrets, no other organisation's rows (tested); migration 0260; ED-63; API unit 731, API e2e 939/939 direct and 939/939 through PgBouncer (0 skipped), web unit 1083, web mock e2e 934, turbo 24/24; 10,000 assets exported in about 2 s (2.9 MB) |
 | B.60 | 2026-12-04 | Automated run of the 0.4.0 checklist (no version) | Every section of the M4 checklist on a stack upgraded from `1f85655` (before 0232) with `docker compose up -d --build`, the web with Playwright and Chrome, the phone steps through a new walk of the real app (both fetch variants, airplane mode by the chaos proxy), operator step 21 waited out; database roles 21 OK, operator console 23 OK and 1 Not OK (a suspended organisation: sign-in says "You do not have access to this.", an open session says the server did not answer), switch organisation 29 OK, first-run set-up 19 OK, data export 17 OK (screen 150 KB vs mail 147 KB); 17 checklist lines corrected; no app code changed |
 | B.62 | 2026-12-07 | Security review before real users (M4-SHA-04, ED-65; unreleased, in 0.4.0) | Four fresh reviewers by area, every finding reproduced by a failing test: 1 High (email change + Switch organisation = takeover of another organisation's login), 5 Medium, 5 Low fixed (migration 0280); 3 Low deferred, founder items listed; ASVS L2 self-assessment; threat model for the hosted beta; scans clean; interim external test recommended (F-29) |
+| B.64 | 2026-12-07 | Automated run of the 0.5.1 checklist, software licences (no version) | Steps 1-22 with 2a on a stack upgraded from `9e3c6bc` with `docker compose up -d --build` (demo licences: 13 added for Acme and Globex), the web with Playwright and Chrome, the CLI steps as written; 21 OK, 1 Not OK (19: the import's Match columns shows the licence key in clear, kept in the job's samples after the commit); 5 checklist lines corrected; no app code changed |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -3068,6 +3069,33 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   assigned)` for Acme and Globex; a second `up -d --build`: `0 added`, still 26 licences and 396 seat rows; the API
   revealed a seeded key and listed Visual Studio under **Over-assigned only**. turbo `lint typecheck test build` 24/24,
   `format:check` clean, migration classifier OK (no new migration).
+
+### B.64 Automated run of the 0.5.1 checklist (software licences) - 2026-12-07 (no version)
+
+- **Scope:** `main` `e1f25fa`; the [0.5.1 checklist](acceptance/m5-checklist.md), section "software licences",
+  steps 1-22 with 2a, by the method of B.60; [run file](acceptance/m5-checklist-run-2026-12-07.md). No API, web or app
+  code changed.
+- **Method:** compose project `atm5run` (ports 60500-60990, own env file, ClamAV on), first built from `9e3c6bc`
+  (licences and migration 0300, no demo licences) and seeded (0 licences), then upgraded on `main` with `docker
+  compose up -d --build` once: migrate exit 0, "no pending migrations", "demo licences: 13 added (195 seats
+  assigned)" for Acme and Globex. Web: the production export behind `serve-static.mjs --proxy`, Playwright with
+  Chrome, the owner's TOTP code from the setup key; the CLI steps (8, 15, 17) as written with `-p` and `--env-file`;
+  the data export unzipped and searched for the keys. The stack was removed afterwards (`down -v --rmi local`).
+- **Results:** **21 OK, 1 Not OK** (19), step 22 a note; the upgrade and demo top-up OK.
+- **Found (reported, not fixed):** (1) the import's **Match columns** shows a licence key in clear (Examples, First
+  rows of your file), and `GET /v1/imports/{id}` keeps returning it in `profile[].samples` / `samples` to importers
+  after the commit: `importDto` (`apps/api/src/importer/importer.service.ts`) does not apply `secretColumns` /
+  `maskCells`, which mask only the row reports and the error report; the commit leaves the profile until the 30-day
+  purge. A Viewer gets neither. Not checked for a site-limited importer. Observations: on the upgrade day the demo
+  licence alerts come only from the CLI (the pre-upgrade scheduler had used the day's `expiry-alerts` slot; guide 14
+  says the scheduler raises them "when it starts"); plural forms ("All 1 seats", "1 seats are in use"); ISO dates in
+  the bell's sentences; no Publisher column on the Licences list.
+- **Checklist text corrected:** 2a (the duplicate text "This value is already in use.", the model form's own
+  message); 15 (on a stack topped up that day: 4 licence and 3 warranty alerts, "Adobe Creative Cloud All Apps", not
+  the step-2 licence); 19 (**Continue**, the dry run runs by itself, **Import 2 rows**; no screen shows a key column,
+  `[hidden]` is in **Download error report**); 20 (**Import 1 row**, the licence found by its exact name); 21 (as the
+  owner: the Asset manager has no **Data export**).
+- **Not verifiable here:** the look of the screens in light and dark by eye 👤, the phone (no licences on it yet).
 
 ## C. Open items
 

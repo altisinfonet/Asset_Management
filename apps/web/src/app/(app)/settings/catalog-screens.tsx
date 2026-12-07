@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Building2, Cpu, Factory, Hash, Tags } from 'lucide-
 import { useMemo, useState } from 'react';
 import { CatalogScreen } from '@/components/registry/catalog-screen';
 import { FormDialog, type FormFieldSpec } from '@/components/registry/form-dialog';
+import { useNewManufacturer } from '@/components/registry/new-manufacturer';
 import { SectionHeader } from '@/components/registry/section-header';
 import { useEditor, useRunner } from '@/components/registry/use-runner';
 import { StatusBadge } from '@/components/ui/badge';
@@ -180,6 +181,8 @@ export function ModelsScreen() {
   const categories = useCategories();
   const [search, setSearch] = useState('');
   const [manufacturer, setManufacturer] = useState('all');
+  // "+ New manufacturer" beside the form's manufacturer field (founder request 2026-12-07)
+  const newManufacturer = useNewManufacturer('manufacturer');
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -206,9 +209,13 @@ export function ModelsScreen() {
     {
       name: 'manufacturer_id',
       label: t('models.form.manufacturer'),
-      kind: 'select',
-      emptyLabel: t('common.none'),
-      options: (manufacturers.data ?? []).map((m) => ({ value: m.id, label: m.name })),
+      kind: 'custom',
+      render: (ctx) =>
+        newManufacturer.renderField(
+          ctx,
+          (manufacturers.data ?? []).map((m) => ({ value: m.id, label: m.name })),
+          t('common.none'),
+        ),
     },
     { name: 'model_number', label: t('models.form.modelNumber'), kind: 'text', mono: true },
     {
@@ -248,89 +255,96 @@ export function ModelsScreen() {
   });
 
   return (
-    <CatalogScreen<AssetModel>
-      section="models"
-      title={t('settings.sections.models')}
-      description={t('models.description')}
-      icon={Cpu}
-      tableLabel={t('models.tableLabel')}
-      newLabel={t('models.new')}
-      editTitle={t('models.editTitle')}
-      createLabel={t('models.create')}
-      emptyTitle={t('models.emptyTitle')}
-      emptyDescription={t('models.emptyDescription')}
-      rows={rows}
-      loading={models.isLoading}
-      error={models.error}
-      toolbar={
-        <div className="mb-3 flex flex-wrap items-end gap-3">
-          <label className="flex min-w-56 flex-col gap-1.5 text-sm font-medium">
-            {t('common.search')}
-            <Input
-              type="search"
-              value={search}
-              placeholder={t('models.searchPlaceholder')}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          <label className="flex min-w-56 flex-col gap-1.5 text-sm font-medium">
-            {t('models.form.manufacturer')}
-            <Select
-              aria-label={t('models.form.manufacturer')}
-              value={manufacturer}
-              onValueChange={setManufacturer}
-              options={[
-                { value: 'all', label: t('common.all') },
-                ...(manufacturers.data ?? []).map((m) => ({ value: m.id, label: m.name })),
-              ]}
-            />
-          </label>
-        </div>
-      }
-      columns={[
-        {
-          id: 'manufacturer',
-          header: t('models.columns.manufacturer'),
-          cell: (r) => mName(r.manufacturer_id),
-        },
-        { id: 'name', header: t('models.columns.name'), cell: (r) => r.name },
-        {
-          id: 'number',
-          header: t('models.columns.number'),
-          mono: true,
-          cell: (r) => r.model_number ?? '',
-        },
-        { id: 'category', header: t('models.columns.category'), cell: (r) => cName(r.category_id) },
-        { id: 'eol', header: t('models.columns.eol'), cell: (r) => r.eol_date ?? '' },
-        {
-          id: 'depr',
-          header: t('models.columns.depreciation'),
-          align: 'end',
-          cell: (r) =>
-            r.default_depreciation_months == null
-              ? ''
-              : t('models.months', { count: r.default_depreciation_months }),
-        },
-      ]}
-      fields={fields}
-      rowName={(r) => r.name}
-      toInitial={(r) => ({
-        name: r?.name ?? '',
-        category_id: r?.category_id ?? '',
-        manufacturer_id: r?.manufacturer_id ?? '',
-        model_number: r?.model_number ?? '',
-        default_depreciation_months: r?.default_depreciation_months?.toString() ?? '',
-        eol_date: r?.eol_date ?? '',
-        min_in_stock: r?.min_in_stock?.toString() ?? '',
-      })}
-      get={modelsApi.get}
-      create={(v) => modelsApi.create(body(v))}
-      update={(id, v, etag) => modelsApi.update(id, body(v), etag)}
-      archive={(id) => modelsApi.archive(id)}
-      archiveTitle={(name) => t('models.archiveTitle', { name })}
-      archiveDescription={t('models.archiveDescription')}
-      archivedToast={t('models.archived')}
-    />
+    <>
+      <CatalogScreen<AssetModel>
+        section="models"
+        title={t('settings.sections.models')}
+        description={t('models.description')}
+        icon={Cpu}
+        tableLabel={t('models.tableLabel')}
+        newLabel={t('models.new')}
+        editTitle={t('models.editTitle')}
+        createLabel={t('models.create')}
+        emptyTitle={t('models.emptyTitle')}
+        emptyDescription={t('models.emptyDescription')}
+        rows={rows}
+        loading={models.isLoading}
+        error={models.error}
+        toolbar={
+          <div className="mb-3 flex flex-wrap items-end gap-3">
+            <label className="flex min-w-56 flex-col gap-1.5 text-sm font-medium">
+              {t('common.search')}
+              <Input
+                type="search"
+                value={search}
+                placeholder={t('models.searchPlaceholder')}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+            <label className="flex min-w-56 flex-col gap-1.5 text-sm font-medium">
+              {t('models.form.manufacturer')}
+              <Select
+                aria-label={t('models.form.manufacturer')}
+                value={manufacturer}
+                onValueChange={setManufacturer}
+                options={[
+                  { value: 'all', label: t('common.all') },
+                  ...(manufacturers.data ?? []).map((m) => ({ value: m.id, label: m.name })),
+                ]}
+              />
+            </label>
+          </div>
+        }
+        columns={[
+          {
+            id: 'manufacturer',
+            header: t('models.columns.manufacturer'),
+            cell: (r) => mName(r.manufacturer_id),
+          },
+          { id: 'name', header: t('models.columns.name'), cell: (r) => r.name },
+          {
+            id: 'number',
+            header: t('models.columns.number'),
+            mono: true,
+            cell: (r) => r.model_number ?? '',
+          },
+          {
+            id: 'category',
+            header: t('models.columns.category'),
+            cell: (r) => cName(r.category_id),
+          },
+          { id: 'eol', header: t('models.columns.eol'), cell: (r) => r.eol_date ?? '' },
+          {
+            id: 'depr',
+            header: t('models.columns.depreciation'),
+            align: 'end',
+            cell: (r) =>
+              r.default_depreciation_months == null
+                ? ''
+                : t('models.months', { count: r.default_depreciation_months }),
+          },
+        ]}
+        fields={fields}
+        rowName={(r) => r.name}
+        toInitial={(r) => ({
+          name: r?.name ?? '',
+          category_id: r?.category_id ?? '',
+          manufacturer_id: r?.manufacturer_id ?? '',
+          model_number: r?.model_number ?? '',
+          default_depreciation_months: r?.default_depreciation_months?.toString() ?? '',
+          eol_date: r?.eol_date ?? '',
+          min_in_stock: r?.min_in_stock?.toString() ?? '',
+        })}
+        get={modelsApi.get}
+        create={(v) => modelsApi.create(body(v))}
+        update={(id, v, etag) => modelsApi.update(id, body(v), etag)}
+        archive={(id) => modelsApi.archive(id)}
+        archiveTitle={(name) => t('models.archiveTitle', { name })}
+        archiveDescription={t('models.archiveDescription')}
+        archivedToast={t('models.archived')}
+      />
+      {newManufacturer.dialog}
+    </>
   );
 }
 

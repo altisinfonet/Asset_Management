@@ -153,6 +153,26 @@ test.describe('models, manufacturers, status labels, tag numbering, vendors (M1-
     await expect(confirm.getByRole('alert')).toContainText('Still in use by');
   });
 
+  test('the model form creates a manufacturer and selects it (founder request 2026-12-07)', async ({
+    page,
+  }) => {
+    await page.goto('/settings/models');
+    await page.getByRole('button', { name: 'New model' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New model' });
+    await dialog.getByLabel(/^Model name/).fill('Pixel Tablet');
+    await choose(page, /^Category/, 'Tablet');
+    await dialog.getByRole('button', { name: 'New manufacturer' }).click();
+    const small = page.getByRole('dialog', { name: 'New manufacturer' });
+    await small.getByLabel(/^Name/).fill('Google');
+    await small.getByRole('button', { name: 'Create manufacturer' }).click();
+    await expect(small).toBeHidden();
+    const manufacturer = dialog.getByRole('combobox', { name: /^Manufacturer/ });
+    await expect(manufacturer).toHaveText('Google');
+    await expect(manufacturer).toBeFocused();
+    await dialog.getByRole('button', { name: 'Create model' }).click();
+    await expect(page.getByRole('row', { name: /Pixel Tablet/ })).toContainText('Google');
+  });
+
   test('status labels: create, rename only (state type is fixed), default and ordering', async ({
     page,
   }) => {

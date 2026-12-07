@@ -430,6 +430,24 @@ export const registryMessages = {
     archived: 'Manufacturer archived.',
     emptyTitle: 'No manufacturers yet',
     emptyDescription: 'Add the makers of the equipment you track.',
+    // "+ New manufacturer" / "+ New publisher" next to a manufacturer field (model and licence forms)
+    quick: {
+      name: 'Name',
+      manufacturer: {
+        button: 'New manufacturer',
+        title: 'New manufacturer',
+        hint: 'Add the website and support details later in Settings > Manufacturers.',
+        create: 'Create manufacturer',
+        created: 'Manufacturer "{name}" added.',
+      },
+      publisher: {
+        button: 'New publisher',
+        title: 'New publisher',
+        hint: 'Publishers are kept in Settings > Manufacturers.',
+        create: 'Create publisher',
+        created: 'Publisher "{name}" added.',
+      },
+    },
   },
   models: {
     description: 'Models are templates: manufacturer, category and defaults for new assets.',

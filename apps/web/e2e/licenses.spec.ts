@@ -66,6 +66,32 @@ test.describe('licences', () => {
     await expect(page.getByTestId('license-key')).toHaveCount(0);
   });
 
+  test('the licence form creates a publisher and selects it (founder request 2026-12-07)', async ({
+    page,
+  }) => {
+    await page.goto('/licenses');
+    await page.getByRole('button', { name: 'New licence' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New licence' });
+    await dialog.getByRole('textbox', { name: /^Product/ }).fill('Figma Professional');
+    await dialog.getByRole('button', { name: 'New publisher' }).click();
+    const small = page.getByRole('dialog', { name: 'New publisher' });
+    await expect(small).toContainText('Publishers are kept in Settings > Manufacturers.');
+    // a name already in use is refused on the field
+    await small.getByLabel(/^Name/).fill('Dell');
+    await small.getByRole('button', { name: 'Create publisher' }).click();
+    await expect(small.getByLabel(/^Name/)).toHaveAttribute('aria-invalid', 'true');
+    await small.getByLabel(/^Name/).fill('Figma');
+    await small.getByRole('button', { name: 'Create publisher' }).click();
+    await expect(small).toBeHidden();
+    // the licence form stays open with the new publisher chosen, and the field has the focus
+    const publisher = dialog.getByRole('combobox', { name: /^Publisher/ });
+    await expect(publisher).toHaveText('Figma');
+    await expect(publisher).toBeFocused();
+    await dialog.getByRole('button', { name: 'Create licence' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Figma Professional' })).toBeVisible();
+    await expect(page.getByText('Figma', { exact: true }).first()).toBeVisible();
+  });
+
   test('assigns seats to a person and to a device, frees one into the history', async ({
     page,
   }) => {
@@ -148,6 +174,19 @@ for (const scheme of ['light', 'dark'] as const) {
     await openLicense(page, OFFICE);
     await page.getByRole('button', { name: 'Show key' }).click();
     await expect(page.getByTestId('license-key')).toBeVisible();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test(`axe: new publisher dialog (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto('/licenses');
+    await page.getByRole('button', { name: 'New licence' }).click();
+    await page
+      .getByRole('dialog', { name: 'New licence' })
+      .getByRole('button', { name: 'New publisher' })
+      .click();
+    await expect(page.getByRole('dialog', { name: 'New publisher' })).toBeVisible();
     await settled(page);
     expect(await violations(page)).toEqual([]);
   });

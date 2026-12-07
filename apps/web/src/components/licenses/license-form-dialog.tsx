@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { FormDialog, type FormFieldSpec, type FormValues } from '@/components/registry/form-dialog';
+import { useNewManufacturer } from '@/components/registry/new-manufacturer';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
@@ -62,6 +63,9 @@ export function LicenseFormDialog({
   const { me } = useAuth();
   const editing = !!license;
   const currency = license?.purchase_cost?.currency ?? me?.tenant?.base_currency ?? 'USD';
+  // "+ New publisher": a publisher is a manufacturer (kept in Settings > Manufacturers)
+  const newPublisher = useNewManufacturer('publisher');
+  const renderPublisher = newPublisher.renderField;
 
   const fields = useMemo<FormFieldSpec[]>(
     () => [
@@ -116,9 +120,13 @@ export function LicenseFormDialog({
       {
         name: 'manufacturer_id',
         label: t('licenseForm.publisher'),
-        kind: 'select',
-        emptyLabel: t('licenseForm.none'),
-        options: lookups.manufacturers.map((m) => ({ value: m.id, label: m.name })),
+        kind: 'custom',
+        render: (ctx) =>
+          renderPublisher(
+            ctx,
+            lookups.manufacturers.map((m) => ({ value: m.id, label: m.name })),
+            t('licenseForm.none'),
+          ),
       },
       {
         name: 'vendor_id',
@@ -164,6 +172,7 @@ export function LicenseFormDialog({
       lookups.vendors,
       categories.data,
       currency,
+      renderPublisher,
     ],
   );
 
@@ -218,19 +227,22 @@ export function LicenseFormDialog({
   };
 
   return (
-    <FormDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      size="lg"
-      title={
-        editing
-          ? t('licenseForm.editTitle', { name: license?.name ?? '' })
-          : t('licenseForm.createTitle')
-      }
-      fields={fields}
-      initial={initial}
-      submitLabel={editing ? t('licenseForm.save') : t('licenseForm.create')}
-      onSubmit={submit}
-    />
+    <>
+      <FormDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        size="lg"
+        title={
+          editing
+            ? t('licenseForm.editTitle', { name: license?.name ?? '' })
+            : t('licenseForm.createTitle')
+        }
+        fields={fields}
+        initial={initial}
+        submitLabel={editing ? t('licenseForm.save') : t('licenseForm.create')}
+        onSubmit={submit}
+      />
+      {newPublisher.dialog}
+    </>
   );
 }

@@ -87,6 +87,11 @@ export interface FormDialogProps {
    * with it (the caller re-keys / re-initialises the dialog). Without it the stale notice has no button.
    */
   onReload?: () => void | Promise<void>;
+  /**
+   * Where focus goes when the dialog closes (call `event.preventDefault()` and focus something);
+   * by default it returns to the button that opened the dialog.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -107,6 +112,7 @@ export function FormDialog({
   footerNote,
   onChange,
   onReload,
+  onCloseAutoFocus,
 }: FormDialogProps) {
   const t = useT();
   const [values, setValues] = useState<FormValues>(initial);
@@ -214,7 +220,7 @@ export function FormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size={size}>
+      <DialogContent size={size} onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description ? (

@@ -219,7 +219,13 @@ test('Settings opens on the Organisation page with the organisation name', async
   const me = (await api<{ tenant: { name: string } }>(page, 'GET', '/v1/auth/me')).json;
   await page.goto('/settings/organisation');
   await expect(page.getByRole('heading', { name: 'Organisation' })).toBeVisible();
-  await expect(page.getByTestId('org-name')).toHaveText(me.tenant.name);
+  // An organisation-wide Administrator edits the name in place since 0.4.0 (ED-60); others read it.
+  await expect(page.getByTestId('org-name-input').or(page.getByTestId('org-name'))).toBeVisible();
+  if (await page.getByTestId('org-name-input').count()) {
+    await expect(page.getByTestId('org-name-input')).toHaveValue(me.tenant.name);
+  } else {
+    await expect(page.getByTestId('org-name')).toHaveText(me.tenant.name);
+  }
   await expect(page.getByText(/not built yet/)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Files and photos' })).toBeVisible();
 });

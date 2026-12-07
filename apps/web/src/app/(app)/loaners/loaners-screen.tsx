@@ -325,14 +325,31 @@ function OverdueSection({ pools }: { pools: LoanerDashboardPool[] }) {
       id: 'device',
       header: t('loaners.overdue.columns.device'),
       sticky: true,
+      // AT-043: the name is shown on its own line, never joined to the tag by a comma that is left
+      // hanging when one of the two is missing
       cell: (row) => (
-        <Link
-          href={routes.assetView(row.asset_id)}
-          className="rounded-sm font-tag text-primary-text underline underline-offset-2"
-        >
-          {row.asset_tag}
-          {row.asset_name ? <span className="sr-only">{`, ${row.asset_name}`}</span> : null}
-        </Link>
+        <span className="flex flex-col">
+          {row.asset_tag ? (
+            <Link
+              href={routes.assetView(row.asset_id)}
+              className="rounded-sm font-tag text-primary-text underline underline-offset-2"
+            >
+              {row.asset_tag}
+            </Link>
+          ) : null}
+          {row.asset_name ? (
+            row.asset_tag ? (
+              <span className="text-sm text-muted">{row.asset_name}</span>
+            ) : (
+              <Link
+                href={routes.assetView(row.asset_id)}
+                className="rounded-sm text-primary-text underline underline-offset-2"
+              >
+                {row.asset_name}
+              </Link>
+            )
+          ) : null}
+        </span>
       ),
     },
     {

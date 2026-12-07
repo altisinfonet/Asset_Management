@@ -79,6 +79,12 @@ describe('loaner dashboard', () => {
     const mail = within(row).queryByRole('link', { name: /@/ });
     if (mail) expect(mail.getAttribute('href')).toMatch(/^mailto:/);
     expect(within(table).getAllByRole('row')).toHaveLength(2);
+    // AT-043: the device reads "tag" then "name", never with a comma left hanging
+    const device = within(row).getAllByRole('cell')[0]!;
+    const tag = within(device).getByRole('link', { name: /^AT-/ });
+    expect(tag.textContent).not.toContain(',');
+    expect(device.textContent).not.toMatch(/(^|\s),|,\s*$/);
+    expect(device.textContent).not.toContain(', ');
   });
 
   it('shows what happened lately, newest first', async () => {

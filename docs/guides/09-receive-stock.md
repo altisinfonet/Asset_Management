@@ -12,7 +12,9 @@ minimum per model warns you before the last ones go. The example is a delivery o
 ## Before you start
 
 - **The model must exist.** Models are set up in **Settings**, **Models** (a model belongs to a category, such as
-  Laptops, and its units get that category's tags, such as `LAP00201`). Receiving does not create models.
+  Laptops, and its units get that category's tags, such as `LAP00201`). Receiving does not create models. A maker
+  that is not listed yet can be added from the model form: press **New manufacturer** next to **Manufacturer**, type
+  the name and choose **Create manufacturer**; it is chosen for the model at once.
 - **One model per delivery.** A box with two models is two receipts: receive one, press **Receive more**, choose the
   other model.
 - **Every unit needs a serial number.** Each line of the form becomes one asset. A unit without a serial number is

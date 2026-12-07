@@ -21,7 +21,8 @@ Administrator limited to a site).
 ## Before you start
 
 - Optional: a licence category (**Settings > Categories**, kind **Licence**), a publisher (**Manufacturers**) and the
-  vendor you bought from (**Vendors**). You can add a licence without any of them.
+  vendor you bought from (**Vendors**). You can add a licence without any of them, and a missing publisher can be added
+  from the licence form itself (step 2 below).
 - The people and devices that will get seats are already in the tracker (guides 1 and 7).
 
 ## Steps
@@ -31,7 +32,10 @@ Administrator limited to a site).
 1. Open **Licences** in the menu and choose **New licence**.
 2. Fill in **Product** (for example "Adobe Creative Cloud") and **Seats** (how many people or devices may use it).
    Add the **Publisher**, **Vendor**, **Order number**, **Purchase date**, **Purchase cost** and **Expiry date** if you
-   have them. Leave **Expiry date** empty for a licence that does not end.
+   have them. Leave **Expiry date** empty for a licence that does not end. A publisher that is not in the list yet:
+   press **New publisher** next to **Publisher**, type the name and choose **Create publisher**. It is chosen for the
+   licence at once and kept in **Settings > Manufacturers** (a publisher is a manufacturer). The button is there for
+   people who may change the catalogue (Administrator and Asset manager).
 3. Paste the key into **Licence key** if there is one. It is stored encrypted and is never shown in a list.
 4. Choose **Create licence**.
 

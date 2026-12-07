@@ -73,6 +73,11 @@ Milestone M5, first release (M5-LIC-01..04). Not merged, not tagged. Decision ED
   shows as `[hidden]` in the results and the error file; seats by licence name and a person's email or employee
   number or a device's tag or serial.
 - Categories can be of kind **Licence** on the web (Settings > Categories).
+- **New publisher** and **New manufacturer** without leaving the form (founder request 2026-12-07): a button next to
+  **Publisher** in the licence form and next to **Manufacturer** in the model form (Settings > Models) opens a small
+  dialog asking for the name, creates the manufacturer (`POST /v1/manufacturers`, no API change) and chooses it in the
+  field, focus back on the field; a name already in use is refused on the dialog's field. Shown only to people who may
+  change the catalogue (`catalog:manage`), as **New category** in the accessory and consumable form (ED-43).
 
 ### Changed
 

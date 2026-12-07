@@ -18,7 +18,9 @@ test.describe('accessories', () => {
     await expect(page.getByRole('row', { name: /HDMI cable 2 m/ })).toContainText('Low stock');
     await expect(page.getByRole('row', { name: /Docking station/ })).toContainText('Out of stock');
     await expect(page.getByRole('row', { name: /USB-C charger/ })).toContainText('In stock');
-    await expect(page.getByTestId('stock-low-banner')).toHaveText('2 items are low on stock.');
+    await expect(page.getByTestId('stock-low-banner')).toHaveText(
+      'On this page: 1 low on stock, 1 out of stock.',
+    );
 
     await page.getByRole('checkbox', { name: 'Low stock only' }).click();
     await expect(page.getByTestId('stock-range')).toHaveText('Showing 1-2 of 2');

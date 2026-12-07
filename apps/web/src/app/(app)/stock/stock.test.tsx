@@ -36,8 +36,29 @@ describe('StockScreen: accessories', () => {
     ).toEqual(expect.arrayContaining(['42', '11', '31', 'In stock', '10']));
     expect(screen.getByRole('row', { name: /HDMI cable 2 m/ })).toHaveTextContent('Low stock');
     expect(screen.getByRole('row', { name: /Docking station/ })).toHaveTextContent('Out of stock');
-    expect(screen.getByTestId('stock-low-banner')).toHaveTextContent('2 items are low on stock.');
+    expect(screen.getByTestId('stock-low-banner')).toHaveTextContent(
+      'On this page: 1 low on stock, 1 out of stock.',
+    );
     await expectNoA11yViolations(container);
+  });
+
+  it('the low-stock banner counts the rows of this page, low and out of stock apart (AT-027)', async () => {
+    const user = userEvent.setup();
+    renderApp(<StockScreen />);
+    await screen.findByRole('row', { name: /HDMI cable 2 m/ });
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'HDMI');
+    await waitFor(() =>
+      expect(screen.getByTestId('stock-low-banner')).toHaveTextContent(
+        '1 item on this page is low on stock.',
+      ),
+    );
+    await user.clear(screen.getByRole('searchbox', { name: 'Search' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'Docking');
+    await waitFor(() =>
+      expect(screen.getByTestId('stock-low-banner')).toHaveTextContent(
+        '1 item on this page is out of stock.',
+      ),
+    );
   });
 
   it('filters to low stock and by search, with a way out of an empty result', async () => {

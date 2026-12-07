@@ -179,7 +179,9 @@ function StockList({ kind, onCreate }: { kind: StockKind; onCreate: () => void }
   const total = list.data?.page.total;
   const pageStart = cursors.length * PAGE_SIZE;
   const filtered = !!(filters.q || filters.category_id || filters.location_id || filters.low);
-  const lowCount = rows.filter((row) => levelOf(row, kind) !== 'ok').length;
+  // AT-027: what the banner counts is exactly the rows of this page, low and out of stock apart
+  const lowCount = rows.filter((row) => levelOf(row, kind) === 'low').length;
+  const outCount = rows.filter((row) => levelOf(row, kind) === 'out').length;
 
   const link = (row: Accessory | Consumable) => routes.stockView(kind, row.id);
 
@@ -383,10 +385,14 @@ function StockList({ kind, onCreate }: { kind: StockKind; onCreate: () => void }
           {t('stock.loadFailed')}
         </Banner>
       ) : null}
-      {!filters.low && lowCount > 0 ? (
+      {!filters.low && lowCount + outCount > 0 ? (
         <Banner tone="warning">
           <span data-testid="stock-low-banner">
-            {t('stock.lowStockBanner', { count: lowCount })}
+            {lowCount > 0 && outCount > 0
+              ? t('stock.lowAndOutBanner', { low: lowCount, out: outCount })
+              : lowCount > 0
+                ? t('stock.lowStockBanner', { count: lowCount })
+                : t('stock.outOfStockBanner', { count: outCount })}
           </span>
         </Banner>
       ) : null}

@@ -357,7 +357,7 @@ depends on `M6-INF-03` and `M6-INF-05`), so the servers come first:
 
 - **0.6.1 Public sign-up** — one Free organisation per person, quotas, the support console (`M6-TOPS-01`, `-03`,
   `-04`).
-- **0.6.2 Billing** — checkout, the asset meter, upgrades, failed payments and GST (`M6-BILL-01..04`). 👤 F-17.
+- **0.6.2 Billing** — checkout, the asset meter, upgrades, failed payments and GST (`M6-BILL-01..05`, incl. plans set by hand for invoiced customers). 👤 F-17.
 - **0.6.3 Google / Microsoft sign-in, SAML and SCIM** (`M4-SHA-01`, `M6-SSO-01..03`). 👤 F-18.
 - **0.6.4 The apps in the stores** — reviewer demo, submission, push notifications, over-the-air fixes
   (`M6-MOBL-01..04`). 👤 F-08, F-15, F-24.
@@ -1009,6 +1009,9 @@ alerts, restore drill and isolation tests from the beta are re-run; the go/no-go
    `M6-BILL-03` · Must · ⏳
 7. **Plan rule tests** — the same feature rules tested for paid plans and for a future self-hosted licence.
    `M6-BILL-04` · Must · ⏳
+8. **Plans set by hand for invoiced customers** — for Enterprise and other customers who pay by invoice, the
+   operator sets the plan, limits, add-ons and contract dates in the operator console; their billing page shows no card
+   form (plan decision 31: self-service for the many, hands-on for the few big ones). `M6-BILL-05` · ⏳
 
 ### Capacity
 

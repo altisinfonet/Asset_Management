@@ -57,7 +57,7 @@ import {
   RUNNING_STATES,
   optionsSchema,
 } from './types.js';
-import { normKey } from './values.js';
+import { normKey, ownEntry } from './values.js';
 import { RefServicesToken } from './tokens.js';
 import type { RefServices } from './refs.js';
 
@@ -1307,7 +1307,7 @@ export class ImportsService extends RegistryBase {
           count: g.n,
           suggestion,
           issue,
-          entry: valueMap[kind]?.[normKey(g.v)] ?? null,
+          entry: ownEntry(valueMap[kind], normKey(g.v)) ?? null,
         });
       }
       return {

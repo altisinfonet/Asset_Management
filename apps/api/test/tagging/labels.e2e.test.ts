@@ -15,6 +15,7 @@ import {
   unique,
 } from '../registry/support.js';
 import { uploadFile, drainJobs } from '../files/support.js';
+import { createScopedUser } from '../scoping/support.js';
 import { png } from '../support/file-fixtures.js';
 import {
   type PageRaster,
@@ -664,6 +665,43 @@ describe.skipIf(!dbEnabled)('labels (M2-TAG-02)', () => {
         '/logo_attachment_id',
         'not-found',
       );
+    });
+
+    it("a location-scoped user's logo is a picture they can read: never one outside their scope (SR-04, ED-65)", async () => {
+      const inside = (await T.admin.post('/v1/locations', { name: unique('Logo in') })).body;
+      const outside = (await T.admin.post('/v1/locations', { name: unique('Logo out') })).body;
+      const [mine] = await newAssets(1, { location_id: inside.id });
+      const [theirs] = await newAssets(1, { location_id: outside.id });
+      const scoped = await createScopedUser(h.app, T, 'tenant_admin', [inside.id as string]);
+      const upload = async (assetId: string) => {
+        const file = await uploadFile(
+          h,
+          T.admin,
+          T.tenantId,
+          { entity_type: 'asset', entity_id: assetId },
+          { filename: 'logo.png', content_type: 'image/png', body: await png(), kind: 'photo' },
+        );
+        await drainJobs(h);
+        return file.id as string;
+      };
+      const base = { template_key: 'letter-10up-qr', asset_ids: [mine!.id] };
+      // a picture of an asset in another site: looks missing, exactly like an unknown id
+      const foreign = await requestBatch(scoped.client, {
+        ...base,
+        logo_attachment_id: await upload(theirs!.id),
+      });
+      expect(foreign.status, foreign.raw).toBe(422);
+      expect(
+        (foreign.body.errors as Array<{ pointer: string; code?: string }>).find(
+          (e) => e.pointer === '/logo_attachment_id',
+        )?.code,
+      ).toBe('not-found');
+      // a picture inside the scope works
+      const own = await requestBatch(scoped.client, {
+        ...base,
+        logo_attachment_id: await upload(mine!.id),
+      });
+      expect(own.status, own.raw).toBe(202);
     });
 
     it('needs an Idempotency-Key, and a retry with the same key creates one batch', async () => {

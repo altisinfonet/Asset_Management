@@ -365,6 +365,12 @@ This table is the catalogue in `apps/api/src/auth/permissions.ts`; a unit test f
   `POST /v1/onboarding/start|dismiss`, `PUT /v1/onboarding/steps/{step}`). Every guide call answers the whole guide
   document, including the activation events (first asset, 100 assets not archived, first label sheet), each recorded
   once by the server; clients never write them.
+- **Security review (0.4.0, ED-65).** A data export (`/v1/data-exports*`) answers `403` to an API key on every
+  operation, whatever its scopes. `GET /v1/exports` and `GET /v1/exports/{id}` show only exports of resources the
+  caller can read now (others `404`). A label batch's `logo_attachment_id` must be inside a location-scoped caller's
+  scope (`422 not-found` otherwise). `PATCH /v1/users/{id}` with a new `email` ends every sign-in of the user (the
+  caller's own too when it is their address) and removes the login's password and open reset and invitation links.
+  Every answer carries `X-Content-Type-Options: nosniff` and, unless the route sets its own, `Cache-Control: no-store`.
 - **Search** returns each entity type only when the caller may read it (per-type permission), never a `403`.
 - The `audit:read` permission is reserved for the audit log endpoint, which is specified but not built yet
   (see [AUDIT.md](AUDIT.md)).

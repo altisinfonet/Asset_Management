@@ -1,6 +1,7 @@
 import { SpanKind, SpanStatusCode, context, trace, type Span } from '@opentelemetry/api';
 import type { FastifyInstance } from 'fastify';
 import { runWithRequestContext, type RequestContext } from '../context/request-context.js';
+import { maskSecretPath } from '../logging/secret-paths.js';
 import { httpDuration, httpRequests, statusClass } from './metrics.js';
 import { startSpan } from './tracing.js';
 
@@ -32,7 +33,7 @@ export function registerHttpObservability(fastify: FastifyInstance): void {
     request.requestContext = ctx;
     request.obsStart = process.hrtime.bigint();
     const span = startSpan(
-      `${request.method} ${request.url.split('?')[0]}`,
+      `${request.method} ${maskSecretPath(request.url.split('?')[0]!)}`,
       {
         'http.request.method': request.method,
         request_id: request.id,

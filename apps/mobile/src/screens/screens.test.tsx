@@ -65,7 +65,7 @@ describe('ConnectScreen', () => {
     expect(await screen.findByText(/Could not reach the server/)).toBeTruthy();
   });
 
-  it('connects at once with the address from a scanned setup QR, keeping the organisation', async () => {
+  it('a link or setup QR only fills in the address: nothing is contacted until the person taps Continue (SR-10)', async () => {
     const fetchFn = jest.fn(
       async (url: string) =>
         new Response(
@@ -81,11 +81,19 @@ describe('ConnectScreen', () => {
       <ConnectScreen
         initialUrl="https://assets.example.org"
         initialTenant="acme"
+        currentServerUrl="https://assets.mine.example"
         onConnected={onConnected}
         onScanQr={jest.fn()}
         fetchFn={fetchFn}
       />,
     );
+    // the address is shown, with what continuing would do to the current sign-in
+    expect(screen.getByTestId('server-url').props.value).toBe('https://assets.example.org');
+    expect(screen.getByText(/signs you out of https:\/\/assets\.mine\.example/)).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(onConnected).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('connect'));
     await waitFor(() =>
       expect(onConnected).toHaveBeenCalledWith(
         expect.objectContaining({ url: 'https://assets.example.org', tenant: 'acme' }),

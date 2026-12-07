@@ -250,6 +250,8 @@ export function SessionProvider({
     generation,
     async connect(s) {
       appVersionGate.reset();
+      // SR-10: a sign-in on the previous server is revoked there, not only forgotten here.
+      await auth?.signOut();
       await servers.save(s);
       await tokens.clear();
       setServer(s);

@@ -15,12 +15,15 @@ import { useTheme } from '@/ui/theme';
 export function ConnectScreen({
   initialUrl,
   initialTenant,
+  currentServerUrl,
   onConnected,
   onScanQr,
   fetchFn,
 }: {
   initialUrl?: string;
   initialTenant?: string;
+  /** The server the app is connected to now, if any: continuing to another one signs out of it. */
+  currentServerUrl?: string;
   onConnected: (server: StoredServer) => Promise<void> | void;
   onScanQr: () => void;
   fetchFn?: typeof fetch;
@@ -67,10 +70,9 @@ export function ConnectScreen({
     }
   }
 
-  // A scanned setup QR connects at once.
-  useEffect(() => {
-    if (initialUrl) void connect(initialUrl);
-  }, [initialUrl]);
+  // SR-10 (ED-65): an address from a link (`assettracker://connect?server=...`) or a scanned setup QR only
+  // fills in the field. Nothing is contacted, stored or signed out until the person reads it and taps
+  // Continue: a link from anyone must not silently re-point the app to another server.
 
   return (
     <Screen testID="connect-screen">
@@ -129,6 +131,13 @@ export function ConnectScreen({
         testID="server-url"
       />
       {tenant ? <Banner tone="info">{`Organisation from the setup code: ${tenant}`}</Banner> : null}
+      {initialUrl ? (
+        <Banner tone="warning">
+          {currentServerUrl && currentServerUrl !== initialUrl
+            ? `Check the address before you continue: connecting to it signs you out of ${currentServerUrl}. Connect only to your organisation's server.`
+            : "Check the address before you continue. Connect only to your organisation's server."}
+        </Banner>
+      ) : null}
       <Button label="Continue" onPress={() => void connect()} loading={busy} testID="connect" />
       <Button
         label="Scan setup QR"

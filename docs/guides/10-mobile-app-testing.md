@@ -55,7 +55,7 @@ emulator is needed.
    - or, in the web app on the PC, sign in as `owner@acme.example`, open **Settings**, **Organisation**, find **Connect the
      mobile app**, change **Server address the phones use** to `http://192.168.1.101:3000` (the page starts with its own
      address, the web app's `:3001`; on this PC the API is `:3000`), and on the phone tap **Scan setup QR** and point the camera at that code. The
-     app connects by itself and remembers the organisation (Acme).
+     app fills in the address and remembers the organisation (Acme); check the address and tap **Continue** (since 0.4.0 a code or a link never connects by itself).
 
    Plain `http://` works here because Expo Go runs the app in development mode; the store app will need `https://`.
 

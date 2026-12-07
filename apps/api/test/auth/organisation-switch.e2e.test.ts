@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AuthService } from '../../src/auth/auth.service.js';
 import { mode } from '../support/db.js';
 import {
   type App,
@@ -19,6 +20,7 @@ import {
   enrolMfa,
   freshIp,
   mailToken,
+  mailsTo,
   newPassword,
   ownerSql,
   testPorts,
@@ -273,6 +275,76 @@ describe.skipIf(!dbEnabled)(`switch organisation (${mode})`, () => {
     await csrfOf(p.client);
     const again = await p.client.post('/v1/auth/switch', { tenant_slug: D.slug });
     expect(again.status, again.raw).toBe(200);
+  });
+
+  it('an email changed by an administrator is not proven: no switch to that address elsewhere (ED-65)', async () => {
+    // The victim: an administrator of B with an accepted login and no second factor.
+    const victim = await createUser(app, B, 'tenant_admin', 'victim');
+    // (1) The attacker, an administrator of A, repoints their own address to the victim's.
+    const attacker = await createUser(app, A, 'tenant_admin', 'mallory');
+    const current = await attacker.client.get(`/v1/users/${attacker.id}`);
+    const renamed = await attacker.client.patch(
+      `/v1/users/${attacker.id}`,
+      { email: victim.email },
+      { headers: { 'if-match': current.headers.etag as string } },
+    );
+    expect(renamed.status, renamed.raw).toBe(200);
+    // B is neither listed nor reachable: the sign-in that changed the address ends with the change
+    // (before the fix: B listed, and the switch answered 200 with a session of the victim in B)
+    const list = await attacker.client.get('/v1/auth/organisations');
+    expect(list.status, list.raw).toBe(401);
+    const switched = await attacker.client.post('/v1/auth/switch', { tenant_slug: B.slug });
+    expect(switched.status, switched.raw).toBe(401);
+    // the old password no longer opens the login: a reset link to the new mailbox is the way back in
+    const relogin = await new Client(app).login(victim.email, attacker.password);
+    expect(relogin.status, relogin.raw).toBe(401);
+    const cred = await ownerSql(
+      `select count(*)::int as n from identity.credential where user_id = $1`,
+      [attacker.id],
+    );
+    expect(cred.rows[0].n).toBe(0);
+
+    // (2) An accepted user of A with an outstanding reset link (in the attacker's mailbox), and a pending
+    // invitation of A: both repointed by A's administrator. Neither old link works afterwards.
+    const accomplice = await createUser(app, A, 'viewer', 'accomplice');
+    const forgot = await new Client(app).post('/v1/auth/password/forgot', {
+      email: accomplice.email,
+    });
+    expect(forgot.status).toBe(202);
+    await app.get(AuthService).drain();
+    const resetMail = mailsTo(accomplice.email, 'auth.password-reset').at(-1);
+    expect(resetMail).toBeDefined();
+    const invitedEmail = `inv-${uniq()}@${A.slug}.example`;
+    const invited = await A.admin.post('/v1/users', {
+      email: invitedEmail,
+      display_name: 'Pending',
+      role_assignments: [{ role_id: A.roles.viewer }],
+    });
+    expect(invited.status).toBe(201);
+    const invitationMail = mailsTo(invitedEmail, 'auth.invitation').at(-1);
+    expect(invitationMail).toBeDefined();
+    for (const id of [accomplice.id, invited.body.id as string]) {
+      const target = await createUser(app, B, 'viewer', 'victim');
+      const cur = await A.admin.get(`/v1/users/${id}`);
+      const res = await A.admin.patch(
+        `/v1/users/${id}`,
+        { email: target.email },
+        { headers: { 'if-match': cur.headers.etag as string } },
+      );
+      expect(res.status, res.raw).toBe(200);
+    }
+    expect((await accomplice.client.get('/v1/auth/me')).status).toBe(401);
+    const reset = await new Client(app).post('/v1/auth/password/reset', {
+      token: mailToken(resetMail!),
+      password: newPassword(),
+    });
+    expect(reset.status, reset.raw).toBe(404);
+    const accept = await new Client(app).post('/v1/auth/invitations/accept', {
+      token: mailToken(invitationMail!),
+      password: newPassword(),
+      display_name: 'Pending',
+    });
+    expect(accept.status, accept.raw).toBe(404);
   });
 
   it("asks for the target login's own second factor; nothing changes until it is right", async () => {

@@ -55,6 +55,17 @@ const READ_PERMISSION: Record<ExportResource, string> = {
   stocktake_items: 'stocktake:read',
 };
 
+/**
+ * The resources whose exports the caller may still see: the read permission is checked again on every list and
+ * fetch, not only when the export was asked for (SR-03, ED-65). An API key of the requester with fewer scopes, or a
+ * requester who lost the permission since, no longer reaches the file.
+ */
+function readableResources(auth: AuthContext): ExportResource[] {
+  return (Object.keys(READ_PERMISSION) as ExportResource[]).filter((r) =>
+    permits(auth.permissions, READ_PERMISSION[r]),
+  );
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** At most this many of a user's exports may wait or run at once. */
@@ -177,6 +188,7 @@ export class ExportsService extends RegistryBase {
     return this.tx(auth, async (trx) => {
       const filter = {
         requested_by: auth.userId,
+        resource: { in: readableResources(auth) },
         ...(query.status?.length ? { status: { in: query.status } } : {}),
       };
       const page = await listPage({
@@ -200,7 +212,9 @@ export class ExportsService extends RegistryBase {
 
   async get(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
     return this.tx(auth, async (trx) => {
-      const row = await trx.export_job.findFirst({ where: { id, requested_by: auth.userId } });
+      const row = await trx.export_job.findFirst({
+        where: { id, requested_by: auth.userId, resource: { in: readableResources(auth) } },
+      });
       if (!row) throw problem.notFound('Export not found.');
       const live =
         row.status === 'succeeded' &&

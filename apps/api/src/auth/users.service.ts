@@ -550,6 +550,11 @@ export class UsersService {
           if (taken > 0) throw problem.conflict('A user with this email already exists.');
           data.email = email;
           loginEmail = email;
+          // ED-65: an address set by an administrator is not proven. The login loses its password, its
+          // outstanding reset and invitation links and every sign-in (the caller's own too), so only a link
+          // mailed to the NEW address opens it again; otherwise a switch (ED-59) would reach that
+          // address's logins in other organisations.
+          revokeSessions = true;
         }
 
         if (body.status !== undefined && body.status !== user.status) {
@@ -642,6 +647,15 @@ export class UsersService {
 
         const updated = await trx.user_account.update({ where: { id }, data });
         const after = await loadGrants(trx, id);
+        const invitationIds =
+          loginEmail === undefined
+            ? []
+            : (
+                await trx.invitation.findMany({
+                  where: { user_id: id, status: 'pending' },
+                  select: { id: true },
+                })
+              ).map((i) => i.id);
         const revoked = await this.identity.tx(async (itx) => {
           if (loginEmail !== undefined || loginStatus !== undefined) {
             await itx.login_identity.updateMany({
@@ -652,13 +666,25 @@ export class UsersService {
               },
             });
           }
+          if (loginEmail !== undefined) {
+            await itx.credential.deleteMany({ where: { tenant_id: auth.tenantId, user_id: id } });
+            await itx.password_reset_token.deleteMany({ where: { user_id: id } });
+            if (invitationIds.length > 0) {
+              await itx.invitation_token.deleteMany({
+                where: { tenant_id: auth.tenantId, invitation_id: { in: invitationIds } },
+              });
+            }
+          }
           if (!revokeSessions) return 0;
-          // Editing yourself must not sign you out of the request you are making.
+          // Editing yourself must not sign you out of the request you are making, except when the email
+          // changed (ED-65: the new address is not proven).
           return this.sessions.revokeAll(
             itx,
             auth.tenantId,
             id,
-            id === auth.userId ? (auth.sessionId ?? undefined) : undefined,
+            id === auth.userId && loginEmail === undefined
+              ? (auth.sessionId ?? undefined)
+              : undefined,
           );
         });
         await this.audit.write(trx, {

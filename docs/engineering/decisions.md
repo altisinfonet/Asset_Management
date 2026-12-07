@@ -68,6 +68,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-62 | Retention role (0.4.0, M4-DB-02, after ED-06): login role `app_retention` with its own pool and `RETENTION_DATABASE_URL` (scheduler and CLI only), SELECT and DELETE on every tenant table (never INSERT, never UPDATE of the audit log or the history), the personal columns of person / login, the organisation's sign-in rows; it OWNS the monthly partitions of `audit_log` / `asset_history` and drops those past `AUDIT_LOG_RETENTION_MONTHS` (36) / `ASSET_HISTORY_RETENTION_MONTHS` (84) in the daily partition job; `tenant:purge` (suspended organisations only, slug typed again: every row, file and sign-in in one transaction) and `person:erase` (sign-in and personal rows deleted, person and login anonymised, history and audit kept, last administrator refused); each recorded in the control-plane operator audit in the same transaction | M4 | migration 0241 (`ensure_partitions`, `apply_tenant_conventions` replaced); role `app_retention` (01-roles.sql, `app_owner` member of it, PgBouncer userlist); CLI `tenant:purge`, `person:erase`, `retention:run`; no contract change |
 | ED-63 | Full data export (0.4.0, M4-SHA-02): an organisation-wide administrator (`organisation:manage`; never a location administrator, never an API key) asks for one zip of everything: a CSV and a JSON array per exported table (36 tables, all columns but generated, storage and secret-looking ones; the audit log of the last 365 days), re-importable CSVs of locations, departments, people and assets in the importers' layout, the original files, a manifest and a README; every `app` table is exported or listed as not exported with a reason (tested); the worker reads under RLS in its own long transaction, paged by key, streams the zip to a temporary file (fflate, no zip64: 4 GiB) and writes progress in short separate transactions; a signed link per download, audited; archives deleted after 7 days (`DATA_EXPORT_RETENTION_DAYS`) | M4 | migration 0260; contract tag Organisation (4 operations); `StorageAdapter.writeFile`; `withSeparateTenantTx`; web Settings > Data export and mock |
 | ED-64 | Upgrade mechanics, Cloud part (0.4.0, M4-REL-03): every migration after 0260 is classified by `apps/api/scripts/migration-classifier.mjs` (CI `check` job) as expand, contract, data or unknown against a model of the schema replayed from 0001; a contract step needs `-- contract: <what> (expanded in 0.x.y / migration NNNN; code stopped using it in 0.x.z)`, verified against the release tags (ships at least one release after the code stopped using the old shape), an unknown one `-- compatible: <why>`; CONCURRENTLY in a transactional file and table rewrites fail; index builds and validation scans warn; a nightly upgrade test runs the previous release against the new schema; backup prompt and rollback by digest wait for the Self-hosted edition | M4 | CI step and `upgrade.yml`; developer guide "Writing migrations: expand and contract"; past migrations reported in AUDIT B.61 (0240 was a contract step) |
+| ED-65 | Security review before the Cloud beta (0.4.0, M4-SHA-04, AUDIT B.62): an email changed by an administrator is not proven (every sign-in of the user ends, the caller's too; the login's password and its outstanding reset and invitation links are deleted, so only a link to the new address opens it; Switch organisation can no longer be reached that way); a data export (ED-63) refuses API keys on list, read and download too; an export is listed and fetched only with its list's read permission; a label logo must be inside the caller's location scope; every API answer `no-store` and `nosniff` unless the route says otherwise; a phone link or setup QR only fills in the server address (Continue connects; the previous sign-in is revoked); the edge headers of the web written once with anti-framing | M4 | migration 0280 (`app_identity` DELETE on `identity.credential`); no contract change; [security-review-2026-12.md](security-review-2026-12.md) |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -1662,6 +1663,14 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     motion). The native splash is held until the launch screen has drawn in the person's theme (at most 3 s), so a
     store build shows no white flash; Expo Go shows its own loading screen and then the launch screen. Screen readers
     hear "Asset Tracker, loading" once; the overlay is hidden from them and never takes focus.
+- **Note 2026-12-07 (performance): the counts are the list's count statements.** The single scan with five
+  `count(*) filter (where <list conditions>)` columns ran the custody conditions (`exists` open assignment) as
+  correlated sub-plans for every asset, and the plan's cost at 50,000 assets switched on JIT compilation (p95 ~1 s on
+  the nightly runner). `assetSummarySql` now selects each count as a scalar sub-select that is exactly
+  `assetCountSql` (the statement of `include_total=true`), so the equality with the list's `page.total` is literal
+  and the planner uses semi-joins; the trend is still one scan in the scope (assets archived before the first point
+  and created after the last left out). No migration (a `(tenant_id, created_at, archived_at)` index was measured and
+  not needed). AUDIT B.49 note 2026-12-07.
 
 ## ED-56. The minimum app version: `X-App-Version`, `426 app-update-required`, Update required
 
@@ -2314,6 +2323,43 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   upgrade test shows it). 0.4.0 is the first Cloud deployment (nothing runs 0.3.6 in the Cloud), so this is accepted
   and noted for the release, not split. **Later (Self-hosted, section 7a):** the backup prompt, rollback by digest,
   the N-2 rule in the marker check and the N-2 upgrade test (M4-REL-05).
+## ED-65. Security review before the Cloud beta: the behaviour-changing fixes
+
+- **Context** (M4-SHA-04, AUDIT B.62, [security-review-2026-12.md](security-review-2026-12.md)). The internal review
+  before real partner data reaches the hosted beta found one High, six Medium and several Low findings. The fixes
+  below change what a person or a client sees; the others (log masking, linear-time parsing, XLSX caps, own-key
+  lookups) only refuse what was never meant to work.
+- **Decision** (0.4.0).
+  - **An email changed by an administrator is not proven** (SR-01, High). `PATCH /v1/users/{id}` with a new `email`
+    revokes every sign-in of that user (browser and phone; when people change their own address, their current
+    session too), deletes the login's password (`identity.credential`) and its outstanding password-reset and
+    invitation links. A pending invitation stays pending: **Resend invitation** mails the new address. An accepted
+    user gets back in only through **Forgot password** at the new address. Reason: Switch organisation (ED-59) takes
+    the live sign-in of an email as proof of that mailbox; an administrator who could set any address and keep the
+    session could enter that address's logins in other organisations without a password. Migration 0280 grants
+    `app_identity` DELETE on `identity.credential` (the role audit checks the new exact set).
+  - **A data export never with an API key** (SR-02, Medium): `GET /v1/data-exports`, `GET /v1/data-exports/{id}`
+    and `POST /v1/data-exports/{id}/download` answer `403` to an API key, as the request already did (ED-63 said
+    "never an API key").
+  - **An export follows its list's read permission** (SR-03, Low): `GET /v1/exports` and `GET /v1/exports/{id}` show
+    only exports of resources the caller can read now (`asset:read`, `person:read`, `location:read`,
+    `stocktake:read`); others look missing (`404`).
+  - **A label logo is inside the caller's scope** (SR-04, Low): a location-scoped caller's `logo_attachment_id` must
+    belong to a record in their scope (`422 not-found` otherwise, the same answer as an unknown id).
+  - **No caching, no sniffing by default** (SR-09, Low): every API answer without its own `Cache-Control` is
+    `no-store`; every answer carries `X-Content-Type-Options: nosniff`.
+  - **A link or setup QR only fills in the server address** (SR-10, Medium): the phone no longer connects by itself
+    from `assettracker://connect?server=...` or a scanned setup code; it shows the address with a warning (and, when
+    connected elsewhere, that continuing signs out of that server); **Continue** connects, and the sign-in on the
+    previous server is revoked there.
+  - **The web's edge headers are written once** (SR-11, Medium): `apps/web/scripts/lib/security-headers.mjs`
+    (`frame-ancestors 'none'`, `X-Frame-Options: DENY`, nosniff, referrer, permissions and opener policy); the Cloud
+    edge and the Caddyfile copy it. A `script-src` with per-page hashes is deferred (the export's inline bootstrap
+    scripts differ per page).
+- **Rationale.** Each fix is the smallest change that closes the path found; none needs a contract change.
+- **Consequences.** An administrator correcting a typo in an accepted user's email signs that user out and the user
+  resets the password from the new mailbox (to be said in the Users guide). Web: an administrator who changes their
+  own email is signed out after saving. Tests: AUDIT B.62.
 - **Milestone.** M4 (0.4.0, Cloud beta).
 
 ## ED-66. Software licences: organisation-wide records, an encrypted key shown only on an audited reveal, seats that never exceed the licence

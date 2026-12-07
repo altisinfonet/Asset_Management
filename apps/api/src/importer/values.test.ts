@@ -41,6 +41,21 @@ describe('dates (M2-IMP-03)', () => {
 });
 
 describe('numbers and money', () => {
+  it('answers in linear time on a hostile cell (SR-05: a 32,000-character cell of spaces took 330 ms)', () => {
+    for (const cell of [
+      '1' + ' '.repeat(31_998) + 'x',
+      '1' + ' '.repeat(31_998) + '/',
+      '1/' + ' '.repeat(31_996) + 'x',
+    ]) {
+      const started = performance.now();
+      expect(parseNumber(cell).ok).toBe(false);
+      expect(performance.now() - started).toBeLessThan(25);
+    }
+    // the bill endings still read
+    expect(value(parseNumber('Rs.44000/-'))).toBe(44000);
+    expect(value(parseNumber('44,000 / ='))).toBe(44000);
+  });
+
   it('reads US, European and ambiguous formats', () => {
     expect(value(parseNumber('1,234.50'))).toBe(1234.5);
     expect(value(parseNumber('1.234,50'))).toBe(1234.5);

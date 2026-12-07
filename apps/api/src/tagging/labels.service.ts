@@ -13,6 +13,7 @@ import {
   type JobQueue,
   type StorageAdapter,
 } from '../ports/index.js';
+import { ownerInScope } from '../files/index.js';
 import { loadLabelAssets, parseAssetSelection, selectAssetIds } from '../registry/index.js';
 import { type Tx, TenancyService } from '../tenancy/index.js';
 import { RENDER_JOB } from './jobs.js';
@@ -455,11 +456,22 @@ export class LabelsService {
   private async assertLogo(trx: Tx, attachmentId: string): Promise<void> {
     const logo = await trx.attachment.findFirst({
       where: { id: attachmentId, archived_at: null },
-      select: { content_type: true, scan_status: true, uploaded_at: true, size_bytes: true },
+      select: {
+        content_type: true,
+        scan_status: true,
+        uploaded_at: true,
+        size_bytes: true,
+        entity_type: true,
+        entity_id: true,
+      },
     });
     const fail = (message: string, code: string) =>
       problem.validation([{ pointer: '/logo_attachment_id', message, code }]);
-    if (!logo) throw fail('No such attachment.', 'not-found');
+    // SR-04 (ED-65): a location-scoped caller's logo must be a file they could read themselves (the owner record
+    // in their scope, as GET /v1/attachments/{id} checks); otherwise it looks missing.
+    if (!logo || !(await ownerInScope(trx, logo.entity_type, logo.entity_id))) {
+      throw fail('No such attachment.', 'not-found');
+    }
     if (!['image/png', 'image/jpeg'].includes(logo.content_type)) {
       throw fail('The logo must be a PNG or JPEG image.', 'not-png-or-jpeg');
     }

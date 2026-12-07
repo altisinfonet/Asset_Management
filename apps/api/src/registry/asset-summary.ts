@@ -1,11 +1,11 @@
 import { Prisma, type Tx } from '../tenancy/index.js';
-import { assetConditions } from './asset-queries.js';
+import { assetConditions, assetCountSql } from './asset-queries.js';
 import { assetListSchema, type AssetListQuery } from './schemas.js';
 
 /**
  * `GET /v1/assets/summary` (the Home counts of the mobile app). Every count is the `page.total` of an
- * asset list query: the conditions come from {@link assetConditions}, the same builder as
- * `GET /v1/assets` (location scope included), so a count and the list a tap opens cannot drift.
+ * asset list query: each is the list's own count statement ({@link assetCountSql}, conditions from
+ * {@link assetConditions}, location scope included), so a count and the list a tap opens cannot drift.
  * Tenant scoping is RLS (the transaction's `app.tenant_id`).
  */
 
@@ -46,15 +46,24 @@ const whereOf = (conditions: Prisma.Sql[]): Prisma.Sql =>
   conditions.length > 0 ? Prisma.join(conditions, ' and ') : Prisma.sql`true`;
 
 /**
- * One scan of the tenant's assets (inside the scope): `count(*) filter (where <list conditions>)` per
- * count, and per trend point the assets created before the point and not archived at it. Archived
- * assets are read too (the trend needs them); the counts exclude them through the list's default
- * `archived=exclude` condition.
+ * One statement in the request's transaction:
+ *
+ * - each count is a scalar sub-select that is exactly the list's own count statement
+ *   (`assetCountSql`, what `GET /v1/assets?include_total=true` runs for `page.total`), so a count
+ *   cannot drift from the list a tap opens. In a WHERE clause Postgres turns the list's
+ *   `exists (open assignment)` and `status_id in (state type)` conditions into hash / index
+ *   semi-joins over the active assets; as `count(*) filter (where ...)` over one scan (the first
+ *   version, ED-55) they stayed correlated sub-plans run once per row, and the estimated cost of
+ *   ~650,000 at 50,000 assets switched on JIT compilation (~450 ms per call, AUDIT B.49 note
+ *   2026-12-07).
+ * - the trend is one scan of the assets in the scope, archived ones included (a point counts the
+ *   assets created before it and not archived at it); assets archived before the first point can
+ *   never count and are left out of the scan.
  */
 export function assetSummarySql(weekEnds: string[]): Prisma.Sql {
   const counts = COUNT_KEYS.map(
     (key) =>
-      Prisma.sql`count(*) filter (where ${whereOf(assetConditions(parsed(SUMMARY_COUNT_QUERIES[key]), []))}) as ${Prisma.raw(`c_${key}`)}`,
+      Prisma.sql`(${assetCountSql(parsed(SUMMARY_COUNT_QUERIES[key]), [])}) as ${Prisma.raw(`c_${key}`)}`,
   );
   const points = weekEnds.map((end, i) => {
     const cutoff = pointCutoff(end);
@@ -63,8 +72,13 @@ export function assetSummarySql(weekEnds: string[]): Prisma.Sql {
   });
   // archived=include: only the location scope (when the request is scoped) remains
   const scope = whereOf(assetConditions(parsed({ archived: 'include' }), []));
-  return Prisma.sql`select ${Prisma.join([...counts, ...points], ', ')}
-    from app.asset a where ${scope}`;
+  const first = pointCutoff(weekEnds[0]!);
+  const last = pointCutoff(weekEnds.at(-1)!);
+  const trendNames = Prisma.raw(weekEnds.map((_, i) => `t.p${i}`).join(', '));
+  return Prisma.sql`select ${Prisma.join(counts, ', ')}, ${trendNames}
+    from (select ${Prisma.join(points, ', ')}
+      from app.asset a where ${scope} and a.created_at < ${last}::timestamptz
+        and (a.archived_at is null or a.archived_at >= ${first}::timestamptz)) t`;
 }
 
 export interface AssetSummaryDto {

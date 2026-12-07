@@ -23,6 +23,7 @@ import { createServer, request as httpRequest } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { EDGE_SECURITY_HEADERS } from './lib/security-headers.mjs';
 
 const TYPES = /** @type {Record<string, string>} */ ({
   '.html': 'text/html; charset=utf-8',
@@ -100,6 +101,7 @@ export function createStaticServer({ root, fallback = '404', redirectSlash = fal
 
       const body = await readFile(file);
       res.writeHead(status, {
+        ...EDGE_SECURITY_HEADERS,
         'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
         'cache-control': file.includes(`${path.sep}_next${path.sep}static`)
           ? 'public, max-age=31536000, immutable'

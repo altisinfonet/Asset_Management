@@ -77,12 +77,7 @@ export class DataExportService {
   }
 
   async create(auth: AuthContext): Promise<Record<string, unknown>> {
-    if (auth.method === 'api_key') {
-      // an archive of everything is asked for by a person, who also gets the notification (ED-63)
-      throw problem.forbidden(
-        'A data export is requested by a signed-in administrator, not with an API key.',
-      );
-    }
+    refuseApiKey(auth);
     try {
       return await this.tx(auth, async (trx) => {
         const active = await trx.data_export.findFirst({
@@ -123,6 +118,7 @@ export class DataExportService {
     auth: AuthContext,
     query: DataExportListQuery,
   ): Promise<Page<Record<string, unknown>>> {
+    refuseApiKey(auth);
     return this.tx(auth, async (trx) => {
       const filter = query.status?.length ? { status: { in: query.status } } : {};
       const page = await listPage({
@@ -146,6 +142,7 @@ export class DataExportService {
   }
 
   async get(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    refuseApiKey(auth);
     return this.tx(auth, async (trx) => {
       const row = await trx.data_export.findUnique({ where: { id } });
       if (!row) throw problem.notFound('Data export not found.');
@@ -154,6 +151,7 @@ export class DataExportService {
   }
 
   async download(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    refuseApiKey(auth);
     return this.tx(auth, async (trx) => {
       const row = await trx.data_export.findUnique({ where: { id } });
       if (!row) throw problem.notFound('Data export not found.');
@@ -196,6 +194,18 @@ export class DataExportService {
         size_bytes: row.size_bytes === null ? null : Number(row.size_bytes),
       };
     });
+  }
+}
+
+/**
+ * An archive of everything is asked for, listed and fetched by a person, who also gets the notification
+ * (ED-63): never with an API key, whatever its scopes (all four operations since the review, SR-02 / ED-65).
+ */
+function refuseApiKey(auth: AuthContext): void {
+  if (auth.method === 'api_key') {
+    throw problem.forbidden(
+      'A data export is requested by a signed-in administrator, not with an API key.',
+    );
   }
 }
 

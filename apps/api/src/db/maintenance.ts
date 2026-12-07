@@ -197,7 +197,8 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
   tables: {
     'identity.tenant_directory': ['SELECT'],
     'identity.login_identity': SIUD,
-    'identity.credential': ['SELECT', 'INSERT', 'UPDATE'],
+    // DELETE since 0280 (ED-65): an email changed by an administrator drops the login's password.
+    'identity.credential': SIUD,
     'identity.mfa_factor': SIUD,
     'identity.mfa_recovery_code': SIUD,
     'identity.session': ['SELECT', 'INSERT', 'UPDATE'],

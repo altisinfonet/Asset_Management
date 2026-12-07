@@ -161,6 +161,7 @@ Chronological, oldest first. Dates are the commit or document dates in the repos
 | B.58 | 2026-12-04 | Retention, offboarding and erasure on a retention role (M4-DB-02, unreleased, in 0.4.0) | Role `app_retention` (`RETENTION_DATABASE_URL`, scheduler and CLI) owns and drops the monthly partitions past 36 / 84 months, purges a suspended organisation (two-tenant test: the other unchanged row for row) and erases one person (sign-ins deleted, person and login anonymised, audit kept); every action in the operator audit; migration 0241; ED-62; API unit 729, API e2e 939/939 direct and through PgBouncer (one stale bundled spec, rerun), turbo 24/24, compose smoke PASS, upgrade of a 0233 stack with `docker compose up -d --build` (old session kept), mobile test:live 101 passed |
 | B.59 | 2026-12-04 | Full data export (M4-SHA-02, unreleased, in 0.4.0) | Settings > Data export for organisation-wide Administrators: one zip with README, manifest, a CSV and JSON for 36 tables (audit log 365 days), import files that round-trip into a new organisation through the M2 importers, the original files; worker reads under RLS, streams to disk, progress in separate transactions, signed links audited, deleted after 7 days; every table classified, no secrets, no other organisation's rows (tested); migration 0260; ED-63; API unit 731, API e2e 939/939 direct and 939/939 through PgBouncer (0 skipped), web unit 1083, web mock e2e 934, turbo 24/24; 10,000 assets exported in about 2 s (2.9 MB) |
 | B.60 | 2026-12-04 | Automated run of the 0.4.0 checklist (no version) | Every section of the M4 checklist on a stack upgraded from `1f85655` (before 0232) with `docker compose up -d --build`, the web with Playwright and Chrome, the phone steps through a new walk of the real app (both fetch variants, airplane mode by the chaos proxy), operator step 21 waited out; database roles 21 OK, operator console 23 OK and 1 Not OK (a suspended organisation: sign-in says "You do not have access to this.", an open session says the server did not answer), switch organisation 29 OK, first-run set-up 19 OK, data export 17 OK (screen 150 KB vs mail 147 KB); 17 checklist lines corrected; no app code changed |
+| B.62 | 2026-12-07 | Security review before real users (M4-SHA-04, ED-65; unreleased, in 0.4.0) | Four fresh reviewers by area, every finding reproduced by a failing test: 1 High (email change + Switch organisation = takeover of another organisation's login), 5 Medium, 5 Low fixed (migration 0280); 3 Low deferred, founder items listed; ASVS L2 self-assessment; threat model for the hosted beta; scans clean; interim external test recommended (F-29) |
 
 ### B.1 Desk validation - 2026-11-17
 
@@ -2204,6 +2205,35 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   image), `expo config --type prebuild` (the splash plugin resolves), `turbo run lint typecheck test build --force`
   **24/24**, `format:check` pass. Not verifiable here: the native splash in a store build, how Expo Go's own loading
   screen hands over, the fade and Reduce motion on a phone (checklist 0.3.6 steps 22-24 👤).
+- **2026-12-07, the nightly Performance budgets run failed on the summary (unreleased, in 0.4.0; ED-55 note).**
+  `registry-perf.e2e.test.ts:280`: `GET /v1/assets/summary` p95 994.5 ms against the 500 ms budget on the 2 x 50,000
+  data set (GitHub runner). Reproduced on a local `atperf` stack (PERF=1): p50 / p95 648.5 / 792.6 ms. **Cause:**
+  inside `count(*) filter (where ...)` Postgres cannot turn the list's `exists (open assignment)` (on_loan, overdue)
+  into a semi-join, so both ran as correlated sub-plans once per active asset (2 x 48,485 index probes); their
+  estimate made the plan cost ~648,000, above `jit_above_cost` and `jit_optimize_above_cost` (Postgres defaults), so
+  every call compiled the statement with JIT: `EXPLAIN (ANALYZE, BUFFERS)` 584 ms, of which JIT 446 ms (inlining 60,
+  optimisation 206, emission 178); the same statement with `jit = off` 240 ms. (B.49's 184 ms was on another
+  machine; JIT compile time depends on the CPU, hence ~1 s on the runner.) **Fix** (`asset-summary.ts`;
+  no migration): each count is now a scalar sub-select that is exactly the list's own count statement
+  (`assetCountSql`, what `include_total=true` runs for `page.total`), so the equality with the list is now literal;
+  in a WHERE clause the custody conditions become hash / index semi-joins and the state type an index-only scan of
+  `asset_status_idx`. The trend keeps one scan in the scope, now without assets archived before the first point or
+  created after the last. Plan cost ~23,000 (no JIT), execution 45-65 ms. A trend index `(tenant_id, created_at,
+  archived_at)` was tried (index-only scan, about 10 ms less) and left out: not worth a migration and the write cost.
+  `GET /v1/assets` is not affected (its conditions are in WHERE with a LIMIT, already semi-joins): `assigned=true`
+  p95 32.6 ms, `include_total=true` 18.0 ms. **Numbers after** (PERF=1, 120 samples, same stack): summary p50 / p95 /
+  p99 **34.2 / 43.6 / 48.1 ms** (was 648.5 / 792.6 / 929.2), scoped to a site 134.8 / 155.2 ms (was 198.1 / 276.7),
+  to a room 34.2 / 72.5 ms (was 37.9 / 45.6); all 10 registry-perf tests pass, highest p95 of the file 163.2 ms. A
+  second PERF=1 run on a fresh stack: 51.1 / 66.6 ms org-wide, site 153.1 / 221.8, room 46.6 / 58.1. The slowest part
+  for a site-scoped user is the overdue count (the list's own `overdue=true` count in the scope: the planner crosses
+  the overdue assignments with the scope's locations before probing `asset_location_idx`, up to ~140 ms); it is the
+  same statement as the list's `include_total`, inside the budget, and left as it is. Unit
+  test: the five counts are the `assetCountSql` text and no count filter carries a sub-select. The nightly's own step
+  (`test:e2e test/perf`, PERF=1, IMPORT_PERF_ROWS=100000, all 7 files on one fresh stack): **20/20**, summary p95
+  63.9 ms, site 200.7, room 83.9. API unit **817** (64 files); API e2e **981/981** direct and **981/981** through
+  PgBouncer, each on fresh volumes, `assert-no-skips` 0 skipped (the summary equality tests among them); in that
+  shared run (sanity ceiling only) the site-scoped summary read p95 876 / 961 ms, the org-wide one 139 ms. `turbo run
+  lint typecheck test build` 24/24, `format:check` pass.
 
 ### B.50 Automated run of the 0.3.4 and 0.3.5 phone checklists - 2026-12-03 (no version)
 
@@ -2923,6 +2953,48 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   - The API e2e suites (no API code changed).
   - Whether the code really stopped using what a `-- contract:` marker says: the marker states it, review checks it.
   - Meaning changes of a column (same type, new values or units) are invisible to the classifier.
+### B.62 Security review before real users - 2026-12-07 (unreleased, in 0.4.0)
+
+- **Scope:** M4-SHA-04 on `main` `b3ba934` (0.4.0 unreleased) and the fixes below, branch
+  `worktree-agent-a28c266d03f3cfbfe`; decision ED-65; report and ASVS 4.0.3 L2 self-assessment
+  [engineering/security-review-2026-12.md](engineering/security-review-2026-12.md); threat model section 8a (the hosted
+  Cloud beta). Every API route (the operator, switch, onboarding, data export routes included), the retention CLI,
+  the web and phone clients, the Dockerfile, the dev compose file and the CI security jobs.
+- **Method:** four fresh reviewers, each with only the repository and an adversarial brief for one area
+  (authentication and sessions; isolation and authorisation; input, secrets and errors; web, phone and
+  infrastructure); every reported finding reproduced by a test that **failed before the fix** against a live stack
+  (own compose project `atsec`, ports 64xxx, own env file; Postgres, PgBouncer, MinIO, ClamAV, Mailpit), then fixed in
+  a small commit per area. Scans: `pnpm audit`, `scripts/ci/audit.mjs`, gitleaks 8.30.1 over the history (816 commits)
+  and the tracked tree, Trivy 0.76.2 over the API image built from `apps/api/Dockerfile`.
+- **Findings and fixes** (report section 2):
+  - **High, fixed:** SR-01, cross-organisation takeover: an administrator changed an email to another organisation's
+    person and switched into that login without a password. An email change now ends every sign-in of the user and
+    deletes the login's password and open links (migration 0280: `app_identity` DELETE on `identity.credential`; role
+    audit updated). Commit `f7955c1`.
+  - **Medium, fixed:** SR-02 data export by API key (`1fd7e98`); SR-05 ReDoS in the import number parser, 330 ms per
+    cell (`cc55761`); SR-06 XLSX text node without a cap (`5970ba2`); SR-10 phone links and QR codes connected to any
+    server by themselves (`144995e`); SR-11 no anti-framing for the web, the edge headers now written once
+    (`e18c0e3`; the Cloud edge must copy them, M4-CLD-01).
+  - **Low, fixed:** SR-03 exports without a re-checked read permission (`5994032`); SR-04 label logo outside the
+    location scope (`d43b52d`); SR-07 invitation and file-link secrets in request logs and span names (`21d337f`);
+    SR-08 prototype keys as sort and import keys (`741d136`); SR-09 no default `no-store`/`nosniff` (`60e6cd0`).
+  - **Low, deferred:** SR-12 (suspended organisation not checked on reset and invitation acceptance; needs a contract
+    change, no access results), SR-13 (sign-in time grows with the number of organisations), SR-16 (no web
+    `script-src`; per-page hashes). **Founder:** SR-14 (pin Actions by SHA), SR-15 (dev compose ports), SR-17
+    (`SCAN_REQUIRED` and `WEB_BASE_URL` in the Cloud configuration), SR-20 (CODEOWNERS). Info: SR-18, SR-19.
+- **Scans:** production audit 0 high/critical (2 moderate, minimatch); full audit OK (4 moderate below the gate);
+  gitleaks no leaks in history or tree; Trivy 0 fixable HIGH/CRITICAL, 0 secrets; the image runs as `uid=1000(node)`.
+- **F-29:** an interim external test of the staging Cloud stack (3-5 days) before the first partner's data is
+  recommended (report section 6).
+- **Tests:** every fix has a test that failed before it (named in the report). API unit 744 (740 before); API e2e
+  984/984 direct and 984/984 through PgBouncer, no skips (`assert-no-skips`; own compose project `atsec`, ports 64xxx,
+  removed with `down -v` afterwards); web unit 1090; web mock e2e 939; mobile 409 (`jest --ci`); `turbo lint typecheck
+  test build` 24/24 (a first run had one web unit failure under the parallel load that did not reproduce alone or on
+  the rerun); `format:check` clean. The identity-role suite now checks the new DELETE grant by privilege (its old
+  unfiltered `DELETE` would have removed every password of the test database once 0280 applied).
+- **Not covered:** the Cloud stack (not built: TLS, trusted proxy value, secrets manager, backups, alerting, WAF); a
+  device test of the phone change (screen tests only); the edge headers against a real CloudFront distribution;
+  network-level denial of service.
 
 ### B.63 Software licences - 2026-12-07 (unreleased, in 0.5.1)
 
@@ -2986,6 +3058,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Label die-lines and print calibration unverified                                                         | Labels may be off the physical stock until printed and measured       | Founder 👤, M2-TAG-04, F-02                                                                              |
 | Real USB scanner not yet tested                                                                          | Scanner input timing is only simulated                                | Founder 👤, LIFE-08, F-02                                                                                |
+| Security review deferrals SR-12, SR-13, SR-16 and founder items SR-14, SR-15, SR-17 (B.62)               | Low; listed with reasons in security-review-2026-12.md                | Founder 👤 / M6-SEC                                                                                      |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | Isolation re-verification on the real cloud stack, RDS Proxy test                                        | The spike covered PgBouncer only                                      | M6-SEC-01                                                                                                |
 | Hosted CI: run 46588395418 confirmed B.40 but for three failures, fixed in B.42 on branch `ci-green-2` (not yet run on GitHub); CodeQL availability unknown; branch protection and CODEOWNERS inactive | Gates exist but are not enforced on the hosted repository             | Founder 👤, F-01; STATUS.md section 4; the first hosted run of `ci-green-2` confirms B.42                 |

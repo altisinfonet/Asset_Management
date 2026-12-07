@@ -104,7 +104,7 @@ The lawyer and the pictures take the longest.
 - [ ] **Monitoring accounts** (F-22): error tracking (Sentry), metrics, uptime checks, a status page, alerts to your
       phone.
 - [ ] **Support routine** (F-27): response targets and incident message templates.
-- [ ] **Decide** whether to get a security review before partners put real data in (F-29). Decision only.
+- [ ] **Decide** whether to get a security review before partners put real data in (F-29). Decision only. The internal review (2026-12, M4-SHA-04) **recommends yes**: a 3-5 day external test of the staging Cloud stack before the first partner's data, see [security-review-2026-12.md](engineering/security-review-2026-12.md) section 6, which also lists three smaller founder items (SR-14, SR-15, SR-17).
 - [ ] **Business insurance** (cyber / tech E&O, F-28): before partner data is on the beta.
 - [ ] **Payment provider** (F-17): Stripe, Razorpay or both. Decide during M4; the account by the start of M5.
 

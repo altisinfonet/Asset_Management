@@ -279,9 +279,37 @@ Found by the automated run of the 0.4.0 checklist ([AUDIT.md](AUDIT.md) B.60, op
     front); signing in says the same sentence; queued actions stay queued until then.
 - **One size for one file:** the data export's mail and bell said "147 KB" where the screen said "150 KB" (1024 vs
   1000). The mail and the bell now use the web's rule (decimal units, 1 KB = 1000 bytes, the same rounding).
+- **The phone's Home counts answer in tens of milliseconds again** (`GET /v1/assets/summary`, ED-55; found by the
+  nightly Performance budgets run, [AUDIT.md](AUDIT.md) B.49 note 2026-12-07). With 50,000 assets it took about
+  0.8-1 s (p95 994.5 ms on the runner, budget 500 ms): its custody counts were checked once per asset and the
+  database compiled the statement on every call. Each count is now the asset list's own count statement, so the
+  numbers still equal the list totals: p95 792.6 ms > **43.6 ms** at 50,000 assets. No API or migration change;
+  `GET /v1/assets` was not affected.
 
 ### Security
 
+- **Security review before the Cloud beta** (M4-SHA-04, ED-65; [AUDIT.md](AUDIT.md) B.62; the findings and the ASVS L2
+  self-assessment in [engineering/security-review-2026-12.md](engineering/security-review-2026-12.md); migration
+  **0280**; no API contract change). Fixed:
+  - **An email changed by an administrator is not proven** (High): saving a new address for a user signs that user
+    out everywhere (your own session too, if it is your address) and removes the login's password and its open
+    reset and invitation links; the user comes back through **Forgot password** at the new address (an invited user:
+    **Resend invitation**). Before, an administrator could set their address to someone's in another organisation
+    and then **Switch organisation** into that person's login.
+  - **A data export is never listed, read or downloaded with an API key**, not only never requested with one.
+  - **An export's list and download follow the list's read permission** at the time of the request (an API key of
+    the requester with fewer scopes no longer reaches it).
+  - **A label sheet's logo must be a picture the person can see** (inside a location-scoped user's sites).
+  - **The phone never connects to a server by itself**: an `assettracker://connect` link or a setup QR only fills in
+    the address, with a warning; **Continue** connects and signs out of the previous server there.
+  - **The web app cannot be framed by another site**: the edge headers are written once
+    (`apps/web/scripts/lib/security-headers.mjs`: `frame-ancestors 'none'`, `X-Frame-Options: DENY`, nosniff, referrer
+    and permissions policy) for CloudFront and Caddy to copy.
+  - **API answers are `no-store` and `nosniff`** unless a route says otherwise.
+  - **Import**: a number cell is read in linear time (one hostile cell used to take a third of a second), and an XLSX
+    text longer than any cell is refused while it streams in (a small file could exhaust the worker's memory).
+  - **Logs**: invitation and signed-file link secrets in a request path are masked in request logs, trace span names
+    and error logs; sort keys and import value maps accept their own keys only (`?sort=constructor` is a 400, not a 500).
 - **The runtime role still cannot delete the record** (M4-DB-02): `app_user` is refused DELETE and TRUNCATE on the
   audit log and the asset history and cannot drop a partition (tested); the retention role cannot insert into or
   rewrite the audit log either. The role audit now also checks the retention role's exact privileges (from the

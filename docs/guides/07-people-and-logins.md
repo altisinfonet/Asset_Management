@@ -166,6 +166,11 @@ the **Me** tab: tap **Organisation** (see [the mobile app guide](10-mobile-app-t
 | "That organisation is no longer available to you"            | The other organisation deactivated your login, or was suspended, since the list was shown. Ask its administrator.      |
 | "That code is not right"                                     | Use the code of the authenticator entry for the organisation you are switching **to**, not the one you are in.         |
 
+**Changing a login's e-mail address** (Settings > Users, since 0.4.0): an address typed by an administrator is not
+proven yet, so saving a new address signs that user out everywhere and removes the login's password. The user signs in
+again with **Forgot password** at the new address (an invited user who has not accepted yet: choose **Resend
+invitation**, which goes to the new address). If you change your own address, you are signed out when you save.
+
 ## Related guides
 
 - [Limit a user to a site](06-limit-a-user-to-a-site.md): the role of a login.

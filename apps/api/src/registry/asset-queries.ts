@@ -402,7 +402,7 @@ export function sortJoinsSql(terms: SortTerm[]): Prisma.Sql {
 }
 
 export function sortSpecFor(key: string): SortSpec {
-  const spec = SORTS[key];
+  const spec = Object.hasOwn(SORTS, key) ? SORTS[key] : undefined;
   if (!spec) throw new Error(`no SQL for sort key ${key}`);
   return spec;
 }

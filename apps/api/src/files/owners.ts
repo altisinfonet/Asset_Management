@@ -1,3 +1,4 @@
+import { type AuthContext, permits } from '../auth/index.js';
 import { Prisma, isLocationScoped, locationScopeSql, type Tx } from '../tenancy/index.js';
 import type { OwnerType } from './schemas.js';
 
@@ -128,4 +129,23 @@ export async function ownerInScope(trx: Tx, type: string, id: string): Promise<b
       return false;
   }
   return rows.length > 0;
+}
+
+/**
+ * May the caller download the files of this owner? Everyone who may see the owner, except for the uploaded file
+ * of a licence import: it holds the licence keys in clear (until the import's 30-day retention removes it, ED-25),
+ * so its download URL goes only to those who may reveal keys (`license:reveal`, org-wide; ED-66). The attachment
+ * itself (name, size, scan) is still listed.
+ */
+export async function ownerFilesDownloadable(
+  trx: Tx,
+  auth: AuthContext,
+  type: string,
+  id: string,
+): Promise<boolean> {
+  if (type !== 'import_job') return true;
+  const [row] = await trx.$queryRaw<Array<{ entity_type: string }>>`
+    select entity_type from app.import_job where id = ${id}::uuid`;
+  if (row?.entity_type !== 'license') return true;
+  return permits(auth.permissions, 'license:reveal');
 }

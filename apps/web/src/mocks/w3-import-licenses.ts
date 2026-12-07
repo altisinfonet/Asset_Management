@@ -26,16 +26,83 @@ export function saveLicenses(): void {
 /** What a row report shows instead of the key cell. */
 export const MASKED = '[hidden]';
 
-/** The columns of a licence import that hold the key (masked in every report). */
+const loose = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** The words of the licence key field (its key, label and synonyms) and a few more, as the API has them. */
+const KEY_HEADERS = new Set(
+  [
+    'key',
+    'Licence key',
+    'product key',
+    'license key',
+    'licence key',
+    'serial',
+    'serial number',
+    'activation key',
+    'serial key',
+    'cd key',
+    'activation code',
+    'licence code',
+    'license code',
+  ].map(loose),
+);
+
+/** Does this header name a licence key (apps/api/src/importer/secrets.ts `isKeyHeader`)? */
+export function isKeyHeader(header: string): boolean {
+  if (KEY_HEADERS.has(loose(header))) return true;
+  return header
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .some((w) => w === 'key' || w === 'keys');
+}
+
+/**
+ * The columns of a licence import that hold a key, masked in every response (samples, column
+ * examples, row reports, error report): the column mapped to the key and every key-named column.
+ */
 export function secretColumns(job: {
   entity_type: string;
+  headers?: readonly string[] | null;
   mapping?: { columns?: Array<{ index: number; target: string | null }> } | null;
 }): Set<number> {
   if (job.entity_type !== 'license') return new Set();
-  return new Set(
+  const out = new Set(
     (job.mapping?.columns ?? []).filter((c) => c.target === 'key').map((c) => c.index),
   );
+  (job.headers ?? []).forEach((h, i) => {
+    if (isKeyHeader(h)) out.add(i);
+  });
+  return out;
 }
+
+/** The sample rows and column examples of a job with the secret cells masked. */
+export function maskedSamples(
+  job: Parameters<typeof secretColumns>[0],
+  profile: unknown,
+  samples: unknown,
+): { profile: unknown; samples: unknown } {
+  const secrets = secretColumns(job);
+  if (secrets.size === 0) return { profile, samples };
+  return {
+    profile: Array.isArray(profile)
+      ? (profile as Array<Record<string, unknown>>).map((c, i) =>
+          secrets.has(typeof c.index === 'number' ? c.index : i) && Array.isArray(c.samples)
+            ? { ...c, samples: (c.samples as string[]).map((v) => (v === '' ? '' : MASKED)) }
+            : c,
+        )
+      : profile,
+    samples: Array.isArray(samples)
+      ? (samples as string[][]).map((r) => maskCells(r, secrets))
+      : samples,
+  };
+}
+
+/** The API's 409 `no-free-seat` sentence for a full licence (singular and plural as the API writes them). */
+export const fullLicenceText = (seats: number): string =>
+  seats === 0
+    ? 'The licence has no seats.'
+    : seats === 1
+      ? 'The only seat of the licence is in use.'
+      : `All ${seats} seats of the licence are in use.`;
 
 export const maskCells = (raw: readonly string[], secrets: ReadonlySet<number>): string[] =>
   raw.map((v, i) => (secrets.has(i) && v !== '' ? MASKED : v));

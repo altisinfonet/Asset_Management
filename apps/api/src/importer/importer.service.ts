@@ -58,6 +58,14 @@ import {
   optionsSchema,
 } from './types.js';
 import { normKey, ownEntry } from './values.js';
+import {
+  MASKED,
+  forgetSecretSamples,
+  maskCells,
+  maskProfile,
+  maskSamples,
+  secretColumns,
+} from './secrets.js';
 import { RefServicesToken } from './tokens.js';
 import type { RefServices } from './refs.js';
 
@@ -229,14 +237,15 @@ export function importDto(r: JobRecord, full: boolean, content = true): Record<s
     ...(full
       ? {
           // The file's own cells (sample rows, sample values, the source values of the value map) go to
-          // whoever may run imports; `import:read` sees the shape of the file and the counts (ED-19).
+          // whoever may run imports; `import:read` sees the shape of the file and the counts (ED-19). A licence
+          // key is never among them: its column is masked for everyone (ED-66, `secretColumns`).
           profile: content
-            ? (r.profile ?? null)
+            ? ((maskProfile(r.profile, secretColumns(r)) as unknown) ?? null)
             : ((r.profile as Array<Record<string, unknown>> | null)?.map((c) => ({
                 ...c,
                 samples: [],
               })) ?? null),
-          samples: content ? (r.samples ?? null) : null,
+          samples: content ? ((maskSamples(r.samples, secretColumns(r)) as unknown) ?? null) : null,
           confidence: parse.confidence ?? null,
           value_map: content ? r.value_map : {},
         }
@@ -909,6 +918,7 @@ export class ImportsService extends RegistryBase {
           ? { cancel_requested: true }
           : { state: 'cancelled', finished_at: new Date(), cancel_requested: false },
       });
+      if (!running) await forgetSecretSamples(trx, id);
       await this.record(trx, {
         entity: 'import_job',
         verb: running ? 'cancel_requested' : 'cancelled',
@@ -1032,7 +1042,9 @@ export class ImportsService extends RegistryBase {
       const slice = rows.slice(0, q.limit);
       const headers = (job.headers ?? []) as string[];
       return {
-        data: slice.map((r) => rowDto(withoutSecrets(r, secretColumns(job)), headers, phase)),
+        data: slice.map((r) =>
+          rowDto(withoutSecrets(r, secretColumns(job), job.mapping), headers, phase),
+        ),
         page: {
           next_cursor: more
             ? Buffer.from(String(slice[slice.length - 1]!.row_no)).toString('base64url')
@@ -1218,6 +1230,15 @@ export class ImportsService extends RegistryBase {
           },
         ]);
       }
+      // ED-66: the values of a column holding licence keys are never listed (nothing there to match anyway)
+      if (col && secretColumns(job).has(col.index)) {
+        return {
+          field: kind,
+          column: (job.headers as string[] | null)?.[col.index] ?? null,
+          distinct: 0,
+          data: [],
+        };
+      }
       const like = q.q ? `%${q.q.replace(/[\\%_]/g, (c) => `\\${c}`).toLowerCase()}%` : null;
       const idx = col ? col.index : 0;
       const grouped = col
@@ -1320,44 +1341,36 @@ export class ImportsService extends RegistryBase {
   }
 }
 
-/** What an import row report shows instead of a secret cell. */
-export const MASKED = '[hidden]';
-
 /**
- * The columns of an import whose cells are secrets (M5-LIC-04, ED-66): the licence key of a licence import. The row
- * reports and the error report (readable with `import:read`) never show them; only the reveal of the licence does.
+ * A row without its secrets: the masked cells, and the mapped record without the key and without whatever field a
+ * secret column (a key-named one mapped elsewhere) was mapped to.
  */
-export function secretColumns(job: { entity_type: string; mapping: unknown }): Set<number> {
-  if (job.entity_type !== 'license') return new Set();
-  const columns =
-    (job.mapping as { columns?: Array<{ index: number; target: string | null }> } | null)
-      ?.columns ?? [];
-  return new Set(columns.filter((c) => c.target === 'key').map((c) => c.index));
-}
-
-/** The cells with every secret column masked (an empty cell stays empty). */
-export function maskCells(raw: string[], secrets: ReadonlySet<number>): string[] {
-  if (secrets.size === 0) return raw;
-  return raw.map((v, i) => (secrets.has(i) && v !== '' ? MASKED : v));
-}
-
-/** A row without its secrets: the masked cells, and the mapped record without the key. */
 function withoutSecrets<R extends { raw: unknown; mapped: unknown }>(
   r: R,
   secrets: ReadonlySet<number>,
+  mapping: unknown,
 ): R {
   if (secrets.size === 0) return r;
-  const mapped = r.mapped as { f?: Record<string, unknown> } | null;
+  const targets = new Set<string>(['key']);
+  for (const c of (mapping as { columns?: Array<{ index: number; target: string | null }> } | null)
+    ?.columns ?? [])
+    if (c.target && secrets.has(c.index)) targets.add(c.target.replace(/^cf:/, ''));
+  const drop = (part: unknown) =>
+    part && typeof part === 'object'
+      ? Object.fromEntries(Object.entries(part).filter(([k]) => !targets.has(k)))
+      : part;
+  const mapped = r.mapped as { f?: unknown; r?: unknown; c?: unknown } | null;
   return {
     ...r,
     raw: maskCells((r.raw ?? []) as string[], secrets),
-    mapped:
-      mapped?.f && 'key' in mapped.f
-        ? {
-            ...mapped,
-            f: Object.fromEntries(Object.entries(mapped.f).filter(([k]) => k !== 'key')),
-          }
-        : r.mapped,
+    mapped: mapped
+      ? {
+          ...mapped,
+          ...(mapped.f !== undefined ? { f: drop(mapped.f) } : {}),
+          ...(mapped.r !== undefined ? { r: drop(mapped.r) } : {}),
+          ...(mapped.c !== undefined ? { c: drop(mapped.c) } : {}),
+        }
+      : r.mapped,
   };
 }
 
@@ -1405,4 +1418,5 @@ export function rowDto(
 }
 
 export { PRESETS, GOOGLE_CHROMEBOOK_CATEGORY, specOf, jobAuth };
+export { MASKED, maskCells, secretColumns };
 export type { JobRow };

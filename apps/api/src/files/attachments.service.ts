@@ -26,7 +26,7 @@ import {
   isImageMime,
   sniffContent,
 } from './content.js';
-import { lookupOwner, ownerInScope } from './owners.js';
+import { lookupOwner, ownerFilesDownloadable, ownerInScope } from './owners.js';
 import { type AttachmentCreate, type AttachmentListQuery, type OwnerType } from './schemas.js';
 import { effectiveMaxBytes, parseFilesSettings } from './settings.js';
 
@@ -435,67 +435,73 @@ export class AttachmentsService {
   // ---------------------------------------------------------------------------- read
 
   async get(auth: AuthContext, id: string): Promise<AttachmentDto> {
-    const row = await this.tx(auth, async (trx) => {
+    const { row, downloadable } = await this.tx(auth, async (trx) => {
       const found = (await trx.attachment.findFirst({
         where: { id, archived_at: null },
       })) as AttachmentRow | null;
       if (!found || !(await ownerInScope(trx, found.entity_type, found.entity_id))) {
         throw problem.notFound('Attachment not found.');
       }
-      return found;
+      return {
+        row: found,
+        downloadable: await ownerFilesDownloadable(trx, auth, found.entity_type, found.entity_id),
+      };
     });
     return toDto(row, {
-      download: await this.downloadUrl(row),
-      thumbnail: await this.thumbnailUrl(row),
+      download: downloadable ? await this.downloadUrl(row) : null,
+      thumbnail: downloadable ? await this.thumbnailUrl(row) : null,
     });
   }
 
   async list(auth: AuthContext, query: AttachmentListQuery): Promise<Page<AttachmentDto>> {
-    const page = await this.tx(auth, async (trx) =>
-      // M2-LOC-03 (ED-26): the files of a record outside the caller's scope are not listed
-      !(await ownerInScope(trx, query.entity_type, query.entity_id))
-        ? { data: [], page: { next_cursor: null, has_more: false } }
-        : listPage<Record<string, unknown>>({
-            query,
-            spec: ATTACHMENT_LIST_SPEC,
-            filters: {
-              entity_type: query.entity_type,
-              entity_id: query.entity_id,
-              kind: query.kind,
-            },
-            fetch: async ({ take, orderBy, where }) => {
-              const and: object[] = [
-                { archived_at: null, entity_type: query.entity_type, entity_id: query.entity_id },
-                ...(query.kind ? [{ kind: query.kind }] : []),
-                ...(where ? [where] : []),
-              ];
-              return (await trx.attachment.findMany({
-                where: { AND: and },
-                orderBy,
-                take,
-              })) as unknown as Record<string, unknown>[];
-            },
-            count: () =>
-              trx.attachment.count({
-                where: {
-                  archived_at: null,
-                  entity_type: query.entity_type,
-                  entity_id: query.entity_id,
-                  ...(query.kind ? { kind: query.kind } : {}),
-                },
-              }),
-          }),
-    );
+    let downloadable = true;
+    const page = await this.tx(auth, async (trx) => {
+      downloadable = await ownerFilesDownloadable(trx, auth, query.entity_type, query.entity_id);
+      return (
+        // M2-LOC-03 (ED-26): the files of a record outside the caller's scope are not listed
+        !(await ownerInScope(trx, query.entity_type, query.entity_id))
+          ? { data: [], page: { next_cursor: null, has_more: false } }
+          : listPage<Record<string, unknown>>({
+              query,
+              spec: ATTACHMENT_LIST_SPEC,
+              filters: {
+                entity_type: query.entity_type,
+                entity_id: query.entity_id,
+                kind: query.kind,
+              },
+              fetch: async ({ take, orderBy, where }) => {
+                const and: object[] = [
+                  { archived_at: null, entity_type: query.entity_type, entity_id: query.entity_id },
+                  ...(query.kind ? [{ kind: query.kind }] : []),
+                  ...(where ? [where] : []),
+                ];
+                return (await trx.attachment.findMany({
+                  where: { AND: and },
+                  orderBy,
+                  take,
+                })) as unknown as Record<string, unknown>[];
+              },
+              count: () =>
+                trx.attachment.count({
+                  where: {
+                    archived_at: null,
+                    entity_type: query.entity_type,
+                    entity_id: query.entity_id,
+                    ...(query.kind ? { kind: query.kind } : {}),
+                  },
+                }),
+            })
+      );
+    });
     // Both URLs ride along with the list, so a screen never needs a request per item. The download
     // URL costs one storage HEAD per CLEAN item (the object must still be the scanned one); they run
     // in parallel and a page holds at most the list limit.
     const data = await Promise.all(
       page.data.map(async (raw) => {
         const row = raw as unknown as AttachmentRow;
-        const [download, thumbnail] = await Promise.all([
-          this.downloadUrl(row),
-          this.thumbnailUrl(row),
-        ]);
+        const [download, thumbnail] = downloadable
+          ? await Promise.all([this.downloadUrl(row), this.thumbnailUrl(row)])
+          : [null, null];
         return toDto(row, { download, thumbnail });
       }),
     );

@@ -139,6 +139,34 @@ test.describe('import wizard', () => {
     await expect(page.getByRole('row', { name: /IMP-0001/ })).toBeVisible();
   });
 
+  test('a licence import never shows the key: Match columns and the job say [hidden] (B.64)', async ({
+    page,
+  }) => {
+    const KEY = 'DEMO-TEST-KEY-0001';
+    await loadApp(page);
+    await page.goto('/imports/new?entity=license');
+    await expect(page.getByRole('radio', { name: /^Licences/ })).toBeChecked();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('heading', { name: 'Upload your file' })).toBeVisible();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'licences.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        `Product,Seats,Product Key,Expiration Date\nMicrosoft 365 E3,25,${KEY},2027-06-30\nSlack Pro,10,,\n`,
+      ),
+    });
+    const columns = page.getByRole('table', { name: 'Columns of your file' });
+    await expect(columns).toBeVisible({ timeout: 15_000 });
+    await expect(columns.getByRole('row', { name: /Product Key/ })).toContainText('[hidden]');
+    await expect(page.getByText('First rows of your file')).toBeVisible();
+    expect(await page.content()).not.toContain(KEY);
+    const id = new URL(page.url()).searchParams.get('id');
+    expect(id).toBeTruthy();
+    const job = await api<Record<string, unknown>>(page, 'GET', `/v1/imports/${id}`);
+    expect(JSON.stringify(job.json)).not.toContain(KEY);
+    expect(JSON.stringify(job.json)).toContain('[hidden]');
+  });
+
   test('decides the values that match nothing before the dry run', async ({ page }) => {
     await loadApp(page);
     const { id } = await importAt(page, 'uploaded');

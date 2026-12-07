@@ -4,6 +4,7 @@ import {
   type LicensesService,
 } from '../../licenses/index.js';
 import type { RefResolver } from '../refs.js';
+import { secretColumns } from '../secrets.js';
 import type { MappedRecord } from '../types.js';
 import { normKey } from '../values.js';
 import { type Existing, type Prep, ServiceHandler } from './service-handler.js';
@@ -43,9 +44,10 @@ const REFS = [
  *
  * The key in the importer's own copy of the rows: when the commit writes a batch, the key cells of its rows and of
  * every row the dry run decided not to write are blanked in `import_row.raw` and removed from `import_row.mapped`,
- * so the row report, the error CSV and the 30-day import retention (ED-25) no longer hold them. Before the commit
- * (analysis and dry run) they are there, as every cell of the file is, and the uploaded file itself is kept for
- * the import retention like any import file. No verdict or message ever quotes the key.
+ * so the row report, the error CSV and the 30-day import retention (ED-25) no longer hold them; the same for every
+ * key-named column (`secretColumns`). Before the commit (analysis and dry run) the rows hold them, as every cell of
+ * the file, but no response shows them (masked `[hidden]`, B.64); the uploaded file itself is kept for the import
+ * retention like any import file, downloadable only with `license:reveal`. No verdict or message ever quotes the key.
  */
 export class LicenseHandler extends ServiceHandler {
   protected readonly label = 'licence';
@@ -173,21 +175,25 @@ export class LicenseHandler extends ServiceHandler {
   }
 }
 
-/** Blanks the key cells in the importer's copy of these rows and of every row the commit will not write. */
+/**
+ * Blanks the key cells in the importer's copy of these rows and of every row the commit will not write: the column
+ * mapped to the key and every key-named column (`secretColumns`, ED-66).
+ */
 async function forgetKeys(env: HandlerEnv, rowNos: number[]): Promise<void> {
-  const col = env.columns.find((c) => c.target === 'key');
-  const index = col ? String(col.index) : null;
-  if (index === null) {
-    await env.tx.$executeRaw`
-      update app.import_row set mapped = mapped #- '{f,key}'
-       where job_id = ${env.job.id}::uuid and mapped is not null
-         and (row_no = any(${rowNos}::int[]) or plan in ('skip', 'error'))`;
-    return;
-  }
   await env.tx.$executeRaw`
-    update app.import_row
-       set raw = jsonb_set(raw, array[${index}::text], '""'::jsonb, false),
-           mapped = case when mapped is null then null else mapped #- '{f,key}' end
-     where job_id = ${env.job.id}::uuid
+    update app.import_row set mapped = mapped #- '{f,key}'
+     where job_id = ${env.job.id}::uuid and mapped is not null
        and (row_no = any(${rowNos}::int[]) or plan in ('skip', 'error'))`;
+  const indexes = new Set(secretColumns(env.job));
+  const col = env.columns.find((c) => c.target === 'key');
+  if (col) indexes.add(col.index);
+  for (const i of indexes) {
+    const index = String(i);
+    await env.tx.$executeRaw`
+      update app.import_row
+         set raw = jsonb_set(raw, array[${index}::text], '""'::jsonb, false)
+       where job_id = ${env.job.id}::uuid
+         and (row_no = any(${rowNos}::int[]) or plan in ('skip', 'error'))
+         and jsonb_array_length(raw) > ${i}::int`;
+  }
 }

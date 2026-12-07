@@ -54,9 +54,11 @@ import {
   assetByCode,
   categoryKindOf,
   freeSeats,
+  fullLicenceText,
   holdsSeat,
   liveLicenseByName,
   maskCells,
+  maskedSamples,
   secretColumns,
   withoutKey,
   writeLicense,
@@ -647,6 +649,7 @@ function progressView(job: MockImportJob) {
 
 /** `ImportJob`; the heavy members only on a single job (`full`), their content only with `import:run`. */
 function jobView(job: MockImportJob, full: boolean, content = true) {
+  const masked = maskedSamples(job as never, job.profile, job.samples);
   const parse = job.parse;
   return {
     id: job.id,
@@ -687,13 +690,14 @@ function jobView(job: MockImportJob, full: boolean, content = true) {
     updated_at: job.updated_at,
     ...(full
       ? {
+          // ED-66: a licence key is never among the file's cells shown (masked for everyone)
           profile: content
-            ? job.profile
+            ? masked.profile
             : ((job.profile as Array<Record<string, unknown>> | null)?.map((c) => ({
                 ...c,
                 samples: [],
               })) ?? null),
-          samples: content ? job.samples : null,
+          samples: content ? masked.samples : null,
           confidence:
             (job.parse.confidence as Record<string, number> | undefined) ?? job.confidence ?? null,
           value_map: content ? job.value_map : {},
@@ -1286,7 +1290,7 @@ function planRows(job: MockImportJob): void {
         errors.push({
           field: null,
           code: 'no-free-seat',
-          message: `All ${lic.seats} seat(s) of the licence are in use.`,
+          message: fullLicenceText(lic.seats),
         });
       else plannedSeats.set(lic.id, (plannedSeats.get(lic.id) ?? 0) + 1);
     }
@@ -1782,8 +1786,7 @@ function applyRow(job: MockImportJob, row: MockImportRow, data: RegistryData): R
       const holder = personId ? { person_id: personId } : assetId ? { asset_id: assetId } : null;
       if (!lic || !holder) return fail('not-found', 'The licence or the holder no longer exists.');
       if (holdsSeat(lic.id, holder)) return fail('exists', 'Already holds a seat of this licence.');
-      if (freeSeats(lic) <= 0)
-        return fail('no-free-seat', `All ${lic.seats} seat(s) of the licence are in use.`);
+      if (freeSeats(lic) <= 0) return fail('no-free-seat', fullLicenceText(lic.seats));
       const id = writeSeat(lic.id, holder, typeof f.note === 'string' ? f.note : null);
       return { result: 'created', errors: [], createdId: id, entityId: lic.id, before: null };
     }

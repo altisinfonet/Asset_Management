@@ -31,6 +31,7 @@ import {
   optionsSchema,
 } from './types.js';
 import { headerCurrency } from './values.js';
+import { forgetSecretSamples, maskProfile, maskSamples, secretColumns } from './secrets.js';
 
 export const IMPORT_ANALYZE_JOB = 'import.analyze';
 export const IMPORT_STEP_JOB = 'import.step';
@@ -138,6 +139,7 @@ export class ImportEngine {
       where: { id: job.id },
       data: { state: 'failed', error: message.slice(0, 1000), finished_at: new Date() },
     });
+    await forgetSecretSamples(tx, job.id);
     await this.deps.audit.write(tx, {
       action: 'import.failed',
       entityType: 'import_job',
@@ -234,6 +236,13 @@ export class ImportEngine {
           valueMap = { ...applied.valueMap, ...job.value_map };
         }
       }
+      // ED-66: a column whose header names a licence key (or the suggested mapping puts on the key) is stored
+      // masked in the samples and the column examples; the import reads the cells from its rows
+      const secrets = secretColumns({
+        entity_type: job.entity_type,
+        mapping,
+        headers: analysis.headers,
+      });
       await tx.import_job.update({
         where: { id: job.id },
         data: {
@@ -245,11 +254,14 @@ export class ImportEngine {
           } as never,
           headers: analysis.headers,
           // ED-41: the currency each header names ("Price (Rs)" is INR), shown beside the Purchase cost mapping
-          profile: analysis.profile.map((p) => ({
-            ...p,
-            currency_hint: headerCurrency(p.header, tenant?.base_currency ?? 'USD'),
-          })) as never,
-          samples: analysis.samples,
+          profile: maskProfile(
+            analysis.profile.map((p) => ({
+              ...p,
+              currency_hint: headerCurrency(p.header, tenant?.base_currency ?? 'USD'),
+            })),
+            secrets,
+          ) as never,
+          samples: maskSamples(analysis.samples, secrets) as never,
           mapping: mapping as never,
           options: options as never,
           value_map: valueMap as never,
@@ -356,6 +368,7 @@ export class ImportEngine {
         where: { id: job.id },
         data: { state: 'cancelled', finished_at: new Date(), cancel_requested: false },
       });
+      await forgetSecretSamples(tx, job.id);
       await this.deps.audit.write(tx, {
         action: 'import.cancelled',
         entityType: 'import_job',
@@ -835,6 +848,7 @@ export class ImportEngine {
         finished_at: new Date(),
       },
     });
+    await forgetSecretSamples(tx, job.id);
     const meta = {
       import_job_id: job.id,
       created: n('created'),

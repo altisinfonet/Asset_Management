@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.3.6** (milestone M3: the app redesigned, Light / Dark and eight accent colours, five tabs, the Home dashboard, a splash screen, Update required for old app versions). Tag `v0.3.6`; see the entry below for the commit.
+**Current version: 0.5.1** (software licences on the web and the phone; the first Cloud beta pieces: operator console, Switch organisation, set-up guide, data export, database roles; web camera scanning; the fixes of the external test report). Tag `v0.5.1`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,9 +44,12 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.5.1) - Software licences
+## 0.5.1 - 2026-12-07 - Software licences (with the 0.4.0 Cloud beta pieces and 0.3.7)
 
-Milestone M5, first release (M5-LIC-01..04). Not merged, not tagged. Decision ED-66; verification
+Milestone M5, first release (M5-LIC-01..04), tagged `v0.5.1`. It also releases the work listed below under 0.4.0 and
+0.3.7: those were built on `main` but never tagged on their own (they share `main` with this release), so `v0.5.1` is
+their release too. The external test report of 2026-12-04 (48 findings, ED-67 to ED-70, AUDIT B.65 to B.68,
+[triage](acceptance/bug-report-2026-12-04-triage.md)) is fixed in this release. Decision ED-66; verification
 [AUDIT.md](AUDIT.md) B.63; user guide [14](guides/14-software-licences.md); founder checklist
 [m5-checklist.md](acceptance/m5-checklist.md#051-checklist-software-licences).
 
@@ -267,9 +270,10 @@ screens:
 
 ---
 
-## Unreleased (in 0.4.0) - Cloud beta
+## 0.4.0 - released in 0.5.1 (2026-12-07) - Cloud beta, first pieces
 
-Milestone M4 (Cloud beta, plan decision 29). Not merged, not tagged; entries collect here as the M4 branches land.
+Milestone M4 (Cloud beta, plan decision 29). Never tagged on its own: released with `v0.5.1`. The rest of M4 (cloud
+servers, backups, monitoring, production settings, DPDP) waits for the founder's cloud account and domain.
 
 ### Added
 
@@ -493,9 +497,9 @@ Found by the automated run of the 0.4.0 checklist ([AUDIT.md](AUDIT.md) B.60, op
   and organisation are active and that is not locked; everything else answers like an organisation that does not
   exist. The new sign-in keeps the end time of the one it replaces. Not available on an organisation's own hostname.
 
-## Unreleased (in 0.3.7) - Scan with the camera in the web app
+## 0.3.7 - released in 0.5.1 (2026-12-07) - Scan with the camera in the web app
 
-Story M3-WEB-01, branch from `main` (`1f85655`); not merged, not tagged. Decision ED-57. **No API change** (contract,
+Story M3-WEB-01, branch from `main` (`1f85655`); never tagged on its own: released with `v0.5.1`. Decision ED-57. **No API change** (contract,
 `API.md` and migrations untouched). New web dependencies: `barcode-detector` 3.2.5 and `zxing-wasm` 3.1.8 (the
 WebAssembly decoder it uses; the same versions `expo-camera` already brings for the phone app's web build).
 Verification: [AUDIT.md](AUDIT.md) B.53.

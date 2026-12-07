@@ -8,7 +8,7 @@ stories behind it. Planned work from M2 wave 3 to M6 is included so this page sh
 released; the founder acceptance is deferred until the hardware and real files are there) · M3 mobile app · M4 Cloud beta (first real users; Cloud first since 2026-12-02, plan decision 29) · M5 Snipe-IT importer, reports, webhooks, licences ·
 M6 Cloud launch · Self-hosted edition later, on demand. The story-to-milestone mapping of the re-plan is in [05_backlog.md](05_backlog.md) section 5. Stories are in [05_backlog.md](05_backlog.md) (`M<n>-<AREA>-<nn>`; the table shows the short form, for
 example `AUTH-02` is `M1-AUTH-02`). The release each feature arrived in is in [VERSION.md](VERSION.md); the API behind it is in
-[API.md](API.md). Current version: **0.3.6** (0.3.7 and 0.4.0 built, unreleased).
+[API.md](API.md). Current version: **0.5.1** (released 2026-12-07; it includes the 0.3.7 and 0.4.0 work).
 
 This page is maintained by hand: update the status here whenever a story changes state (see
 [`engineering/contributing.md`](engineering/contributing.md)).

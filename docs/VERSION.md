@@ -235,6 +235,13 @@ screens:
     (AT-047).
   - Hints in tag fields are in the normal face and end in an ellipsis if still too long (AT-048, loaner desk).
 
+- **The Scan button stays centred when a tab is hidden** (founder report 2026-12-07: the Scan button stays centred
+  when a tab is hidden, e.g. for a Viewer; AUDIT B.49 note). On the phone app a Viewer has no **Loaners** tab, and the
+  four remaining slots put the raised Scan button about 62% across the bar. The bar is now laid out as left group,
+  Scan, right group: Scan takes a fifth of the bar in the middle and each side half of the rest, its tabs sharing it
+  evenly (Home, Assets | Scan | Me for a Viewer; a side with no tab stays empty). With all five tabs every slot is a
+  fifth of the bar, as before. The Loaners tab stays hidden without `loaner:checkout`.
+
 ### Security
 
 - Licence keys: envelope-encrypted per organisation and licence, revealed only with `license:reveal`, audited as a

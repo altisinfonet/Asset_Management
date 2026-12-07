@@ -2239,6 +2239,23 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   PgBouncer, each on fresh volumes, `assert-no-skips` 0 skipped (the summary equality tests among them); in that
   shared run (sanity ceiling only) the site-scoped summary read p95 876 / 961 ms, the org-wide one 139 ms. `turbo run
   lint typecheck test build` 24/24, `format:check` pass.
+- **2026-12-07, founder report: the Scan button off-centre for a Viewer (unreleased, in 0.5.1; ED-55 note).** A
+  Viewer has no Loaners tab (no `loaner:checkout`, by design), so the bar had four equal slots and the raised Scan
+  button sat at about 62% of its width. **Fix** (`apps/mobile/src/ui/TabBar.tsx`, no API or package change): the bar
+  is [left group | Scan | right group] with flex 2 : 1 : 2 (`splitTabs` puts the tabs before Scan left, those after
+  it right) and the tabs of a group share it evenly (`flex: 1`). So Scan is in the middle for every combination the
+  app can produce (Viewer and Auditor: Home, Assets | Scan | Me; a custom role with Loaners but no Assets: Home |
+  Scan | Loaners, Me; neither: Home | Scan | Me), and with all five tabs every slot is still a fifth of the bar with
+  the same styles (same widths as before up to Yoga's pixel rounding). Screen reader order Home, Assets, Scan,
+  Loaners, Me unchanged; tab targets 52 dp high and at least 66 dp wide at 360 dp; labels keep font scaling as
+  before (a group with fewer tabs gives them more room); safe-area padding unchanged. Mobile unit **435** (42 suites;
+  was 428): for the Viewer, Technician, Asset manager and Administrator permission sets and two custom ones the tabs
+  and their reading order, and, from the rendered flex shares at 390 and 360 dp, the Scan slot's centre equal to the
+  bar's, both sides equal, each tab at least 48 dp wide, and the five slots of a full bar at a fifth each; a bar with
+  an empty side keeps Scan centred. Static mocks with the real dark tokens at 390 px measured Scan's centre at the
+  bar's centre (195 px) for the Viewer and the full bar. `typecheck`, `lint`, `check:react`, `check:expo-go`,
+  `expo export --platform android`, `turbo run lint typecheck test build` **24/24** (API unit 886, web unit 1166),
+  `format:check` pass. Not verifiable here: the bar on a phone (checklist 0.3.6 step 14 👤).
 
 ### B.50 Automated run of the 0.3.4 and 0.3.5 phone checklists - 2026-12-03 (no version)
 

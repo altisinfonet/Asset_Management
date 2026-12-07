@@ -5,6 +5,7 @@ import {
   bootstrapTenant,
 } from '../bootstrap/bootstrap-tenant.js';
 import { uuidv7 } from '../ids/uuidv7.js';
+import { ensureDemoLicenses } from './licenses.js';
 import { ensureDemoLoaners } from './loaners.js';
 import type { SecretBox } from '../ports/index.js';
 import type { IdentityDb } from '../identity/index.js';
@@ -344,7 +345,7 @@ function lcg(seed: number): () => number {
 /**
  * Creates the two demo tenants "Acme" and "Globex" with an Owner, an Admin, a Technician and a
  * Viewer each, default status labels and categories, manufacturers, models, custom field
- * definitions and 200 assets (every asset in the "In repair" status has an open repair record) and a loaner pool of ten Chromebooks with five loans. Idempotent: a tenant that already has assets is left untouched.
+ * definitions and 200 assets (every asset in the "In repair" status has an open repair record), a loaner pool of ten Chromebooks with five loans and 13 software licences with seats (keys encrypted with `secretBox`). Idempotent: a tenant that already has assets is left untouched, except that the demo departments, the loaner pool and the demo licences it lacks are topped up (matched by name).
  * Refuses to run in production.
  */
 export async function seedDemoData(
@@ -374,16 +375,19 @@ export async function seedDemoData(
       // Demo organisations are already set up: no first-run guide (M4-TOPS-03).
       { offerSetupGuide: false },
     );
-    const seeded = await tenancy.withTenantTx({ tenantId: boot.tenantId }, (trx) =>
-      seedTenantData(trx, identity, boot.tenantId, spec),
+    const { seeded, licenses } = await tenancy.withTenantTx({ tenantId: boot.tenantId }, (trx) =>
+      seedTenantData(trx, identity, boot.tenantId, spec, options.secretBox),
     );
     log.info(
-      `${spec.slug}: tenant ${boot.tenantId} ${seeded ? 'seeded' : 'already seeded, left unchanged'}`,
+      `${spec.slug}: tenant ${boot.tenantId} ${seeded ? 'seeded' : 'already seeded, left unchanged'}; demo licences: ${licenses.licenses} added (${licenses.seats} seats assigned)`,
     );
     tenants.push({ slug: spec.slug, tenantId: boot.tenantId, seeded });
   }
   if (options.secretBox) {
-    const logins = await seedDemoLogins(db, { secretBox: options.secretBox });
+    const logins = await seedDemoLogins(db, {
+      secretBox: options.secretBox,
+      slugs: (options.tenants ?? DEMO_TENANTS).map((t) => t.slug),
+    });
     const count = Object.values(logins.credentialed).reduce((n, users) => n + users.length, 0);
     log.info(
       `demo logins: ${count} user(s) got the password "${logins.password}"; owners are MFA-enrolled (TOTP secret ${logins.totpSecret})`,
@@ -397,13 +401,16 @@ async function seedTenantData(
   identity: IdentityDb,
   tenantId: string,
   spec: SeedTenantSpec,
-): Promise<boolean> {
+  secretBox: SecretBox | undefined,
+): Promise<{ seeded: boolean; licenses: { licenses: number; seats: number } }> {
   const existing = await trx.asset.count();
   if (existing > 0) {
-    // An already seeded tenant keeps its data; the demo departments (ED-17) are topped up, idempotently.
+    // An already seeded tenant keeps its data; the demo departments (ED-17), the loaner pool (ED-20) and the
+    // demo licences (ED-66) it lacks are topped up, idempotently.
     await topUpDepartments(trx, tenantId);
     await ensureDemoLoaners(trx, tenantId);
-    return false;
+    const licenses = await ensureDemoLicenses(trx, tenantId, spec.name, secretBox);
+    return { seeded: false, licenses };
   }
 
   // Users: the bootstrap admin is the Owner (activate it); add Admin, Technician and Viewer.
@@ -582,8 +589,9 @@ async function seedTenantData(
   });
   await seedStock(trx, tenantId, company.id, staff, places);
   await ensureDemoLoaners(trx, tenantId);
+  const licenses = await ensureDemoLicenses(trx, tenantId, spec.name, secretBox);
 
-  return true;
+  return { seeded: true, licenses };
 }
 
 // ------------------------------------------------------------------------------ repairs of the demo

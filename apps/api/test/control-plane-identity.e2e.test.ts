@@ -15,6 +15,9 @@ import {
   SeedRefusedError,
   seedDemoData,
 } from '../src/seed/seed.js';
+import { EnvelopeSecretBox, LocalKeyProvider } from '../src/crypto/index.js';
+import { keyContext } from '../src/licenses/index.js';
+import { DEMO_LICENSES, DEMO_WARRANTY_DAYS } from '../src/seed/licenses.js';
 import { DEMO_LOANER_DEVICES, DEMO_LOANER_POOL, DEMO_LOAN_DUE_DAYS } from '../src/seed/loaners.js';
 import { asBytes, Prisma, type Tx } from '../src/tenancy/index.js';
 import {
@@ -573,6 +576,117 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
       expect(acme.tags).toEqual(globex.tags); // deliberately overlapping
       expect(acme.serials).toEqual(globex.serials);
       expect(new Set(acme.tags).size).toBe(ASSETS_PER_TENANT + DEMO_LOANER_DEVICES);
+    });
+
+    it('seeds the demo licences with encrypted keys and seats, idempotently, keeping edits (M5-LIC demo data)', async () => {
+      const tag = randomUUID().slice(0, 8);
+      const spec = { name: `Acme ${tag}`, slug: `acme-lic-${tag}`, domain: `${tag}.lic.example` };
+      const secretBox = new EnvelopeSecretBox(
+        new LocalKeyProvider({ k1: new Uint8Array(32).fill(7) }, 'k1'),
+      );
+      const lines: string[] = [];
+      const logger = { info: (m: string) => lines.push(m) };
+      const first = await seedDemoData(dbs, {
+        nodeEnv: 'test',
+        tenants: [spec],
+        secretBox,
+        logger,
+      });
+      const tenantId = first.tenants[0]!.tenantId;
+      expect(lines.some((l) => l.includes(`demo licences: ${DEMO_LICENSES.length} added`))).toBe(
+        true,
+      );
+
+      const snapshot = () =>
+        tenancy.withTenantTx({ tenantId }, async (trx) => ({
+          licenses: await trx.license.count(),
+          seats: await trx.license_seat.count(),
+          open: await trx.license_seat.count({ where: { unassigned_at: null } }),
+          categories: await trx.category.count({ where: { kind: 'license' } }),
+          manufacturers: await trx.manufacturer.count(),
+          vendors: await trx.vendor.count(),
+          warranties: await trx.asset.count({
+            where: {
+              warranty_end: { gte: new Date(), lte: new Date(Date.now() + 30 * 86_400_000) },
+            },
+          }),
+        }));
+      const before = await snapshot();
+      expect(before).toMatchObject({ licenses: DEMO_LICENSES.length, categories: 6 });
+      expect(before.warranties).toBeGreaterThanOrEqual(DEMO_WARRANTY_DAYS.length);
+
+      await tenancy.withTenantTx({ tenantId }, async (trx) => {
+        const rows = await trx.license.findMany();
+        const used = new Map<string, number>();
+        for (const s of await trx.license_seat.findMany({ where: { unassigned_at: null } })) {
+          used.set(s.license_id, (used.get(s.license_id) ?? 0) + 1);
+        }
+        const byName = new Map(rows.map((r) => [r.name, r]));
+        const today = Date.UTC(
+          new Date().getUTCFullYear(),
+          new Date().getUTCMonth(),
+          new Date().getUTCDate(),
+        );
+        const daysLeft = (name: string) =>
+          (byName.get(name)!.expiration_date!.getTime() - today) / 86_400_000;
+        expect(daysLeft('Adobe Creative Cloud All Apps')).toBe(20); // expiring: the 30-day alert
+        expect(daysLeft('Zoom Workplace Pro')).toBe(-10); // expired
+        expect(byName.get('Windows 11 Pro (volume licence)')!.expiration_date).toBeNull();
+        const autocad = byName.get('AutoCAD LT')!;
+        expect(used.get(autocad.id)).toBe(autocad.seats); // full
+        const vs = byName.get('Visual Studio Professional 2022')!;
+        expect([used.get(vs.id), vs.seats]).toEqual([6, 4]); // over-assigned
+        expect(byName.get('Canva for Education')!.purchase_cost_minor).toBe(0n);
+        expect(rows.every((r) => r.licensed_to === spec.name && r.currency === 'USD')).toBe(true);
+        // seats held by devices and freed seats in the history
+        expect(
+          await trx.license_seat.count({ where: { asset_id: { not: null }, unassigned_at: null } }),
+        ).toBeGreaterThan(0);
+        expect(await trx.license_seat.count({ where: { unassigned_at: { not: null } } })).toBe(3);
+        // every seat within its licence's limit, except the over-assigned one
+        for (const r of rows) {
+          if (r.id !== vs.id) expect(used.get(r.id) ?? 0).toBeLessThanOrEqual(r.seats);
+        }
+        // keys: envelope-encrypted under the API's context, never in clear
+        const keyed = rows.filter((r) => r.key_secret !== null);
+        expect(keyed.map((r) => r.name).sort()).toEqual(
+          DEMO_LICENSES.filter((l) => l.key)
+            .map((l) => l.name)
+            .sort(),
+        );
+        for (const r of keyed) {
+          const clear = Buffer.from(
+            await secretBox.decrypt(asBytes(r.key_secret!), keyContext(tenantId, r.id)),
+          ).toString('utf8');
+          expect(clear).toMatch(/^DEMO-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}$/);
+          expect(Buffer.from(r.key_secret!).includes(clear)).toBe(false);
+          const [hit] = await trx.$queryRaw<Array<{ n: number }>>`
+            select count(*)::int as n from app.license
+             where position(convert_to(${clear}, 'UTF8') in coalesce(key_secret, ''::bytea)) > 0
+                or position(${clear} in coalesce(notes, '') || coalesce(order_number, '')) > 0`;
+          expect(hit!.n).toBe(0);
+        }
+        // the founder edits a demo licence
+        await trx.license.update({
+          where: { id: byName.get('Zoom Workplace Pro')!.id },
+          data: { seats: 7, notes: 'Edited by the founder' },
+        });
+      });
+
+      lines.length = 0;
+      const second = await seedDemoData(dbs, {
+        nodeEnv: 'test',
+        tenants: [spec],
+        secretBox,
+        logger,
+      });
+      expect(second.tenants[0]).toMatchObject({ tenantId, seeded: false });
+      expect(lines.some((l) => l.includes('demo licences: 0 added (0 seats assigned)'))).toBe(true);
+      expect(await snapshot()).toEqual(before);
+      await tenancy.withTenantTx({ tenantId }, async (trx) => {
+        const zoom = await trx.license.findFirstOrThrow({ where: { name: 'Zoom Workplace Pro' } });
+        expect([zoom.seats, zoom.notes]).toEqual([7, 'Edited by the founder']);
+      });
     });
   });
 });

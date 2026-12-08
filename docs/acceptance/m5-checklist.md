@@ -70,6 +70,48 @@ give and free seats; `technician@acme.example` only sees them). Guide 14, "On th
 | P8  | Sign out, sign in as `technician@acme.example`, scan the laptop of P1                                                                                                                         | The **Licences** section is there; no **Add licence** and no **Free seat**                                                                                                                                   |                   |
 | P9  | Settings on the phone (**Me**): Light and Dark, and two other accents; open a card with licences and the **Add licence** sheet (as `admin@acme.example`)                                        | Readable in every combination; the badges say **Expired** / **Expiring soon** in words; TalkBack or VoiceOver reads each licence as one line and announces **Seat given**                                   |                   |
 
+## 0.5.2 checklist: Snipe-IT importer
+
+Move a Snipe-IT into Asset Tracker with its address and an API token: connection test, dry run, import, re-run,
+counts (M5-SNIPE-01..05, ED-71). User guide [15](../guides/15-migrate-from-snipe-it.md). About 45 minutes plus the time
+the import takes.
+
+- Written for **version 0.5.2** (unreleased). Before release (AUDIT B.69) the API suite ran directly and through
+  PgBouncer against a fake Snipe-IT built from Snipe-IT's public API documentation: a full import of every object type,
+  a re-run without duplicates, a crash in the middle and a resume, 429 back-off, the private-address refusals, and a
+  5,000-asset import. **It has never run against a real Snipe-IT**: this checklist is that run.
+- You need a Snipe-IT you may read: a design partner's (anonymised is fine), your own, or the public demo
+  `https://develop.snipeitapp.com` (shared and reset often, so counts move). A Snipe-IT running on this machine or your
+  network: put its address in `.env` as `OUTBOUND_PRIVATE_ALLOWLIST` (for example `host.docker.internal:8080` for a
+  Snipe-IT container published on port 8080, and use `http://host.docker.internal:8080` as the address), then
+  `docker compose up -d`.
+- Bring the stack up to date first: `git pull`, then `docker compose up -d --build` (migration 0360 runs by itself).
+- Sign in as `owner@acme.example` (Administrator). Write down before you start, in Snipe-IT: the number of assets,
+  users, locations, licences, accessories and consumables (each list's total), and one asset that is checked out.
+
+| #   | Do this | Expected | OK / Not OK, note |
+| --- | ------- | -------- | ----------------- |
+| S1  | In Snipe-IT: your name (top right) > **Manage API keys** > **Create new token**, name it "Asset Tracker", copy it | A long token is shown once |  |
+| S2  | Sign in as `admin@acme.example` (Asset manager): look for the Snipe-IT import (Imports, Settings, palette); open `/imports/snipeit` | Not offered; the page says you do not have access |  |
+| S3  | As `owner@acme.example`: **Imports** > **Import from Snipe-IT**. Enter the address and a WRONG token, **Test connection** | "The connection did not work": the token was refused (401), in words |  |
+| S4  | Address `http://169.254.169.254`, any token, **Test connection**; then `http://localhost:8080` | Both refused: a private or reserved network address (the server does not connect) |  |
+| S5  | The real address and token, **Test connection** | Connected, with the number of assets (equal to Snipe-IT's) and how long reading, history and files take |  |
+| S6  | Leave **Save this connection for repeat imports** off. Keep all kinds ticked, tick **Include check-out history** (and **Include files** if the instance has few assets). **Start reading from Snipe-IT** | Progress by kind ("Reading assets: 500 of ..."); if Snipe-IT slows us down, a line says so and it continues by itself |  |
+| S7  | While it reads: close the tab, wait a minute, open **Imports** > **Import from Snipe-IT** and the running import | It carried on (or finished); nothing started again |  |
+| S8  | When it is **Ready for a dry run**: compare **In Snipe-IT** and **Read** for each kind | They are equal (a kind the token may not read says so in its reasons) |  |
+| S9  | **Run the dry run**; open the **Assets** list in another tab | Nothing new in the Assets list. The table shows, per kind, would create / update / skip / problems; expand a line with problems: reasons in words |  |
+| S10 | **Review rows** of assets | The spreadsheet-import review with every row; rows with problems say why; no button to import there (the Snipe-IT import does that) |  |
+| S11 | Back on the Snipe-IT import: **Import N records** | Progress by kind; at the end the report: created / updated / skipped / problems per kind |  |
+| S12 | Check counts: Assets list, People, Locations, Licences, Accessories, Consumables against what you wrote down | Equal, minus what the report lists as skipped or failed with a reason (companies are never imported) |  |
+| S13 | Open the asset that is checked out in Snipe-IT | Checked out to the same person; its custom fields (Snipe-IT's) filled; with history ticked, its **History** shows Snipe-IT's check-outs and check-ins at their original dates |  |
+| S14 | Open a licence that has a product key in Snipe-IT; **Show key** | The key, the same as in Snipe-IT; seats given to the same people and devices |  |
+| S15 | If a Chromebook came from google2snipe: open it | Serial, model and the Google values (org unit, OS version, auto update expiration) as custom fields |  |
+| S16 | **Imports** > **Import from Snipe-IT**: the saved connections list | Empty: the one-off connection (and its token) was deleted when the import finished |  |
+| S17 | In Snipe-IT rename one asset. Start a new import, this time with **Save this connection for repeat imports** on (give it a name); read, dry run | The dry run creates **0** assets, people, locations and licences; it updates the renamed asset (and maybe more) |  |
+| S18 | **Import**; check the counts of S12 again and the renamed asset | No duplicates; the asset has its new name |  |
+| S19 | The saved connection: **Test**; then **Delete** | Test OK; after Delete it is gone from the list |  |
+| S20 | Note the time the import of S11 took and the number of assets | Write it down (about 1 minute of reading per 120 pages at hosted Snipe-IT's 120 requests a minute) |  |
+
 ## 0.5.3 checklist: reports and dashboard
 
 Eleven standard reports with filters, columns, sorting, CSV and XLSX export; the dashboard's widgets; straight-line

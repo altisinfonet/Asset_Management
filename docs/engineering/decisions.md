@@ -2671,6 +2671,89 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   Tests: `apps/web/e2e/responsive.spec.ts`, AUDIT B.68.
 - **Milestone.** M5 (0.5.1).
 
+## ED-71. The Snipe-IT importer: connections, staged import through the M2 machinery, crosswalk, SSRF guard
+
+- **Context** (M5-SNIPE-01..05, 0.5.2; product plan section 11, go-to-market item 1). Migrating from Snipe-IT is the
+  primary acquisition lever: URL + API token, every object type, history last and optional, resumable, throttle-safe.
+  Snipe-IT is AGPL-3.0: **no Snipe-IT code is read or copied**; the importer uses only its published REST API reference
+  (snipe-it.readme.io, API 8.x). The source URL is supplied by the customer, so the outbound request is an SSRF risk.
+- **Decision** (0.5.2).
+  - **SSRF-safe outbound HTTP** is a reusable platform module (`apps/api/src/outbound`, also for webhooks M5-HOOK-02):
+    http/https only, no credentials in the URL, redirects not followed, body size and time capped; every address the
+    host resolves to is checked **in the socket's own DNS lookup** (the address checked is the address connected to:
+    no DNS-rebinding window). Refused: loopback, RFC 1918, CGNAT, link-local (169.254.169.254 metadata), ULA
+    (fd00:ec2::254), multicast, reserved, documentation, "this network", 6to4/Teredo/NAT64, IPv4-mapped IPv6. A
+    self-hosted installation names exceptions in `OUTBOUND_PRIVATE_ALLOWLIST` (`host`, `host:port` as written in the
+    URL, or CIDR ranges); Cloud leaves it empty.
+  - **`integration_connection`** (tenant table, FORCE RLS): provider (`snipeit`), label, base URL, the credential
+    envelope-encrypted with SECRET_BOX under the context `integration-credential:<tenant>:<connection>`, the id of the
+    master key that wrapped it (`key_id`, rotation), the request budget (`rate_per_minute` default 120, `page_size`
+    default 500, both raisable for self-hosted sources whose `API_THROTTLE_PER_MINUTE` / `MAX_RESULTS` are higher),
+    `saved`, last test outcome. The credential is **never returned** (`has_credential`), never in an audit row or a
+    log, never exported (the table is not in the data export). A new base URL needs a new token in the same request
+    (a stored token is never sent to another address). Connections are deleted, not archived.
+  - **One-off vs saved.** A run started with URL + token gets a one-off connection (`saved = false`) that is deleted
+    with its credential when the run completes or is cancelled, and by `snipeit.sweep` a day after the run failed
+    (no resume then). Saving is an explicit opt-in (`save: true` on the run, or `POST /v1/integrations/connections`).
+  - **Permission `integration:manage`**, organisation-wide only (in `ORG_ONLY_PERMISSIONS`), held by the
+    Administrator through `*` and by no other built-in role (no role migration): connections hold organisation
+    credentials and a Snipe-IT import writes the whole registry. Every Snipe-IT route needs it, reads included.
+  - **Runs** (`snipeit_run`): `fetching -> fetched -> dry_running -> dry_run_done -> committing -> completed`, plus
+    `failed` (resumable into the phase it failed in, from its checkpoint) and `cancelled`. One running run per
+    organisation. The worker job `snipeit.step` (ids only, with the run's step number so a duplicate or late job does
+    nothing) does one step and queues the next in the same transaction; a crash repeats at most one step.
+  - **Fetch.** In dependency order: fieldsets and custom fields, status labels, suppliers, companies, categories,
+    manufacturers, models, departments, locations, users, assets, accessories, consumables, licences, licence seats
+    (`/licenses/{id}/seats`, one request per licence), maintenances, then the activity report when history is asked.
+    A step sends at most 40 requests or works 20 s, spaced at the connection's rate; a 429 is waited out with its
+    `Retry-After` (else 30 s doubling, at most 10 min), transient errors (timeout, 5xx, network) are retried six
+    times with growing waits, then the run fails with a plain sentence; 401, TLS, not-Snipe-IT and blocked addresses
+    fail at once. A type the token may not read (403) or the instance does not have (404) is skipped with a reason.
+    Objects are staged in `snipeit_record` (upsert by run, type and Snipe-IT id); a licence's product key is never in
+    the staged JSON: it is envelope-encrypted per record. The staging is deleted when the run ends.
+  - **Dry run through the M2 machinery.** The record types become child imports of the M2 importer (`import_job`
+    source `snipeit`; locations, users -> people, assets, licences, licence seats) with fixed headers, mapping and a
+    value map, so their dry run (rehearsal, ED-29), commit, row report and secret masking (ED-66) are the importer's.
+    References are opaque cells (`snipeit:user:12`) the value map resolves: in the preview to the crosswalk or to
+    "create it" under the source name; at commit to the ids the earlier stages created. The reference data,
+    accessories, consumables, maintenances, history and files are planned by the run (create / matched / skipped with
+    reasons). Child imports are run by their run only (the imports API answers 409 for them).
+  - **Commit stage by stage**: each record stage builds its child import again from the current registry, dry runs
+    it and commits it, so later stages resolve exactly. Failures of single objects are recorded with reasons and do
+    not stop the run. The digest of the reviewed dry run (child digests + direct plan) is required to commit.
+  - **Idempotent re-runs: update, never duplicate.** `external_ref` is the crosswalk (source `snipeit`, source
+    instance = normalised host and path, object type, Snipe-IT id -> our record); assets also carry
+    `external_source = 'snipeit'` / `external_id`. Record types (locations, people, assets, licences) are UPDATED from
+    the source; reference data, accessories and consumables are matched (crosswalk, else same name) and left
+    unchanged; seats, maintenances, history and files are create-only. Objects deleted in Snipe-IT are left alone.
+  - **Mapping choices.** Users become people only: no logins, passwords or roles (a user without email and employee
+    number is matched on later runs by its Snipe-IT user name kept as the employee number). Companies are not
+    imported (one organisation per account; multi-company is v2). Snipe-IT custom fields become global asset custom
+    fields (key = the db column without `_snipeit_` and the number; type from `format`/`element`); encrypted fields
+    are skipped; a value that does not fit its type is dropped with a reason. A checkout to a user = a check-out to the
+    person; to a location = the asset's location; to another asset = not handed over (reason). Maintenances become
+    repair records written as history (completed or open, no asset status change). Licence names that repeat in
+    Snipe-IT get ` (Snipe-IT #<id>)` (our licence import matches by name). Costs are read in either decimal
+    convention (`2.297,10`), in the organisation's base currency (the Snipe-IT API does not name one).
+  - **ChromeOS devices loaded by google2snipe** are ordinary Snipe-IT assets: serial, model (and its category), asset
+    tag; the Google values (org unit path, OS version, auto update expiration, MAC...) live in Snipe-IT custom fields
+    and arrive as our custom fields of the same names. Assumption (not verified against a real google2snipe instance):
+    the org unit path is not mapped to a location or department automatically.
+  - **History**: `/reports/activity` (`item_type=asset`, `action_type` checkout and `checkin from`, 500 a page) instead
+    of one request per asset: about 8 requests for 5,000 assets with 3,300 events against about 42 minutes per asset
+    at 120 a minute. Events go into the asset timeline (`asset_history`, actor `integration`, at their own time)
+    without changing the asset's current state; skippable; the estimate is shown before starting.
+  - **Files**: optional; one listing per asset (`/hardware/{id}/files`) plus one download per file through the same
+    client, at most `SNIPEIT_MAX_FILE_BYTES` (25 MB) and the upload type rules; each becomes an attachment of the asset
+    and goes through the virus-scan pipeline like an upload.
+- **Rationale.** Reusing the M2 importer gives the migration the dry run, validation, row reports and secret handling
+  that are already tested, instead of a second import path; the crosswalk makes re-runs safe for every type, not only
+  assets; the activity report makes history cheap enough to offer by default.
+- **Consequences.** Migrations 0360 (tables, import source widened). Jobs `snipeit.step`, `snipeit.sweep` (every 5
+  minutes per tenant). The dockerised Snipe-IT CI bench is not built (founder decision, AUDIT B.69). Two Snipe-IT
+  instances imported into one organisation share `external_source = snipeit` on assets (founder question).
+- **Milestone.** M5 (0.5.2).
+
 ## ED-72. Reports and dashboard: report framework, export formats, permissions and straight-line depreciation
 
 - **Context** (M5-RPT-01..04, 0.5.3, AUDIT B.70). The backlog asks for ten standard reports (inventory, by location,

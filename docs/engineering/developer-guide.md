@@ -355,6 +355,17 @@ ports: `COMPOSE_PROJECT=atrel ENV_FILE=ports.env scripts/ci/upgrade-test.sh`.
 6. Logs: use the injected pino logger; never log credentials. `tenant_id` goes into log fields and trace
    attributes, **never** into a metric label.
 
+### Calling a URL a customer typed (ED-71)
+
+Never `fetch` an address that came from a request or a stored setting. Use `outboundRequest` from
+`apps/api/src/outbound` with an `OutboundPolicy` built from `OUTBOUND_PRIVATE_ALLOWLIST` (`ConnectionsService.policy`
+holds one): it refuses non-http(s) schemes and credentials in the URL, checks every resolved address in the socket's
+own DNS lookup (loopback, private, link-local and metadata ranges refused), does not follow redirects and caps time
+and size. Its errors carry a `kind` to turn into a sentence. Store the credential of such a call in
+`integration_connection` (envelope-encrypted, context `integration-credential:<tenant>:<id>`), never in a job payload,
+a log or an audit row. Tests run a fake server on `127.0.0.1` and allow-list exactly its `host:port`
+(`test/support/fake-snipeit.ts`).
+
 ## 8. Troubleshooting
 
 **Git Bash rewrites my Docker paths.** MSYS converts anything that looks like a Unix path in arguments

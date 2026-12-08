@@ -74,7 +74,45 @@ guide [16](guides/16-reports.md); founder checklist
   Auditor may now also export (`export:run`). Technicians and Viewers have no reports; the dashboard is for everyone.
 - The list exports (assets, people, locations, stocktake items) can also be written as XLSX through the API.
 
-## Unreleased (in 0.5.2)
+## Unreleased (in 0.5.2) - Snipe-IT importer
+
+Milestone M5, second release (M5-SNIPE-01..05), not tagged yet. Decision ED-71; verification [AUDIT.md](AUDIT.md)
+B.69; user guide [15](guides/15-migrate-from-snipe-it.md); founder checklist
+[m5-checklist.md](acceptance/m5-checklist.md#052-checklist-snipe-it-importer). Migration 0360.
+
+### Added
+
+- **Import from Snipe-IT** (M5-SNIPE-01..04): **Imports > Import from Snipe-IT** (also in Settings and the command
+  palette; Administrators of the whole organisation, new permission `integration:manage`). Connect with the address and
+  an API token or a saved connection, **Test connection** (assets the token can read, how long reading, history and
+  files take, or a plain reason: token refused, not a Snipe-IT, certificate, private address...), choose the kinds,
+  read from Snipe-IT with progress, a dry run of the whole move with a per-kind table (in Snipe-IT, read, would create,
+  update, skip, problems with reasons) and the row review of the spreadsheet importer for people, locations, assets,
+  licences and seats, then the import and its report (created, updated, skipped, problems per kind). Resume after a
+  failure, cancel, reopen a running import at any time.
+- **Every kind of Snipe-IT object** in dependency order: custom fields (as asset custom fields), status labels,
+  suppliers (vendors), categories, manufacturers, models, departments, locations with their parents, users (as people;
+  no logins), assets with their custom field values and check-outs, accessories, consumables, licences with their keys
+  (stored encrypted, ED-66) and seats, maintenances (as repair records). Companies are counted and not imported.
+  Chromebooks put into Snipe-IT by google2snipe come with their Google values as custom fields.
+- **Check-out history** (optional, M5-SNIPE-03) from Snipe-IT's activity report into each asset's history at the
+  original dates (a few requests instead of one per asset: about 42 minutes for 5,000 assets at 120 a minute saved),
+  and **asset files** (optional; virus-scanned like uploads).
+- **Re-runs update, never duplicate**: a crosswalk of what each Snipe-IT object became (`external_ref`, exported with
+  the data export as `external_refs.csv`); assets carry `external_source = snipeit`.
+- **Saved connections** (M5-SNIPE-05): list, test, edit, delete; the token is stored with the organisation's envelope
+  encryption and never shown again; a one-off connection is deleted with its token when its import ends. API
+  `/v1/integrations/connections` and `/v1/integrations/snipeit/...` (tag Integrations), problem code
+  `integration-connection-missing`.
+- **SSRF-safe outbound HTTP** for every request to an address a customer types (the importer now, webhooks later):
+  private, loopback, link-local and cloud metadata addresses are refused, checked on the address actually connected
+  to; a self-hosted installation can allow its own network (`OUTBOUND_PRIVATE_ALLOWLIST`, also `OUTBOUND_TIMEOUT_MS`,
+  `SNIPEIT_MAX_FILE_BYTES`).
+
+### Changed
+
+- An import created by a Snipe-IT import (source `snipeit`) is run by it: the imports API answers 409
+  `import-wrong-state` to edit, dry run, commit or cancel it directly; its rows can be reviewed as usual.
 
 ### Fixed
 

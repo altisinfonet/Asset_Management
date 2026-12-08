@@ -1378,25 +1378,25 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E5.1 Snipe-IT importer
 
 - **M5-SNIPE-01** - Snipe-IT API client. Size: L - Owner: Claude - Deps: M2-IMP-01, M1-PLAT-08
-  - [ ] Bearer-token client that respects 120 requests/min and 500 rows/page by default (configurable for self-hosted sources), backs off on 429, is resumable and SSRF-safe (validated DNS, no private ranges unless an explicit self-hosted allow-list); token stored envelope-encrypted in `integration_connection` (M5-SNIPE-05); for a one-off import the connection row and its credentials are purged when the job completes or is cancelled, unless the admin explicitly saves the connection for repeat imports.
-  - [ ] Contract tests against a recorded Snipe-IT API fixture set and against a dockerised Snipe-IT in CI.
-  - [ ] No Snipe-IT code is copied (AGPL-3.0); only the public API is used.
+  - [x] Bearer-token client that respects 120 requests/min and 500 rows/page by default (configurable for self-hosted sources), backs off on 429, is resumable and SSRF-safe (validated DNS, no private ranges unless an explicit self-hosted allow-list); token stored envelope-encrypted in `integration_connection` (M5-SNIPE-05); for a one-off import the connection row and its credentials are purged when the job completes or is cancelled, unless the admin explicitly saves the connection for repeat imports. (0.5.2, ED-71, B.69)
+  - [ ] Contract tests against a recorded Snipe-IT API fixture set and against a dockerised Snipe-IT in CI. (0.5.2: the recorded fixture set and the fake Snipe-IT are done, B.69; the dockerised Snipe-IT is not built: founder decision, B.69)
+  - [x] No Snipe-IT code is copied (AGPL-3.0); only the public API is used. (0.5.2, ED-71, B.69)
 - **M5-SNIPE-02** - Object mapping and staged import. Size: L - Owner: Claude - Deps: M5-SNIPE-01, M5-LIC-02
-  - [ ] Pulls in dependency order: fieldsets and custom fields, status labels, suppliers, companies, categories, manufacturers, models, locations, users, assets, accessories, consumables, licences and seats, maintenances, files; stages into `import_row`.
-  - [ ] Per-object reconciliation report (source count vs staged vs created vs skipped with reasons); `external_source`/`external_id` set for idempotent re-runs.
-  - [ ] ChromeOS devices loaded by google2snipe import correctly.
+  - [x] Pulls in dependency order: fieldsets and custom fields, status labels, suppliers, companies, categories, manufacturers, models, locations, users, assets, accessories, consumables, licences and seats, maintenances, files; stages into `import_row`. (0.5.2, ED-71, B.69)
+  - [x] Per-object reconciliation report (source count vs staged vs created vs skipped with reasons); `external_source`/`external_id` set for idempotent re-runs. (0.5.2, ED-71, B.69)
+  - [x] ChromeOS devices loaded by google2snipe import correctly (fixture assumption, not checked against a real google2snipe instance). (0.5.2, ED-71, B.69)
 - **M5-SNIPE-03** - History and activity import. Size: M - Owner: Claude - Deps: M5-SNIPE-02
-  - [ ] Optional last stage importing per-asset history (checkouts, check-ins) into the custody timeline; `/reports/activity` evaluated as a cheaper source and the decision recorded.
-  - [ ] Time estimate shown before starting (about 42 minutes for 5,000 assets at 120 req/min) and the stage can be skipped.
+  - [x] Optional last stage importing per-asset history (checkouts, check-ins) into the custody timeline; `/reports/activity` evaluated as a cheaper source and the decision recorded. (0.5.2, ED-71, B.69)
+  - [x] Time estimate shown before starting (about 42 minutes for 5,000 assets at 120 req/min) and the stage can be skipped. (0.5.2, ED-71, B.69)
 - **M5-SNIPE-04** - Wizard, dry run and import test bench. Size: L - Owner: Both - Deps: M5-SNIPE-02, M2-IMP-08
-  - [ ] Wizard: URL + token, connection test, object selection, dry run preview using the M2 dry-run machinery, progress UI, resume after restart.
-  - [ ] CI test bench seeds a dockerised Snipe-IT with 5,000 assets and compares counts; founder runs it against a design partner's real (or anonymised) instance and records results.
+  - [x] Wizard: URL + token, connection test, object selection, dry run preview using the M2 dry-run machinery, progress UI, resume after restart. (0.5.2, ED-71, B.69)
+  - [ ] CI test bench seeds a dockerised Snipe-IT with 5,000 assets and compares counts; founder runs it against a design partner's real (or anonymised) instance and records results. (0.5.2: the 5,000-asset run is against the fake Snipe-IT, B.69; the founder run is the M5 checklist, section 0.5.2)
 
 - **M5-SNIPE-05** - `integration_connection` table with envelope-encrypted credentials; Snipe-IT importer reads credentials from it. Size: M - Owner: Claude - Deps: M5-SNIPE-01, M1-PLAT-08
-  - [ ] Tenant table `integration_connection` (provider, base URL, credential envelope-encrypted with tenant and purpose context, key version); CRUD API with audit; credential never returned after save.
-  - [ ] The Snipe-IT importer loads its token from `integration_connection` at run time; a run without a connection fails with a clear problem response.
-  - [ ] One-off import credentials purged on completion/cancel; saved connections only on explicit opt-in.
-  - [ ] Isolation suite covers the new table and routes (direct and through PgBouncer).
+  - [x] Tenant table `integration_connection` (provider, base URL, credential envelope-encrypted with tenant and purpose context, key version); CRUD API with audit; credential never returned after save. (0.5.2, ED-71, B.69)
+  - [x] The Snipe-IT importer loads its token from `integration_connection` at run time; a run without a connection fails with a clear problem response. (0.5.2, ED-71, B.69)
+  - [x] One-off import credentials purged on completion/cancel; saved connections only on explicit opt-in. (0.5.2, ED-71, B.69)
+  - [x] Isolation suite covers the new table and routes (direct and through PgBouncer). (0.5.2, ED-71, B.69)
 
 ### E5.2 Licences
 

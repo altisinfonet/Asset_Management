@@ -26,6 +26,7 @@ screens change: see [`tools/README.md`](tools/README.md).
 | 12  | [Set up your organisation](12-set-up-your-organisation.md)                 | accept the owner invitation and walk the set-up guide: name, currency, team, import, first labels; skip, hide and come back (0.4.0) |
 | 13  | [Export all your data](13-export-all-your-data.md)                         | download everything as one zip, what is in it and what never is, import it into a new organisation, answer a personal-data request (0.4.0) |
 | 14  | [Software licences](14-software-licences.md)                               | record licences with their key, give seats to people and devices, show a key, get expiry and warranty alerts, import licences and seats |
+| 15  | [Move from Snipe-IT](15-migrate-from-snipe-it.md)                         | connect with the address and an API token, dry run the whole move, import everything (history and files optional), run it again without duplicates |
 | 16  | [Reports, the dashboard and book value](16-reports.md)                     | run the eleven standard reports, filter, choose columns, sort, export CSV or XLSX; the dashboard's widgets; depreciation and book value (0.5.3) |
 
 A good order for a school that starts from nothing: 12 (the set-up guide of the first sign-in), 8 (decide what goes where), 1 and 2 (bring the data in), 3 (labels),

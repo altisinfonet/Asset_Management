@@ -88,3 +88,11 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''(^|/)apps/api/src/seed/licenses\.ts$''']
 regexes = ['''KEY_ALPHABET = 'BCDFGHJKMNPQRTVWXY2346789''']
+
+[[allowlists]]
+description = "False positive: a report test passes a report's catalogue key and a query string ('run(client, def.key, 'include_total=true')'); not a credential (M5-RPT-01, ED-72)"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''(^|/)apps/api/test/reports/reports\.e2e\.test\.ts$''']
+regexes = ['''run\(client, def\.key, 'include_total=true'\)''']

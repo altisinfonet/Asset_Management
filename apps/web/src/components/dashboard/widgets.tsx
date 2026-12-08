@@ -1,14 +1,7 @@
 'use client';
 
 import type { UseQueryResult } from '@tanstack/react-query';
-import {
-  CalendarClock,
-  ClockAlert,
-  History,
-  KeyRound,
-  PackageMinus,
-  ShieldCheck,
-} from 'lucide-react';
+import { CalendarClock, History, KeyRound, PackageMinus, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Banner } from '@/components/ui/banner';
@@ -23,7 +16,6 @@ import {
   useDashboardCounts,
   useDashboardExpiring,
   useDashboardLowStock,
-  useDashboardOverdue,
 } from '@/lib/dashboard/queries';
 import { REPORT_PERMISSION } from '@/lib/reports/api';
 import { routes } from '@/lib/routes';
@@ -271,8 +263,8 @@ function CountsBody({ data }: { data: DashboardCounts }) {
 /**
  * "At a glance" (M5-RPT-03, ED-72): the fixed dashboard widgets under "Needs attention", each loaded
  * on its own when it scrolls into view: assets by status, category and place; warranties and
- * licences expiring in the next 30 days; overdue returns (check-outs and loans); recent activity; and
- * low stock. The server scopes every widget to what the caller may read; a link to the matching
+ * licences expiring in the next 30 days; recent activity; and low stock (overdue returns are the
+ * "Overdue check-outs" panel under "Needs attention", founder decision 2026-12-08). The server scopes every widget to what the caller may read; a link to the matching
  * report is offered to those who may run reports.
  */
 export function DashboardWidgets() {
@@ -382,51 +374,6 @@ export function DashboardWidgets() {
               ) : null}
             </div>
           )}
-        </Widget>
-
-        <Widget
-          id="overdue"
-          title={t('insights.overdue.title')}
-          icon={ClockAlert}
-          useData={useDashboardOverdue}
-        >
-          {(data) =>
-            data.items.length === 0 ? (
-              <Empty>{t('insights.overdue.empty')}</Empty>
-            ) : (
-              <div className="flex flex-col gap-1">
-                <ul className="flex flex-col">
-                  {data.items.map((o) => (
-                    <Row
-                      key={o.asset_id}
-                      href={routes.assetView(o.asset_id)}
-                      primary={
-                        <>
-                          <span className="font-tag">{o.asset_tag}</span>
-                          {o.name ? (
-                            <span className="font-normal text-muted"> {o.name}</span>
-                          ) : null}
-                        </>
-                      }
-                      secondary={`${o.loan ? t('insights.overdue.loan') : t('insights.overdue.checkout')}: ${
-                        o.holder_name ?? t('insights.overdue.noHolder')
-                      }`}
-                      tone="danger"
-                      aside={t('insights.overdue.daysOverdue', { count: o.days_overdue })}
-                    />
-                  ))}
-                </ul>
-                <More count={data.count - data.items.length} />
-                {reports ? (
-                  reportLink('loaners_overdue', t('insights.overdue.title'), { overdue: 'true' })
-                ) : (
-                  <FooterLink href={routes.assetsFiltered({ overdue: true })}>
-                    {t('dashboard.viewAll')}
-                  </FooterLink>
-                )}
-              </div>
-            )
-          }
         </Widget>
 
         <Widget

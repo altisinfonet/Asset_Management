@@ -30,6 +30,19 @@ import {
 } from './dashboard.js';
 import { REPORTS, reportByKey } from './definitions.js';
 import {
+  CARDS,
+  CARD_KEYS,
+  CHART_KEYS,
+  type ChartKey,
+  type OverviewCard,
+  type OverviewQuery,
+  type OverviewSeries,
+  SERIES,
+  SERIES_KEYS,
+  resolvePeriod,
+  seriesCounts,
+} from './overview.js';
+import {
   type CurrencyTotal,
   type ReportDefinition,
   type ReportPage,
@@ -302,6 +315,55 @@ export class ReportsService extends RegistryBase {
     await this.tx(scope, async (trx) => {
       await withHashJoins(trx, async () => {
         for await (const row of reportRows(trx, def, parsed, undefined)) onRow(row);
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------- overview
+
+  /**
+   * `GET /v1/reports/overview` (schema `ReportOverview`, founder request 2026-12-08): the cards and series the caller
+   * may read, each with the location scope of `report:read` (the request's) narrowed to its own permission's scope.
+   * Statements run with nested loops off, like the reports (ED-72): under RLS the planner cannot see the tenant.
+   */
+  overview(auth: AuthContext, query: OverviewQuery) {
+    return this.tx(auth, async (trx) => {
+      const [clock] = await trx.$queryRaw<Array<{ now: Date }>>`select now() as now`;
+      const now = clock!.now;
+      const period = resolvePeriod(query, now.toISOString().slice(0, 10));
+      const scoped = <T>(permission: string, fn: () => Promise<T>): Promise<T> =>
+        runWithLocationScope(locationScopeFor(auth.grants, permission), fn);
+      return withHashJoins(trx, async () => {
+        const cards: OverviewCard[] = [];
+        for (const key of CARD_KEYS) {
+          const card = CARDS[key];
+          if (!permits(auth.permissions, card.permission)) continue;
+          const counted = await scoped(card.permission, () => card.count(trx, period, now));
+          cards.push({ key, kind: card.kind, ...counted });
+        }
+        const charts: Array<{ key: ChartKey; series: OverviewSeries[] }> = [];
+        for (const chart of CHART_KEYS) {
+          const series: OverviewSeries[] = [];
+          for (const key of SERIES_KEYS) {
+            const spec = SERIES[key];
+            if (spec.chart !== chart || !permits(auth.permissions, spec.permission)) continue;
+            series.push(await scoped(spec.permission, () => seriesCounts(trx, key, period)));
+          }
+          if (series.length > 0) charts.push({ key: chart, series });
+        }
+        return {
+          from: period.from,
+          to: period.to,
+          previous_from: period.previousFrom,
+          previous_to: period.previousTo,
+          days: period.days,
+          interval: period.interval,
+          time_zone: 'UTC' as const,
+          as_of: now.toISOString(),
+          buckets: period.buckets.map((b) => ({ start: b.start, end: b.end })),
+          cards,
+          charts,
+        };
       });
     });
   }

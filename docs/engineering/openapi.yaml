@@ -14847,6 +14847,69 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/reports/overview:
+    get:
+      tags:
+        - Reports
+      operationId: getReportsOverview
+      summary: "The Reports overview: summary cards and activity over a period"
+      description: |-
+        The Reports overview (founder request 2026-12-08, ED-72): the summary cards, each with its value and the one to compare it with, and the activity series of the period with the previous period of the same length. Built from the history the tenant already keeps (check-outs, repairs, people, stock movements, licence seats, stocktakes); computed when asked.
+
+        Each card and each series needs its own read permission besides `report:read` and is left out without it; each is limited to the location scope of `report:read` narrowed to the scope of its permission (a site-limited Asset manager sees only their sites' numbers). Licences are organisation-wide (ED-66): the licence cards count them all; the seat series count the seats held by people and assets inside the scope.
+
+        A period is at most 731 days; `from` after `to`, `to` after today, or more than 400 buckets is `400`.
+
+        Requires permission `report:read`.
+      x-permission: report:read
+      parameters:
+        - name: from
+          in: query
+          description: "First day of the period (UTC). Default: 29 days before `to`."
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: "Last day of the period (UTC), not after today. Default: today."
+          schema:
+            type: string
+            format: date
+        - name: interval
+          in: query
+          description: "Bucket size. Default: `day` up to 31 days, `week` up to 186 days, `month` beyond. At most 400 buckets."
+          schema:
+            type: string
+            enum:
+              - day
+              - week
+              - month
+      responses:
+        "200":
+          description: The overview.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportOverview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/roles:
     get:
       tags:
@@ -29954,6 +30017,165 @@ components:
       required:
         - count
         - items
+    ReportOverviewCard:
+      type: object
+      properties:
+        key:
+          type: string
+          enum:
+            - overdue_returns
+            - licenses_full
+            - licenses_expiring
+            - warranties_ending
+            - open_repairs
+            - stocktake_missing
+          description: "`overdue_returns` (`asset:read`): assets checked out past their due date. `licenses_full` (`license:read`): licences with seats whose seats are all in use. `licenses_expiring` (`license:read`): licences ending within 30 days. `warranties_ending` (`asset:read`): asset warranties ending within 30 days. `open_repairs` (`repair:read`): repairs and maintenance open or in progress. `stocktake_missing` (`stocktake:read`): assets marked missing in stocktakes completed in the period."
+        kind:
+          type: string
+          enum:
+            - point_in_time
+            - period
+          description: "`point_in_time`: `value` is the count at the end of the period (now when `to` is today) and `previous` the count at its start (`from`, 00:00 UTC). `period`: `value` counts what happened within the period and `previous` within the previous period of the same length."
+        value:
+          type: integer
+          minimum: 0
+        previous:
+          type: integer
+          minimum: 0
+      required:
+        - key
+        - kind
+        - value
+        - previous
+    ReportOverviewSeries:
+      type: object
+      properties:
+        key:
+          type: string
+          enum:
+            - checkouts
+            - checkins
+            - new_assets
+            - repairs
+            - people_added
+            - people_archived
+            - accessories_out
+            - consumables_out
+            - consumables_received
+            - seats_given
+            - seats_freed
+          description: "assets: `checkouts`, `checkins`, `new_assets` (`asset:read`), `repairs` (repairs and maintenance logged, `repair:read`); people: `people_added`, `people_archived` (`person:read`); stock: `accessories_out` (units handed out, `accessory:read`), `consumables_out` (units issued) and `consumables_received` (units received, both `consumable:read`); licences: `seats_given`, `seats_freed` (`license:read`)."
+        values:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+          description: One count per bucket, in the order of `buckets`.
+        previous:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+          description: "The previous period, aligned with `buckets`: an event of the previous period is counted in the bucket it falls in once moved forward by the length of the period."
+        total:
+          type: integer
+          minimum: 0
+        previous_total:
+          type: integer
+          minimum: 0
+      required:
+        - key
+        - values
+        - previous
+        - total
+        - previous_total
+    ReportOverview:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+          description: First day of the period (UTC), inclusive.
+        to:
+          type: string
+          format: date
+          description: Last day of the period (UTC), inclusive.
+        previous_from:
+          type: string
+          format: date
+        previous_to:
+          type: string
+          format: date
+        days:
+          type: integer
+          minimum: 1
+        interval:
+          type: string
+          enum:
+            - day
+            - week
+            - month
+          description: The bucket size. Weeks start on Monday.
+        time_zone:
+          type: string
+          enum:
+            - UTC
+          description: Days, weeks and months are counted in UTC (the organisation has no time zone setting).
+        as_of:
+          type: string
+          format: date-time
+        buckets:
+          type: array
+          items:
+            type: object
+            properties:
+              start:
+                type: string
+                format: date
+              end:
+                type: string
+                format: date
+            required:
+              - start
+              - end
+          description: The buckets of the period, oldest first; the first and last are cut to the period (`start` >= `from`, `end` <= `to`, both inclusive).
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportOverviewCard"
+          description: Only the cards the caller may read.
+        charts:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                enum:
+                  - assets
+                  - people
+                  - stock
+                  - licenses
+              series:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReportOverviewSeries"
+            required:
+              - key
+              - series
+          description: Only the series the caller may read; a chart with none is left out.
+      required:
+        - from
+        - to
+        - previous_from
+        - previous_to
+        - days
+        - interval
+        - time_zone
+        - as_of
+        - buckets
+        - cards
+        - charts
 x-problem-codes:
   bad-request:
     status:

@@ -49,18 +49,18 @@ describe('DashboardWidgets (M5-RPT-03)', () => {
       within(card)
         .getByRole('link', { name: /Open the report/ })
         .getAttribute('href'),
-    ).toBe('/reports?report=inventory');
+    ).toBe('/reports/run?report=inventory');
     await loaded('activity');
     await loaded('low-stock');
-    await loaded('overdue');
     await loaded('expiring');
+    // overdue returns are the dashboard's "Overdue check-outs" panel, not a second widget (2026-12-08)
+    expect(screen.queryByTestId('widget-overdue')).toBeNull();
     await expectNoA11yViolations(container);
   });
 
-  it('lists expiring warranties and licences, overdue returns, activity and low stock', async () => {
-    const [expiring, overdue, activity, low] = await Promise.all([
+  it('lists expiring warranties and licences, activity and low stock', async () => {
+    const [expiring, activity, low] = await Promise.all([
       dashboardApi.expiring(),
-      dashboardApi.overdue(),
       dashboardApi.activity(),
       dashboardApi.lowStock(),
     ]);
@@ -77,18 +77,6 @@ describe('DashboardWidgets (M5-RPT-03)', () => {
     }
     expect(within(exp).getByTestId('widget-expiring-licenses')).toBeVisible();
     expect(expiring.licenses).not.toBeNull();
-
-    const late = await loaded('overdue');
-    expect(overdue.items.length).toBeGreaterThan(0);
-    const first = overdue.items[0]!;
-    const row = within(late).getByRole('link', { name: new RegExp(first.asset_tag) });
-    expect(row).toHaveAttribute('href', `/assets/view?id=${first.asset_id}`);
-    expect(row).toHaveTextContent(/days? late/);
-    expect(
-      within(late)
-        .getByRole('link', { name: /Open the report/ })
-        .getAttribute('href'),
-    ).toBe('/reports?report=loaners_overdue&overdue=true');
 
     const act = await loaded('activity');
     expect(within(act).getAllByRole('listitem')).toHaveLength(activity.items.length);
@@ -111,14 +99,12 @@ describe('DashboardWidgets (M5-RPT-03)', () => {
         return HttpResponse.json({ items: [] });
       }),
       http.get('/v1/dashboard/low-stock', () => HttpResponse.json({ count: 0, items: [] })),
-      http.get('/v1/dashboard/overdue', () => HttpResponse.json({ count: 0, items: [] })),
     );
     const { container } = renderApp(<DashboardWidgets />);
     expect(widget('activity')).toHaveAttribute('aria-busy', 'true');
     expect(container.querySelectorAll('[data-skeleton]').length).toBeGreaterThan(0);
     expect(await within(await loaded('activity')).findByText(/Nothing happened/)).toBeVisible();
     expect(within(await loaded('low-stock')).getByText('Nothing is running low.')).toBeVisible();
-    expect(within(await loaded('overdue')).getByText(/on time/)).toBeVisible();
   });
 
   it('shows an error with a retry for one widget only, and recovers', async () => {
@@ -133,7 +119,7 @@ describe('DashboardWidgets (M5-RPT-03)', () => {
     const act = await loaded('activity');
     expect(await within(act).findByText('We could not load this.')).toBeVisible();
     // the other widgets are not held up
-    expect(within(await loaded('overdue')).queryByText('We could not load this.')).toBeNull();
+    expect(within(await loaded('low-stock')).queryByText('We could not load this.')).toBeNull();
     failing = false;
     await user.click(within(act).getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(within(act).queryByText('We could not load this.')).toBeNull());

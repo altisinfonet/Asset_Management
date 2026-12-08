@@ -614,6 +614,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         list(`/v1/reports/loaners_overdue?loaner_pool_id=${c.loanerPoolId}`),
         list('/v1/reports/warranty_expiry?within_days=3650&include_expired=true'),
       ],
+      // the Reports overview (2026-12-08): B's cards and series count none of A's records (numbers only, checked
+      // to be zero for A's activity in test/reports/overview.e2e.test.ts)
+      'get /v1/reports/overview': [
+        list('/v1/reports/overview'),
+        list('/v1/reports/overview?interval=week'),
+      ],
       'get /v1/dashboard/counts': [list('/v1/dashboard/counts')],
       'get /v1/dashboard/expiring': [list('/v1/dashboard/expiring?days=365')],
       'get /v1/dashboard/overdue': [list('/v1/dashboard/overdue')],

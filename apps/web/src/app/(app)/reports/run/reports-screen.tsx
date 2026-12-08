@@ -141,7 +141,7 @@ export function ReportsScreen() {
   useEffect(() => {
     if (!key) return;
     if (new URLSearchParams(window.location.search).toString() === address) return;
-    router.replace(`${routes.reports()}?${address}`, { scroll: false });
+    router.replace(`${routes.reportsRun}?${address}`, { scroll: false });
   }, [address, key, router]);
 
   const update = (patch: Partial<ReportViewState>) => {

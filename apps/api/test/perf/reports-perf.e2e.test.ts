@@ -3,8 +3,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dbEnabled } from '../auth/support.js';
+import { createScopedUser } from '../scoping/support.js';
 import {
   type App,
+  type Client,
   type TenantFixture,
   createTenant,
   newTenancy,
@@ -17,7 +19,9 @@ import {
  * server side (through `app.inject`: authentication, tenant transaction, SQL, serialisation) on an organisation of
  * 50,000 assets (PERF_ASSETS) in 125 places with 10,000 open check-outs (half overdue), 20,000 returned ones,
  * 5,000 repairs in two currencies, 500 licences, a stocktake of one site and 30 consumables, next to a second
- * organisation of the same size. Budgets are enforced with `PERF=1` (a quiet machine); otherwise they are ten times
+ * organisation of the same size. The Reports overview (2026-12-08) adds a year of activity: 15,000 licence seats
+ * given (a third freed), 20,000 stock movements, 3,000 people (500 archived), 6,000 accessory hand-outs and the
+ * repairs reported over the year. Budgets are enforced with `PERF=1` (a quiet machine); otherwise they are ten times
  * wider (the shared e2e run). Results: `test-results/reports-perf.json` and the table printed at the end.
  */
 const ASSETS = Number(process.env.PERF_ASSETS ?? 50_000);
@@ -176,9 +180,74 @@ describe.skipIf(!dbEnabled)(`reports and dashboard performance (${ASSETS} assets
         location_id: rooms[i]!,
       });
     }
+    // ---- the Reports overview (2026-12-08): a year of activity behind the cards and series
     await ownerTenantSql(
       T.tenantId,
-      'analyze app.asset; analyze app.assignment; analyze app.maintenance_record; analyze app.license; analyze app.person',
+      `update app.maintenance_record set reported_at = now() - ((random() * 400)::int || ' days')::interval`,
+    );
+    await ownerTenantSql(
+      T.tenantId,
+      `insert into app.person (id, tenant_id, company_id, display_name, kind, location_id, created_at, archived_at)
+       select gen_random_uuid(), $1::uuid, (select id from app.company where is_default), 'Perf year ' || g,
+              'employee', ($2::uuid[])[1 + g % array_length($2::uuid[], 1)],
+              now() - ((g % 400) || ' days')::interval,
+              case when g % 6 = 0 then now() - ((g % 200) || ' days')::interval end
+         from generate_series(1, 3000) g`,
+      [T.tenantId, `{${rooms.join(',')}}`],
+    );
+    await ownerTenantSql(
+      T.tenantId,
+      `insert into app.license_seat (id, tenant_id, license_id, person_id, assigned_at, unassigned_at)
+       select gen_random_uuid(), $1::uuid, l.id, p.id, now() - ((p.k % 400) || ' days')::interval,
+              case when (l.n + p.k) % 3 = 0 then now() - ((p.k % 400) / 2 || ' days')::interval end
+         from (select id, row_number() over (order by name) as n from app.license) l
+         join (select id, row_number() over (order by display_name) as k from app.person
+                where display_name like 'Perf year %') p on p.k % 100 = l.n % 100
+        where p.k <= 3000 and l.n <= 500
+        limit 15000`,
+      [T.tenantId],
+    );
+    const accCat = await T.admin.post('/v1/categories', {
+      name: `Cables ${label}`,
+      kind: 'accessory',
+    });
+    for (let i = 0; i < 10; i++) {
+      await T.admin.post('/v1/accessories', {
+        category_id: accCat.body.id,
+        name: `Cable ${label} ${i}`,
+        qty_total: 100000,
+        location_id: rooms[i]!,
+      });
+    }
+    await ownerTenantSql(
+      T.tenantId,
+      `insert into app.assignment (id, tenant_id, accessory_id, person_id, quantity, checked_out_at)
+       select gen_random_uuid(), $1::uuid, x.id, p.id, 1 + g % 3, now() - ((g % 400) || ' days')::interval
+         from generate_series(1, 6000) g
+         join (select id, row_number() over (order by name) - 1 as n from app.accessory) x on x.n = g % 10
+         join (select id, row_number() over (order by display_name) - 1 as k from app.person
+                where display_name like 'Perf holder %') p on p.k = g % 300`,
+      [T.tenantId],
+    );
+    // receipts first (the balance never goes below 0), then the issues
+    for (const [reason, delta, which] of [
+      ['receive', 20, 0],
+      ['issue', -1, 1],
+    ] as const) {
+      await ownerTenantSql(
+        T.tenantId,
+        `insert into app.stock_movement (id, tenant_id, consumable_id, qty_delta, reason, at)
+         select gen_random_uuid(), $1::uuid, c.id, $2::int, $3, now() - ((g % 400) || ' days')::interval
+           from generate_series(1, 20000) g
+           join (select id, row_number() over (order by name) - 1 as n from app.consumable) c
+             on c.n = case when $4::int = 0 then (g / 4) % 30 else g % 30 end
+          where (g % 4 = 0) = ($4::int = 0)`,
+        [T.tenantId, delta, reason, which],
+      );
+    }
+    await ownerTenantSql(
+      T.tenantId,
+      'analyze app.asset; analyze app.assignment; analyze app.maintenance_record; analyze app.license; analyze app.person; analyze app.license_seat; analyze app.stock_movement',
     );
     const st = await T.admin.post('/v1/stocktakes', { name: 'Perf count', location_id: siteId });
     expect(st.status, st.raw).toBe(201);
@@ -213,15 +282,16 @@ describe.skipIf(!dbEnabled)(`reports and dashboard performance (${ASSETS} assets
     await tenancy.onModuleDestroy();
   });
 
-  async function measure(name: string, url: string): Promise<void> {
+  async function measure(name: string, url: string, client?: Client): Promise<void> {
+    const who = client ?? A.admin;
     for (let i = 0; i < 3; i++) {
-      const res = await A.admin.get(url);
+      const res = await who.get(url);
       expect(res.status, `${url}: ${res.raw.slice(0, 300)}`).toBe(200);
     }
     const times: number[] = [];
     for (let i = 0; i < SAMPLES; i++) {
       const t0 = performance.now();
-      const res = await A.admin.get(url);
+      const res = await who.get(url);
       times.push(performance.now() - t0);
       expect(res.status).toBe(200);
     }
@@ -290,5 +360,49 @@ describe.skipIf(!dbEnabled)(`reports and dashboard performance (${ASSETS} assets
     expect(counts.total).toBe(ASSETS - Math.floor(ASSETS / 41));
     expect((await A.admin.get('/v1/dashboard/overdue')).body.count).toBeGreaterThan(0);
     expect((await B.admin.get('/v1/dashboard/overdue')).body.count).toBe(0);
+  }, 900_000);
+
+  it(`the Reports overview p95 < ${BUDGET} ms (12 months by day included)`, async () => {
+    const before = results.length;
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    await measure('overview 30 days by day', '/v1/reports/overview');
+    await measure('overview 90 days by week', `/v1/reports/overview?from=${day(-89)}`);
+    await measure('overview 12 months by month', `/v1/reports/overview?from=${day(-364)}`);
+    await measure(
+      'overview 12 months by day',
+      `/v1/reports/overview?from=${day(-364)}&interval=day`,
+    );
+    const site = (await createScopedUser(app, A, 'asset_manager', [siteId], 'perfsite')).client;
+    await measure(
+      'overview 12 months by day, one site',
+      `/v1/reports/overview?from=${day(-364)}&interval=day`,
+      site,
+    );
+    for (const r of results.slice(before)) expect(r.p95, r.name).toBeLessThan(limit);
+    // sanity: the year is seen, and none of it by the other organisation
+    const year = (await A.admin.get(`/v1/reports/overview?from=${day(-364)}&interval=day`)).body;
+    const total = (k: string) =>
+      year.charts
+        .flatMap((c: { series: Array<{ key: string; total: number }> }) => c.series)
+        .find((x: { key: string }) => x.key === k).total as number;
+    expect(total('seats_given')).toBeGreaterThan(5000);
+    expect(total('consumables_out')).toBeGreaterThan(5000);
+    expect(total('accessories_out')).toBeGreaterThan(3000);
+    expect(total('people_added')).toBeGreaterThan(2000);
+    const theirs = (await B.admin.get('/v1/reports/overview')).body;
+    // B has its own new assets; none of A's check-outs, repairs, seats or stock
+    const theirSeries = theirs.charts.flatMap(
+      (c: { series: Array<{ key: string; total: number }> }) => c.series,
+    ) as Array<{ key: string; total: number }>;
+    for (const k of [
+      'checkouts',
+      'checkins',
+      'repairs',
+      'seats_given',
+      'accessories_out',
+      'consumables_out',
+    ]) {
+      expect(theirSeries.find((x) => x.key === k)?.total, k).toBe(0);
+    }
   }, 900_000);
 });

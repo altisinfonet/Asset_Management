@@ -19,15 +19,17 @@ import { useI18n, type TranslationKey } from '@/i18n';
 import { useAuth } from '@/lib/auth/auth-context';
 import { cn } from '@/lib/cn';
 import {
+  PANEL_SIZE,
   useAssetCount,
+  useDashboardOverdue,
   useLowStock,
   useOpenRepairs,
-  useOverdueAssets,
   useStateTypeCount,
   useTotalAssets,
   type ChartStateType,
   type TileId,
 } from '@/lib/dashboard/queries';
+import { REPORT_PERMISSION } from '@/lib/reports/api';
 import { routes } from '@/lib/routes';
 import { stockLevel } from '@/lib/stock/helpers';
 import { DashboardWidgets } from './widgets';
@@ -136,8 +138,10 @@ function ratio(part: number | undefined, whole: number | undefined): number | un
 /**
  * The landing page, laid out as an operations console: a strip of counts that open the matching
  * asset list, the fleet by status and its utilisation, then "Needs attention" (overdue check-outs,
- * low stock, open repairs), then "At a glance" (M5-RPT-03: counts by status, category and place,
- * expiring warranties and licences, overdue returns, recent activity, low stock). Whatever the signed-in user may not read is left out rather than shown
+ * loans included, the longest overdue first: the only overdue panel since the founder's decision of
+ * 2026-12-08; low stock; open repairs), then "At a glance" (M5-RPT-03: counts by status, category and
+ * place, expiring warranties and licences, recent activity, low stock). Whatever the signed-in user
+ * may not read is left out rather than shown
  * empty; the API still enforces every request. Colours come from the shared design tokens only, so
  * the page follows the System, Light and Dark themes without per-theme styles.
  */
@@ -161,7 +165,10 @@ export function Dashboard() {
   const pending = useStateTypeCount('pending', canAssets);
   const lost = useStateTypeCount('lost', canAssets);
   const archived = useStateTypeCount('archived', canAssets);
-  const overdue = useOverdueAssets(canAssets);
+  // one overdue panel (founder decision 2026-12-08): the dashboard's overdue widget request, which
+  // also answers the tile (holder, due date, days late, loans included, the longest overdue first)
+  const overdue = useDashboardOverdue(canAssets);
+  const canReports = can(REPORT_PERMISSION);
   const repairs = useOpenRepairs(canRepairs);
   const lowStock = useLowStock({
     accessories: canAccessories,
@@ -175,7 +182,7 @@ export function Dashboard() {
     assigned: countState(assigned),
     inRepair: countState(inRepair),
     // the overdue panel's request also answers the tile
-    overdue: countState({ data: overdue.data?.total, isError: overdue.isError }),
+    overdue: countState({ data: overdue.data?.count, isError: overdue.isError }),
   } satisfies Record<TileSpec['id'], CountState>;
   const states: Record<ChartStateType, CountState> = {
     deployable: counts.ready,
@@ -278,8 +285,8 @@ export function Dashboard() {
               className={canStock || canRepairs ? 'xl:col-span-2' : 'xl:col-span-3'}
               title={t('dashboard.overduePanel.title')}
               query={overdue}
-              total={overdue.data?.total}
-              count={overdue.data?.rows.length ?? 0}
+              total={overdue.data?.count}
+              count={overdue.data?.items.length ?? 0}
               href={routes.assetsFiltered({ overdue: true })}
               empty={t('dashboard.overduePanel.empty')}
               hint={t('dashboard.overduePanel.hint')}
@@ -294,24 +301,40 @@ export function Dashboard() {
                   ? { href: routes.loaners, label: t('dashboard.overduePanel.loanerLink') }
                   : undefined
               }
+              reportLink={
+                canReports
+                  ? {
+                      href: canLoaners
+                        ? routes.reports('loaners_overdue', { overdue: 'true' })
+                        : routes.reports('assets_by_assignee', { overdue: 'true' }),
+                      label: t('insights.openReport'),
+                      name: t('insights.openReportNamed', {
+                        name: t('dashboard.overduePanel.title'),
+                      }),
+                    }
+                  : undefined
+              }
             >
-              {overdue.data?.rows.map((asset) => {
-                const assignment = asset.current_assignment;
-                const due = assignment?.expected_return;
+              {overdue.data?.items.slice(0, PANEL_SIZE).map((item) => {
+                const holder = item.holder_name;
+                const kind = item.loan
+                  ? t('insights.overdue.loan')
+                  : t('insights.overdue.checkout');
                 return (
                   <TableRow
-                    key={asset.id}
-                    href={routes.assetView(asset.id)}
-                    tag={asset.asset_tag}
-                    name={asset.name ?? null}
-                    holder={assignment?.target_name ?? null}
+                    key={item.asset_id}
+                    href={routes.assetView(item.asset_id)}
+                    tag={item.asset_tag}
+                    name={item.name ?? null}
+                    holder={holder ? `${kind}: ${holder}` : kind}
                     holderText={
-                      assignment?.target_name
-                        ? t('dashboard.overduePanel.heldBy', { name: assignment.target_name })
-                        : t('dashboard.overduePanel.noHolder')
+                      holder
+                        ? `${kind}. ${t('dashboard.overduePanel.heldBy', { name: holder })}`
+                        : `${kind}. ${t('dashboard.overduePanel.noHolder')}`
                     }
-                    due={due ? day(due) : null}
-                    dueText={due ? t('dashboard.overduePanel.due', { date: day(due) }) : null}
+                    due={day(item.expected_return)}
+                    dueText={t('dashboard.overduePanel.due', { date: day(item.expected_return) })}
+                    late={t('insights.overdue.daysOverdue', { count: item.days_overdue })}
                     badge={t('dashboard.overdueBadge')}
                   />
                 );
@@ -815,6 +838,7 @@ function Panel({
   hint,
   columns,
   extraLink,
+  reportLink,
   className,
   children,
 }: {
@@ -831,6 +855,8 @@ function Panel({
   columns?: string[];
   /** A second way on from the card (the overdue card links to the loaner dashboard). */
   extraLink?: { href: string; label: string };
+  /** The matching standard report, for those who may run reports. */
+  reportLink?: { href: string; label: string; name: string };
   className?: string;
   children: ReactNode;
 }) {
@@ -904,14 +930,28 @@ function Panel({
       ) : (
         <ul className="flex flex-col gap-2">{children}</ul>
       )}
-      {extraLink ? (
-        <Link
-          href={extraLink.href}
-          data-testid={`panel-${id}-link`}
-          className="w-fit rounded-sm text-sm text-primary-text underline underline-offset-2"
-        >
-          {extraLink.label}
-        </Link>
+      {extraLink || reportLink ? (
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {extraLink ? (
+            <Link
+              href={extraLink.href}
+              data-testid={`panel-${id}-link`}
+              className="w-fit rounded-sm text-sm text-primary-text underline underline-offset-2"
+            >
+              {extraLink.label}
+            </Link>
+          ) : null}
+          {reportLink ? (
+            <Link
+              href={reportLink.href}
+              aria-label={reportLink.name}
+              data-testid={`panel-${id}-report`}
+              className="w-fit rounded-sm text-sm text-primary-text underline underline-offset-2"
+            >
+              {reportLink.label}
+            </Link>
+          ) : null}
+        </div>
       ) : null}
     </Card>
   );
@@ -926,6 +966,7 @@ function TableRow({
   holderText,
   due,
   dueText,
+  late,
   badge,
 }: {
   href: string;
@@ -935,6 +976,8 @@ function TableRow({
   holderText: string;
   due: string | null;
   dueText: string | null;
+  /** How long past the due date ("5 days late"). */
+  late?: string;
   badge: string;
 }) {
   return (
@@ -958,6 +1001,7 @@ function TableRow({
               <span aria-hidden>{due}</span>
             </>
           ) : null}
+          {late ? <span className="block text-xs font-normal">{late}</span> : null}
         </span>
         <span className="col-start-2 row-span-3 row-start-1 md:col-start-auto md:row-span-1 md:row-start-auto">
           <span className="rounded-full bg-danger-subtle px-2.5 py-0.5 text-xs font-semibold text-danger-text">

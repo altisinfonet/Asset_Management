@@ -4281,6 +4281,56 @@ S_.Me.required.push('mfa_policy');
 }
 // [M5-RPT] END
 
+// [M5-RPT-OVERVIEW] BEGIN the Reports overview (founder request 2026-12-08, ED-72 amendment): summary cards with the
+// change against the previous period and activity series per day, week or month, in one request.
+{
+  const CARD_KEYS = ['overdue_returns', 'licenses_full', 'licenses_expiring', 'warranties_ending', 'open_repairs', 'stocktake_missing'];
+  const CHART_KEYS = ['assets', 'people', 'stock', 'licenses'];
+  const SERIES_KEYS = ['checkouts', 'checkins', 'new_assets', 'repairs', 'people_added', 'people_archived', 'accessories_out', 'consumables_out', 'consumables_received', 'seats_given', 'seats_freed'];
+  const count = int({ minimum: 0 });
+  S_.ReportOverviewCard = obj({
+    key: en(CARD_KEYS, { description: '`overdue_returns` (`asset:read`): assets checked out past their due date. `licenses_full` (`license:read`): licences with seats whose seats are all in use. `licenses_expiring` (`license:read`): licences ending within 30 days. `warranties_ending` (`asset:read`): asset warranties ending within 30 days. `open_repairs` (`repair:read`): repairs and maintenance open or in progress. `stocktake_missing` (`stocktake:read`): assets marked missing in stocktakes completed in the period.' }),
+    kind: en(['point_in_time', 'period'], { description: '`point_in_time`: `value` is the count at the end of the period (now when `to` is today) and `previous` the count at its start (`from`, 00:00 UTC). `period`: `value` counts what happened within the period and `previous` within the previous period of the same length.' }),
+    value: count,
+    previous: count,
+  }, ['key', 'kind', 'value', 'previous']);
+  S_.ReportOverviewSeries = obj({
+    key: en(SERIES_KEYS, { description: 'assets: `checkouts`, `checkins`, `new_assets` (`asset:read`), `repairs` (repairs and maintenance logged, `repair:read`); people: `people_added`, `people_archived` (`person:read`); stock: `accessories_out` (units handed out, `accessory:read`), `consumables_out` (units issued) and `consumables_received` (units received, both `consumable:read`); licences: `seats_given`, `seats_freed` (`license:read`).' }),
+    values: arr(count, { description: 'One count per bucket, in the order of `buckets`.' }),
+    previous: arr(count, { description: 'The previous period, aligned with `buckets`: an event of the previous period is counted in the bucket it falls in once moved forward by the length of the period.' }),
+    total: count,
+    previous_total: count,
+  }, ['key', 'values', 'previous', 'total', 'previous_total']);
+  S_.ReportOverview = obj({
+    from: date({ description: 'First day of the period (UTC), inclusive.' }),
+    to: date({ description: 'Last day of the period (UTC), inclusive.' }),
+    previous_from: date(),
+    previous_to: date(),
+    days: int({ minimum: 1 }),
+    interval: en(['day', 'week', 'month'], { description: 'The bucket size. Weeks start on Monday.' }),
+    time_zone: en(['UTC'], { description: 'Days, weeks and months are counted in UTC (the organisation has no time zone setting).' }),
+    as_of: dt(),
+    buckets: arr(obj({ start: date(), end: date() }, ['start', 'end']), { description: 'The buckets of the period, oldest first; the first and last are cut to the period (`start` >= `from`, `end` <= `to`, both inclusive).' }),
+    cards: arr(S('ReportOverviewCard'), { description: 'Only the cards the caller may read.' }),
+    charts: arr(obj({ key: en(CHART_KEYS), series: arr(S('ReportOverviewSeries')) }, ['key', 'series']), { description: 'Only the series the caller may read; a chart with none is left out.' }),
+  }, ['from', 'to', 'previous_from', 'previous_to', 'days', 'interval', 'time_zone', 'as_of', 'buckets', 'cards', 'charts']);
+  addOp('/v1/reports/overview', 'get', {
+    tag: 'Reports', id: 'getReportsOverview', summary: 'The Reports overview: summary cards and activity over a period', perm: 'report:read', hasId: false,
+    params: [
+      qp('from', date(), 'First day of the period (UTC). Default: 29 days before `to`.'),
+      qp('to', date(), 'Last day of the period (UTC), not after today. Default: today.'),
+      qp('interval', en(['day', 'week', 'month']), 'Bucket size. Default: `day` up to 31 days, `week` up to 186 days, `month` beyond. At most 400 buckets.'),
+    ],
+    description: [
+      'The Reports overview (founder request 2026-12-08, ED-72): the summary cards, each with its value and the one to compare it with, and the activity series of the period with the previous period of the same length. Built from the history the tenant already keeps (check-outs, repairs, people, stock movements, licence seats, stocktakes); computed when asked.',
+      'Each card and each series needs its own read permission besides `report:read` and is left out without it; each is limited to the location scope of `report:read` narrowed to the scope of its permission (a site-limited Asset manager sees only their sites\' numbers). Licences are organisation-wide (ED-66): the licence cards count them all; the seat series count the seats held by people and assets inside the scope.',
+      'A period is at most 731 days; `from` after `to`, `to` after today, or more than 400 buckets is `400`.',
+    ].join('\n\n'),
+    success: { 200: okResp(200, 'The overview.', S('ReportOverview'), { replay: false }) },
+  });
+}
+// [M5-RPT-OVERVIEW] END
+
 // ---------------------------------------------------------------- prune unused components, order, emit
 const text =() => JSON.stringify({ paths: doc.paths, security: doc.security });
 function prune() {

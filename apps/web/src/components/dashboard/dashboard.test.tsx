@@ -82,7 +82,7 @@ describe('Dashboard', () => {
     expect(within(overdue).getAllByRole('listitem').length).toBeLessThanOrEqual(5);
     const first = within(overdue).getAllByRole('link')[1]!;
     expect(first).toHaveAttribute('href', expect.stringMatching(/^\/assets\/view\?id=/));
-    expect(first).toHaveTextContent(/Held by .*Due /);
+    expect(first).toHaveTextContent(/Held by .*Due .*days? late/);
     expect(
       within(overdue).getByRole('link', { name: 'View all: Overdue check-outs' }),
     ).toHaveAttribute('href', '/assets?overdue=1');

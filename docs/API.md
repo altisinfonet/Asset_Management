@@ -389,7 +389,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **284 operations on 204 paths in 32 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **285 operations on 205 paths in 32 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -895,15 +895,16 @@ CSV exports of lists, produced by a background job and downloaded through a shor
 
 Standard reports (M5-RPT, ED-72): pick a report, filter, sort, page and export it (CSV or XLSX through `POST /v1/exports`); the dashboard widgets; depreciation.
 
-| Method | Path                      | Permission    | Requires | Purpose                                       |
-| ------ | ------------------------- | ------------- | -------- | --------------------------------------------- |
-| GET    | `/v1/dashboard/activity`  | `asset:read`  | -        | Recent activity                               |
-| GET    | `/v1/dashboard/counts`    | `asset:read`  | -        | Asset counts by status, category and location |
-| GET    | `/v1/dashboard/expiring`  | `asset:read`  | -        | Warranties and licences ending soon           |
-| GET    | `/v1/dashboard/low-stock` | `asset:read`  | -        | Low stock                                     |
-| GET    | `/v1/dashboard/overdue`   | `asset:read`  | -        | Overdue returns                               |
-| GET    | `/v1/reports`             | `report:read` | -        | The reports the caller can run                |
-| GET    | `/v1/reports/{key}`       | `report:read` | -        | Run a report (one page)                       |
+| Method | Path                      | Permission    | Requires | Purpose                                                        |
+| ------ | ------------------------- | ------------- | -------- | -------------------------------------------------------------- |
+| GET    | `/v1/dashboard/activity`  | `asset:read`  | -        | Recent activity                                                |
+| GET    | `/v1/dashboard/counts`    | `asset:read`  | -        | Asset counts by status, category and location                  |
+| GET    | `/v1/dashboard/expiring`  | `asset:read`  | -        | Warranties and licences ending soon                            |
+| GET    | `/v1/dashboard/low-stock` | `asset:read`  | -        | Low stock                                                      |
+| GET    | `/v1/dashboard/overdue`   | `asset:read`  | -        | Overdue returns                                                |
+| GET    | `/v1/reports`             | `report:read` | -        | The reports the caller can run                                 |
+| GET    | `/v1/reports/{key}`       | `report:read` | -        | Run a report (one page)                                        |
+| GET    | `/v1/reports/overview`    | `report:read` | -        | The Reports overview: summary cards and activity over a period |
 
 <!-- api-catalogue:end -->
 

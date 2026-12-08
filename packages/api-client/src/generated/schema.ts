@@ -3995,6 +3995,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Reports overview: summary cards and activity over a period
+         * @description The Reports overview (founder request 2026-12-08, ED-72): the summary cards, each with its value and the one to compare it with, and the activity series of the period with the previous period of the same length. Built from the history the tenant already keeps (check-outs, repairs, people, stock movements, licence seats, stocktakes); computed when asked.
+         *
+         *     Each card and each series needs its own read permission besides `report:read` and is left out without it; each is limited to the location scope of `report:read` narrowed to the scope of its permission (a site-limited Asset manager sees only their sites' numbers). Licences are organisation-wide (ED-66): the licence cards count them all; the seat series count the seats held by people and assets inside the scope.
+         *
+         *     A period is at most 731 days; `from` after `to`, `to` after today, or more than 400 buckets is `400`.
+         *
+         *     Requires permission `report:read`.
+         */
+        get: operations["getReportsOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/roles": {
         parameters: {
             query?: never;
@@ -9920,6 +9946,77 @@ export interface components {
                 name: string;
                 quantity: number;
                 minimum: number;
+            }[];
+        };
+        ReportOverviewCard: {
+            /**
+             * @description `overdue_returns` (`asset:read`): assets checked out past their due date. `licenses_full` (`license:read`): licences with seats whose seats are all in use. `licenses_expiring` (`license:read`): licences ending within 30 days. `warranties_ending` (`asset:read`): asset warranties ending within 30 days. `open_repairs` (`repair:read`): repairs and maintenance open or in progress. `stocktake_missing` (`stocktake:read`): assets marked missing in stocktakes completed in the period.
+             * @enum {string}
+             */
+            key: "overdue_returns" | "licenses_full" | "licenses_expiring" | "warranties_ending" | "open_repairs" | "stocktake_missing";
+            /**
+             * @description `point_in_time`: `value` is the count at the end of the period (now when `to` is today) and `previous` the count at its start (`from`, 00:00 UTC). `period`: `value` counts what happened within the period and `previous` within the previous period of the same length.
+             * @enum {string}
+             */
+            kind: "point_in_time" | "period";
+            value: number;
+            previous: number;
+        };
+        ReportOverviewSeries: {
+            /**
+             * @description assets: `checkouts`, `checkins`, `new_assets` (`asset:read`), `repairs` (repairs and maintenance logged, `repair:read`); people: `people_added`, `people_archived` (`person:read`); stock: `accessories_out` (units handed out, `accessory:read`), `consumables_out` (units issued) and `consumables_received` (units received, both `consumable:read`); licences: `seats_given`, `seats_freed` (`license:read`).
+             * @enum {string}
+             */
+            key: "checkouts" | "checkins" | "new_assets" | "repairs" | "people_added" | "people_archived" | "accessories_out" | "consumables_out" | "consumables_received" | "seats_given" | "seats_freed";
+            /** @description One count per bucket, in the order of `buckets`. */
+            values: number[];
+            /** @description The previous period, aligned with `buckets`: an event of the previous period is counted in the bucket it falls in once moved forward by the length of the period. */
+            previous: number[];
+            total: number;
+            previous_total: number;
+        };
+        ReportOverview: {
+            /**
+             * Format: date
+             * @description First day of the period (UTC), inclusive.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Last day of the period (UTC), inclusive.
+             */
+            to: string;
+            /** Format: date */
+            previous_from: string;
+            /** Format: date */
+            previous_to: string;
+            days: number;
+            /**
+             * @description The bucket size. Weeks start on Monday.
+             * @enum {string}
+             */
+            interval: "day" | "week" | "month";
+            /**
+             * @description Days, weeks and months are counted in UTC (the organisation has no time zone setting).
+             * @enum {string}
+             */
+            time_zone: "UTC";
+            /** Format: date-time */
+            as_of: string;
+            /** @description The buckets of the period, oldest first; the first and last are cut to the period (`start` >= `from`, `end` <= `to`, both inclusive). */
+            buckets: {
+                /** Format: date */
+                start: string;
+                /** Format: date */
+                end: string;
+            }[];
+            /** @description Only the cards the caller may read. */
+            cards: components["schemas"]["ReportOverviewCard"][];
+            /** @description Only the series the caller may read; a chart with none is left out. */
+            charts: {
+                /** @enum {string} */
+                key: "assets" | "people" | "stock" | "licenses";
+                series: components["schemas"]["ReportOverviewSeries"][];
             }[];
         };
     };
@@ -22527,6 +22624,42 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getReportsOverview: {
+        parameters: {
+            query?: {
+                /** @description First day of the period (UTC). Default: 29 days before `to`. */
+                from?: string;
+                /** @description Last day of the period (UTC), not after today. Default: today. */
+                to?: string;
+                /** @description Bucket size. Default: `day` up to 31 days, `week` up to 186 days, `month` beyond. At most 400 buckets. */
+                interval?: "day" | "week" | "month";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOverview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };

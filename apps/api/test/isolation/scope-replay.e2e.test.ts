@@ -534,6 +534,12 @@ describe.skipIf(!dbEnabled)(
           list('/v1/reports/warranty_expiry?within_days=3650&include_expired=true'),
           list('/v1/reports/loaners_overdue?kind=loan'),
         ],
+        // the Reports overview (2026-12-08): numbers only, inside the site (checked by count in
+        // test/reports/overview.e2e.test.ts)
+        'get /v1/reports/overview': [
+          list('/v1/reports/overview'),
+          list('/v1/reports/overview?interval=month'),
+        ],
         'get /v1/dashboard/counts': [list('/v1/dashboard/counts')],
         'get /v1/dashboard/expiring': [list('/v1/dashboard/expiring?days=365')],
         'get /v1/dashboard/overdue': [list('/v1/dashboard/overdue')],

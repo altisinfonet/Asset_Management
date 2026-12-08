@@ -69,13 +69,15 @@ test.describe('dashboard', () => {
       'href',
       /\/assets\/?\?status=/,
     );
-    for (const id of ['expiring', 'overdue', 'activity', 'low-stock']) {
+    for (const id of ['expiring', 'activity', 'low-stock']) {
       const widget = page.getByTestId(`widget-${id}`);
       await widget.scrollIntoViewIfNeeded();
       await expect(widget).toHaveAttribute('aria-busy', 'false');
       await expect(widget.getByRole('listitem').first()).toBeVisible();
     }
     await expect(page.getByTestId('widget-expiring-licenses')).toBeVisible();
+    // one overdue list only: the "Overdue check-outs" panel reads /v1/dashboard/overdue (2026-12-08)
+    await expect(page.getByTestId('widget-overdue')).toHaveCount(0);
     expect(new Set(asked)).toEqual(
       new Set([
         '/v1/dashboard/counts',
@@ -86,12 +88,12 @@ test.describe('dashboard', () => {
       ]),
     );
 
-    // a widget row opens its record; the report link opens the report already filtered
+    // the overdue panel's report link opens the report already filtered
     await page
-      .getByTestId('widget-overdue')
-      .getByRole('link', { name: 'Open the report: Overdue returns' })
+      .getByTestId('panel-overdue')
+      .getByRole('link', { name: 'Open the report: Overdue check-outs' })
       .click();
-    await expect(page).toHaveURL(/\/reports\/?\?report=loaners_overdue&overdue=true/);
+    await expect(page).toHaveURL(/\/reports\/run\/?\?report=loaners_overdue&overdue=true/);
     await expect(page.getByRole('combobox', { name: 'Report' })).toHaveText(/Loaners and overdue/);
   });
 

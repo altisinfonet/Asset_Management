@@ -2,6 +2,7 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentAuth, RequirePermission, type AuthContext } from '../auth/index.js';
 import { ZodValidationPipe } from '../platform/index.js';
+import { type OverviewQuery, overviewQuerySchema } from './overview.js';
 import { ReportsService } from './reports.service.js';
 
 const keyParam = () =>
@@ -24,6 +25,16 @@ export class ReportsController {
   @RequirePermission('report:read')
   catalogue(@CurrentAuth() auth: AuthContext) {
     return this.reports.catalogue(auth);
+  }
+
+  /** The Reports overview (founder request 2026-12-08): declared before `:key`, which would match it. */
+  @Get('overview')
+  @RequirePermission('report:read')
+  overview(
+    @CurrentAuth() auth: AuthContext,
+    @Query(new ZodValidationPipe(overviewQuerySchema, 'query')) query: OverviewQuery,
+  ) {
+    return this.reports.overview(auth, query);
   }
 
   @Get(':key')

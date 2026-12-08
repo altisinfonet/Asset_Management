@@ -19,8 +19,6 @@ import { modelStockApi } from '@/lib/stock/model-stock';
  * - Overdue: `overdue=true`, checked out with an expected return before today (UTC, server side).
  */
 export const PANEL_SIZE = 5;
-/** Overdue check-outs are read in one page of this size so the panel can show the oldest due dates first. */
-const OVERDUE_WINDOW = 50;
 
 export type TileId = 'ready' | 'assigned' | 'inRepair' | 'overdue';
 
@@ -34,13 +32,6 @@ export const TILE_QUERIES = {
 const countQuery = (id: TileId): AssetListQuery => ({
   ...TILE_QUERIES[id],
   limit: 1,
-  include_total: true,
-});
-
-/** The tile queries also feed the overdue panel: one request answers both. */
-const overdueQuery = (): AssetListQuery => ({
-  ...TILE_QUERIES.overdue,
-  limit: OVERDUE_WINDOW,
   include_total: true,
 });
 
@@ -90,22 +81,6 @@ export function useStateTypeCount(stateType: ChartStateType, enabled: boolean) {
         tile ? countQuery(tile) : { state_type: [stateType], limit: 1, include_total: true },
       ),
     select: (page) => page.page.total ?? 0,
-    enabled,
-  });
-}
-
-export function useOverdueAssets(enabled: boolean) {
-  return useQuery({
-    queryKey: ['dashboard', 'overdue'],
-    queryFn: () => assetsApi.list(overdueQuery()),
-    select: (page) => {
-      const rows = [...page.data].sort((a, b) =>
-        (a.current_assignment?.expected_return ?? '').localeCompare(
-          b.current_assignment?.expected_return ?? '',
-        ),
-      );
-      return { total: page.page.total ?? rows.length, rows: rows.slice(0, PANEL_SIZE) };
-    },
     enabled,
   });
 }

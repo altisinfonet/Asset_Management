@@ -21,7 +21,7 @@ import { ReportsScreen } from './reports-screen';
 
 vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
 
-const open = (query: string) => window.history.pushState({}, '', `/reports?${query}`);
+const open = (query: string) => window.history.pushState({}, '', `/reports/run?${query}`);
 /** The address the page last wrote (it replaces, so Back leaves the page). */
 const lastAddress = () => {
   const calls = router.replace.mock.calls;
@@ -77,6 +77,8 @@ describe('ReportsScreen', () => {
     expect(link).toHaveAttribute('href', `/assets/view?id=${first.id}`);
     expect(screen.getByTestId('report-range')).toHaveTextContent(/^Rows 1 to \d+ of \d+$/);
     await waitFor(() => expect(lastAddress().get('report')).toBe('inventory'));
+    // the runner lives on /reports/run (the overview is /reports since 2026-12-08)
+    expect(String(router.replace.mock.calls.at(-1)?.[0])).toMatch(/^\/reports\/run\?/);
     await expectNoA11yViolations(container);
   });
 

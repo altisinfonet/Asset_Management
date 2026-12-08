@@ -12,7 +12,7 @@ const table = (page: Page) => page.getByRole('region', { name: /report$/ });
 const range = (page: Page) => page.getByTestId('report-range');
 
 const openReports = async (page: Page, query = '') => {
-  await page.goto(`/reports${query ? `?${query}` : ''}`);
+  await page.goto(`/reports/run${query ? `?${query}` : ''}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
   await expect(range(page)).toHaveText(/^Rows 1 to \d+/);
 };
@@ -153,6 +153,9 @@ test.describe('reports', () => {
         .getByRole('navigation', { name: 'Primary' })
         .getByRole('link', { name: 'Reports' })
         .click();
+      // the overview first; a report card opens the report
+      await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
+      await page.getByTestId('report-card-inventory').click();
       await expect(range(page)).toHaveText(/^Rows 1 to/);
       await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Export XLSX' })).toBeVisible();

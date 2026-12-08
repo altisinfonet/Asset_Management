@@ -42,6 +42,7 @@ import {
 } from './onboarding-handlers';
 import { registryHandlers } from './registry-handlers';
 import { reportHandlers } from './report-handlers';
+import { reportOverviewHandlers } from './report-overview-handlers';
 import { depreciationHandlers } from './depreciation-handlers';
 import { snipeitHandlers } from './snipeit-handlers';
 import { stocktakeHandlers } from './stocktake-handlers';
@@ -338,6 +339,8 @@ export const handlers: HttpHandler[] = [
   // M5-LIC: software licences and the expiry alert settings
   ...licenseHandlers,
   // M5-RPT (ED-72): the standard reports, the dashboard widgets and the book value of an asset
+  // the Reports overview (2026-12-08): before `/v1/reports/:key`
+  ...reportOverviewHandlers,
   ...reportHandlers,
   ...depreciationHandlers,
   // M5-SNIPE: integration connections and the Snipe-IT importer

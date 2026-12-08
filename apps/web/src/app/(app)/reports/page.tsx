@@ -1,12 +1,12 @@
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ReportsScreen } from './reports-screen';
+import { ReportsOverviewScreen } from './overview-screen';
 
-/** `useSearchParams` needs a Suspense boundary in a static export. */
-export default function ReportsPage() {
+/** The Reports overview (founder request 2026-12-08); `useSearchParams` needs a Suspense boundary in a static export. */
+export default function ReportsOverviewPage() {
   return (
     <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-      <ReportsScreen />
+      <ReportsOverviewScreen />
     </Suspense>
   );
 }

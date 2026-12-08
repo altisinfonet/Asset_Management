@@ -12,9 +12,9 @@ const APP_PAGES = [
   `/assets/view?id=${assetId(124)}`,
   `/assets/view?id=${assetId(124)}&tab=history`,
   '/settings/categories',
-  // M5-RPT (ED-72): the standard reports, with per-currency totals
+  // M5-RPT (ED-72): the Reports overview (2026-12-08) and a report with per-currency totals
   '/reports',
-  '/reports?report=cost_summary&group_by=location',
+  '/reports/run?report=cost_summary&group_by=location',
 ];
 const PUBLIC_PAGES = ['/login', '/ui'];
 

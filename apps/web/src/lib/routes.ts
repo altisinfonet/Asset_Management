@@ -108,15 +108,32 @@ export const routes = {
   loanerPool: (id: string, show?: 'available' | 'on_loan' | 'overdue' | 'due_today') =>
     `/loaners/pool?id=${encodeURIComponent(id)}${show ? `&show=${show}` : ''}`,
   /**
-   * The standard reports (M5-RPT-01, ED-72): `report` picks one, the other parameters are its filters
-   * (lists comma-separated), `sort` and the shown columns (`cols`).
+   * The standard reports (M5-RPT-01, ED-72), run one at a time on `/reports/run`: `report` picks one,
+   * the other parameters are its filters (lists comma-separated), `sort` and the shown columns
+   * (`cols`). Without a report: the Reports overview (`/reports`, founder request 2026-12-08). An old
+   * link `/reports?report=...` still opens the report (the overview forwards it).
    */
   reports: (report?: string, filters: Record<string, string> = {}) => {
+    if (!report) return '/reports';
     const params = new URLSearchParams();
-    if (report) params.set('report', report);
+    params.set('report', report);
     for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
-    const query = params.toString();
-    return query ? `/reports?${query}` : '/reports';
+    return `/reports/run?${params.toString()}`;
+  },
+  /** The report runner without a report chosen (it opens the first one the user may run). */
+  reportsRun: '/reports/run',
+  /**
+   * The Reports overview with a date range: a preset (`7d`, `30d`, `90d`, `12m`) or `custom` with
+   * `from` and `to` (UTC days, inclusive). The default (30 days) leaves the address bare.
+   */
+  reportsOverview: (range?: { range: string; from?: string; to?: string }) => {
+    if (!range || range.range === '30d') return '/reports';
+    const params = new URLSearchParams({ range: range.range });
+    if (range.range === 'custom') {
+      if (range.from) params.set('from', range.from);
+      if (range.to) params.set('to', range.to);
+    }
+    return `/reports?${params.toString()}`;
   },
   /** Stocktakes: in progress, completed and cancelled (M3-STK-03). */
   stocktakes: '/stocktakes',

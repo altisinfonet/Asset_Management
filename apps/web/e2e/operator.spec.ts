@@ -68,7 +68,10 @@ test('operator console: sign in, search, create, resend, suspend, reactivate, au
 
   // resend the new owner's invitation
   await page.getByRole('button', { name: 'Resend invitation for Umbrella Health' }).click();
-  await expect(page.getByText('Invitation sent again to ada@umbrella.example.')).toBeVisible();
+  // .first(): the toast and its screen-reader announcement both carry the text
+  await expect(
+    page.getByText('Invitation sent again to ada@umbrella.example.').first(),
+  ).toBeVisible();
 
   // suspend with the confirmation, then reactivate
   await page.getByRole('button', { name: 'Suspend Umbrella Health' }).click();

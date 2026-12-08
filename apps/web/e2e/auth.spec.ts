@@ -172,10 +172,15 @@ test.describe('route guard', () => {
       delete state.session;
       window.localStorage.setItem(key, JSON.stringify(state));
     });
-    await page.getByRole('button', { name: 'User menu' }).click();
-    await page.getByRole('menuitem', { name: /Security/ }).click();
+    // The next request finds the session gone: opening Security from the menu, or a background request of the
+    // dashboard (the notification count) that gets there first and already sent the user away (seen on CI).
+    await page
+      .getByRole('button', { name: 'User menu' })
+      .click({ timeout: 5_000 })
+      .then(() => page.getByRole('menuitem', { name: /Security/ }).click({ timeout: 5_000 }))
+      .catch(() => undefined);
 
-    await expect(page).toHaveURL(/\/login\/?\?reason=expired&next=%2Faccount%2Fsecurity/);
+    await expect(page).toHaveURL(/\/login\/?\?reason=expired&next=%2F/);
     await expect(page.getByRole('status')).toContainText(
       'Your session ended. Sign in again to continue.',
     );

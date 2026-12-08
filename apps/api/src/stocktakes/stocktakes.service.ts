@@ -700,6 +700,17 @@ export class StocktakesService extends RegistryBase {
     });
   }
 
+  /**
+   * Schema `Stocktake` of a session in the caller's transaction, with no user (M5-HOOK-01, ED-74: the `data` of a
+   * webhook event, read by the outbox relay under the tenant only). A private saved view's name is left out.
+   */
+  async representation(trx: Tx, id: string): Promise<Record<string, unknown> | null> {
+    const [row] = await trx.$queryRaw<StocktakeRow[]>`
+      select ${stocktakeColumns('00000000-0000-0000-0000-000000000000')} ${STOCKTAKE_FROM}
+       where s.id = ${id}::uuid`;
+    return row ? stocktakeDto(row, await this.counts(trx, id)) : null;
+  }
+
   /** `GET /v1/stocktakes/{id}/variance` (schema `StocktakeVariance`). */
   async variance(auth: AuthContext, id: string) {
     return this.tx(auth, async (trx) => {

@@ -25,11 +25,17 @@ export interface OutboundResponse {
 }
 
 export interface OutboundRequest {
-  method?: 'GET' | 'HEAD';
+  method?: 'GET' | 'HEAD' | 'POST';
   headers?: Record<string, string>;
+  /** The request body (POST; webhooks, M5-HOOK-02). */
+  body?: string | Buffer;
   timeoutMs: number;
   /** The response body is cut off with `too-large` beyond this many bytes. */
   maxBytes: number;
+  /** Keep the first `maxBytes` of a longer answer instead of failing with `too-large` (the webhook log). */
+  truncate?: boolean;
+  /** The resolver behind the guard (tests: a hostile resolver, DNS rebinding). Default `dns.lookup`. */
+  resolve?: typeof dnsLookup;
 }
 
 const TLS_CODES = new Set([
@@ -65,7 +71,10 @@ export function parseOutboundUrl(text: string): URL {
  * The DNS lookup of an outbound socket: resolves the name as usual, then refuses it when any address it gives is
  * not allowed by the policy (so the address checked is the address connected to: no DNS rebinding window).
  */
-function guardedLookup(policy: OutboundPolicy): LookupFunction {
+function guardedLookup(
+  policy: OutboundPolicy,
+  resolve: typeof dnsLookup = dnsLookup,
+): LookupFunction {
   return ((hostname: string, options: unknown, callback: unknown) => {
     const cb = (typeof options === 'function' ? options : callback) as (
       err: NodeJS.ErrnoException | null,
@@ -76,7 +85,7 @@ function guardedLookup(policy: OutboundPolicy): LookupFunction {
       all?: boolean;
       family?: number;
     };
-    dnsLookup(hostname, { all: true, family: opts.family ?? 0 }, (err, addresses) => {
+    resolve(hostname, { all: true, family: opts.family ?? 0 }, (err, addresses) => {
       if (err) return cb(err, opts.all ? [] : '', 0);
       const list = addresses as LookupAddress[];
       const refused = list.find((a) => !policy.addressAllowed(a.address));
@@ -125,7 +134,7 @@ export async function outboundRequest(
         method: req.method ?? 'GET',
         headers: req.headers,
         // a host named in the allow-list resolves normally; any other host through the guard
-        ...(hostAllowed ? {} : { lookup: guardedLookup(policy) }),
+        ...(hostAllowed ? {} : { lookup: guardedLookup(policy, req.resolve) }),
         timeout: req.timeoutMs,
       },
       (res) => {
@@ -133,6 +142,19 @@ export async function outboundRequest(
         let size = 0;
         res.on('data', (chunk: Buffer) => {
           size += chunk.length;
+          if (size > req.maxBytes && req.truncate) {
+            chunks.push(chunk.subarray(0, chunk.length - (size - req.maxBytes)));
+            if (settled) return;
+            settled = true;
+            resolve({
+              status: res.statusCode ?? 0,
+              headers: res.headers,
+              body: Buffer.concat(chunks),
+            });
+            res.destroy();
+            request.destroy();
+            return;
+          }
           if (size > req.maxBytes) {
             res.destroy();
             request.destroy();
@@ -160,7 +182,7 @@ export async function outboundRequest(
       fail(new OutboundError('timeout', `No answer within ${Math.round(req.timeoutMs / 1000)} s.`));
     });
     request.on('error', (err) => fail(classify(err)));
-    request.end();
+    request.end(req.body);
   });
 }
 

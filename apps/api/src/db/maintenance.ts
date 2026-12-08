@@ -428,7 +428,7 @@ export const RETENTION_COLUMNS: Readonly<
  * privileges are exactly SELECT and DELETE on EVERY tenant table of schema `app` (read from the catalogue: a tenant
  * table created without the grant is reported), the columns above, SELECT and DELETE on the organisation's sign-in
  * rows, INSERT on the operator audit and on the audit log (an organisation's `audit_log.purged` entry, ED-73),
- * nothing else (no other INSERT, no UPDATE of the audit log or the asset history). It owns exactly the monthly partitions of `audit_log` and `asset_history` (so that it alone drops
+ * nothing else (no other INSERT, no UPDATE of the audit log or the asset history). It owns exactly the monthly partitions of `audit_log`, `asset_history` and `webhook_delivery` (so that it alone drops
  * them), every one of them, and nothing else; `app_owner` is a member of it (the partition hand-over).
  */
 async function auditRetentionRole(client: Queryable): Promise<string[]> {
@@ -464,14 +464,14 @@ async function auditRetentionRole(client: Queryable): Promise<string[]> {
     select c.relname, r.rolname as owner,
            exists (select 1 from pg_inherits i join pg_class p on p.oid = i.inhparent
                     where i.inhrelid = c.oid and p.relnamespace = 'app'::regnamespace
-                      and p.relname in ('audit_log', 'asset_history')
+                      and p.relname in ('audit_log', 'asset_history', 'webhook_delivery')
                       and c.relname ~ ('^' || p.relname || '_[0-9]{4}_[0-9]{2}$')) as monthly
       from pg_class c join pg_roles r on r.oid = c.relowner
      -- tables only: a table's indexes and TOAST table follow its owner
      where c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
        and (r.rolname = 'app_retention'
         or (c.relnamespace = 'app'::regnamespace and c.relispartition
-            and c.relname ~ '^(audit_log|asset_history)_[0-9]{4}_[0-9]{2}$'))`);
+            and c.relname ~ '^(audit_log|asset_history|webhook_delivery)_[0-9]{4}_[0-9]{2}$'))`);
   for (const o of owned) {
     if (o.owner === 'app_retention' && !o.monthly) {
       violations.push(`app_retention owns ${String(o.relname)}`);

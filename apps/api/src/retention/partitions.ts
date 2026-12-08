@@ -13,12 +13,14 @@ export interface PartitionRetention {
   auditLogMonths: number;
   /** `app.asset_history`: ASSET_HISTORY_RETENTION_MONTHS (default 84). */
   assetHistoryMonths: number;
+  /** `app.webhook_delivery`: WEBHOOK_DELIVERY_RETENTION_MONTHS (default 3; ED-74). */
+  webhookDeliveryMonths: number;
 }
 
 export interface DroppedPartitions {
   dropped: string[];
   /** First day (UTC) of the oldest month each table keeps. */
-  keepsFrom: { audit_log: string; asset_history: string };
+  keepsFrom: { audit_log: string; asset_history: string; webhook_delivery: string };
 }
 
 /** The first day of the month `months` months before `now`'s month (UTC): every month before it has expired. */
@@ -30,7 +32,7 @@ export function retentionCutoff(now: Date, months: number): string {
 const LOCK_TIMEOUT_MS = 200;
 
 /**
- * Drops the monthly partitions of `app.audit_log` and `app.asset_history` whose whole month lies before the
+ * Drops the monthly partitions of `app.audit_log`, `app.asset_history` and `app.webhook_delivery` (ED-74) whose whole month lies before the
  * table's retention cutoff (M4-DB-02, ED-62). Runs as `app_retention`, which OWNS those partitions (migration
  * 0241): PostgreSQL lets only the owner drop a table and SECURITY DEFINER is banned, so no other role (not
  * `app_user`) can. The default partitions are never dropped.
@@ -51,6 +53,7 @@ export async function dropExpiredPartitions(
   const keepsFrom = {
     audit_log: retentionCutoff(now, retention.auditLogMonths),
     asset_history: retentionCutoff(now, retention.assetHistoryMonths),
+    webhook_delivery: retentionCutoff(now, retention.webhookDeliveryMonths),
   };
   for (let attempt = 1; ; attempt++) {
     try {
@@ -62,12 +65,12 @@ export async function dropExpiredPartitions(
            join pg_inherits i on i.inhrelid = c.oid
            join pg_class p on p.oid = i.inhparent
           where c.relnamespace = 'app'::regnamespace and p.relnamespace = 'app'::regnamespace
-            and p.relname in ('audit_log', 'asset_history')
+            and p.relname in ('audit_log', 'asset_history', 'webhook_delivery')
             and c.relname ~ ('^' || p.relname || '_[0-9]{4}_[0-9]{2}$')
             and (to_date(right(c.relname, 7), 'YYYY_MM') + interval '1 month')::date
-                <= case p.relname when 'audit_log' then $1::date else $2::date end
+                <= case p.relname when 'audit_log' then $1::date when 'asset_history' then $2::date else $3::date end
           order by c.relname`,
-        [keepsFrom.audit_log, keepsFrom.asset_history],
+        [keepsFrom.audit_log, keepsFrom.asset_history, keepsFrom.webhook_delivery],
       );
       const names = rows.map((r) => String(r.name));
       if (names.length === 0) {
@@ -81,7 +84,7 @@ export async function dropExpiredPartitions(
            join pg_class r on r.oid = con.confrelid
            join pg_namespace n on n.oid = r.relnamespace
           where con.contype = 'f' and p.relnamespace = 'app'::regnamespace
-            and p.relname in ('audit_log', 'asset_history') and con.confrelid <> con.conrelid
+            and p.relname in ('audit_log', 'asset_history', 'webhook_delivery') and con.confrelid <> con.conrelid
           order by 1`,
       );
       if (refs.length > 0) {
@@ -90,7 +93,7 @@ export async function dropExpiredPartitions(
         );
       }
       await client.query(
-        'lock table app.asset_history, app.audit_log in access exclusive mode nowait',
+        'lock table app.asset_history, app.audit_log, app.webhook_delivery in access exclusive mode nowait',
       );
       for (const name of names) {
         // names come from the catalogue and match ^[a-z_]+_[0-9]{4}_[0-9]{2}$

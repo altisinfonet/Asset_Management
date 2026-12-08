@@ -4911,6 +4911,246 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List webhook endpoints
+         * @description The organisation's endpoints, newest first, with their health (`consecutive_failures`, `last_delivery_*`). The signing secret is never part of an answer (only of the create and rotate answers).
+         *
+         *     Requires permission `webhook:manage`.
+         */
+        get: operations["listWebhookEndpoints"];
+        put?: never;
+        /**
+         * Add a webhook endpoint
+         * @description Adds an endpoint and makes its signing secret, returned in `secret` this ONE time (stored encrypted, bound to the organisation and the endpoint; never returned again: rotate it to get a new one). An `Idempotency-Key` is refused with `400 idempotency-key-invalid` (it would keep the secret for a replay). At most 20 endpoints per organisation (`409`). Audited as `webhook_endpoint.created` (without the secret).
+         *
+         *     Each event is POSTed as JSON: `{"id": "<event id>", "type": "asset.checked_out", "created_at": "<when it happened>", "data": {...}, "context": {...}}`. `data` is the resource as the API returns it at the time of sending (`GET /v1/assets/{id}` for asset events, `/v1/licenses/{id}`, `/v1/stocktakes/{id}`, and the assignment for `loan.overdue`; `null` when it no longer exists); `context` holds what the event adds (`previous_status_id`, `assignment_id`, `days_left`, `days_overdue`...). Nothing else: no organisation id, no internal identifiers the API does not show.
+         *
+         *     Headers: `X-Event-Id`, `X-Event-Type`, `X-Delivery-Id`, `X-Timestamp` (Unix seconds) and `X-Signature: v1=<hex HMAC-SHA256 of "<X-Timestamp>.<body>" with the secret>`; during a rotation overlap two signatures, `v1=<new>,v1=<old>` (accept the request when either matches). Reject a timestamp older than 5 minutes.
+         *
+         *     An answer 2xx within 10 s is a success; anything else (a redirect included: redirects are not followed) is retried with exponential backoff and jitter, 8 attempts over about 24 hours, then the delivery is `dead`. After repeated failure the endpoint pauses itself and the administrators are notified.
+         *
+         *     Requires permission `webhook:manage`.
+         */
+        post: operations["createWebhookEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a webhook endpoint
+         * @description Requires permission `webhook:manage`.
+         */
+        get: operations["getWebhookEndpoint"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a webhook endpoint
+         * @description Deletes the endpoint and its secret. Deliveries still waiting are cancelled; its delivery log stays until its months pass the retention (`WEBHOOK_DELIVERY_RETENTION_MONTHS`, 3) but is no longer reachable through the API. Audited as `webhook_endpoint.deleted`.
+         *
+         *     Requires permission `webhook:manage`.
+         */
+        delete: operations["deleteWebhookEndpoint"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a webhook endpoint
+         * @description The address, description or event types. The secret stays (rotate it with `POST .../rotate-secret`). Deliveries already made keep the body and address they were made with. Audited as `webhook_endpoint.updated`.
+         *
+         *     Requires permission `webhook:manage`.
+         */
+        patch: operations["updateWebhookEndpoint"];
+        trace?: never;
+    };
+    "/v1/webhooks/{id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The delivery log of an endpoint
+         * @description Newest first. The log keeps the months of `WEBHOOK_DELIVERY_RETENTION_MONTHS` (3 by default).
+         *
+         *     Requires permission `webhook:manage`.
+         */
+        get: operations["listWebhookDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{id}/deliveries/{deliveryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One delivery: request, response and attempts
+         * @description Requires permission `webhook:manage`.
+         */
+        get: operations["getWebhookDelivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{id}/deliveries/{deliveryId}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a delivery again
+         * @description Makes a NEW delivery of the same event with the same body (same `X-Event-Id`, new `X-Delivery-Id`, `replay_of` = this delivery), signed with the current secret at the time of sending, with the usual retries. Works for any delivery of an active endpoint; a paused endpoint is `409`. Audited as `webhook_delivery.replayed`.
+         *
+         *     Requires permission `webhook:manage`.
+         */
+        post: operations["replayWebhookDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a webhook endpoint
+         * @description Stops sending: no deliveries are made for events while it is paused, and deliveries waiting for a retry are cancelled when their turn comes. Pausing a paused endpoint changes nothing. Audited as `webhook_endpoint.paused`.
+         *
+         *     Requires permission `webhook:manage`.
+         */
+        post: operations["pauseWebhookEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a webhook endpoint
+         * @description Sends again from now on (the failure count starts over). Events of the paused time are not sent; replay deliveries from the log if they are needed. Audited as `webhook_endpoint.resumed`.
+         *
+         *     Requires permission `webhook:manage`.
+         */
+        post: operations["resumeWebhookEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{id}/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate the signing secret
+         * @description Makes a new secret and returns it in `secret` this one time. For `overlap_hours` (default 24, at most 168) the previous secret stays valid: every delivery carries both signatures, `X-Signature: v1=<new>,v1=<old>`, so the receiver can switch over without losing events. A rotation during an overlap ends the older overlap (only one previous secret is kept). An `Idempotency-Key` is refused (`400 idempotency-key-invalid`). Audited as `webhook_endpoint.secret_rotated` (never the secret).
+         *
+         *     Requires permission `webhook:manage`.
+         */
+        post: operations["rotateWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test event
+         * @description Queues a `ping` event to the endpoint (also when it is paused): `data` is `{"message": "...", "endpoint_id": "<id>"}`. The answer is the delivery; poll `GET .../deliveries/{deliveryId}` for the outcome. A test is sent once (no retries).
+         *
+         *     Requires permission `webhook:manage`.
+         */
+        post: operations["sendWebhookTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/event-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The webhook event catalogue
+         * @description Every event type an endpoint can subscribe to, with what `data` holds; and `ping`, the test event (never subscribed to: sent by `POST /v1/webhooks/{id}/test`).
+         *
+         *     Requires permission `webhook:manage`.
+         */
+        get: operations["listWebhookEventTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7572,7 +7812,7 @@ export interface components {
             /** Format: uuid */
             role_id: string;
             /**
-             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68).
+             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68).
              * @default tenant
              * @enum {string}
              */
@@ -10097,6 +10337,275 @@ export interface components {
                 key: "assets" | "people" | "stock" | "licenses";
                 series: components["schemas"]["ReportOverviewSeries"][];
             }[];
+        };
+        WebhookEndpoint: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            description: string | null;
+            events: ("asset.created" | "asset.updated" | "asset.checked_out" | "asset.checked_in" | "asset.status_changed" | "license.expiring" | "stocktake.completed" | "loan.overdue")[];
+            /**
+             * @description `paused`: nothing is sent; events that happen meanwhile are not queued for it.
+             * @enum {string}
+             */
+            status: "active" | "paused";
+            /**
+             * @description `manual`: an administrator paused it. `failures`: the system paused it after repeated failure (the administrators were notified).
+             * @enum {string|null}
+             */
+            paused_reason: "manual" | "failures" | null;
+            /** Format: date-time */
+            paused_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the secret was last rotated (`null`: never).
+             */
+            secret_rotated_at: string | null;
+            /**
+             * Format: date-time
+             * @description Until then deliveries are signed with the new AND the previous secret (`X-Signature: v1=<new>,v1=<old>`). `null`: no overlap running.
+             */
+            previous_secret_expires_at: string | null;
+            /** @description Failed attempts since the last successful one. */
+            consecutive_failures: number;
+            /**
+             * Format: date-time
+             * @description The first failure since the last success (`null` while healthy).
+             */
+            failing_since: string | null;
+            /** Format: date-time */
+            last_delivery_at: string | null;
+            /**
+             * @description The outcome of the last attempt.
+             * @enum {string|null}
+             */
+            last_delivery_status: "succeeded" | "failed" | null;
+            /** Format: date-time */
+            last_success_at: string | null;
+            /** Format: uuid */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description The endpoint and its NEW signing secret (create and rotate only). */
+        WebhookEndpointWithSecret: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            description: string | null;
+            events: ("asset.created" | "asset.updated" | "asset.checked_out" | "asset.checked_in" | "asset.status_changed" | "license.expiring" | "stocktake.completed" | "loan.overdue")[];
+            /**
+             * @description `paused`: nothing is sent; events that happen meanwhile are not queued for it.
+             * @enum {string}
+             */
+            status: "active" | "paused";
+            /**
+             * @description `manual`: an administrator paused it. `failures`: the system paused it after repeated failure (the administrators were notified).
+             * @enum {string|null}
+             */
+            paused_reason: "manual" | "failures" | null;
+            /** Format: date-time */
+            paused_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the secret was last rotated (`null`: never).
+             */
+            secret_rotated_at: string | null;
+            /**
+             * Format: date-time
+             * @description Until then deliveries are signed with the new AND the previous secret (`X-Signature: v1=<new>,v1=<old>`). `null`: no overlap running.
+             */
+            previous_secret_expires_at: string | null;
+            /** @description Failed attempts since the last successful one. */
+            consecutive_failures: number;
+            /**
+             * Format: date-time
+             * @description The first failure since the last success (`null` while healthy).
+             */
+            failing_since: string | null;
+            /** Format: date-time */
+            last_delivery_at: string | null;
+            /**
+             * @description The outcome of the last attempt.
+             * @enum {string|null}
+             */
+            last_delivery_status: "succeeded" | "failed" | null;
+            /** Format: date-time */
+            last_success_at: string | null;
+            /** Format: uuid */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description The signing secret, `whsec_` and 43 characters. Shown ONLY in this answer: it is stored encrypted and never returned again. Use it as the HMAC-SHA256 key (its UTF-8 bytes) to check `X-Signature` (see the webhook guide). */
+            secret: string;
+        };
+        WebhookEndpointList: {
+            data: components["schemas"]["WebhookEndpoint"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        WebhookEndpointCreate: {
+            /**
+             * Format: uri
+             * @description Where events are POSTed. `https` (plain `http` only for an address the installation allow-lists, `OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted). No user name or password in the URL. Private, loopback, link-local and cloud metadata addresses are refused when saved and again on every delivery (the address is resolved once per delivery, checked, and the connection goes to that address); redirects are not followed.
+             */
+            url: string;
+            description?: string | null;
+            /** @description The event types sent to this endpoint (at least one). */
+            events: ("asset.created" | "asset.updated" | "asset.checked_out" | "asset.checked_in" | "asset.status_changed" | "license.expiring" | "stocktake.completed" | "loan.overdue")[];
+        };
+        WebhookEndpointUpdate: {
+            /**
+             * Format: uri
+             * @description Where events are POSTed. `https` (plain `http` only for an address the installation allow-lists, `OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted). No user name or password in the URL. Private, loopback, link-local and cloud metadata addresses are refused when saved and again on every delivery (the address is resolved once per delivery, checked, and the connection goes to that address); redirects are not followed.
+             */
+            url?: string;
+            description?: string | null;
+            /** @description The event types sent to this endpoint (at least one). */
+            events?: ("asset.created" | "asset.updated" | "asset.checked_out" | "asset.checked_in" | "asset.status_changed" | "license.expiring" | "stocktake.completed" | "loan.overdue")[];
+        };
+        WebhookSecretRotate: {
+            /**
+             * @description How long the previous secret keeps signing deliveries next to the new one (0 = stop at once).
+             * @default 24
+             */
+            overlap_hours?: number;
+        };
+        WebhookEventType: {
+            /** @enum {string} */
+            type: "asset.created" | "asset.updated" | "asset.checked_out" | "asset.checked_in" | "asset.status_changed" | "license.expiring" | "stocktake.completed" | "loan.overdue" | "ping";
+            description: string;
+            /**
+             * @description What `data` holds: the resource as `GET /v1/assets/{id}`, `/v1/licenses/{id}`, `/v1/stocktakes/{id}` or the assignment (`Assignment`) returns it. `null` for `ping`.
+             * @enum {string|null}
+             */
+            resource: "asset" | "license" | "stocktake" | "assignment" | null;
+        };
+        WebhookEventTypeList: {
+            data: components["schemas"]["WebhookEventType"][];
+        };
+        WebhookDelivery: {
+            /**
+             * Format: uuid
+             * @description The delivery (`X-Delivery-Id`).
+             */
+            id: string;
+            /** Format: uuid */
+            endpoint_id: string;
+            /**
+             * Format: uuid
+             * @description The event (`X-Event-Id`, the envelope `id`): the same for every delivery of one event, a replay included, so a receiver can ignore one it has seen.
+             */
+            event_id: string;
+            event_type: string;
+            /**
+             * @description `pending`: the first attempt is queued. `retrying`: an attempt failed, another is scheduled (`next_attempt_at`). `succeeded`: the endpoint answered 2xx. `dead`: every attempt failed. `cancelled`: the endpoint was paused or deleted before it could be sent.
+             * @enum {string}
+             */
+            status: "pending" | "retrying" | "succeeded" | "dead" | "cancelled";
+            attempt_count: number;
+            /** Format: date-time */
+            next_attempt_at: string | null;
+            /** Format: date-time */
+            last_attempt_at: string | null;
+            /** @description The HTTP status of the last answer (`null`: no answer, see `error`). */
+            response_status: number | null;
+            /** @description How long the last attempt took. */
+            latency_ms: number | null;
+            /** @description Why the last attempt failed, in a plain sentence (`null` when it succeeded). */
+            error: string | null;
+            /**
+             * Format: uuid
+             * @description The delivery this one replays (`null`: sent for the event itself or a test).
+             */
+            replay_of: string | null;
+            /**
+             * Format: uuid
+             * @description The administrator who asked for a test or replay.
+             */
+            requested_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WebhookDeliveryList: {
+            data: components["schemas"]["WebhookDelivery"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        WebhookAttempt: {
+            n: number;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            outcome: "succeeded" | "failed";
+            response_status: number | null;
+            latency_ms: number;
+            error: string | null;
+        };
+        WebhookDeliveryDetail: {
+            /**
+             * Format: uuid
+             * @description The delivery (`X-Delivery-Id`).
+             */
+            id: string;
+            /** Format: uuid */
+            endpoint_id: string;
+            /**
+             * Format: uuid
+             * @description The event (`X-Event-Id`, the envelope `id`): the same for every delivery of one event, a replay included, so a receiver can ignore one it has seen.
+             */
+            event_id: string;
+            event_type: string;
+            /**
+             * @description `pending`: the first attempt is queued. `retrying`: an attempt failed, another is scheduled (`next_attempt_at`). `succeeded`: the endpoint answered 2xx. `dead`: every attempt failed. `cancelled`: the endpoint was paused or deleted before it could be sent.
+             * @enum {string}
+             */
+            status: "pending" | "retrying" | "succeeded" | "dead" | "cancelled";
+            attempt_count: number;
+            /** Format: date-time */
+            next_attempt_at: string | null;
+            /** Format: date-time */
+            last_attempt_at: string | null;
+            /** @description The HTTP status of the last answer (`null`: no answer, see `error`). */
+            response_status: number | null;
+            /** @description How long the last attempt took. */
+            latency_ms: number | null;
+            /** @description Why the last attempt failed, in a plain sentence (`null` when it succeeded). */
+            error: string | null;
+            /**
+             * Format: uuid
+             * @description The delivery this one replays (`null`: sent for the event itself or a test).
+             */
+            replay_of: string | null;
+            /**
+             * Format: uuid
+             * @description The administrator who asked for a test or replay.
+             */
+            requested_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            request: {
+                url: string;
+                /** @description The headers of the last attempt (`X-Signature`, `X-Timestamp`, `X-Event-Id`, ...); before the first attempt, the ones it will send without the signature. */
+                headers: {
+                    [key: string]: string;
+                };
+                /** @description The exact JSON body that is signed and sent (the event envelope: `id`, `type`, `created_at`, `data`, `context`). */
+                body: string;
+            };
+            response: {
+                status: number | null;
+                /** @description The first 2 KB of the last answer. */
+                body: string | null;
+            };
+            /** @description Every attempt, oldest first. */
+            attempts: components["schemas"]["WebhookAttempt"][];
         };
     };
     responses: {
@@ -25152,6 +25661,551 @@ export interface operations {
                     "application/json": components["schemas"]["VersionResponse"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listWebhookEndpoints: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of endpoints. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createWebhookEndpoint: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "url": "https://hooks.example.com/asset-tracker",
+                 *       "description": "Helpdesk sync",
+                 *       "events": [
+                 *         "asset.checked_out",
+                 *         "asset.checked_in"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["WebhookEndpointCreate"];
+            };
+        };
+        responses: {
+            /** @description The endpoint and its secret. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointWithSecret"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The organisation has 20 endpoints already. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getWebhookEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The endpoint. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpoint"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteWebhookEndpoint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateWebhookEndpoint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookEndpointUpdate"];
+            };
+        };
+        responses: {
+            /** @description The endpoint. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpoint"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listWebhookDeliveries: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Only deliveries in this state. */
+                status?: "pending" | "retrying" | "succeeded" | "dead" | "cancelled";
+                /** @description Only deliveries of this event type (`ping` for tests). */
+                event_type?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of deliveries. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getWebhookDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+                /** @description The delivery. */
+                deliveryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delivery. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    replayWebhookDelivery: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+                /** @description The delivery. */
+                deliveryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new delivery, queued. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDelivery"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The endpoint is paused: resume it first. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    pauseWebhookEndpoint: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The endpoint. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpoint"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resumeWebhookEndpoint: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The endpoint. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpoint"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    rotateWebhookSecret: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WebhookSecretRotate"];
+            };
+        };
+        responses: {
+            /** @description The endpoint and its new secret. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointWithSecret"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    sendWebhookTest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test delivery, queued. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDelivery"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listWebhookEventTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEventTypeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };

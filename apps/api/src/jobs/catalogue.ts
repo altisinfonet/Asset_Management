@@ -327,6 +327,32 @@ export const QUEUES = {
     expireInSeconds: 5 * MINUTE,
     dedupeSeconds: 4 * MINUTE,
   },
+  /**
+   * M5-HOOK-02 (ED-74): one attempt of one webhook delivery (ids only). The handler POSTs the signed body (10 s at
+   * most), records the attempt and, on failure, queues the next attempt itself with the delivery's backoff; the
+   * queue's own retries only cover a crash of the handler. Interactive: the first attempt follows the commit.
+   */
+  'webhook.deliver': {
+    name: 'webhook.deliver',
+    tenantScoped: true,
+    priorityClass: 'interactive',
+    runsIn: 'worker',
+    retryLimit: 2,
+    retryDelay: 30,
+    expireInSeconds: MINUTE,
+    dedupeSeconds: 30,
+  },
+  /** Queues deliveries whose attempt is due but whose job was lost; cancels those of paused or deleted endpoints. */
+  'webhook.sweep': {
+    name: 'webhook.sweep',
+    tenantScoped: true,
+    priorityClass: 'scheduled',
+    runsIn: 'worker',
+    retryLimit: 1,
+    retryDelay: 30,
+    expireInSeconds: 5 * MINUTE,
+    dedupeSeconds: 4 * MINUTE,
+  },
 } as const satisfies Record<string, QueueDefinition>;
 
 export type QueueName = keyof typeof QUEUES;

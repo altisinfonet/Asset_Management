@@ -97,6 +97,9 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     /** [M5-SNIPE] A's saved connection and Snipe-IT run (with a staged object and a crosswalk entry) */
     snipeConnectionId: string;
     snipeRunId: string;
+    /** [M5-HOOK] A's webhook endpoint and one of its deliveries */
+    webhookId: string;
+    webhookDeliveryId: string;
     // [M2-W2 LABELS] a template and a label batch of A
     labelTemplateId: string;
     labelBatchId: string;
@@ -739,6 +742,38 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       ],
       'post /v1/integrations/snipeit/runs/:id/resume': [
         notFound('POST', `/v1/integrations/snipeit/runs/${c.snipeRunId}/resume`, {}),
+      ],
+      // ---- [M5-HOOK] webhooks (ED-74): A's endpoint and delivery are invisible to B
+      ...crud('webhooks', c.webhookId, { description: 'b was here' }),
+      'get /v1/webhooks': [list('/v1/webhooks?limit=200')],
+      'post /v1/webhooks': [
+        // B adds ITS endpoint (201; 422 when the test machine cannot resolve the name)
+        {
+          method: 'POST',
+          url: '/v1/webhooks',
+          body: { url: 'https://hooks.b.example/x', events: ['asset.created'] },
+          expect: [201, 422],
+        },
+      ],
+      'get /v1/webhooks/event-types': [list('/v1/webhooks/event-types')],
+      'post /v1/webhooks/:id/pause': [notFound('POST', `/v1/webhooks/${c.webhookId}/pause`, {})],
+      'post /v1/webhooks/:id/resume': [notFound('POST', `/v1/webhooks/${c.webhookId}/resume`, {})],
+      'post /v1/webhooks/:id/rotate-secret': [
+        notFound('POST', `/v1/webhooks/${c.webhookId}/rotate-secret`, {}),
+      ],
+      'post /v1/webhooks/:id/test': [notFound('POST', `/v1/webhooks/${c.webhookId}/test`, {})],
+      'get /v1/webhooks/:id/deliveries': [
+        notFound('GET', `/v1/webhooks/${c.webhookId}/deliveries`),
+      ],
+      'get /v1/webhooks/:id/deliveries/:deliveryId': [
+        notFound('GET', `/v1/webhooks/${c.webhookId}/deliveries/${c.webhookDeliveryId}`),
+      ],
+      'post /v1/webhooks/:id/deliveries/:deliveryId/replay': [
+        notFound(
+          'POST',
+          `/v1/webhooks/${c.webhookId}/deliveries/${c.webhookDeliveryId}/replay`,
+          {},
+        ),
       ],
       'get /v1/settings/expiry-alerts': [list('/v1/settings/expiry-alerts')],
       'put /v1/settings/expiry-alerts': [
@@ -1606,6 +1641,21 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
        values ($1, $2, 'license', $3, current_date + 20, 30, current_date)`,
       [randomUUID(), A.tenantId, license.id],
     );
+    // [M5-HOOK] a webhook endpoint of A and a delivery in its log (ED-74)
+    const webhookId = randomUUID();
+    const webhookDeliveryId = randomUUID();
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.webhook_endpoint (id, tenant_id, url, events, secret, key_id)
+       values ($1, $2, 'https://hooks.a.example/x', array['asset.created'], '\\x00010203'::bytea, 'mk1')`,
+      [webhookId, A.tenantId],
+    );
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.webhook_delivery (id, tenant_id, endpoint_id, event_id, event_type, body, status)
+       values ($1, $2, $3, $4, 'asset.created', '{}', 'dead')`,
+      [webhookDeliveryId, A.tenantId, webhookId, randomUUID()],
+    );
     // [M5-SNIPE] a saved connection, a Snipe-IT run with a staged object, and a crosswalk entry of A (ED-71)
     const snipeConnectionId = randomUUID();
     const snipeRunId = randomUUID();
@@ -1786,9 +1836,13 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       ownLicenseId: bLicense.id,
       snipeConnectionId,
       snipeRunId,
+      webhookId,
+      webhookDeliveryId,
       labelTemplateId: aTemplates[0]!.id,
       labelBatchId: aBatch.id,
       markers: [
+        webhookId,
+        webhookDeliveryId,
         snipeConnectionId,
         snipeRunId,
         stk.body.id,

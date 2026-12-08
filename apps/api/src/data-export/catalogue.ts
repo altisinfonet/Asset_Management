@@ -230,6 +230,10 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   snipeit_run:
     'Snipe-IT import runs (progress and counts); the imported records themselves are exported.',
   snipeit_record: 'Snipe-IT objects staged by a running import, deleted when the run ends.',
+  webhook_endpoint:
+    'Webhook endpoints (an address and an ENCRYPTED signing secret, never exported; ED-74). Add them again in the new system.',
+  webhook_delivery:
+    'The webhook delivery log (copies of events already sent, kept a few months; ED-74).',
 };
 
 /** Columns of every table that are always left out besides the generated ones. */

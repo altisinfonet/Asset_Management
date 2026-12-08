@@ -131,6 +131,36 @@ function ownerLink(type: string, id: string): string | undefined {
 // -------------------------------------------------------------------------------- the table
 
 export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
+  // M5-HOOK-02 (ED-74): a webhook endpoint paused itself after repeated failure. Payload { endpointId, deliveryId,
+  // failures }. Recipients: the users who manage webhooks (the Administrators).
+  {
+    event: 'webhook_endpoint.paused',
+    type: 'webhook_endpoint.paused',
+    recipients: holdersOf('webhook:manage'),
+    async describe(event, tx) {
+      const id = idFrom(event, 'endpointId');
+      const endpoint = await tx.webhook_endpoint.findUnique({
+        where: { id },
+        select: { id: true, url: true, status: true, consecutive_failures: true },
+      });
+      if (!endpoint || endpoint.status !== 'paused') return null;
+      const deliveryId =
+        typeof event.payload.deliveryId === 'string' ? event.payload.deliveryId : null;
+      const [last] = deliveryId
+        ? await tx.$queryRaw<Array<{ error: string | null }>>`
+            select error from app.webhook_delivery where id = ${deliveryId}::uuid`
+        : [];
+      return {
+        vars: {
+          url: endpoint.url,
+          failures: endpoint.consecutive_failures,
+          error: last?.error ?? 'unknown',
+        },
+        entity: { type: 'webhook_endpoint', id: endpoint.id },
+        link: `/settings/webhooks/view?id=${encodeURIComponent(endpoint.id)}`,
+      };
+    },
+  },
   // The virus scan found something in a file: tell whoever uploaded it (M2-SEC-02).
   {
     event: 'attachment.infected',

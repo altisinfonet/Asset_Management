@@ -65,6 +65,8 @@ const PERMISSIONS = [
   'user:manage',
   'user:read',
   'view:share',
+  // M5-HOOK (ED-74): outgoing webhooks (Administrator only)
+  'webhook:manage',
 ];
 
 /** What a location-scoped assignment never grants (`ORG_ONLY_PERMISSIONS` of the API). */
@@ -84,6 +86,8 @@ export const ORG_ONLY_PERMISSIONS = [
   'role:read',
   'user:manage',
   'user:read',
+  // M5-HOOK (ED-74): webhooks send the whole organisation's events out
+  'webhook:manage',
 ];
 
 /** A signed-in mock principal with its effective permissions and location scope. */

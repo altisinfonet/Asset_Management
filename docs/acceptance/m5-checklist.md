@@ -201,3 +201,46 @@ minutes.
 | 18  | Switch the theme to **Dark** and repeat steps 1 and 5 | Everything readable; **Hidden** and the before/after colours still clear | |
 | 19  | Archive an asset (asset page, **Archive**), then filter **Action** `Asset archived` | The entry's record reads "Asset: <tag> - <name>" (an archived asset still exists) and links to the asset; licence entries read "Licence updated" / "Licence: ..." everywhere (list, panel, filter menus) | |
 | 20  | Note: the phone app has no audit log; plan-based retention (Free, Starter, Pro) comes with billing in M6 (founder question in ED-73) | | |
+
+## 0.5.4 checklist: webhooks
+
+Endpoints that receive signed events, retries, the delivery log, replay and secret rotation (M5-HOOK-01..03, ED-74).
+User guide [18](../guides/18-webhooks.md). About 30 minutes.
+
+- Written for **version 0.5.4** (unreleased). Before it (AUDIT B.72) the whole API suite ran directly and through
+  PgBouncer, with a local receiver, hostile DNS and redirect fixtures, and the first attempt was measured at 2.9 s
+  p95 after the change (budget 30 s).
+- Bring the stack up to date first: `git pull`, then `docker compose up -d --build` (migration 0420 runs by itself).
+  The **worker** container sends the webhooks: `docker compose ps` must show it running.
+- A receiver: open **https://webhook.site** in another tab (free, no account). It shows **Your unique URL**
+  (`https://webhook.site/<id>`) and every request it gets. It is a public service: send only the demo data to it.
+  Without internet, a local receiver works instead: in a terminal `npx http-echo-server 9999` (or any small server on
+  port 9999), put `OUTBOUND_PRIVATE_ALLOWLIST=host.docker.internal:9999` in `.env`, `docker compose up -d`, and use
+  `http://host.docker.internal:9999/hook` as the address below.
+- Webhooks are for Administrators: sign in as `owner@acme.example` (with the 6-digit code).
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do this | Expected | OK / Not OK, note |
+| --- | ------- | -------- | ----------------- |
+| 1   | **Settings > Webhooks** | The page explains webhooks in a sentence; **No webhook endpoints yet**; **Add endpoint** | |
+| 2   | **Add endpoint**: URL `http://example.com/hook` | Refused under the URL: use an https:// address | |
+| 3   | URL `https://169.254.169.254/latest`, then `https://localhost/x` | Refused: a private or reserved address (cloud metadata, this computer) | |
+| 4   | URL = your webhook.site URL, description `Test bin`, tick **Asset created**, **Asset checked out**, **Asset status changed**, **Add endpoint** | **Endpoint added** with the **Signing secret** (`whsec_...`) and the warning that you will not see it again; **Copy secret** copies it (paste it into a note: step 12 needs it) | |
+| 5   | **I have copied the secret**; reopen the endpoint | The secret is not shown anywhere any more | |
+| 6   | **Send test event** | On webhook.site within a few seconds: a `POST` with `"type": "ping"` and headers `x-signature` (`v1=...`), `x-timestamp`, `x-event-id`, `x-delivery-id`; on our page the **Delivery log** shows it **Delivered** with **200** | |
+| 7   | **Assets > Add asset**, save; wait a few seconds | webhook.site gets `"type": "asset.created"` with the asset under `data` (tag, name, status... as on the asset page); the log shows it **Delivered** | |
+| 8   | Check out that asset to a person; then change its status (Edit, **Status**) | Two more: `asset.checked_out` (with `context.person_id`) and `asset.status_changed` (with `context.previous_status_id`); the status edit does not also send `asset.updated` (not ticked) | |
+| 9   | Open a delivery in the log | The request headers and the JSON body as sent, the answer (status and body) and the try list | |
+| 10  | **Edit**: URL `https://webhook.site/00000000-0000-0000-0000-000000000000` (an address that answers 404), save; add another asset | The log shows the delivery **Will retry** with **404** and the error "only a 2xx answer counts"; the next try is about a minute later, then 5 minutes, then 25 | |
+| 11  | **Edit** back to your URL; on the failed delivery press **Send again** | A new delivery (it says it replays the old one) arrives at webhook.site with the **same** `x-event-id` and a new `x-delivery-id` | |
+| 12  | Optional, check a signature: save the raw body of a request from webhook.site into `body.json`, then run the PowerShell or Node sample of guide 18 with your secret, the `x-timestamp` and `x-signature` values | `True` (change one character of the body: `False`). Timestamps older than 5 minutes are refused by the sample: run it soon after | |
+| 13  | **Rotate secret**, keep **24 hours**, confirm | A new secret shown once; the page says the old secret also works until tomorrow. **Send test event**: its `x-signature` has two values, `v1=...,v1=...` | |
+| 14  | **Rotate secret** again with **Stop the old secret now** | **Send test event**: one `v1=` value only | |
+| 15  | **Pause**; add an asset; **Resume** | Nothing arrives while paused and the log gets no delivery for that asset; after **Resume** new events arrive again | |
+| 16  | Optional, auto-pause (takes a day with the real waits): point the endpoint at the 404 address of step 10 and leave it | After 8 tries over about 24 hours the delivery is **Failed**, the endpoint shows **Paused after failures**, and the bell (and Mailpit at http://localhost:8025) has **Webhook paused** for the Administrators | |
+| 17  | Sign in as `admin@acme.example` (Asset manager), then `viewer@acme.example` | No **Webhooks** under Settings; `/settings/webhooks` says you do not have access | |
+| 18  | On a phone or a narrow window (about 390 px): the list, the add dialog with the secret, an endpoint page with its log | Everything fits; long URLs and bodies wrap or scroll inside their box, the page never scrolls sideways; light and dark both readable | |
+| 19  | **Delete** the endpoint (confirm) | It disappears from the list; webhook.site gets nothing more | |

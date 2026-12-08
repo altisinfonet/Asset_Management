@@ -57,6 +57,7 @@ export const PERMISSIONS = [
   'user:manage',
   'user:read',
   'view:share',
+  'webhook:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -196,4 +197,6 @@ export const ORG_ONLY_PERMISSIONS: readonly string[] = [
   'role:read',
   'user:manage',
   'user:read',
+  // M5-HOOK-01 (ED-74): webhook endpoints send organisation data to outside addresses and hold signing secrets
+  'webhook:manage',
 ];

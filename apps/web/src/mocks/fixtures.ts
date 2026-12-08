@@ -137,3 +137,16 @@ export const MOCK_OPERATOR = {
  */
 export const MOCK_SNIPE_TOKEN = 'DEMO-SNIPE-TOKEN';
 export const MOCK_SNIPE_FLAKY_TOKEN = 'DEMO-SNIPE-FLAKY';
+
+/**
+ * M5-HOOK (ED-74): the seeded webhook endpoints (stable ids, so specs can open them): Helpdesk sync
+ * (active) and Old CRM (paused after failures); the dead delivery of the helpdesk endpoint, its
+ * successful replay and the one waiting for a retry.
+ */
+export const MOCK_WEBHOOK_IDS = {
+  helpdesk: '0190a6b2-00ee-7000-8000-000000000001',
+  crm: '0190a6b2-00ee-7000-8000-000000000002',
+  dead: '0190a6b2-00ef-7000-8000-000000000001',
+  replay: '0190a6b2-00ef-7000-8000-000000000002',
+  retrying: '0190a6b2-00ef-7000-8000-000000000003',
+} as const;

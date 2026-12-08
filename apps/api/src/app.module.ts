@@ -19,6 +19,7 @@ import { NotificationsModule } from './notifications/index.js';
 import { ExportsModule } from './exports/index.js';
 import { ImportModule } from './importer/index.js';
 import { ViewsModule } from './views/index.js';
+import { WebhooksModule } from './webhooks/index.js';
 import { pinoHttpParams } from './logging/logger.js';
 import { OpenApiModule } from './openapi/index.js';
 import { OnboardingModule } from './onboarding/index.js';
@@ -92,6 +93,8 @@ export class AppModule {
               IntegrationsModule,
               // M5: the audit log screen and the audit retention (ED-73)
               AuditLogModule,
+              // M5: outgoing webhooks (ED-74)
+              WebhooksModule,
             ]
           : []),
         HealthModule,

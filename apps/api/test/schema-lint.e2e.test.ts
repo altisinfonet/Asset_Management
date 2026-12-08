@@ -335,7 +335,7 @@ describe.skipIf(!dbEnabled)('schema lint, role audit and migrations (M1-TEN-03, 
     const dropFutureYear = () =>
       withClient(env.migratorUrl!, async (c) => {
         await c.query("set lock_timeout = '200ms'");
-        for (const table of ['audit_log', 'asset_history'])
+        for (const table of ['audit_log', 'asset_history', 'webhook_delivery'])
           for (const m of ['01', '02', '03'])
             for (let attempt = 1; ; attempt++) {
               const code = await sqlState(
@@ -353,8 +353,8 @@ describe.skipIf(!dbEnabled)('schema lint, role audit and migrations (M1-TEN-03, 
       await withClient(env.migratorUrl!, async (c) => {
         await c.query("set time zone 'UTC'");
         // "Advance the clock": ask for 3 months starting in a far-future month.
-        // Since M2 wave 1 two tables are partitioned (audit_log and asset_history, ED-09): one call
-        // covers both, so 3 months create 3 partitions of each.
+        // Three tables are partitioned (audit_log and asset_history since M2 wave 1, ED-09; webhook_delivery since
+        // 0.5.4, ED-74): one call covers all of them, so 3 months create 3 partitions of each.
         // ensurePartitions waits at most 200 ms for its locks and gives up (the scheduler tries again on its next
         // tick); the other files of the suite write assets at the same moment, so the test tries again too
         const ensure = async (): Promise<number> => {
@@ -367,9 +367,9 @@ describe.skipIf(!dbEnabled)('schema lint, role audit and migrations (M1-TEN-03, 
             }
           }
         };
-        expect(await ensure()).toBe(6);
+        expect(await ensure()).toBe(9);
         expect(await ensure()).toBe(0);
-        for (const table of ['audit_log', 'asset_history']) {
+        for (const table of ['audit_log', 'asset_history', 'webhook_delivery']) {
           const { rows } = await c.query(
             `select c.relname, c.relrowsecurity and c.relforcerowsecurity as forced, c.relacl::text as acl,
                     pg_get_expr(c.relpartbound, c.oid) as bound
@@ -410,7 +410,7 @@ describe.skipIf(!dbEnabled)('schema lint, role audit and migrations (M1-TEN-03, 
         await writer.query('lock table app.audit_log in row exclusive mode');
         await writer.query('commit');
         // the rotation retried (55P03) and finished once the writer was done
-        expect(await rotation).toBe(6);
+        expect(await rotation).toBe(9);
       } finally {
         await writer.end();
         await rotator.end();

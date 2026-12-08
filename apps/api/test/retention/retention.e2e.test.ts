@@ -623,7 +623,11 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
           });
 
           const result = await withOwnerClient(env.retentionUrl!, (c) =>
-            dropExpiredPartitions(c, { auditLogMonths: 36, assetHistoryMonths: 84 }, actor),
+            dropExpiredPartitions(
+              c,
+              { auditLogMonths: 36, assetHistoryMonths: 84, webhookDeliveryMonths: 3 },
+              actor,
+            ),
           );
           expect(result.dropped).toEqual(
             expect.arrayContaining([

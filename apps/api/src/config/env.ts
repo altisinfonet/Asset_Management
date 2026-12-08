@@ -37,6 +37,8 @@ const envSchema = z
     AUDIT_LOG_RETENTION_MONTHS: z.coerce.number().int().min(12).max(1200).default(36),
     /** Whole months `app.asset_history` keeps: the assets' own history, so longer than the audit log by default. */
     ASSET_HISTORY_RETENTION_MONTHS: z.coerce.number().int().min(12).max(1200).default(84),
+    /** M5-HOOK-03 (ED-74): whole months `app.webhook_delivery` (the delivery log) keeps. */
+    WEBHOOK_DELIVERY_RETENTION_MONTHS: z.coerce.number().int().min(1).max(120).default(3),
     /** Owner role (`app_owner`), DIRECT to Postgres. Used only by the `migrate` role. */
     MIGRATOR_DATABASE_URL: postgresUrl.optional(),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
@@ -107,7 +109,7 @@ const envSchema = z
     // ED-25: how long a finished import keeps its rows (the cells of the file), samples and uploaded file.
     IMPORT_ROW_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
     /**
-     * M5-SNIPE-01 (ED-71): outbound HTTP to customer-supplied URLs (the Snipe-IT importer, later webhooks) refuses
+     * M5-SNIPE-01 (ED-71): outbound HTTP to customer-supplied URLs (the Snipe-IT importer; webhooks, ED-74) refuses
      * private, loopback, link-local and metadata addresses. A self-hosted installation whose source sits on its own
      * network lists it here: comma-separated `host`, `host:port` (as written in the URL) or CIDR ranges
      * (`10.0.0.0/8`). Empty = no exception (the Cloud default).
@@ -115,6 +117,18 @@ const envSchema = z
     OUTBOUND_PRIVATE_ALLOWLIST: z.string().max(2000).default(''),
     /** M5-SNIPE-01: per-request timeout of outbound HTTP calls, in milliseconds. */
     OUTBOUND_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(30_000),
+    /**
+     * M5-HOOK-02 (ED-74): webhook deliveries. Time limit of one attempt (ms; 10 s), attempts before a delivery is
+     * dead (8: about 24 hours with the backoff 1 min, 5 min, 25 min, about 2 h, then 7 h, each with +-20 % jitter),
+     * the first backoff step (s; the steps grow five-fold up to 7 h; tests lower it), failed attempts in a row after
+     * which the endpoint pauses itself (it also pauses when a delivery dies with nothing delivered since it began),
+     * and how long a rotated-out secret still signs (hours).
+     */
+    WEBHOOK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(10_000),
+    WEBHOOK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(8),
+    WEBHOOK_RETRY_BASE_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
+    WEBHOOK_PAUSE_AFTER_FAILURES: z.coerce.number().int().min(1).max(10_000).default(50),
+    WEBHOOK_SECRET_OVERLAP_HOURS: z.coerce.number().int().min(0).max(168).default(24),
     /** M5-SNIPE-02: the largest file the Snipe-IT importer downloads per attachment (bytes; the tenant cap still applies). */
     SNIPEIT_MAX_FILE_BYTES: z.coerce
       .number()

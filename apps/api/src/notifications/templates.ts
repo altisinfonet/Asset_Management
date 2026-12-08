@@ -60,6 +60,10 @@ export const en: Catalogue = {
   'notification.loan.due_soon.title': 'Due back soon: {asset}',
   'notification.loan.due_soon.body': '{asset} is due back on {due_date}.',
 
+  'notification.webhook_endpoint.paused.title': 'Webhook paused: {url}',
+  'notification.webhook_endpoint.paused.body':
+    'Events could not be delivered to {url} ({failures} failed attempts in a row; last error: {error}). Sending is paused. Fix the receiver, then resume it in Settings > Webhooks.',
+
   'notification.import.completed.title': 'Import finished',
   'notification.import.completed.body':
     'The import of {filename} finished: {created} created, {updated} updated, {failed} rows with errors.',

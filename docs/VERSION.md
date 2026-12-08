@@ -46,7 +46,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.5.4) - Webhooks and the audit log screen
 
-Milestone M5. Not tagged yet.
+Milestone M5. Not tagged yet. Webhooks: M5-HOOK-01..03, decision ED-74, verification [AUDIT.md](AUDIT.md) B.72, migration 0420, user
+guide [18](guides/18-webhooks.md), founder checklist
+[m5-checklist.md](acceptance/m5-checklist.md#054-checklist-webhooks).
 
 ### Added
 
@@ -64,6 +66,17 @@ Milestone M5. Not tagged yet.
   nightly clean-up removes that organisation's older entries only, as the retention role, and records **Audit log
   purged** with the number and the date in the same step. API `GET` / `PUT /v1/settings/audit-log`; CLI
   `retention:run` does it too.
+- **Webhooks** (M5-HOOK-01): **Settings > Webhooks** for Administrators: add an endpoint (an `https://` address, a
+  description, the events to send: asset created, updated, checked out, checked in, status changed, licence expiring,
+  stocktake completed, loan overdue), its **signing secret shown once** with **Copy**, **Send test event**, **Pause**
+  / **Resume**, **Edit**, **Delete**. Each event is a signed JSON `POST` whose `data` is the record as the API returns
+  it. API `/v1/webhooks` (13 operations), new permission `webhook:manage` (Administrators, organisation-wide only).
+- **Webhooks: delivery, retries and the log** (M5-HOOK-02, M5-HOOK-03): `X-Signature: v1=<HMAC-SHA256>` over
+  `<X-Timestamp>.<body>`, `X-Event-Id`, `X-Delivery-Id`; a 10 s limit; 8 tries over about 24 hours with growing,
+  jittered waits, then **Failed**; an endpoint that keeps failing pauses itself and every Administrator gets a **Webhook
+  paused** notification and e-mail. The endpoint page has the **delivery log** (filter by status and event; open one
+  for the headers, body, answer and every try; **Send again**) and **Rotate secret** (the old secret keeps signing
+  next to the new one for 24 hours, or stop it at once). Signature checks in Node, Python and PowerShell in guide 18.
 
 ### Changed
 
@@ -71,6 +84,25 @@ Milestone M5. Not tagged yet.
   to the names that are always redacted. The retention role may now add an organisation's own clean-up entry to its
   audit log (and nothing else new); the app's own database role still cannot delete an entry. The contract no longer
   offers the audit log as CSV with `Accept: text/csv`: files come from the export job.
+- **Webhooks:** a new outbox event `asset.status_changed` when an asset's status changes (an edit, marked lost or
+  found, disposed of), next to the action's own event.
+- **Webhooks:** the outbound HTTP client of the Snipe-IT importer also sends POST requests with a body and can keep the
+  first part of a long answer; `OUTBOUND_PRIVATE_ALLOWLIST` now applies to webhooks too.
+- **Webhooks:** the retention job also drops the months of the delivery log past
+  `WEBHOOK_DELIVERY_RETENTION_MONTHS` (default 3); new settings `WEBHOOK_TIMEOUT_MS`, `WEBHOOK_MAX_ATTEMPTS`,
+  `WEBHOOK_RETRY_BASE_SECONDS`, `WEBHOOK_PAUSE_AFTER_FAILURES`, `WEBHOOK_SECRET_OVERLAP_HOURS` (`.env.example`).
+- **Webhooks:** the contract's list of organisation-wide-only permissions now names `integration:manage` (missing
+  since 0.5.2) and `webhook:manage`.
+
+### Security
+
+- **Webhooks:** endpoint addresses go through the SSRF guard when saved and on every connection: the name is resolved
+  once in the connection's own lookup and every address checked (no DNS rebinding), private, loopback, link-local,
+  cloud metadata and IPv4-mapped addresses refused, `https` required unless allow-listed, redirects never followed.
+  Signing secrets are envelope-encrypted, returned only by create and rotate (both refuse an `Idempotency-Key`),
+  never logged, audited or exported.
+
+---
 
 ## 0.5.3 - 2026-12-08 - Reports and dashboard (with the 0.5.2 Snipe-IT importer)
 

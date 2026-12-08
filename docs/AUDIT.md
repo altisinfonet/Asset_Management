@@ -3578,6 +3578,63 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   mock e2e **1069/1069** (`audit-log.spec.ts` 19: cards at 390 px light and dark with axe, the table at 768 px light
   and dark with axe and no overflow at 768 and 1024, the spelling, the gone record, the retention select);
   turbo lint and typecheck 17/17; `format:check` clean.
+### B.72 Webhooks (M5-HOOK-01..03) - 2026-12-08 (unreleased, in 0.5.4)
+
+- **Scope:** endpoints with an event filter and an envelope-encrypted signing secret shown once, the fan-out from the
+  outbox relay, signed deliveries with backoff, dead and auto-pause (with a notification to the Administrators), the
+  partitioned delivery log with replay, secret rotation with an overlap, the Settings > Webhooks screens; decision
+  ED-74; migration 0420 (two tables; `webhook_delivery` partitioned monthly, parent-only grants, partitions through
+  `ensure_partitions`, dropped by the retention job past WEBHOOK_DELIVERY_RETENTION_MONTHS); new permission
+  `webhook:manage` (org-only); new outbox event `asset.status_changed`; jobs `webhook.deliver`, `webhook.sweep`.
+  Contract via `gen.mjs` (215 paths, 298 operations: tag Webhooks, 13), API.md and api-client regenerated (`--check`
+  and `generate:check` clean). Branch `worktree-agent-a6b841fe8e914fc62` on `main` `1b9f76e` (v0.5.3); built in
+  parallel with the audit log screen (B.71), so migration numbers 0420-0439 and this section number are reserved.
+- **Checks on the database:** migration classifier OK (0420: 8 statements, all expand); migrations applied to a fresh
+  database; `db:pull` reproduces the committed `schema.prisma`; `schema:lint` and the role audit OK after widening the
+  `app_retention` ownership rule to `webhook_delivery`'s monthly partitions (they are handed over by
+  `ensure_partitions` like the other two tables'); the partition-rotation tests now expect three partitioned tables.
+- **API tests:** unit **971** (+21: signatures and the overlap's two values, verification refusing a changed body or
+  timestamp or an old timestamp, the backoff schedule (1 min ... 7 h, 23.6 h in total for 8 attempts) and its
+  jitter, the event catalogue, the `context` allow-list, the outbound client's POST and truncating read, a redirect to
+  the metadata service not followed, names resolving to loopback / metadata / IPv4-mapped / public + private refused
+  at connect time with nothing sent, DNS rebinding (public on the first lookup, loopback on the connect lookup)
+  refused, literal mapped, decimal, hex and ULA metadata addresses refused). E2E on the own compose project `athook`
+  (ports 58401-58409, receivers on 58410, `-p` and `--env-file` every time, `down -v` after): **1080/1080 direct and 1080/1080 through PgBouncer, no skipped
+  test** (`assert-no-skips`). A first full run had 4 failures, all from this work and fixed: the partition-rotation
+  tests expected two partitioned tables (now three), the job payload lint had no producer for `webhook.deliver`, the
+  data export did not list the two new tables, and the served contract bundle was stale.
+  New `test/webhooks/webhooks.e2e.test.ts` (22, real outbox relay, a local receiver answering 200, 500, a 302 to
+  169.254.169.254 or too slowly): the secret only in the create answer, encrypted at rest, never in an audit row, an
+  `Idempotency-Key` refused; ten hostile addresses refused at save with their field codes; the signed envelope
+  (`data` equal to `GET /v1/assets/{id}`, no tenant id in the body, the signature verifies); an event not subscribed
+  to sends nothing; `asset.status_changed` with `context.previous_status_id`; DNS rebinding end to end (the save-time
+  lookup public, the send-time lookup loopback: refused, nothing reaches the receiver); the redirect recorded as a
+  failure with 302; the 10 s limit (1 s in the test); retries to dead, auto-pause, the `webhook_endpoint.paused`
+  notification in the Administrator's bell, no deliveries while paused, replay refused while paused, then after a
+  fix and a resume a new delivery with the same event id and body; the 50-in-a-row rule and the cancelled retry;
+  rotation (two signatures, both verify, the new one first; overlap 0: one); a ping to a paused endpoint, sent once;
+  log filters; delete cancelling waiting deliveries; another organisation sees nothing and a job of its own cannot
+  touch a foreign delivery; the delivery log's partitions FORCE RLS, no grant to `app_user`, a direct read refused
+  (42501), monthly ones owned by `app_retention`. `test/webhooks/webhooks-latency.e2e.test.ts` (1): the production
+  wiring (relay at its default 2 s, pg-boss worker polling every second), 20 events: first attempt after the API's
+  answer **p50 2.3 s, p95 2.9 s, max 3.0 s** (pooled; budget 30 s). Route replay (13 routes, A's endpoint and
+  delivery seeded), the scoped replay (all 13 `403` for a location administrator), the job payload lint
+  (`webhook.deliver` from a test event, `webhook.sweep` from the scheduler), the data export catalogue (both tables
+  in `NOT_EXPORTED`) and the retention partition test cover the new pieces.
+- **Signature samples:** the Node, Python and PowerShell samples of guide 18 were run against a signature made like
+  the API's: each verifies it and refuses a changed body.
+- **Web:** Settings > Webhooks (list, add/edit dialog with the event checkboxes and the secret shown once with Copy),
+  the endpoint page `/settings/webhooks/view?id=` (test event, pause/resume, rotate with the overlap choice, edit,
+  delete, health, the delivery log with filters, Load more, a delivery's headers, body, answer and attempts, Send
+  again), mock handlers with seeded deliveries (a dead one with 8 attempts and its successful replay). Unit **1275**
+  (+18); full mock e2e **1076/1077** (the one failure an ambiguous locator in the new spec, fixed; the two webhook
+  specs then passed 27/27 twice; the full suite was not run again after that fix and the 1280 px table change) with the new `webhooks.spec.ts` (5) and `a11y-webhooks.spec.ts` (22: axe light and
+  dark on the list, the dialog with the secret and the endpoint page with a delivery open; no sideways scroll at 390
+  px; the log table fits at 1280 px); lint, typecheck and prettier clean.
+- **Repository:** `pnpm turbo run lint typecheck test build --concurrency=2` **24/24**; `format:check` clean.
+- **Not verified:** the screens by hand against the real API (API e2e and mock e2e only); delivery to a receiver on
+  the internet (the founder checklist does it with webhook.site); the full 24-hour retry schedule in real time (the
+  tests set the first step to 0 s and check the schedule as numbers); IPv6 connectivity to a real receiver.
 
 ## C. Open items
 

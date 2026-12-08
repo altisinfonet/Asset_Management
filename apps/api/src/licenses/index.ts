@@ -9,6 +9,7 @@ export {
   runExpiryAlerts,
   type ExpiryAlertSettings,
 } from './expiry-alerts.js';
+export { licenseDto, seatsUsedBy } from './dto.js';
 export { LicensesModule } from './licenses.module.js';
 export { LicensesService, keyContext } from './licenses.service.js';
 export {

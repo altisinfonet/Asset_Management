@@ -27,6 +27,7 @@ export class JobsModule implements OnModuleInit {
       retention: {
         auditLogMonths: this.config.AUDIT_LOG_RETENTION_MONTHS,
         assetHistoryMonths: this.config.ASSET_HISTORY_RETENTION_MONTHS,
+        webhookDeliveryMonths: this.config.WEBHOOK_DELIVERY_RETENTION_MONTHS,
       },
     });
   }

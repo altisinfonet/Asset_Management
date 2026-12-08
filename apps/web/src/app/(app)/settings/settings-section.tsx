@@ -19,6 +19,7 @@ import { NotificationRulesScreen } from './notification-rules-screen';
 import { OrganisationScreen } from './organisation-screen';
 import { SetupScreen } from './setup-screen';
 import { UsersScreen } from './users-screen';
+import { WebhooksScreen } from './webhooks-screen';
 
 /** The body of a settings page: each section has its own screen. */
 export function SettingsSectionScreen({ section }: { section: SettingsSection }) {
@@ -50,6 +51,8 @@ export function SettingsSectionScreen({ section }: { section: SettingsSection })
         <DataExportScreen />
       ) : section === 'audit-log' ? (
         <AuditLogScreen />
+      ) : section === 'webhooks' ? (
+        <WebhooksScreen />
       ) : (
         <OrganisationScreen />
       )}

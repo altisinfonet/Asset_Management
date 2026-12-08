@@ -44,7 +44,9 @@ export function SettingsNav() {
         {/* only the sections the role can open (a location-scoped role holds none of the org-only
             permissions, so Users and roles and Notification rules disappear for it, M2-LOC-03) */}
         {SETTINGS_SECTIONS.filter((section) => can(SECTION_PERMISSION[section])).map((section) => {
-          const active = pathname === `/settings/${section}`;
+          // a section's own pages (one webhook endpoint) keep it marked
+          const active =
+            pathname === `/settings/${section}` || pathname.startsWith(`/settings/${section}/`);
           return (
             <Link
               key={section}

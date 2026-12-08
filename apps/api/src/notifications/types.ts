@@ -132,6 +132,15 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: false,
     defaults: { inApp: true, email: 'immediate' },
   },
+  // M5-HOOK-02 (ED-74): a webhook endpoint paused itself after repeated failure
+  'webhook_endpoint.paused': {
+    label: 'Webhook paused',
+    description:
+      'A webhook endpoint kept failing and was paused; no events are sent to it until it is resumed.',
+    recipients: 'Users who manage webhooks (Administrators).',
+    roleConfigurable: false,
+    defaults: { inApp: true, email: 'immediate' },
+  },
   'import.completed': {
     label: 'Import finished',
     description: 'An import you started has finished.',

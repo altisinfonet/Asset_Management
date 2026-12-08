@@ -13,6 +13,7 @@ import {
   Upload,
   Wrench,
   Bell,
+  Webhook,
   type LucideIcon,
 } from 'lucide-react';
 import type { TranslationKey } from '@/i18n';
@@ -129,6 +130,11 @@ const TYPES: Record<string, TypeInfo> = {
   // M4-SHA-02: the full data export (the API links to /settings/data-export)
   'data_export.ready': { icon: DatabaseBackup, label: 'notifications.types.data_export_ready' },
   'data_export.failed': { icon: TriangleAlert, label: 'notifications.types.data_export_failed' },
+  // M5-HOOK (ED-74): an endpoint paused itself after repeated failure (the API links to its page)
+  'webhook_endpoint.paused': {
+    icon: Webhook,
+    label: 'notifications.types.webhook_endpoint_paused',
+  },
   // M5-LIC-03: licence expiry and asset warranty alerts
   'license.expiring': { icon: KeyRound, label: 'notifications.types.license_expiring' },
   'asset.warranty_expiring': {
@@ -188,6 +194,8 @@ export function notificationHref(
         return routes.loanerPool(id);
       case 'data_export':
         return routes.settings('data-export');
+      case 'webhook_endpoint':
+        return routes.webhookView(id);
       default:
         break;
     }

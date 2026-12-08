@@ -3365,10 +3365,10 @@ S_.Me.required.push('mfa_policy');
 {
   doc.info.description = doc.info.description.replace(
     'Role assignments can be scoped to the tenant, a company or a location subtree; reads and writes outside the scope behave as `404`.',
-    'Role assignments can be scoped to the tenant, a company or a location subtree (ED-26). A **location-scoped** assignment limits the principal, for the permissions of that role, to records inside the subtree: assets, accessories and consumables by their location, people by their home location, loaner pools by their home location, repairs, loans, custody records and attachments through their asset or item, locations themselves. A record outside the scope behaves exactly like one that does not exist: `404` on a path id, an empty list, and `422` (`not-found` at the field) when a request names it as a target (a check-out to a person or a location outside the scope, a move there). A record with no location is outside every scope. Writes by a scoped principal must keep the record inside its scope (`422` code `required` at `/location_id`, `/home_location_id` or `/parent_id`). An org-wide assignment that grants the same permission lifts the limit for that permission. A location-scoped assignment never grants the org-only permissions `user:read`, `user:manage`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage` and the licence permissions `license:manage` and `license:reveal` (licences are organisation-wide, ED-66; `license:read` is not org-only: a scoped reader sees the licences and only the seats of people and assets inside the scope) (`403`). Exports, imports and label batches of a scoped principal are its own only. `GET /v1/auth/me` returns the scope in `location_scope`.',
+    'Role assignments can be scoped to the tenant, a company or a location subtree (ED-26). A **location-scoped** assignment limits the principal, for the permissions of that role, to records inside the subtree: assets, accessories and consumables by their location, people by their home location, loaner pools by their home location, repairs, loans, custody records and attachments through their asset or item, locations themselves. A record outside the scope behaves exactly like one that does not exist: `404` on a path id, an empty list, and `422` (`not-found` at the field) when a request names it as a target (a check-out to a person or a location outside the scope, a move there). A record with no location is outside every scope. Writes by a scoped principal must keep the record inside its scope (`422` code `required` at `/location_id`, `/home_location_id` or `/parent_id`). An org-wide assignment that grants the same permission lifts the limit for that permission. A location-scoped assignment never grants the org-only permissions `user:read`, `user:manage`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage` (ED-71), `webhook:manage` (ED-74) and the licence permissions `license:manage` and `license:reveal` (licences are organisation-wide, ED-66; `license:read` is not org-only: a scoped reader sees the licences and only the seats of people and assets inside the scope) (`403`). Exports, imports and label batches of a scoped principal are its own only. `GET /v1/auth/me` returns the scope in `location_scope`.',
   );
   S_.RoleAssignment.properties.scope_type.description =
-    '`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:manage`, `license:reveal`) do not apply. `company`: accepted, enforced like `tenant` until company scoping ships.';
+    '`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: accepted, enforced like `tenant` until company scoping ships.';
   S_.RoleAssignment.properties.location_id.description =
     'Required when scope_type=location: an existing, active location; the grant covers it and its whole subtree. A missing or archived location is `422` (`not-found` at `/role_assignments/<n>/location_id`).';
   S_.ScopeLocation = obj({
@@ -4125,7 +4125,7 @@ S_.Me.required.push('mfa_policy');
   walk(C.schemas, rewrite);
   S_.PasswordPolicy.properties.rejection_codes = arr(en(['too-short', 'too-long', 'repetitive', 'breached']), { description: 'Field codes returned in `errors[].code` at pointer `/password` on a 422. `repetitive`: the password is one short block repeated (at least three times) or a few plain runs (`abcd`, `4321`, a keyboard row such as `qwerty`); a passphrase is never affected.' });
   S_.RoleAssignment.properties.scope_type.description =
-    '`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68).';
+    '`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68).';
   const locked = doc['x-problem-codes']?.['account-locked'] ?? null;
   if (locked && typeof locked === 'object' && 'description' in locked) {
     locked.description = 'Too many failed sign-in or re-authentication attempts for this account: from this address (`LOGIN_MAX_FAILURES_PER_ACCOUNT`, 5) or from every address together (`LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES`, 50) within a sliding `AUTH_THROTTLE_WINDOW_MINUTES` (15); the lock ends that long after the last failure, see Retry-After.';
@@ -4378,6 +4378,178 @@ S_.Me.required.push('mfa_policy');
   });
 }
 // [M5-RPT-OVERVIEW] END
+
+// [M5-HOOK] BEGIN outgoing webhooks (M5-HOOK-01..03, ED-74): endpoints with an event filter and an encrypted signing
+// secret shown once, signed deliveries with retries from the outbox relay, the delivery log, replay and rotation.
+// Administrators only (`webhook:manage`, organisation-wide).
+{
+  doc.tags.push({ name: 'Webhooks', description: 'Outgoing webhooks (M5-HOOK, ED-74): endpoints that receive events (an asset was created, checked out, a licence is expiring...), each signed with HMAC-SHA256; retries with backoff, a delivery log with replay, secret rotation with an overlap. Administrators only (`webhook:manage`).' });
+  const EVENT_TYPES = ['asset.created', 'asset.updated', 'asset.checked_out', 'asset.checked_in', 'asset.status_changed', 'license.expiring', 'stocktake.completed', 'loan.overdue'];
+  const DELIVERY_STATES = ['pending', 'retrying', 'succeeded', 'dead', 'cancelled'];
+  const PERM = 'webhook:manage';
+  const eventType = en(EVENT_TYPES, { description: 'An event type of the catalogue (`GET /v1/webhooks/event-types`).' });
+  const url = str({ minLength: 8, maxLength: 2000, format: 'uri', description: 'Where events are POSTed. `https` (plain `http` only for an address the installation allow-lists, `OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted). No user name or password in the URL. Private, loopback, link-local and cloud metadata addresses are refused when saved and again on every delivery (the address is resolved once per delivery, checked, and the connection goes to that address); redirects are not followed.' });
+  const description = nstr({ maxLength: 500 });
+  const events = arr(eventType, { minItems: 1, maxItems: 50, uniqueItems: true, description: 'The event types sent to this endpoint (at least one).' });
+  const SECRET_TEXT = 'The signing secret, `whsec_` and 43 characters. Shown ONLY in this answer: it is stored encrypted and never returned again. Use it as the HMAC-SHA256 key (its UTF-8 bytes) to check `X-Signature` (see the webhook guide).';
+
+  const endpointProps = {
+    id: uuid(),
+    url: str(),
+    description,
+    events: arr(eventType),
+    status: en(['active', 'paused'], { description: '`paused`: nothing is sent; events that happen meanwhile are not queued for it.' }),
+    paused_reason: { type: ['string', 'null'], enum: ['manual', 'failures', null], description: '`manual`: an administrator paused it. `failures`: the system paused it after repeated failure (the administrators were notified).' },
+    paused_at: ndt(),
+    secret_rotated_at: ndt({ description: 'When the secret was last rotated (`null`: never).' }),
+    previous_secret_expires_at: ndt({ description: 'Until then deliveries are signed with the new AND the previous secret (`X-Signature: v1=<new>,v1=<old>`). `null`: no overlap running.' }),
+    consecutive_failures: int({ minimum: 0, description: 'Failed attempts since the last successful one.' }),
+    failing_since: ndt({ description: 'The first failure since the last success (`null` while healthy).' }),
+    last_delivery_at: ndt(),
+    last_delivery_status: { type: ['string', 'null'], enum: ['succeeded', 'failed', null], description: 'The outcome of the last attempt.' },
+    last_success_at: ndt(),
+    created_by: nuuid(), created_at: dt(), updated_at: dt(),
+  };
+  const endpointRequired = Object.keys(endpointProps);
+  S_.WebhookEndpoint = obj(endpointProps, endpointRequired);
+  S_.WebhookEndpointWithSecret = obj({ ...endpointProps, secret: str({ pattern: '^whsec_[A-Za-z0-9_-]{43}$', description: SECRET_TEXT }) }, [...endpointRequired, 'secret'], { description: 'The endpoint and its NEW signing secret (create and rotate only).' });
+  S_.WebhookEndpointList = obj({ data: arr(S('WebhookEndpoint')), page: S('PageInfo') }, ['data', 'page']);
+  S_.WebhookEndpointCreate = obj({ url, description, events }, ['url', 'events'], { additionalProperties: false });
+  S_.WebhookEndpointUpdate = obj({ url, description, events }, [], { additionalProperties: false });
+  S_.WebhookSecretRotate = obj({
+    overlap_hours: int({ minimum: 0, maximum: 168, default: 24, description: 'How long the previous secret keeps signing deliveries next to the new one (0 = stop at once).' }),
+  }, [], { additionalProperties: false });
+  S_.WebhookEventType = obj({
+    type: en([...EVENT_TYPES, 'ping']),
+    description: str(),
+    resource: { type: ['string', 'null'], enum: ['asset', 'license', 'stocktake', 'assignment', null], description: 'What `data` holds: the resource as `GET /v1/assets/{id}`, `/v1/licenses/{id}`, `/v1/stocktakes/{id}` or the assignment (`Assignment`) returns it. `null` for `ping`.' },
+  }, ['type', 'description', 'resource']);
+  S_.WebhookEventTypeList = obj({ data: arr(S('WebhookEventType')) }, ['data']);
+  const deliveryProps = {
+    id: uuid('The delivery (`X-Delivery-Id`).'),
+    endpoint_id: uuid(),
+    event_id: uuid('The event (`X-Event-Id`, the envelope `id`): the same for every delivery of one event, a replay included, so a receiver can ignore one it has seen.'),
+    event_type: str(),
+    status: en(DELIVERY_STATES, { description: '`pending`: the first attempt is queued. `retrying`: an attempt failed, another is scheduled (`next_attempt_at`). `succeeded`: the endpoint answered 2xx. `dead`: every attempt failed. `cancelled`: the endpoint was paused or deleted before it could be sent.' }),
+    attempt_count: int({ minimum: 0 }),
+    next_attempt_at: ndt(),
+    last_attempt_at: ndt(),
+    response_status: { type: ['integer', 'null'], description: 'The HTTP status of the last answer (`null`: no answer, see `error`).' },
+    latency_ms: { type: ['integer', 'null'], description: 'How long the last attempt took.' },
+    error: nstr({ description: 'Why the last attempt failed, in a plain sentence (`null` when it succeeded).' }),
+    replay_of: nuuid('The delivery this one replays (`null`: sent for the event itself or a test).'),
+    requested_by: nuuid('The administrator who asked for a test or replay.'),
+    created_at: dt(), updated_at: dt(),
+  };
+  S_.WebhookDelivery = obj(deliveryProps, Object.keys(deliveryProps));
+  S_.WebhookDeliveryList = obj({ data: arr(S('WebhookDelivery')), page: S('PageInfo') }, ['data', 'page']);
+  S_.WebhookAttempt = obj({
+    n: int({ minimum: 1 }),
+    at: dt(),
+    outcome: en(['succeeded', 'failed']),
+    response_status: { type: ['integer', 'null'] },
+    latency_ms: int({ minimum: 0 }),
+    error: nstr(),
+  }, ['n', 'at', 'outcome', 'response_status', 'latency_ms', 'error']);
+  S_.WebhookDeliveryDetail = obj({
+    ...deliveryProps,
+    request: obj({
+      url: str(),
+      headers: { type: 'object', additionalProperties: str(), description: 'The headers of the last attempt (`X-Signature`, `X-Timestamp`, `X-Event-Id`, ...); before the first attempt, the ones it will send without the signature.' },
+      body: str({ description: 'The exact JSON body that is signed and sent (the event envelope: `id`, `type`, `created_at`, `data`, `context`).' }),
+    }, ['url', 'headers', 'body']),
+    response: obj({
+      status: { type: ['integer', 'null'] },
+      body: nstr({ description: 'The first 2 KB of the last answer.' }),
+    }, ['status', 'body']),
+    attempts: arr(S('WebhookAttempt'), { description: 'Every attempt, oldest first.' }),
+  }, [...Object.keys(deliveryProps), 'request', 'response', 'attempts']);
+
+  const DELIVERY_ID = { name: 'deliveryId', in: 'path', required: true, description: 'The delivery.', schema: uuid() };
+  const ENVELOPE = [
+    'Each event is POSTed as JSON: `{"id": "<event id>", "type": "asset.checked_out", "created_at": "<when it happened>", "data": {...}, "context": {...}}`. `data` is the resource as the API returns it at the time of sending (`GET /v1/assets/{id}` for asset events, `/v1/licenses/{id}`, `/v1/stocktakes/{id}`, and the assignment for `loan.overdue`; `null` when it no longer exists); `context` holds what the event adds (`previous_status_id`, `assignment_id`, `days_left`, `days_overdue`...). Nothing else: no organisation id, no internal identifiers the API does not show.',
+    'Headers: `X-Event-Id`, `X-Event-Type`, `X-Delivery-Id`, `X-Timestamp` (Unix seconds) and `X-Signature: v1=<hex HMAC-SHA256 of "<X-Timestamp>.<body>" with the secret>`; during a rotation overlap two signatures, `v1=<new>,v1=<old>` (accept the request when either matches). Reject a timestamp older than 5 minutes.',
+    'An answer 2xx within 10 s is a success; anything else (a redirect included: redirects are not followed) is retried with exponential backoff and jitter, 8 attempts over about 24 hours, then the delivery is `dead`. After repeated failure the endpoint pauses itself and the administrators are notified.',
+  ].join('\n\n');
+
+  addOp('/v1/webhooks', 'get', {
+    tag: 'Webhooks', id: 'listWebhookEndpoints', summary: 'List webhook endpoints', perm: PERM, hasId: false,
+    params: [P('Cursor'), P('Limit')],
+    description: 'The organisation\'s endpoints, newest first, with their health (`consecutive_failures`, `last_delivery_*`). The signing secret is never part of an answer (only of the create and rotate answers).',
+    success: { 200: okResp(200, 'A page of endpoints.', S('WebhookEndpointList'), { replay: false }) },
+  });
+  addOp('/v1/webhooks', 'post', {
+    tag: 'Webhooks', id: 'createWebhookEndpoint', summary: 'Add a webhook endpoint', perm: PERM, hasId: false, idem: 'none',
+    description: [
+      'Adds an endpoint and makes its signing secret, returned in `secret` this ONE time (stored encrypted, bound to the organisation and the endpoint; never returned again: rotate it to get a new one). An `Idempotency-Key` is refused with `400 idempotency-key-invalid` (it would keep the secret for a replay). At most 20 endpoints per organisation (`409`). Audited as `webhook_endpoint.created` (without the secret).',
+      ENVELOPE,
+    ].join('\n\n'),
+    body: jsonBody(S('WebhookEndpointCreate'), true, { url: 'https://hooks.example.com/asset-tracker', description: 'Helpdesk sync', events: ['asset.checked_out', 'asset.checked_in'] }),
+    problems: { 409: { codes: ['conflict'], text: 'The organisation has 20 endpoints already.' } },
+    success: { 201: okResp(201, 'The endpoint and its secret.', S('WebhookEndpointWithSecret'), { etag: true, location: true, replay: false }) },
+  });
+  addOp('/v1/webhooks/event-types', 'get', {
+    tag: 'Webhooks', id: 'listWebhookEventTypes', summary: 'The webhook event catalogue', perm: PERM, hasId: false,
+    description: 'Every event type an endpoint can subscribe to, with what `data` holds; and `ping`, the test event (never subscribed to: sent by `POST /v1/webhooks/{id}/test`).',
+    success: { 200: okResp(200, 'The catalogue.', S('WebhookEventTypeList'), { replay: false }) },
+  });
+  addOp('/v1/webhooks/{id}', 'get', {
+    tag: 'Webhooks', id: 'getWebhookEndpoint', summary: 'Get a webhook endpoint', perm: PERM, params: [ID],
+    success: { 200: okResp(200, 'The endpoint.', S('WebhookEndpoint'), { etag: true, replay: false }) },
+  });
+  addOp('/v1/webhooks/{id}', 'patch', {
+    tag: 'Webhooks', id: 'updateWebhookEndpoint', summary: 'Edit a webhook endpoint', perm: PERM, params: [ID], ifMatch: true,
+    description: 'The address, description or event types. The secret stays (rotate it with `POST .../rotate-secret`). Deliveries already made keep the body and address they were made with. Audited as `webhook_endpoint.updated`.',
+    body: jsonBody(S('WebhookEndpointUpdate')),
+    success: { 200: okResp(200, 'The endpoint.', S('WebhookEndpoint'), { etag: true }) },
+  });
+  addOp('/v1/webhooks/{id}', 'delete', {
+    tag: 'Webhooks', id: 'deleteWebhookEndpoint', summary: 'Delete a webhook endpoint', perm: PERM, params: [ID], ifMatch: true, conflict: false,
+    description: 'Deletes the endpoint and its secret. Deliveries still waiting are cancelled; its delivery log stays until its months pass the retention (`WEBHOOK_DELIVERY_RETENTION_MONTHS`, 3) but is no longer reachable through the API. Audited as `webhook_endpoint.deleted`.',
+    success: { 204: okResp(204, 'Deleted.', null, { replay: false }) },
+  });
+  addOp('/v1/webhooks/{id}/pause', 'post', {
+    tag: 'Webhooks', id: 'pauseWebhookEndpoint', summary: 'Pause a webhook endpoint', perm: PERM, params: [ID], conflict: false,
+    description: 'Stops sending: no deliveries are made for events while it is paused, and deliveries waiting for a retry are cancelled when their turn comes. Pausing a paused endpoint changes nothing. Audited as `webhook_endpoint.paused`.',
+    success: { 200: okResp(200, 'The endpoint.', S('WebhookEndpoint'), { etag: true }) },
+  });
+  addOp('/v1/webhooks/{id}/resume', 'post', {
+    tag: 'Webhooks', id: 'resumeWebhookEndpoint', summary: 'Resume a webhook endpoint', perm: PERM, params: [ID], conflict: false,
+    description: 'Sends again from now on (the failure count starts over). Events of the paused time are not sent; replay deliveries from the log if they are needed. Audited as `webhook_endpoint.resumed`.',
+    success: { 200: okResp(200, 'The endpoint.', S('WebhookEndpoint'), { etag: true }) },
+  });
+  addOp('/v1/webhooks/{id}/rotate-secret', 'post', {
+    tag: 'Webhooks', id: 'rotateWebhookSecret', summary: 'Rotate the signing secret', perm: PERM, params: [ID], idem: 'none', conflict: false,
+    description: `Makes a new secret and returns it in \`secret\` this one time. For \`overlap_hours\` (default 24, at most 168) the previous secret stays valid: every delivery carries both signatures, \`X-Signature: v1=<new>,v1=<old>\`, so the receiver can switch over without losing events. A rotation during an overlap ends the older overlap (only one previous secret is kept). An \`Idempotency-Key\` is refused (\`400 idempotency-key-invalid\`). Audited as \`webhook_endpoint.secret_rotated\` (never the secret).`,
+    body: jsonBody(S('WebhookSecretRotate'), false),
+    success: { 200: okResp(200, 'The endpoint and its new secret.', S('WebhookEndpointWithSecret'), { etag: true, replay: false }) },
+  });
+  addOp('/v1/webhooks/{id}/test', 'post', {
+    tag: 'Webhooks', id: 'sendWebhookTest', summary: 'Send a test event', perm: PERM, params: [ID], conflict: false,
+    description: 'Queues a `ping` event to the endpoint (also when it is paused): `data` is `{"message": "...", "endpoint_id": "<id>"}`. The answer is the delivery; poll `GET .../deliveries/{deliveryId}` for the outcome. A test is sent once (no retries).',
+    success: { 202: okResp(202, 'The test delivery, queued.', S('WebhookDelivery')) },
+  });
+  addOp('/v1/webhooks/{id}/deliveries', 'get', {
+    tag: 'Webhooks', id: 'listWebhookDeliveries', summary: 'The delivery log of an endpoint', perm: PERM, params: [
+      ID, P('Cursor'), P('Limit'),
+      qp('status', en(DELIVERY_STATES), 'Only deliveries in this state.'),
+      qp('event_type', str({ maxLength: 100 }), 'Only deliveries of this event type (`ping` for tests).'),
+    ],
+    description: `Newest first. The log keeps the months of \`WEBHOOK_DELIVERY_RETENTION_MONTHS\` (3 by default).`,
+    success: { 200: okResp(200, 'A page of deliveries.', S('WebhookDeliveryList'), { replay: false }) },
+  });
+  addOp('/v1/webhooks/{id}/deliveries/{deliveryId}', 'get', {
+    tag: 'Webhooks', id: 'getWebhookDelivery', summary: 'One delivery: request, response and attempts', perm: PERM, params: [ID, DELIVERY_ID],
+    success: { 200: okResp(200, 'The delivery.', S('WebhookDeliveryDetail'), { replay: false }) },
+  });
+  addOp('/v1/webhooks/{id}/deliveries/{deliveryId}/replay', 'post', {
+    tag: 'Webhooks', id: 'replayWebhookDelivery', summary: 'Send a delivery again', perm: PERM, params: [ID, DELIVERY_ID], conflict: false,
+    description: 'Makes a NEW delivery of the same event with the same body (same `X-Event-Id`, new `X-Delivery-Id`, `replay_of` = this delivery), signed with the current secret at the time of sending, with the usual retries. Works for any delivery of an active endpoint; a paused endpoint is `409`. Audited as `webhook_delivery.replayed`.',
+    problems: { 409: { codes: ['conflict'], text: 'The endpoint is paused: resume it first.' } },
+    success: { 202: okResp(202, 'The new delivery, queued.', S('WebhookDelivery')) },
+  });
+}
+// [M5-HOOK] END
 
 // ---------------------------------------------------------------- prune unused components, order, emit
 const text =() => JSON.stringify({ paths: doc.paths, security: doc.security });

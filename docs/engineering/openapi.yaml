@@ -22,7 +22,7 @@ info:
     - **Self-service endpoints** (`/v1/auth/sessions`, `/v1/auth/mfa/*`) need a signed-in person (a browser session or the mobile app's access token), not an API key, and no permission beyond being signed in (marked `x-self-service: true`).
 
     ## Permissions
-    Each operation lists the permission it needs in `x-permission` (`resource:action`). Built-in roles: `tenant_admin` (`*`), `asset_manager`, `technician`, `auditor`, `viewer`. Role assignments can be scoped to the tenant, a company or a location subtree (ED-26). A **location-scoped** assignment limits the principal, for the permissions of that role, to records inside the subtree: assets, accessories and consumables by their location, people by their home location, loaner pools by their home location, repairs, loans, custody records and attachments through their asset or item, locations themselves. A record outside the scope behaves exactly like one that does not exist: `404` on a path id, an empty list, and `422` (`not-found` at the field) when a request names it as a target (a check-out to a person or a location outside the scope, a move there). A record with no location is outside every scope. Writes by a scoped principal must keep the record inside its scope (`422` code `required` at `/location_id`, `/home_location_id` or `/parent_id`). An org-wide assignment that grants the same permission lifts the limit for that permission. A location-scoped assignment never grants the org-only permissions `user:read`, `user:manage`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage` and the licence permissions `license:manage` and `license:reveal` (licences are organisation-wide, ED-66; `license:read` is not org-only: a scoped reader sees the licences and only the seats of people and assets inside the scope) (`403`). Exports, imports and label batches of a scoped principal are its own only. `GET /v1/auth/me` returns the scope in `location_scope`.
+    Each operation lists the permission it needs in `x-permission` (`resource:action`). Built-in roles: `tenant_admin` (`*`), `asset_manager`, `technician`, `auditor`, `viewer`. Role assignments can be scoped to the tenant, a company or a location subtree (ED-26). A **location-scoped** assignment limits the principal, for the permissions of that role, to records inside the subtree: assets, accessories and consumables by their location, people by their home location, loaner pools by their home location, repairs, loans, custody records and attachments through their asset or item, locations themselves. A record outside the scope behaves exactly like one that does not exist: `404` on a path id, an empty list, and `422` (`not-found` at the field) when a request names it as a target (a check-out to a person or a location outside the scope, a move there). A record with no location is outside every scope. Writes by a scoped principal must keep the record inside its scope (`422` code `required` at `/location_id`, `/home_location_id` or `/parent_id`). An org-wide assignment that grants the same permission lifts the limit for that permission. A location-scoped assignment never grants the org-only permissions `user:read`, `user:manage`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage` (ED-71), `webhook:manage` (ED-74) and the licence permissions `license:manage` and `license:reveal` (licences are organisation-wide, ED-66; `license:read` is not org-only: a scoped reader sees the licences and only the seats of people and assets inside the scope) (`403`). Exports, imports and label batches of a scoped principal are its own only. `GET /v1/auth/me` returns the scope in `location_scope`.
 
     ## Idempotency
     Every mutating request (POST, PATCH, DELETE) accepts an `Idempotency-Key` header (8-255 chars, client-generated, unique per principal). It is **required** on check-out, check-in, transfer, loaner check-out, stock movements and import commit. A retry with the same key and the same body replays the stored response and sets `Idempotent-Replayed: true`; the same key with a different body returns `422` (`idempotency-key-reuse`); a retry while the first request is still running returns `409` (`idempotency-key-in-flight`). Keys expire after 24 hours.
@@ -125,6 +125,8 @@ tags:
     description: CSV exports of lists, produced by a background job and downloaded through a short-lived link.
   - name: Reports
     description: "Standard reports (M5-RPT, ED-72): pick a report, filter, sort, page and export it (CSV or XLSX through `POST /v1/exports`); the dashboard widgets; depreciation."
+  - name: Webhooks
+    description: "Outgoing webhooks (M5-HOOK, ED-74): endpoints that receive events (an asset was created, checked out, a licence is expiring...), each signed with HMAC-SHA256; retries with backoff, a delivery log with replay, secret rotation with an overlap. Administrators only (`webhook:manage`)."
 paths:
   /v1/accessories:
     get:
@@ -17905,6 +17907,655 @@ paths:
                 $ref: "#/components/schemas/VersionResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/webhooks:
+    get:
+      tags:
+        - Webhooks
+      operationId: listWebhookEndpoints
+      summary: List webhook endpoints
+      description: |-
+        The organisation's endpoints, newest first, with their health (`consecutive_failures`, `last_delivery_*`). The signing secret is never part of an answer (only of the create and rotate answers).
+
+        Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of endpoints.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEndpointList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    post:
+      tags:
+        - Webhooks
+      operationId: createWebhookEndpoint
+      summary: Add a webhook endpoint
+      description: |-
+        Adds an endpoint and makes its signing secret, returned in `secret` this ONE time (stored encrypted, bound to the organisation and the endpoint; never returned again: rotate it to get a new one). An `Idempotency-Key` is refused with `400 idempotency-key-invalid` (it would keep the secret for a replay). At most 20 endpoints per organisation (`409`). Audited as `webhook_endpoint.created` (without the secret).
+
+        Each event is POSTed as JSON: `{"id": "<event id>", "type": "asset.checked_out", "created_at": "<when it happened>", "data": {...}, "context": {...}}`. `data` is the resource as the API returns it at the time of sending (`GET /v1/assets/{id}` for asset events, `/v1/licenses/{id}`, `/v1/stocktakes/{id}`, and the assignment for `loan.overdue`; `null` when it no longer exists); `context` holds what the event adds (`previous_status_id`, `assignment_id`, `days_left`, `days_overdue`...). Nothing else: no organisation id, no internal identifiers the API does not show.
+
+        Headers: `X-Event-Id`, `X-Event-Type`, `X-Delivery-Id`, `X-Timestamp` (Unix seconds) and `X-Signature: v1=<hex HMAC-SHA256 of "<X-Timestamp>.<body>" with the secret>`; during a rotation overlap two signatures, `v1=<new>,v1=<old>` (accept the request when either matches). Reject a timestamp older than 5 minutes.
+
+        An answer 2xx within 10 s is a success; anything else (a redirect included: redirects are not followed) is retried with exponential backoff and jitter, 8 attempts over about 24 hours, then the delivery is `dead`. After repeated failure the endpoint pauses itself and the administrators are notified.
+
+        Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookEndpointCreate"
+            example:
+              url: https://hooks.example.com/asset-tracker
+              description: Helpdesk sync
+              events:
+                - asset.checked_out
+                - asset.checked_in
+      responses:
+        "201":
+          description: The endpoint and its secret.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEndpointWithSecret"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "The organisation has 20 endpoints already. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/webhooks/{id}:
+    get:
+      tags:
+        - Webhooks
+      operationId: getWebhookEndpoint
+      summary: Get a webhook endpoint
+      description: Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The endpoint.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEndpoint"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    patch:
+      tags:
+        - Webhooks
+      operationId: updateWebhookEndpoint
+      summary: Edit a webhook endpoint
+      description: |-
+        The address, description or event types. The secret stays (rotate it with `POST .../rotate-secret`). Deliveries already made keep the body and address they were made with. Audited as `webhook_endpoint.updated`.
+
+        Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookEndpointUpdate"
+      responses:
+        "200":
+          description: The endpoint.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEndpoint"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    delete:
+      tags:
+        - Webhooks
+      operationId: deleteWebhookEndpoint
+      summary: Delete a webhook endpoint
+      description: |-
+        Deletes the endpoint and its secret. Deliveries still waiting are cancelled; its delivery log stays until its months pass the retention (`WEBHOOK_DELIVERY_RETENTION_MONTHS`, 3) but is no longer reachable through the API. Audited as `webhook_endpoint.deleted`.
+
+        Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/webhooks/{id}/deliveries:
+    get:
+      tags:
+        - Webhooks
+      operationId: listWebhookDeliveries
+      summary: The delivery log of an endpoint
+      description: |-
+        Newest first. The log keeps the months of `WEBHOOK_DELIVERY_RETENTION_MONTHS` (3 by default).
+
+        Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: status
+          in: query
+          description: Only deliveries in this state.
+          schema:
+            type: string
+            enum:
+              - pending
+              - retrying
+              - succeeded
+              - dead
+              - cancelled
+        - name: event_type
+          in: query
+          description: Only deliveries of this event type (`ping` for tests).
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: A page of deliveries.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookDeliveryList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/webhooks/{id}/deliveries/{deliveryId}:
+    get:
+      tags:
+        - Webhooks
+      operationId: getWebhookDelivery
+      summary: "One delivery: request, response and attempts"
+      description: Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: deliveryId
+          in: path
+          required: true
+          description: The delivery.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The delivery.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookDeliveryDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/webhooks/{id}/deliveries/{deliveryId}/replay:
+    post:
+      tags:
+        - Webhooks
+      operationId: replayWebhookDelivery
+      summary: Send a delivery again
+      description: |-
+        Makes a NEW delivery of the same event with the same body (same `X-Event-Id`, new `X-Delivery-Id`, `replay_of` = this delivery), signed with the current secret at the time of sending, with the usual retries. Works for any delivery of an active endpoint; a paused endpoint is `409`. Audited as `webhook_delivery.replayed`.
+
+        Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: deliveryId
+          in: path
+          required: true
+          description: The delivery.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: The new delivery, queued.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookDelivery"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The endpoint is paused: resume it first. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/webhooks/{id}/pause:
+    post:
+      tags:
+        - Webhooks
+      operationId: pauseWebhookEndpoint
+      summary: Pause a webhook endpoint
+      description: |-
+        Stops sending: no deliveries are made for events while it is paused, and deliveries waiting for a retry are cancelled when their turn comes. Pausing a paused endpoint changes nothing. Audited as `webhook_endpoint.paused`.
+
+        Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The endpoint.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEndpoint"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/webhooks/{id}/resume:
+    post:
+      tags:
+        - Webhooks
+      operationId: resumeWebhookEndpoint
+      summary: Resume a webhook endpoint
+      description: |-
+        Sends again from now on (the failure count starts over). Events of the paused time are not sent; replay deliveries from the log if they are needed. Audited as `webhook_endpoint.resumed`.
+
+        Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The endpoint.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEndpoint"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/webhooks/{id}/rotate-secret:
+    post:
+      tags:
+        - Webhooks
+      operationId: rotateWebhookSecret
+      summary: Rotate the signing secret
+      description: |-
+        Makes a new secret and returns it in `secret` this one time. For `overlap_hours` (default 24, at most 168) the previous secret stays valid: every delivery carries both signatures, `X-Signature: v1=<new>,v1=<old>`, so the receiver can switch over without losing events. A rotation during an overlap ends the older overlap (only one previous secret is kept). An `Idempotency-Key` is refused (`400 idempotency-key-invalid`). Audited as `webhook_endpoint.secret_rotated` (never the secret).
+
+        Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookSecretRotate"
+      responses:
+        "200":
+          description: The endpoint and its new secret.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEndpointWithSecret"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/webhooks/{id}/test:
+    post:
+      tags:
+        - Webhooks
+      operationId: sendWebhookTest
+      summary: Send a test event
+      description: |-
+        Queues a `ping` event to the endpoint (also when it is paused): `data` is `{"message": "...", "endpoint_id": "<id>"}`. The answer is the delivery; poll `GET .../deliveries/{deliveryId}` for the outcome. A test is sent once (no retries).
+
+        Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: The test delivery, queued.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookDelivery"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/webhooks/event-types:
+    get:
+      tags:
+        - Webhooks
+      operationId: listWebhookEventTypes
+      summary: The webhook event catalogue
+      description: |-
+        Every event type an endpoint can subscribe to, with what `data` holds; and `ping`, the test event (never subscribed to: sent by `POST /v1/webhooks/{id}/test`).
+
+        Requires permission `webhook:manage`.
+      x-permission: webhook:manage
+      responses:
+        "200":
+          description: The catalogue.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookEventTypeList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 components:
   securitySchemes:
     sessionCookie:
@@ -24320,7 +24971,7 @@ components:
             - company
             - location
           default: tenant
-          description: "`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68)."
+          description: "`tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68)."
         company_id:
           type:
             - string
@@ -30396,6 +31047,636 @@ components:
         - buckets
         - cards
         - charts
+    WebhookEndpoint:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        events:
+          type: array
+          items:
+            type: string
+            enum:
+              - asset.created
+              - asset.updated
+              - asset.checked_out
+              - asset.checked_in
+              - asset.status_changed
+              - license.expiring
+              - stocktake.completed
+              - loan.overdue
+            description: An event type of the catalogue (`GET /v1/webhooks/event-types`).
+        status:
+          type: string
+          enum:
+            - active
+            - paused
+          description: "`paused`: nothing is sent; events that happen meanwhile are not queued for it."
+        paused_reason:
+          type:
+            - string
+            - "null"
+          enum:
+            - manual
+            - failures
+            - null
+          description: "`manual`: an administrator paused it. `failures`: the system paused it after repeated failure (the administrators were notified)."
+        paused_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        secret_rotated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "When the secret was last rotated (`null`: never)."
+        previous_secret_expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "Until then deliveries are signed with the new AND the previous secret (`X-Signature: v1=<new>,v1=<old>`). `null`: no overlap running."
+        consecutive_failures:
+          type: integer
+          minimum: 0
+          description: Failed attempts since the last successful one.
+        failing_since:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: The first failure since the last success (`null` while healthy).
+        last_delivery_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        last_delivery_status:
+          type:
+            - string
+            - "null"
+          enum:
+            - succeeded
+            - failed
+            - null
+          description: The outcome of the last attempt.
+        last_success_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - url
+        - description
+        - events
+        - status
+        - paused_reason
+        - paused_at
+        - secret_rotated_at
+        - previous_secret_expires_at
+        - consecutive_failures
+        - failing_since
+        - last_delivery_at
+        - last_delivery_status
+        - last_success_at
+        - created_by
+        - created_at
+        - updated_at
+    WebhookEndpointWithSecret:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        events:
+          type: array
+          items:
+            type: string
+            enum:
+              - asset.created
+              - asset.updated
+              - asset.checked_out
+              - asset.checked_in
+              - asset.status_changed
+              - license.expiring
+              - stocktake.completed
+              - loan.overdue
+            description: An event type of the catalogue (`GET /v1/webhooks/event-types`).
+        status:
+          type: string
+          enum:
+            - active
+            - paused
+          description: "`paused`: nothing is sent; events that happen meanwhile are not queued for it."
+        paused_reason:
+          type:
+            - string
+            - "null"
+          enum:
+            - manual
+            - failures
+            - null
+          description: "`manual`: an administrator paused it. `failures`: the system paused it after repeated failure (the administrators were notified)."
+        paused_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        secret_rotated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "When the secret was last rotated (`null`: never)."
+        previous_secret_expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "Until then deliveries are signed with the new AND the previous secret (`X-Signature: v1=<new>,v1=<old>`). `null`: no overlap running."
+        consecutive_failures:
+          type: integer
+          minimum: 0
+          description: Failed attempts since the last successful one.
+        failing_since:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: The first failure since the last success (`null` while healthy).
+        last_delivery_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        last_delivery_status:
+          type:
+            - string
+            - "null"
+          enum:
+            - succeeded
+            - failed
+            - null
+          description: The outcome of the last attempt.
+        last_success_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        secret:
+          type: string
+          pattern: ^whsec_[A-Za-z0-9_-]{43}$
+          description: "The signing secret, `whsec_` and 43 characters. Shown ONLY in this answer: it is stored encrypted and never returned again. Use it as the HMAC-SHA256 key (its UTF-8 bytes) to check `X-Signature` (see the webhook guide)."
+      required:
+        - id
+        - url
+        - description
+        - events
+        - status
+        - paused_reason
+        - paused_at
+        - secret_rotated_at
+        - previous_secret_expires_at
+        - consecutive_failures
+        - failing_since
+        - last_delivery_at
+        - last_delivery_status
+        - last_success_at
+        - created_by
+        - created_at
+        - updated_at
+        - secret
+      description: The endpoint and its NEW signing secret (create and rotate only).
+    WebhookEndpointList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookEndpoint"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
+    WebhookEndpointCreate:
+      type: object
+      properties:
+        url:
+          type: string
+          minLength: 8
+          maxLength: 2000
+          format: uri
+          description: Where events are POSTed. `https` (plain `http` only for an address the installation allow-lists, `OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted). No user name or password in the URL. Private, loopback, link-local and cloud metadata addresses are refused when saved and again on every delivery (the address is resolved once per delivery, checked, and the connection goes to that address); redirects are not followed.
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        events:
+          type: array
+          items:
+            type: string
+            enum:
+              - asset.created
+              - asset.updated
+              - asset.checked_out
+              - asset.checked_in
+              - asset.status_changed
+              - license.expiring
+              - stocktake.completed
+              - loan.overdue
+            description: An event type of the catalogue (`GET /v1/webhooks/event-types`).
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          description: The event types sent to this endpoint (at least one).
+      required:
+        - url
+        - events
+      additionalProperties: false
+    WebhookEndpointUpdate:
+      type: object
+      properties:
+        url:
+          type: string
+          minLength: 8
+          maxLength: 2000
+          format: uri
+          description: Where events are POSTed. `https` (plain `http` only for an address the installation allow-lists, `OUTBOUND_PRIVATE_ALLOWLIST`, self-hosted). No user name or password in the URL. Private, loopback, link-local and cloud metadata addresses are refused when saved and again on every delivery (the address is resolved once per delivery, checked, and the connection goes to that address); redirects are not followed.
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        events:
+          type: array
+          items:
+            type: string
+            enum:
+              - asset.created
+              - asset.updated
+              - asset.checked_out
+              - asset.checked_in
+              - asset.status_changed
+              - license.expiring
+              - stocktake.completed
+              - loan.overdue
+            description: An event type of the catalogue (`GET /v1/webhooks/event-types`).
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          description: The event types sent to this endpoint (at least one).
+      additionalProperties: false
+    WebhookSecretRotate:
+      type: object
+      properties:
+        overlap_hours:
+          type: integer
+          minimum: 0
+          maximum: 168
+          default: 24
+          description: How long the previous secret keeps signing deliveries next to the new one (0 = stop at once).
+      additionalProperties: false
+    WebhookEventType:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - asset.created
+            - asset.updated
+            - asset.checked_out
+            - asset.checked_in
+            - asset.status_changed
+            - license.expiring
+            - stocktake.completed
+            - loan.overdue
+            - ping
+        description:
+          type: string
+        resource:
+          type:
+            - string
+            - "null"
+          enum:
+            - asset
+            - license
+            - stocktake
+            - assignment
+            - null
+          description: "What `data` holds: the resource as `GET /v1/assets/{id}`, `/v1/licenses/{id}`, `/v1/stocktakes/{id}` or the assignment (`Assignment`) returns it. `null` for `ping`."
+      required:
+        - type
+        - description
+        - resource
+    WebhookEventTypeList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookEventType"
+      required:
+        - data
+    WebhookDelivery:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The delivery (`X-Delivery-Id`).
+        endpoint_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+          description: "The event (`X-Event-Id`, the envelope `id`): the same for every delivery of one event, a replay included, so a receiver can ignore one it has seen."
+        event_type:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - retrying
+            - succeeded
+            - dead
+            - cancelled
+          description: "`pending`: the first attempt is queued. `retrying`: an attempt failed, another is scheduled (`next_attempt_at`). `succeeded`: the endpoint answered 2xx. `dead`: every attempt failed. `cancelled`: the endpoint was paused or deleted before it could be sent."
+        attempt_count:
+          type: integer
+          minimum: 0
+        next_attempt_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        last_attempt_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        response_status:
+          type:
+            - integer
+            - "null"
+          description: "The HTTP status of the last answer (`null`: no answer, see `error`)."
+        latency_ms:
+          type:
+            - integer
+            - "null"
+          description: How long the last attempt took.
+        error:
+          type:
+            - string
+            - "null"
+          description: Why the last attempt failed, in a plain sentence (`null` when it succeeded).
+        replay_of:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: "The delivery this one replays (`null`: sent for the event itself or a test)."
+        requested_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The administrator who asked for a test or replay.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - endpoint_id
+        - event_id
+        - event_type
+        - status
+        - attempt_count
+        - next_attempt_at
+        - last_attempt_at
+        - response_status
+        - latency_ms
+        - error
+        - replay_of
+        - requested_by
+        - created_at
+        - updated_at
+    WebhookDeliveryList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookDelivery"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
+    WebhookAttempt:
+      type: object
+      properties:
+        n:
+          type: integer
+          minimum: 1
+        at:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+          enum:
+            - succeeded
+            - failed
+        response_status:
+          type:
+            - integer
+            - "null"
+        latency_ms:
+          type: integer
+          minimum: 0
+        error:
+          type:
+            - string
+            - "null"
+      required:
+        - n
+        - at
+        - outcome
+        - response_status
+        - latency_ms
+        - error
+    WebhookDeliveryDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The delivery (`X-Delivery-Id`).
+        endpoint_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+          description: "The event (`X-Event-Id`, the envelope `id`): the same for every delivery of one event, a replay included, so a receiver can ignore one it has seen."
+        event_type:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - retrying
+            - succeeded
+            - dead
+            - cancelled
+          description: "`pending`: the first attempt is queued. `retrying`: an attempt failed, another is scheduled (`next_attempt_at`). `succeeded`: the endpoint answered 2xx. `dead`: every attempt failed. `cancelled`: the endpoint was paused or deleted before it could be sent."
+        attempt_count:
+          type: integer
+          minimum: 0
+        next_attempt_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        last_attempt_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        response_status:
+          type:
+            - integer
+            - "null"
+          description: "The HTTP status of the last answer (`null`: no answer, see `error`)."
+        latency_ms:
+          type:
+            - integer
+            - "null"
+          description: How long the last attempt took.
+        error:
+          type:
+            - string
+            - "null"
+          description: Why the last attempt failed, in a plain sentence (`null` when it succeeded).
+        replay_of:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: "The delivery this one replays (`null`: sent for the event itself or a test)."
+        requested_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The administrator who asked for a test or replay.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        request:
+          type: object
+          properties:
+            url:
+              type: string
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+              description: The headers of the last attempt (`X-Signature`, `X-Timestamp`, `X-Event-Id`, ...); before the first attempt, the ones it will send without the signature.
+            body:
+              type: string
+              description: "The exact JSON body that is signed and sent (the event envelope: `id`, `type`, `created_at`, `data`, `context`)."
+          required:
+            - url
+            - headers
+            - body
+        response:
+          type: object
+          properties:
+            status:
+              type:
+                - integer
+                - "null"
+            body:
+              type:
+                - string
+                - "null"
+              description: The first 2 KB of the last answer.
+          required:
+            - status
+            - body
+        attempts:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookAttempt"
+          description: Every attempt, oldest first.
+      required:
+        - id
+        - endpoint_id
+        - event_id
+        - event_type
+        - status
+        - attempt_count
+        - next_attempt_at
+        - last_attempt_at
+        - response_status
+        - latency_ms
+        - error
+        - replay_of
+        - requested_by
+        - created_at
+        - updated_at
+        - request
+        - response
+        - attempts
 x-problem-codes:
   bad-request:
     status:

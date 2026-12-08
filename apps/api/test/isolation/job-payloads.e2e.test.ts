@@ -43,7 +43,8 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
   const seen: Array<{ name: string; payload: Record<string, unknown> }> = [];
 
   beforeAll(async () => {
-    ih = await startImportApp();
+    // webhooks (ED-74): a local endpoint address is allowed (nothing listens there; the delivery is never run)
+    ih = await startImportApp({ OUTBOUND_PRIVATE_ALLOWLIST: '127.0.0.1:9' });
     t = await createTenant(ih.h.app, tenancy, 'jobs');
     const queue = ih.h.jobs;
     const lint = queue.enqueue.bind(queue);
@@ -169,6 +170,14 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
       connection: { base_url: 'https://snipe.example.invalid', token: 'DEMO-SNIPE-TOKEN' },
     });
     expect(snipe.status, snipe.raw).toBe(202);
+
+    // webhooks (webhook.deliver, M5-HOOK, ED-74): a test event queues its delivery
+    const hook = await admin.post('/v1/webhooks', {
+      url: 'http://127.0.0.1:9/hook',
+      events: ['asset.created'],
+    });
+    expect(hook.status, hook.raw).toBe(201);
+    expect((await admin.post(`/v1/webhooks/${hook.body.id}/test`, {})).status).toBe(202);
 
     // mail: the platform sender stores the message encrypted and queues { tenantId, mailId } (mail.send)
     const runtime = ih.h.app.get(TenancyService, { strict: false });

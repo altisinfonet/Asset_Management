@@ -74,6 +74,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-69 | Bug report 2026-12-04, web screens (0.5.1, AUDIT B.67): the assets list writes its search, filters, sort and page into its address (`router.replace`, the deep-link names; a linked page walks the cursors before it, up to page 100) and keeps its columns and density in this browser (`at-asset-list-layout`, forgotten on Switch organisation); the command palette searches people, locations, accessories and consumables, and offers **Open asset** only until the asset search has answered | M5 | web only; no contract change |
 | ED-70 | Bug report 2026-12-04, layout on phones and tablets (0.5.1, AUDIT B.68): from 1024 to 1279 px the sidebar starts as the 56 px rail, a choice kept per range (`at-sidebar-tablet`); a DataTable pins its trailing action column to the end edge, is its own stacking context and, below 768 px, has no height of its own; tabs never wrap; a dialog's body scrolls under a pinned header and close button; below 640 px the breadcrumb is a back arrow and the current name, the theme is in the user menu and the asset filters fold behind **Filters** | M5 | web only; no contract change |
 | ED-73 | The audit log screen (0.5.4, M5-AUD-01/02, AUDIT B.71): `GET /v1/audit-log` served (keyset, filters incl. `actor_type`, `actor_name` / `entity_name` as they are now, the diff redacted again on read), `GET /v1/audit-log/facets` (loose index scans), export `resource: audit_log` (CSV/XLSX, sensitive read); the organisation's audit retention in `tenant.settings.audit_log` (`null` = the service maximum, 36 months; founder question on the default and the M6 tiers) enforced per organisation by row deletion under its own RLS context as `app_retention`, which writes `audit_log.purged` in the same transaction (new INSERT grant on the audit log parent); `app_user` still cannot delete | M5 | migration 0400 (export resource, `audit_log_action_idx`, the grant); contract tag Audit (3 new operations, `AuditEntry` names, `actor_type`), API.md, api-client, web mock |
+| ED-74 | Outgoing webhooks (0.5.4, M5-HOOK-01..03, AUDIT B.72): endpoints with an event filter and an envelope-encrypted secret shown once (create, rotate; no Idempotency-Key), fan-out from the outbox relay in its transaction, `v1=` HMAC-SHA256 over `timestamp.body`, one job per attempt with 1 min x 5^n backoff (8 attempts, about 24 h), auto-pause with a notification, SSRF guard of ED-71 at save and on every connection (no redirects), `webhook_delivery` partitioned monthly (3 months), replay, rotation with an overlap (`v1=new,v1=old`); permission `webhook:manage` (org-only); six founder questions | M5 | migration 0420; contract tag Webhooks (13 operations), API.md, api-client, web mock; guide 18 |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -2977,4 +2978,108 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Consequences.** Deleting many rows is slower than dropping a partition; the first run after an organisation
   shortens its retention may delete a lot in one transaction (at the beta's size, seconds). No phone screen. The
   facets list what the log holds now (an action that only ever happened in removed months disappears from the menu).
+## ED-74. Outgoing webhooks: endpoints with an encrypted secret, fan-out from the outbox relay, signed deliveries with retries, a partitioned delivery log
+
+- **Context** (M5-HOOK-01..03, 0.5.4, AUDIT B.72). Customers want their helpdesk, chat or inventory scripts to hear
+  about changes without polling: an asset created, changed, checked out or in, a status change, a licence about to
+  expire, a stocktake completed, a loan overdue. The receiving address is customer-supplied, so every request is an
+  SSRF risk (as for the Snipe-IT importer, ED-71), and a receiver must be able to prove an event came from us.
+- **Decision** (0.5.4).
+  - **Endpoints** (`app.webhook_endpoint`, tenant table, FORCE RLS; migration 0420): URL, description, the event types
+    it subscribes to (at least one), `active` or `paused` (`manual` by an administrator, `failures` by the system),
+    the health (`consecutive_failures`, `failing_since`, `last_delivery_*`, `last_success_at`). At most 20 per
+    organisation. Deleted, not archived (the secret goes with the row; waiting deliveries are cancelled). API
+    `/v1/webhooks` (tag Webhooks, 13 operations).
+  - **Permission `webhook:manage`**, organisation-wide only (in `ORG_ONLY_PERMISSIONS` and the contract's org-only
+    texts, where the missing `integration:manage` was added too), held by the Administrator through `*` and by no
+    other built-in role (no role migration). Every route needs it, reads included: endpoints send organisation data
+    out.
+  - **Signing secret**: `whsec_` + 32 random bytes in base64url, envelope-encrypted with SECRET_BOX under
+    `webhook-secret:<tenant>:<endpoint>` with the wrapping key's id; returned ONLY by create and rotate (both refuse an
+    `Idempotency-Key`, `400 idempotency-key-invalid`, so the answer is never stored for a replay); never in a list,
+    an audit row, a log or the data export (both tables are in `NOT_EXPORTED`).
+  - **Signature**: `X-Signature: v1=<hex HMAC-SHA256(secret, "<X-Timestamp>.<body>")>` over the exact bytes sent (the
+    key is the secret's UTF-8 bytes), `X-Timestamp` in Unix seconds, plus `X-Event-Id`, `X-Event-Type`,
+    `X-Delivery-Id`, `Content-Type: application/json`, `User-Agent: AssetTracker-Webhooks/1`. Receivers should refuse
+    a timestamp older than 5 minutes. **Rotation** keeps the previous secret for an overlap (`overlap_hours`, default
+    WEBHOOK_SECRET_OVERLAP_HOURS = 24, at most 168, 0 = stop at once): during it every delivery carries both
+    signatures, the new one first, `v1=<new>,v1=<old>`; one previous secret at a time (a second rotation ends the
+    first overlap). Verification samples in Node, Python and PowerShell in guide 18.
+  - **Event catalogue**: `asset.created`, `asset.updated`, `asset.checked_out`, `asset.checked_in`,
+    `asset.status_changed` (a new outbox event, published next to the action's own when the status label changes: an
+    edit, marked lost or found, disposed of), `license.expiring`, `stocktake.completed`, `loan.overdue`; and `ping`,
+    the test event (never subscribed to). `GET /v1/webhooks/event-types`.
+  - **Envelope**: `{id, type, created_at, data, context}`. `id` is the outbox event id (the same for every delivery of
+    one event, a replay included, so receivers deduplicate on `X-Event-Id`); `data` is the resource exactly as the API
+    returns it (`assetDto`, `licenseDto`, the stocktake DTO, `assignmentDto` for `loan.overdue`), read when the
+    delivery is made (normally within seconds of the event), `null` when it no longer exists; `context` holds the
+    event's own ids and numbers from an allow-list per type, renamed to snake_case (`previous_status_id`,
+    `assignment_id`, `days_left`, `days_overdue`...). Nothing else: no organisation id, no payload member that is not
+    on the list (unit test). The body is frozen in the delivery row: retries and replays send the same bytes.
+  - **Fan-out from the outbox relay**, never from request handlers: a subscriber to every event runs in the relay's
+    tenant transaction, finds the active endpoints subscribed to the type (GIN index on `events`), writes one
+    `webhook_delivery` per endpoint and queues `webhook.deliver` (ids only) in the same transaction. A delivery exists
+    if and only if the business change committed, and its first attempt follows the relay's commit by one worker
+    poll. Measured: first attempt **p95 2.9 s** after the API's answer (relay at its default 2 s interval, pg-boss
+    worker polling every second; budget 30 s).
+  - **One job = one attempt**: the delivery row is locked (`SKIP LOCKED`), the endpoint read (paused or deleted ->
+    the delivery is `cancelled`; a test is sent to a paused endpoint too), the secrets decrypted, the body POSTed
+    through the SSRF-safe outbound client (`apps/api/src/outbound`, now with POST, a body and a truncating read) with
+    WEBHOOK_TIMEOUT_MS = 10 s. A 2xx answer succeeds; anything else fails, a redirect included (**redirects are never
+    followed**). The attempt is appended to `attempts` (time, outcome, HTTP status, latency, a plain error); the first
+    2 KB of the answer and the request headers are kept. A failure queues the next attempt itself with **exponential
+    backoff and jitter**: WEBHOOK_RETRY_BASE_SECONDS (60) x 5^(n-1), at most 7 h, +-20 %, i.e. 1 min, 5 min, 25 min,
+    about 2 h, 7 h, 7 h, 7 h: WEBHOOK_MAX_ATTEMPTS = 8 attempts over about 24 hours, then `dead`. A test is sent once.
+    The HTTP call runs inside the job's tenant transaction (10 s within the 30 s limit), so the attempt and its
+    record commit together; `webhook.sweep` (every 5 minutes per tenant) re-queues an attempt more than a minute
+    overdue (a lost job); the attempt checks the state, so a late duplicate does nothing.
+  - **Auto-pause**: the endpoint pauses itself (`paused_reason = failures`) after WEBHOOK_PAUSE_AFTER_FAILURES (50)
+    failed attempts in a row, or when a delivery dies and nothing was delivered to the endpoint since that delivery
+    was made (about a day of failure). A failed test does not count. The pause is audited (`webhook_endpoint.paused`,
+    `automatic: true`) and publishes `webhook_endpoint.paused`, a notification type for the holders of
+    `webhook:manage` (in-app and an immediate e-mail by default; it links to the endpoint page). While paused, events
+    are not queued for it and waiting retries are cancelled; resume starts the failure count over.
+  - **SSRF**: at save, http(s) only, no credentials, **https required** unless the host is in
+    OUTBOUND_PRIVATE_ALLOWLIST (self-hosted); a literal private address or a name resolving to one is refused with a
+    field code at `/url` (`invalid`, `https-required`, `dns`, `blocked-address`). That check gives a clear answer;
+    the protection is on every connection: the name is resolved once in the socket's own lookup, every address is
+    checked, and the connection goes to the checked address (no DNS-rebinding window); loopback, RFC 1918, CGNAT,
+    link-local and metadata (169.254.169.254, fd00:ec2::254), ULA, IPv4-mapped IPv6 (`::ffff:a9fe:a9fe`), NAT64,
+    6to4, Teredo, decimal and hex forms are refused. Hostile fixtures in the unit and e2e tests: a resolver answering
+    public then loopback (rebinding), mapped and metadata answers, a public + private answer, a redirect to the
+    metadata service, literal forms.
+  - **Delivery log** (`app.webhook_delivery`): partitioned monthly on `created_at` like `audit_log` and
+    `asset_history` (ED-09): SELECT, INSERT, UPDATE on the parent only, partitions made by `app.ensure_partitions` (the
+    monthly ones owned by `app_retention`; the schema lint widened), dropped past WEBHOOK_DELIVERY_RETENTION_MONTHS
+    (3) by the retention job with the other two tables. No foreign key to the endpoint (a partitioned table that
+    references another would make the partition DDL lock it; the log of a deleted endpoint stays until its months
+    are dropped, unreachable through the API). Statuses `pending`, `retrying`, `succeeded`, `dead`, `cancelled`.
+    **Replay** (`POST .../deliveries/{id}/replay`, active endpoints only, `409` when paused) makes a NEW delivery of
+    the same event and body (`replay_of`), signed with the current secret when sent, audited
+    (`webhook_delivery.replayed`).
+  - **Web**: Settings > **Webhooks** (list with status, last delivery, failures in a row; add/edit dialog with the
+    event checkboxes; the secret shown once with Copy), the endpoint page `/settings/webhooks/view?id=` (send test
+    event, pause/resume, rotate with the overlap choice, edit, delete; the delivery log filtered by status and event,
+    a delivery's request headers and body, the answer and the attempts, Send again).
+- **Rationale.** The outbox already guarantees "exactly when the change commits"; fanning out from it keeps request
+  handlers unaware of webhooks and gives every event type webhooks once it is in the catalogue. One job per attempt
+  keeps the retry schedule in our hands (pg-boss's own retries only cover a crashed handler) and makes the log
+  exact. Reusing the ED-71 outbound client keeps one SSRF policy for every customer-supplied URL.
+- **Consequences.** Migration 0420. Jobs `webhook.deliver`, `webhook.sweep`. Settings WEBHOOK_TIMEOUT_MS,
+  WEBHOOK_MAX_ATTEMPTS, WEBHOOK_RETRY_BASE_SECONDS, WEBHOOK_PAUSE_AFTER_FAILURES, WEBHOOK_SECRET_OVERLAP_HOURS,
+  WEBHOOK_DELIVERY_RETENTION_MONTHS. Order between events is not guaranteed (a failing delivery waits out its backoff
+  while later ones go); receivers use `created_at` and fetch the resource when order matters.
+- **Founder questions** (each with a recommendation; built as recommended):
+  1. Events that happen while an endpoint is paused are not kept for it; after a resume only new events are sent and
+     older ones can be replayed one by one from the log. Recommendation: keep; add "send everything missed while
+     paused" only if a customer asks.
+  2. Auto-pause after 50 failures in a row, or a delivery dead after about a day with nothing delivered.
+     Recommendation: keep (50 stops a flood quickly, the day rule catches a quiet endpoint).
+  3. https is required unless a self-hosted installation allow-lists the host. Recommendation: keep (events carry
+     names, serial numbers and people); the founder checklist uses a free https request bin.
+  4. The delivery log keeps 3 months (WEBHOOK_DELIVERY_RETENTION_MONTHS). Recommendation: keep for every tier;
+     revisit with the per-tier audit retention (M5-AUD-02) if a customer needs longer.
+  5. `data` is the resource when the delivery is made, not a snapshot at the instant of the event (seconds apart; the
+     outbox payload is ids only by design). Recommendation: keep; the guide says so.
+  6. Only Administrators manage webhooks (no new role). Recommendation: keep.
 - **Milestone.** M5 (0.5.4).

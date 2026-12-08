@@ -664,6 +664,41 @@ describe.skipIf(!dbEnabled)(
           };
         })(),
 
+        // ---- [M5-HOOK] webhooks (ED-74): `webhook:manage` is org-only, so a location administrator is refused every
+        // route (403), reads included (endpoints send organisation data out and hold signing secrets)
+        ...(() => {
+          const id = randomUUID();
+          const d = randomUUID();
+          return {
+            'get /v1/webhooks': [orgOnly('GET', '/v1/webhooks')],
+            'post /v1/webhooks': [
+              orgOnly('POST', '/v1/webhooks', {
+                url: 'https://hooks.example.com/x',
+                events: ['asset.created'],
+              }),
+            ],
+            'get /v1/webhooks/event-types': [orgOnly('GET', '/v1/webhooks/event-types')],
+            'get /v1/webhooks/:id': [orgOnly('GET', `/v1/webhooks/${id}`)],
+            'patch /v1/webhooks/:id': [
+              orgOnly('PATCH', `/v1/webhooks/${id}`, { description: 'x' }),
+            ],
+            'delete /v1/webhooks/:id': [orgOnly('DELETE', `/v1/webhooks/${id}`)],
+            'post /v1/webhooks/:id/pause': [orgOnly('POST', `/v1/webhooks/${id}/pause`, {})],
+            'post /v1/webhooks/:id/resume': [orgOnly('POST', `/v1/webhooks/${id}/resume`, {})],
+            'post /v1/webhooks/:id/rotate-secret': [
+              orgOnly('POST', `/v1/webhooks/${id}/rotate-secret`, {}),
+            ],
+            'post /v1/webhooks/:id/test': [orgOnly('POST', `/v1/webhooks/${id}/test`, {})],
+            'get /v1/webhooks/:id/deliveries': [orgOnly('GET', `/v1/webhooks/${id}/deliveries`)],
+            'get /v1/webhooks/:id/deliveries/:deliveryId': [
+              orgOnly('GET', `/v1/webhooks/${id}/deliveries/${d}`),
+            ],
+            'post /v1/webhooks/:id/deliveries/:deliveryId/replay': [
+              orgOnly('POST', `/v1/webhooks/${id}/deliveries/${d}/replay`, {}),
+            ],
+          };
+        })(),
+
         // ---- stock
         ...scopedCrud('accessories', [c.accOut], { notes: 'scoped was here' }),
         'get /v1/accessories': [

@@ -880,6 +880,13 @@ export function breadcrumbTrail(pathname: string, t: ReturnType<typeof useT>): C
   if (pathname === '/account/security') {
     return [{ label: t('nav.account') }, { label: t('security.title') }];
   }
+  if (pathname === '/settings/webhooks/view') {
+    return [
+      { label: t('nav.settings'), href: routes.settings() },
+      { label: t('settings.sections.webhooks'), href: routes.settings('webhooks') },
+      { label: t('webhooks.view.title') },
+    ];
+  }
   if (pathname.startsWith('/settings')) {
     const section = pathname.split('/')[2];
     const sectionKey = (
@@ -894,6 +901,7 @@ export function breadcrumbTrail(pathname: string, t: ReturnType<typeof useT>): C
         tags: 'settings.sections.tags',
         vendors: 'settings.sections.vendors',
         'data-export': 'settings.sections.data-export',
+        webhooks: 'settings.sections.webhooks',
       } as const
     )[section as 'organisation'];
     return [

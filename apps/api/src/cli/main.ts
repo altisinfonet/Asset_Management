@@ -65,8 +65,8 @@ const USAGE = `usage: cli <command> [options]
       once a day). Each alert is raised once per lead time and date, so running it again raises nothing new. The
       notifications follow through the worker (outbox relay). --today moves the clock (testing). Uses DATABASE_URL.
   retention:run
-      Drop the months of audit_log and asset_history past AUDIT_LOG_RETENTION_MONTHS (36) /
-      ASSET_HISTORY_RETENTION_MONTHS (84) now, then remove each organisation's audit entries older than its own
+      Drop the months of audit_log, asset_history and webhook_delivery past AUDIT_LOG_RETENTION_MONTHS (36) /
+      ASSET_HISTORY_RETENTION_MONTHS (84) / WEBHOOK_DELIVERY_RETENTION_MONTHS (3) now, then remove each organisation's audit entries older than its own
       audit retention (Settings > Audit log; M5-AUD-02) (the scheduler does both daily). Uses RETENTION_DATABASE_URL.
 `;
 
@@ -452,6 +452,7 @@ ${USAGE}`);
             {
               auditLogMonths: config.AUDIT_LOG_RETENTION_MONTHS,
               assetHistoryMonths: config.ASSET_HISTORY_RETENTION_MONTHS,
+              webhookDeliveryMonths: config.WEBHOOK_DELIVERY_RETENTION_MONTHS,
             },
             cliActor(),
           ),

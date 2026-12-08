@@ -49,6 +49,7 @@ import { snipeitHandlers } from './snipeit-handlers';
 import { stocktakeHandlers } from './stocktake-handlers';
 import { w2Handlers } from './w2-handlers';
 import { w3Handlers } from './w3-handlers';
+import { webhookHandlers } from './webhook-handlers';
 import {
   availableRecoveryCodes,
   findUser,
@@ -347,6 +348,8 @@ export const handlers: HttpHandler[] = [
   ...depreciationHandlers,
   // M5-SNIPE: integration connections and the Snipe-IT importer
   ...snipeitHandlers,
+  // M5-HOOK (ED-74): outgoing webhooks, their delivery log, replay and secret rotation
+  ...webhookHandlers,
 
   http.get('/v1/health', () =>
     HttpResponse.json({

@@ -389,7 +389,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **288 operations on 207 paths in 32 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **301 operations on 217 paths in 33 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -908,6 +908,26 @@ Standard reports (M5-RPT, ED-72): pick a report, filter, sort, page and export i
 | GET    | `/v1/reports`             | `report:read` | -        | The reports the caller can run                                 |
 | GET    | `/v1/reports/{key}`       | `report:read` | -        | Run a report (one page)                                        |
 | GET    | `/v1/reports/overview`    | `report:read` | -        | The Reports overview: summary cards and activity over a period |
+
+### Webhooks
+
+Outgoing webhooks (M5-HOOK, ED-74): endpoints that receive events (an asset was created, checked out, a licence is expiring...), each signed with HMAC-SHA256; retries with backoff, a delivery log with replay, secret rotation with an overlap. Administrators only (`webhook:manage`).
+
+| Method | Path                                               | Permission       | Requires | Purpose                                      |
+| ------ | -------------------------------------------------- | ---------------- | -------- | -------------------------------------------- |
+| GET    | `/v1/webhooks`                                     | `webhook:manage` | -        | List webhook endpoints                       |
+| POST   | `/v1/webhooks`                                     | `webhook:manage` | -        | Add a webhook endpoint                       |
+| GET    | `/v1/webhooks/{id}`                                | `webhook:manage` | -        | Get a webhook endpoint                       |
+| PATCH  | `/v1/webhooks/{id}`                                | `webhook:manage` | If-Match | Edit a webhook endpoint                      |
+| DELETE | `/v1/webhooks/{id}`                                | `webhook:manage` | If-Match | Delete a webhook endpoint                    |
+| GET    | `/v1/webhooks/{id}/deliveries`                     | `webhook:manage` | -        | The delivery log of an endpoint              |
+| GET    | `/v1/webhooks/{id}/deliveries/{deliveryId}`        | `webhook:manage` | -        | One delivery: request, response and attempts |
+| POST   | `/v1/webhooks/{id}/deliveries/{deliveryId}/replay` | `webhook:manage` | -        | Send a delivery again                        |
+| POST   | `/v1/webhooks/{id}/pause`                          | `webhook:manage` | -        | Pause a webhook endpoint                     |
+| POST   | `/v1/webhooks/{id}/resume`                         | `webhook:manage` | -        | Resume a webhook endpoint                    |
+| POST   | `/v1/webhooks/{id}/rotate-secret`                  | `webhook:manage` | -        | Rotate the signing secret                    |
+| POST   | `/v1/webhooks/{id}/test`                           | `webhook:manage` | -        | Send a test event                            |
+| GET    | `/v1/webhooks/event-types`                         | `webhook:manage` | -        | The webhook event catalogue                  |
 
 <!-- api-catalogue:end -->
 

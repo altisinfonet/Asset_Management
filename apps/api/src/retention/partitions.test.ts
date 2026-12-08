@@ -31,7 +31,7 @@ function scripted(expired: string[], lockFailures: string[] = []) {
 }
 
 describe('dropExpiredPartitions (ED-62)', () => {
-  const retention = { auditLogMonths: 36, assetHistoryMonths: 84 };
+  const retention = { auditLogMonths: 36, assetHistoryMonths: 84, webhookDeliveryMonths: 3 };
   const now = new Date('2026-12-04T10:00:00Z');
 
   it('drops nothing and writes no audit row when every month is within retention', async () => {
@@ -39,7 +39,11 @@ describe('dropExpiredPartitions (ED-62)', () => {
     const result = await dropExpiredPartitions(client, retention, { subject: 't' }, now);
     expect(result).toEqual({
       dropped: [],
-      keepsFrom: { audit_log: '2023-12-01', asset_history: '2019-12-01' },
+      keepsFrom: {
+        audit_log: '2023-12-01',
+        asset_history: '2019-12-01',
+        webhook_delivery: '2026-09-01',
+      },
     });
     expect(statements.some((s) => s.text.startsWith('drop table'))).toBe(false);
     expect(statements.some((s) => s.text.includes('operator_audit'))).toBe(false);

@@ -50,6 +50,8 @@ export const PRODUCERS: readonly Producer[] = [
   { name: 'expiry-alerts', queue: 'expiry.alerts', everySeconds: 86_400, perTenant: true },
   // M5-SNIPE (ED-71): Snipe-IT runs whose job was lost are woken; abandoned runs lose their one-off connection.
   { name: 'snipeit-sweep', queue: 'snipeit.sweep', everySeconds: 300, perTenant: true },
+  // M5-HOOK-02 (ED-74): webhook deliveries whose job was lost are queued again.
+  { name: 'webhook-sweep', queue: 'webhook.sweep', everySeconds: 300, perTenant: true },
 ];
 
 export interface SchedulerDeps {

@@ -778,6 +778,7 @@ export class AssetsFacade extends RegistryBase {
       ...(meta ? { meta } : {}),
       refs: { statusId: row.status_id, categoryId: row.category_id },
     });
+    await this.statusChanged(trx, current, row);
     await this.historyForUpdate(trx, auth, current, row, Object.keys(data));
     return { asset: assetDto(row), version: row.version };
   }
@@ -1122,6 +1123,7 @@ export class AssetsFacade extends RegistryBase {
         },
         refs: { statusId: row.status_id, categoryId: row.category_id },
       });
+      await this.statusChanged(trx, current, row);
       await writeAssetHistory(trx, auth, {
         assetId: row.id,
         eventType: 'archived',
@@ -1219,6 +1221,24 @@ export class AssetsFacade extends RegistryBase {
     });
   }
 
+  /**
+   * `asset.status_changed` (M5-HOOK-01, ED-74): the status label changed (an edit, marked lost or found, disposed of).
+   * A separate event next to the action's own, so a webhook can subscribe to status changes alone.
+   */
+  private async statusChanged(trx: Tx, before: AssetRow, after: AssetRow): Promise<void> {
+    if (before.status_id === after.status_id) return;
+    await this.outbox.publish(trx, {
+      type: 'asset.status_changed',
+      aggregateType: 'asset',
+      aggregateId: after.id,
+      payload: {
+        version: after.version,
+        fromStatusId: before.status_id,
+        toStatusId: after.status_id,
+      },
+    });
+  }
+
   /** Writes a status (and maybe location) change with its audit, outbox and history rows. */
   private async finishStatusAction(
     trx: Tx,
@@ -1251,6 +1271,7 @@ export class AssetsFacade extends RegistryBase {
       ...(what.note ? { meta: { note: what.note } } : {}),
       refs: { statusId: row.status_id, categoryId: row.category_id },
     });
+    await this.statusChanged(trx, current, row);
     await writeAssetHistory(trx, auth, {
       assetId: row.id,
       eventType: 'status_changed',

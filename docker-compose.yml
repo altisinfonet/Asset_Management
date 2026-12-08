@@ -35,7 +35,8 @@ x-api-env: &api-env
   FILES_PENDING_PICTURE_MAX_AGE_SECONDS: ${FILES_PENDING_PICTURE_MAX_AGE_SECONDS:-86400}
   SMTP_URL: smtp://mailpit:1025
   MAIL_FROM: 'Asset Tracker <no-reply@assettracker.local>'
-  # ED-71: private / internal addresses the Snipe-IT importer may connect to (empty = none, the Cloud default).
+  # ED-71, ED-74: private / internal addresses the Snipe-IT importer and webhooks may connect to (empty = none, the
+  # Cloud default).
   # A Snipe-IT on this machine or network: host, host:port or CIDR, e.g. host.docker.internal:8080 or 192.168.1.0/24.
   OUTBOUND_PRIVATE_ALLOWLIST: ${OUTBOUND_PRIVATE_ALLOWLIST:-}
   # Envelope-encryption master key (SecretBox): a Docker secret FILE, never an env value.

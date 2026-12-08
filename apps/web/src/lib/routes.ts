@@ -157,6 +157,8 @@ export const routes = {
     connection
       ? `/imports/snipeit/run?connection=${encodeURIComponent(connection)}`
       : '/imports/snipeit/run',
+  /** One webhook endpoint (M5-HOOK, ED-74): its health, actions and delivery log. */
+  webhookView: (id: string) => `/settings/webhooks/view?id=${encodeURIComponent(id)}`,
   notificationSettings: '/account/notifications',
   /** The asset list with the progress of a label batch open (the "labels ready" notification). */
   labelBatch: (id: string) => `/assets?label_batch=${encodeURIComponent(id)}`,
@@ -200,6 +202,8 @@ export const SETTINGS_SECTIONS = [
   'data-export',
   // M5-AUD-01 (ED-73): the audit log and its retention (audit:read)
   'audit-log',
+  // M5-HOOK (ED-74): outgoing webhooks (webhook:manage); one endpoint is /settings/webhooks/view
+  'webhooks',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

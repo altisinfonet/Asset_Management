@@ -116,3 +116,112 @@ describe('outboundRequest', () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe('outboundRequest: POST and hostile DNS (webhooks, ED-74)', () => {
+  let server: Server;
+  let port = 0;
+  let hits = 0;
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      hits += 1;
+      const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => {
+        if (req.url === '/redirect') {
+          res.statusCode = 302;
+          res.setHeader('location', 'http://169.254.169.254/latest/meta-data/');
+          res.end();
+          return;
+        }
+        res.end(`${req.method}:${Buffer.concat(chunks).toString('utf8')}:${'x'.repeat(5000)}`);
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    port = (server.address() as AddressInfo).port;
+  });
+  afterAll(() => new Promise<void>((r) => server.close(() => r())));
+
+  type Resolver = NonNullable<Parameters<typeof outboundRequest>[2]['resolve']>;
+  /** A resolver that answers `answers[i]` on its i-th call (the last one after that). */
+  const resolver = (answers: string[][]): Resolver => {
+    let call = 0;
+    return ((_host: string, _opts: unknown, cb: (e: null, a: unknown) => void) => {
+      const list = answers[Math.min(call, answers.length - 1)]!;
+      call += 1;
+      cb(
+        null,
+        list.map((address) => ({ address, family: address.includes(':') ? 6 : 4 })),
+      );
+    }) as unknown as Resolver;
+  };
+  const post = { method: 'POST' as const, body: '{}', timeoutMs: 5000, maxBytes: 100 };
+
+  it('POSTs the body and keeps the first maxBytes of a long answer with truncate', async () => {
+    const policy = new OutboundPolicy(`127.0.0.1:${port}`);
+    const res = await outboundRequest(policy, `http://127.0.0.1:${port}/hook`, {
+      ...post,
+      body: '{"a":1}',
+      maxBytes: 20,
+      truncate: true,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.toString('utf8')).toBe('POST:{"a":1}:xxxxxxx');
+  });
+
+  it('does not follow a redirect to the metadata service: the caller sees the 302', async () => {
+    const policy = new OutboundPolicy(`127.0.0.1:${port}`);
+    const before = hits;
+    const res = await outboundRequest(policy, `http://127.0.0.1:${port}/redirect`, post);
+    expect(res.status).toBe(302);
+    expect(hits).toBe(before + 1);
+  });
+
+  it.each([
+    [['127.0.0.1']],
+    [['169.254.169.254']],
+    [['::ffff:169.254.169.254']],
+    [['::ffff:a9fe:a9fe']],
+    [['93.184.216.34', '10.0.0.5']],
+  ])('a name that resolves to %j is refused at connect time, nothing is sent', async (answer) => {
+    const before = hits;
+    await expect(
+      outboundRequest(new OutboundPolicy(), `http://rebind.example:${port}/hook`, {
+        ...post,
+        resolve: resolver([answer]),
+      }),
+    ).rejects.toMatchObject({ kind: 'blocked-address' });
+    expect(hits).toBe(before);
+  });
+
+  it('DNS rebinding: public when checked first, loopback when connecting: refused (the check is the connect lookup)', async () => {
+    const policy = new OutboundPolicy();
+    const resolve = resolver([['93.184.216.34'], ['127.0.0.1']]);
+    // a first lookup (as the save-time check makes) passes...
+    const first = await new Promise<Array<{ address: string }>>((done) =>
+      (resolve as unknown as (h: string, o: unknown, cb: (e: unknown, a: never) => void) => void)(
+        'rebind.example',
+        { all: true },
+        (_e, list) => done(list),
+      ),
+    );
+    expect(policy.addressAllowed(first[0]!.address)).toBe(true);
+    // ...the connection resolves again and is refused before any byte reaches the loopback server
+    const before = hits;
+    await expect(
+      outboundRequest(policy, `http://rebind.example:${port}/hook`, { ...post, resolve }),
+    ).rejects.toMatchObject({ kind: 'blocked-address' });
+    expect(hits).toBe(before);
+  });
+
+  it.each([
+    'http://[::ffff:127.0.0.1]/',
+    'http://[::ffff:a9fe:a9fe]/',
+    'http://2130706433/',
+    'http://0x7f.1/',
+    'http://[fd00:ec2::254]/',
+  ])('refuses the literal address %s', async (url) => {
+    await expect(
+      outboundRequest(new OutboundPolicy(), url, { ...post, timeoutMs: 2000 }),
+    ).rejects.toMatchObject({ kind: 'blocked-address' });
+  });
+});

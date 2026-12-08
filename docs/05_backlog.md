@@ -1439,13 +1439,13 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E5.4 Webhooks
 
 - **M5-HOOK-01** - Endpoint management and event catalogue. Size: M - Owner: Claude - Deps: M1-PLAT-05, M1-PLAT-08
-  - [ ] `webhook_endpoint` CRUD with event filters and per-endpoint secret (envelope-encrypted, shown once); catalogue includes `asset.created/updated/checked_out/checked_in/status_changed`, `license.expiring`, `stocktake.completed`, `loan.overdue`; payloads equal the API representation.
+  - [x] `webhook_endpoint` CRUD with event filters and per-endpoint secret (envelope-encrypted, shown once); catalogue includes `asset.created/updated/checked_out/checked_in/status_changed`, `license.expiring`, `stocktake.completed`, `loan.overdue`; payloads equal the API representation. (0.5.4, ED-74, B.72)
 - **M5-HOOK-02** - Signed delivery with retries. Size: L - Owner: Claude - Deps: M5-HOOK-01, M1-PLAT-06
-  - [ ] HMAC-SHA256 over `timestamp.body`, headers `X-Signature`, `X-Timestamp`, `X-Event-Id`; 10 s timeout; exponential backoff with jitter (about 8 attempts over about 24 h), then dead; repeated failure auto-pauses the endpoint and notifies admins.
-  - [ ] SSRF controls: DNS resolved once, private/link-local/metadata ranges blocked, connection pinned to the validated IP, no redirects to blocked ranges; tested with hostile fixtures.
-  - [ ] First-attempt latency p95 < 30 s after commit.
+  - [x] HMAC-SHA256 over `timestamp.body`, headers `X-Signature`, `X-Timestamp`, `X-Event-Id`; 10 s timeout; exponential backoff with jitter (about 8 attempts over about 24 h), then dead; repeated failure auto-pauses the endpoint and notifies admins. (0.5.4, ED-74, B.72)
+  - [x] SSRF controls: DNS resolved once, private/link-local/metadata ranges blocked, connection pinned to the validated IP, no redirects to blocked ranges; tested with hostile fixtures. (0.5.4: redirects are never followed; ED-74, B.72)
+  - [x] First-attempt latency p95 < 30 s after commit. (0.5.4: 2.9 s measured, B.72)
 - **M5-HOOK-03** - Delivery log, replay and rotation. Size: M - Owner: Both - Deps: M5-HOOK-02
-  - [ ] `webhook_delivery` log (partitioned, parent-only grants) with status, latency, attempt history; admin replay creates a new delivery; secret rotation keeps the old secret valid for an overlap window; UI and API.
+  - [x] `webhook_delivery` log (partitioned, parent-only grants) with status, latency, attempt history; admin replay creates a new delivery; secret rotation keeps the old secret valid for an overlap window; UI and API. (0.5.4, ED-74, B.72)
 
 ### E5.5 Audit log
 

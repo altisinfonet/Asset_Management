@@ -22,7 +22,7 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
 
 export const AUDIT_SETTINGS_KEY = ['audit-log', 'settings'] as const;
-/** The retention choices, in months; the longest the service offers is added as "as long as...". */
+/** The retention choices, in months; the longest the service offers is added as "N months (the longest)". */
 export const RETENTION_CHOICES = [1, 3, 6, 12, 24, 36] as const;
 const MAX = 'max';
 
@@ -99,7 +99,7 @@ export function AuditRetention() {
       </p>
       {editable ? (
         <div className="flex flex-wrap items-end gap-2">
-          <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
             <label htmlFor="audit-retention" className="text-sm font-medium">
               {t('audit.retention.change')}
             </label>

@@ -37,6 +37,18 @@ describe('AuditLogScreen', () => {
     await expectNoA11yViolations(container);
   });
 
+  it('has the phone cards too: action and record first, who and when after, no raw code; a tap opens the drawer', async () => {
+    const user = userEvent.setup();
+    renderApp(<AuditLogScreen />);
+    const cards = await screen.findByTestId('audit-cards');
+    expect(cards).toHaveClass('md:hidden');
+    expect(within(cards).queryByText('license.updated')).not.toBeInTheDocument();
+    const card = within(cards).getAllByRole('button', { name: /^Licence updated/ })[0]!;
+    expect(card).toHaveTextContent(/Licence: .*·/);
+    await user.click(card);
+    expect(await screen.findByTestId('audit-diff')).toBeInTheDocument();
+  });
+
   it('opens an entry with its changes, hides the licence key and links to the licence', async () => {
     const user = userEvent.setup();
     renderApp(<AuditLogScreen />);

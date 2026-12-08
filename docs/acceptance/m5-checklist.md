@@ -194,9 +194,10 @@ minutes.
 | 11  | Back in the log: filter **Action** `Export requested` | Your two exports; their details say `sensitive_read` | |
 | 12  | **How long entries are kept** as the Asset manager | "Entries are kept as long as the service keeps them (36 months) ..."; **Only an Administrator can change this.** | |
 | 13  | Sign in as `owner@acme.example` (Administrator, with the 6-digit code), **Settings** > **Audit log**, **Keep entries for** `12 months`, **Save** | A question: entries older than 12 months will be removed for good; confirm; the panel says 12 months and the oldest date kept; the log has a new entry for the change | |
-| 14  | Set it back to **As long as the service keeps them** | Saved without a question (nothing is removed) | |
+| 14  | Set it back to **36 months (the longest)** | Saved without a question (nothing is removed) | |
 | 15  | Optional, in a terminal (removes old entries for good, so only on demo data): set 1 month in the screen, then `docker compose run --rm --entrypoint node scheduler dist/cli/main.js retention:run` | It prints how many entries it removed for Acme; the log has an **Audit log purged** entry by **System** with the number and the date; set the retention back afterwards | |
 | 16  | Sign in as `viewer@acme.example`, then `technician@acme.example` | No **Audit log** in **Settings**; `/settings/audit-log` says you do not have access | |
-| 17  | On a phone (or a window about 390 px wide), as `admin@acme.example` | The filters stack, the page never scrolls sideways; the panel covers the screen and closes | |
+| 17  | On a phone (or a window about 390 px wide), as `admin@acme.example`; then a window about 768 px wide | Phone: each entry is a card (the action in bold, the record, then who and when); tap opens the panel; nothing scrolls sideways. 768 px: the table, every column visible without scrolling | |
 | 18  | Switch the theme to **Dark** and repeat steps 1 and 5 | Everything readable; **Hidden** and the before/after colours still clear | |
-| 19  | Note: the phone app has no audit log; plan-based retention (Free, Starter, Pro) comes with billing in M6 (founder question in ED-73) | | |
+| 19  | Archive an asset (asset page, **Archive**), then filter **Action** `Asset archived` | The entry's record reads "Asset: <tag> - <name>" (an archived asset still exists) and links to the asset; licence entries read "Licence updated" / "Licence: ..." everywhere (list, panel, filter menus) | |
+| 20  | Note: the phone app has no audit log; plan-based retention (Free, Starter, Pro) comes with billing in M6 (founder question in ED-73) | | |

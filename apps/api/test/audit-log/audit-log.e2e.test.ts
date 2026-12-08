@@ -211,6 +211,23 @@ describe.skipIf(!dbEnabled)(`audit log screen (${mode})`, () => {
     });
   });
 
+  it('names an archived record (it still exists) with its tag and name; only a gone record has no name', async () => {
+    const asset = await newAsset(a(), b.categoryId, { name: 'Retired projector' });
+    const archived = await a().del(`/v1/assets/${asset.id}`, undefined, ifMatch(asset.etag));
+    expect(archived.status, archived.raw).toBe(204);
+    const res = await auditor.get(`/v1/audit-log?entity_id=${asset.id}&action=asset.archived`);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0].entity_name).toBe(`${asset.body.asset_tag} - Retired projector`);
+    // the same for another kind of record that is archived, not deleted
+    const person = await newPerson(a(), { display_name: unique('Leaver') });
+    const got = await a().get(`/v1/people/${person.id}`);
+    const gone = await a().del(`/v1/people/${person.id}`, undefined, ifMatch(got.headers.etag));
+    expect(gone.status, gone.raw).toBe(204);
+    const entries = await auditor.get(`/v1/audit-log?entity_id=${person.id}`);
+    expect(entries.body.data.length).toBeGreaterThanOrEqual(2);
+    for (const e of entries.body.data) expect(e.entity_name).toMatch(/^Leaver/);
+  });
+
   it('filters by actor, kind of actor, action and dates; pages with a cursor bound to the filters', async () => {
     const byActor = await auditor.get(`/v1/audit-log?actor_user_id=${fx.adminId}&limit=200`);
     expect(byActor.status, byActor.raw).toBe(200);

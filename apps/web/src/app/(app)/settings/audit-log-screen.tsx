@@ -14,6 +14,7 @@ import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/i18n';
 import { getApi } from '@/lib/api';
 import { auditApi, type AuditEntry } from '@/lib/audit/api';
@@ -25,6 +26,7 @@ import {
   hasAuditFilters,
   type AuditViewState,
 } from '@/lib/audit/view';
+import { cn } from '@/lib/cn';
 import { uiErrorText } from '@/lib/error-text';
 import { routes } from '@/lib/routes';
 
@@ -81,16 +83,17 @@ export function AuditLogScreen() {
 
   const columns = useMemo<DataTableColumn<AuditEntry>[]>(
     () => [
+      // who sits under when (one column), so the table fits from tablet width (768 px) up
       {
         id: 'when',
-        header: t('audit.columns.when'),
-        cell: (row) => <span className="whitespace-nowrap">{formatDateTime(row.at)}</span>,
-      },
-      {
-        id: 'who',
-        header: t('audit.columns.who'),
-        maxWidth: '14rem',
-        cell: (row) => labels.actor(row),
+        header: t('audit.columns.whenWho'),
+        maxWidth: '13rem',
+        cell: (row) => (
+          <span className="flex flex-col">
+            <span className="whitespace-nowrap">{formatDateTime(row.at)}</span>
+            <span className="truncate text-xs text-muted">{labels.actor(row)}</span>
+          </span>
+        ),
       },
       {
         id: 'action',
@@ -105,7 +108,7 @@ export function AuditLogScreen() {
       {
         id: 'what',
         header: t('audit.columns.what'),
-        maxWidth: '18rem',
+        maxWidth: '16rem',
         cell: (row) => labels.record(row),
       },
       {
@@ -156,24 +159,37 @@ export function AuditLogScreen() {
         </Banner>
       ) : null}
 
-      <DataTable
-        label={t('audit.tableLabel')}
-        columns={columns}
+      {/* below `md` each entry is a stacked card (the table would be cut off on a phone); the table from `md` up */}
+      <AuditCards
         rows={error ? [] : rows}
-        getRowId={(row) => row.id}
-        getRowLabel={(row) => `${humanise(row.action)} ${formatDateTime(row.at)}`}
-        onRowClick={setOpen}
-        onRowOpen={setOpen}
         loading={page.isLoading}
-        className={page.isPlaceholderData ? 'opacity-60' : undefined}
-        empty={
-          <EmptyState
-            icon={ScrollText}
-            title={t('audit.empty.title')}
-            description={hasAuditFilters(view) ? t('audit.empty.filtered') : t('audit.empty.none')}
-          />
-        }
+        dimmed={page.isPlaceholderData}
+        filtered={hasAuditFilters(view)}
+        onOpen={setOpen}
       />
+
+      <div className="hidden min-w-0 md:block">
+        <DataTable
+          label={t('audit.tableLabel')}
+          columns={columns}
+          rows={error ? [] : rows}
+          getRowId={(row) => row.id}
+          getRowLabel={(row) => `${humanise(row.action)} ${formatDateTime(row.at)}`}
+          onRowClick={setOpen}
+          onRowOpen={setOpen}
+          loading={page.isLoading}
+          className={page.isPlaceholderData ? 'opacity-60' : undefined}
+          empty={
+            <EmptyState
+              icon={ScrollText}
+              title={t('audit.empty.title')}
+              description={
+                hasAuditFilters(view) ? t('audit.empty.filtered') : t('audit.empty.none')
+              }
+            />
+          }
+        />
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p
@@ -219,5 +235,61 @@ export function AuditLogScreen() {
         }}
       />
     </div>
+  );
+}
+
+/** The entries as stacked cards on a phone: the action and the record, then who and when; a tap opens the drawer. */
+function AuditCards({
+  rows,
+  loading,
+  dimmed,
+  filtered,
+  onOpen,
+}: {
+  rows: AuditEntry[];
+  loading: boolean;
+  dimmed: boolean;
+  filtered: boolean;
+  onOpen: (entry: AuditEntry) => void;
+}) {
+  const { t, formatDateTime } = useI18n();
+  const labels = useAuditLabels();
+  if (loading) return <Skeleton className="h-40 w-full md:hidden" />;
+  if (rows.length === 0) {
+    return (
+      <div className="md:hidden">
+        <EmptyState
+          icon={ScrollText}
+          title={t('audit.empty.title')}
+          description={filtered ? t('audit.empty.filtered') : t('audit.empty.none')}
+        />
+      </div>
+    );
+  }
+  return (
+    <ul
+      aria-label={t('audit.tableLabel')}
+      data-testid="audit-cards"
+      className={cn(
+        'flex flex-col overflow-hidden rounded-lg border border-border bg-surface md:hidden',
+        dimmed && 'opacity-60',
+      )}
+    >
+      {rows.map((row) => (
+        <li key={row.id} className="border-b border-border last:border-b-0">
+          <button
+            type="button"
+            onClick={() => onOpen(row)}
+            className="flex w-full min-w-0 flex-col items-start gap-0.5 px-3 py-2.5 text-left hover:bg-sunken"
+          >
+            <span className="font-semibold">{humanise(row.action)}</span>
+            <span className="w-full truncate">{labels.record(row)}</span>
+            <span className="text-sm text-muted">
+              {labels.actor(row)} · {formatDateTime(row.at)}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

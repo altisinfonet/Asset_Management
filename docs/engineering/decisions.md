@@ -2954,10 +2954,17 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     context is set (RLS `WITH CHECK`). `app_user` still has SELECT and INSERT only: DELETE is `42501` (tested again).
   - **Web.** Settings > **Audit log** (`audit:read`: Administrator, Asset manager, Auditor): a retention panel, filters
     in the address (who, kind of actor, kind of record, action, from and to dates, a record chosen from the drawer as a
-    removable chip), a table (when, who, action, record, from where), 25 per page with cursors, a drawer with the
-    details, a before/after table with **Hidden** for secrets, a link to the record while it exists (records without a
-    page of their own open their Settings list) and **Show all changes to this record**; **Export CSV** / **Export
-    XLSX** through the export dialog.
+    removable chip), a table from 768 px up (when with who under it, action, record, and from where on wide screens;
+    every column fits at 768 and 1024 px) and below 768 px one card per entry (the action in words in bold, the
+    record, then "who · when"; the raw action code left out; a tap opens the drawer), 25 per page with cursors, a
+    drawer with the details, a before/after table with **Hidden** for secrets, a link to the record while it exists
+    (records without a page of their own open their Settings list) and **Show all changes to this record**; **Export
+    CSV** / **Export XLSX** through the export dialog. Labels say "Licence" (British spelling) where the codes say
+    `license` (codes and field names unchanged). The longest retention is offered as "36 months (the longest)".
+  - **Archived is not gone.** The name lookup reads archived (soft-deleted) records like live ones (no `archived_at`
+    filter), so an archived asset, person, location or licence keeps its tag and name and its link (the asset page
+    shows archived assets); only a record that no longer exists (hard-deleted, purged with its organisation) has no
+    name, and the screen then shows its short id and "No longer exists". Founder review of 2026-12-08.
 - **Founder question, recommendation.** What should the default retention be, and how should the plan tiers map to
   it in M6? Recommendation: during the Cloud beta keep everything for the service maximum (36 months, `null`), so no
   organisation loses history it did not choose to lose; in M6 the plan sets `max_months` (Free 1, Starter 12, Pro 36,

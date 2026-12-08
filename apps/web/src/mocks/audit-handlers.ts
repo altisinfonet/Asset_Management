@@ -25,12 +25,15 @@ interface AuditData {
   settings: { retention_months: number | null; version: number };
 }
 
-const KEY = 'at-mock-audit-v1';
+const KEY = 'at-mock-audit-v2';
 const HOUR = 3_600_000;
 /** The longest retention the (mock) service offers, like `AUDIT_LOG_RETENTION_MONTHS`. */
 export const MOCK_AUDIT_MAX_MONTHS = 36;
-/** An asset that was deleted after it was audited: its entries have no name and no link. */
-export const MOCK_GONE_ASSET_ID = '0190a6b2-0008-7000-8000-000000099999';
+/**
+ * A record that was deleted for good after it was audited (a removed saved view): its entries have no name and no
+ * link. An ARCHIVED record still exists and keeps its name and link (ED-73).
+ */
+export const MOCK_GONE_ENTITY_ID = '0190a6b2-0008-7000-8000-000000099999';
 const KNOWN_FILTERS = [
   'actor_user_id',
   'actor_type',
@@ -110,12 +113,21 @@ function buildSeed(): AuditData {
     actor_type: 'system',
     diff: { meta: { deleted: 1204, older_than: '2023-12-01', retention_months: 36 } },
   });
+  const archivedAsset = reg.assets.find((a) => a.archived_at) ?? assets[0]!;
   add({
     action: 'asset.archived',
     entity_type: 'asset',
-    entity_id: MOCK_GONE_ASSET_ID,
+    entity_id: archivedAsset.id,
     actor_user_id: sam.id,
-    diff: { before: { asset_tag: 'AT-09999', name: 'Old projector' }, after: null },
+    diff: { before: { archived_at: null }, after: { archived_at: archivedAsset.archived_at } },
+  });
+  add({
+    action: 'saved_view.deleted',
+    entity_type: 'saved_view',
+    entity_id: MOCK_GONE_ENTITY_ID,
+    actor_user_id: sam.id,
+    _name: null,
+    diff: { before: { name: 'Old projectors' }, after: null },
   });
   add({
     action: 'export.requested',

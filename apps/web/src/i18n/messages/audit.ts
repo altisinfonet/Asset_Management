@@ -10,6 +10,7 @@ export const auditMessages = {
     tableLabel: 'Audit log entries',
     columns: {
       when: 'When',
+      whenWho: 'When and who',
       who: 'Who',
       action: 'Action',
       what: 'Record',
@@ -86,7 +87,7 @@ export const auditMessages = {
       change: 'Keep entries for',
       months: '{months} months',
       oneMonth: '1 month',
-      max: 'As long as the service keeps them ({months} months)',
+      max: '{months} months (the longest)',
       save: 'Save',
       saved: 'Retention saved.',
       saveFailed: 'We could not save the retention.',

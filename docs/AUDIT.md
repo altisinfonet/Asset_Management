@@ -3565,6 +3565,19 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Docs:** ED-73 (with the founder question on the default and the M6 tiers); VERSION "Unreleased (in 0.5.4)";
   FEATURES (audit log screen, audit retention); STATUS M5 and 3c; backlog M5-AUD-01/02 ticked; guide
   [17](guides/17-audit-log.md); m5-checklist "0.5.4 checklist: the audit log".
+- **Note 2026-12-08: review fixes** (coordinator review of the screenshots). Below 768 px each entry is a card (the
+  action in words in bold, the record, then "who · when"; no raw code; a tap opens the drawer) and the table is used
+  from 768 px up with "When and who" as one column, so every column fits at 768 and 1024 px (measured inside the
+  table box in the e2e); "Licence" in every label (list, drawer, filter menus; codes unchanged); the longest retention
+  reads "36 months (the longest)" and no option wraps (measured at 1280 and 390 px); an archived record keeps its name
+  and link (the API never filtered archived rows out; the mock now points its `asset.archived` entry at an archived
+  asset and has a separate deleted saved view for "No longer exists"). New API e2e assertion: an archived asset is
+  named "<tag> - <name>", an archived person by name. **Tests:** API unit 957/957; `audit-log`, route replay and
+  scoped replay **23/23 direct and 23/23 through PgBouncer** (own project `ataud`, `down -v` after; the shared API
+  code was not touched, so the full suite was not rerun); web unit **1275** (118 files); mock export rebuilt, full
+  mock e2e **1069/1069** (`audit-log.spec.ts` 19: cards at 390 px light and dark with axe, the table at 768 px light
+  and dark with axe and no overflow at 768 and 1024, the spelling, the gone record, the retention select);
+  turbo lint and typecheck 17/17; `format:check` clean.
 
 ## C. Open items
 

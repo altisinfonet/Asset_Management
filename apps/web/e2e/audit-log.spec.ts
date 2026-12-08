@@ -31,11 +31,11 @@ test.describe('audit log', () => {
     await page.getByRole('option', { name: /asset\.archived/ }).click();
     await expect(page).toHaveURL(/action=asset\.archived/);
     await expect(range(page)).toHaveText('Entries 1 to 1');
-    // a record that no longer exists has no link
+    // an archived record still exists: its tag and name, and a link to it
     await table(page).getByText('asset.archived').click();
     const drawer = page.getByTestId('audit-drawer');
-    await expect(drawer.getByText('No longer exists')).toBeVisible();
-    await expect(drawer.getByTestId('audit-record-link')).toHaveCount(0);
+    await expect(drawer.getByTestId('audit-record-link')).toHaveText(/^Asset: [A-Z0-9-]+ - /);
+    await expect(drawer.getByText('No longer exists')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
     // a reload opens the same view
@@ -51,7 +51,7 @@ test.describe('audit log', () => {
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
     await page.getByLabel('From', { exact: true }).fill(tomorrow);
     await expect(page).toHaveURL(new RegExp(`from=${tomorrow}`));
-    await expect(page.getByText('No entries')).toBeVisible();
+    await expect(page.getByText('No entries').filter({ visible: true })).toBeVisible();
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await page.getByRole('combobox', { name: 'Who' }).fill('Priya');
     await page.getByRole('option', { name: /Priya Patel/ }).click();
@@ -146,19 +146,103 @@ test.describe('audit log', () => {
     });
   });
 
-  test('fits a phone without sideways scrolling', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openAudit(page);
-    await settled(page);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-    ).toBeLessThanOrEqual(0);
-    await table(page).getByText('license.updated').click();
-    await expect(page.getByTestId('audit-diff')).toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-    ).toBeLessThanOrEqual(0);
+  test('a record that no longer exists has no name and no link', async ({ page }) => {
+    await openAudit(page, 'action=saved_view.deleted');
+    await expect(range(page)).toHaveText('Entries 1 to 1');
+    await table(page).getByText('saved_view.deleted').click();
+    const drawer = page.getByTestId('audit-drawer');
+    await expect(drawer.getByText('No longer exists')).toBeVisible();
+    await expect(drawer.getByTestId('audit-record-link')).toHaveCount(0);
   });
+
+  test('says "licence" in every label, keeping the codes as they are', async ({ page }) => {
+    await openAudit(page, 'entity_type=license');
+    await expect(table(page)).toContainText('Licence updated');
+    await expect(table(page)).toContainText('Licence: ');
+    await expect(table(page)).toContainText('license.updated');
+    await table(page).getByText('license.updated').click();
+    const drawer = page.getByTestId('audit-drawer');
+    await expect(drawer.getByRole('heading', { name: 'Licence updated' })).toBeVisible();
+    await expect(drawer.getByTestId('audit-record-link')).toHaveText(/^Licence: /);
+    await page.keyboard.press('Escape');
+    await page.getByRole('combobox', { name: 'Kind of record' }).click();
+    await expect(page.getByRole('option', { name: 'Licence', exact: true })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^License/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByRole('combobox', { name: 'Action' }).click();
+    await expect(page.getByRole('option', { name: /^Licence updated/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^License/ })).toHaveCount(0);
+  });
+
+  test('the retention choices fit on one line', async ({ page }) => {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await openAudit(page);
+      const select = page.getByRole('combobox', { name: 'Keep entries for' });
+      await expect(select).toHaveText('36 months (the longest)');
+      const box = (await select.boundingBox())!;
+      expect(box.height, `select at ${width}px`).toBeLessThanOrEqual(44);
+      await select.click();
+      for (const option of await page.getByRole('option').all()) {
+        expect((await option.boundingBox())!.height, `option at ${width}px`).toBeLessThanOrEqual(
+          44,
+        );
+      }
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`a phone shows each entry as a card, without sideways scrolling (${scheme})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openAudit(page);
+      await settled(page);
+      const cards = page.getByTestId('audit-cards');
+      await expect(cards).toBeVisible();
+      await expect(table(page)).toBeHidden();
+      // the action in words and the record; the raw code is left out on a phone
+      await expect(cards).toContainText('Licence updated');
+      await expect(cards).not.toContainText('license.updated');
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBeLessThanOrEqual(0);
+      expect(await violations(page)).toEqual([]);
+      await cards
+        .getByRole('button', { name: /Licence updated/ })
+        .first()
+        .click();
+      await expect(page.getByTestId('audit-diff')).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBeLessThanOrEqual(0);
+    });
+
+    test(`a tablet (768 px) keeps the table, without sideways scrolling (${scheme})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await openAudit(page);
+      await settled(page);
+      await expect(table(page)).toBeVisible();
+      await expect(page.getByTestId('audit-cards')).toBeHidden();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBeLessThanOrEqual(0);
+      // every column fits: the table does not scroll sideways inside its box either
+      for (const width of [768, 1024]) {
+        await page.setViewportSize({ width, height: 1024 });
+        expect(
+          await table(page).evaluate((el) => el.scrollWidth - el.clientWidth),
+          `table at ${width}px`,
+        ).toBeLessThanOrEqual(0);
+      }
+      expect(await violations(page)).toEqual([]);
+    });
+  }
 });
 
 for (const scheme of ['light', 'dark'] as const) {

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { auditApi } from '@/lib/audit/api';
 import { exportsApi, type ExportJob } from '@/lib/exports/api';
 import { seedSession } from '@/test/render';
-import { MOCK_GONE_ASSET_ID, MOCK_AUDIT_MAX_MONTHS } from './audit-handlers';
+import { MOCK_GONE_ENTITY_ID, MOCK_AUDIT_MAX_MONTHS } from './audit-handlers';
 import { MOCK_ACCOUNTS } from './fixtures';
 import { setMockExportDelay } from './w2-misc-handlers';
 
@@ -44,7 +44,7 @@ describe('audit log mock', () => {
   });
 
   it('filters by record, actor kind, action and time, and names records as they are now', async () => {
-    const gone = await auditApi.list({ entity_id: MOCK_GONE_ASSET_ID });
+    const gone = await auditApi.list({ entity_id: MOCK_GONE_ENTITY_ID });
     expect(gone.data).toHaveLength(1);
     expect(gone.data[0]!.entity_name).toBeNull();
     const system = await auditApi.list({ actor_type: 'system' });

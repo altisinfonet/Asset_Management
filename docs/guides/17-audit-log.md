@@ -16,11 +16,12 @@ Each row shows:
 
 | Column         | What it says                                                                                       |
 | -------------- | -------------------------------------------------------------------------------------------------- |
-| **When**       | the date and time of the change                                                                   |
-| **Who**        | the person who did it; **System** for automatic work, **API key** or **Integration** otherwise; **Deleted user** when the login is gone |
+| **When and who** | the date and time of the change, and under it who did it: the person, **System** for automatic work, **API key** or **Integration**, or **Deleted user** when the login is gone |
 | **Action**     | what happened in plain words (for example "Asset checked out"), with the exact name under it      |
-| **Record**     | the kind of record and its name as it is now (for example "Asset: AT-00001 - Chromebook 3100")    |
+| **Record**     | the kind of record and its name as it is now (for example "Asset: AT-00001 - Chromebook 3100"); an archived record keeps its name |
 | **From where** | the IP address (on wide screens; always in the details)                                           |
+
+On a phone each entry is a card instead: the action and the record, then who and when. Tap it for the details.
 
 ## Find something
 
@@ -57,7 +58,7 @@ stay hidden in the file too. Exporting and downloading are themselves recorded i
 The panel **How long entries are kept** at the top says how long your organisation keeps its entries and the date of
 the oldest one you can still see.
 
-By default entries are kept **as long as the service keeps them** (36 months today). An Administrator can choose a
+By default entries are kept as long as the service keeps them: **36 months (the longest)**. An Administrator can choose a
 shorter time under **Keep entries for** (1, 3, 6, 12 or 24 months) and **Save**. Shortening asks you to confirm,
 because **older entries are removed for good** at the next daily clean-up (once a night). Removal works in whole
 months: with 12 months, on any day of December 2026 the entries before 1 December 2025 are removed.

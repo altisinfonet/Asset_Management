@@ -88,6 +88,9 @@ guide [16](guides/16-reports.md); founder checklist
   Likewise one low-stock list (founder report 2026-12-08): the **Low stock** panel under **Needs attention** stays
   (count, **View all**); the second **Low stock** widget of **At a glance** is gone, and **Expiring in the next 30
   days** and **Recent activity** share its row.
+  **Needs attention** is laid out without a gap (founder report 2026-12-08): **Overdue check-outs** takes the whole
+  width, **Low stock** and **Open repairs** sit side by side under it at the same height (wider, so names are no
+  longer cut short).
 - Founder decisions on ED-72's open questions (2026-12-08): Technicians and Viewers keep no reports (`report:read`
   for the Administrator, the Asset manager and the Auditor only); the Auditor keeps exporting reports (`export:run`).
 - **Reports overview, tidier summary** (founder 2026-12-08): one short line under the period picker (the dates, the

@@ -278,11 +278,13 @@ export function Dashboard() {
         <h2 id="dashboard-attention" className="text-lg font-semibold text-text">
           {t('dashboard.attention')}
         </h2>
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 xl:items-start">
+        {/* the overdue table on its own row, low stock and open repairs side by side under it at the same
+            height: no gap beside a shorter panel (founder report 2026-12-08) */}
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {canAssets ? (
             <Panel
               id="overdue"
-              className={canStock || canRepairs ? 'xl:col-span-2' : 'xl:col-span-3'}
+              className="xl:col-span-2"
               title={t('dashboard.overduePanel.title')}
               query={overdue}
               total={overdue.data?.count}
@@ -341,94 +343,87 @@ export function Dashboard() {
               })}
             </Panel>
           ) : null}
-          {canStock || canRepairs ? (
-            <div
-              className={cn(
-                'flex flex-col gap-6',
-                !canAssets && 'xl:col-span-3 xl:grid xl:grid-cols-2',
-              )}
+          {canStock ? (
+            <Panel
+              id="stock"
+              className={canRepairs ? undefined : 'xl:col-span-2'}
+              title={t('dashboard.stockPanel.title')}
+              query={lowStock}
+              total={lowStock.data?.total}
+              count={lowStock.data?.rows.length ?? 0}
+              href={routes.stock()}
+              empty={t('dashboard.stockPanel.empty')}
             >
-              {canStock ? (
-                <Panel
-                  id="stock"
-                  title={t('dashboard.stockPanel.title')}
-                  query={lowStock}
-                  total={lowStock.data?.total}
-                  count={lowStock.data?.rows.length ?? 0}
-                  href={routes.stock()}
-                  empty={t('dashboard.stockPanel.empty')}
-                >
-                  {lowStock.data?.rows.map((item) => {
-                    const level = stockLevel(item.left, item.min) === 'out' ? 'out' : 'low';
-                    if (item.kind === 'model') {
-                      return (
-                        <CardRow
-                          key={`model-${item.id}`}
-                          href={routes.stockModel(item.id)}
-                          icon={PackageMinus}
-                          tone={item.left === 0 ? 'danger' : 'warning'}
-                          primary={item.name}
-                          secondary={t('dashboard.stockPanel.kind.model')}
-                          aside={t('dashboard.stockPanel.inStock', {
-                            count: item.left,
-                            min: item.min,
-                          })}
-                        />
-                      );
-                    }
-                    return (
-                      <CardRow
-                        key={`${item.kind}-${item.id}`}
-                        href={routes.stockView(item.kind, item.id)}
-                        icon={PackageMinus}
-                        tone={level === 'out' ? 'danger' : 'warning'}
-                        primary={item.name}
-                        secondary={t(`dashboard.stockPanel.kind.${item.kind}`)}
-                        aside={`${t(`stock.level.${level}`)}: ${t('dashboard.stockPanel.left', {
-                          count: item.left,
-                          min: item.min,
-                        })}`}
-                      />
-                    );
-                  })}
-                </Panel>
-              ) : null}
-              {canRepairs ? (
-                <Panel
-                  id="repairs"
-                  title={t('dashboard.repairsPanel.title')}
-                  query={repairs}
-                  total={repairs.data?.total}
-                  count={repairs.data?.rows.length ?? 0}
-                  href={routes.repairs()}
-                  empty={t('dashboard.repairsPanel.empty')}
-                >
-                  {repairs.data?.rows.map((repair) => (
+              {lowStock.data?.rows.map((item) => {
+                const level = stockLevel(item.left, item.min) === 'out' ? 'out' : 'low';
+                if (item.kind === 'model') {
+                  return (
                     <CardRow
-                      key={repair.id}
-                      href={routes.repairs(repair.id)}
-                      icon={Wrench}
-                      tone="info"
-                      primary={
-                        repair.asset_tag ? (
-                          <span className="font-tag">{repair.asset_tag}</span>
-                        ) : (
-                          t('dashboard.repairsPanel.noAsset')
-                        )
-                      }
-                      secondary={repair.title}
-                      aside={
-                        repair.reported_at
-                          ? t('dashboard.repairsPanel.reported', {
-                              date: i18n.formatDate(repair.reported_at),
-                            })
-                          : null
-                      }
+                      key={`model-${item.id}`}
+                      href={routes.stockModel(item.id)}
+                      icon={PackageMinus}
+                      tone={item.left === 0 ? 'danger' : 'warning'}
+                      primary={item.name}
+                      secondary={t('dashboard.stockPanel.kind.model')}
+                      aside={t('dashboard.stockPanel.inStock', {
+                        count: item.left,
+                        min: item.min,
+                      })}
                     />
-                  ))}
-                </Panel>
-              ) : null}
-            </div>
+                  );
+                }
+                return (
+                  <CardRow
+                    key={`${item.kind}-${item.id}`}
+                    href={routes.stockView(item.kind, item.id)}
+                    icon={PackageMinus}
+                    tone={level === 'out' ? 'danger' : 'warning'}
+                    primary={item.name}
+                    secondary={t(`dashboard.stockPanel.kind.${item.kind}`)}
+                    aside={`${t(`stock.level.${level}`)}: ${t('dashboard.stockPanel.left', {
+                      count: item.left,
+                      min: item.min,
+                    })}`}
+                  />
+                );
+              })}
+            </Panel>
+          ) : null}
+          {canRepairs ? (
+            <Panel
+              id="repairs"
+              className={canStock ? undefined : 'xl:col-span-2'}
+              title={t('dashboard.repairsPanel.title')}
+              query={repairs}
+              total={repairs.data?.total}
+              count={repairs.data?.rows.length ?? 0}
+              href={routes.repairs()}
+              empty={t('dashboard.repairsPanel.empty')}
+            >
+              {repairs.data?.rows.map((repair) => (
+                <CardRow
+                  key={repair.id}
+                  href={routes.repairs(repair.id)}
+                  icon={Wrench}
+                  tone="info"
+                  primary={
+                    repair.asset_tag ? (
+                      <span className="font-tag">{repair.asset_tag}</span>
+                    ) : (
+                      t('dashboard.repairsPanel.noAsset')
+                    )
+                  }
+                  secondary={repair.title}
+                  aside={
+                    repair.reported_at
+                      ? t('dashboard.repairsPanel.reported', {
+                          date: i18n.formatDate(repair.reported_at),
+                        })
+                      : null
+                  }
+                />
+              ))}
+            </Panel>
           ) : null}
         </div>
       </section>

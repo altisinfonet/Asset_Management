@@ -1,7 +1,7 @@
 'use client';
 
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PanelRightOpen, Repeat, Send } from 'lucide-react';
+import { ChevronRight, PanelRightOpen, Repeat, Send } from 'lucide-react';
 import { useState } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { Badge } from '@/components/ui/badge';
@@ -78,20 +78,13 @@ export function DeliveryLog({
   const eventOptions = [...new Set([...endpoint.events, 'ping'])];
 
   const time = (d: WebhookDelivery) => formatDateTime(d.created_at);
-  // the table's compact form, so every column fits a desktop window (the full date is in the label)
-  const shortTime = (d: WebhookDelivery) =>
-    formatDateTime(d.created_at, { dateStyle: 'short', timeStyle: 'short' });
   const code = (d: WebhookDelivery) =>
     d.response_status === null ? '-' : String(d.response_status);
-  const latency = (d: WebhookDelivery) =>
-    d.latency_ms === null ? '-' : t('webhooks.log.ms', { ms: formatNumber(d.latency_ms) });
   const openLabel = (d: WebhookDelivery) =>
     t('webhooks.log.openNamed', { event: d.event_type, time: time(d) });
-  const eventCell = (d: WebhookDelivery, wrap = false) => (
-    <span className="inline-flex flex-wrap items-center gap-1.5">
-      <span className={wrap ? 'font-tag break-all' : 'font-tag whitespace-nowrap'}>
-        {d.event_type}
-      </span>
+  const eventCell = (d: WebhookDelivery) => (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+      <span className="font-tag wrap-anywhere">{d.event_type}</span>
       {d.replay_of ? (
         <Badge tone="info" icon={Repeat}>
           {t('webhooks.log.replayOf')}
@@ -151,30 +144,38 @@ export function DeliveryLog({
         </p>
       ) : (
         <>
-          {/* from md up: a table */}
-          <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
-            <table className="w-full text-left text-sm" aria-label={t('webhooks.log.tableLabel')}>
+          {/* from `md` up a fixed-layout table that wraps inside its columns, so it fits next to the
+              settings sub-navigation at 1024 px without scrolling sideways (time taken: in the drawer) */}
+          <div
+            className="hidden min-w-0 overflow-hidden rounded-lg border border-border bg-surface md:block"
+            data-testid="webhook-log-box"
+          >
+            <table
+              className="w-full table-fixed text-left text-sm"
+              aria-label={t('webhooks.log.tableLabel')}
+            >
+              <colgroup>
+                <col className="w-[42%]" />
+                <col className="w-[22%]" />
+                <col className="w-[12%]" />
+                <col className="w-[13%]" />
+                <col className="w-[11%]" />
+              </colgroup>
               <thead>
-                <tr className="border-b border-border bg-sunken text-xs whitespace-nowrap text-muted">
-                  <th scope="col" className="px-2 py-2 font-semibold">
-                    {t('webhooks.log.time')}
+                <tr className="border-b border-border bg-sunken text-xs text-muted">
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    {t('webhooks.log.eventAndTime')}
                   </th>
-                  <th scope="col" className="px-2 py-2 font-semibold">
-                    {t('webhooks.log.event')}
-                  </th>
-                  <th scope="col" className="px-2 py-2 font-semibold">
+                  <th scope="col" className="px-3 py-2 font-semibold">
                     {t('webhooks.log.status')}
                   </th>
-                  <th scope="col" className="px-2 py-2 text-right font-semibold">
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">
                     {t('webhooks.log.code')}
                   </th>
-                  <th scope="col" className="px-2 py-2 text-right font-semibold">
-                    {t('webhooks.log.latency')}
-                  </th>
-                  <th scope="col" className="px-2 py-2 text-right font-semibold">
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">
                     {t('webhooks.log.attempts')}
                   </th>
-                  <th scope="col" className="px-2 py-2">
+                  <th scope="col" className="px-3 py-2">
                     <span className="sr-only">{t('common.actions')}</span>
                   </th>
                 </tr>
@@ -184,21 +185,22 @@ export function DeliveryLog({
                   <tr
                     key={d.id}
                     data-testid={`webhook-delivery-${d.id}`}
-                    className="border-b border-border last:border-b-0 hover:bg-sunken"
+                    className="border-b border-border align-top last:border-b-0 hover:bg-sunken"
                   >
-                    <td className="px-2 py-2 whitespace-nowrap">{shortTime(d)}</td>
-                    <td className="px-2 py-2">{eventCell(d)}</td>
-                    <td className="px-2 py-2">
-                      <DeliveryStatusBadge status={d.status} />
+                    <td className="px-3 py-2">
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        {eventCell(d)}
+                        <span className="text-xs text-muted">{time(d)}</span>
+                      </span>
                     </td>
-                    <td className="px-2 py-2 text-right tabular-nums">{code(d)}</td>
-                    <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">
-                      {latency(d)}
+                    <td className="px-3 py-2">
+                      <DeliveryStatusBadge status={d.status} wrap />
                     </td>
-                    <td className="px-2 py-2 text-right tabular-nums">
+                    <td className="px-3 py-2 text-right tabular-nums">{code(d)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">
                       {formatNumber(d.attempt_count)}
                     </td>
-                    <td className="px-2 py-2 text-right">
+                    <td className="px-3 py-1.5 text-right">
                       <IconButton
                         size="icon-sm"
                         variant="secondary"
@@ -212,42 +214,39 @@ export function DeliveryLog({
               </tbody>
             </table>
           </div>
-          {/* on a phone: one card per delivery */}
+          {/* below `md` one card per delivery; a tap opens the drawer */}
           <ul
             aria-label={t('webhooks.log.tableLabel')}
-            className="flex flex-col gap-2 md:hidden"
+            className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface md:hidden"
             data-testid="webhook-delivery-cards"
           >
             {rows.map((d) => (
               <li
                 key={d.id}
                 data-testid={`webhook-delivery-card-${d.id}`}
-                className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 text-sm"
+                className="border-b border-border last:border-b-0"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {eventCell(d, true)}
-                  <DeliveryStatusBadge status={d.status} />
-                </div>
-                <p className="text-muted">{time(d)}</p>
-                <dl className="grid grid-cols-3 gap-2">
-                  <div>
-                    <dt className="text-xs text-muted">{t('webhooks.log.code')}</dt>
-                    <dd className="tabular-nums">{code(d)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted">{t('webhooks.log.latency')}</dt>
-                    <dd className="tabular-nums">{latency(d)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted">{t('webhooks.log.attempts')}</dt>
-                    <dd className="tabular-nums">{formatNumber(d.attempt_count)}</dd>
-                  </div>
-                </dl>
-                <div>
-                  <Button size="sm" aria-label={openLabel(d)} onClick={() => setOpenId(d.id)}>
-                    {t('webhooks.log.open')}
-                  </Button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenId(d.id)}
+                  className="flex w-full min-w-0 items-start gap-2 px-3 py-2.5 text-left text-sm hover:bg-sunken"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      {eventCell(d)}
+                      <DeliveryStatusBadge status={d.status} />
+                    </span>
+                    <span className="text-muted">{time(d)}</span>
+                    <span className="text-muted tabular-nums">
+                      {d.response_status === null
+                        ? t('webhooks.log.noCode')
+                        : `HTTP ${d.response_status}`}
+                      {' · '}
+                      {t('webhooks.log.attemptCount', { count: d.attempt_count })}
+                    </span>
+                  </span>
+                  <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
+                </button>
               </li>
             ))}
           </ul>

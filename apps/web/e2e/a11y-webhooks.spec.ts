@@ -16,7 +16,7 @@ interface Scenario {
 
 async function addEndpoint(page: Page): Promise<void> {
   await gotoApp(page, '/settings/webhooks');
-  await expect(page.getByRole('region', { name: 'Webhook endpoints' })).toBeVisible();
+  await expect(page.getByText('Paused after failures').filter({ visible: true })).toBeVisible();
   await settled(page);
   await page.getByRole('button', { name: 'Add endpoint' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add webhook endpoint' });
@@ -40,7 +40,7 @@ const SCENARIOS: Scenario[] = [
     name: 'webhooks: list',
     open: async (p) => {
       await gotoApp(p, '/settings/webhooks');
-      await expect(p.getByText('Paused after failures')).toBeVisible();
+      await expect(p.getByText('Paused after failures').filter({ visible: true })).toBeVisible();
       await settled(p);
     },
   },
@@ -82,7 +82,7 @@ const SCENARIOS: Scenario[] = [
           `[data-testid="webhook-delivery-${dead}"], [data-testid="webhook-delivery-card-${dead}"]`,
         )
         .filter({ visible: true })
-        .getByRole('button', { name: /^Details of/ })
+        .getByRole('button')
         .click();
       const drawer = p.getByRole('dialog', { name: 'Delivery details' });
       await expect(drawer.getByTestId('webhook-attempts')).toBeVisible();
@@ -114,25 +114,72 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-test.describe('Settings > Webhooks at 390 px', () => {
-  for (const scenario of SCENARIOS) {
-    test(`${scenario.name} has no horizontal page scroll`, async ({ page }) => {
+/** Sideways scroll of the page and of every table box on it (none may scroll at these widths). */
+async function sidewaysScroll(page: Page): Promise<number[]> {
+  return page.evaluate(() => [
+    document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ...[
+      ...document.querySelectorAll(
+        '[data-testid="webhook-table-box"], [data-testid="webhook-log-box"]',
+      ),
+    ]
+      .filter((el) => (el as HTMLElement).offsetParent !== null)
+      .map((el) => el.scrollWidth - el.clientWidth),
+  ]);
+}
+
+const WIDE = ['webhooks: list', 'webhooks: endpoint with its delivery log'];
+
+test.describe('Settings > Webhooks at 390, 768 and 1024 px', () => {
+  for (const width of [390, 768, 1024]) {
+    for (const scenario of SCENARIOS.filter((s) => WIDE.includes(s.name))) {
+      for (const scheme of ['light', 'dark'] as const) {
+        test(`${scenario.name} at ${width}px (${scheme}): no sideways scroll, axe`, async ({
+          page,
+        }) => {
+          await page.setViewportSize({ width, height: 900 });
+          await page.emulateMedia({ colorScheme: scheme });
+          await scenario.open(page);
+          await settled(page);
+          for (const overflow of await sidewaysScroll(page)) {
+            expect(overflow).toBeLessThanOrEqual(0);
+          }
+          expect(await violations(page)).toEqual([]);
+        });
+      }
+    }
+  }
+
+  for (const scenario of SCENARIOS.filter((s) => !WIDE.includes(s.name))) {
+    test(`${scenario.name} has no horizontal page scroll at 390px`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await scenario.open(page);
       await settled(page);
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow).toBeLessThanOrEqual(0);
+      for (const overflow of await sidewaysScroll(page)) {
+        expect(overflow).toBeLessThanOrEqual(0);
+      }
     });
   }
 
-  test('the delivery log is a list of cards on a phone', async ({ page }) => {
+  test('endpoints and deliveries are cards on a phone; a tap opens them', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await openHelpdesk(page);
+    await gotoApp(page, '/settings/webhooks');
+    await expect(page.getByRole('table', { name: 'Webhook endpoints' })).toBeHidden();
+    const endpoints = page.getByTestId('webhook-endpoint-cards');
+    await expect(endpoints.getByRole('listitem')).toHaveCount(2);
+    await endpoints.getByTestId(`webhook-endpoint-card-${MOCK_WEBHOOK_IDS.helpdesk}`).click();
+    await expect(page.getByTestId('webhook-url')).toHaveText(
+      'https://helpdesk.example.com/hooks/asset-tracker',
+    );
     await expect(page.getByRole('table', { name: 'Deliveries' })).toBeHidden();
     const cards = page.getByTestId('webhook-delivery-cards');
-    await expect(cards).toBeVisible();
     await expect(cards.getByRole('listitem')).toHaveCount(25);
+    await cards
+      .getByTestId(`webhook-delivery-card-${MOCK_WEBHOOK_IDS.dead}`)
+      .getByRole('button')
+      .click();
+    await expect(
+      page.getByRole('dialog', { name: 'Delivery details' }).getByTestId('webhook-attempts'),
+    ).toBeVisible();
   });
 });

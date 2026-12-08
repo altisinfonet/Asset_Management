@@ -3635,6 +3635,19 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Not verified:** the screens by hand against the real API (API e2e and mock e2e only); delivery to a receiver on
   the internet (the founder checklist does it with webhook.site); the full 24-hour retry schedule in real time (the
   tests set the first step to 0 s and check the schedule as numbers); IPv6 connectivity to a real receiver.
+- **Note 2026-12-08: rebased on the audit log screen and the review fixes.** Rebased on `main` `aaa6ddc` (B.71's
+  audit log screen and the CI sharding): both contract blocks kept and regenerated (217 paths, 301 operations), the
+  retention role audit keeps both the audit log's INSERT grant and the `webhook_delivery` partition ownership, one
+  "Unreleased (in 0.5.4)" section; the guide is now [18](guides/18-webhooks.md) (the audit log took 17). Review fixes:
+  below `md` the endpoint list and the delivery log are cards (the 390 px list cut off the Status column); from `md`
+  up fixed-layout tables whose boxes never scroll sideways (checked at 768 and 1024 px next to the settings sub-nav);
+  the log's times in the app's usual format ("Dec 8, 2026, 3:35 PM"); the time taken moved into the drawer. Results
+  on the rebased branch: migrations applied to a fresh database twice (second a no-op), `db:pull` unchanged,
+  classifier OK; API unit **978**; API e2e **1091/1091 direct and 1091/1091 through PgBouncer**, no skipped test; web
+  unit **1293/1293** in three full runs (the two import / asset-table timeouts of an earlier loaded run did not come
+  back; no shared state with the webhook tests was found: files run isolated and the webhook mock resets after each
+  test); full mock e2e **1106/1106** with `a11y-webhooks.spec.ts` (32: no sideways scroll of the page or a table box
+  at 390, 768 and 1024 px, light and dark, axe); turbo **24/24**; `format:check` clean.
 
 ## C. Open items
 

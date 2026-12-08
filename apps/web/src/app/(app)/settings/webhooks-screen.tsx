@@ -1,15 +1,15 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Webhook } from 'lucide-react';
+import { ChevronRight, Plus, Webhook } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { SectionHeader } from '@/components/registry/section-header';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
-import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Skeleton } from '@/components/ui/skeleton';
 import { EndpointDialog } from '@/components/webhooks/endpoint-dialog';
 import { EndpointStatusBadge, LastDelivery } from '@/components/webhooks/webhook-parts';
 import { useI18n } from '@/i18n';
@@ -31,45 +31,6 @@ export function WebhooksScreen() {
     select: (page) => page.data,
     retry: false,
   });
-
-  const columns: DataTableColumn<WebhookEndpoint>[] = [
-    {
-      id: 'endpoint',
-      header: t('webhooks.columns.endpoint'),
-      cell: (endpoint) => (
-        <span className="flex max-w-[22rem] min-w-[14rem] flex-col py-1.5 whitespace-normal">
-          <Link
-            href={routes.webhookView(endpoint.id)}
-            className="rounded-sm font-medium break-all text-primary-text underline underline-offset-2"
-          >
-            {endpoint.url}
-          </Link>
-          <span className="text-muted">{endpoint.description || t('webhooks.noDescription')}</span>
-        </span>
-      ),
-    },
-    {
-      id: 'events',
-      header: t('webhooks.columns.events'),
-      cell: (endpoint) => t('webhooks.eventCount', { count: endpoint.events.length }),
-    },
-    {
-      id: 'status',
-      header: t('webhooks.columns.status'),
-      cell: (endpoint) => <EndpointStatusBadge endpoint={endpoint} />,
-    },
-    {
-      id: 'last',
-      header: t('webhooks.columns.lastDelivery'),
-      cell: (endpoint) => <LastDelivery endpoint={endpoint} />,
-    },
-    {
-      id: 'failures',
-      header: t('webhooks.columns.failures'),
-      align: 'end',
-      cell: (endpoint) => formatNumber(endpoint.consecutive_failures),
-    },
-  ];
 
   const rows = list.data ?? [];
   const addButton = (
@@ -104,16 +65,85 @@ export function WebhooksScreen() {
             actions={addButton}
           />
         </div>
+      ) : list.isPending ? (
+        <div role="status" aria-busy="true" className="flex flex-col gap-2">
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <span className="sr-only">{t('common.loading')}</span>
+        </div>
       ) : (
-        <DataTable
-          label={t('webhooks.tableLabel')}
-          columns={columns}
-          rows={rows}
-          getRowId={(endpoint) => endpoint.id}
-          getRowLabel={(endpoint) => endpoint.url}
-          loading={list.isPending}
-          skeletonRows={2}
-        />
+        <>
+          {/* below `md` one card per endpoint (a table would be cut off on a phone) */}
+          <EndpointCards endpoints={rows} />
+          {/* from `md` up a fixed-layout table that wraps inside its columns, so it fits next to the
+              settings sub-navigation at 1024 px without scrolling sideways */}
+          <div
+            className="hidden min-w-0 overflow-hidden rounded-lg border border-border bg-surface md:block"
+            data-testid="webhook-table-box"
+          >
+            <table
+              className="w-full table-fixed text-left text-sm"
+              aria-label={t('webhooks.tableLabel')}
+            >
+              <colgroup>
+                <col className="w-[40%]" />
+                <col className="w-[24%]" />
+                <col className="w-[22%]" />
+                <col className="w-[14%]" />
+              </colgroup>
+              <thead>
+                <tr className="border-b border-border bg-sunken text-xs text-muted">
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    {t('webhooks.columns.endpoint')}
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    {t('webhooks.columns.status')}
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    {t('webhooks.columns.lastDelivery')}
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                    {t('webhooks.columns.failures')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((endpoint) => (
+                  <tr
+                    key={endpoint.id}
+                    className="border-b border-border align-top last:border-b-0 hover:bg-sunken"
+                  >
+                    <td className="px-3 py-2.5">
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <Link
+                          href={routes.webhookView(endpoint.id)}
+                          className="rounded-sm font-medium break-all text-primary-text underline underline-offset-2"
+                        >
+                          {endpoint.url}
+                        </Link>
+                        <span className="wrap-anywhere text-muted">
+                          {endpoint.description || t('webhooks.noDescription')}
+                        </span>
+                        <span className="text-xs text-muted">
+                          {t('webhooks.eventCount', { count: endpoint.events.length })}
+                        </span>
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <EndpointStatusBadge endpoint={endpoint} wrap />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <LastDelivery endpoint={endpoint} stacked />
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {formatNumber(endpoint.consecutive_failures)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       <EndpointDialog
         open={adding}
@@ -121,5 +151,49 @@ export function WebhooksScreen() {
         onCreated={(endpoint) => router.push(routes.webhookView(endpoint.id))}
       />
     </div>
+  );
+}
+
+/** The endpoints as stacked cards on a phone; a tap opens the endpoint. */
+function EndpointCards({ endpoints }: { endpoints: WebhookEndpoint[] }) {
+  const { t, formatNumber } = useI18n();
+  return (
+    <ul
+      aria-label={t('webhooks.tableLabel')}
+      data-testid="webhook-endpoint-cards"
+      className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface md:hidden"
+    >
+      {endpoints.map((endpoint) => (
+        <li key={endpoint.id} className="border-b border-border last:border-b-0">
+          <Link
+            href={routes.webhookView(endpoint.id)}
+            data-testid={`webhook-endpoint-card-${endpoint.id}`}
+            className="flex min-w-0 items-start gap-2 px-3 py-3 hover:bg-sunken"
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span className="font-medium break-all text-primary-text">{endpoint.url}</span>
+              <span className="wrap-anywhere text-sm text-muted">
+                {endpoint.description || t('webhooks.noDescription')}
+              </span>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <EndpointStatusBadge endpoint={endpoint} wrap />
+                <span className="text-muted">
+                  {t('webhooks.eventCount', { count: endpoint.events.length })}
+                </span>
+              </span>
+              <span className="text-sm">
+                <span className="text-muted">{t('webhooks.columns.lastDelivery')}: </span>
+                <LastDelivery endpoint={endpoint} />
+              </span>
+              <span className="text-sm">
+                <span className="text-muted">{t('webhooks.columns.failures')}: </span>
+                <span className="tabular-nums">{formatNumber(endpoint.consecutive_failures)}</span>
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="mt-1 size-4 shrink-0 text-muted" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

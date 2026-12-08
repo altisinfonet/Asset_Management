@@ -37,23 +37,27 @@ export function eventText(t: (key: TranslationKey) => string, type: string): str
 /** Active, Paused by you or Paused after failures: colour plus an icon and words. */
 export function EndpointStatusBadge({
   endpoint,
+  wrap = false,
 }: {
   endpoint: Pick<WebhookEndpoint, 'status' | 'paused_reason'>;
+  /** Let the words wrap (inside a narrow table column). */
+  wrap?: boolean;
 }) {
   const t = useT();
+  const className = wrap ? 'whitespace-normal' : undefined;
   if (endpoint.status === 'active') {
     return (
-      <Badge tone="success" icon={CircleCheck} data-testid="webhook-status">
+      <Badge tone="success" icon={CircleCheck} data-testid="webhook-status" className={className}>
         {t('webhooks.endpointStatus.active')}
       </Badge>
     );
   }
   return endpoint.paused_reason === 'failures' ? (
-    <Badge tone="danger" icon={TriangleAlert} data-testid="webhook-status">
+    <Badge tone="danger" icon={TriangleAlert} data-testid="webhook-status" className={className}>
       {t('webhooks.endpointStatus.pausedFailures')}
     </Badge>
   ) : (
-    <Badge tone="neutral" icon={Pause} data-testid="webhook-status">
+    <Badge tone="neutral" icon={Pause} data-testid="webhook-status" className={className}>
       {t('webhooks.endpointStatus.pausedManual')}
     </Badge>
   );
@@ -70,25 +74,43 @@ const DELIVERY_STYLE: Record<
   cancelled: { tone: 'neutral', icon: Ban },
 };
 
-export function DeliveryStatusBadge({ status }: { status: WebhookDeliveryStatus }) {
+export function DeliveryStatusBadge({
+  status,
+  wrap = false,
+}: {
+  status: WebhookDeliveryStatus;
+  /** Let the words wrap (inside a narrow table column). */
+  wrap?: boolean;
+}) {
   const t = useT();
   const { tone, icon } = DELIVERY_STYLE[status];
   return (
-    <Badge tone={tone} icon={icon}>
+    <Badge tone={tone} icon={icon} className={wrap ? 'whitespace-normal' : undefined}>
       {t(`webhooks.status.${status}`)}
     </Badge>
   );
 }
 
 /** The outcome of the last attempt of an endpoint: a time and Delivered / Failed. */
-export function LastDelivery({ endpoint }: { endpoint: WebhookEndpoint }) {
+export function LastDelivery({
+  endpoint,
+  stacked = false,
+}: {
+  endpoint: WebhookEndpoint;
+  /** The outcome under the time (a narrow table column). */
+  stacked?: boolean;
+}) {
   const { t, formatDateTime } = useI18n();
   if (!endpoint.last_delivery_at) {
     return <span className="text-muted">{t('webhooks.nothingSent')}</span>;
   }
   const ok = endpoint.last_delivery_status === 'succeeded';
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
+    <span
+      className={
+        stacked ? 'flex flex-col items-start gap-1' : 'inline-flex flex-wrap items-center gap-2'
+      }
+    >
       <span>{formatDateTime(endpoint.last_delivery_at)}</span>
       {endpoint.last_delivery_status ? (
         <Badge tone={ok ? 'success' : 'danger'} icon={ok ? CircleCheck : CircleAlert}>

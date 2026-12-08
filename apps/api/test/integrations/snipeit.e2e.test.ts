@@ -350,6 +350,13 @@ describe.skipIf(!dbEnabled)(`Snipe-IT importer (${mode})`, { timeout: 300_000 },
       os_version: '120.0.6099.235',
       auto_update_expiration: '2030-06-01',
     });
+    // the org unit names the department, as in the Google Admin import (ED-71, founder 2026-12-08)
+    const dept = await ownerTenantSql(
+      t.tenantId,
+      `select d.name from app.asset a join app.department d on d.id = a.department_id where a.external_id = $1`,
+      [String(ASSETS)],
+    );
+    expect(dept.rows[0]?.name).toBe('Students / Grade 5');
     const six = await ownerTenantSql(
       t.tenantId,
       `select purchase_cost_minor::int as cost, warranty_end::text as w from app.asset where external_id = '6'`,

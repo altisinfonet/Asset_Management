@@ -335,7 +335,9 @@ export function customValue(
  * created twice. Checked out to a user = checked out to that person; to a location = at that location; to another
  * asset = not handed over (a reason). Custom field values go to our custom fields (the catalogue stage creates them).
  * ChromeOS devices synced by google2snipe are ordinary Snipe-IT assets: serial, model, and the Google values in
- * custom fields (org unit path, MAC address, OS version...), which arrive as custom fields here too.
+ * custom fields (org unit path, MAC address, OS version...), which arrive as custom fields here too. The org unit
+ * path also names the asset's department, as in the Google Admin import (ED-29, ED-71: founder 2026-12-08):
+ * `/Students/Grade 5` -> "Students / Grade 5", created when missing; the root unit `/` names none.
  */
 export function buildAssets(s: Source): ChildSpec {
   // the custom field columns: every Snipe-IT field that has a definition of ours
@@ -359,6 +361,7 @@ export function buildAssets(s: Source): ChildSpec {
     ['Model', 'model'],
     ['Status', 'status'],
     ['Location', 'location'],
+    ['Department', 'department'],
     ['Supplier', 'vendor'],
     ['Assigned to', 'assigned_to'],
     ['Purchase date', 'purchase_date'],
@@ -450,6 +453,7 @@ export function buildAssets(s: Source): ChildSpec {
         locationId
           ? refCell(s, vm, 'location', 'locations', locationId, locationPath(s, locationId))
           : '',
+        orgUnitDepartment(cf),
         refCell(s, vm, 'vendor', 'suppliers', supplier?.id, supplier?.name),
         assignee,
         purchased ?? '',
@@ -462,6 +466,23 @@ export function buildAssets(s: Source): ChildSpec {
     });
   }
   return spec;
+}
+
+/** The google2snipe org unit field, by its name or its db column (`Org Unit Path`, `_snipeit_org_unit_path_4`). */
+const ORG_UNIT = /org[\s_]*unit|(^|[\s_])ou[\s_]*path/i;
+
+/** The department an asset's org unit path names, the path's segments joined by " / " (empty: none). */
+function orgUnitDepartment(cf: Obj): string {
+  for (const [name, v] of Object.entries(cf)) {
+    if (!ORG_UNIT.test(name) && !ORG_UNIT.test(text(v, 'field') ?? '')) continue;
+    return (text(v, 'value') ?? '')
+      .split('/')
+      .map((p) => p.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .join(' / ')
+      .slice(0, 200);
+  }
+  return '';
 }
 
 // ---------------------------------------------------------------------------------------- licences

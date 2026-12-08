@@ -31,7 +31,7 @@ import {
 const ENFORCE = !['', '0', 'false'].includes((process.env.PERF ?? '').toLowerCase());
 // 5,000 assets with PERF=1 (a quiet machine). The default run is smaller: thousands of asset writes in a row
 // starve the partition tests of their 200 ms lock window when the files run in parallel.
-const ASSETS = ENFORCE ? 5_000 : 600;
+const ASSETS = ENFORCE ? 5_000 : 300;
 const BUDGET_MS = { fetch: 30_000, dry: 120_000, commit: 300_000 } as const;
 const limit = (b: number) => (ENFORCE ? b : b * 10);
 const logger = pino({ level: 'silent' });

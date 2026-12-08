@@ -575,56 +575,70 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
     });
 
     describe('partitions past retention', () => {
-      it('are owned and dropped by the retention role only; the current ones stay; audited', async () => {
-        await withOwnerClient(env.migratorUrl!, (c) =>
-          ensurePartitions(c, new Date('2001-01-15T00:00:00Z'), 2),
-        );
-        const owners = await withClient(env.migratorUrl!, (c) =>
-          c.query<{ relname: string; owner: string }>(
-            `select relname, relowner::regrole::text as owner from pg_class
+      it(
+        'are owned and dropped by the retention role only; the current ones stay; audited',
+        { timeout: 120_000 },
+        async () => {
+          // ensurePartitions waits at most 200 ms for its locks and gives up (the scheduler tries again on its next
+          // tick); the other files of the suite write assets at the same moment, so the test tries again too
+          for (let attempt = 1; ; attempt++) {
+            try {
+              await withOwnerClient(env.migratorUrl!, (c) =>
+                ensurePartitions(c, new Date('2001-01-15T00:00:00Z'), 2),
+              );
+              break;
+            } catch (err) {
+              if (attempt >= 100 || !/could not obtain lock/.test(String(err))) throw err;
+              await new Promise((r) => setTimeout(r, 200 + Math.random() * 300));
+            }
+          }
+          const owners = await withClient(env.migratorUrl!, (c) =>
+            c.query<{ relname: string; owner: string }>(
+              `select relname, relowner::regrole::text as owner from pg_class
             where relname in ('audit_log_2001_01', 'asset_history_2001_02', 'audit_log_default')
             order by relname`,
-          ),
-        );
-        expect(owners.rows).toEqual([
-          { relname: 'asset_history_2001_02', owner: 'app_retention' },
-          { relname: 'audit_log_2001_01', owner: 'app_retention' },
-          { relname: 'audit_log_default', owner: 'app_owner' },
-        ]);
-        await withClient(env.databaseUrl!, async (c) => {
-          expect(await sqlState(c.query('drop table app.audit_log_2001_01'))).toBe('42501');
-        });
+            ),
+          );
+          expect(owners.rows).toEqual([
+            { relname: 'asset_history_2001_02', owner: 'app_retention' },
+            { relname: 'audit_log_2001_01', owner: 'app_retention' },
+            { relname: 'audit_log_default', owner: 'app_owner' },
+          ]);
+          await withClient(env.databaseUrl!, async (c) => {
+            expect(await sqlState(c.query('drop table app.audit_log_2001_01'))).toBe('42501');
+          });
 
-        const result = await withOwnerClient(env.retentionUrl!, (c) =>
-          dropExpiredPartitions(c, { auditLogMonths: 36, assetHistoryMonths: 84 }, actor),
-        );
-        expect(result.dropped).toEqual(
-          expect.arrayContaining([
-            'asset_history_2001_01',
-            'asset_history_2001_02',
-            'audit_log_2001_01',
-            'audit_log_2001_02',
-          ]),
-        );
-        const left = await withClient(env.migratorUrl!, (c) =>
-          c.query<{ old: string | null; now: string | null }>(
-            `select to_regclass('app.audit_log_2001_01')::text as old,
+          const result = await withOwnerClient(env.retentionUrl!, (c) =>
+            dropExpiredPartitions(c, { auditLogMonths: 36, assetHistoryMonths: 84 }, actor),
+          );
+          expect(result.dropped).toEqual(
+            expect.arrayContaining([
+              'asset_history_2001_01',
+              'asset_history_2001_02',
+              'audit_log_2001_01',
+              'audit_log_2001_02',
+            ]),
+          );
+          const left = await withClient(env.migratorUrl!, (c) =>
+            c.query<{ old: string | null; now: string | null }>(
+              `select to_regclass('app.audit_log_2001_01')::text as old,
                   to_regclass('app.audit_log_' || to_char(now(), 'YYYY_MM'))::text as now`,
-          ),
-        );
-        expect(left.rows[0]!.old).toBeNull();
-        expect(left.rows[0]!.now).toMatch(/audit_log_\d{4}_\d{2}$/);
-        const audit = await withClient(env.migratorUrl!, (c) =>
-          c.query<{ detail: { dropped: string[] } }>(
-            `select detail from identity.operator_audit
+            ),
+          );
+          expect(left.rows[0]!.old).toBeNull();
+          expect(left.rows[0]!.now).toMatch(/audit_log_\d{4}_\d{2}$/);
+          const audit = await withClient(env.migratorUrl!, (c) =>
+            c.query<{ detail: { dropped: string[] } }>(
+              `select detail from identity.operator_audit
             where action = 'operator.retention.partitions_dropped' and subject = 'e2e'
             order by at desc limit 1`,
-          ),
-        );
-        expect(audit.rows[0]!.detail.dropped).toEqual(
-          expect.arrayContaining(['audit_log_2001_01']),
-        );
-      });
+            ),
+          );
+          expect(audit.rows[0]!.detail.dropped).toEqual(
+            expect.arrayContaining(['audit_log_2001_01']),
+          );
+        },
+      );
     });
 
     it('the role audit is clean, and catches a widened grant, a lost one and a partition it does not own', async () => {

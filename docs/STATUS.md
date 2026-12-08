@@ -1,10 +1,10 @@
 # Project status
 
-_Last updated: 2026-12-07 (v0.5.1 released 2026-12-07: software licences on the web and the phone, the fixes of the external test report of 2026-12-04, and released with it: 0.4.0 Cloud beta work, the operator console, Switch organisation and the first-run set-up guide, ED-58, ED-59, ED-60; 0.3.7 released in v0.5.1: web camera scanning, **Scan with camera** in the scan panel, stocktake counting and the loan desk with the browser's detector or a ZXing WebAssembly fallback, ED-57; v0.3.6: the app redesigned to the founder's design, System / Light / Dark and eight accent colours on Me, five tabs with Assets and a raised Scan button, Home counts and a 12-week trend from the new `GET /v1/assets/summary`, ED-55; v0.3.5: stocktake on the phone and the web: count a room, a saved filter or a category by scanning, several people at once, finish with mark lost or move through the asset services, the variance CSV, stocktake permissions never for the Viewer, migration 0230, ED-51, ED-52, ED-53; a checked-out asset found during a count reads "Checked out, found here" with Check in here and never a Move to where it is registered, Flag for review on the server, migration 0231, ED-54; with it the picture clean-up, ED-48; v0.3.4: loans and returns by scanning on the phone with the web desk's rules, the repair log on the phone, quick-create from an unknown scan for asset managers, the card's repairs and custody photos, every write through the retry queue, ED-49, ED-50; check-out and check-in photos on the web; v0.3.3: check out, check in and transfer from the phone with photos, Undo and a retry queue that sends an action exactly once after a dropped connection, ED-47; v0.3.2: scan a label with the phone's camera and see the asset card, not found without a leak, scan timings, ED-45; the asset's photo in the web form and page, ED-46; v0.3.1: the first M3 release: the Expo app in Expo Go, connect by address or setup QR, mobile sign-in with PKCE and rotating refresh tokens, a role-aware home, ED-44; v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
+_Last updated: 2026-12-08 (v0.5.3 released 2026-12-08: reports, the Reports overview and the dashboard widgets, with the 0.5.2 Snipe-IT importer released in it, ED-71, ED-72; v0.5.1 released 2026-12-07: software licences on the web and the phone, the fixes of the external test report of 2026-12-04, and released with it: 0.4.0 Cloud beta work, the operator console, Switch organisation and the first-run set-up guide, ED-58, ED-59, ED-60; 0.3.7 released in v0.5.1: web camera scanning, **Scan with camera** in the scan panel, stocktake counting and the loan desk with the browser's detector or a ZXing WebAssembly fallback, ED-57; v0.3.6: the app redesigned to the founder's design, System / Light / Dark and eight accent colours on Me, five tabs with Assets and a raised Scan button, Home counts and a 12-week trend from the new `GET /v1/assets/summary`, ED-55; v0.3.5: stocktake on the phone and the web: count a room, a saved filter or a category by scanning, several people at once, finish with mark lost or move through the asset services, the variance CSV, stocktake permissions never for the Viewer, migration 0230, ED-51, ED-52, ED-53; a checked-out asset found during a count reads "Checked out, found here" with Check in here and never a Move to where it is registered, Flag for review on the server, migration 0231, ED-54; with it the picture clean-up, ED-48; v0.3.4: loans and returns by scanning on the phone with the web desk's rules, the repair log on the phone, quick-create from an unknown scan for asset managers, the card's repairs and custody photos, every write through the retry queue, ED-49, ED-50; check-out and check-in photos on the web; v0.3.3: check out, check in and transfer from the phone with photos, Undo and a retry queue that sends an action exactly once after a dropped connection, ED-47; v0.3.2: scan a label with the phone's camera and see the asset card, not found without a leak, scan timings, ED-45; the asset's photo in the web form and page, ED-46; v0.3.1: the first M3 release: the Expo app in Expo Go, connect by address or setup QR, mobile sign-in with PKCE and rotating refresh tokens, a role-aware home, ED-44; v0.2.15: a polished sign-in and two-step verification; v0.2.14: categories of accessories and consumables, deleted files leave the storage, ED-43; v0.2.13: tidy filters on the asset list; v0.2.12: model stock and receiving, M2-REG-04, ED-42). Detailed story-level status lives in [05_backlog.md](05_backlog.md); this page is the
 one-screen summary._
 
 Related pages: [PLAN-OVERVIEW.md](PLAN-OVERVIEW.md) (the whole plan, which feature comes when) · [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
-[VERSION.md](VERSION.md) (version history, current 0.5.1, which includes 0.3.7 and 0.4.0) · [AUDIT.md](AUDIT.md) (quality and security audit record).
+[VERSION.md](VERSION.md) (version history, current 0.5.3, which includes 0.5.2) · [AUDIT.md](AUDIT.md) (quality and security audit record).
 
 Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 needs the founder
 
@@ -600,13 +600,14 @@ Started 2026-12-03 (Cloud first, plan decision 29). Its entries are in the 0.4.0
 ## 3c. M5 — migration, licences, reports, API 🟡
 
 Started 2026-12-07 with the licences (they come first: the Snipe-IT importer and the reports use licence seats).
-Licences released as **v0.5.1** (2026-12-07), see [VERSION.md](VERSION.md). **In progress:** **0.5.2 Snipe-IT
+Licences released as **v0.5.1** (2026-12-07); the Snipe-IT importer and reports released as **v0.5.3** (2026-12-08,
+0.5.2 inside it), see [VERSION.md](VERSION.md). **Done:** **0.5.2 Snipe-IT
 importer** (M5-SNIPE-01..05: a saved connection with an encrypted token, a rate-limited, resumable, SSRF-safe API
 client, every object type staged with a dry run and a reconciliation report, optional history, a web wizard) and
 **0.5.3 reports and dashboard** (M5-RPT-01..04: ten standard reports with CSV and Excel export, depreciation, the
 fixed-widget dashboard). Then 0.5.4 webhooks and the audit log screen, 0.5.5 API keys and the complete API.
 
-### 0.5.3 — Reports and dashboard 🟢 (built 2026-12-08, unreleased)
+### v0.5.3 — Reports and dashboard ✅ (2026-12-08)
 
 - **Stories:** M5-RPT-01, M5-RPT-02, M5-RPT-03, M5-RPT-04. Decision ED-72; verification [AUDIT.md](AUDIT.md) B.70;
   migrations 0380 and 0381; user guide [16](guides/16-reports.md).
@@ -614,16 +615,17 @@ fixed-widget dashboard). Then 0.5.4 webhooks and the audit log screen, 0.5.5 API
   assignee, asset age, warranty expiry, licence expiry, check-out history, stocktake differences, cost summary,
   loaners and overdue, depreciation; filters per report, a column chooser, sorting, pages, totals per currency (never
   added across currencies), **Export CSV** and **Export XLSX** through the export job (audited); the dashboard's **At
-  a glance** widgets (counts by status, category and place, expiring warranties and licences, overdue returns, recent
-  activity, low stock), each loaded on its own; straight-line depreciation (model months and residual %, asset months
+  a glance** widgets (counts by status, category and place, expiring warranties and licences, recent activity), each
+  loaded on its own (overdue returns and low stock are the **Needs attention** panels); the **Reports overview** (six
+  summary cards with the change against the previous period, four activity charts, every report in five groups); straight-line depreciation (model months and residual %, asset months
   and residual value, **Book value** on the asset page). Site-limited users see their sites only. Measured at 50,000
   assets: every report's first page and every widget at most 233 ms p95 (budget 500).
 - **Permissions:** new `report:read` for the Asset manager and the Auditor; the Auditor may now export.
 - **Not built:** reports on the phone (not in scope); custom reports and dashboards (v2).
 - 👤 Founder: the [0.5.3 section of m5-checklist.md](acceptance/m5-checklist.md#053-checklist-reports-and-dashboard);
-  decide whether Technicians or Viewers should get reports.
+  (decided 2026-12-08: no reports for Technicians and Viewers; the Auditor keeps exporting).
 
-### 0.5.2 — Snipe-IT importer ✅ built (2026-12-08, unreleased)
+### 0.5.2 — Snipe-IT importer ✅ (released in v0.5.3, 2026-12-08)
 
 - **Stories:** M5-SNIPE-01, -02, -03, -04, -05. Decision ED-71; verification [AUDIT.md](AUDIT.md) B.69; user guide
   [15](guides/15-migrate-from-snipe-it.md); founder checklist [m5-checklist.md](acceptance/m5-checklist.md), section
@@ -634,8 +636,8 @@ fixed-widget dashboard). Then 0.5.4 webhooks and the audit log screen, 0.5.5 API
   waited out, resumable), a dry run of the whole move through child imports of the M2 importer, import stage by stage,
   report per kind; optional check-out history (activity report) and asset files (virus-scanned). Re-runs update and
   never duplicate (crosswalk). Private, loopback and metadata addresses are refused (new outbound module).
-- **Not done / founder:** the run against a real Snipe-IT (checklist S1-S20); the dockerised Snipe-IT CI bench is not
-  built (B.69 has the evaluation; founder decides); Snipe-IT response fields the public reference does not show
+- **Not done / founder:** the run against a real Snipe-IT (checklist S1-S20); the dockerised Snipe-IT CI bench is
+  built after that run (founder 2026-12-08, ED-71 amendment); google2snipe's org unit names the department; Snipe-IT response fields the public reference does not show
   (users, seats, activity rows) are read defensively and unverified against a live instance.
 
 ### v0.5.1 — Software licences ✅ (2026-12-07)
@@ -689,7 +691,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
 - [ ] ADRs still marked PROPOSED: 0003 (module boundaries & API conventions), 0004 (platform services),
       0005 (asset registry), 0006 (files & scanning), 0007 (labels), 0008 (accessories & consumables),
       0009 (repairs, notifications, views, export), 0011 (loaner pools), 0012 (mobile authentication). ADR 0001 and 0002 are accepted.
-- [ ] Snipe-IT importer (0.5.2, ED-71, B.69): run the M5 checklist section 0.5.2 against a real or demo Snipe-IT; decide whether to build the dockerised Snipe-IT CI bench (nightly) and how two Snipe-IT instances in one organisation should be told apart.
+- [ ] Snipe-IT importer (0.5.2, ED-71, B.69): run the M5 checklist section 0.5.2 against a real or demo Snipe-IT (then the nightly dockerised bench is built; two instances in one organisation share the `snipeit` source, accepted 2026-12-08).
 - [ ] Product name and primary colour (placeholders "Asset Tracker", teal since v0.2.7) — before M3 store testing (F-30).
 
 **Hardware / data for M2 acceptance**

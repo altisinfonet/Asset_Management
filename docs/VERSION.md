@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.5.1** (software licences on the web and the phone; the first Cloud beta pieces: operator console, Switch organisation, set-up guide, data export, database roles; web camera scanning; the fixes of the external test report). Tag `v0.5.1`; see the entry below for the commit.
+**Current version: 0.5.3** (reports, the Reports overview and the dashboard widgets; released with it: the 0.5.2 Snipe-IT importer). Tag `v0.5.3`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,9 +44,10 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.5.3) - Reports and dashboard
+## 0.5.3 - 2026-12-08 - Reports and dashboard (with the 0.5.2 Snipe-IT importer)
 
-Milestone M5 (M5-RPT-01..04). Decision ED-72; verification [AUDIT.md](AUDIT.md) B.70; migrations 0380 and 0381; user
+Milestone M5 (M5-RPT-01..04), tagged `v0.5.3`. It also releases the work listed below under 0.5.2: it shares `main`
+with this release and was never tagged on its own, so `v0.5.3` is its release too. Decision ED-72; verification [AUDIT.md](AUDIT.md) B.70; migrations 0380 and 0381; user
 guide [16](guides/16-reports.md); founder checklist
 [m5-checklist.md](acceptance/m5-checklist.md#053-checklist-reports-and-dashboard).
 
@@ -103,9 +104,9 @@ guide [16](guides/16-reports.md); founder checklist
   report: icon, name, a one-line description and a chevron, in two balanced columns from tablet width (one on a phone),
   no more cut-off descriptions. Web only.
 
-## Unreleased (in 0.5.2) - Snipe-IT importer
+## 0.5.2 - released in 0.5.3 (2026-12-08) - Snipe-IT importer
 
-Milestone M5, second release (M5-SNIPE-01..05), not tagged yet. Decision ED-71; verification [AUDIT.md](AUDIT.md)
+Milestone M5, second release (M5-SNIPE-01..05); never tagged on its own: released with `v0.5.3`. Decision ED-71; verification [AUDIT.md](AUDIT.md)
 B.69; user guide [15](guides/15-migrate-from-snipe-it.md); founder checklist
 [m5-checklist.md](acceptance/m5-checklist.md#052-checklist-snipe-it-importer). Migration 0360.
 

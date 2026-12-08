@@ -281,6 +281,9 @@ describe.skipIf(!dbEnabled)('registry contract (live)', () => {
     await hit('getAssetSummary', 'GET', '/v1/assets/summary', 200);
     await hit('getAsset', 'GET', `/v1/assets/${asset.body.id}?expand=model`, 200);
     await hit('getAsset', 'GET', `/v1/assets/${uuid()}`, 404);
+    // M5-RPT-04 (ED-72): the book value, computed on read
+    await hit('getAssetDepreciation', 'GET', `/v1/assets/${asset.body.id}/depreciation`, 200);
+    await hit('getAssetDepreciation', 'GET', `/v1/assets/${uuid()}/depreciation`, 404);
     const asset2 = await hit('updateAsset', 'PATCH', `/v1/assets/${asset.body.id}`, 200, {
       body: { name: 'Renamed', custom_data: { ram_gb: 32 } },
       ifMatch: etag(asset),

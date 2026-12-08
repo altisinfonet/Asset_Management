@@ -44,6 +44,45 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.5.5) - API keys and the complete API
+
+Milestone M5, not released yet. The complete API: M5-API-03..05, decision ED-76, verification [AUDIT.md](AUDIT.md)
+B.74, no migration, user guide [20](guides/20-use-the-api.md), developer docs [developers/](developers/README.md),
+founder checklist [m5-checklist.md](acceptance/m5-checklist.md#055-checklist-developer-docs).
+
+### Added
+
+- **Complete API: every screen action is an API operation** (M5-API-03, ED-76): a CI check (UI-API parity,
+  `scripts/ci/ui-api-parity.mjs`) reads every API call of the web app and fails when one is not a documented operation
+  of the contract; the list is kept as the manifest `apps/web/src/lib/ui-actions.ts` (271 actions over 301
+  operations, none missing). So a script with an API key can do whatever a person can do on screen.
+- **Complete API: examples for every operation** (M5-API-04): the contract (`GET /v1/openapi.json`) has an example
+  request body and an example answer for every operation, a curl sample (`x-codeSamples`), and for every error code
+  what it means and how to fix it (`x-problem-codes.<code>.fix`). All examples are checked against their schemas.
+- **Complete API: conformance suite** (M5-API-05): an automated test walks every operation and checks the API
+  conventions on each (error documents, `401`/`403`/`404`/`422`/`400`, pagination, `ETag` and `If-Match`,
+  `Idempotency-Key` replay, bulk results, an audit entry for every change and an event for every new record).
+- **Developer docs** (M5-API-04): [`docs/developers/`](developers/README.md), in plain English with curl, PowerShell
+  and Node examples: getting started, authentication (sessions and API keys), pagination, ETag and If-Match,
+  Idempotency-Key, errors (the full catalogue with fixes), webhooks (verification samples in guide 18), the API
+  changelog and a **12-month deprecation policy**. Guide [20](guides/20-use-the-api.md) is the short version for the
+  administrator who connects a script.
+- **Developer docs: Postman collection and HTML reference** (M5-API-04): a Postman (v2.1, Insomnia imports it too)
+  collection with one request per operation, generated from the contract
+  (`docs/developers/asset-tracker.postman_collection.json`); a self-contained HTML reference built by
+  `node docs/engineering/tools/build-api-reference.mjs` (kept as a CI artifact; not published yet).
+- **Developer docs: TypeScript client ready to publish** (M5-API-04): `@assettracker/api-client` has a README and the
+  package fields for npm, and a new `apiKey` option for scripts. Not published yet (founder decision, ED-76).
+
+### Changed
+
+- **Complete API:** the contract says what `GET /v1/imports/{id}/rows` does: pages of 1 to 500 rows, 100 by default
+  (it said 1 to 200, 50).
+- **Complete API:** CI now fails when `openapi.yaml`, `API.md`, the error catalogue or the Postman collection is not
+  what its generator makes.
+
+---
+
 ## 0.5.4 - 2026-12-08 - Webhooks and the audit log screen
 
 Milestone M5, tagged `v0.5.4`. Webhooks: M5-HOOK-01..03, decision ED-74, verification [AUDIT.md](AUDIT.md) B.72, migration 0420, user

@@ -3649,6 +3649,40 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   test); full mock e2e **1106/1106** with `a11y-webhooks.spec.ts` (32: no sideways scroll of the page or a table box
   at 390, 768 and 1024 px, light and dark, axe); turbo **24/24**; `format:check` clean.
 
+### B.74 The complete API (M5-API-03..05) - 2026-12-08 (unreleased, in 0.5.5)
+
+- **Scope:** the UI-API parity gate (`scripts/ci/ui-api-parity.mjs`, manifest `apps/web/src/lib/ui-actions.ts`
+  derived from the web's typed-client calls and downloads, CI `check` job); examples, curl samples and problem fixes
+  for every operation (`[M5-API-DOCS]` block of `gen.mjs`); developer docs `docs/developers/` and guide 20; the
+  generated error catalogue and Postman collection (`gen-dev-docs.mjs`, `--check` in CI); the HTML reference
+  (`build-api-reference.mjs`, Redocly CLI 2.79.0 through `npx`, CI artifact, not published); `packages/api-client`
+  publish-ready with an `apiKey` option (not published); the conformance suite `apps/api/test/conformance`; decision
+  ED-76. No migration. Contract via `gen.mjs` (217 paths, 301 operations, unchanged; 1.1 MB -> 1.5 MB with the
+  examples), API.md and api-client regenerated (`--check` and `generate:check` clean). Built in parallel with API keys
+  and rate limits (ED-75, B.73).
+- **Contract checks:** Redocly lint (recommended rules, which validate every example against its schema): valid, no
+  warning (a first run flagged a hand-written check-in example with a field the schema does not have; fixed).
+  `apps/api/src/openapi/examples.test.ts` (5): a curl sample on all 301 operations, a schema-valid example on all 119
+  JSON request bodies (declared, writable fields only) and all 262 JSON success answers, a fix for all 62 problem codes,
+  no key- or secret-shaped value.
+- **UI-API parity:** 271 web actions over 301 operations, **no action without an operation**; the 30 operations no
+  screen calls are API-only (mobile sign-in, API keys, probes, a few API-only reads and bulk calls; `--report`).
+- **Conformance suite** (13 tests, every operation): 284 unauthenticated `401` problems, 183 Viewer `403 forbidden`,
+  154 unknown-id `404`s, 98 `422` with `errors[]` at the broken field, 98 broken-JSON `400`s, 25 creates from the
+  contract's own examples (24 with the Idempotency-Key replay and reuse), 18 missing-key `400`s, 48 lists paged (26
+  over several pages), 29 ETag GETs and 48 If-Match `428`/`412` checks, 6 bulk operations, 93 writes with their audit
+  row, 57 creates with their outbox event, and no undocumented status. Exemptions: 1 (ETag of a Snipe-IT run) plus 5
+  creates without an outbox event of their own (by design, ED-76). **About 26 s direct, 22 s pooled** in the full run.
+- **Found and fixed:** the import rows list pages by 1-500 (default 100), the contract said 1-200 (50): the contract
+  now says what the API does. The typed client could not send an API key (`apiKey` added, unit test). CI did not check
+  that `openapi.yaml` and API.md match their generators (added). The suite's own first runs also showed examples that
+  could not work live (accessory and consumable categories of the wrong kind, a stocktake without a scope, a custom
+  field key change, an import template without columns): fixed through `EXAMPLE_OVERRIDES`.
+- **Tests:** API unit **983**; API e2e on the own compose project `atapi` (ports 61601-61609: the requested
+  58601-58609 lie in a Windows excluded port range, 58540-58639; `-p` and `--env-file` every time, `down -v` after):
+  **1104/1104 direct and 1104/1104 through PgBouncer, no skipped test** (`assert-no-skips`); web unit **1296**;
+  api-client 16; turbo `lint typecheck test build` 24/24; `pnpm format:check` clean; mock web e2e **1106/1106**.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

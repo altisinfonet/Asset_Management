@@ -75,6 +75,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-70 | Bug report 2026-12-04, layout on phones and tablets (0.5.1, AUDIT B.68): from 1024 to 1279 px the sidebar starts as the 56 px rail, a choice kept per range (`at-sidebar-tablet`); a DataTable pins its trailing action column to the end edge, is its own stacking context and, below 768 px, has no height of its own; tabs never wrap; a dialog's body scrolls under a pinned header and close button; below 640 px the breadcrumb is a back arrow and the current name, the theme is in the user menu and the asset filters fold behind **Filters** | M5 | web only; no contract change |
 | ED-73 | The audit log screen (0.5.4, M5-AUD-01/02, AUDIT B.71): `GET /v1/audit-log` served (keyset, filters incl. `actor_type`, `actor_name` / `entity_name` as they are now, the diff redacted again on read), `GET /v1/audit-log/facets` (loose index scans), export `resource: audit_log` (CSV/XLSX, sensitive read); the organisation's audit retention in `tenant.settings.audit_log` (`null` = the service maximum, 36 months; founder question on the default and the M6 tiers) enforced per organisation by row deletion under its own RLS context as `app_retention`, which writes `audit_log.purged` in the same transaction (new INSERT grant on the audit log parent); `app_user` still cannot delete | M5 | migration 0400 (export resource, `audit_log_action_idx`, the grant); contract tag Audit (3 new operations, `AuditEntry` names, `actor_type`), API.md, api-client, web mock |
 | ED-74 | Outgoing webhooks (0.5.4, M5-HOOK-01..03, AUDIT B.72): endpoints with an event filter and an envelope-encrypted secret shown once (create, rotate; no Idempotency-Key), fan-out from the outbox relay in its transaction, `v1=` HMAC-SHA256 over `timestamp.body`, one job per attempt with 1 min x 5^n backoff (8 attempts, about 24 h), auto-pause with a notification, SSRF guard of ED-71 at save and on every connection (no redirects), `webhook_delivery` partitioned monthly (3 months), replay, rotation with an overlap (`v1=new,v1=old`); permission `webhook:manage` (org-only); six founder questions | M5 | migration 0420; contract tag Webhooks (13 operations), API.md, api-client, web mock; guide 18 |
+| ED-76 | The complete API (0.5.5, M5-API-03..05, AUDIT B.74): the UI-API parity gate derives the web's actions from its typed-client calls (manifest `apps/web/src/lib/ui-actions.ts`, `scripts/ci/ui-api-parity.mjs` in the CI `check` job); every operation gets a generated example request and answer, a curl sample and every problem code a fix (`[M5-API-DOCS]` in gen.mjs); developer docs in `docs/developers/` (one home) with guide 20 as the entry for administrators; generated error catalogue, Postman collection (v2.1) and a self-contained HTML reference (Redocly, not published); the api-client publish-ready with an `apiKey` option (not published); a 12-month deprecation policy from 0.5.5; the conformance suite walks every operation from the contract's metadata with an explicit exemption list; six founder questions | M5 | no migration; contract: examples, `x-codeSamples`, `x-problem-codes.*.fix`, `info`, `listImportRows` limit 1-500; API.md, api-client; guide 20 |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -3083,3 +3084,88 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      outbox payload is ids only by design). Recommendation: keep; the guide says so.
   6. Only Administrators manage webhooks (no new role). Recommendation: keep.
 - **Milestone.** M5 (0.5.4).
+
+## ED-76. The complete API: UI-API parity, examples and developer docs, the conformance suite
+
+- **Context** (M5-API-03..05, 0.5.5, AUDIT B.74). The Cloud beta's customers ask to script what they do on screen
+  (helpdesk syncs, nightly lists, bulk changes). That is only true if every screen action is an API operation, the
+  contract tells a newcomer how to call it, and the API keeps its conventions on every operation, not only on the ones
+  a test happened to cover. API keys and rate limits (M5-API-01/02) are built in parallel (ED-75).
+- **Decision** (0.5.5).
+  - **UI-API parity is derived, not declared.** `scripts/ci/ui-api-parity.mjs` reads every typed-client call of the
+    web app (`.GET('/v1/...')` and the other verbs, a path literal or a `const` of the same file; a path built at
+    run time is refused) and every plain download (`download` / `fetch` of a `/v1/` literal), matches each to an
+    operation of the contract and writes the manifest `apps/web/src/lib/ui-actions.ts` (operationId, method, path,
+    files). CI (`check` job) fails on a call without an operation, a stale manifest or an operationId the contract
+    lost; the manifest's operationIds are typed `keyof operations`, so the web typecheck catches a removed operation
+    too. A hand-written manifest was rejected: it drifts. At 0.5.5 the web makes 271 distinct calls over 301
+    operations and none is undocumented (the typed client already made an undocumented call impossible to compile;
+    the gate adds the downloads and keeps it so). The 30 operations no screen calls are API-only by design (mobile
+    sign-in, API keys until their screen, probes); `--report` lists them.
+  - **Examples are generated, overridable.** The `[M5-API-DOCS]` block of `gen.mjs` builds an example for every JSON
+    request body and every JSON success answer from the schemas (realistic values by property name, by the named
+    schema, by format and pattern; made-up ids `0193c1a0-...`, `example.org` addresses, nothing that looks like a key
+    or a secret), keeps every example already written next to an operation, and takes hand-written ones from
+    `EXAMPLE_OVERRIDES` (by operationId). Every operation gets an `x-codeSamples` curl sample using `$AT_BASE_URL` and
+    `$AT_API_KEY` (or the session cookie for self-service and operator operations), with the `Idempotency-Key` and
+    `If-Match` headers when they are required. A unit test (`apps/api/src/openapi/examples.test.ts`) validates every
+    example against its schema; Redocly's lint (CI) does too. The contract grew from 1.1 MB to 1.5 MB.
+  - **Error catalogue.** Every problem code gets a `fix` in `x-problem-codes` (gen.mjs refuses a code without one);
+    `docs/developers/errors.md` carries the generated table (HTTP, code, meaning, fix) under a hand-written guide to
+    the problem document. The `Problem` schema's description points at it.
+  - **One home for developer docs: `docs/developers/`** (getting started, authentication, pagination, ETag and
+    If-Match, Idempotency-Key, errors, webhooks, the API changelog, the deprecation policy), in plain English with
+    curl, PowerShell and Node examples; webhook signature samples stay in guide 18 (linked, not copied). Guide **20**
+    is the short entry for the administrator who sets an integration up. Linked from `docs/API.md` and the guides
+    README. The auth page describes API keys as built in M1 (bearer `<prefix>.<secret>`, scopes within the creator's
+    permissions, shown once, hashed, audited as `api_key`) and marks "Scopes and expiry" and "Rate limits" as planned
+    for M5-API-01/02 (`[M5-API-KEYS]` comments), to be reconciled when those merge.
+  - **Generated artifacts, CI-checked.** `docs/engineering/tools/gen-dev-docs.mjs` writes the error catalogue and a
+    Postman collection v2.1 (`docs/developers/asset-tracker.postman_collection.json`: a folder per tag, one request per
+    operation, bearer `{{apiKey}}` at the collection, `{{$guid}}` idempotency keys, `{{etag}}`; deterministic ids);
+    Insomnia imports the same file. `build-api-reference.mjs` lints the contract and builds a self-contained Redoc
+    page (`--inlineBundle`, no CDN script) with the Redocly CLI pinned at 2.79.0 through `npx` (no new repository
+    dependency, so pnpm's minimumReleaseAge is untouched). CI checks that `openapi.yaml`, API.md, the catalogue and
+    the collection are what the generators make, and keeps the HTML page as a 7-day build artifact.
+  - **TypeScript client publish-ready, not published.** `packages/api-client`: README, keywords, `files` with the
+    README, `exports` of `./package.json`, `engines`, `publishConfig.access: public`, `prepublishOnly` (types match
+    the contract, build, tests), `license: UNLICENSED` and `private: true` until the founder decides. New option
+    `apiKey` (string or function) sends `Authorization: Bearer` on every request, so a script can use the client; the
+    web and the phone do not set it.
+  - **Deprecation policy** (`docs/developers/deprecation-policy.md`): `/v1` changes only additively; a breaking change
+    is announced with `deprecated: true` in the contract, the changelog and the release notes, `Deprecation` /
+    `Sunset` headers where possible and a mail to organisations whose keys used it, and keeps working for at least 12
+    months; security fixes are the only exception. Applies from 0.5.5.
+  - **Conformance suite** (`apps/api/test/conformance`, in both e2e modes): reads the contract's own metadata and
+    checks, on every operation it applies to, 401 problems without a credential, 403 for a Viewer lacking
+    `x-permission`, 404 for an unknown id, 422 `errors[]` pointing at a wrong-typed field, 400 for broken JSON, every
+    create with its own example (ids replaced by records the suite made, unique fields made unique) and the
+    Idempotency-Key replay and reuse, 400 without a required key, pagination (bounds, garbled cursor, pages of 2 to the
+    end without duplicates, stable first page), weak ETags and 428/412 on PATCH and DELETE (nothing changed), bulk
+    item results and summary, an audit row per successful write (by request id) and an outbox event per create, and
+    that every status it provoked is documented. Exemptions are explicit (`exemptions.ts`, with the reason and the
+    suite that covers it instead); a list or GET whose path cannot be pointed at a record fails instead of being
+    skipped. About 10-25 s per mode.
+- **Gaps found and closed.** (1) The per-row results of an import (`GET /v1/imports/{id}/rows`) page by 1-500 rows,
+  default 100, while the contract said 1-200, default 50 (the suite's `limit=201` was answered): the contract now says
+  what the API does (the web asks for 100). (2) The typed client could not send an API key: `apiKey` added. (3) No CI
+  step checked that `openapi.yaml` and `API.md` matched their generators: added. (4) Five creates (API keys, users,
+  integration connections, webhook endpoints, asset receipts) write no outbox event of their own: by design (access
+  and configuration records, or events per asset received); recorded as exemptions. No web action without an
+  operation was found.
+- **Founder questions** (each with a recommendation; built as recommended where something had to be built):
+  1. **Publish the docs site?** The HTML reference is built in CI but published nowhere (no domain). Recommendation:
+     publish it with the marketing site at launch (M6-GTM), for example `docs.<domain>/api`; until then share the
+     CI artifact or the Postman file with a partner who asks.
+  2. **Publish the npm package?** `@assettracker/api-client` is ready. Recommendation: publish at the Cloud launch
+     under an npm organisation you own (`@assettracker` must be registered first) with the MIT licence (a client
+     library is easier to adopt when permissive; the server stays proprietary); keep `private: true` until then.
+  3. **Deprecation promise of 12 months from 0.5.5** while the product is still `0.x`. Recommendation: keep (partners
+     build on it now); the only exception is security.
+  4. **Mail to organisations about a deprecation** needs per-key usage by operation, which is not recorded today
+     (only `last_used_at`). Recommendation: record it when the first deprecation is planned, not before.
+  5. **A Python client** (backlog "Could"). Recommendation: not now; the Postman collection and the examples cover
+     scripting; generate one from the contract if a partner asks.
+  6. **Contract size** (1.5 MB with the examples; `GET /v1/openapi.json` serves it, cached). Recommendation: keep; the
+     examples are what newcomers read first.
+- **Milestone.** M5 (0.5.5).

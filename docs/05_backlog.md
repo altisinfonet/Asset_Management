@@ -1462,12 +1462,12 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 - **M5-API-02** - Rate limiting. Size: M - Owner: Claude - Deps: M5-API-01
   - [ ] Per-tenant limits by tier (Free 60, Starter 120, Pro 600 requests/min as configuration) via Redis, with `RateLimit-*` headers and 429 problem responses; Self-hosted unlimited by default.
 - **M5-API-03** - UI-API parity gate. Size: M - Owner: Claude - Deps: M1-PLAT-03
-  - [ ] CI check enumerates UI actions (declared in a manifest used by the web app) and fails if any lacks an OpenAPI operation; gaps found are filled in this story.
+  - [x] CI check enumerates UI actions (declared in a manifest used by the web app) and fails if any lacks an OpenAPI operation; gaps found are filled in this story. (0.5.5, ED-76, B.74: the manifest is derived from the web's typed-client calls and downloads, `scripts/ci/ui-api-parity.mjs`; 271 actions, no gap; the contract gap found by the conformance suite, the import rows page size, is fixed)
 - **M5-API-04** - OpenAPI polish and developer docs. Size: M - Owner: Claude - Deps: M5-API-03
-  - [ ] Examples for every operation, error catalogue, auth guide, pagination/idempotency/ETag guides, webhook verification samples (Node, Python, PowerShell), published docs site, Postman/Insomnia collection, TypeScript client published (OpenAPI-generated Python client is a Could).
-  - [ ] Changelog and a 12-month deprecation policy page.
+  - [x] Examples for every operation, error catalogue, auth guide, pagination/idempotency/ETag guides, webhook verification samples (Node, Python, PowerShell), published docs site, Postman/Insomnia collection, TypeScript client published (OpenAPI-generated Python client is a Could). (0.5.5, ED-76, B.74: all built in `docs/developers/`; the HTML reference is built but not published and the TypeScript client is publish-ready but not published: founder questions 1 and 2 of ED-76; no Python client)
+  - [x] Changelog and a 12-month deprecation policy page. (0.5.5, ED-76: `docs/developers/changelog.md`, `docs/developers/deprecation-policy.md`)
 - **M5-API-05** - API conformance suite. Size: M - Owner: Claude - Deps: M5-API-03
-  - [ ] Automated conformance tests assert on every resource: RFC 9457 errors, cursor pagination, ETag/If-Match, `Idempotency-Key` where specified, bulk semantics, audit and outbox emission.
+  - [x] Automated conformance tests assert on every resource: RFC 9457 errors, cursor pagination, ETag/If-Match, `Idempotency-Key` where specified, bulk semantics, audit and outbox emission. (0.5.5, ED-76, B.74: `apps/api/test/conformance`, data-driven from the contract, explicit exemptions)
 - **M5-API-06** - Isolation suite extension. Size: M - Owner: Claude - Deps: M5-API-01, M5-HOOK-02, M5-RPT-01
   - [ ] Suite covers API-key auth (a key from tenant A against tenant B ids), webhook SSRF fixtures, report views (security_invoker verified), Snipe-IT import rows, and webhook delivery partitions (direct-partition test); direct and pooled passes green.
 

@@ -244,3 +244,33 @@ User guide [18](../guides/18-webhooks.md). About 30 minutes.
 | 17  | Sign in as `admin@acme.example` (Asset manager), then `viewer@acme.example` | No **Webhooks** under Settings; `/settings/webhooks` says you do not have access | |
 | 18  | On a phone or a narrow window (about 390 px): the list, the add dialog with the secret, an endpoint page with its log | Everything fits; long URLs and bodies wrap or scroll inside their box, the page never scrolls sideways; light and dark both readable | |
 | 19  | **Delete** the endpoint (confirm) | It disappears from the list; webhook.site gets nothing more | |
+
+## 0.5.5 checklist: developer docs
+
+The API reference, the Postman collection and the developer docs (M5-API-03..05, ED-76). Guide
+[20](../guides/20-use-the-api.md), developer docs [developers/](../developers/README.md). About 20 minutes. Needs
+Node.js on this PC and, for steps 5 to 8, Postman (the free desktop app; Insomnia works too).
+
+- Written for **version 0.5.5** (unreleased). Before it (AUDIT B.74) the conformance suite walked every operation of
+  the API directly and through PgBouncer, and the UI-API parity check found no screen action without an operation.
+- Bring the stack up to date first: `git pull`, then `docker compose up -d --build` (no migration).
+- The API answers at `http://localhost:3001/v1/...` (the web app forwards it) and at `http://localhost:3000/v1/...`.
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do this | Expected | OK / Not OK, note |
+| --- | ------- | -------- | ----------------- |
+| 1   | In the repository: `node docs/engineering/tools/build-api-reference.mjs` (the first run downloads the Redocly tool, about a minute) | It ends with `API reference: build\api-reference\index.html (... KB)`; no lint error | |
+| 2   | Open `build\api-reference\index.html` in the browser (double-click; no server) | The **Asset Tracker API** reference: the areas on the left (Auth, Assets, Custody, ... Webhooks), a search box. Works with the network off (try airplane mode) | |
+| 3   | Open **Custody > Check out an asset** | The description, the permission, the parameters (`Idempotency-Key` required), an **example request** (`person_id`, `expected_return`, `note`), the **responses** with an example answer, and a **curl** sample | |
+| 4   | Search `checkout`, then open any **422** answer and the `Problem` schema | The search finds it; the problem example has `type`, `title`, `status`, `code`; the schema says where the error catalogue is | |
+| 5   | Make an API key. Sign in to http://localhost:3001 as `owner@acme.example`. If **Settings > API keys** is there, add a key named `Checklist` with the scope **asset:read** and copy it. If it is not there yet, open the browser's developer tools (F12) > **Console** and paste: `const me = await (await fetch('/v1/auth/me')).json(); const r = await fetch('/v1/api-keys', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': me.csrf_token }, body: JSON.stringify({ name: 'Checklist', scopes: ['asset:read'] }) }); (await r.json()).secret` | A key like `Ab3dE5fG7hJ9.xxxxxxxx...` (shown once: copy it) | |
+| 6   | Postman: **Import** > the file `docs\developers\asset-tracker.postman_collection.json` | A collection **Asset Tracker API** with a folder per area and about 300 requests | |
+| 7   | Collection > **Variables**: `baseUrl` = `http://localhost:3001`, `apiKey` = the key of step 5; **Save**. Open **Assets > List assets**, **Send** | `200` with `data` (the demo assets) and `page.next_cursor` | |
+| 8   | Open **Locations > Create location**, **Send** (the example body) | `403` with `"code": "forbidden"`: the key has only `asset:read`. The body is a problem document with `request_id` | |
+| 9   | PowerShell: `$h = @{ Authorization = "Bearer <the key>" }; Invoke-RestMethod -Uri "http://localhost:3001/v1/assets?limit=2" -Headers $h` | Two assets. Then the page loop of [pagination](../developers/pagination.md#read-every-page) with `$env:AT_BASE_URL = "http://localhost:3001"`: it prints the number of demo assets | |
+| 10  | Read [getting started](../developers/getting-started.md) and [errors](../developers/errors.md) | Plain English; the catalogue at the end of errors has a "How to fix it" for every code | |
+| 11  | Revoke the key: in **Settings > API keys** (when there), or in the console: `await fetch('/v1/api-keys/<id>', { method: 'DELETE', headers: { 'x-csrf-token': me.csrf_token } })` with the id of step 5's answer; then **Send** step 7 again | `401` `unauthorized` | |
+| 12  | Decide the founder questions 1 and 2 of ED-76 ([decisions.md](../engineering/decisions.md)): publish the docs site, publish the npm package | Your decision noted here | |

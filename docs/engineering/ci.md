@@ -23,8 +23,8 @@ runs are never cancelled. Caching: the pnpm store (key = lockfile hash), the Tur
 
 | Job (check name)                                       | Proves                                                                                                                                                                                  |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Lint, typecheck, test, build`                         | Every migration after 0260 is expand-only or a verified, marked contract step (migration classifier, section 7); Prettier, ESLint (including the module-boundary and database-client import rules), typecheck, unit tests, build of every package, web static export without forbidden features (ADR 0002) |
-| `API e2e + tenant isolation (Postgres 16)` and `(... 18)` | Migrations apply twice (second is a no-op), schema lint and role audit, Prisma `schema.prisma` has not drifted (Postgres 18), the isolation and e2e suites pass DIRECT and THROUGH PgBouncer 1.26.1 (with the negative control), with every environment variable set so that **no test is skipped** (`scripts/ci/assert-no-skips.mjs`), against Mailpit for the mail path; the bootstrap CLI and seed are idempotent |
+| `Lint, typecheck, test, build`                         | Every migration after 0260 is expand-only or a verified, marked contract step (migration classifier, section 7); the contract and its generated docs are current and every web API call is a documented operation (UI-API parity), the contract lints and the HTML API reference builds (section 8); Prettier, ESLint (including the module-boundary and database-client import rules), typecheck, unit tests, build of every package, web static export without forbidden features (ADR 0002) |
+| `API e2e + tenant isolation (Postgres 16)` and `(... 18)` | Migrations apply twice (second is a no-op), schema lint and role audit, Prisma `schema.prisma` has not drifted (Postgres 18), the isolation and e2e suites (including the API conformance suite over every operation, section 8) pass DIRECT and THROUGH PgBouncer 1.26.1 (with the negative control), with every environment variable set so that **no test is skipped** (`scripts/ci/assert-no-skips.mjs`), against Mailpit for the mail path; the bootstrap CLI and seed are idempotent |
 | `Mobile app (Expo)`                                    | The Expo app (`apps/mobile`): its workspace packages build, typecheck, ESLint, unit tests (jest-expo), one React / React Native in the graph, every native dependency bundled in Expo Go of the SDK (`check:expo-go`), `expo install --check`, and the Android and iOS bundles export |
 | `Image build (api runtime)`                            | The runtime image builds from the monorepo root, once; the same image is used by the next three jobs                                                                                   |
 | `Compose smoke`                                        | `docker compose up` with the image, `/readyz` becomes ready (database reachable, every migration applied), `GET /v1/health` is ok, unauthenticated `/v1/auth/me` is 401, the seeded demo Viewer signs in and reads `/v1/assets` (one authenticated call), `/metrics` is not served publicly and ops port 9464 is not published, worker and scheduler become healthy, `down -v` |
@@ -264,3 +264,78 @@ COMPOSE_PROJECT=atrel ENV_FILE=ports.env scripts/ci/upgrade-test.sh    # ports.e
 
 A red run means a migration broke the previous release (split it), or the release being upgraded from has a known
 contract with this one (0.3.6 to 0.4.0: migration 0240, AUDIT B.61); the nightly run turns green once 0.4.0 is tagged.
+
+## 8. Contract, developer docs and UI-API parity (M5-API-03..05, ED-76)
+
+Three gates keep the API, its documentation and the screens in step. All three are data-driven from
+`docs/engineering/openapi.yaml`, so a new operation is covered without editing a test.
+
+### Contract and developer docs are current (`Lint, typecheck, test, build`)
+
+The step "Contract and developer docs are current; UI-API parity" fails when a generated file was not regenerated
+after a change of `docs/engineering/tools/gen.mjs`:
+
+| Check                                                    | Fix                                                         |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| `openapi.yaml` differs from what `gen.mjs` makes          | `node docs/engineering/tools/gen.mjs docs/engineering/openapi.yaml` |
+| `docs/API.md` is stale                                    | `node docs/engineering/tools/gen-api-md.mjs`                 |
+| `docs/developers/errors.md` (error catalogue) or the Postman collection is stale | `node docs/engineering/tools/gen-dev-docs.mjs` |
+| `packages/api-client/src/generated/schema.ts` is stale (the package's unit test) | `pnpm --filter @assettracker/api-client generate` |
+
+The next step, "API reference (lint and HTML build)", lints the contract with Redocly (`@redocly/cli@2.79.0`, through
+`npx`; the recommended rules also validate every example against its schema) and builds the self-contained HTML
+reference (`node docs/engineering/tools/build-api-reference.mjs` -> `build/api-reference/index.html`), kept as the
+`api-reference` artifact for 7 days. It is not published anywhere.
+
+The API unit test `apps/api/src/openapi/examples.test.ts` checks that every operation has a curl sample, every JSON
+request body and success answer an example that is valid against its schema (request examples use declared, writable
+fields only), every problem code a fix text, and that no example looks like a real key or secret.
+
+### UI-API parity (`scripts/ci/ui-api-parity.mjs`)
+
+**The rule:** every action the web app can perform is a documented API operation. Nothing on a screen may call an
+endpoint the contract does not describe, so a script with an API key can do whatever a person can do on screen.
+
+The list of UI actions is **derived from the code**, so it cannot drift: the script reads every call the web app makes
+through the typed client (`http().GET('/v1/...')`, `.POST(...)`, ... in `apps/web/src`, tests and mocks excluded;
+a path may also be a `const` of the same file) and every plain file download (`download('/v1/...')`,
+`fetch('/v1/...')`), and matches each to an operation of the contract. The result is the manifest
+`apps/web/src/lib/ui-actions.ts` (operationId, method, path, the files that call it). The web app type-checks each
+`operationId` against the generated client (`keyof operations`), and a web unit test checks the manifest's files exist.
+
+CI fails when:
+
+- a web API call has no OpenAPI operation (add it to `gen.mjs`, or do not call it);
+- a typed call builds its path at run time (use the path template);
+- the manifest is stale (a call was added, moved or removed): run `node scripts/ci/ui-api-parity.mjs --write` and
+  commit `apps/web/src/lib/ui-actions.ts`;
+- a manifest action names an operation the contract no longer has.
+
+`node scripts/ci/ui-api-parity.mjs --report` also lists the operations no screen calls (API only, not an error: the
+mobile sign-in, API keys until their screen, health and version, ...). At 0.5.5: 271 web actions over 301 operations,
+no gap.
+
+### API conformance suite (`apps/api/test/conformance`, part of the API e2e jobs)
+
+`conformance.e2e.test.ts` walks every operation of the contract against the real app and database (direct and through
+PgBouncer, like every e2e suite) and checks the conventions generically, from the contract's own metadata:
+
+| Check                 | What every operation it applies to must do                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| unauthenticated       | no credential: `401`, `application/problem+json` with `type` = `<base>/<code>`, `title`, `status`, `code`, `request_id` = the `X-Request-Id` header |
+| forbidden             | a Viewer on an operation whose `x-permission` a Viewer lacks: `403 forbidden`                              |
+| notFound              | an unknown id in the path: `404` with a code documented for it                                            |
+| validation            | the example body with its first field of the wrong type: `422 validation`, `errors[]` pointing at that field |
+| malformedJson         | a body that is not JSON: `400 bad-request`                                                                 |
+| create                | every create succeeds with the contract's own example (example ids replaced by records the suite made); with an `Idempotency-Key` the retry replays the answer (`Idempotent-Replayed: true`, same id) and the same key with another body is `422 idempotency-key-reuse` |
+| idempotencyRequired   | an operation that requires `Idempotency-Key`, sent without: `400 idempotency-key-required`                |
+| pagination            | every list: `limit=0` and one above its maximum are `400` (pointer `query:limit`), a garbled cursor is `400`, pages of 2 followed to the end with no row twice, `has_more` agreeing with `next_cursor`, the same first page on a second read |
+| etag                  | every single-resource GET answers a weak `ETag`; its PATCH and DELETE without `If-Match` are `428`, with a stale one `412` and change nothing; a PATCH with the right one answers a new `ETag` |
+| bulk                  | `ids` of unknown records: `200`, one result per id in order (`404`, or `422` with a pointer into `ids` when the id is in the body) and a summary; 101 ids: `4xx` |
+| audit / outbox        | every write that succeeded wrote an audit row with its request id; every create an outbox event            |
+| statuses              | every status the walk provoked is documented for its operation (the contract observer)                    |
+
+Operations a check cannot reach generically are listed, with the reason and the suite that covers them instead, in
+`apps/api/test/conformance/exemptions.ts`; the suite fails on an entry that names no operation. A list or
+single-resource GET whose path the suite cannot point at a record fails (make its parent creatable by example, or add
+an exemption). The suite takes about 10-25 s per mode and needs no extra service.

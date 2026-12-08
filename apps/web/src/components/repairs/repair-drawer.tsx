@@ -118,7 +118,8 @@ export function RepairDrawer({
             </div>
             {/* Edit sits by the title (founder 2026-12-08): the footer keeps the repair's actions on one line */}
             {value && manage ? (
-              <Button size="sm" onClick={() => setEditing(true)}>
+              // -mt-1: the same top as the drawer's close button (pinned 12px from the top; the header pads 16px)
+              <Button size="sm" className="-mt-1" onClick={() => setEditing(true)}>
                 <Pencil aria-hidden className="size-4" />
                 {t('repairs.edit')}
               </Button>

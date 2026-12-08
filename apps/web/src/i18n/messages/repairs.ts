@@ -106,6 +106,7 @@ export const repairsMessages = {
       what: 'Description',
       resolution: 'Resolution',
       files: 'Quotes, receipts and photos',
+      closedFilesNote: 'Files added now are kept with the closed repair; they cannot be removed.',
       openAsset: 'Open asset',
       notFound: 'This repair could not be found.',
     },

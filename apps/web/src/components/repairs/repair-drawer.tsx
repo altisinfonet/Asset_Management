@@ -152,7 +152,11 @@ export function RepairDrawer({
                     <AttachmentsPanel
                       entityType="maintenance_record"
                       entityId={value.id}
-                      canWrite={can('attachment:write') && !isClosed(value)}
+                      // ED-67 amendment 2026-12-08: a closed repair takes late files (the final invoice)
+                      // from someone who may manage repairs, and never loses one (the API refuses the delete)
+                      canWrite={can('attachment:write') && (!isClosed(value) || manage)}
+                      canDelete={can('attachment:write') && !isClosed(value)}
+                      dropNote={isClosed(value) ? t('repairs.detail.closedFilesNote') : undefined}
                     />
                   </section>
                 ) : null}

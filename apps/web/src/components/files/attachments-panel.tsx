@@ -20,8 +20,12 @@ import { FileDropzone, FileTypeIcon, formatBytes, ScanBadge, UploadList } from '
 export interface AttachmentsPanelProps {
   entityType: AttachmentEntity;
   entityId: string;
-  /** Whether the user may add and remove files (`attachment:write`). */
+  /** Whether the user may add files (`attachment:write`); also removes them unless `canDelete` says otherwise. */
   canWrite: boolean;
+  /** Whether the user may remove files (defaults to `canWrite`; `false` on a closed repair, ED-67 amendment). */
+  canDelete?: boolean;
+  /** A one-line note under the drop zone (only shown with it), e.g. that new files are kept for good. */
+  dropNote?: string;
   /** What new files are filed as (`document` by default; `photo` for pictures). */
   kind?: AttachmentKind;
   /** The record's main photo (`image_attachment_id`): marked in the list; it cannot be deleted while it is the photo. */
@@ -41,6 +45,8 @@ export function AttachmentsPanel({
   entityType,
   entityId,
   canWrite,
+  canDelete = canWrite,
+  dropNote,
   kind = 'document',
   pictureId,
 }: AttachmentsPanelProps) {
@@ -113,6 +119,7 @@ export function AttachmentsPanel({
           hint={limit ? t('files.limitsWithSize', { limit: megabytes(limit) }) : t('files.limits')}
         />
       ) : null}
+      {canWrite && dropNote ? <p className="text-sm text-muted">{dropNote}</p> : null}
 
       <UploadList
         label={t('files.uploads')}
@@ -167,7 +174,7 @@ export function AttachmentsPanel({
                     onClick={() => download(file)}
                   />
                 ) : null}
-                {canWrite ? (
+                {canDelete ? (
                   <IconButton
                     icon={Trash2}
                     size="icon-sm"

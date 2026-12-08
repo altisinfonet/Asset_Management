@@ -26,6 +26,7 @@ import {
 import { mutateRegistry, registry } from './registry-state';
 import { inScope, scopedLocationErrors } from './scope';
 import { onMockReset } from './state';
+import { w2 } from './w2-state';
 import { rememberImportUpload } from './w3-state';
 
 /**
@@ -2343,6 +2344,13 @@ function ownerExists(type: string, id: string): boolean {
   }
 }
 
+/** ED-67 amendment 2026-12-08 (`attachments.service.ts`): is the file's owner a completed or cancelled repair? */
+function closedRepair(type: string, id: string): boolean {
+  if (type !== 'maintenance_record') return false;
+  const repair = w2().repairs.find((r) => r.id === id);
+  return repair?.status === 'completed' || repair?.status === 'cancelled';
+}
+
 /** Marks an upload rejected (archived, `error`); the caller answers with the problem. */
 function rejectUpload(target: MockAttachment, reason: string) {
   mutateRegistry(() => {
@@ -2531,6 +2539,15 @@ const attachmentHandlers: HttpHandler[] = [
         },
       ]);
     }
+    if (
+      closedRepair(String(body.entity_type), String(body.entity_id)) &&
+      !holds(guard.user.permissions, 'repair:manage')
+    ) {
+      return problem(403, 'forbidden', 'Forbidden', {
+        detail:
+          'The repair is closed: adding a file to it needs the permission to manage repairs (repair:manage).',
+      });
+    }
 
     const created = mutateRegistry((data) => {
       const stamp = nowIso();
@@ -2640,6 +2657,12 @@ const attachmentHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const target = registry().attachments.find((a) => a.id === params.id && !a.archived_at);
     if (!target) return notFound('Attachment');
+    // a closed repair keeps its files, for every role (ED-67 amendment 2026-12-08)
+    if (closedRepair(target.entity_type, target.entity_id)) {
+      return fail('conflict', {
+        detail: 'The repair is closed: its files are kept. Add a corrected file instead.',
+      });
+    }
     // still the photo of an asset or model: refused with the counts (ED-46)
     const usage = {
       assets: registry().assets.filter((a) => a.image_attachment_id === target.id).length,

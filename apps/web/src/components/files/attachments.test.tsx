@@ -103,6 +103,35 @@ describe('AttachmentsPanel', () => {
     expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
   });
 
+  it('canDelete={false} keeps the drop zone and its note but offers no delete', async () => {
+    renderApp(
+      <AttachmentsPanel
+        entityType="asset"
+        entityId={asset}
+        canWrite
+        canDelete={false}
+        dropNote="Files added now are kept."
+      />,
+    );
+    await screen.findByRole('list', { name: 'Attached files' });
+    expect(screen.getByRole('button', { name: 'Choose files' })).toBeVisible();
+    expect(screen.getByText('Files added now are kept.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the drop note only with the drop zone', async () => {
+    renderApp(
+      <AttachmentsPanel
+        entityType="asset"
+        entityId={asset}
+        canWrite={false}
+        dropNote="Files added now are kept."
+      />,
+    );
+    await screen.findByRole('list', { name: 'Attached files' });
+    expect(screen.queryByText('Files added now are kept.')).not.toBeInTheDocument();
+  });
+
   it('deleting asks first, then removes the file', async () => {
     const user = userEvent.setup();
     renderApp(<AttachmentsPanel entityType="asset" entityId={asset} canWrite />);

@@ -55,6 +55,40 @@ test.describe('custody decisions of 2026-12-07', () => {
     await expect(page.getByRole('row', { name: /Replace screen/ })).toHaveCount(0);
   });
 
+  test('a closed repair takes the late invoice and keeps its files (ED-67 amendment 2026-12-08)', async ({
+    page,
+  }) => {
+    await page.goto('/repairs');
+    await page.getByRole('tab', { name: /Closed/ }).click();
+    await page.getByRole('button', { name: 'Open repair Replace screen' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Replace screen' });
+    const files = drawer.getByRole('region', { name: 'Quotes, receipts and photos' });
+    await expect(
+      files.getByText('Files added now are kept with the closed repair; they cannot be removed.'),
+    ).toBeVisible();
+    await files.locator('input[type=file]').setInputFiles({
+      name: 'final-invoice.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+    });
+    const list = files.getByRole('list', { name: 'Attached files' });
+    await expect(list).toContainText('final-invoice.pdf');
+    await expect(files.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
+    // the API keeps it whatever the screen offers
+    const [row] = (
+      await api<{ data: { id: string; entity_id: string }[] }>(
+        page,
+        'GET',
+        `/v1/attachments?entity_type=maintenance_record&entity_id=${new URL(page.url()).searchParams.get('id')}`,
+      )
+    ).json.data;
+    const refused = await api<{ detail: string }>(page, 'DELETE', `/v1/attachments/${row!.id}`);
+    expect(refused.status).toBe(409);
+    expect(refused.json.detail).toBe(
+      'The repair is closed: its files are kept. Add a corrected file instead.',
+    );
+  });
+
   for (const size of [
     { width: 1280, height: 800 },
     { width: 390, height: 844 },

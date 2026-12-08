@@ -1,9 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { attachmentsApi } from '@/lib/files/api';
 import { assetsApi } from '@/lib/registry/api';
 import { repairsApi } from '@/lib/repairs/api';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
+import { setMockScanDelay } from '@/mocks/m2-handlers';
+import { findUser, updateState } from '@/mocks/state';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
 import { renderApp, seedSession } from '@/test/render';
@@ -238,6 +241,86 @@ describe('RepairsScreen', () => {
     expect(await screen.findByText('Repair deleted.')).toBeVisible();
     const left = (await repairsApi.list({ status: ['completed'] })).data;
     expect(left.find((r) => r.id === closed.id)).toBeUndefined();
+  });
+
+  it('takes a late file on a closed repair but offers no delete; the mock API keeps its files (ED-67 amendment)', async () => {
+    const user = userEvent.setup();
+    setMockScanDelay(0);
+    const closed = (await repairsApi.list({ status: ['completed'] })).data.find(
+      (r) => r.title === 'Replace screen',
+    )!;
+    window.history.pushState({}, '', `/repairs?id=${closed.id}`);
+    renderApp(<RepairsScreen />);
+    const drawer = await screen.findByRole('dialog', { name: 'Replace screen' });
+    const files = await within(drawer).findByRole('region', {
+      name: 'Quotes, receipts and photos',
+    });
+    expect(
+      await within(files).findByText(
+        'Files added now are kept with the closed repair; they cannot be removed.',
+      ),
+    ).toBeVisible();
+    await user.upload(
+      files.querySelector<HTMLInputElement>('input[type=file]')!,
+      new File([new Uint8Array(2048)], 'final-invoice.pdf', { type: 'application/pdf' }),
+    );
+    const list = await within(files).findByRole(
+      'list',
+      { name: 'Attached files' },
+      { timeout: 5000 },
+    );
+    await waitFor(() => expect(list).toHaveTextContent('final-invoice.pdf'), { timeout: 5000 });
+    expect(within(files).queryByRole('button', { name: /^Delete/ })).toBeNull();
+    await expectNoA11yViolations(drawer);
+
+    // the API refuses the delete for every role, the owner included
+    const [invoice] = (await attachmentsApi.list('maintenance_record', closed.id)).data;
+    await expect(attachmentsApi.archive(invoice!.id)).rejects.toMatchObject({
+      status: 409,
+      body: { detail: 'The repair is closed: its files are kept. Add a corrected file instead.' },
+    });
+  });
+
+  it('a closed repair takes no file from someone without repair:manage; an open one does', async () => {
+    // a Viewer given attachment:write: may add files, may not manage repairs
+    updateState((state) => {
+      const viewer = findUser(MOCK_ACCOUNTS.viewer)!;
+      state.users[viewer.email] = {
+        ...viewer,
+        permissions: [...viewer.permissions, 'attachment:write'],
+      };
+    });
+    seedSession(MOCK_ACCOUNTS.viewer);
+    const closed = (await repairsApi.list({ status: ['completed'] })).data[0]!;
+    window.history.pushState({}, '', `/repairs?id=${closed.id}`);
+    const { unmount } = renderApp(<RepairsScreen />);
+    const drawer = await screen.findByRole('dialog', { name: closed.title });
+    const files = await within(drawer).findByRole('region', {
+      name: 'Quotes, receipts and photos',
+    });
+    await within(drawer).findByText('Reported');
+    expect(within(files).queryByRole('button', { name: 'Choose files' })).toBeNull();
+    expect(within(files).queryByText(/kept with the closed repair/)).toBeNull();
+    const body = {
+      entity_type: 'maintenance_record' as const,
+      kind: 'document' as const,
+      filename: 'late.pdf',
+      content_type: 'application/pdf',
+      size_bytes: 10,
+    };
+    await expect(attachmentsApi.create({ ...body, entity_id: closed.id })).rejects.toMatchObject({
+      status: 403,
+    });
+    unmount();
+
+    const open = (await repairsApi.list({ status: ['open'] })).data[0]!;
+    window.history.pushState({}, '', `/repairs?id=${open.id}`);
+    renderApp(<RepairsScreen />);
+    const openDrawer = await screen.findByRole('dialog', { name: open.title });
+    expect(await within(openDrawer).findByRole('button', { name: 'Choose files' })).toBeVisible();
+    await expect(attachmentsApi.create({ ...body, entity_id: open.id })).resolves.toMatchObject({
+      attachment: { entity_id: open.id },
+    });
   });
 
   it('is read-only for someone without repair:manage', async () => {

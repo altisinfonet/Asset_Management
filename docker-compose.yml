@@ -71,7 +71,10 @@ services:
       - pgdata:/var/lib/postgresql
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres -d app']
+      # Over TCP, not the socket: on a NEW volume the image first runs a set-up server that listens on the socket
+      # only, then restarts; a socket check passed during set-up and postgres-roles hit the restart ("Connection
+      # refused", founder 2026-12-08).
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d app']
       interval: 5s
       timeout: 5s
       retries: 20

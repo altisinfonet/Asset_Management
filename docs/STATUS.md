@@ -768,6 +768,18 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
       0005 (asset registry), 0006 (files & scanning), 0007 (labels), 0008 (accessories & consumables),
       0009 (repairs, notifications, views, export), 0011 (loaner pools), 0012 (mobile authentication). ADR 0001 and 0002 are accepted.
 - [ ] Snipe-IT importer (0.5.2, ED-71, B.69): run the M5 checklist section 0.5.2 against a real or demo Snipe-IT (then the nightly dockerised bench is built; two instances in one organisation share the `snipeit` source, accepted 2026-12-08).
+- [ ] M5 acceptance (M5-UX-01): the [M5 checklist](acceptance/m5-checklist.md) sections 0.5.3 (Reports, the Reports
+      overview, the dashboard), 0.5.4 (the audit log; webhooks with webhook.site or a local receiver) and 0.5.5 (API keys,
+      rate limits, the developer docs and the Postman collection).
+- [ ] Audit log retention (ED-73): keep 36 months for everyone during the beta; in M6 the plan sets the maximum (Free 1,
+      Starter 12, Pro 36 months, Enterprise custom). Built as recommended; confirm or change.
+- [ ] Webhooks (ED-74), built as recommended: events are skipped while an endpoint is paused; auto-pause after 50
+      failures in a row; https only; the delivery log keeps 3 months; the body is the record when sent; Administrators only.
+- [ ] API keys and rate limits (ED-75), built as recommended: the limit is counted in PostgreSQL (no Redis); people on
+      the web and phone are not limited; 120 requests a minute for every organisation until M6 plans; keys belong to a
+      person and stop when that person is deactivated.
+- [ ] Developer docs and client (ED-76): publish the docs site and the npm package at launch (M6, after the domain and
+      an `@assettracker` npm organisation); keep the 12-month deprecation promise from 0.5.5.
 - [ ] Product name and primary colour (placeholders "Asset Tracker", teal since v0.2.7) — before M3 store testing (F-30).
 
 **Hardware / data for M2 acceptance**

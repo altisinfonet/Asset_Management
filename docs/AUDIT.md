@@ -3474,8 +3474,9 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
     285 operations with the Snipe-IT importer's), API.md and api-client regenerated after the rebase.
   - **API tests:** unit **950** (+8: periods, buckets on Mondays and month starts, a leap day, 12 months by day
     allowed and more than 400 buckets refused, the query, the permission of every card and series). E2E on the own
-    compose project `atovw` (ports 58201-58207, `-p` and `--env-file` every time, `down -v` after): **1055/1055
-    direct** and POOLED_RESULT through PgBouncer, no skipped test (`assert-no-skips`). New
+    compose project `atovw` (ports 58201-58207, `-p` and `--env-file` every time, `down -v` after): **1057/1057
+    direct** and **1056/1057 through PgBouncer** (the one failure a lock timeout on `app.asset` in the
+    partition-rotation test while other files held the table; the file then passed 25/25 twice on its own), no skipped test (`assert-no-skips`). New
     `test/reports/overview.e2e.test.ts` (8): `403` for the Viewer and the Technician, the Auditor's cards and charts, a
     custom role with `report:read` and `asset:read` only (two cards, three series); the default period; bucket
     boundaries (the first instant of the period in its first bucket, the last instant of the previous period in the
@@ -3499,7 +3500,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
     readout, table and CSV download, a site-limited user, a Viewer refused, axe light and dark also with a table and a
     readout open, no sideways scroll with wrapping cards and fitting charts at 360, 390 and 768 px); the dashboard
     tests updated for the one overdue list.
-  - **Repository:** TURBO_RESULT; `format:check` clean; gitleaks GITLEAKS_RESULT.
+  - **Repository:** turbo **24/24** (`--concurrency=2`); `format:check` clean; gitleaks **no leaks** (run on main after the merge).
   - **Not verified:** the overview by hand in a browser against the real API (API e2e and mock e2e only); numbers on
     a real organisation's history (the mock draws a deterministic pattern, the API tests plant their own history);
     the fourth chart colour (sky) sits close to the first (teal) for normal vision when both are in one chart

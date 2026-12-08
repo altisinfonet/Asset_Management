@@ -135,6 +135,11 @@ B.69; user guide [15](guides/15-migrate-from-snipe-it.md); founder checklist
   kept. Add a corrected file instead."). The drop zone of a closed repair says "Files added now are kept with the
   closed repair; they cannot be removed." An open repair is unchanged. Contract text of `createAttachment` and
   `archiveAttachment`; no migration.
+- **Chromebooks from google2snipe get their department** (founder 2026-12-08, ED-71 amendment): the Snipe-IT
+  importer reads the Google org unit path custom field and puts the asset in the department of that name
+  (`/Students/Grade 5` -> "Students / Grade 5", created when missing), as the Google Admin CSV import does. The
+  custom field keeps its value too; the root unit `/` sets no department. Only Administrators run the import, one
+  run at a time; two Snipe-IT instances in one organisation share the `snipeit` source (both kept as built).
 
 ### Fixed
 

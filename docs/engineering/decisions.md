@@ -2766,8 +2766,10 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     convention (`2.297,10`), in the organisation's base currency (the Snipe-IT API does not name one).
   - **ChromeOS devices loaded by google2snipe** are ordinary Snipe-IT assets: serial, model (and its category), asset
     tag; the Google values (org unit path, OS version, auto update expiration, MAC...) live in Snipe-IT custom fields
-    and arrive as our custom fields of the same names. Assumption (not verified against a real google2snipe instance):
-    the org unit path is not mapped to a location or department automatically.
+    and arrive as our custom fields of the same names. The org unit path also names the asset's **department**, as in
+    the Google Admin import (ED-29): `/Students/Grade 5` becomes "Students / Grade 5", created when missing, the root
+    unit `/` names none; the field is found by its name or db column (`org unit`, `ou path`). The custom field value is
+    kept too. Not yet checked against a real google2snipe instance (the founder run).
   - **History**: `/reports/activity` (`item_type=asset`, `action_type` checkout and `checkin from`, 500 a page) instead
     of one request per asset: about 8 requests for 5,000 assets with 3,300 events against about 42 minutes per asset
     at 120 a minute. Events go into the asset timeline (`asset_history`, actor `integration`, at their own time)
@@ -2779,8 +2781,14 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   that are already tested, instead of a second import path; the crosswalk makes re-runs safe for every type, not only
   assets; the activity report makes history cheap enough to offer by default.
 - **Consequences.** Migrations 0360 (tables, import source widened). Jobs `snipeit.step`, `snipeit.sweep` (every 5
-  minutes per tenant). The dockerised Snipe-IT CI bench is not built (founder decision, AUDIT B.69). Two Snipe-IT
-  instances imported into one organisation share `external_source = snipeit` on assets (founder question).
+  minutes per tenant).
+- **Amendment (founder 2026-12-08, the four open questions).**
+  1. The nightly CI bench against a dockerised Snipe-IT is built only after the founder's first run against a real
+     Snipe-IT, so it tests what that run shows; until then the fake server (`test/support/fake-snipeit.ts`) stands in.
+  2. Two Snipe-IT instances imported into one organisation share `external_source = snipeit` on assets: accepted. An
+     id seen in both would match the same asset; the case is rare and the importer does not try to tell them apart.
+  3. google2snipe's org unit path names the department (above), not a location.
+  4. Kept: only Administrators connect and run, one run at a time per organisation.
 - **Milestone.** M5 (0.5.2).
 
 ## ED-72. Reports and dashboard: report framework, export formats, permissions and straight-line depreciation

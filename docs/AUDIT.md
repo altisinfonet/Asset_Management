@@ -3410,6 +3410,13 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Docs:** ED-71; VERSION "Unreleased (in 0.5.2) - Snipe-IT importer"; FEATURES; STATUS (M5 row, section 3c, section
   4); backlog E5.1; guide 15; M5 checklist section 0.5.2; developer guide (calling a customer URL); `.env.example` and
   `docker-compose.yml` (`OUTBOUND_PRIVATE_ALLOWLIST`).
+- **Note 2026-12-08 (founder answers to the four open questions, ED-71 amendment):** the google2snipe org unit path now
+  names the asset's department (`orgUnitDepartment` in `convert.ts`: the field found by name or db column, segments
+  joined by " / ", created when missing); `snipeit.e2e.test.ts` checks the ChromeOS asset lands in "Students / Grade
+  5". The nightly dockerised bench waits for the founder's real run; the shared `snipeit` source and the
+  Administrator-only single run are kept. The partition-rotation test in `schema-lint.e2e.test.ts` failed once pooled
+  on the same lock timeout as the retention test (B.70 note) and now tries again the same way. Snipe-IT and importer
+  e2e 74/74 and schema lint 25/25, direct and pooled, on the own `atovw` stack; API unit and typecheck green.
 ### B.70 Reports and dashboard (M5-RPT-01..04) - 2026-12-08 (unreleased, in 0.5.3)
 
 - **Scope:** the report engine and eleven reports (ten standard and depreciation), report export to CSV and XLSX

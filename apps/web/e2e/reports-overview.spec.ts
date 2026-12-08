@@ -21,7 +21,8 @@ test.describe('reports overview', () => {
   test('cards, charts and reports; the period is kept in the address', async ({ page }) => {
     await openOverview(page);
     await expect(page.getByTestId(/^overview-card-/)).toHaveCount(6);
-    await expect(page.getByTestId('overview-period')).toContainText('Days are counted in UTC.');
+    await expect(page.getByTestId('overview-period')).toContainText('compared with');
+    await expect(page.getByTestId('overview-period')).not.toContainText('UTC');
     for (const chart of ['assets', 'people', 'stock', 'licenses']) {
       await expect(page.getByTestId(`overview-chart-${chart}`)).toBeVisible();
     }
@@ -42,9 +43,15 @@ test.describe('reports overview', () => {
     await page.getByLabel('To', { exact: true }).fill('2026-11-14');
     await page.getByRole('button', { name: 'Show', exact: true }).click();
     await expect(page).toHaveURL(/range=custom&from=2026-11-01&to=2026-11-14/);
-    await expect(page.getByTestId('overview-cards-caption')).toHaveText(
-      /At the end of the period, compared with its first day\./,
+    await page.getByRole('button', { name: 'About these numbers' }).click();
+    await expect(page.getByTestId('overview-cards-about')).toContainText(
+      'At the end of the period, compared with its first day.',
     );
+    await expect(page.getByTestId('overview-cards-about')).toContainText(
+      'Days are counted in UTC.',
+    );
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('overview-cards-about')).toHaveCount(0);
   });
 
   test('a card opens its report already filtered; a report card opens the report', async ({

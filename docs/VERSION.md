@@ -87,6 +87,15 @@ guide [16](guides/16-reports.md); founder checklist
   the separate **Overdue returns** widget of **At a glance** is gone.
 - Founder decisions on ED-72's open questions (2026-12-08): Technicians and Viewers keep no reports (`report:read`
   for the Administrator, the Asset manager and the Auditor only); the Auditor keeps exporting reports (`export:run`).
+- **Reports overview, tidier summary** (founder 2026-12-08): one short line under the period picker (the dates, the
+  previous period and the time; no "Days are counted in UTC" there); the details sit behind an info button next to
+  **Summary** (days are counted in UTC; how the cards compare; what **Missing in stocktakes** counts) and the
+  stocktake card has no extra hint line, so the six numbers line up; the change reads as a small pill (up arrow in the
+  danger tone, down arrow in the success tone, grey when unchanged), "was 0 on ..." when the earlier value was 0 and
+  "no change" when both are 0 (instead of "none ..."); tighter cards with tabular numbers, and a card hover that only
+  changes the border. **All reports** is now one panel per group (the group name with its report count) with a row per
+  report: icon, name, a one-line description and a chevron, in two balanced columns from tablet width (one on a phone),
+  no more cut-off descriptions. Web only.
 
 ## Unreleased (in 0.5.2) - Snipe-IT importer
 

@@ -29,12 +29,21 @@ describe('Reports overview (2026-12-08)', () => {
     const overdue = await screen.findByTestId('overview-card-overdue_returns');
     const card = data.cards.find((c) => c.key === 'overdue_returns')!;
     expect(overdue).toHaveTextContent(String(card.value));
-    expect(overdue).toHaveTextContent(/vs |same as |none /);
+    expect(overdue).toHaveTextContent(/vs |same as |was 0 |no change/);
     expect(overdue).toHaveAttribute('href', '/reports/run?report=assets_by_assignee&overdue=true');
     expect(screen.getByTestId('overview-card-open_repairs')).toHaveAttribute('href', '/repairs');
     expect(screen.getAllByTestId(/^overview-card-/)).toHaveLength(6);
-    expect(screen.getByTestId('overview-cards-caption')).toHaveTextContent(/^Now, compared with/);
-    expect(screen.getByTestId('overview-period')).toHaveTextContent('Days are counted in UTC.');
+    // one short line under the picker; the details wait behind the info button next to "Summary"
+    expect(screen.getByTestId('overview-period')).toHaveTextContent(
+      / – .* · compared with .* – .* · As of /,
+    );
+    expect(screen.getByTestId('overview-period')).not.toHaveTextContent('UTC');
+    expect(screen.queryByTestId('overview-cards-about')).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'About these numbers' }));
+    const about = screen.getByTestId('overview-cards-about');
+    expect(about).toHaveTextContent('Days are counted in UTC.');
+    expect(about).toHaveTextContent(/Now, compared with/);
+    expect(about).toHaveTextContent(/Missing in stocktakes counts the stocktakes completed/);
     for (const chart of ['assets', 'people', 'stock', 'licenses']) {
       expect(screen.getByTestId(`overview-chart-${chart}`)).toBeVisible();
     }
@@ -47,6 +56,14 @@ describe('Reports overview (2026-12-08)', () => {
     expect(inventory).toHaveAttribute('href', '/reports/run?report=inventory');
     expect(screen.getByRole('heading', { name: 'Custody and loans' })).toBeVisible();
     expect(screen.getAllByTestId(/^report-card-/)).toHaveLength(11);
+    // one panel per group: the group name with its count, then a row per report with a one-line description
+    const custody = screen.getByTestId('report-group-custody');
+    expect(within(custody).getByRole('heading', { name: 'Custody and loans' })).toBeVisible();
+    expect(custody).toHaveTextContent('3 reports');
+    expect(screen.getByTestId('report-group-licenses')).toHaveTextContent('1 report');
+    expect(screen.getAllByTestId(/^report-group-/)).toHaveLength(5);
+    expect(inventory).toHaveTextContent('Every asset with its details');
+    expect(inventory).toHaveAttribute('title', expect.stringContaining('purchase and warranty'));
     await expectNoA11yViolations(container);
   });
 
@@ -175,17 +192,69 @@ describe('Reports overview (2026-12-08)', () => {
     renderApp(<ReportsOverviewScreen />);
     const card = await screen.findByTestId('overview-card-warranties_ending');
     // nothing to compare with: neutral wording, never a percentage
-    expect(card).toHaveTextContent('none');
+    expect(card).toHaveTextContent('was 0 on');
     expect(card).not.toHaveTextContent('%');
     expect(screen.getAllByTestId(/^overview-card-/)).toHaveLength(1);
     expect(screen.getByTestId('overview-chart-assets-empty')).toHaveTextContent(
       'Nothing happened in this period.',
     );
     expect(screen.queryByTestId('overview-chart-people')).toBeNull();
-    // a period that has ended: the caption says what the cards count
-    expect(screen.getByTestId('overview-cards-caption')).toHaveTextContent(
+    // a period that has ended: the info button says what the cards count
+    await userEvent.setup().click(screen.getByRole('button', { name: 'About these numbers' }));
+    expect(screen.getByTestId('overview-cards-about')).toHaveTextContent(
       'At the end of the period, compared with its first day.',
     );
+  });
+
+  it('words the change of a card: pill with an arrow, 0 before, no change, same; the stocktake hint is a title', async () => {
+    server.use(
+      http.get('/v1/reports/overview', () =>
+        HttpResponse.json({
+          from: '2026-11-09',
+          to: '2026-12-08',
+          previous_from: '2026-10-10',
+          previous_to: '2026-11-08',
+          days: 30,
+          interval: 'day',
+          time_zone: 'UTC',
+          as_of: '2026-12-08T10:00:00Z',
+          buckets: [],
+          cards: [
+            { key: 'overdue_returns', kind: 'point_in_time', value: 10, previous: 5 },
+            { key: 'licenses_full', kind: 'point_in_time', value: 1, previous: 4 },
+            { key: 'licenses_expiring', kind: 'point_in_time', value: 3, previous: 3 },
+            { key: 'warranties_ending', kind: 'point_in_time', value: 0, previous: 0 },
+            { key: 'open_repairs', kind: 'point_in_time', value: 2, previous: 0 },
+            { key: 'stocktake_missing', kind: 'period', value: 6, previous: 0 },
+          ],
+          charts: [],
+        }),
+      ),
+    );
+    open('range=30d');
+    renderApp(<ReportsOverviewScreen />);
+    const up = await screen.findByTestId('overview-card-overdue_returns');
+    expect(up).toHaveTextContent('up 100% compared with Nov 9, 2026 (5)');
+    // a rise is the danger tone, a fall the success tone, never the only signal (arrow + number + sentence)
+    expect(within(up).getByText('100%').className).toContain('bg-danger-subtle');
+    expect(screen.getByTestId('overview-card-licenses_full')).toHaveTextContent(
+      'down 75% compared with Nov 9, 2026 (4)',
+    );
+    expect(
+      within(screen.getByTestId('overview-card-licenses_full')).getByText('75%').className,
+    ).toContain('bg-success-subtle');
+    expect(screen.getByTestId('overview-card-licenses_expiring')).toHaveTextContent(
+      'same as Nov 9, 2026 (3)',
+    );
+    expect(screen.getByTestId('overview-card-warranties_ending')).toHaveTextContent('no change');
+    expect(screen.getByTestId('overview-card-open_repairs')).toHaveTextContent(
+      'was 0 on Nov 9, 2026',
+    );
+    const missing = screen.getByTestId('overview-card-stocktake_missing');
+    expect(missing).toHaveTextContent('was 0 in the 30 days before');
+    expect(missing).toHaveAttribute('title', 'In stocktakes completed in the period');
+    expect(missing).not.toHaveTextContent('In stocktakes completed in the period');
+    expect(screen.getByTestId('overview-card-overdue_returns')).not.toHaveAttribute('title');
   });
 
   it('shows an error with a retry', async () => {

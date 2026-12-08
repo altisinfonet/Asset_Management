@@ -2847,3 +2847,42 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   phone app has no reports (not in scope). Every report's first page and every widget measured at most 233 ms p95 at
   50,000 assets (AUDIT B.70).
 - **Milestone.** M5 (0.5.3).
+- **Amendment 2026-12-08: the Reports overview and the founder's decisions** (founder request and decisions of
+  2026-12-08; AUDIT B.70 note of 2026-12-08). Our own design and code; the idea of a reports landing page only.
+  - **Endpoint.** `GET /v1/reports/overview?from&to&interval` (`report:read`, tag Reports): `from`/`to` UTC days
+    (default the last 30 days ending today; `to` not after today; at most 731 days), `interval` `day | week | month`
+    (default day up to 31 days, week up to 186, month beyond; weeks start on Monday; at most 400 buckets, so 12 months
+    by day is allowed); `400` otherwise. One request returns `buckets` (the first and last cut to the period), the
+    `cards` and the `charts` the caller may read. Declared before `GET /v1/reports/{key}`. No migration.
+  - **Cards.** Point in time (`value` at the end of the period, now when it ends today; `previous` at its start,
+    `from` 00:00 UTC): `overdue_returns` (`asset:read`: asset check-outs open at that moment with a due date before its
+    day, the asset not archived then; now it equals the dashboard's overdue count), `licenses_full` (`license:read`:
+    licences with seats whose seats held at that moment reach `seats`, today's seat count), `licenses_expiring`
+    (`license:read`: ending within 30 days of that day), `warranties_ending` (`asset:read`: asset warranties ending
+    within 30 days of that day), `open_repairs` (`repair:read`: reported before the moment and not completed by then;
+    a cancelled record has no cancel time and is never counted). Period: `stocktake_missing` (`stocktake:read`: items
+    marked missing in stocktakes completed in the period; `previous` the period before). The web says which is which
+    in a caption and words a change from 0 neutrally ("none on ...").
+  - **Series** (chart, permission): assets `checkouts`, `checkins`, `new_assets` (`asset:read`; assignment and asset
+    timestamps), `repairs` (`repair:read`; reported, archived records left out); people `people_added`,
+    `people_archived` (`person:read`); stock `accessories_out` (units, `accessory:read`), `consumables_out` (units
+    issued) and `consumables_received` (units received, `consumable:read`; stock movements); licences `seats_given`,
+    `seats_freed` (`license:read`). One statement per series: a range on the event's own timestamp over the previous
+    period and the period together, grouped by `date_trunc(interval, ts at time zone 'UTC')`; an event of the previous
+    period is moved forward by the length of the period first, so the dashed line lines up bucket for bucket.
+  - **Scope and isolation.** Tenant by RLS; each card and series runs with the request's `report:read` scope narrowed
+    to its own permission's scope (`runWithLocationScope`): assets by their place, people by theirs, accessories and
+    consumables by theirs, stocktakes by the stocktake rules; licences stay organisation-wide (ED-66), the seat series
+    count the seats of people and assets inside the scope (the seat list's rule). Nested loops off as for the reports.
+    No new index (measured: 12 months by day 175 ms p95 at 50,000 assets, one site 304 ms; AUDIT B.70).
+  - **Web.** `/reports` is the overview (period in the address like a list's filters, AT-019); the runner moved to
+    `/reports/run` and `/reports?report=...` is forwarded there. Charts are hand-made SVG (no chart library): the
+    design system's chart tokens in the order 1, 3, 4, 2 (adjacent pairs pass the palette check in light and dark), a
+    legend with totals, the previous period dashed, a crosshair readout on hover and with the arrow keys (announced),
+    a table of the numbers and a CSV download. The phone app has no overview.
+  - **Founder decisions on the open questions.** (1) Technicians and Viewers get no reports: `report:read` stays with
+    the Administrator, the Asset manager and the Auditor (no change). (2) The Auditor may export reports
+    (`export:run`, no change). (3) The dashboard shows one overdue list: the **Overdue check-outs** panel under
+    **Needs attention** keeps its place, title and tile, and now reads `GET /v1/dashboard/overdue` (holder, loan or
+    check-out, due date, days late, the longest overdue first, a link to the loaners and overdue report); the
+    duplicate **Overdue returns** widget of **At a glance** is removed.

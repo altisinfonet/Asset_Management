@@ -67,12 +67,26 @@ guide [16](guides/16-reports.md); founder checklist
   asset's own **Depreciation period (months)** and **Residual value**; a **Book value** card on the asset page
   (computed when read, never stored) and the depreciation report. API `GET /v1/assets/{id}/depreciation`; fields
   `residual_percent` (models), `depreciation_months` and `residual_value` (assets).
+- **Reports overview** (founder request 2026-12-08): **Reports** in the menu now opens an overview: a **Period** (last
+  7, 30 or 90 days, 12 months, or custom dates; kept in the address), six summary cards with the change against the
+  previous period (overdue returns, licences with no free seats, licences and warranties ending in 30 days, open
+  repairs at the end of the period against its first day; assets missing in stocktakes completed in the period
+  against the period before), each opening its report or list; activity charts per day, week or month (assets,
+  people, stock, licences) with the previous period dashed, a table of the numbers and **Download CSV**; and every
+  report as a card in five groups. Days are UTC days. Each card and series needs its own read permission and covers
+  the user's sites. API `GET /v1/reports/overview`.
 
 ### Changed
 
 - **Permissions:** the new `report:read` for the Asset manager and the Auditor (the Administrator has everything); the
   Auditor may now also export (`export:run`). Technicians and Viewers have no reports; the dashboard is for everyone.
 - The list exports (assets, people, locations, stocktake items) can also be written as XLSX through the API.
+- The report runner moved to `/reports/run`; old links `/reports?report=...` still open the report (2026-12-08).
+- **Dashboard:** one overdue list (founder decision 2026-12-08): **Overdue check-outs** under **Needs attention** now
+  shows the holder (loan or check-out), due date and days late, the longest overdue first, with a link to the report;
+  the separate **Overdue returns** widget of **At a glance** is gone.
+- Founder decisions on ED-72's open questions (2026-12-08): Technicians and Viewers keep no reports (`report:read`
+  for the Administrator, the Asset manager and the Auditor only); the Auditor keeps exporting reports (`export:run`).
 
 ## Unreleased (in 0.5.2) - Snipe-IT importer
 

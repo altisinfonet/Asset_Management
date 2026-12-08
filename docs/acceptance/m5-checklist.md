@@ -130,7 +130,7 @@ depreciation (M5-RPT-01..04, ED-72). User guide [16](../guides/16-reports.md). A
 
 | #   | Do this | Expected | OK / Not OK, note |
 | --- | ------- | -------- | ----------------- |
-| 1   | Sign in as `admin@acme.example` (Asset manager), open **Reports** in the menu | The page **Reports** opens on **Inventory** with every Acme asset; **Report** lists eleven reports | |
+| 1   | Sign in as `admin@acme.example` (Asset manager), open **Reports** in the menu, then the **Inventory** card under **All reports** (since 2026-12-08 the menu opens the overview, steps 22 to 31) | The report opens on **Inventory** (address `/reports/run?report=inventory`) with every Acme asset; **Report** lists eleven reports | |
 | 2   | **Filters**: pick a location (a building) | Only the assets of that place and the rooms inside it; the address changed | |
 | 3   | Click the **Purchase date** heading twice | Newest purchase first; assets without a purchase date stay at the end both times | |
 | 4   | **Columns**: hide **Serial**, show **Manufacturer**; then **Default columns** | The table follows; the defaults come back | |
@@ -145,9 +145,19 @@ depreciation (M5-RPT-01..04, ED-72). User guide [16](../guides/16-reports.md). A
 | 13  | **Settings > Models**, edit a laptop model: **Depreciation (months)** `36`, **Residual value (%)** `10`, save; open an asset of that model with a cost and a purchase date | The asset page shows **Book value** with today's value, the residual value, what is depreciated so far and **Fully depreciated on**; the value matches cost - (cost - residual) x months since purchase / 36 | |
 | 14  | Edit that asset: **Depreciation period (months)** `12`, save | **Book value** now says **(set on this asset)** and uses 12 months; the report **Depreciation** shows the same value, with totals per currency | |
 | 15  | Edit it again: **Residual value** larger than the purchase cost, save | Refused: the residual value must not be more than the purchase cost | |
-| 16  | Open the **Dashboard** and scroll down | The tiles and **Needs attention** as before; under **At a glance** five parts fill in one by one (placeholders first): status, category and place bars, expiring warranties and licences, overdue returns, recent activity, low stock | |
+| 16  | Open the **Dashboard** and scroll down | The tiles and **Needs attention**: **Overdue check-outs** lists each overdue asset with its holder (**Loan** or **Check-out**), due date and **days late**, the longest overdue first, with **Open the report** (one overdue list only, founder decision 2026-12-08); under **At a glance** four parts fill in one by one (placeholders first): status, category and place bars, expiring warranties and licences, recent activity, low stock | |
 | 17  | Click a bar of **By status** | The asset list opens filtered by that status | |
 | 18  | Sign in as `viewer@acme.example` | No **Reports** in the menu; `/reports` says you do not have access; the dashboard and its widgets still show | |
 | 19  | Sign in as `technician@acme.example` | Same as step 18 | |
 | 20  | Optional, a site-limited user (guide 06): sign in as a user limited to one building, open **Reports** > **Inventory** and the dashboard | Only that building's assets everywhere, also in an export | |
 | 21  | Note: the phone has no reports; your own reports and dashboards, and other depreciation methods, are v2 | | |
+| 22  | Reports overview (founder request 2026-12-08): as `admin@acme.example` open **Reports** | **Period** `Last 30 days`; under it the dates compared ("... compared with ...", "Days are counted in UTC"); **Summary** with six cards (Overdue returns, Licences with no free seats, Licences expiring in 30 days, Warranties ending in 30 days, Open repairs, Missing in stocktakes), each with its number and the change ("+20% vs ...", or "none ..." when there was nothing before) | |
+| 23  | Read the caption under **Summary** | It says the five first cards count now (the end of the period) against the first day of the period, and **Missing in stocktakes** counts within the period against the same length of time before | |
+| 24  | Click **Overdue returns** | The report **Assets by assignee** with **Overdue only**; the same number of rows as the card (archived assets aside). Back; **Warranties ending in 30 days** opens **Warranty expiry** with 30 days; **Open repairs** opens the repairs list | |
+| 25  | Under **Activity**: the charts **Assets**, **People**, **Stock**, **Licences** | A line per series with its total in the legend, the previous period as a faint dashed line; pointing at a chart shows every series' number that day; a chart without data says "Nothing happened in this period." | |
+| 26  | Press Tab until a chart is focused, then the arrow keys | The readout moves day by day (a screen reader reads it); Escape closes it | |
+| 27  | **Show the numbers** under a chart; then **Download CSV** | A table with a row per day and the previous period under each number; the CSV has the same numbers | |
+| 28  | **Period**: `Last 90 days`, then `Last 12 months`, then **Custom** with two dates and **Show** | The charts are per week, then per month, then per day again for a short period; the address keeps the period (reload: same page); a start after the end is refused | |
+| 29  | **All reports** | Eleven cards in five groups (Assets, Custody and loans, Licences, Money, Stocktake), each with an icon and one line; each opens its report | |
+| 30  | An old link: `/reports?report=cost_summary&group_by=location` | Opens the **Cost summary** grouped by location on `/reports/run` | |
+| 31  | Optional: a user limited to one building; then the overview on a phone (or a narrow window) | Smaller numbers (that building only; licence cards stay organisation-wide); on the phone the cards are one column and the charts fit, nothing scrolls sideways | |

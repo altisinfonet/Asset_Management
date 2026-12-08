@@ -170,6 +170,8 @@ describe('Dashboard', () => {
       http.get('/v1/consumables', () => empty(0)),
       http.get('/v1/model-stock', () => empty(0)),
       http.get('/v1/repairs', () => empty(0)),
+      // the overdue panel and its tile read the dashboard's overdue list (one list since 2026-12-08)
+      http.get('/v1/dashboard/overdue', () => HttpResponse.json({ count: 0, items: [] })),
     );
     const { container } = renderApp(<Dashboard />);
     expect(await screen.findByText(/Nothing is overdue/)).toBeVisible();

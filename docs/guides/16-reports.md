@@ -3,10 +3,49 @@
 Version 0.5.3 (M5-RPT-01..04, decision ED-72). Who can do this: **Administrators**, **Asset managers** and
 **Auditors** run and export reports; everyone sees the dashboard.
 
+## Overview
+
+**Reports** in the menu opens the overview (since 2026-12-08). You do not see it without the right to run reports
+(Technicians and Viewers have none, founder decision 2026-12-08).
+
+1. **Period** at the top: **Last 7 days**, **Last 30 days** (the default), **Last 90 days**, **Last 12 months** or
+   **Custom** (a start and an end, at most two years, not after today; **Show**). The address keeps the period, so a
+   bookmark or a reload opens the same one. Under it: the dates and the period they are compared with (the same
+   number of days just before). Days are counted in **UTC** (the organisation has no time zone setting yet), so an
+   event late in the evening west of London may count on the next day.
+2. **Summary**: six cards, each with its number, the change and the number it is compared with. Click a card to open
+   the matching report already filtered (or the list when no report covers it):
+
+   | Card                             | Counts                                                                            | Opens                                       |
+   | -------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------- |
+   | **Overdue returns**              | assets checked out past their due date                                            | **Assets by assignee**, overdue only        |
+   | **Licences with no free seats**  | licences with seats whose seats are all in use                                   | the licence list                            |
+   | **Licences expiring in 30 days** | licences ending within 30 days                                                    | **Licence expiry**, 30 days                 |
+   | **Warranties ending in 30 days** | asset warranties ending within 30 days                                            | **Warranty expiry**, 30 days                |
+   | **Open repairs**                 | repairs and maintenance open or in progress                                       | the repairs list                            |
+   | **Missing in stocktakes**        | assets marked missing in the stocktakes completed in the period                  | **Stocktake differences**, missing items    |
+
+   The first five count **at the end of the period** (now, when the period ends today) and are compared with **its
+   first day**; **Missing in stocktakes** counts **within** the period and is compared with the period before. When
+   there was nothing to compare with, the card says "none ..." instead of a percentage. A card about the past still
+   opens today's report.
+3. **Activity**: a chart each for **Assets** (check-outs, check-ins, new assets, repairs logged), **People** (added,
+   archived), **Stock** (accessories and consumables handed out, consumable units received) and **Licences** (seats
+   given, seats freed). Up to 31 days a point is a day, up to about six months a week (Monday first), beyond that a
+   month. The previous period is the faint dashed line. Point at a chart (or focus it with Tab and use the arrow keys)
+   to read every number of that day. **Show the numbers** opens them as a table; **Download CSV** saves them.
+4. **All reports**: every report you may run as a card, in five groups (Assets, Custody and loans, Licences, Money,
+   Stocktake). A card opens the report.
+
+You only see the cards and lines you may read (for example no licence card without the right to read licences), and
+a site-limited user's numbers cover their sites only; licences are organisation-wide, so the licence cards count them
+all (the seat lines count the seats of people and assets in your sites).
+
 ## Run a report
 
-1. Open **Reports** in the menu (you do not see it without the right to run reports).
-2. Choose a report in **Report**:
+1. Open **Reports** in the menu and click a report under **All reports** (the report pages are at `/reports/run`; an
+   older link `/reports?report=...` still opens the report).
+2. Choose another report in **Report**:
 
    | Report                    | What it lists                                                                                     |
    | ------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -49,11 +88,14 @@ and never a formula. Every export and download is recorded in the audit log.
 
 ## The dashboard
 
-Under the tiles, **At a glance** shows:
+**Needs attention** lists the **Overdue check-outs**: each asset past its due date with who holds it (a loan or a
+check-out), the due date and how many days late, the longest overdue first, with **Open the report** for people who
+may run reports. (Since 2026-12-08 this is the only overdue list on the dashboard.)
+
+Under it, **At a glance** shows:
 
 - **Assets by status, category and place** (click a bar to open the asset list filtered that way);
 - **Expiring in the next 30 days**: warranties and licences;
-- **Overdue returns**: check-outs and loans past their due date, the longest overdue first;
 - **Recent activity**: the last changes to assets in the last 30 days;
 - **Low stock**: consumables and accessories at or below their minimum, and models below their minimum in stock.
 
@@ -78,4 +120,5 @@ over (or with a period of 0) it is the residual value.
 ## Not yet
 
 - Your own reports and dashboards (v2); other depreciation methods (v2).
-- Reports on the phone.
+- Reports on the phone (the overview too).
+- A time zone of your own for the overview's days (they are UTC days).

@@ -3461,6 +3461,50 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Docs:** ED-72; VERSION "Unreleased (in 0.5.3) - Reports and dashboard"; FEATURES (depreciation, standard reports,
   full dashboard); STATUS M5; backlog M5-RPT-01..04 ticked; guide [16](guides/16-reports.md); m5-checklist "0.5.3
   checklist: reports and dashboard".
+- **Note 2026-12-08: the Reports overview and the founder's decisions** (founder request and decisions of
+  2026-12-08, ED-72 amendment). Branch `worktree-agent-a77cf88061814d578` on `main` `b91b07d` (after the Snipe-IT
+  importer); our own design and code (the idea of a reports landing page only).
+  - **Scope:** `GET /v1/reports/overview` (six cards, eleven series in four charts, UTC buckets per day, week or month,
+    the previous period moved onto the same buckets, a permission and a location scope per card and series); `/reports`
+    is the overview, the runner moved to `/reports/run` (old links forwarded); the dashboard keeps one overdue list
+    (the **Overdue check-outs** panel now reads `/v1/dashboard/overdue`; the **Overdue returns** widget removed); the
+    two other decisions (no reports for Technicians and Viewers; the Auditor exports) needed no change. No migration,
+    no new index, no new dependency (charts are hand-made SVG; palette: the design system's chart tokens 1, 3, 4, 2,
+    adjacent pairs checked with the dataviz palette validator in light and dark). Contract via `gen.mjs` (205 paths,
+    285 operations with the Snipe-IT importer's), API.md and api-client regenerated after the rebase.
+  - **API tests:** unit **950** (+8: periods, buckets on Mondays and month starts, a leap day, 12 months by day
+    allowed and more than 400 buckets refused, the query, the permission of every card and series). E2E on the own
+    compose project `atovw` (ports 58201-58207, `-p` and `--env-file` every time, `down -v` after): **1055/1055
+    direct** and POOLED_RESULT through PgBouncer, no skipped test (`assert-no-skips`). New
+    `test/reports/overview.e2e.test.ts` (8): `403` for the Viewer and the Technician, the Auditor's cards and charts, a
+    custom role with `report:read` and `asset:read` only (two cards, three series); the default period; bucket
+    boundaries (the first instant of the period in its first bucket, the last instant of the previous period in the
+    last bucket of the dashed line, the first instant after the period nowhere, 03:00 at UTC+5 counted on the UTC day
+    before); weeks and months cut to the period; 12 months by day; `400` for a period after today, reversed, too long,
+    too many buckets, an unknown interval or a bad date; the point-in-time cards at the end and the start (overdue 1/1,
+    warranties 1/1, open repairs 1/2, licences full 1/0, expiring 1/0, stocktake missing 1/1; the overdue card equals
+    the dashboard's overdue count; a past period counted at its end); a site-limited Asset manager's cards and series
+    (its site only; licence cards organisation-wide; seat series by holder); the other organisation sees zero. Route
+    replay and the scoped replay cover the new route.
+  - **Performance** (`test/perf/reports-perf.e2e.test.ts`, `PERF=1`, the B.70 data plus a year of activity: 15,000
+    seats given (a third freed), 20,000 stock movements, 3,000 people (500 archived), 6,000 accessory hand-outs, the
+    repairs spread over the year; 30 samples, ms p95): overview 30 days by day 141, 90 days by week 146, 12 months by
+    month 165, **12 months by day 175**, 12 months by day for a one-site user 304 (budget 500; no index needed). The
+    earlier reports and widgets in the same run: at most 337 (asset age).
+  - **Web:** unit **1252** (115 files; new: the overview state, change wording, links, groups, ticks and CSV; the
+    screen with axe, the period in the address, a custom period, the legacy link, table, keyboard readout and CSV,
+    permissions and the empty chart, the error); mock export rebuilt, full mock e2e **1049/1049** (Chrome, own port
+    58211; one route-guard test of `auth.spec.ts` timed out on a loaded machine and passed alone) with the new
+    `reports-overview.spec.ts` (13: cards, charts, period, custom dates, card and report links, old links, the chart
+    readout, table and CSV download, a site-limited user, a Viewer refused, axe light and dark also with a table and a
+    readout open, no sideways scroll with wrapping cards and fitting charts at 360, 390 and 768 px); the dashboard
+    tests updated for the one overdue list.
+  - **Repository:** TURBO_RESULT; `format:check` clean; gitleaks GITLEAKS_RESULT.
+  - **Not verified:** the overview by hand in a browser against the real API (API e2e and mock e2e only); numbers on
+    a real organisation's history (the mock draws a deterministic pattern, the API tests plant their own history);
+    the fourth chart colour (sky) sits close to the first (teal) for normal vision when both are in one chart
+    (adjacent pairs pass; the legend with totals, the readout and the table carry the identity as well); screen
+    readers other than the axe checks.
 
 ## C. Open items
 

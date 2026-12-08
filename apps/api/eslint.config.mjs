@@ -50,6 +50,9 @@ export const FACADE_MODULES = [
   'onboarding',
   // M4 full data export (ED-63)
   'data-export',
+  // M5 SSRF-safe outbound HTTP and the integrations (Snipe-IT importer, ED-71)
+  'outbound',
+  'integrations',
 ];
 /** Platform kernel directories (may import each other's facades, never domain/application code). */
 export const KERNEL_DIRS = [
@@ -71,6 +74,7 @@ export const KERNEL_DIRS = [
   'context',
   'storage',
   'scanner',
+  'outbound',
 ];
 /** Domain modules (architecture 4); they depend on the kernel, never the other way round. */
 export const DOMAIN_DIRS = [
@@ -98,6 +102,8 @@ export const DOMAIN_DIRS = [
   // M4
   'onboarding',
   'data-export',
+  // M5
+  'integrations',
 ];
 /** Application-level code that wires modules together. */
 export const APP_DIRS = ['bootstrap', 'seed', 'cli', 'health', 'operator'];

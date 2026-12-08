@@ -164,6 +164,12 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
     expect(mapped.status, mapped.raw).toBe(200);
     await dryRun(ih, admin, t.tenantId, job.id as string);
 
+    // the Snipe-IT importer (snipeit.step, M5-SNIPE, ED-71): starting a run queues its first step
+    const snipe = await admin.post('/v1/integrations/snipeit/runs', {
+      connection: { base_url: 'https://snipe.example.invalid', token: 'DEMO-SNIPE-TOKEN' },
+    });
+    expect(snipe.status, snipe.raw).toBe(202);
+
     // mail: the platform sender stores the message encrypted and queues { tenantId, mailId } (mail.send)
     const runtime = ih.h.app.get(TenancyService, { strict: false });
     const sender = new QueuedMailSender(testPorts.secretBox, ih.h.jobs);

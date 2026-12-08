@@ -9,6 +9,7 @@ import { DepartmentsModule } from './departments/index.js';
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/index.js';
 import { LicensesModule } from './licenses/index.js';
+import { IntegrationsModule } from './integrations/index.js';
 import { LifecycleModule } from './lifecycle/index.js';
 import { LoanersModule } from './loaners/index.js';
 import { LocationsModule } from './locations/index.js';
@@ -87,6 +88,7 @@ export class AppModule {
               DataExportModule,
               // M5: software licences (ED-66)
               LicensesModule,
+              IntegrationsModule,
             ]
           : []),
         HealthModule,

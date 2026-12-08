@@ -94,6 +94,9 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     licensePersonSeatId: string;
     licenseAssetSeatId: string;
     ownLicenseId: string;
+    /** [M5-SNIPE] A's saved connection and Snipe-IT run (with a staged object and a crosswalk entry) */
+    snipeConnectionId: string;
+    snipeRunId: string;
     // [M2-W2 LABELS] a template and a label batch of A
     labelTemplateId: string;
     labelBatchId: string;
@@ -664,6 +667,54 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       ],
       'get /v1/assets/:id/license-seats': [
         notFound('GET', `/v1/assets/${c.assetId}/license-seats?state=all`),
+      ],
+      // ---- [M5-SNIPE] integrations and the Snipe-IT importer (ED-71)
+      ...crud('integrations/connections', c.snipeConnectionId, { label: 'b was here' }),
+      'get /v1/integrations/connections': [list('/v1/integrations/connections?limit=200')],
+      'post /v1/integrations/connections': [
+        {
+          method: 'POST',
+          url: '/v1/integrations/connections',
+          body: {
+            provider: 'snipeit',
+            label: unique('B-conn'),
+            base_url: 'https://snipe.b.example',
+            token: 'DEMO-SNIPE-TOKEN',
+          },
+          expect: [201],
+        },
+      ],
+      'post /v1/integrations/connections/:id/test': [
+        notFound('POST', `/v1/integrations/connections/${c.snipeConnectionId}/test`, {}),
+      ],
+      'post /v1/integrations/snipeit/test': [
+        {
+          method: 'POST',
+          url: '/v1/integrations/snipeit/test',
+          body: { base_url: 'http://169.254.169.254', token: 'DEMO-SNIPE-TOKEN' },
+          expect: [200],
+        },
+      ],
+      'get /v1/integrations/snipeit/runs': [list('/v1/integrations/snipeit/runs?limit=200')],
+      'post /v1/integrations/snipeit/runs': [
+        refused('POST', '/v1/integrations/snipeit/runs', { connection_id: c.snipeConnectionId }),
+      ],
+      'get /v1/integrations/snipeit/runs/:id': [
+        notFound('GET', `/v1/integrations/snipeit/runs/${c.snipeRunId}`),
+      ],
+      'post /v1/integrations/snipeit/runs/:id/dry-run': [
+        notFound('POST', `/v1/integrations/snipeit/runs/${c.snipeRunId}/dry-run`, {}),
+      ],
+      'post /v1/integrations/snipeit/runs/:id/commit': [
+        custody(`/v1/integrations/snipeit/runs/${c.snipeRunId}/commit`, {
+          dry_run_digest: 'a'.repeat(64),
+        }),
+      ],
+      'post /v1/integrations/snipeit/runs/:id/cancel': [
+        notFound('POST', `/v1/integrations/snipeit/runs/${c.snipeRunId}/cancel`, {}),
+      ],
+      'post /v1/integrations/snipeit/runs/:id/resume': [
+        notFound('POST', `/v1/integrations/snipeit/runs/${c.snipeRunId}/resume`, {}),
       ],
       'get /v1/settings/expiry-alerts': [list('/v1/settings/expiry-alerts')],
       'put /v1/settings/expiry-alerts': [
@@ -1524,6 +1575,32 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
        values ($1, $2, 'license', $3, current_date + 20, 30, current_date)`,
       [randomUUID(), A.tenantId, license.id],
     );
+    // [M5-SNIPE] a saved connection, a Snipe-IT run with a staged object, and a crosswalk entry of A (ED-71)
+    const snipeConnectionId = randomUUID();
+    const snipeRunId = randomUUID();
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.integration_connection (id, tenant_id, provider, label, base_url, credential_secret, key_id, saved)
+       values ($1, $2, 'snipeit', $3, 'https://snipe.a.example', '\\x00010203'::bytea, 'mk1', true)`,
+      [snipeConnectionId, A.tenantId, `A snipe ${marker}`],
+    );
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.snipeit_run (id, tenant_id, connection_id, requested_by, state, base_url, source_key, objects, dry_run_digest)
+       values ($1, $2, $3, $4, 'dry_run_done', 'https://snipe.a.example', 'snipe.a.example', array['assets'], $5)`,
+      [snipeRunId, A.tenantId, snipeConnectionId, adminId, 'a'.repeat(64)],
+    );
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.snipeit_record (tenant_id, run_id, object_type, external_id, data) values ($1, $2, 'assets', '1', '{"id": 1}')`,
+      [A.tenantId, snipeRunId],
+    );
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.external_ref (id, tenant_id, source, source_key, object_type, external_id, entity_type, entity_id, run_id)
+       values ($1, $2, 'snipeit', 'snipe.a.example', 'assets', '1', 'asset', $3, $4)`,
+      [randomUUID(), A.tenantId, asset.id, snipeRunId],
+    );
     await ownerTenantSql(
       A.tenantId,
       `insert into app.mail_outbox (id, tenant_id, template) values ($1, $2, 'auth.mfa-enabled')`,
@@ -1676,9 +1753,13 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       licensePersonSeatId: personSeat.id,
       licenseAssetSeatId: assetSeat.id,
       ownLicenseId: bLicense.id,
+      snipeConnectionId,
+      snipeRunId,
       labelTemplateId: aTemplates[0]!.id,
       labelBatchId: aBatch.id,
       markers: [
+        snipeConnectionId,
+        snipeRunId,
         stk.body.id,
         cancelled.body.id,
         openStk.body.id,

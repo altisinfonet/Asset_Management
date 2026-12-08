@@ -299,6 +299,34 @@ export const QUEUES = {
     expireInSeconds: 5 * MINUTE,
     dedupeSeconds: 4 * MINUTE,
   },
+  /**
+   * M5-SNIPE (ED-71): one step of a Snipe-IT run (a few dozen source requests, a direct-stage batch, or a check of
+   * its child import), which queues the next one in the same transaction. Steps carry the run's step number, so a
+   * repeated or late job does nothing. HTTP waits happen inside the step: the transaction may last a minute.
+   */
+  'snipeit.step': {
+    name: 'snipeit.step',
+    tenantScoped: true,
+    priorityClass: 'bulk',
+    runsIn: 'worker',
+    retryLimit: 5,
+    retryDelay: 15,
+    retryDelayMax: 5 * MINUTE,
+    expireInSeconds: 5 * MINUTE,
+    dedupeSeconds: 4 * MINUTE,
+    transactionTimeoutSeconds: 5 * MINUTE,
+  },
+  /** Wakes Snipe-IT runs whose step was lost; cancels idle ones after 7 days; purges one-off connections of failed runs after a day. */
+  'snipeit.sweep': {
+    name: 'snipeit.sweep',
+    tenantScoped: true,
+    priorityClass: 'scheduled',
+    runsIn: 'worker',
+    retryLimit: 1,
+    retryDelay: 30,
+    expireInSeconds: 5 * MINUTE,
+    dedupeSeconds: 4 * MINUTE,
+  },
 } as const satisfies Record<string, QueueDefinition>;
 
 export type QueueName = keyof typeof QUEUES;

@@ -5,3 +5,8 @@ export { ImportsService } from './importer.service.js';
 export { ImportTemplatesService } from './templates.service.js';
 export { PRESETS, presetOf, GOOGLE_CHROMEBOOK_CATEGORY } from './presets.js';
 export { IMPORT_STATES, type ImportState } from './types.js';
+// M5-SNIPE (ED-71): what the Snipe-IT importer (src/integrations) needs to build and drive its child imports
+export { normKey } from './values.js';
+export { MASKED } from './secrets.js';
+export type { ImportOptions, Mapping, ValueMap, ValueEntry } from './types.js';
+export { jobAuth } from './handlers/shared.js';

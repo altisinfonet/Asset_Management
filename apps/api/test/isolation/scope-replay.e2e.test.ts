@@ -591,6 +591,65 @@ describe.skipIf(!dbEnabled)(
           };
         })(),
 
+        // ---- [M5-SNIPE] integrations and the Snipe-IT importer (ED-71): `integration:manage` is org-only, so a
+        // location administrator is refused every route (403), reads included (connections hold org credentials)
+        ...(() => {
+          const id = randomUUID();
+          return {
+            'get /v1/integrations/connections': [orgOnly('GET', '/v1/integrations/connections')],
+            'post /v1/integrations/connections': [
+              orgOnly('POST', '/v1/integrations/connections', {
+                provider: 'snipeit',
+                label: 'scoped',
+                base_url: 'https://snipe.example.com',
+                token: 'DEMO-SNIPE-TOKEN',
+              }),
+            ],
+            'get /v1/integrations/connections/:id': [
+              orgOnly('GET', `/v1/integrations/connections/${id}`),
+            ],
+            'patch /v1/integrations/connections/:id': [
+              orgOnly('PATCH', `/v1/integrations/connections/${id}`, { label: 'x' }),
+            ],
+            'delete /v1/integrations/connections/:id': [
+              orgOnly('DELETE', `/v1/integrations/connections/${id}`),
+            ],
+            'post /v1/integrations/connections/:id/test': [
+              orgOnly('POST', `/v1/integrations/connections/${id}/test`, {}),
+            ],
+            'post /v1/integrations/snipeit/test': [
+              orgOnly('POST', '/v1/integrations/snipeit/test', {
+                base_url: 'https://snipe.example.com',
+                token: 'DEMO-SNIPE-TOKEN',
+              }),
+            ],
+            'get /v1/integrations/snipeit/runs': [orgOnly('GET', '/v1/integrations/snipeit/runs')],
+            'post /v1/integrations/snipeit/runs': [
+              orgOnly('POST', '/v1/integrations/snipeit/runs', { connection_id: id }),
+            ],
+            'get /v1/integrations/snipeit/runs/:id': [
+              orgOnly('GET', `/v1/integrations/snipeit/runs/${id}`),
+            ],
+            'post /v1/integrations/snipeit/runs/:id/dry-run': [
+              orgOnly('POST', `/v1/integrations/snipeit/runs/${id}/dry-run`, {}),
+            ],
+            'post /v1/integrations/snipeit/runs/:id/commit': [
+              {
+                ...orgOnly('POST', `/v1/integrations/snipeit/runs/${id}/commit`, {
+                  dry_run_digest: 'a'.repeat(64),
+                }),
+                headers: { 'idempotency-key': `scope-snipe-${id}` },
+              },
+            ],
+            'post /v1/integrations/snipeit/runs/:id/cancel': [
+              orgOnly('POST', `/v1/integrations/snipeit/runs/${id}/cancel`, {}),
+            ],
+            'post /v1/integrations/snipeit/runs/:id/resume': [
+              orgOnly('POST', `/v1/integrations/snipeit/runs/${id}/resume`, {}),
+            ],
+          };
+        })(),
+
         // ---- stock
         ...scopedCrud('accessories', [c.accOut], { notes: 'scoped was here' }),
         'get /v1/accessories': [

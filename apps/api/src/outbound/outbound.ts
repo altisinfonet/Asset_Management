@@ -6,19 +6,13 @@ import { OutboundPolicy, unmapped } from './ssrf.js';
 
 /** Why an outbound request did not get an answer. */
 export type OutboundErrorKind =
-  | 'invalid-url'
-  | 'blocked-address'
-  | 'dns'
-  | 'timeout'
-  | 'tls'
-  | 'network'
-  | 'too-large';
+  'invalid-url' | 'blocked-address' | 'dns' | 'timeout' | 'tls' | 'network' | 'too-large';
 
 export class OutboundError extends Error {
   constructor(
     readonly kind: OutboundErrorKind,
     message: string,
-    readonly cause?: unknown,
+    override readonly cause?: unknown,
   ) {
     super(message);
   }
@@ -142,7 +136,9 @@ export async function outboundRequest(
           if (size > req.maxBytes) {
             res.destroy();
             request.destroy();
-            fail(new OutboundError('too-large', `The answer is larger than ${req.maxBytes} bytes.`));
+            fail(
+              new OutboundError('too-large', `The answer is larger than ${req.maxBytes} bytes.`),
+            );
             return;
           }
           chunks.push(chunk);
@@ -184,8 +180,7 @@ function classify(err: unknown): OutboundError {
       `The secure connection failed (${code || 'TLS error'}): the certificate is not valid for this host or not trusted.`,
       err,
     );
-  if (code === 'ETIMEDOUT')
-    return new OutboundError('timeout', 'The connection timed out.', err);
+  if (code === 'ETIMEDOUT') return new OutboundError('timeout', 'The connection timed out.', err);
   return new OutboundError(
     'network',
     `The connection failed (${code || (err as Error).message || 'network error'}).`,

@@ -283,7 +283,17 @@ export class ImportsService extends RegistryBase {
     if (rows.length === 0 || !this.mayOpen(auth, rows[0]!.requested_by)) {
       throw problem.notFound('Import not found.');
     }
-    return (await trx.import_job.findUnique({ where: { id } }))!;
+    const job = (await trx.import_job.findUnique({ where: { id } }))!;
+    // M5-SNIPE (ED-71): a child import of a Snipe-IT run is driven by its run (dry run, commit, cancel there)
+    if (job.source === 'snipeit') {
+      throw new ApiProblem({
+        code: 'import-wrong-state',
+        detail:
+          'This import belongs to a Snipe-IT import and is run by it. Review its rows here; dry run, import or cancel the Snipe-IT import.',
+        extensions: { state: job.state, allowed: [] },
+      });
+    }
+    return job;
   }
 
   /**

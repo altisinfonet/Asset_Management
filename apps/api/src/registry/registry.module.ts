@@ -78,6 +78,8 @@ import { SearchService } from './search.service.js';
     ModelsService,
     VendorsService,
     CustomFieldsService,
+    // M5-SNIPE (ED-71): the Snipe-IT importer creates the status labels it does not find
+    StatusLabelsService,
   ],
 })
 export class RegistryModule {}

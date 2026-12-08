@@ -175,6 +175,12 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
     description:
       'Licence seats: who (a person or an asset) held a seat of which licence, from when to when.',
   },
+  {
+    file: 'external_refs',
+    table: 'external_ref',
+    description:
+      'Where imported records came from (ED-71): source instance, object type and Snipe-IT id -> record type and id.',
+  },
   { file: 'stocktakes', table: 'stocktake', description: 'Stocktakes.' },
   {
     file: 'stocktake_items',
@@ -219,6 +225,11 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   import_row: 'The cells of imported files, kept only for 30 days after an import.',
   label_batch: 'Rendered label PDFs (deleted after a few days); print them again from the assets.',
   expiry_alert: 'Licence expiry and warranty alert state, computed again from the dates.',
+  integration_connection:
+    'Connections to outside systems (an address and an ENCRYPTED credential, never exported; ED-71). Connect again in the new system.',
+  snipeit_run:
+    'Snipe-IT import runs (progress and counts); the imported records themselves are exported.',
+  snipeit_record: 'Snipe-IT objects staged by a running import, deleted when the run ends.',
 };
 
 /** Columns of every table that are always left out besides the generated ones. */

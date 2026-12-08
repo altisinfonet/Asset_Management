@@ -172,6 +172,54 @@ async function seed(tenancy: TenancyService, storage: FakeStorageAdapter, t: Ten
       where: { email: t.adminEmail },
       select: { id: true },
     });
+    // [M5-SNIPE] a saved connection with its encrypted credential, a run, a staged object, a crosswalk entry (ED-71)
+    const connectionId = uuidv7();
+    const runId = uuidv7();
+    await trx.integration_connection.create({
+      data: {
+        id: connectionId,
+        tenant_id: t.tenantId,
+        provider: 'snipeit',
+        label: 'Retention suite',
+        base_url: 'https://snipe.example.test',
+        credential_secret: new Uint8Array([1, 2, 3]),
+        key_id: 'mk1',
+        saved: true,
+      },
+    });
+    await trx.snipeit_run.create({
+      data: {
+        id: runId,
+        tenant_id: t.tenantId,
+        connection_id: connectionId,
+        requested_by: admin.id,
+        base_url: 'https://snipe.example.test',
+        source_key: 'snipe.example.test',
+        objects: ['assets'],
+      },
+    });
+    await trx.snipeit_record.create({
+      data: {
+        tenant_id: t.tenantId,
+        run_id: runId,
+        object_type: 'assets',
+        external_id: '1',
+        data: { id: 1 },
+      },
+    });
+    await trx.external_ref.create({
+      data: {
+        id: uuidv7(),
+        tenant_id: t.tenantId,
+        source: 'snipeit',
+        source_key: 'snipe.example.test',
+        object_type: 'assets',
+        external_id: '1',
+        entity_type: 'asset',
+        entity_id: assetId,
+        run_id: runId,
+      },
+    });
     const exportId = uuidv7();
     const archive = newObjectKey(t.tenantId, { objectId: exportId });
     await trx.data_export.create({
@@ -311,6 +359,11 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
         expect(result.rows['app.license']).toBe(1);
         expect(result.rows['app.license_seat']).toBe(2);
         expect(result.rows['app.expiry_alert']).toBe(1);
+        // [M5-SNIPE] connections (and their credential), runs, staging and the crosswalk too
+        expect(result.rows['app.integration_connection']).toBe(1);
+        expect(result.rows['app.snipeit_run']).toBe(1);
+        expect(result.rows['app.snipeit_record']).toBe(1);
+        expect(result.rows['app.external_ref']).toBe(1);
         expect(result.rows['app.audit_log']).toBeGreaterThan(0);
         expect(result.rows['identity.credential']).toBe(1);
         expect(result.rows['identity.tenant_directory']).toBe(1);

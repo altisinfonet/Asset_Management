@@ -6,12 +6,14 @@ export {
   contextOf,
   eventTypeList,
   isWebhookEvent,
+  representationOf,
   type WebhookEventType,
 } from './catalogue.js';
 export {
   WEBHOOK_DELIVER_JOB,
   WEBHOOK_SWEEP_JOB,
   WebhookDispatcher,
+  baseHeaders,
   secretContext,
   type DeliveryRow,
 } from './delivery.js';

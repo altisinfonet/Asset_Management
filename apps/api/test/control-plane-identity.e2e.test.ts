@@ -19,6 +19,8 @@ import { EnvelopeSecretBox, LocalKeyProvider } from '../src/crypto/index.js';
 import { keyContext } from '../src/licenses/index.js';
 import { DEMO_LICENSES, DEMO_WARRANTY_DAYS } from '../src/seed/licenses.js';
 import { DEMO_LOANER_DEVICES, DEMO_LOANER_POOL, DEMO_LOAN_DUE_DAYS } from '../src/seed/loaners.js';
+import { DEMO_WEBHOOKS } from '../src/seed/webhooks.js';
+import { secretContext, verifySignature } from '../src/webhooks/index.js';
 import { asBytes, Prisma, type Tx } from '../src/tenancy/index.js';
 import {
   dbEnabled,
@@ -605,6 +607,11 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
           categories: await trx.category.count({ where: { kind: 'license' } }),
           manufacturers: await trx.manufacturer.count(),
           vendors: await trx.vendor.count(),
+          webhooks: (
+            await trx.$queryRaw<Array<{ e: number; d: number }>>`
+            select (select count(*)::int from app.webhook_endpoint) as e,
+                   (select count(*)::int from app.webhook_delivery) as d`
+          )[0],
           warranties: await trx.asset.count({
             where: {
               warranty_end: { gte: new Date(), lte: new Date(Date.now() + 30 * 86_400_000) },
@@ -666,6 +673,46 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
                 or position(${clear} in coalesce(notes, '') || coalesce(order_number, '')) > 0`;
           expect(hit!.n).toBe(0);
         }
+        // demo webhooks (ED-74): every demo endpoint with its log, finished deliveries only, signed with the
+        // endpoint's own secret, which is stored encrypted under the API's context
+        const endpoints = await trx.$queryRaw<
+          Array<{ id: string; url: string; status: string; secret: Uint8Array }>
+        >`select id, url, status, secret from app.webhook_endpoint order by url`;
+        expect(endpoints.map((e) => e.url).sort()).toEqual(DEMO_WEBHOOKS.map((w) => w.url).sort());
+        expect(endpoints.filter((e) => e.status === 'paused')).toHaveLength(1);
+        const deliveries = await trx.$queryRaw<
+          Array<{
+            endpoint_id: string;
+            status: string;
+            body: string;
+            request_headers: Record<string, string>;
+          }>
+        >`select endpoint_id, status, body, request_headers from app.webhook_delivery`;
+        expect(deliveries).toHaveLength(DEMO_WEBHOOKS.reduce((n, w) => n + w.deliveries.length, 0));
+        expect(deliveries.every((d) => d.status === 'succeeded' || d.status === 'dead')).toBe(true);
+        for (const e of endpoints) {
+          const secret = Buffer.from(
+            await secretBox.decrypt(asBytes(e.secret), secretContext(tenantId, e.id)),
+          ).toString('utf8');
+          expect(Buffer.from(e.secret).includes(secret)).toBe(false);
+          for (const d of deliveries.filter((x) => x.endpoint_id === e.id)) {
+            const h = d.request_headers;
+            expect(
+              verifySignature(
+                secret,
+                h['X-Signature']!,
+                h['X-Timestamp']!,
+                d.body,
+                Number(h['X-Timestamp']),
+              ),
+            ).toBe(true);
+            expect(JSON.parse(d.body)).toMatchObject({
+              type: h['X-Event-Type'],
+              id: h['X-Event-Id'],
+            });
+          }
+        }
+
         // the founder edits a demo licence
         await trx.license.update({
           where: { id: byName.get('Zoom Workplace Pro')!.id },

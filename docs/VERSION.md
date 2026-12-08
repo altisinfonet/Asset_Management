@@ -77,6 +77,12 @@ guide [18](guides/18-webhooks.md), founder checklist
   paused** notification and e-mail. The endpoint page has the **delivery log** (filter by status and event; open one
   for the headers, body, answer and every try; **Send again**) and **Rotate secret** (the old secret keeps signing
   next to the new one for 24 hours, or stop it at once). Signature checks in Node, Python and PowerShell in guide 18.
+- **Webhooks, demo data** (founder request 2026-12-08): every demo organisation gets three webhooks with a delivery
+  log of the last weeks: **Helpdesk sync** (working, its last two tries failed, one failure sent again), **IT alerts
+  channel** (always answers, one try after a 429) and **Old CRM (retired)** (paused after failures). Their secrets are
+  encrypted like real ones and the logged bodies are signed with them. The addresses use the reserved `.example`
+  names, so real events sent to the active ones fail at the name lookup and nothing leaves the machine. Added by
+  the demo seed (also to existing demo organisations, once); `docker compose run --rm migrate` tops them up.
 
 ### Changed
 

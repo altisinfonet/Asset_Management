@@ -7,6 +7,7 @@ import {
 import { uuidv7 } from '../ids/uuidv7.js';
 import { ensureDemoLicenses } from './licenses.js';
 import { ensureDemoLoaners } from './loaners.js';
+import { ensureDemoWebhooks } from './webhooks.js';
 import type { SecretBox } from '../ports/index.js';
 import type { IdentityDb } from '../identity/index.js';
 import type { Prisma, Tx } from '../tenancy/index.js';
@@ -410,6 +411,7 @@ async function seedTenantData(
     await topUpDepartments(trx, tenantId);
     await ensureDemoLoaners(trx, tenantId);
     const licenses = await ensureDemoLicenses(trx, tenantId, spec.name, secretBox);
+    await ensureDemoWebhooks(trx, tenantId, secretBox);
     return { seeded: false, licenses };
   }
 
@@ -590,6 +592,7 @@ async function seedTenantData(
   await seedStock(trx, tenantId, company.id, staff, places);
   await ensureDemoLoaners(trx, tenantId);
   const licenses = await ensureDemoLicenses(trx, tenantId, spec.name, secretBox);
+  await ensureDemoWebhooks(trx, tenantId, secretBox);
 
   return { seeded: true, licenses };
 }

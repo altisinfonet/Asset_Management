@@ -80,7 +80,9 @@ had before.
 
 **Edit** corrects what was recorded: kind, **Reported on**, **What needs doing**, **Details**, supplier, ticket and the
 cost, and for an open repair that moved the device to **In repair**, the **Asset status when done**. A closed repair can
-still be corrected (for example the final cost once the invoice arrives), but its status stays. **Delete** removes a
+still be corrected (for example the final cost once the invoice arrives), but its status stays. Its **Quotes, receipts
+and photos** still take new files, such as that invoice, for a role that manages repairs; files of a closed repair are
+kept for good and cannot be removed (if one is wrong, add a corrected file). **Delete** removes a
 completed or cancelled repair from the repair log and the device's totals, after a confirmation; it is meant for a
 repair logged by mistake, so cancel an open one first. Both are kept in the audit log, and the device's history still
 shows when the repair was opened and closed. Edit and Delete need a role that manages repairs (Administrator, Asset

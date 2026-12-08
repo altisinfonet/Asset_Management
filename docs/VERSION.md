@@ -113,6 +113,14 @@ B.69; user guide [15](guides/15-migrate-from-snipe-it.md); founder checklist
 
 - An import created by a Snipe-IT import (source `snipeit`) is run by it: the imports API answers 409
   `import-wrong-state` to edit, dry run, commit or cancel it directly; its rows can be reviewed as usual.
+- **Files on a closed repair** (founder request 2026-12-08, ED-67 amendment, follow-up to AT-029): a completed or
+  cancelled repair takes new files again, so the final invoice that arrives after the repair was closed can be
+  attached next to the corrected cost. Adding needs `attachment:write` and `repair:manage` (Administrator, Asset
+  manager, Technician); the API refuses it otherwise (`403`). The files of a closed repair can never be deleted, by
+  anyone: the drawer shows no delete button there and the API answers `409` ("The repair is closed: its files are
+  kept. Add a corrected file instead."). The drop zone of a closed repair says "Files added now are kept with the
+  closed repair; they cannot be removed." An open repair is unchanged. Contract text of `createAttachment` and
+  `archiveAttachment`; no migration.
 
 ### Fixed
 

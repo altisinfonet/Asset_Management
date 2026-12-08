@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Download } from 'lucide-react';
+import { ArrowRight, DatabaseZap, Download } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth/auth-context';
 import { cn } from '@/lib/cn';
 import { uiErrorText } from '@/lib/error-text';
 import {
@@ -34,6 +35,7 @@ import { routes } from '@/lib/routes';
  */
 export function NewImportScreen() {
   const { t } = useI18n();
+  const { can } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const requested = params.get('entity');
@@ -242,6 +244,24 @@ export function NewImportScreen() {
           </Button>
         </div>
         <p className="text-sm text-muted">{t('imports.dryRunNote')}</p>
+        {can('integration:manage') ? (
+          // M5-SNIPE (ED-71): moving from Snipe-IT is one import of everything, not a file per kind
+          <section
+            aria-labelledby="snipeit-card-heading"
+            className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 sm:flex-row sm:items-center"
+          >
+            <DatabaseZap aria-hidden className="size-6 shrink-0 text-muted" />
+            <div className="flex flex-1 flex-col gap-1">
+              <h2 id="snipeit-card-heading" className="text-base font-semibold text-text">
+                {t('snipeit.card.title')}
+              </h2>
+              <p className="text-sm text-muted">{t('snipeit.card.description')}</p>
+            </div>
+            <Button asChild>
+              <Link href={routes.snipeit}>{t('snipeit.card.action')}</Link>
+            </Button>
+          </section>
+        ) : null}
       </div>
     </>
   );

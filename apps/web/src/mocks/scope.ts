@@ -41,6 +41,8 @@ const PERMISSIONS = [
   'export:run',
   'import:read',
   'import:run',
+  // M5-SNIPE (ED-71): integration connections and the Snipe-IT importer (Administrator only)
+  'integration:manage',
   'license:manage',
   'license:read',
   'license:reveal',
@@ -71,6 +73,8 @@ export const ORG_ONLY_PERMISSIONS = [
   'audit:read',
   'catalog:manage',
   'department:manage',
+  // M5-SNIPE (ED-71): connections hold encrypted credentials of the whole organisation
+  'integration:manage',
   // M5-LIC (ED-66): licences are organisation-wide records; managing them and showing a key need an
   // org-wide assignment, reading them does not
   'license:manage',

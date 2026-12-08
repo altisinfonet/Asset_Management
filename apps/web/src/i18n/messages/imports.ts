@@ -391,6 +391,9 @@ export const importsMessages = {
   importReview: {
     heading: 'Dry run',
     banner: 'Preview. Nothing has been saved yet.',
+    fromSnipeit:
+      'These rows are part of an import from Snipe-IT. They are imported together with everything else from the Snipe-IT import screen.',
+    backToSnipeit: 'Back to the Snipe-IT import',
     checksNote:
       'Every row was checked as it will be imported, including against the categories, models, locations and departments the import creates on the way. Only what changes in the meantime is decided when you import: a tag or serial number someone else takes, or a record someone edits after this check.',
     deferred_one:

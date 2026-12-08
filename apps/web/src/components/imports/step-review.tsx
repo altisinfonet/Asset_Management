@@ -479,7 +479,17 @@ export function StepReview({ job, canRun }: { job: ImportJob; canRun: boolean })
         <FormError message={error.message} requestId={error.requestId} details={error.details} />
       ) : null}
 
-      {canRun ? (
+      {job.source === 'snipeit' ? (
+        // M5-SNIPE (ED-71): the rows of a Snipe-IT run are imported by the run, all kinds together
+        <div className="flex flex-col gap-2" data-testid="import-from-snipeit">
+          <Banner tone="info">{t('importReview.fromSnipeit')}</Banner>
+          <div>
+            <Button asChild variant="primary">
+              <Link href={routes.snipeit}>{t('importReview.backToSnipeit')}</Link>
+            </Button>
+          </div>
+        </div>
+      ) : canRun ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild>
             <Link href={routes.importJob(job.id, 'mapping')}>{t('importReview.back')}</Link>

@@ -129,3 +129,11 @@ export const MOCK_OPERATOR = {
   displayName: 'Olivia Operator',
   lockedEmail: 'locked.operator@assettracker.test',
 } as const;
+
+/**
+ * The Snipe-IT importer (M5-SNIPE, ED-71): the API token the mock Snipe-IT accepts (at any https address
+ * that is not on a private network), and one whose run fails once half way through reading (a timeout)
+ * so Resume can be tried. Any other token is refused (`unauthorized`).
+ */
+export const MOCK_SNIPE_TOKEN = 'DEMO-SNIPE-TOKEN';
+export const MOCK_SNIPE_FLAKY_TOKEN = 'DEMO-SNIPE-FLAKY';

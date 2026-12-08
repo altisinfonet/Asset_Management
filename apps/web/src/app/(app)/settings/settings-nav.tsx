@@ -18,6 +18,13 @@ const LINKS = [
     labelKey: 'settings.links.imports',
     permission: 'import:read',
   },
+  // M5-SNIPE (ED-71): the Snipe-IT importer, Administrators only
+  {
+    id: 'snipeit',
+    href: routes.snipeit,
+    labelKey: 'settings.links.snipeit',
+    permission: 'integration:manage',
+  },
   {
     id: 'loan-defaults',
     href: routes.loanerPools,

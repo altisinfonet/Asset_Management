@@ -25,6 +25,7 @@ import { dataExportMessages } from './data-export';
 import { licensesMessages } from './licenses';
 import { reportsMessages } from './reports';
 import { depreciationMessages } from './depreciation';
+import { snipeitMessages } from './snipeit';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -146,6 +147,7 @@ export const en = {
     openAsset: 'Open asset {code}',
     batchScan: 'Scan assets (check out or in many)',
     importData: 'Import data from a file',
+    importSnipeit: 'Import from Snipe-IT',
     loanerDesk: 'Loaner desk: lend and return devices',
     security: 'Account security',
     notificationSettings: 'Notification settings',
@@ -321,7 +323,7 @@ export const en = {
       departments: 'Departments',
       'data-export': 'Data export',
     },
-    links: { imports: 'Imports', loanerPools: 'Loaner pools' },
+    links: { imports: 'Imports', snipeit: 'Snipe-IT import', loanerPools: 'Loaner pools' },
   },
   login: {
     title: 'Sign in',
@@ -587,6 +589,7 @@ export const en = {
   ...licensesMessages,
   ...reportsMessages,
   ...depreciationMessages,
+  ...snipeitMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

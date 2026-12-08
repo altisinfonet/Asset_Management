@@ -43,6 +43,7 @@ import {
 import { registryHandlers } from './registry-handlers';
 import { reportHandlers } from './report-handlers';
 import { depreciationHandlers } from './depreciation-handlers';
+import { snipeitHandlers } from './snipeit-handlers';
 import { stocktakeHandlers } from './stocktake-handlers';
 import { w2Handlers } from './w2-handlers';
 import { w3Handlers } from './w3-handlers';
@@ -339,6 +340,8 @@ export const handlers: HttpHandler[] = [
   // M5-RPT (ED-72): the standard reports, the dashboard widgets and the book value of an asset
   ...reportHandlers,
   ...depreciationHandlers,
+  // M5-SNIPE: integration connections and the Snipe-IT importer
+  ...snipeitHandlers,
 
   http.get('/v1/health', () =>
     HttpResponse.json({

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Upload } from 'lucide-react';
+import { DatabaseZap, Plus, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
@@ -46,6 +46,8 @@ export function ImportsScreen() {
       query.state.data?.data.some((job) => isRunning(job.state)) ? 2000 : false,
   });
   const canRun = can('import:run');
+  // M5-SNIPE (ED-71): the Snipe-IT importer, Administrators only
+  const canSnipe = can('integration:manage');
 
   const columns: DataTableColumn<ImportJob>[] = [
     {
@@ -121,13 +123,25 @@ export function ImportsScreen() {
         title={t('imports.title')}
         description={t('imports.description')}
         actions={
-          canRun ? (
-            <Button asChild variant="primary">
-              <Link href={routes.importNew()}>
-                <Plus aria-hidden className="size-4" />
-                {t('imports.newImport')}
-              </Link>
-            </Button>
+          canRun || canSnipe ? (
+            <>
+              {canSnipe ? (
+                <Button asChild>
+                  <Link href={routes.snipeit}>
+                    <DatabaseZap aria-hidden className="size-4" />
+                    {t('snipeit.card.action')}
+                  </Link>
+                </Button>
+              ) : null}
+              {canRun ? (
+                <Button asChild variant="primary">
+                  <Link href={routes.importNew()}>
+                    <Plus aria-hidden className="size-4" />
+                    {t('imports.newImport')}
+                  </Link>
+                </Button>
+              ) : null}
+            </>
           ) : null
         }
       />

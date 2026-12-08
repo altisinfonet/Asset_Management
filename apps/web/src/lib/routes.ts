@@ -131,6 +131,15 @@ export const routes = {
   /** One import: the wizard resumes at the step its state calls for (`step` goes back to an earlier one). */
   importJob: (id: string, step?: 'file' | 'mapping' | 'values') =>
     `/imports/job?id=${encodeURIComponent(id)}${step ? `&step=${step}` : ''}`,
+  /** The Snipe-IT importer (M5-SNIPE, ED-71): its runs and the saved connections. */
+  snipeit: '/imports/snipeit',
+  /** One Snipe-IT run: the screen follows the run's state, so reopening it resumes where it is. */
+  snipeitRun: (id: string) => `/imports/snipeit/run?id=${encodeURIComponent(id)}`,
+  /** A new Snipe-IT run (connect, then choose); `connection` preselects a saved connection. */
+  snipeitNew: (connection?: string) =>
+    connection
+      ? `/imports/snipeit/run?connection=${encodeURIComponent(connection)}`
+      : '/imports/snipeit/run',
   notificationSettings: '/account/notifications',
   /** The asset list with the progress of a label batch open (the "labels ready" notification). */
   labelBatch: (id: string) => `/assets?label_batch=${encodeURIComponent(id)}`,

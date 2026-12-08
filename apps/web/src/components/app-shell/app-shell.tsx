@@ -150,6 +150,8 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   }, [setScanField]);
   const canCreateAsset = auth.can('asset:create');
   const canImport = auth.can('import:run');
+  // M5-SNIPE (ED-71): the Snipe-IT importer (Administrators)
+  const canImportSnipeit = auth.can('integration:manage');
   const canLoanerDesk = auth.can('loaner:checkout');
   // Live search (GET /v1/search) while the palette is open, debounced so typing does not flood it;
   // accessories and consumables come from their own lists' search (AT-004), each by permission.
@@ -347,6 +349,17 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
                   icon: Upload,
                   keywords: ['import', 'csv', 'spreadsheet', 'upload', 'google admin'],
                   onSelect: () => router.push(routes.importNew()),
+                },
+              ]
+            : []),
+          ...(canImportSnipeit
+            ? [
+                {
+                  id: 'import-snipeit',
+                  label: t('palette.importSnipeit'),
+                  icon: Upload,
+                  keywords: ['snipe', 'snipe-it', 'migrate', 'migration', 'import'],
+                  onSelect: () => router.push(routes.snipeit),
                 },
               ]
             : []),
@@ -560,6 +573,7 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
     canSearch,
     canCreateAsset,
     canImport,
+    canImportSnipeit,
     canLoanerDesk,
     scan.openPanel,
   ]);

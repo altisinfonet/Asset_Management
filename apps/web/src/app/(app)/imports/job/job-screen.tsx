@@ -89,7 +89,9 @@ export function JobScreen() {
   const canRun = can('import:run');
   const step: WizardStep = stepFor(current, requested);
   const kind = kindOf(current);
-  const editable = ['analyzed', 'mapped', 'dry_run_done'].includes(current.state);
+  // M5-SNIPE (ED-71): a child import of a Snipe-IT run has no file or mapping of its own; the run drives it
+  const fromSnipe = current.source === 'snipeit';
+  const editable = !fromSnipe && ['analyzed', 'mapped', 'dry_run_done'].includes(current.state);
   const links: Partial<Record<WizardStep, string>> = {
     type: routes.importNew(kind === 'chromeos' ? undefined : kind),
     ...(editable && canRun
@@ -108,9 +110,15 @@ export function JobScreen() {
         title={t(`imports.kinds.${kind}.title`)}
         description={current.filename ?? t('imports.dryRunNote')}
         actions={
-          <Button asChild variant="ghost">
-            <Link href={routes.imports}>{t('imports.allImports')}</Link>
-          </Button>
+          fromSnipe ? (
+            <Button asChild variant="ghost">
+              <Link href={routes.snipeit}>{t('snipeit.allRuns')}</Link>
+            </Button>
+          ) : (
+            <Button asChild variant="ghost">
+              <Link href={routes.imports}>{t('imports.allImports')}</Link>
+            </Button>
+          )
         }
       />
       <ImportStepper step={step} links={links} />

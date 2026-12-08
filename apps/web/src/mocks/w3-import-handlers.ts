@@ -192,6 +192,15 @@ const REF_LABEL: Record<RefKind, string> = {
 
 // ---- problems ---------------------------------------------------------------------------------------
 
+/** M5-SNIPE (ED-71): a child import of a Snipe-IT run is run by its run, as the API refuses it (409). */
+function snipeChild(job: Pick<MockImportJob, 'state'>) {
+  return problem(409, 'import-wrong-state', 'The import is in the wrong state', {
+    detail:
+      'This import belongs to a Snipe-IT import and is run by it. Review its rows here; dry run, import or cancel the Snipe-IT import.',
+    extensions: { state: job.state, allowed: [] },
+  });
+}
+
 function wrongState(job: Pick<MockImportJob, 'state'>, doing: string, allowed: readonly string[]) {
   return problem(409, 'import-wrong-state', 'The import is in the wrong state', {
     detail: `The import is "${job.state}"; ${doing} is only possible when it is ${allowed.map((s) => `"${s}"`).join(', ')}.`,
@@ -2508,6 +2517,7 @@ export const importHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const job = jobOr404(params.id);
     if (!job) return notFound('Import');
+    if (job.source === 'snipeit') return snipeChild(job);
     const stale = checkIfMatch(request, job._v);
     if (stale) return stale;
     const body = await readBody(request);
@@ -2571,6 +2581,7 @@ export const importHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const job = jobOr404(params.id);
     if (!job) return notFound('Import');
+    if (job.source === 'snipeit') return snipeChild(job);
     const raw = await request.text();
     let body: Body = {};
     if (raw.trim()) {
@@ -2700,6 +2711,7 @@ export const importHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const job = jobOr404(params.id);
     if (!job) return notFound('Import');
+    if (job.source === 'snipeit') return snipeChild(job);
     const body = await readBody(request);
     if (!body) return badRequest('Malformed JSON body');
     if (!/^[0-9a-f-]{36}$/i.test(String(body.template_id)) || Object.keys(body).length !== 1) {
@@ -2819,6 +2831,7 @@ export const importHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const job = jobOr404(params.id);
     if (!job) return notFound('Import');
+    if (job.source === 'snipeit') return snipeChild(job);
     const allowed = ['analyzed', 'mapped', 'dry_run_done'];
     if (!allowed.includes(job.state)) return wrongState(job, 'a dry run', allowed);
     const issues = mappingIssues(job, mappingOf(job), optionsOf(job));
@@ -2997,6 +3010,7 @@ export const importHandlers: HttpHandler[] = [
     return idempotent(request, guard.user.id, body, () => {
       const job = jobOr404(params.id);
       if (!job) return notFound('Import');
+      if (job.source === 'snipeit') return snipeChild(job);
       const digest = body?.dry_run_digest;
       if (
         !body ||
@@ -3049,6 +3063,7 @@ export const importHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const job = jobOr404(params.id);
     if (!job) return notFound('Import');
+    if (job.source === 'snipeit') return snipeChild(job);
     if (job.state === 'completed' || job.state === 'cancelled') {
       return wrongState(job, 'cancelling', [
         'draft',

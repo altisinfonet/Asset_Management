@@ -36,7 +36,8 @@ const ASSETS = 300;
  * full import of every object type through the dry run and the commit, an idempotent re-run, 429 back-off, resume
  * after a crash and after a failure, and tenant isolation.
  */
-describe.skipIf(!dbEnabled)(`Snipe-IT importer (${mode})`, () => {
+// a full import plays the worker for hundreds of steps: minutes on a loaded machine
+describe.skipIf(!dbEnabled)(`Snipe-IT importer (${mode})`, { timeout: 300_000 }, () => {
   const tenancy = newTenancy();
   let ih: ImportHarness;
   let runner: SnipeItRunner;
@@ -52,7 +53,10 @@ describe.skipIf(!dbEnabled)(`Snipe-IT importer (${mode})`, () => {
   beforeAll(async () => {
     fake = await startFakeSnipeIt(seedDataset({ assets: ASSETS, suffix: sfx }));
     other = await startFakeSnipeIt(seedDataset({ assets: 3, suffix: `${sfx}o` }));
-    ih = await startImportApp({ OUTBOUND_PRIVATE_ALLOWLIST: `127.0.0.1:${fake.port}` });
+    ih = await startImportApp({
+      OUTBOUND_PRIVATE_ALLOWLIST: `127.0.0.1:${fake.port}`,
+      IMPORT_BATCH_ROWS: '200',
+    });
     runner = ih.h.app.get(SnipeItRunner, { strict: false });
     t = await createTenant(ih.h.app, tenancy, 'snipe');
     b = await createTenant(ih.h.app, tenancy, 'snipeb');

@@ -29,7 +29,9 @@ import {
  * estimate at Snipe-IT hosted's 120 requests a minute. Budgets are enforced with `PERF=1`; otherwise ten times wider.
  */
 const ENFORCE = !['', '0', 'false'].includes((process.env.PERF ?? '').toLowerCase());
-const ASSETS = 5_000;
+// 5,000 assets with PERF=1 (a quiet machine). The default run is smaller: thousands of asset writes in a row
+// starve the partition tests of their 200 ms lock window when the files run in parallel.
+const ASSETS = ENFORCE ? 5_000 : 600;
 const BUDGET_MS = { fetch: 30_000, dry: 120_000, commit: 300_000 } as const;
 const limit = (b: number) => (ENFORCE ? b : b * 10);
 const logger = pino({ level: 'silent' });
@@ -44,9 +46,12 @@ describe.skipIf(!dbEnabled)(`Snipe-IT import performance (${ASSETS} assets)`, ()
 
   beforeAll(async () => {
     fake = await startFakeSnipeIt(
-      seedDataset({ assets: ASSETS, users: 1000, suffix: 'P', files: false }),
+      seedDataset({ assets: ASSETS, users: Math.ceil(ASSETS / 5), suffix: 'P', files: false }),
     );
-    ih = await startImportApp({ OUTBOUND_PRIVATE_ALLOWLIST: `127.0.0.1:${fake.port}` });
+    ih = await startImportApp({
+      OUTBOUND_PRIVATE_ALLOWLIST: `127.0.0.1:${fake.port}`,
+      IMPORT_BATCH_ROWS: '200',
+    });
     runner = ih.h.app.get(SnipeItRunner, { strict: false });
     t = await createTenant(ih.h.app, tenancy, 'snipeperf');
   }, 120_000);
@@ -88,7 +93,7 @@ describe.skipIf(!dbEnabled)(`Snipe-IT import performance (${ASSETS} assets)`, ()
     throw new Error('run did not settle');
   }
 
-  it('reads, dry runs and imports 5,000 assets', async () => {
+  it(`reads, dry runs and imports ${ASSETS} assets`, async () => {
     let at = performance.now();
     const created = await t.admin.post('/v1/integrations/snipeit/runs', {
       connection: { base_url: fake.url, token: FAKE_TOKEN, rate_per_minute: 6000 },

@@ -96,3 +96,17 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''(^|/)apps/api/test/reports/reports\.e2e\.test\.ts$''']
 regexes = ['''run\(client, def\.key, 'include_total=true'\)''']
+
+[[allowlists]]
+description = "Made-up API key PREFIXES (12 characters, the public part a key list shows; the secret part is never stored or shown again) in the mock API, the contract examples, the generated client types and the developer docs (M5-API-01/04, ED-75, ED-76)"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''(^|/)apps/web/src/mocks/api-key-handlers\.ts$''',
+  '''(^|/)docs/engineering/openapi\.yaml$''',
+  '''(^|/)docs/engineering/tools/gen\.mjs$''',
+  '''(^|/)packages/api-client/src/generated/schema\.ts$''',
+  '''(^|/)docs/developers/authentication\.md$''',
+]
+regexes = ['''key_prefix["']?:\s*["']?[A-Za-z0-9]{12}["']?([,\s}]|$)''']

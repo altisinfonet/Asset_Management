@@ -6,6 +6,8 @@ type S = components['schemas'];
 export type Asset = S['Asset'];
 export type AssetCreate = S['AssetCreate'];
 export type AssetUpdate = S['AssetUpdate'];
+/** M5-RPT-04 (ED-72): the straight-line book value of an asset today. */
+export type AssetDepreciation = S['AssetDepreciation'];
 export type Category = S['Category'];
 export type CategoryCreate = S['CategoryCreate'];
 export type CategoryUpdate = S['CategoryUpdate'];

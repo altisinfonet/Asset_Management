@@ -67,7 +67,7 @@ export const MOCK_ACCOUNTS = {
   scopedAdmin: 'lara.local@example.org',
   /**
    * Auditor (ED-51): reads everything and runs stocktakes, but cannot edit assets, so a stocktake is
-   * completed with Ignore only; no exports.
+   * completed with Ignore only; reads the standard reports and exports them (M5-RPT, ED-72).
    */
   auditor: 'audrey.auditor@example.org',
 } as const;

@@ -41,8 +41,12 @@ export const viewsMessages = {
   },
   exports: {
     button: 'Export CSV',
+    buttonXlsx: 'Export XLSX',
     title: 'Export to CSV',
+    titleXlsx: 'Export to XLSX',
     description: 'Exports every row the current search and filters show.',
+    reportDescription:
+      'Exports every row of the report for the current filters, with the columns shown, in the default order.',
     starting: 'Starting the export...',
     working: 'Preparing your file. This can take a moment for a long list.',
     ready: 'Your file is ready',
@@ -50,6 +54,7 @@ export const viewsMessages = {
     readyRows_other: '{count} rows exported.',
     expires: 'The download link works until {time}.',
     download: 'Download CSV',
+    downloadXlsx: 'Download XLSX',
     failed: 'The export failed.',
     expired: 'The download link has expired. Start the export again.',
     retry: 'Start again',

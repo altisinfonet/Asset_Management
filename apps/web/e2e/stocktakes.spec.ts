@@ -241,7 +241,8 @@ test.describe('stocktakes and roles', () => {
       await scan(page, s.id, stray!);
       await openStocktake(page, s.id, 'unexpected');
       await expect(page.getByText(/You can finish with Ignore only/).first()).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Export variance (CSV)' })).toHaveCount(0);
+      // M5-RPT (ED-72): auditors export (export:run)
+      await expect(page.getByRole('button', { name: 'Export variance (CSV)' })).toBeVisible();
       await page.getByRole('combobox', { name: `When finishing, ${stray}` }).click();
       await expect(
         page.getByRole('option', { name: 'Move here (needs asset editing)' }),

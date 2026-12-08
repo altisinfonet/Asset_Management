@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { dashboardApi, EXPIRING_DAYS } from '@/lib/dashboard/api';
 import { assetsApi, type AssetListQuery } from '@/lib/registry/api';
 import { repairsApi } from '@/lib/repairs/api';
 import { accessoriesApi, consumablesApi } from '@/lib/stock/api';
@@ -189,5 +190,53 @@ export function useLowStock(options: {
       };
     },
     enabled: options.accessories || options.consumables || options.models,
+  });
+}
+
+// ---- the dashboard widgets (M5-RPT-03, ED-72) ------------------------------------------------------
+
+/**
+ * One query per widget, each started only when its widget is about to be seen (`enabled`), so a slow
+ * widget never holds up the others. Every widget needs `asset:read`; the server leaves out what the
+ * caller may not read (licences without `license:read`, stock without its read permission) and keeps
+ * a location-scoped user inside the scope.
+ */
+export function useDashboardCounts(enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'widget', 'counts'],
+    queryFn: () => dashboardApi.counts(),
+    enabled,
+  });
+}
+
+export function useDashboardExpiring(enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'widget', 'expiring', EXPIRING_DAYS],
+    queryFn: () => dashboardApi.expiring(EXPIRING_DAYS),
+    enabled,
+  });
+}
+
+export function useDashboardOverdue(enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'widget', 'overdue'],
+    queryFn: () => dashboardApi.overdue(),
+    enabled,
+  });
+}
+
+export function useDashboardActivity(enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'widget', 'activity'],
+    queryFn: () => dashboardApi.activity(),
+    enabled,
+  });
+}
+
+export function useDashboardLowStock(enabled: boolean) {
+  return useQuery({
+    queryKey: ['dashboard', 'widget', 'low-stock'],
+    queryFn: () => dashboardApi.lowStock(),
+    enabled,
   });
 }

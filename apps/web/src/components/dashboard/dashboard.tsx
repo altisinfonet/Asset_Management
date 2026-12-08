@@ -30,6 +30,7 @@ import {
 } from '@/lib/dashboard/queries';
 import { routes } from '@/lib/routes';
 import { stockLevel } from '@/lib/stock/helpers';
+import { DashboardWidgets } from './widgets';
 
 type Tone = 'primary' | 'success' | 'info' | 'warning' | 'danger';
 
@@ -135,7 +136,8 @@ function ratio(part: number | undefined, whole: number | undefined): number | un
 /**
  * The landing page, laid out as an operations console: a strip of counts that open the matching
  * asset list, the fleet by status and its utilisation, then "Needs attention" (overdue check-outs,
- * low stock, open repairs). Whatever the signed-in user may not read is left out rather than shown
+ * low stock, open repairs), then "At a glance" (M5-RPT-03: counts by status, category and place,
+ * expiring warranties and licences, overdue returns, recent activity, low stock). Whatever the signed-in user may not read is left out rather than shown
  * empty; the API still enforces every request. Colours come from the shared design tokens only, so
  * the page follows the System, Light and Dark themes without per-theme styles.
  */
@@ -407,6 +409,9 @@ export function Dashboard() {
           ) : null}
         </div>
       </section>
+
+      {/* M5-RPT-03 (ED-72): the widgets load one by one as they scroll into view */}
+      {canAssets ? <DashboardWidgets /> : null}
     </div>
   );
 }

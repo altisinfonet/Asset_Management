@@ -32,6 +32,7 @@ import {
 import { AssetRepairs } from '@/components/repairs/asset-repairs';
 import { NoRepairNotice } from '@/components/repairs/no-repair-notice';
 import { AssetDetails, AssetStatusBadge } from '@/components/registry/asset-details';
+import { DepreciationCard } from '@/components/registry/depreciation-card';
 import { AssetPhoto } from '@/components/registry/asset-photo';
 import {
   HISTORY_FILTERS,
@@ -442,6 +443,9 @@ function AssetById({ id }: { id: string }) {
         <TabsContent value="overview">
           <div className="max-w-3xl">
             <AssetDetails asset={value} lookups={lookups} />
+          </div>
+          <div className="mt-4">
+            <DepreciationCard assetId={value.id} />
           </div>
           <div className="mt-4">
             <LicenseSeatsCard holder="asset" id={value.id} />

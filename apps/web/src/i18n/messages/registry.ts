@@ -242,6 +242,8 @@ export const registryMessages = {
       vendor_id: 'Supplier',
       order_number: 'Order number',
       warranty_end: 'Warranty ends',
+      depreciation_months: 'Depreciation period',
+      residual_value: 'Residual value',
       notes: 'Notes',
       image_attachment_id: 'Photo',
     },

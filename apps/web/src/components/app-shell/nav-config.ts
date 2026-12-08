@@ -1,4 +1,5 @@
 import {
+  ChartColumn,
   Boxes,
   ClipboardCheck,
   KeyRound,
@@ -125,6 +126,16 @@ export const NAV_ITEMS: NavItem[] = [
     available: true,
     // ED-51: Technician, Asset manager, Auditor and Administrator; never a Viewer
     permission: 'stocktake:read',
+  },
+  {
+    id: 'reports',
+    labelKey: 'nav.reports',
+    href: routes.reports(),
+    icon: ChartColumn,
+    isActive: prefix('/reports'),
+    available: true,
+    // M5-RPT-01 (ED-72): Administrator, Asset manager and Auditor; never a Technician or a Viewer
+    permission: 'report:read',
   },
   {
     id: 'labels',

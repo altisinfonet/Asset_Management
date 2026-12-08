@@ -3,6 +3,7 @@ import { getApi } from '@/lib/api';
 import type {
   Asset,
   AssetCreate,
+  AssetDepreciation,
   AssetModel,
   AssetTagTemplate,
   AssetUpdate,
@@ -165,6 +166,13 @@ export const assetsApi = {
       params: { path: { id }, query },
     });
     return data as Page<HistoryEvent>;
+  },
+  /** `GET /v1/assets/{id}/depreciation` (M5-RPT-04, ED-72): today's book value, computed on read. */
+  async depreciation(id: string): Promise<AssetDepreciation> {
+    const { data } = await http().GET('/v1/assets/{id}/depreciation', {
+      params: { path: { id } },
+    });
+    return data as AssetDepreciation;
   },
 };
 

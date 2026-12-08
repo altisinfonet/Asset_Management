@@ -78,6 +78,22 @@ describe('AppShell navigation', () => {
     expect(within(viewerNav).queryByRole('link', { name: 'Stocktakes' })).not.toBeInTheDocument();
   });
 
+  it('offers Reports with report:read only: owner and auditor, never a viewer (M5-RPT-01)', async () => {
+    const owner = await renderShell(MOCK_ACCOUNTS.owner);
+    const nav = screen.getAllByRole('navigation', { name: 'Primary' })[0]!;
+    expect(within(nav).getByRole('link', { name: 'Reports' })).toHaveAttribute('href', '/reports');
+    owner.unmount();
+
+    const auditor = await renderShell(MOCK_ACCOUNTS.auditor);
+    const auditorNav = screen.getAllByRole('navigation', { name: 'Primary' })[0]!;
+    expect(within(auditorNav).getByRole('link', { name: 'Reports' })).toBeVisible();
+    auditor.unmount();
+
+    await renderShell(MOCK_ACCOUNTS.viewer);
+    const viewerNav = screen.getAllByRole('navigation', { name: 'Primary' })[0]!;
+    expect(within(viewerNav).queryByRole('link', { name: 'Reports' })).not.toBeInTheDocument();
+  });
+
   it('offers accessories and repairs by permission, with the notification bell in the top bar', async () => {
     const owner = await renderShell(MOCK_ACCOUNTS.owner);
     const nav = screen.getAllByRole('navigation', { name: 'Primary' })[0]!;

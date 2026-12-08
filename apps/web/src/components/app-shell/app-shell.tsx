@@ -852,6 +852,7 @@ export function breadcrumbTrail(pathname: string, t: ReturnType<typeof useT>): C
     return [{ label: t('nav.licenses'), href: routes.licenses }, { label: t('licenseView.title') }];
   }
   if (pathname === '/repairs') return [{ label: t('nav.repairs') }];
+  if (pathname === '/reports') return [{ label: t('nav.reports') }];
   if (pathname === '/account/notifications') {
     return [{ label: t('nav.account') }, { label: t('notifications.settings.title') }];
   }

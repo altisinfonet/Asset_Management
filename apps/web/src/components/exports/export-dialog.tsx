@@ -21,6 +21,7 @@ import {
   exportFilters,
   exportsApi,
   isFinished,
+  type ExportFormat,
   type ExportJob,
   type ExportResource,
 } from '@/lib/exports/api';
@@ -32,7 +33,8 @@ const POLL_MS = 1500;
  * parameters as the list, without paging), shows its progress and offers the short-lived download
  * when it is ready. Opening the dialog starts the export, so the button that opens it is the user's
  * decision. With `jobId` it follows an export that was started earlier instead (the notification
- * "your export is ready" opens it).
+ * "your export is ready" opens it). A standard report (M5-RPT-02, ED-72) is exported the same way:
+ * resource `report`, `filters.report` names it, `columns` the columns shown, as CSV or XLSX.
  */
 export function ExportDialog({
   open,
@@ -40,6 +42,8 @@ export function ExportDialog({
   resource,
   query,
   jobId: followed,
+  format = 'csv',
+  columns,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -47,15 +51,19 @@ export function ExportDialog({
   /** The query of the list (paging and presentation members are left out). */
   query: object;
   jobId?: string;
+  /** CSV (default) or XLSX (M5-RPT-02). */
+  format?: ExportFormat;
+  /** The report columns to write, in this order (report exports only). */
+  columns?: readonly string[];
 }) {
   const { t, formatDateTime } = useI18n();
   const client = useQueryClient();
   const [job, setJob] = useState<ExportJob | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const latest = useRef({ query, resource });
+  const latest = useRef({ query, resource, format, columns });
   useEffect(() => {
-    latest.current = { query, resource };
+    latest.current = { query, resource, format, columns };
   });
 
   useEffect(() => {
@@ -69,6 +77,9 @@ export function ExportDialog({
       : exportsApi.create({
           resource: latest.current.resource,
           filters: exportFilters(latest.current.query),
+          // the list exports keep the body they always sent (no format, no columns)
+          ...(latest.current.format !== 'csv' ? { format: latest.current.format } : {}),
+          ...(latest.current.columns?.length ? { columns: [...latest.current.columns] } : {}),
         });
     start
       .then((created) => {
@@ -97,6 +108,7 @@ export function ExportDialog({
   const ready = current?.status === 'succeeded' && !!current.download_url;
   const pollError = polled.error ? getApi().toUiError(polled.error) : null;
   const shownError = error ?? pollError;
+  const xlsx = (current?.format ?? format) === 'xlsx';
 
   // a finished export raises an `export.completed` notification: the bell reads again
   const finishedStatus = current?.status;
@@ -110,8 +122,10 @@ export function ExportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('exports.title')}</DialogTitle>
-          <DialogDescription>{t('exports.description')}</DialogDescription>
+          <DialogTitle>{t(xlsx ? 'exports.titleXlsx' : 'exports.title')}</DialogTitle>
+          <DialogDescription>
+            {t(resource === 'report' ? 'exports.reportDescription' : 'exports.description')}
+          </DialogDescription>
         </DialogHeader>
         <div
           role="status"
@@ -157,7 +171,7 @@ export function ExportDialog({
             <Button asChild variant="primary">
               <a href={current!.download_url!} download>
                 <Download aria-hidden className="size-4" />
-                {t('exports.download')}
+                {t(xlsx ? 'exports.downloadXlsx' : 'exports.download')}
               </a>
             </Button>
           ) : null}

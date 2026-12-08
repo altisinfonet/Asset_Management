@@ -6,6 +6,7 @@ import {
   emptyAssetForm,
   formFromAsset,
   mergeEdits,
+  parseMonths,
   pointerToKey,
   toCreateBody,
   toMinorUnits,
@@ -221,5 +222,58 @@ describe('category change and error pointers', () => {
     expect(pointerToKey('/custom_data/os_version')).toBe('cf:os_version');
     expect(pointerToKey('/purchase_cost')).toBe('cost');
     expect(pointerToKey('/asset_tag')).toBe('asset_tag');
+  });
+});
+
+describe('depreciation fields (M5-RPT-04, ED-72)', () => {
+  it('reads whole months 0-1200 and a residual in the cost currency', () => {
+    expect(parseMonths('')).toBeNull();
+    expect(parseMonths(' 36 ')).toBe(36);
+    expect(parseMonths('1201')).toBe('invalid');
+    expect(parseMonths('3.5')).toBe('invalid');
+    const state = { ...emptyAssetForm('s1'), category_id: 'cat1', cost: '100.00' };
+    expect(validateAssetForm({ ...state, depreciation_months: 'x' }, [])).toEqual([
+      { key: 'depreciation_months', problem: 'months' },
+    ]);
+    expect(validateAssetForm({ ...state, residual_value: '150' }, [])).toEqual([
+      { key: 'residual_value', problem: 'residualAboveCost' },
+    ]);
+    expect(validateAssetForm({ ...state, cost: '', residual_value: '5' }, [])).toEqual([
+      { key: 'residual_value', problem: 'residualNoCost' },
+    ]);
+    expect(validateAssetForm({ ...state, residual_value: '1.234' }, [])).toEqual([
+      { key: 'residual_value', problem: 'residual' },
+    ]);
+  });
+
+  it('sends the period and the residual on create, and clears them with null on update', () => {
+    const state = {
+      ...emptyAssetForm('s1'),
+      category_id: 'cat1',
+      cost: '100.00',
+      depreciation_months: '36',
+      residual_value: '10',
+    };
+    expect(toCreateBody(state, [], { currency: 'USD' })).toMatchObject({
+      depreciation_months: 36,
+      residual_value: { amount_minor: 1000, currency: 'USD' },
+    });
+    const owned = {
+      ...ASSET,
+      depreciation_months: 48,
+      residual_value: { amount_minor: 2500, currency: 'USD' },
+    } as Asset;
+    const edit = formFromAsset(owned, FIELDS);
+    expect(edit).toMatchObject({ depreciation_months: '48', residual_value: '25.00' });
+    expect(
+      toUpdateBody({ ...edit, depreciation_months: '', residual_value: '' }, FIELDS, owned, {
+        currency: 'EUR',
+      }),
+    ).toMatchObject({ depreciation_months: null, residual_value: null });
+    // the residual goes in the currency the cost was saved in, not the organisation's
+    expect(toUpdateBody(edit, FIELDS, owned, { currency: 'EUR' }).residual_value).toEqual({
+      amount_minor: 2500,
+      currency: 'USD',
+    });
   });
 });

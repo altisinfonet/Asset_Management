@@ -50,6 +50,8 @@ export const routes = {
     model,
     archived,
     receipt,
+    status,
+    category,
   }: {
     location?: string;
     department?: string;
@@ -60,6 +62,9 @@ export const routes = {
     model?: string;
     archived?: 'include' | 'only';
     receipt?: string;
+    /** A status label (`status`) or a category (`category`), as the list's own filters link them. */
+    status?: string;
+    category?: string;
   }) => {
     const params = new URLSearchParams();
     if (location) params.set('location', location);
@@ -71,6 +76,8 @@ export const routes = {
     if (overdue) params.set('overdue', '1');
     if (archived) params.set('archived', archived);
     if (receipt) params.set('receipt_id', receipt);
+    if (status) params.set('status', status);
+    if (category) params.set('category', category);
     const query = params.toString();
     return query ? `/assets?${query}` : '/assets';
   },
@@ -100,6 +107,17 @@ export const routes = {
   /** One pool with its devices; `show` filters them (available, on loan, overdue, due today). */
   loanerPool: (id: string, show?: 'available' | 'on_loan' | 'overdue' | 'due_today') =>
     `/loaners/pool?id=${encodeURIComponent(id)}${show ? `&show=${show}` : ''}`,
+  /**
+   * The standard reports (M5-RPT-01, ED-72): `report` picks one, the other parameters are its filters
+   * (lists comma-separated), `sort` and the shown columns (`cols`).
+   */
+  reports: (report?: string, filters: Record<string, string> = {}) => {
+    const params = new URLSearchParams();
+    if (report) params.set('report', report);
+    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    const query = params.toString();
+    return query ? `/reports?${query}` : '/reports';
+  },
   /** Stocktakes: in progress, completed and cancelled (M3-STK-03). */
   stocktakes: '/stocktakes',
   /** One stocktake (WEB-18); `tab` picks the item filter (`variance`, `missing` ...). */

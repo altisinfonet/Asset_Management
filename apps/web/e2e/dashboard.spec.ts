@@ -52,6 +52,49 @@ test.describe('dashboard', () => {
     );
   });
 
+  test('loads the "At a glance" widgets as they scroll into view (M5-RPT-03)', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith('/v1/dashboard/')) asked.push(path);
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await expect(page.getByTestId('tile-ready')).toBeVisible();
+    const counts = page.getByTestId('widget-counts');
+    await counts.scrollIntoViewIfNeeded();
+    // each widget is its own request
+    await expect(counts.getByRole('heading', { name: 'By status' })).toBeVisible();
+    await expect(counts.getByRole('link', { name: /^Ready\s*:\s*\d+$/ })).toHaveAttribute(
+      'href',
+      /\/assets\/?\?status=/,
+    );
+    for (const id of ['expiring', 'overdue', 'activity', 'low-stock']) {
+      const widget = page.getByTestId(`widget-${id}`);
+      await widget.scrollIntoViewIfNeeded();
+      await expect(widget).toHaveAttribute('aria-busy', 'false');
+      await expect(widget.getByRole('listitem').first()).toBeVisible();
+    }
+    await expect(page.getByTestId('widget-expiring-licenses')).toBeVisible();
+    expect(new Set(asked)).toEqual(
+      new Set([
+        '/v1/dashboard/counts',
+        '/v1/dashboard/expiring',
+        '/v1/dashboard/overdue',
+        '/v1/dashboard/activity',
+        '/v1/dashboard/low-stock',
+      ]),
+    );
+
+    // a widget row opens its record; the report link opens the report already filtered
+    await page
+      .getByTestId('widget-overdue')
+      .getByRole('link', { name: 'Open the report: Overdue returns' })
+      .click();
+    await expect(page).toHaveURL(/\/reports\/?\?report=loaners_overdue&overdue=true/);
+    await expect(page.getByRole('combobox', { name: 'Report' })).toHaveText(/Loaners and overdue/);
+  });
+
   test('a tile opens the asset list already filtered, with the same number', async ({ page }) => {
     await openDashboard(page);
     const overdue = await tileCount(page, 'overdue');
@@ -110,6 +153,12 @@ test.describe('dashboard', () => {
       await page.emulateMedia({ colorScheme: scheme });
       await openDashboard(page);
       await expect(page.getByTestId('panel-repairs').getByRole('listitem').first()).toBeVisible();
+      // M5-RPT-03: the "At a glance" widgets loaded too
+      await page.getByTestId('widget-low-stock').scrollIntoViewIfNeeded();
+      await expect(page.getByTestId('widget-low-stock')).toHaveAttribute('aria-busy', 'false');
+      // back to the top: nothing sits under the sticky top bar while axe measures the targets
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settled(page);
       expect(await violations(page)).toEqual([]);
     }
   });

@@ -7,6 +7,7 @@ import {
   type FieldProblem,
   type RawValue,
 } from './custom-fields';
+import { moneyInputValue, parseMoney, type Money } from '@/lib/money';
 import type { Asset, AssetCreate, AssetUpdate, Attachment, CustomFieldDef } from './types';
 
 /**
@@ -31,6 +32,10 @@ export interface AssetFormState {
   vendor_id: string;
   order_number: string;
   warranty_end: string;
+  /** M5-RPT-04 (ED-72): the asset's own period in whole months as typed; empty = the model's default. */
+  depreciation_months: string;
+  /** M5-RPT-04 (ED-72): the residual value in the purchase cost's currency as typed; empty = none. */
+  residual_value: string;
   notes: string;
   custom: Record<string, RawValue>;
 }
@@ -50,6 +55,8 @@ export const emptyAssetForm = (defaultStatusId = ''): AssetFormState => ({
   vendor_id: '',
   order_number: '',
   warranty_end: '',
+  depreciation_months: '',
+  residual_value: '',
   notes: '',
   custom: {},
 });
@@ -77,6 +84,8 @@ export function formFromAsset(
     vendor_id: asset.vendor_id ?? '',
     order_number: asset.order_number ?? '',
     warranty_end: asset.warranty_end ?? '',
+    depreciation_months: asset.depreciation_months?.toString() ?? '',
+    residual_value: moneyInputValue(asset.residual_value),
     notes: asset.notes ?? '',
     custom,
   };
@@ -92,7 +101,35 @@ export function toMinorUnits(text: string): number | null {
 export interface FormProblem {
   /** Form field key: a state key or `cf:<custom field key>`. */
   key: string;
-  problem: FieldProblem | 'required' | 'cost' | 'date';
+  problem:
+    | FieldProblem
+    | 'required'
+    | 'cost'
+    | 'date'
+    | 'months'
+    | 'residual'
+    | 'residualNoCost'
+    | 'residualAboveCost';
+}
+
+/** The longest depreciation period the API accepts (registry/schemas.ts). */
+export const MAX_DEPRECIATION_MONTHS = 1200;
+
+/** The typed period as a number, null when empty, or `'invalid'` (not a whole number 0-1200). */
+export function parseMonths(text: string): number | null | 'invalid' {
+  const typed = text.trim();
+  if (!typed) return null;
+  if (!/^\d{1,4}$/.test(typed)) return 'invalid';
+  const months = Number(typed);
+  return months <= MAX_DEPRECIATION_MONTHS ? months : 'invalid';
+}
+
+/**
+ * The typed residual value in the purchase cost's currency: null when empty, `'invalid'` when it is
+ * not an amount. The currency is the one the cost is saved in (the asset keeps one currency).
+ */
+export function parseResidual(text: string, currency: string): Money | null | 'invalid' {
+  return parseMoney(text, currency);
 }
 
 /** Client-side checks before a request is sent (the server re-validates everything). */
@@ -114,6 +151,7 @@ export function warrantyBeforePurchase(
 export function validateAssetForm(
   state: AssetFormState,
   fields: readonly CustomFieldDef[],
+  options: { currency?: string } = {},
 ): FormProblem[] {
   const problems: FormProblem[] = [];
   if (!state.category_id) problems.push({ key: 'category_id', problem: 'required' });
@@ -122,6 +160,21 @@ export function validateAssetForm(
   }
   if (state.cost.trim() && toMinorUnits(state.cost) === null) {
     problems.push({ key: 'cost', problem: 'cost' });
+  }
+  if (parseMonths(state.depreciation_months) === 'invalid') {
+    problems.push({ key: 'depreciation_months', problem: 'months' });
+  }
+  // the API's rules (ED-72): needs a purchase cost, in its currency, never above it
+  const residual = parseResidual(state.residual_value, options.currency ?? 'USD');
+  if (residual === 'invalid') {
+    problems.push({ key: 'residual_value', problem: 'residual' });
+  } else if (residual) {
+    const cost = toMinorUnits(state.cost);
+    if (cost === null) {
+      if (!state.cost.trim()) problems.push({ key: 'residual_value', problem: 'residualNoCost' });
+    } else if (residual.amount_minor > cost) {
+      problems.push({ key: 'residual_value', problem: 'residualAboveCost' });
+    }
   }
   for (const key of ['purchase_date', 'warranty_end'] as const) {
     const value = state[key];
@@ -155,6 +208,8 @@ export function toCreateBody(
   options: { currency: string; modelName?: string },
 ): AssetCreate {
   const cost = toMinorUnits(state.cost);
+  const months = parseMonths(state.depreciation_months);
+  const residual = parseResidual(state.residual_value, options.currency);
   const name = state.name.trim() || options.modelName || undefined;
   return {
     category_id: state.category_id,
@@ -171,6 +226,8 @@ export function toCreateBody(
     ...(state.purchase_date ? { purchase_date: state.purchase_date } : {}),
     ...(state.warranty_end ? { warranty_end: state.warranty_end } : {}),
     ...(cost !== null ? { purchase_cost: { amount_minor: cost, currency: options.currency } } : {}),
+    ...(typeof months === 'number' ? { depreciation_months: months } : {}),
+    ...(residual && residual !== 'invalid' ? { residual_value: residual } : {}),
     ...(state.order_number.trim() ? { order_number: state.order_number.trim() } : {}),
     ...(state.notes.trim() ? { notes: state.notes.trim() } : {}),
     custom_data: customBody(state, fields),
@@ -189,6 +246,10 @@ export function toUpdateBody(
   options: { currency: string },
 ): AssetUpdate {
   const cost = toMinorUnits(state.cost);
+  // the residual value is in the currency the cost is saved in (the asset keeps one currency)
+  const currency = original.purchase_cost?.currency ?? options.currency;
+  const months = parseMonths(state.depreciation_months);
+  const residual = parseResidual(state.residual_value, currency);
   const custom: Record<string, unknown> = customBody(state, fields);
   for (const key of Object.keys(original.custom_data ?? {})) {
     if (!(key in custom)) custom[key] = null;
@@ -205,10 +266,9 @@ export function toUpdateBody(
     vendor_id: state.vendor_id || null,
     purchase_date: state.purchase_date || null,
     warranty_end: state.warranty_end || null,
-    purchase_cost:
-      cost !== null
-        ? { amount_minor: cost, currency: original.purchase_cost?.currency ?? options.currency }
-        : null,
+    purchase_cost: cost !== null ? { amount_minor: cost, currency } : null,
+    depreciation_months: typeof months === 'number' ? months : null,
+    residual_value: residual && residual !== 'invalid' ? residual : null,
     order_number: state.order_number.trim() || null,
     notes: state.notes.trim() || null,
     custom_data: custom,
@@ -230,6 +290,8 @@ const SIMPLE_KEYS = [
   'vendor_id',
   'order_number',
   'warranty_end',
+  'depreciation_months',
+  'residual_value',
   'notes',
 ] as const;
 

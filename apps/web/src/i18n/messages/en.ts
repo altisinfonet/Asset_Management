@@ -23,6 +23,8 @@ import { operatorMessages } from './operator';
 import { onboardingMessages } from './onboarding';
 import { dataExportMessages } from './data-export';
 import { licensesMessages } from './licenses';
+import { reportsMessages } from './reports';
+import { depreciationMessages } from './depreciation';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -92,6 +94,7 @@ export const en = {
     loanerPool: 'Loaners',
     repairs: 'Repairs',
     stocktake: 'Stocktakes',
+    reports: 'Reports',
     labels: 'Labels',
     import: 'Import',
     settings: 'Settings',
@@ -582,6 +585,8 @@ export const en = {
   ...onboardingMessages,
   ...dataExportMessages,
   ...licensesMessages,
+  ...reportsMessages,
+  ...depreciationMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

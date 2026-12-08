@@ -224,6 +224,20 @@ export function ModelsScreen() {
       kind: 'number',
       min: 0,
     },
+    {
+      // M5-RPT-04 (ED-72): the residual value in percent of the cost; empty = none
+      name: 'residual_percent',
+      label: t('depreciation.model.residual'),
+      kind: 'text',
+      hint: t('depreciation.model.residualHint'),
+      validate: (value) => {
+        const typed = str(value);
+        if (!typed) return undefined;
+        return /^\d{1,3}(\.\d{1,2})?$/.test(typed) && Number(typed) <= 100
+          ? undefined
+          : t('depreciation.model.residualError');
+      },
+    },
     { name: 'eol_date', label: t('models.form.eol'), kind: 'date' },
     {
       // M2-REG-04 (ED-42): empty = no minimum; the Models tab of Stock and the dashboard flag it
@@ -250,6 +264,7 @@ export function ModelsScreen() {
     default_depreciation_months: str(v.default_depreciation_months)
       ? Number(v.default_depreciation_months)
       : null,
+    residual_percent: str(v.residual_percent) ? Number(v.residual_percent) : null,
     eol_date: orNull(v.eol_date),
     min_in_stock: str(v.min_in_stock) ? Number(v.min_in_stock) : null,
   });
@@ -323,6 +338,15 @@ export function ModelsScreen() {
                 ? ''
                 : t('models.months', { count: r.default_depreciation_months }),
           },
+          {
+            id: 'residual',
+            header: t('depreciation.model.column'),
+            align: 'end',
+            cell: (r) =>
+              r.residual_percent == null
+                ? ''
+                : t('depreciation.model.percent', { percent: r.residual_percent }),
+          },
         ]}
         fields={fields}
         rowName={(r) => r.name}
@@ -332,6 +356,7 @@ export function ModelsScreen() {
           manufacturer_id: r?.manufacturer_id ?? '',
           model_number: r?.model_number ?? '',
           default_depreciation_months: r?.default_depreciation_months?.toString() ?? '',
+          residual_percent: r?.residual_percent?.toString() ?? '',
           eol_date: r?.eol_date ?? '',
           min_in_stock: r?.min_in_stock?.toString() ?? '',
         })}

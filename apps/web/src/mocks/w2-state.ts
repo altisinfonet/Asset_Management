@@ -25,8 +25,10 @@ export type MockNotification = S['Notification'] & { user_id: string };
 /** What is stored: `is_owner` and `warnings` depend on who asks and on the catalogue. */
 export type MockSavedView = Omit<S['SavedView'], 'is_owner' | 'warnings'> & { _v: number };
 export type MockExport = S['Export'] & {
-  /** The CSV the download link serves, filled in when the job has finished. */
+  /** The CSV the download link serves (format `csv`). */
   csv?: string;
+  /** The XLSX the download link serves (format `xlsx`), base64: the state is JSON in localStorage. */
+  xlsx?: string;
   /** How many rows the file will have; `row_count` shows it once the job has succeeded. */
   rows?: number;
   /** Epoch ms at which the job finishes (the mock "worker"). */

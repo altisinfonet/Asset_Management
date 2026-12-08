@@ -581,11 +581,28 @@ const modelHandlers = resource<S['AssetModel']>({
     if (
       months !== undefined &&
       months !== null &&
-      (!Number.isInteger(months) || (months as number) < 0)
+      (!Number.isInteger(months) || (months as number) < 0 || (months as number) > 1200)
     ) {
       errors.push({
         pointer: '/default_depreciation_months',
         message: 'must be a whole number of months',
+        code: 'type',
+      });
+    }
+    // M5-RPT-04 (ED-72): the residual value in percent of the cost, 0-100 with two decimals, or null
+    const percent = body.residual_percent;
+    if (
+      percent !== undefined &&
+      percent !== null &&
+      (typeof percent !== 'number' ||
+        !Number.isFinite(percent) ||
+        percent < 0 ||
+        percent > 100 ||
+        Math.abs(percent * 100 - Math.round(percent * 100)) >= 1e-6)
+    ) {
+      errors.push({
+        pointer: '/residual_percent',
+        message: 'must be a number from 0 to 100 with at most two decimals',
         code: 'type',
       });
     }
@@ -612,6 +629,7 @@ const modelHandlers = resource<S['AssetModel']>({
     model_number: text(body.model_number) ?? null,
     default_depreciation_months:
       (body.default_depreciation_months as number | null | undefined) ?? null,
+    residual_percent: (body.residual_percent as number | null | undefined) ?? null,
     eol_date: text(body.eol_date) ?? null,
     notes: text(body.notes) ?? null,
     min_in_stock: (body.min_in_stock as number | null | undefined) ?? null,
@@ -626,6 +644,9 @@ const modelHandlers = resource<S['AssetModel']>({
     if (body.model_number !== undefined) out.model_number = text(body.model_number) ?? null;
     if (body.default_depreciation_months !== undefined) {
       out.default_depreciation_months = body.default_depreciation_months as number | null;
+    }
+    if (body.residual_percent !== undefined) {
+      out.residual_percent = body.residual_percent as number | null;
     }
     if (body.eol_date !== undefined) out.eol_date = text(body.eol_date) ?? null;
     if (body.notes !== undefined) out.notes = text(body.notes) ?? null;
@@ -1013,6 +1034,7 @@ function validateAssetBody(
       code: 'type',
     });
   }
+  errors.push(...depreciationFieldErrors(body, existing));
   const custom = body.custom_data;
   if (
     custom !== undefined &&
@@ -1038,6 +1060,66 @@ function validateAssetBody(
     }
   }
   return [];
+}
+
+const isMoney = (v: unknown): v is S['Money'] => {
+  const m = v as { amount_minor?: unknown; currency?: unknown } | null;
+  return (
+    typeof m === 'object' &&
+    m !== null &&
+    Number.isInteger(m.amount_minor) &&
+    (m.amount_minor as number) >= 0 &&
+    typeof m.currency === 'string' &&
+    /^[A-Z]{3}$/.test(m.currency)
+  );
+};
+
+/**
+ * M5-RPT-04 (ED-72), the API's rules (registry/schemas.ts + `residualValueErrors`): the period is a whole
+ * number of months from 0 to 1200 or null; a residual value needs a purchase cost, is in its currency and
+ * is never above it. On a PATCH the residual is checked when it or the cost changes, against the stored
+ * other half.
+ */
+function depreciationFieldErrors(body: Body, existing?: MockAsset): FieldError[] {
+  const errors: FieldError[] = [];
+  const months = body.depreciation_months;
+  if (
+    months !== undefined &&
+    months !== null &&
+    (!Number.isInteger(months) || (months as number) < 0 || (months as number) > 1200)
+  ) {
+    errors.push({
+      pointer: '/depreciation_months',
+      message: 'must be a whole number of months from 0 to 1200',
+      code: 'type',
+    });
+  }
+  const pointer = '/residual_value';
+  const residualRaw = body.residual_value;
+  if (residualRaw !== undefined && residualRaw !== null && !isMoney(residualRaw)) {
+    errors.push({ pointer, message: 'needs whole minor units and a currency', code: 'type' });
+    return errors;
+  }
+  if (existing && residualRaw === undefined && body.purchase_cost === undefined) return errors;
+  const residual =
+    residualRaw !== undefined
+      ? (residualRaw as S['Money'] | null)
+      : (existing?.residual_value ?? null);
+  if (!residual) return errors;
+  const costRaw = body.purchase_cost !== undefined ? body.purchase_cost : existing?.purchase_cost;
+  const cost = isMoney(costRaw) ? costRaw : null;
+  if (!cost) {
+    errors.push({ pointer, message: 'needs a purchase cost', code: 'invalid' });
+  } else if (residual.currency !== cost.currency) {
+    errors.push({
+      pointer,
+      message: `must be in the purchase cost's currency (${cost.currency})`,
+      code: 'invalid',
+    });
+  } else if (residual.amount_minor > cost.amount_minor) {
+    errors.push({ pointer, message: 'must not be more than the purchase cost', code: 'invalid' });
+  }
+  return errors;
 }
 
 export function pushHistory(
@@ -1139,6 +1221,10 @@ function applyAssetPatch(data: RegistryData, id: string, body: Body, actorId: st
   if (body.vendor_id !== undefined) assign('vendor_id', body.vendor_id);
   if (body.department_id !== undefined) assign('department_id', body.department_id);
   if (body.purchase_cost !== undefined) assign('purchase_cost', body.purchase_cost);
+  if (body.depreciation_months !== undefined) {
+    assign('depreciation_months', body.depreciation_months);
+  }
+  if (body.residual_value !== undefined) assign('residual_value', body.residual_value);
   if (body.image_attachment_id !== undefined)
     assign('image_attachment_id', body.image_attachment_id);
   if (body.custom_data !== undefined) {
@@ -1606,6 +1692,8 @@ const assetHandlers: HttpHandler[] = [
         parent_asset_id: null,
         purchase_date: text(body.purchase_date) ?? null,
         purchase_cost: (body.purchase_cost as S['Money'] | null | undefined) ?? null,
+        depreciation_months: (body.depreciation_months as number | null | undefined) ?? null,
+        residual_value: (body.residual_value as S['Money'] | null | undefined) ?? null,
         order_number: text(body.order_number) ?? null,
         warranty_end: text(body.warranty_end) ?? null,
         notes: text(body.notes) ?? null,

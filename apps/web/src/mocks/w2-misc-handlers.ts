@@ -15,6 +15,7 @@ import {
 import { mutateRegistry, registry } from './registry-state';
 import type { MockAsset } from './registry-fixtures';
 import type { ScopedUser } from './scope';
+import { checkReportExport, reportExportTable } from './report-export';
 import { stocktakeExportErrors, stocktakeExportRows } from './stocktake-handlers';
 import { checkText, fail, idempotent, isUuid, notFound, rejectUnknown } from './w2-common';
 import {
@@ -29,6 +30,7 @@ import {
   type MockLabelBatch,
   type MockSavedView,
 } from './w2-state';
+import { XLSX_CONTENT_TYPE, fromBase64, toBase64, xlsxWorkbook, type XlsxCell } from './xlsx';
 
 /**
  * Mock handlers of the rest of M2 wave 2 in docs/engineering/openapi.yaml, mirroring the API: label
@@ -1088,7 +1090,7 @@ const viewHandlers: HttpHandler[] = [
   }),
 ];
 
-// ==== CSV exports ====================================================================
+// ==== CSV and XLSX exports ===========================================================
 
 /** How long the (simulated) worker takes; tests shorten it. */
 let exportDelayMs = 1200;
@@ -1103,7 +1105,11 @@ const READ_PERMISSION: Record<string, string> = {
   people: 'person:read',
   locations: 'location:read',
   stocktake_items: 'stocktake:read',
+  // M5-RPT-02 (ED-72): plus the read permissions of the report itself (checked on request)
+  report: 'report:read',
 };
+/** M5-RPT-02: every export is CSV or XLSX. */
+const FORMATS = ['csv', 'xlsx'];
 
 const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
 
@@ -1116,16 +1122,31 @@ const csvCell = (value: unknown): string => {
 const csvOf = (header: string[], rows: unknown[][]) =>
   `${BYTE_ORDER_MARK}${[header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
 
-/** The CSV of what a list shows for these filters, and how many rows it has. */
-function exportCsv(
+/** A report's CSV cell: like the API's writer, a number is written as a number (never prefixed). */
+const reportCsvCell = (value: unknown): string =>
+  typeof value === 'number' ? (Number.isFinite(value) ? String(value) : '') : csvCell(value);
+const reportCsvOf = (header: string[], rows: unknown[][]) =>
+  `${BYTE_ORDER_MARK}${[header.map(csvCell), ...rows.map((row) => row.map(reportCsvCell))]
+    .map((row) => row.join(','))
+    .join('\r\n')}\r\n`;
+
+/** An XLSX cell of a list export: text stays text (dates included, like the CSV), numbers are numbers. */
+const listCell = (value: unknown): XlsxCell =>
+  value === null || value === undefined
+    ? null
+    : typeof value === 'number' || typeof value === 'boolean'
+      ? value
+      : String(value);
+
+/** The header and rows of what a list shows for these filters. */
+function exportTable(
   resource: string,
   filters: Record<string, unknown>,
   user: ScopedUser,
-): { csv: string; rows: number } {
+): { header: string[]; rows: unknown[][] } {
   if (resource === 'stocktake_items') {
     // M3-STK-03: one stocktake's items with the item list's filters, in the requester's scope
-    const { header, rows } = stocktakeExportRows(filters, user);
-    return { csv: csvOf(header, rows), rows: rows.length };
+    return stocktakeExportRows(filters, user);
   }
   const data = registry();
   const params = filterParams(filters);
@@ -1137,11 +1158,8 @@ function exportCsv(
       .filter((p) => !params.get('status') || p.status === params.get('status'))
       .sort((a, b) => a.display_name.localeCompare(b.display_name));
     return {
-      csv: csvOf(
-        ['display_name', 'email', 'kind', 'status'],
-        rows.map((p) => [p.display_name, p.email, p.kind, p.status]),
-      ),
-      rows: rows.length,
+      header: ['display_name', 'email', 'kind', 'status'],
+      rows: rows.map((p) => [p.display_name, p.email, p.kind, p.status]),
     };
   }
   if (resource === 'locations') {
@@ -1149,40 +1167,73 @@ function exportCsv(
       .filter((l) => (params.get('archived') === 'include' ? true : !l.archived_at))
       .filter((l) => !q || l.name.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name));
-    return {
-      csv: csvOf(
-        ['name', 'kind'],
-        rows.map((l) => [l.name, l.kind]),
-      ),
-      rows: rows.length,
-    };
+    return { header: ['name', 'kind'], rows: rows.map((l) => [l.name, l.kind]) };
   }
   const rows = matchAssets(filters);
   return {
-    csv: csvOf(
-      [
-        'asset_tag',
-        'name',
-        'serial',
-        'category',
-        'status',
-        'location',
-        'purchase_date',
-        'warranty_end',
-      ],
-      rows.map((a) => [
-        a.asset_tag,
-        a.name,
-        a.serial,
-        data.categories.find((c) => c.id === a.category_id)?.name,
-        data.statusLabels.find((s) => s.id === a.status_id)?.name,
-        data.locations.find((l) => l.id === a.location_id)?.name,
-        a.purchase_date,
-        a.warranty_end,
-      ]),
-    ),
-    rows: rows.length,
+    header: [
+      'asset_tag',
+      'name',
+      'serial',
+      'category',
+      'status',
+      'location',
+      'purchase_date',
+      'warranty_end',
+    ],
+    rows: rows.map((a) => [
+      a.asset_tag,
+      a.name,
+      a.serial,
+      data.categories.find((c) => c.id === a.category_id)?.name,
+      data.statusLabels.find((s) => s.id === a.status_id)?.name,
+      data.locations.find((l) => l.id === a.location_id)?.name,
+      a.purchase_date,
+      a.warranty_end,
+    ]),
   };
+}
+
+/** The file of an export, and how many rows it has: CSV text, or an XLSX workbook (base64). */
+function exportFile(
+  resource: string,
+  format: 'csv' | 'xlsx',
+  filters: Record<string, unknown>,
+  columns: string[],
+  user: ScopedUser,
+): { csv?: string; xlsx?: string; rows: number } {
+  const xlsx = format === 'xlsx';
+  if (resource === 'report') {
+    // M5-RPT-02 (ED-72): the report's rows in its default order, the columns asked for, headed by their labels
+    const report = checkReportExport(filters, columns, user);
+    if (!report.ok) return { rows: 0 };
+    const table = reportExportTable(report.def, filters, columns, user, xlsx);
+    return xlsx
+      ? {
+          xlsx: toBase64(xlsxWorkbook(table.header, table.rows, report.def.name)),
+          rows: table.rows.length,
+        }
+      : { csv: reportCsvOf(table.header, table.rows), rows: table.rows.length };
+  }
+  const table = exportTable(resource, filters, user);
+  return xlsx
+    ? {
+        xlsx: toBase64(
+          xlsxWorkbook(
+            table.header,
+            table.rows.map((row) => row.map(listCell)),
+            resource,
+          ),
+        ),
+        rows: table.rows.length,
+      }
+    : { csv: csvOf(table.header, table.rows), rows: table.rows.length };
+}
+
+/** The start of a finished export's file name: the list, or the report's key (as the API names it). */
+function exportBase(job: MockExport): string {
+  const report = job.resource === 'report' ? String(job.filters.report ?? '') : '';
+  return report ? report.replace(/_/g, '-') : job.resource;
 }
 
 /** The job as the API shows it (a link only to `GET /v1/exports/{id}`), moving it along when its time has come. */
@@ -1207,8 +1258,8 @@ function exportView(job: MockExport, withLink: boolean, advance = true) {
         job.completed_at = nowIso();
         job.row_count = job.rows ?? 0;
         job.expires_at = new Date(Date.now() + 24 * 3_600_000).toISOString();
-        job.filename = `${job.resource}-${job.id.slice(-6)}.csv`;
-        job.size_bytes = job.csv?.length ?? 0;
+        job.filename = `${exportBase(job)}-${job.id.slice(-6)}.${job.format}`;
+        job.size_bytes = job.xlsx ? fromBase64(job.xlsx).length : (job.csv?.length ?? 0);
         notify(data, job.requested_by, {
           type: 'export.completed',
           title: 'Your export is ready',
@@ -1219,15 +1270,17 @@ function exportView(job: MockExport, withLink: boolean, advance = true) {
       }
     });
   }
-  const { csv: _csv, rows: _rows, ready_at: _ready, fail: _fail, ...rest } = job;
+  const { csv: _csv, xlsx: _xlsx, rows: _rows, ready_at: _ready, fail: _fail, ...rest } = job;
   const live = withLink && rest.status === 'succeeded';
   return {
     ...rest,
+    // a job stored by an older build has no columns
+    columns: rest.columns ?? [],
     status:
       rest.status === 'succeeded' && rest.expires_at && Date.parse(rest.expires_at) <= Date.now()
         ? ('expired' as const)
         : rest.status,
-    download_url: live ? `/mock-storage/exports/${job.id}.csv` : null,
+    download_url: live ? `/mock-storage/exports/${job.id}.${job.format}` : null,
     download_expires_at: live ? new Date(Date.now() + 5 * 60_000).toISOString() : null,
   };
 }
@@ -1238,13 +1291,23 @@ const exportHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const body = await readBody(request);
     if (!body) return fail('bad-request', { detail: 'Malformed JSON body' });
-    const errors = rejectUnknown(body, ['resource', 'format', 'filters']);
+    const errors = rejectUnknown(body, ['resource', 'format', 'filters', 'columns']);
     const resource = String(body.resource);
     if (!(resource in READ_PERMISSION)) {
       errors.push({ pointer: '/resource', message: 'Invalid option', code: 'invalid_value' });
     }
-    if (body.format !== undefined && body.format !== 'csv') {
+    if (body.format !== undefined && !FORMATS.includes(String(body.format))) {
       errors.push({ pointer: '/format', message: 'Invalid option', code: 'invalid_value' });
+    }
+    const format = body.format === 'xlsx' ? 'xlsx' : 'csv';
+    // M5-RPT-02: the report columns to write, in this order (empty = every column)
+    const columns: unknown = body.columns ?? [];
+    if (
+      !Array.isArray(columns) ||
+      columns.length > 60 ||
+      !columns.every((c) => typeof c === 'string' && c.length >= 1 && c.length <= 60)
+    ) {
+      errors.push({ pointer: '/columns', message: 'Invalid input', code: 'invalid_type' });
     }
     const filters = body.filters ?? {};
     if (typeof filters !== 'object' || filters === null || Array.isArray(filters)) {
@@ -1286,6 +1349,18 @@ const exportHandlers: HttpHandler[] = [
         })),
       );
     }
+    const picked = columns as string[];
+    if (resource !== 'report' && picked.length > 0) {
+      return validation([
+        { pointer: '/columns', message: 'applies to report exports only', code: 'invalid' },
+      ]);
+    }
+    if (resource === 'report') {
+      // M5-RPT-02 (ED-72): a report checks its own filters (an unknown one is 422 unknown-filter),
+      // its columns and the permissions it needs
+      const report = checkReportExport(flat, picked, guard.user);
+      if (!report.ok) return report.response;
+    }
     const pending = w2().exports.filter(
       (e) => e.requested_by === guard.user.id && (e.status === 'queued' || e.status === 'running'),
     ).length;
@@ -1298,12 +1373,12 @@ const exportHandlers: HttpHandler[] = [
       const problems = stocktakeExportErrors(flat, guard.user);
       if (problems.length > 0) return validation(problems);
     }
-    const made = exportCsv(resource, flat, guard.user);
+    const made = exportFile(resource, format, flat, picked, guard.user);
     const job = mutateW2((data) => {
       const row: MockExport = {
         id: newW2Id('export'),
         resource: resource as MockExport['resource'],
-        format: 'csv',
+        format,
         status: 'queued',
         // normalised to query-string form, like the API stores them
         filters: Object.fromEntries(
@@ -1320,7 +1395,9 @@ const exportHandlers: HttpHandler[] = [
         expires_at: null,
         download_url: null,
         download_expires_at: null,
-        csv: made.csv,
+        columns: picked,
+        ...(made.csv !== undefined ? { csv: made.csv } : {}),
+        ...(made.xlsx !== undefined ? { xlsx: made.xlsx } : {}),
         rows: made.rows,
         ready_at: Date.now() + exportDelayMs,
         fail: /fail/i.test(String(flat.q ?? '')),
@@ -1366,8 +1443,16 @@ const exportHandlers: HttpHandler[] = [
 
   // The "storage" the download link points at (not part of the contract).
   http.get('/mock-storage/exports/:name', ({ params }) => {
-    const id = String(params.name).replace(/\.csv$/, '');
+    const id = String(params.name).replace(/\.(csv|xlsx)$/, '');
     const found = w2().exports.find((e) => e.id === id && e.status === 'succeeded');
+    if (found?.xlsx) {
+      return new HttpResponse(fromBase64(found.xlsx), {
+        headers: {
+          'content-type': XLSX_CONTENT_TYPE,
+          'content-disposition': `attachment; filename="${found.filename ?? 'export.xlsx'}"`,
+        },
+      });
+    }
     if (!found?.csv) return new HttpResponse(null, { status: 404 });
     return new HttpResponse(found.csv, {
       headers: {

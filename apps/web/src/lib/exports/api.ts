@@ -23,7 +23,12 @@ export const EXPORT_READ_PERMISSION: Record<ExportResource, string> = {
   people: 'person:read',
   locations: 'location:read',
   stocktake_items: 'stocktake:read',
+  // M5-RPT-02 (ED-72): plus the read permissions the report itself needs (checked by the API)
+  report: 'report:read',
 };
+
+/** Spreadsheet formats of an export: CSV (every list) and XLSX (M5-RPT-02). */
+export type ExportFormat = NonNullable<ExportCreate['format']>;
 
 const http = () => getApi().http;
 

@@ -55,6 +55,7 @@ const PERMISSIONS = [
   'person:read',
   'repair:manage',
   'repair:read',
+  'report:read',
   'role:read',
   'search:read',
   'stocktake:manage',

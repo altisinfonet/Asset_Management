@@ -189,6 +189,8 @@ export const MOCK_ROLES: S['Role'][] = [
       'license:reveal',
       'stocktake:read',
       'stocktake:manage',
+      // M5-RPT (ED-72): the standard reports
+      'report:read',
     ],
     is_builtin: true,
   },
@@ -227,6 +229,9 @@ export const MOCK_ROLES: S['Role'][] = [
       'role:read',
       'stocktake:read',
       'stocktake:manage',
+      // M5-RPT (ED-72): auditors read the standard reports and export them
+      'report:read',
+      'export:run',
     ],
     is_builtin: true,
   },

@@ -89,6 +89,29 @@ describe('AssetFormScreen (create)', () => {
     expect(created.location_id).toBeNull();
   });
 
+  it('saves a depreciation period and a residual value, refusing one above the cost (M5-RPT-04)', async () => {
+    const user = userEvent.setup();
+    renderApp(<AssetFormScreen kind="new" />);
+    await pick(/^Category/, 'Projector');
+    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours' }), '10');
+    expect(screen.getByRole('group', { name: 'Depreciation' })).toBeVisible();
+    await user.type(screen.getByLabelText(/^Cost/), '500');
+    await user.type(screen.getByLabelText(/^Depreciation period/), '36');
+    await user.type(screen.getByLabelText(/^Residual value/), '600');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Must not be more than the purchase cost.')).toBeVisible();
+    expect(router.push).not.toHaveBeenCalled();
+
+    await user.clear(screen.getByLabelText(/^Residual value/));
+    await user.type(screen.getByLabelText(/^Residual value/), '50');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    const id = new URL(String(router.push.mock.calls[0]![0]), 'http://x').searchParams.get('id')!;
+    const created = (await assetsApi.get(id)).value;
+    expect(created.depreciation_months).toBe(36);
+    expect(created.residual_value).toEqual({ amount_minor: 5000, currency: 'USD' });
+  });
+
   it('warns, without blocking, when the warranty ends before the purchase date (AT-021)', async () => {
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="new" />);

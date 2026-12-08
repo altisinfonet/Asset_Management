@@ -148,11 +148,14 @@ export const SEED_USERS: Record<string, MockUser> = {
       'user:read',
       'stocktake:read',
       'stocktake:manage',
+      // M5-RPT (ED-72): the standard reports
+      'report:read',
     ],
     mfa: false,
     tenantName: ACME,
   },
-  // ED-51: the built-in Auditor role (stocktakes, but no asset edits and no exports)
+  // ED-51: the built-in Auditor role (stocktakes, but no asset edits); M5-RPT (ED-72): reads the
+  // standard reports and exports them
   [MOCK_ACCOUNTS.auditor]: {
     id: '0190a6b2-0000-7000-8000-000000000013',
     email: MOCK_ACCOUNTS.auditor,
@@ -165,6 +168,8 @@ export const SEED_USERS: Record<string, MockUser> = {
       'role:read',
       'stocktake:read',
       'stocktake:manage',
+      'report:read',
+      'export:run',
     ],
     mfa: false,
     tenantName: ACME,

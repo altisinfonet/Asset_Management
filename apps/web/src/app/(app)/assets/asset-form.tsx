@@ -115,6 +115,9 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
   }, [mode, defaultStatus, state.status_id]);
 
   const fields = lookups.fieldsFor(state.category_id);
+  /** The currency of the cost and the residual value (an asset keeps the one it was bought in). */
+  const costCurrency = source?.value.purchase_cost?.currency ?? currency;
+  const chosenModel = lookups.modelById.get(state.model_id);
   const models = lookups.models.filter(
     (m) => !m.archived_at && (!state.category_id || m.category_id === state.category_id),
   );
@@ -178,7 +181,15 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
         ? t('assetForm.errors.cost')
         : problem === 'date'
           ? t('customFields.validation.date')
-          : describeProblem(problem, t);
+          : problem === 'months'
+            ? t('depreciation.form.monthsError')
+            : problem === 'residual'
+              ? t('depreciation.form.residualError')
+              : problem === 'residualNoCost'
+                ? t('depreciation.form.residualNoCost')
+                : problem === 'residualAboveCost'
+                  ? t('depreciation.form.residualAboveCost')
+                  : describeProblem(problem, t);
 
   const labelOf = (key: string): string =>
     key.startsWith('cf:')
@@ -205,7 +216,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
     if (photoBusy) return;
     setFormError(null);
     setStale(false);
-    const problems = validateAssetForm(state, fields);
+    const problems = validateAssetForm(state, fields, { currency: costCurrency });
     // M2-LOC-03: a location-scoped user keeps every asset inside the scope (the API refuses none)
     if (locationScope && !state.location_id) {
       problems.push({ key: 'location_id', problem: 'required' });
@@ -653,7 +664,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
           </Field>
           <Field
             label={t('assetForm.costWithCurrency', {
-              currency: base.asset?.value.purchase_cost?.currency ?? currency,
+              currency: costCurrency,
             })}
             error={errors.cost || undefined}
           >
@@ -705,6 +716,54 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
                 invalid={!!errors.warranty_end}
                 value={state.warranty_end}
                 onChange={(e) => set('warranty_end', e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-2 text-md font-semibold">{t('depreciation.form.legend')}</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={t('depreciation.form.months')}
+            error={errors.depreciation_months || undefined}
+            hint={
+              chosenModel?.default_depreciation_months != null
+                ? t('depreciation.form.monthsHintModel', {
+                    count: chosenModel.default_depreciation_months,
+                  })
+                : t('depreciation.form.monthsHintNone')
+            }
+          >
+            {(c) => (
+              <Input
+                {...c}
+                inputMode="numeric"
+                invalid={!!errors.depreciation_months}
+                value={state.depreciation_months}
+                onChange={(e) => set('depreciation_months', e.target.value)}
+              />
+            )}
+          </Field>
+          <Field
+            label={t('depreciation.form.residual', { currency: costCurrency })}
+            error={errors.residual_value || undefined}
+            hint={
+              chosenModel?.residual_percent != null
+                ? t('depreciation.form.residualHintModel', {
+                    percent: chosenModel.residual_percent,
+                  })
+                : t('depreciation.form.residualHint')
+            }
+          >
+            {(c) => (
+              <Input
+                {...c}
+                inputMode="decimal"
+                invalid={!!errors.residual_value}
+                value={state.residual_value}
+                onChange={(e) => set('residual_value', e.target.value)}
               />
             )}
           </Field>

@@ -261,7 +261,8 @@ describe('one stocktake', () => {
     const owner = renderApp(<StocktakeView />);
     expect(await screen.findByRole('button', { name: 'Export variance (CSV)' })).toBeVisible();
     owner.unmount();
-    seedSession(MOCK_ACCOUNTS.auditor);
+    // a technician (here limited to Room 101) counts but has no export:run; the Auditor exports since M5-RPT
+    seedSession(MOCK_ACCOUNTS.scopedTechnician);
     renderApp(<StocktakeView />);
     await screen.findByRole('textbox', { name: 'Scan or type tag to confirm' });
     expect(screen.queryByRole('button', { name: 'Export variance (CSV)' })).toBeNull();

@@ -3339,7 +3339,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   `security_invoker` views `v_open_custody` and `v_asset_depreciation`, `report:read` and the Auditor's `export:run`,
   `provision_tenant` from the 0300 definition) and 0381 (`assignment_checked_out_idx`, `CONCURRENTLY`); contract via
   `gen.mjs` (194 paths, 270 operations), API.md and api-client regenerated. Branch `worktree-agent-a2e85091cf474fa03`
-  rebased on `main` `2745b7b` (v0.5.1); the phone app is not in scope.
+  rebased on `main` `2745b7b` (v0.5.1), then on `2b908e9` (a web drawer fix; API and mock e2e counts are from before that rebase); the phone app is not in scope.
 - **Checks on the database:** migration classifier OK (0380: one reviewed `compatible:` DO block that only appends
   permissions; 0381 no transaction); migrations applied twice (second a no-op); `db:pull` reproduces the committed
   `schema.prisma`; `schema:lint` 0 violations and role audit OK. New schema-lint test: the two report views exist, are
@@ -3375,7 +3375,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Web:** unit **1208** (110 files); mock export rebuilt, full mock e2e **1001/1001** (Chrome, own port 4791) with
   axe light and dark on the reports page (with totals and the column chooser open) and the dashboard widgets; lint
   and typecheck clean.
-- **Repository:** `pnpm turbo run lint typecheck test build` TURBO_COUNT; `format:check` clean; no secrets added
+- **Repository:** `pnpm turbo run lint typecheck test build` 24/24 after rebasing on `main` `2b908e9` (a first run had one web unit timeout in `imports.test.tsx`, outside this work, on a loaded machine; the file and the whole web suite passed on rerun, 1208/1208); `format:check` clean; no secrets added
   (fixtures and dev credentials only).
 - **Not verified:** the screens by hand in a browser against the real API (mock e2e and API e2e only); Excel itself
   opening the XLSX (the workbook is checked with our reader and by its XML); the phone (not in scope).

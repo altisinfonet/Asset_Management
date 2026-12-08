@@ -1036,10 +1036,16 @@
                   "value": "false",
                   "description": "Also return `page.total` (an extra count query; avoid on large lists).",
                   "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "`active`: neither revoked nor expired (a `disabled` key is listed here too, with its status); `expired`; `revoked`. Absent: every key.",
+                  "disabled": true
                 }
               ]
             },
-            "description": "Requires permission `apikey:manage`."
+            "description": "The organisation's keys, newest first, with their owner, status, the scopes the owner no longer holds and their last use. Secrets are never returned. Administrators only (`apikey:manage`, organisation-wide).\n\nRequires permission `apikey:manage`."
           },
           "response": []
         },
@@ -1049,12 +1055,6 @@
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}",
-                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
-                "disabled": true
-              },
               {
                 "key": "Content-Type",
                 "value": "application/json"
@@ -1070,16 +1070,44 @@
                 "api-keys"
               ]
             },
-            "description": "The secret is returned **once** in this response. Scopes must be a subset of the caller's own permissions.\n\nRequires permission `apikey:manage`.",
+            "description": "Makes a key owned by you with the permissions in `scopes` and returns its secret in `secret` this ONE time (only its hash is stored; a lost key is revoked and replaced). Each scope must be a permission of the catalogue that you hold yourself (`403` otherwise, naming them); wildcards and `apikey:manage` are refused (`422` at `/scopes/<n>`, codes `invalid`, `not-allowed`). `expires_at` must be in the future (`422`). At most 50 keys in use (neither revoked nor expired) per organisation (`409`). An `Idempotency-Key` is refused with `400 idempotency-key-invalid` (it would keep the secret for a replay). Audited as `api_key.created` (name, prefix, scopes, expiry; never the secret).\n\nRequires permission `apikey:manage`.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Helpdesk sync\",\n  \"scopes\": [\n    \"asset:read\"\n  ]\n}",
+              "raw": "{\n  \"name\": \"Helpdesk sync\",\n  \"scopes\": [\n    \"asset:read\",\n    \"asset:checkout\",\n    \"asset:checkin\",\n    \"person:read\"\n  ],\n  \"expires_at\": \"2027-03-08T00:00:00Z\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
+          },
+          "response": []
+        },
+        {
+          "id": "d481aeed-2748-4b12-a257-81e81e79408e",
+          "name": "Get an API key",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/api-keys/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "api-keys",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Requires permission `apikey:manage`."
           },
           "response": []
         },
@@ -1114,7 +1142,7 @@
                 }
               ]
             },
-            "description": "Immediately revokes the key (removes it from the pre-auth lookup).\n\nRequires permission `apikey:manage`."
+            "description": "Stops the key at once (the next request with it answers `401`) and removes it from the sign-in lookup. The key stays in the list as `revoked`. `409` when it is revoked already. Audited as `api_key.revoked`.\n\nRequires permission `apikey:manage`."
           },
           "response": []
         },

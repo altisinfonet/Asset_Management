@@ -1,8 +1,8 @@
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { ModulesContainer } from '@nestjs/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Client, dbEnabled } from '../auth/support.js';
+import { Client, dbEnabled, ownerSql } from '../auth/support.js';
 import { mode } from '../support/db.js';
 import { discoverRoutes } from '../support/routes.js';
 import {
@@ -16,6 +16,7 @@ import {
 } from '../registry/support.js';
 import { createScopedUser } from '../scoping/support.js';
 import { mobileSignIn } from '../auth/mobile-support.js';
+import { PERMISSIONS } from '../../src/auth/permissions.js';
 
 /** A JSON body as the test client returns it (untyped on purpose). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,7 +44,7 @@ describe.skipIf(!dbEnabled)(
     let app: App;
     let t: TenantFixture;
     let scoped: Client;
-    let scopedUser: { email: string; password: string; client: Client };
+    let scopedUser: { id: string; email: string; password: string; client: Client };
     let fx: Fx;
 
     interface Fx {
@@ -1087,6 +1088,7 @@ describe.skipIf(!dbEnabled)(
         'post /v1/api-keys': [
           orgOnly('POST', '/v1/api-keys', { name: 's', scopes: ['asset:read'] }),
         ],
+        'get /v1/api-keys/:id': [orgOnly('GET', `/v1/api-keys/${c.adminKey}`)],
         'delete /v1/api-keys/:id': [orgOnly('DELETE', `/v1/api-keys/${c.adminKey}`)],
         'delete /v1/auth/sessions/:id': [notFound('DELETE', `/v1/auth/sessions/${c.adminSession}`)],
       };
@@ -1598,7 +1600,36 @@ describe.skipIf(!dbEnabled)(
       await replayAs(phone.client);
     }, 120_000);
 
-    async function replayAs(scoped: Client): Promise<void> {
+    // M5-API-06 (ED-75): an API key OWNED by the location administrator carries the owner's location scope. A
+    // scoped assignment never grants apikey:manage, so the key is planted the way the api stores one (a row in
+    // app.api_key, the hash in identity.api_key_lookup) with every permission a key may hold: the request-time
+    // intersection with the owner's grants and the owner's scope must still keep it inside "In".
+    it('replays every route with an API KEY owned by the scoped principal: the same scope, never out-of-scope data', async () => {
+      const id = randomUUID();
+      const prefix = randomBytes(9)
+        .toString('base64url')
+        .replace(/[^A-Za-z0-9]/g, 'x')
+        .slice(0, 12);
+      const secret = randomBytes(32).toString('base64url');
+      await ownerTenantSql(
+        t.tenantId,
+        `insert into app.api_key (id, tenant_id, name, key_prefix, scopes, created_by)
+         values ($1, $2, 'scoped replay key', $3, $4, $5)`,
+        [id, t.tenantId, prefix, PERMISSIONS.filter((p) => p !== 'apikey:manage'), scopedUser.id],
+      );
+      await ownerSql(
+        `insert into identity.api_key_lookup (key_prefix, key_hash, tenant_id, api_key_id) values ($1, $2, $3, $4)`,
+        [prefix, createHash('sha256').update(secret).digest(), t.tenantId, id],
+      );
+      const key = new Client(app);
+      key.bearer = `${prefix}.${secret}`;
+      const me = await key.get('/v1/auth/me');
+      expect(me.body.auth.method).toBe('api_key');
+      expect(me.body.location_scope).not.toBeNull();
+      await replayAs(key, { apiKey: true });
+    }, 120_000);
+
+    async function replayAs(scoped: Client, opts: { apiKey?: boolean } = {}): Promise<void> {
       const before = await snapshot();
       const results: string[] = [];
       for (const [route, replays] of Object.entries(cases())) {
@@ -1615,7 +1646,9 @@ describe.skipIf(!dbEnabled)(
           }
           const res = await scoped.request(r.method, r.url, { body: r.body, headers });
           const where = `${route} <- ${r.method} ${r.url}`;
-          expect(r.expect, `${where}: got ${res.status} ${res.raw.slice(0, 300)}`).toContain(
+          // a key is refused the self-service routes (403) where a person is not: never a leak
+          const allowed = opts.apiKey ? [...r.expect, 403] : r.expect;
+          expect(allowed, `${where}: got ${res.status} ${res.raw.slice(0, 300)}`).toContain(
             res.status,
           );
           const answer =

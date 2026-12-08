@@ -22,8 +22,13 @@ release on; earlier entries are listed for completeness.
 - **Guarantee:** a CI check makes sure every action of the web app is a documented operation (UI-API parity), and a
   conformance suite checks the API conventions (errors, pagination, `ETag`, `Idempotency-Key`, bulk, audit) on every
   operation.
-- Planned in the same release (M5-API-01, M5-API-02): the Settings > API keys page and per-organisation rate limits
-  (`RateLimit-*` headers, `429`).
+- **Added:** `GET /v1/api-keys/{id}`; `GET /v1/api-keys` takes `status` (`active`, `expired`, `revoked`) and every
+  key has `owner`, `status` (with `disabled` for an inactive owner), `missing_scopes` and `last_used_ip` (ED-75).
+- **Added:** per-organisation rate limits: `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` on every
+  answer to an API key, `429 too-many-requests` with `Retry-After` over the limit (ED-75).
+- **Changed:** `POST /v1/api-keys` refuses an `Idempotency-Key` (`400 idempotency-key-invalid`), wildcard scopes and
+  `apikey:manage` (`422`), and a 51st key in use (`409`). Existing keys are unchanged.
+- **Changed:** the audit log's `actor_name` is the key's name for changes made with an API key.
 
 ## 0.5.4 (2026-12-08) - Webhooks and the audit log screen
 

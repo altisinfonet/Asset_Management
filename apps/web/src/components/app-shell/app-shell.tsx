@@ -902,6 +902,7 @@ export function breadcrumbTrail(pathname: string, t: ReturnType<typeof useT>): C
         vendors: 'settings.sections.vendors',
         'data-export': 'settings.sections.data-export',
         webhooks: 'settings.sections.webhooks',
+        'api-keys': 'settings.sections.api-keys',
       } as const
     )[section as 'organisation'];
     return [

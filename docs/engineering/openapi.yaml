@@ -9,7 +9,7 @@ info:
     ## Authentication
     - **Browser / web app:** server-side session in the `__Host-at_session` cookie (HttpOnly, Secure, SameSite=Lax). Mutating requests made with the cookie must send the `X-CSRF-Token` header (value returned by login and `GET /v1/auth/me`).
     - **Mobile app (ED-44):** `Authorization: Bearer atm_<token>`, a short-lived access token (15 minutes by default) obtained with the authorization code flow and PKCE (S256 only): `POST /v1/auth/mobile/authorize` (email and password, the same throttling and organisation choice as the browser login; `mfa_required` continues at `POST /v1/auth/mobile/authorize/mfa`) returns a single-use code (60 s) bound to the client, the redirect URI, the PKCE challenge and the device; `POST /v1/auth/mobile/token` redeems it with the verifier for an access token and a refresh token. A refresh (`grant_type=refresh_token`, same device) rotates the refresh token; presenting a spent one again revokes the whole sign-in (`401 refresh-token-reused`). A signed-in phone is a session: it is listed by `GET /v1/auth/sessions` (and an administrator's `GET /v1/users/{id}/sessions`) with `client: mobile`, its device name and platform, and every revocation that ends a browser session ends it, at once. A bearer token reaches every route exactly as the cookie does (same tenant, permissions, location scope and MFA policy) and needs no `X-CSRF-Token`. Expired token: `401 access-token-expired` (refresh and retry); ended sign-in: `401 device-signed-out` (sign in again). Tokens are stored hashed.
-    - **Integrations / scripts:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.
+    - **Integrations / scripts (ED-75):** `Authorization: Bearer <prefix>.<secret>`, an API key made in Settings > API keys or with `POST /v1/api-keys` (shown once, stored hashed). A key holds a chosen list of permissions (`resource:action`, no wildcards, never `apikey:manage`) and acts for its **owner**, the person who made it: on every request its permissions are cut down to what the owner holds then (a permission the owner lost answers `403` for the key; a deactivated or archived owner makes it answer `401`), with the owner's location scope. It can expire, is revoked at once, and records when and from which address it was last used (at most once a minute). Changes made with a key are audited with `actor_type: api_key` and the key's id (`actor_ref`). A key never reaches the self-service routes (sessions, MFA: `403`).
     - The tenant is derived **only** from the credential, never from a header or body field. A resource id that belongs to another tenant returns `404`, exactly like a missing id.
     - **Session lifetime:** every cookie session has an idle timeout and an absolute timeout (`GET /v1/auth/me` returns `session.idle_expires_at` and `session.absolute_expires_at`). A request on an expired or revoked session returns `401` with code `session-expired`.
     - **Operator console** (`/v1/operator/*`, tag Operator, M4-TOPS-01, ED-58): our own staff, never a tenant login. Its own accounts (created by the CLI only), its own sign-in (email, password and an authenticator code, always), its own short session in the `__Host-at_operator` cookie (`at_operator` when `SESSION_COOKIE_SECURE=false`) with its own CSRF token, and its own database role that cannot read tenant data. A tenant session or API key is never accepted on an operator route, and an operator session is never accepted on a tenant route (`401`). Operations marked `x-operator: true` need the operator session.
@@ -40,7 +40,7 @@ info:
     The mobile app sends its own version in an `X-App-Version` header (`a.b.c`) on every request (ED-56). A response to such a request carries `X-App-Min-Version` (the oldest app version the server serves, `MOBILE_MIN_APP_VERSION`) and, when the server knows a newer release, `X-App-Latest-Version` (`MOBILE_LATEST_APP_VERSION`), so a signed-in app learns of a raised minimum on its next request. A request whose `X-App-Version` is below the minimum is refused with `426` (`app-update-required`; the problem document also carries `min_app_version`) before authentication, for every operation except `GET /v1/capabilities`, `/v1/health` and `/v1/version`; nothing is read or written. Requests without the header (the web app, scripts, integrations) are never checked. `GET /v1/capabilities` returns the same two versions for the Connect screen.
 
     ## Rate limits
-    Per tenant by plan tier. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; `429` adds `Retry-After`.
+    Per organisation (ED-75): all API keys of an organisation together may make a number of requests per minute (a fixed one-minute window; the installation default `RATE_LIMIT_PER_MINUTE`, 120 in the Cloud beta; unlimited self-hosted with 0; an organisation can have its own limit). Every answer to an API key carries `RateLimit-Limit` (requests allowed this minute), `RateLimit-Remaining` (left) and `RateLimit-Reset` (seconds until the minute ends). Over the limit the request is refused, before anything is read or written, with `429 too-many-requests` (RFC 9457) and `Retry-After` (seconds). Signed-in people (browser and phone) are not counted by default; health and readiness are never limited. An unlimited organisation's answers carry no `RateLimit-*` fields.
 
     ## Money and dates
     Money is `{ amount_minor, currency }` (integer minor units, ISO 4217). Timestamps are RFC 3339 UTC; dates are `YYYY-MM-DD`.
@@ -905,15 +905,27 @@ paths:
         - Access
       operationId: listApiKeys
       summary: List API keys
-      description: Requires permission `apikey:manage`.
+      description: |-
+        The organisation's keys, newest first, with their owner, status, the scopes the owner no longer holds and their last use. Secrets are never returned. Administrators only (`apikey:manage`, organisation-wide).
+
+        Requires permission `apikey:manage`.
       x-permission: apikey:manage
       parameters:
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/IncludeTotal"
+        - name: status
+          in: query
+          description: "`active`: neither revoked nor expired (a `disabled` key is listed here too, with its status); `expired`; `revoked`. Absent: every key."
+          schema:
+            type: string
+            enum:
+              - active
+              - expired
+              - revoked
       responses:
         "200":
-          description: A page of API keys (secrets are never returned).
+          description: A page of API keys.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -934,8 +946,16 @@ paths:
                     key_prefix: Ab3dE5fG7hJ9
                     scopes:
                       - asset:read
+                    status: active
+                    missing_scopes:
+                      - Helpdesk sync missing scope
+                    owner:
+                      id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      display_name: Maria Lopez
+                      email: maria.lopez@example.org
                     expires_at: "2026-12-08T09:30:00Z"
                     last_used_at: "2026-12-08T09:30:00Z"
+                    last_used_ip: Helpdesk sync last used ip
                     revoked_at: null
                     created_at: "2026-12-08T09:30:00Z"
                     created_by: 0193c1a0-0bad-7b16-8859-8823fc3d292c
@@ -965,13 +985,12 @@ paths:
       operationId: createApiKey
       summary: Create an API key
       description: |-
-        The secret is returned **once** in this response. Scopes must be a subset of the caller's own permissions.
+        Makes a key owned by you with the permissions in `scopes` and returns its secret in `secret` this ONE time (only its hash is stored; a lost key is revoked and replaced). Each scope must be a permission of the catalogue that you hold yourself (`403` otherwise, naming them); wildcards and `apikey:manage` are refused (`422` at `/scopes/<n>`, codes `invalid`, `not-allowed`). `expires_at` must be in the future (`422`). At most 50 keys in use (neither revoked nor expired) per organisation (`409`). An `Idempotency-Key` is refused with `400 idempotency-key-invalid` (it would keep the secret for a replay). Audited as `api_key.created` (name, prefix, scopes, expiry; never the secret).
 
         Requires permission `apikey:manage`.
       x-permission: apikey:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
-        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -982,9 +1001,13 @@ paths:
               name: Helpdesk sync
               scopes:
                 - asset:read
+                - asset:checkout
+                - asset:checkin
+                - person:read
+              expires_at: "2027-03-08T00:00:00Z"
       responses:
         "201":
-          description: Key created.
+          description: The key and its secret.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -996,8 +1019,6 @@ paths:
               $ref: "#/components/headers/RateLimitReset"
             Location:
               $ref: "#/components/headers/Location"
-            Idempotent-Replayed:
-              $ref: "#/components/headers/IdempotentReplayed"
           content:
             application/json:
               schema:
@@ -1008,8 +1029,16 @@ paths:
                 key_prefix: Ab3dE5fG7hJ9
                 scopes:
                   - asset:read
+                status: active
+                missing_scopes:
+                  - Helpdesk sync missing scope
+                owner:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  display_name: Maria Lopez
+                  email: maria.lopez@example.org
                 expires_at: "2026-12-08T09:30:00Z"
                 last_used_at: "2026-12-08T09:30:00Z"
+                last_used_ip: Helpdesk sync last used ip
                 revoked_at: null
                 created_at: "2026-12-08T09:30:00Z"
                 created_by: 0193c1a0-0bad-7b16-8859-8823fc3d292c
@@ -1021,7 +1050,22 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
-          $ref: "#/components/responses/Conflict"
+          description: "The organisation has 50 keys in use already. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
         "422":
           $ref: "#/components/responses/Unprocessable"
         "426":
@@ -1035,7 +1079,7 @@ paths:
             curl -X POST "$AT_BASE_URL/v1/api-keys" \
               -H "Authorization: Bearer $AT_API_KEY" \
               -H "Content-Type: application/json" \
-              -d '{"name":"Helpdesk sync","scopes":["asset:read"]}'
+              -d '{"name":"Helpdesk sync","scopes":["asset:read","asset:checkout","asset:checkin","person:read"],"expires_at":"2027-03-08T00:00:00Z"}'
   /v1/api-keys/{id}:
     delete:
       tags:
@@ -1043,7 +1087,7 @@ paths:
       operationId: revokeApiKey
       summary: Revoke an API key
       description: |-
-        Immediately revokes the key (removes it from the pre-auth lookup).
+        Stops the key at once (the next request with it answers `401`) and removes it from the sign-in lookup. The key stays in the list as `revoked`. `409` when it is revoked already. Audited as `api_key.revoked`.
 
         Requires permission `apikey:manage`.
       x-permission: apikey:manage
@@ -1082,6 +1126,66 @@ paths:
           label: curl
           source: |-
             curl -X DELETE "$AT_BASE_URL/v1/api-keys/0193c1a0-8ee4-7529-8585-7cdd97ad0c38" \
+              -H "Authorization: Bearer $AT_API_KEY"
+    get:
+      tags:
+        - Access
+      operationId: getApiKey
+      summary: Get an API key
+      description: Requires permission `apikey:manage`.
+      x-permission: apikey:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The key (never its secret).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKey"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                name: Helpdesk sync
+                key_prefix: Ab3dE5fG7hJ9
+                scopes:
+                  - asset:read
+                status: active
+                missing_scopes:
+                  - Helpdesk sync missing scope
+                owner:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  display_name: Maria Lopez
+                  email: maria.lopez@example.org
+                expires_at: "2026-12-08T09:30:00Z"
+                last_used_at: "2026-12-08T09:30:00Z"
+                last_used_ip: Helpdesk sync last used ip
+                revoked_at: null
+                created_at: "2026-12-08T09:30:00Z"
+                created_by: 0193c1a0-0bad-7b16-8859-8823fc3d292c
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/api-keys/0193c1a0-8ee4-7529-8585-7cdd97ad0c38" \
               -H "Authorization: Bearer $AT_API_KEY"
   /v1/asset-receipts:
     post:
@@ -28210,8 +28314,8 @@ components:
     bearerApiKey:
       type: http
       scheme: bearer
-      bearerFormat: at_<prefix>.<secret>
-      description: "Scoped API key for integrations and scripts. Send as `Authorization: Bearer <key>`."
+      bearerFormat: <prefix>.<secret>
+      description: "API key for integrations and scripts (ED-75): `Authorization: Bearer <prefix>.<secret>`. The permissions chosen when it was made, never more than its owner holds at the time of the request. Counted against the organisation's rate limit."
     bearerMobile:
       type: http
       scheme: bearer
@@ -34091,7 +34195,7 @@ components:
           type:
             - string
             - "null"
-          description: The acting user's name (or email) as it is now; `null` for the system, an API key or a deleted user.
+          description: "Who acted, by name as it is now: a person's name (or email), an API key's name (`actor_type: api_key`, ED-75); `null` for the system or a deleted user or key."
         entity_name:
           type:
             - string
@@ -34891,51 +34995,82 @@ components:
         id:
           type: string
           format: uuid
-          readOnly: true
         name:
           type: string
           minLength: 1
           maxLength: 100
         key_prefix:
           type: string
-          readOnly: true
+          pattern: ^[A-Za-z0-9]{8,16}$
+          description: "The part before the dot: identifies the key in logs and the list (not a secret)."
         scopes:
           type: array
           items:
             type: string
-          description: "`resource:action` strings; a subset of the creator's permissions."
+          description: The permissions chosen when the key was made (`resource:action`).
+        status:
+          type: string
+          enum:
+            - active
+            - expired
+            - revoked
+            - disabled
+          description: "`active`; `expired` (past `expires_at`); `revoked`; `disabled`: the owner is deactivated or archived (the key answers `401` until the owner is active again)."
+        missing_scopes:
+          type: array
+          items:
+            type: string
+          description: "Scopes the owner no longer holds: requests that need them answer `403` until the owner holds them again. Empty normally."
+        owner:
+          oneOf:
+            - $ref: "#/components/schemas/ApiKeyOwner"
+            - type: "null"
+          description: "`null` when the owner's account no longer exists (the key cannot be used)."
         expires_at:
           type:
             - string
             - "null"
           format: date-time
+          description: "`null`: never expires."
         last_used_at:
           type:
             - string
             - "null"
           format: date-time
-          readOnly: true
+          description: Last request with the key (updated at most once a minute).
+        last_used_ip:
+          type:
+            - string
+            - "null"
+          description: The address of that request.
         revoked_at:
           type:
             - string
             - "null"
           format: date-time
-          readOnly: true
         created_at:
           type: string
           format: date-time
-          readOnly: true
         created_by:
           type:
             - string
             - "null"
           format: uuid
-          readOnly: true
+          description: The owner's user id.
       required:
         - id
         - name
         - key_prefix
         - scopes
+        - status
+        - missing_scopes
+        - owner
+        - expires_at
+        - last_used_at
+        - last_used_ip
+        - revoked_at
+        - created_at
+        - created_by
     ApiKeyCreate:
       type: object
       properties:
@@ -34943,30 +35078,113 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+          description: What the key is for, e.g. "Helpdesk sync".
         scopes:
           type: array
           items:
             type: string
+            pattern: ^[a-z_]+:[a-z_]+$
           minItems: 1
+          maxItems: 100
+          description: Permissions of the catalogue (`x-permission` values), each one you hold yourself. No wildcards; never `apikey:manage`.
         expires_at:
           type:
             - string
             - "null"
           format: date-time
+          description: In the future; `null` or absent = never expires (the screen offers 30, 90 or 365 days, or never).
       required:
         - name
         - scopes
       additionalProperties: false
     ApiKeyCreated:
-      allOf:
-        - $ref: "#/components/schemas/ApiKey"
-        - type: object
-          properties:
-            secret:
-              type: string
-              description: The full key (`<prefix>.<secret>`). Shown **once**; only its hash is stored.
-          required:
-            - secret
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        key_prefix:
+          type: string
+          pattern: ^[A-Za-z0-9]{8,16}$
+          description: "The part before the dot: identifies the key in logs and the list (not a secret)."
+        scopes:
+          type: array
+          items:
+            type: string
+          description: The permissions chosen when the key was made (`resource:action`).
+        status:
+          type: string
+          enum:
+            - active
+            - expired
+            - revoked
+            - disabled
+          description: "`active`; `expired` (past `expires_at`); `revoked`; `disabled`: the owner is deactivated or archived (the key answers `401` until the owner is active again)."
+        missing_scopes:
+          type: array
+          items:
+            type: string
+          description: "Scopes the owner no longer holds: requests that need them answer `403` until the owner holds them again. Empty normally."
+        owner:
+          oneOf:
+            - $ref: "#/components/schemas/ApiKeyOwner"
+            - type: "null"
+          description: "`null` when the owner's account no longer exists (the key cannot be used)."
+        expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "`null`: never expires."
+        last_used_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Last request with the key (updated at most once a minute).
+        last_used_ip:
+          type:
+            - string
+            - "null"
+          description: The address of that request.
+        revoked_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The owner's user id.
+        secret:
+          type: string
+          pattern: ^[A-Za-z0-9]{8,16}\.[A-Za-z0-9_-]{20,128}$
+          description: "The full key, `<prefix>.<secret>`. Shown ONLY in this answer: only its hash is stored. Send it as `Authorization: Bearer <key>`."
+      required:
+        - id
+        - name
+        - key_prefix
+        - scopes
+        - status
+        - missing_scopes
+        - owner
+        - expires_at
+        - last_used_at
+        - last_used_ip
+        - revoked_at
+        - created_at
+        - created_by
+        - secret
+      description: The new key and its secret (create only).
     ApiKeyList:
       type: object
       properties:
@@ -41365,6 +41583,22 @@ components:
         - request
         - response
         - attempts
+    ApiKeyOwner:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        email:
+          type: string
+          format: email
+      required:
+        - id
+        - display_name
+        - email
+      description: The person who made the key; it acts for them.
 x-problem-codes:
   bad-request:
     status:
@@ -41665,7 +41899,7 @@ x-problem-codes:
   too-many-requests:
     status:
       - 429
-    description: Rate limit exceeded; wait for Retry-After.
+    description: "Rate limit exceeded: the organisation's API keys used up this minute (ED-75), or a throttle (sign-in, scan lookups). Wait `Retry-After` seconds."
     fix: Wait for the time in `Retry-After` and slow down; spread bulk work over time.
   internal:
     status:

@@ -18,6 +18,8 @@ type S = components['schemas'];
 type Entry = Omit<S['AuditEntry'], 'actor_name' | 'entity_name'> & {
   /** The name of a record that is not in the mock registry (department, export, settings...). */
   _name?: string | null;
+  /** An API key actor's name (ED-75: the API names keys by their name). */
+  _actor_name?: string | null;
 };
 
 interface AuditData {
@@ -156,6 +158,7 @@ function buildSeed(): AuditData {
     actor_ref: entryId(8001),
     entity_id: entryId(8002),
     _name: null,
+    _actor_name: 'Stock kiosk',
     diff: { after: { quantity: -5, reason: 'issue' } },
   });
   add({
@@ -278,6 +281,7 @@ function entityName(e: Entry): string | null {
 }
 
 function actorName(e: Entry): string | null {
+  if (e.actor_type === 'api_key') return e._actor_name ?? null;
   if (e.actor_type !== 'user' || !e.actor_user_id) return null;
   const u = registry().users.find((x) => x.id === e.actor_user_id);
   return u ? u.display_name || u.email : null;
@@ -285,7 +289,7 @@ function actorName(e: Entry): string | null {
 
 /** An entry as the API answers it (names looked up now). */
 function view(e: Entry): S['AuditEntry'] {
-  const { _name: _ignored, ...rest } = e;
+  const { _name: _ignored, _actor_name: _actorIgnored, ...rest } = e;
   return { ...rest, actor_name: actorName(e), entity_name: entityName(e) };
 }
 

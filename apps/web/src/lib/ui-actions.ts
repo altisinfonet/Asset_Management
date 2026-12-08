@@ -273,6 +273,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/stock/api.ts'],
   },
   {
+    operationId: 'createApiKey',
+    method: 'POST',
+    path: '/v1/api-keys',
+    usedIn: ['lib/api-keys/api.ts'],
+  },
+  {
     operationId: 'createAsset',
     method: 'POST',
     path: '/v1/assets',
@@ -529,6 +535,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/accessories/{id}',
     usedIn: ['lib/stock/api.ts'],
+  },
+  {
+    operationId: 'getApiKey',
+    method: 'GET',
+    path: '/v1/api-keys/{id}',
+    usedIn: ['lib/api-keys/api.ts'],
   },
   {
     operationId: 'getAsset',
@@ -847,6 +859,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/accessories/{id}/assignments',
     usedIn: ['lib/stock/api.ts'],
+  },
+  {
+    operationId: 'listApiKeys',
+    method: 'GET',
+    path: '/v1/api-keys',
+    usedIn: ['lib/api-keys/api.ts'],
   },
   {
     operationId: 'listAssetHistory',
@@ -1369,6 +1387,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/licenses/{id}/reveal-key',
     usedIn: ['lib/licenses/api.ts'],
+  },
+  {
+    operationId: 'revokeApiKey',
+    method: 'DELETE',
+    path: '/v1/api-keys/{id}',
+    usedIn: ['lib/api-keys/api.ts'],
   },
   {
     operationId: 'revokeMySession',

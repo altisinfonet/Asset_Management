@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import { Inject, Injectable } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { APP_CONFIG } from '../config/config.module.js';
@@ -309,11 +310,16 @@ export class AuthenticationService {
         if (!key.created_by) return null;
         const user = await trx.user_account.findUnique({ where: { id: key.created_by } });
         if (!user || user.archived_at || user.status !== 'active') return null;
+        // Last use (time and address) at most once a minute per key (ED-75): a busy key does not write on every
+        // request, and of several requests at the same moment only the first updates (the condition is re-checked
+        // under the row lock).
         if (!key.last_used_at || Date.now() - key.last_used_at.getTime() > KEY_TOUCH_INTERVAL_MS) {
-          await trx.api_key.update({
-            where: { id: key.id },
-            data: { last_used_at: new Date(), last_used_ip: info.ip },
-          });
+          const ip = info.ip && isIP(info.ip) ? info.ip : null;
+          await trx.$executeRaw`
+            update app.api_key set last_used_at = now(), last_used_ip = ${ip}::inet
+             where id = ${key.id}::uuid
+               and (last_used_at is null
+                    or last_used_at < now() - make_interval(secs => ${KEY_TOUCH_INTERVAL_MS / 1000}))`;
         }
         return { key, user, grants: await loadGrants(trx, user.id) };
       },

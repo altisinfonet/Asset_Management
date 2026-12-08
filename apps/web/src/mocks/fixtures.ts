@@ -150,3 +150,12 @@ export const MOCK_WEBHOOK_IDS = {
   replay: '0190a6b2-00ef-7000-8000-000000000002',
   retrying: '0190a6b2-00ef-7000-8000-000000000003',
 } as const;
+
+/** M5-API-01 (ED-75): the seeded API keys of the mock (`api-key-handlers.ts`). */
+export const MOCK_API_KEY_IDS = {
+  helpdesk: '0190a6b2-00f1-7000-8000-000000000001',
+  kiosk: '0190a6b2-00f1-7000-8000-000000000002',
+  revoked: '0190a6b2-00f1-7000-8000-000000000003',
+  disabled: '0190a6b2-00f1-7000-8000-000000000004',
+  limited: '0190a6b2-00f1-7000-8000-000000000005',
+} as const;

@@ -2003,6 +2003,18 @@ model api_key_lookup {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model api_request_window {
+  tenant_id    String   @db.Uuid
+  window_start DateTime @db.Timestamptz(6)
+  hits         Int      @default(0)
+
+  @@id([tenant_id, window_start])
+  @@index([window_start], map: "api_request_window_start_idx")
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model auth_throttle {
   bucket       String
   window_start DateTime @db.Timestamptz(6)
@@ -2296,14 +2308,28 @@ model session {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tenant_api_limit {
+  tenant_id           String           @id @db.Uuid
+  requests_per_minute Int?
+  note                String?
+  updated_at          DateTime         @default(now()) @db.Timestamptz(6)
+  updated_by          String?
+  tenant_directory    tenant_directory @relation(fields: [tenant_id], references: [tenant_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model tenant_directory {
-  tenant_id       String           @id @db.Uuid
-  slug            String           @unique
-  status          String           @default("active")
-  cell            String           @default("us-1")
-  created_at      DateTime         @default(now()) @db.Timestamptz(6)
-  tenant          tenant           @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  tenant_overview tenant_overview?
+  tenant_id        String            @id @db.Uuid
+  slug             String            @unique
+  status           String            @default("active")
+  cell             String            @default("us-1")
+  created_at       DateTime          @default(now()) @db.Timestamptz(6)
+  tenant_api_limit tenant_api_limit?
+  tenant           tenant            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tenant_overview  tenant_overview?
 
   @@schema("identity")
 }

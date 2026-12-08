@@ -21,10 +21,9 @@ curl, PowerShell and Node.js, is in [`../developers/`](../developers/README.md).
 1. **Decide what the script may do.** A key gets **scopes**: the permissions it needs, for example `asset:read` to read
    assets, `asset:checkout` and `asset:checkin` to lend them. Give it only what it needs. A key can never do more than
    the person who makes it.
-2. **Make an API key.** Settings > API keys > Add key (0.5.5): a name that says what it is for ("Helpdesk sync"), the
-   scopes, and an expiry date if the script is temporary. **Copy the key now**: it is shown once. (Until that screen
-   is in your version, a developer can make the key with the API, see
-   [Authentication](../developers/authentication.md#make-a-key).)
+2. **Make an API key.** Settings > API keys > **Create API key** (0.5.5): a name that says what it is for ("Helpdesk
+   sync"), the permissions, and an expiry. **Copy the key now**: it is shown once. Step by step in
+   [guide 19](19-api-keys.md).
 3. **Give the key to the script** in a safe way: a password manager or a secret setting of the tool, never inside the
    script file or an email.
 4. **Try it.** In PowerShell:

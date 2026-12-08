@@ -75,6 +75,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-70 | Bug report 2026-12-04, layout on phones and tablets (0.5.1, AUDIT B.68): from 1024 to 1279 px the sidebar starts as the 56 px rail, a choice kept per range (`at-sidebar-tablet`); a DataTable pins its trailing action column to the end edge, is its own stacking context and, below 768 px, has no height of its own; tabs never wrap; a dialog's body scrolls under a pinned header and close button; below 640 px the breadcrumb is a back arrow and the current name, the theme is in the user menu and the asset filters fold behind **Filters** | M5 | web only; no contract change |
 | ED-73 | The audit log screen (0.5.4, M5-AUD-01/02, AUDIT B.71): `GET /v1/audit-log` served (keyset, filters incl. `actor_type`, `actor_name` / `entity_name` as they are now, the diff redacted again on read), `GET /v1/audit-log/facets` (loose index scans), export `resource: audit_log` (CSV/XLSX, sensitive read); the organisation's audit retention in `tenant.settings.audit_log` (`null` = the service maximum, 36 months; founder question on the default and the M6 tiers) enforced per organisation by row deletion under its own RLS context as `app_retention`, which writes `audit_log.purged` in the same transaction (new INSERT grant on the audit log parent); `app_user` still cannot delete | M5 | migration 0400 (export resource, `audit_log_action_idx`, the grant); contract tag Audit (3 new operations, `AuditEntry` names, `actor_type`), API.md, api-client, web mock |
 | ED-74 | Outgoing webhooks (0.5.4, M5-HOOK-01..03, AUDIT B.72): endpoints with an event filter and an envelope-encrypted secret shown once (create, rotate; no Idempotency-Key), fan-out from the outbox relay in its transaction, `v1=` HMAC-SHA256 over `timestamp.body`, one job per attempt with 1 min x 5^n backoff (8 attempts, about 24 h), auto-pause with a notification, SSRF guard of ED-71 at save and on every connection (no redirects), `webhook_delivery` partitioned monthly (3 months), replay, rotation with an overlap (`v1=new,v1=old`); permission `webhook:manage` (org-only); six founder questions | M5 | migration 0420; contract tag Webhooks (13 operations), API.md, api-client, web mock; guide 18 |
+| ED-75 | API keys and rate limits (0.5.5, M5-API-01/02/06, AUDIT B.73): a key acts for its owner (the creator), its explicit permissions (no wildcards, never `apikey:manage`) cut down to the owner's at every request (lost permission `403`, inactive owner `401` = `disabled`), status and `missing_scopes` on read, last use written once a minute, create refuses an Idempotency-Key, at most 50 in use; per-organisation fixed one-minute window counted in an UNLOGGED PostgreSQL table on the sign-in pool (no Redis), `RATE_LIMIT_PER_MINUTE` (120; 0 = unlimited) or a per-organisation override set with the CLI, keys only (`RATE_LIMIT_SESSIONS` off), `RateLimit-*` and `429` + `Retry-After`; founder questions | M5 | migration 0440; contract `[M5-API-KEYS]`, API.md, api-client, web mock; guide 19 |
 | ED-76 | The complete API (0.5.5, M5-API-03..05, AUDIT B.74): the UI-API parity gate derives the web's actions from its typed-client calls (manifest `apps/web/src/lib/ui-actions.ts`, `scripts/ci/ui-api-parity.mjs` in the CI `check` job); every operation gets a generated example request and answer, a curl sample and every problem code a fix (`[M5-API-DOCS]` in gen.mjs); developer docs in `docs/developers/` (one home) with guide 20 as the entry for administrators; generated error catalogue, Postman collection (v2.1) and a self-contained HTML reference (Redocly, not published); the api-client publish-ready with an `apiKey` option (not published); a 12-month deprecation policy from 0.5.5; the conformance suite walks every operation from the contract's metadata with an explicit exemption list; six founder questions | M5 | no migration; contract: examples, `x-codeSamples`, `x-problem-codes.*.fix`, `info`, `listImportRows` limit 1-500; API.md, api-client; guide 20 |
 
 ## ED-01. `person` is separate from `user_account`
@@ -3085,6 +3086,100 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   6. Only Administrators manage webhooks (no new role). Recommendation: keep.
 - **Milestone.** M5 (0.5.4).
 
+## ED-75. API keys and rate limits: a key acts for its owner, limits counted per organisation in PostgreSQL
+
+- **Context** (M5-API-01, M5-API-02, M5-API-06, 0.5.5, AUDIT B.73). API keys exist since M1 (`app.api_key`,
+  `identity.api_key_lookup`, the `apikey:manage` permission, `actor_type 'api_key'` in the audit log) but had no
+  screen, no owner or status, and no rate limit. The backlog names Redis for the limit; the stack has no Redis, and
+  infrastructure is not added without the founder.
+- **Decision** (0.5.5).
+  - **Owner.** A key belongs to the person who made it (`created_by`) and acts for that person. At every request its
+    scopes are intersected with what the owner holds at that moment (`PolicyService.can` and
+    `effectivePermissions`, as since M1) and the owner's location scope applies: a permission the owner loses answers
+    `403` for the key; a deactivated or archived owner makes the key answer `401` until the owner is active again.
+    The list shows this as `status` (`active`, `expired`, `revoked`, `disabled` = owner inactive) and
+    `missing_scopes` (scopes the owner no longer holds; the screen says **Limited**). Keys are not moved to another
+    owner; when someone leaves, an Administrator makes a new key.
+  - **Scopes at creation:** each a permission of the catalogue (`PERMISSIONS`) that the creator holds (`403` naming the
+    others), deduplicated and sorted; **no wildcards** for new keys (`asset:*` would silently gain every future
+    `asset:` permission; existing keys keep theirs); **never `apikey:manage`**, so a leaked key cannot mint keys that
+    outlive its revocation (`422 not-allowed`). Only organisation-wide Administrators manage keys (`apikey:manage` is
+    org-only, no new role).
+  - **Secret:** `<12-character prefix>.<43 base64url characters>`, SHA-256 in `identity.api_key_lookup`, looked up by
+    prefix on the sign-in pool (ED-61), compared in constant time; returned only by `POST /v1/api-keys`, which now
+    **refuses an `Idempotency-Key`** (`400 idempotency-key-invalid`; the stored replay would have kept the secret) and
+    answers `Cache-Control: no-store`. Audit `api_key.created` (name, prefix, scopes, expiry) and `api_key.revoked`.
+  - **Expiry:** optional, in the future; the screen offers 30, 90 (default) or 365 days, or never. **Revocation** is
+    immediate (the lookup row is deleted, `revoked_at` checked on every request); revoked keys stay listed.
+  - **Last use:** time and address (`last_used_at`, `last_used_ip`), written at most once a minute per key by one
+    conditional `UPDATE ... WHERE last_used_at < now() - 60 s` (a busy key does not write on every request; of
+    simultaneous requests only the first writes).
+  - **At most 50 keys in use** (neither revoked nor expired) per organisation (`409`).
+  - **Audit:** changes made with a key are `actor_type: api_key`, `actor_ref` = the key; the audit log's `actor_name`
+    is now the key's name for such entries, `api_key` is a named entity type, and the screen shows "name (API key)".
+  - **API:** `GET /v1/api-keys` (`status` filter `active` / `expired` / `revoked`), `GET /v1/api-keys/{id}` (new),
+    `POST`, `DELETE` (contract block `[M5-API-KEYS]`).
+  - **Rate limit design (founder question 1).** A **fixed one-minute window per organisation**, counted in PostgreSQL:
+    `identity.api_request_window (tenant_id, window_start, hits)`, an **UNLOGGED** table (no WAL; a crash only empties
+    the counters) on the sign-in pool (`app_identity`). Each counted request runs one
+    `insert ... on conflict (tenant_id, window_start) do update set hits = hits + 1 returning hits` with the window
+    taken from the database clock (`date_trunc('minute', now())`), so any number of api instances behind a load
+    balancer share one exact count (the row lock orders increments; the e2e test sends 40 requests at once through two
+    instances to a limit of 30 and gets exactly 30 answers `200` with `Remaining` 29..0 and 10 answers `429`). Old
+    windows are deleted now and then by the api (about 1 in 500 counted requests). **Measured cost:** one extra round
+    trip, p50 0.81 ms / p95 1.22 ms direct and p50 1.06 ms / p95 2.46 ms through PgBouncer (300 calls, dev machine).
+    A fixed window lets a client burst up to twice the limit across a minute boundary; accepted for a per-minute quota.
+    In-process counting was rejected (each instance would allow the full limit), Redis is not in the stack.
+    `RateLimitService` is the only code that knows where counters live, so Redis can replace it without touching
+    callers. **Recommendation:** keep PostgreSQL until the API traffic of all organisations together needs thousands
+    of counted requests per second, then move this one service to Redis (or Valkey).
+  - **Limits.** `RATE_LIMIT_PER_MINUTE` (default 120 = the planned Starter tier; `0` = unlimited: the self-hosted
+    setting, documented in `.env.example` and docker-compose). An organisation's own limit or `unlimited` lives in
+    `identity.tenant_api_limit`, set by our staff with `cli tenant:api-limit --slug <slug> --per-minute
+    <n>|unlimited|default` as the owner role (recorded in `identity.operator_audit` as
+    `operator.organisation.api_limit_set`), read by the api and cached per instance for 30 s. An unlimited organisation
+    costs no counter write. Plans (M6) will give the default per tier (Free 60, Starter 120, Pro 600) through the
+    entitlements source.
+  - **Answers.** Every answer to a counted request carries `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`
+    (seconds to the window's end, at least 1; the IETF draft's separate fields); over the limit `429
+    too-many-requests` (RFC 9457) with `Retry-After` = `RateLimit-Reset`, before the permission check and before
+    anything is read or written. Unlimited organisations' answers carry no `RateLimit-*` fields.
+  - **What is counted.** Requests authenticated with an API key, after the key checked out (a wrong key is never
+    counted: a stranger cannot use up an organisation's minute) and before authorisation. **Browser and phone
+    sessions are not counted by default** (founder question 2); `RATE_LIMIT_SESSIONS=true` counts them in the same
+    bucket. Public routes (sign-in has its own throttles, ED-68), `/v1/health`, readiness and `/v1/version` are never
+    counted; operator routes neither.
+  - **Isolation suite (M5-API-06).** The route replay and the location-scope replay gain an API-key pass (B's key with
+    every permission a key may hold against A's ids; a key owned by the location administrator, planted in the
+    database, keeps the owner's scope); a key gets `403` where a person would not (self-service routes, keys) and
+    the route replay requires at least 90 % of answers to be exactly the cookie's. A new `m5-isolation` suite covers a
+    key of A against B's ids and a tenant named in headers or the query, eleven webhook SSRF addresses sent with a key,
+    every view of schema `app` (`security_invoker`, no rows without a tenant, only the tenant's own rows), the
+    Snipe-IT staging, crosswalk and connection tables (no cross-tenant read or write, composite foreign key), the
+    webhook delivery partitions (FORCE RLS, no grant, direct read `42501`, the parent isolates, no delete) and the
+    rate limit tables (no runtime-role access; the sign-in role cannot raise a limit). Direct and through PgBouncer.
+- **Rationale.** "A key never exceeds its creator" is only true if checked at the request, so the owner model makes the
+  check visible (status, missing scopes) instead of adding a second permission store. A PostgreSQL counter is exact
+  across instances at about a millisecond per request, which is small next to the key lookup and the tenant
+  transaction every key request already does.
+- **Consequences.** Migration 0440 (two identity tables; role audit, retention allow-list and tenant purge include
+  them). Settings `RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_SESSIONS`. CLI `tenant:api-limit`. The e2e suites run with a
+  limit of 1,000,000 (the limiter runs, headers present) and the limiter has its own tests.
+- **Founder questions** (each with a recommendation; built as recommended):
+  1. Counters in PostgreSQL instead of Redis (backlog). Recommendation: keep PostgreSQL (exact across instances, about
+     1 ms, no new infrastructure); revisit with real traffic numbers.
+  2. Should people signed in on the web or the phone count against the limit? Recommendation: no (the limit is for
+     scripts; a busy integration must not lock staff out of the screens; people already have sign-in and scan
+     throttles). `RATE_LIMIT_SESSIONS=true` switches it on.
+  3. Default limit in the Cloud beta. Recommendation: 120 a minute (the Starter tier) for everyone until plans exist;
+     raise a design partner with `tenant:api-limit` on request.
+  4. Keys belong to a person and stop when that person is deactivated. Recommendation: keep; "service accounts"
+     (a key owned by the organisation) only if a customer asks.
+  5. No wildcards and never `apikey:manage` in a key; at most 50 keys in use. Recommendation: keep.
+  6. The per-organisation limit is set with the CLI, not in the operator console. Recommendation: keep until plans
+     (M6) bring per-tier limits; then show the limit in the console.
+- **Milestone.** M5 (0.5.5).
+
 ## ED-76. The complete API: UI-API parity, examples and developer docs, the conformance suite
 
 - **Context** (M5-API-03..05, 0.5.5, AUDIT B.74). The Cloud beta's customers ask to script what they do on screen
@@ -3168,4 +3263,3 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      scripting; generate one from the contract if a partner asks.
   6. **Contract size** (1.5 MB with the examples; `GET /v1/openapi.json` serves it, cached). Recommendation: keep; the
      examples are what newcomers read first.
-- **Milestone.** M5 (0.5.5).

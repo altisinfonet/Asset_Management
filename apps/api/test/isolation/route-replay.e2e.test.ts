@@ -2,8 +2,9 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { ModulesContainer } from '@nestjs/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Client, dbEnabled, ownerSql } from '../auth/support.js';
+import { Client, dbEnabled, ownerSql } from '../auth/support.js';
 import { mobileSignIn } from '../auth/mobile-support.js';
+import { PERMISSIONS } from '../../src/auth/permissions.js';
 import { env, mode } from '../support/db.js';
 import { discoverRoutes } from '../support/routes.js';
 import { foreignKeyProbe, foreignKeyProbeControl, visibilityProbe } from './catalogue-probes.js';
@@ -1059,7 +1060,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           method: 'POST',
           url: '/v1/exports',
           body: { resource: 'audit_log', filters: { entity_type: 'asset' } },
-          expect: [202],
+          // 409 on a later pass (the API key, ED-75): B's earlier exports still wait (at most 5 at a time)
+          expect: [202, 409],
         },
       ],
       'get /v1/exports/:id': [notFound('GET', `/v1/exports/${c.exportId}`)],
@@ -1235,6 +1237,7 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           expect: [201],
         },
       ],
+      'get /v1/api-keys/:id': [notFound('GET', `/v1/api-keys/${c.apiKeyId}`)],
       'delete /v1/api-keys/:id': [notFound('DELETE', `/v1/api-keys/${c.apiKeyId}`)],
       'delete /v1/auth/sessions/:id': [notFound('DELETE', `/v1/auth/sessions/${c.sessionId}`)],
     };
@@ -1509,6 +1512,14 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     }>;
     const key = (await a.post('/v1/api-keys', { name: `${marker}-key`, scopes: ['asset:read'] }))
       .body;
+    // [M5-API-02] A's rate limit rows: a counted request with A's key and an organisation limit of A's own
+    const aKey = new Client(app);
+    aKey.bearer = key.secret;
+    expect((await aKey.get('/v1/assets?limit=1')).status).toBe(200);
+    await ownerSql(
+      `insert into identity.tenant_api_limit (tenant_id, requests_per_minute, updated_by) values ($1, 1000000, 'test')`,
+      [A.tenantId],
+    );
     // [M2-W2 LABELS]
     const aTemplates = (await a.get('/v1/labels/templates')).body.data as Array<{ id: string }>;
     const aBatch = (
@@ -2100,9 +2111,26 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     await replayAs(phone.client);
   }, 120_000);
 
-  async function replayAs(client: Client): Promise<void> {
+  // M5-API-06 (ED-75): the same replay with an API KEY of tenant B holding every permission a key may hold
+  // (everything but apikey:manage). The key is B's: every one of A's ids answers as for B's cookie. A key also gets
+  // 403 where a person would not (the self-service routes, creating keys), which is never a leak; most replays must
+  // still answer exactly as for the cookie, so the pass cannot hide behind blanket refusals.
+  it("replays every route as tenant B with an API KEY: never A's data, never a cross-tenant write", async () => {
+    const made = await b().post('/v1/api-keys', {
+      name: 'B replay key',
+      scopes: PERMISSIONS.filter((p) => p !== 'apikey:manage'),
+    });
+    expect(made.status).toBe(201);
+    const key = new Client(app);
+    key.bearer = made.body.secret;
+    expect((await key.get('/v1/auth/me')).body.auth.method).toBe('api_key');
+    await replayAs(key, { apiKey: true });
+  }, 120_000);
+
+  async function replayAs(client: Client, opts: { apiKey?: boolean } = {}): Promise<void> {
     const before = await snapshotA();
     const results: string[] = [];
+    let asExpected = 0;
     for (const [route, replays] of Object.entries(cases())) {
       for (const r of replays) {
         const headers: Record<string, string> = { ...(r.headers ?? {}) };
@@ -2116,9 +2144,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         }
         const res = await client.request(r.method, r.url, { body: r.body, headers });
         const where = `${route} <- ${r.method} ${r.url}`;
-        expect(r.expect, `${where}: got ${res.status} ${res.raw.slice(0, 200)}`).toContain(
+        const allowed = opts.apiKey ? [...r.expect, 403] : r.expect;
+        expect(allowed, `${where}: got ${res.status} ${res.raw.slice(0, 200)}`).toContain(
           res.status,
         );
+        if (r.expect.includes(res.status)) asExpected++;
         // the problem document echoes the request path as `instance` (B sent it); nothing else may carry A's data
         const answer =
           res.body && typeof res.body === 'object'
@@ -2132,6 +2162,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       }
     }
     expect(results.length).toBeGreaterThanOrEqual(60);
+    // an API key answers like the cookie for all but a few self-service and key routes
+    expect(asExpected / results.length).toBeGreaterThan(opts.apiKey ? 0.9 : 0.999);
 
     // A is exactly as it was: no version moved, nothing archived, nothing created, nothing revoked
     expect(await snapshotA()).toEqual({ ...before });

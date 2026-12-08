@@ -252,6 +252,18 @@ const envSchema = z
       .min(1)
       .max(100_000)
       .default(50),
+    /**
+     * M5-API-02 (ED-75): requests per minute an organisation's API keys may make together (a fixed one-minute
+     * window, counted in PostgreSQL so every api instance shares it), then `429 too-many-requests`. `0` = no limit
+     * (the self-hosted default: set it to 0 there). An organisation's own limit (`cli tenant:api-limit`) comes first.
+     * Cloud tiers once plans exist (M6): Free 60, Starter 120, Pro 600.
+     */
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).max(1_000_000).default(120),
+    /**
+     * Count signed-in people too (browser and phone) against the same per-organisation limit. Off by default
+     * (ED-75): the limit is for scripts and integrations; people are covered by the sign-in throttles.
+     */
+    RATE_LIMIT_SESSIONS: z.stringbool().default(false),
     /** Scan resolves that match nothing, per signed-in principal and throttle window, before `429` (M2-TAG-01). */
     SCAN_RESOLVE_MAX_MISSES: z.coerce.number().int().min(1).max(100_000).default(60),
     /** Failed attempts per client IP before `429 too-many-requests`. */

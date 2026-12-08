@@ -3,6 +3,7 @@
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { SettingsSection } from '@/lib/routes';
+import { ApiKeysScreen } from './api-keys-screen';
 import { AuditLogScreen } from './audit-log-screen';
 import { CategoriesScreen } from './categories-screen';
 import { DataExportScreen } from './data-export-screen';
@@ -53,6 +54,8 @@ export function SettingsSectionScreen({ section }: { section: SettingsSection })
         <AuditLogScreen />
       ) : section === 'webhooks' ? (
         <WebhooksScreen />
+      ) : section === 'api-keys' ? (
+        <ApiKeysScreen />
       ) : (
         <OrganisationScreen />
       )}

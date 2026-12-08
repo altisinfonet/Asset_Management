@@ -34,6 +34,7 @@ const NAME_SQL: Readonly<Record<string, string>> = {
   label_template: `select id::text as id, name from app.label_template`,
   integration_connection: `select id::text as id, label as name from app.integration_connection`,
   role: `select id::text as id, name from app.role`,
+  api_key: `select id::text as id, name from app.api_key`,
   tenant: `select id::text as id, name from app.tenant`,
   tenant_settings: `select id::text as id, name from app.tenant`,
 };

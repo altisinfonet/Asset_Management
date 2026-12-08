@@ -42,11 +42,13 @@ needs answers `403` with code `forbidden`. The permission of each operation is i
 
 You need the permission `apikey:manage` (administrators have it).
 
-**In the web app:** Settings, API keys (added in 0.5.5): name the key, choose its scopes and, if you want, an expiry
-date. Copy the key from the dialog: it is shown once.
+**In the web app:** Settings > API keys > **Create API key** (0.5.5, [guide 19](../guides/19-api-keys.md)): name the
+key, choose its permissions (grouped by area, with the quick choices **Read only** and **Custodian: check out / check
+in**) and an expiry (30, 90 or 365 days, or never). Copy the key from the dialog: it is shown once.
 
-**With the API:** making a key needs a signed-in browser session (an existing key can make keys too, within its own
-scopes). With curl and a cookie file:
+**With the API:** making a key needs a signed-in browser session (a key never holds `apikey:manage`, so a key cannot
+make keys). `POST /v1/api-keys` refuses an `Idempotency-Key` (`400 idempotency-key-invalid`): the answer holds the
+secret. With curl and a cookie file:
 
 ```sh
 # 1. Sign in; keep the cookie and read the CSRF token from the answer
@@ -69,10 +71,11 @@ when `SESSION_COOKIE_SECURE=false`.
 
 ### Scopes
 
-A scope is a permission, `resource:action` (for example `asset:read`, `asset:checkout`), or every action on one
-resource, `resource:*` (for example `asset:*`). `*` alone is not allowed: give a key only what the script needs.
-The list of permissions is in the contract (`x-permission` of each operation) and in
-[`../API.md`](../API.md). A scope you do not hold yourself is refused (`403`).
+A scope is a permission, `resource:action` (for example `asset:read`, `asset:checkout`). List each one: wildcards
+(`asset:*`, `*`) are refused for new keys (`422`, code `invalid` at `/scopes/<n>`), and so is `apikey:manage`
+(`not-allowed`). Give a key only what the script needs. The list of permissions is in the contract (`x-permission` of
+each operation) and in [`../API.md`](../API.md). A scope you do not hold yourself is refused (`403`). An
+organisation can have at most 50 keys in use (`409`).
 
 ### Revoke a key
 
@@ -80,28 +83,45 @@ The list of permissions is in the contract (`x-permission` of each operation) an
 curl -X DELETE "$AT_BASE_URL/v1/api-keys/<id>" -H "Authorization: Bearer $AT_API_KEY"
 ```
 
-The key stops working at once. `GET /v1/api-keys` lists the keys with `last_used_at` (when a key was last used, to
-the minute), so you can find keys nobody uses any more.
+The key stops working at once (it needs `apikey:manage`, so in practice an administrator's browser session or the
+Settings page does it). `GET /v1/api-keys` lists the keys with `last_used_at` and `last_used_ip` (when and from where
+a key was last used, to the minute), so you can find keys nobody uses any more.
 
-### Scopes and expiry
+### Status and expiry
 
-<!-- [M5-API-KEYS] planned behaviour, reconciled when API keys (M5-API-01) are merged -->
+`GET /v1/api-keys` (filter `?status=active|expired|revoked`) and `GET /v1/api-keys/{id}` return each key with:
 
-> **Planned for 0.5.5 (M5-API-01).** The Settings > API keys page lists every key with its owner, scopes, expiry and
-> last use, makes a key (shown once, with a copy button) and revokes one. Keys may also get an owner other than
-> their creator and a reminder before they expire. Until that page ships, use the API calls above. The rules on this
-> page (never more than the creator, shown once, stored hashed, audited as `api_key`) do not change.
+- `owner` (`id`, `display_name`, `email`): the person who made it; the key acts for them.
+- `status`: `active`; `expired` (past `expires_at`); `revoked`; `disabled` (the owner is deactivated or archived: the
+  key answers `401` until the owner is active again).
+- `missing_scopes`: scopes the owner no longer holds. Requests that need them answer `403` until the owner holds them
+  again (the screen shows **Limited**).
+- `expires_at` (`null` = never), `last_used_at`, `last_used_ip`, `revoked_at`, `created_at`.
+
+A key's permissions cannot be changed: make a new key, switch the script over, revoke the old one.
 
 ### Rate limits
 
-<!-- [M5-API-KEYS] planned behaviour, reconciled when rate limits (M5-API-02) are merged -->
+All API keys of an organisation together may make a number of requests a minute (a fixed one-minute window; 120 in
+the Cloud beta for now, per-plan limits come with billing; a self-hosted installation sets `RATE_LIMIT_PER_MINUTE`, `0`
+= no limit; our staff can give an organisation its own limit). Every answer to a key carries:
 
-> **Planned for 0.5.5 (M5-API-02).** Requests are counted per organisation per minute, with a limit by plan (for
-> example 60, 120 or 600 requests a minute). Every answer carries `RateLimit-Limit`, `RateLimit-Remaining` and
-> `RateLimit-Reset` (seconds until the window starts again). Over the limit the answer is `429` with code
-> `too-many-requests` and a `Retry-After` header: wait that many seconds, then go on. Write scripts so they slow down
-> when `RateLimit-Remaining` gets low, and use the bulk operations (up to 100 records a request) instead of one
-> request per record.
+| Header                | Meaning                                                |
+| --------------------- | ------------------------------------------------------ |
+| `RateLimit-Limit`     | Requests allowed this minute.                          |
+| `RateLimit-Remaining` | Requests left this minute.                             |
+| `RateLimit-Reset`     | Seconds until the minute ends and the count starts again. |
+
+Over the limit the answer is `429` with code `too-many-requests` and a `Retry-After` header (the same number of
+seconds as `RateLimit-Reset`): wait that long, then go on. Nothing was done for a refused request, so it is safe to
+send it again. Write scripts so they slow down when `RateLimit-Remaining` gets low, and use the bulk operations (up to
+100 records a request) instead of one request per record. A wrong key is never counted. People signed in on the web
+or the phone are not counted. An organisation without a limit gets no `RateLimit-*` headers.
+
+```powershell
+$r = Invoke-WebRequest -Uri "$env:AT_BASE_URL/v1/assets?limit=1" -Headers @{ Authorization = "Bearer $env:AT_API_KEY" }
+$r.Headers['RateLimit-Remaining']
+```
 
 Sign-in is already throttled today: too many failed attempts for one account or one address answer `429`
 (`account-locked` or `too-many-requests`) with `Retry-After`.

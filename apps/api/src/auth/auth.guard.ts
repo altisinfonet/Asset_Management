@@ -1,6 +1,14 @@
-import { type CanActivate, type ExecutionContext, Injectable, Logger } from '@nestjs/common';
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { APP_CONFIG } from '../config/config.module.js';
+import type { AppConfig } from '../config/env.js';
 import {
   ACCESS_RULE_KEY,
   type AccessRule,
@@ -14,6 +22,7 @@ import { AuthenticationService } from './authentication.service.js';
 import { locationScopeFor } from './policy.service.js';
 import { authProblem } from './problems.js';
 import { ApiProblem, problem } from '../platform/index.js';
+import { RateLimitService, rateLimitHeaders, rateLimitProblem } from './rate-limit.service.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
 
@@ -28,7 +37,9 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  *  3. authenticate: session cookie or API key; this is the ONLY place `request.principal` is set;
  *  4. a limited session (tenant requires MFA, user not enrolled) may only reach routes marked so;
  *  5. CSRF for cookie-authenticated mutations (`X-CSRF-Token` bound to the session);
- *  6. authorise: `decideAccess(rule, subject)` (permission / self-service / authenticated).
+ *  6. the organisation's API rate limit (M5-API-02, ED-75): API keys (and people too with RATE_LIMIT_SESSIONS)
+ *     are counted, every answer carries `RateLimit-*`, and over the limit the request is refused with 429;
+ *  7. authorise: `decideAccess(rule, subject)` (permission / self-service / authenticated).
  *
  * The handler then runs inside `withTenantTx` for `request.principal.tenantId`.
  */
@@ -41,6 +52,8 @@ export class AuthGuard implements CanActivate {
     private readonly authentication: AuthenticationService,
     private readonly sessions: SessionService,
     private readonly securityLog: SecurityLogService,
+    private readonly rateLimits: RateLimitService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -96,6 +109,20 @@ export class AuthGuard implements CanActivate {
           detail: { path: request.url.split('?')[0], method: request.method },
         });
         throw authProblem.csrfInvalid();
+      }
+    }
+
+    // M5-API-02 (ED-75): counted once the credential is known to be good (a wrong key or an expired session is
+    // never counted, so a stranger cannot use up an organisation's minute), before the permission check (a key
+    // that keeps hitting routes it may not use is still limited). Public routes, health and readiness never get here.
+    if (auth.method === 'api_key' || this.config.RATE_LIMIT_SESSIONS) {
+      const state = await this.rateLimits.hit(auth.tenantId);
+      if (state) {
+        if (state.exceeded) throw rateLimitProblem(state);
+        const reply = context.switchToHttp().getResponse<FastifyReply>();
+        for (const [name, value] of Object.entries(rateLimitHeaders(state))) {
+          void reply.header(name, value);
+        }
       }
     }
 

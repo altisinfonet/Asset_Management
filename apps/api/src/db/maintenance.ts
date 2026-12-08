@@ -211,6 +211,10 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     'identity.auth_throttle': SIUD,
     'identity.mobile_auth_code': SIUD,
     'identity.mobile_token': SIUD,
+    // M5-API-02 (ED-75, migration 0440): the rate limit's counters, and the per-organisation override (read only;
+    // our staff set it with the CLI as the owner)
+    'identity.api_request_window': SIUD,
+    'identity.tenant_api_limit': ['SELECT'],
   },
   columns: { 'identity.tenant_directory': { UPDATE: ['status'] } },
 };
@@ -387,6 +391,9 @@ export const RETENTION_IDENTITY_TABLES = [
   'security_event',
   'tenant_directory',
   'tenant_overview',
+  // M5-API-02 (ED-75): the organisation's rate limit counters and override
+  'api_request_window',
+  'tenant_api_limit',
 ] as const;
 
 /** Columns the retention role may update (DSAR anonymisation in place, and the directory's status). */

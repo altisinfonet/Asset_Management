@@ -4,7 +4,7 @@ import { bootstrapTenant } from '../bootstrap/bootstrap-tenant.js';
 import { loadConfig } from '../config/env.js';
 import { createStandaloneSecretBox } from '../crypto/index.js';
 import { auditRoles, ensurePartitions, schemaLint, withOwnerClient } from '../db/maintenance.js';
-import { PasswordService } from '../auth/index.js';
+import { parseApiLimitSetting, PasswordService, setTenantApiLimit } from '../auth/index.js';
 import {
   createOperatorAccount,
   disableOperatorAccount,
@@ -35,6 +35,10 @@ const USAGE = `usage: cli <command> [options]
       (the sign-in role app_identity: the owner's email lookup and invitation token; ED-61).
   tenant:mfa-policy --slug <slug> --mode off|admins|all
       Who must enrol in MFA (settings.mfa_required): nobody, administrators (roles holding * or user:manage), everyone.
+  tenant:api-limit --slug <slug> --per-minute <n>|unlimited|default [--note <text>]
+      The organisation's own API rate limit (M5-API-02, ED-75): requests per minute for all its API keys together,
+      \`unlimited\`, or \`default\` (back to RATE_LIMIT_PER_MINUTE). The api applies it within 30 s. Recorded in the
+      operator audit. Uses MIGRATOR_DATABASE_URL.
   seed
       Create the demo tenants Acme and Globex with demo logins (idempotent; refuses NODE_ENV=production). Uses
       DATABASE_URL and IDENTITY_DATABASE_URL.
@@ -234,6 +238,50 @@ async function main(): Promise<number> {
       } finally {
         await tenancy.onModuleDestroy();
       }
+    }
+
+    case 'tenant:api-limit': {
+      const { values } = parseArgs({
+        args: rest,
+        options: {
+          slug: { type: 'string' },
+          'per-minute': { type: 'string' },
+          note: { type: 'string' },
+        },
+      });
+      const setting = parseApiLimitSetting(values['per-minute']);
+      if (!values.slug || !setting) {
+        console.error(
+          'tenant:api-limit needs --slug and --per-minute <1-1000000>|unlimited|default\n\n' +
+            USAGE,
+        );
+        return 2;
+      }
+      const result = await withOwnerClient(
+        need('MIGRATOR_DATABASE_URL'),
+        (client) =>
+          setTenantApiLimit(client, {
+            slug: values.slug!,
+            setting,
+            ...(values.note ? { note: values.note } : {}),
+            subject: cliActor().subject,
+          }),
+        'assettracker-cli',
+      );
+      if (!result) {
+        console.error(`no tenant with slug ${values.slug}`);
+        return 1;
+      }
+      console.log(
+        `${values.slug}: API rate limit = ${
+          result.perMinute === 'default'
+            ? 'the default (RATE_LIMIT_PER_MINUTE)'
+            : result.perMinute === null
+              ? 'unlimited'
+              : `${result.perMinute} requests per minute`
+        }`,
+      );
+      return 0;
     }
 
     case 'seed': {

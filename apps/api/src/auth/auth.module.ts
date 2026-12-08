@@ -15,6 +15,7 @@ import { MobileTokenService } from './mobile-token.service.js';
 import { OrganisationSwitchService } from './organisation-switch.service.js';
 import { PasswordService } from './password.service.js';
 import { PolicyService } from './policy.service.js';
+import { RateLimitService } from './rate-limit.service.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
 import { ThrottleService } from './throttle.service.js';
@@ -35,6 +36,7 @@ import { UsersService } from './users.service.js';
     PolicyService,
     PasswordService,
     ThrottleService,
+    RateLimitService,
     LoginThrottle,
     SecurityLogService,
     SessionService,

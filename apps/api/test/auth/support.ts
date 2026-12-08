@@ -58,6 +58,9 @@ export async function startApp(
     // through X-Forwarded-For (per-IP throttling must not couple unrelated tests).
     TRUST_PROXY: '127.0.0.1',
     IDEMPOTENCY_LOCK_TIMEOUT_MS: '500',
+    // M5-API-02 (ED-75): the limiter runs (every key answer carries RateLimit-*) but never gets in a suite's way;
+    // test/auth/rate-limit.e2e.test.ts sets a small limit of its own
+    RATE_LIMIT_PER_MINUTE: '1000000',
     // the real local storage adapter (unused: the test ports bind fakes) must not write into the repo
     FILES_LOCAL_DIR: join(tmpdir(), 'at-api-e2e-files'),
     ...extra,

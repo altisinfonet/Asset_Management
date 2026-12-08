@@ -15,7 +15,7 @@ describe('shipped migrations', async () => {
 
   it('ships the M1 tables, M2 wave 1 (locations, people, custody) and the wave-2 repairs / notifications / views / exports tables', () => {
     const tables = [
-      ...[...sql.matchAll(/create table (app|identity)\.([a-z_]+)/gi)].map(
+      ...[...sql.matchAll(/create (?:unlogged )?table (app|identity)\.([a-z_]+)/gi)].map(
         (m) => `${m[1]}.${m[2]}`,
       ),
       // tables made through the helper (it applies the tenant conventions itself)
@@ -73,8 +73,9 @@ describe('shipped migrations', async () => {
       expect(tables).toContain(`app.${m1}`);
     }
     // 13 through M2, plus mobile_auth_code and mobile_token (0210, M3-AUTH-01), plus the operator
-    // console's operator_account, operator_session, operator_audit and tenant_overview (0232, M4-TOPS-01)
-    expect(tables.filter((t) => t.startsWith('identity.'))).toHaveLength(19);
+    // console's operator_account, operator_session, operator_audit and tenant_overview (0232, M4-TOPS-01), plus the
+    // rate limit's api_request_window and tenant_api_limit (0440, M5-API-02)
+    expect(tables.filter((t) => t.startsWith('identity.'))).toHaveLength(21);
     for (const operator of [
       'operator_account',
       'operator_session',

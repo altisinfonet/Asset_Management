@@ -8,8 +8,14 @@ import { humanise, shortId } from '@/lib/audit/entities';
 export function useAuditLabels() {
   const { t } = useI18n();
   return {
-    /** Who did it: the user's name, else what kind of actor it was (a deleted user has no name). */
+    /**
+     * Who did it: the user's name; an API key's name with "(API key)" (ED-75); else what kind of actor
+     * it was (a deleted user or key has no name).
+     */
     actor(entry: Pick<AuditEntry, 'actor_type' | 'actor_name'>): string {
+      if (entry.actor_name && entry.actor_type === 'api_key') {
+        return t('audit.actor.apiKeyNamed', { name: entry.actor_name });
+      }
       if (entry.actor_name) return entry.actor_name;
       switch (entry.actor_type) {
         case 'system':

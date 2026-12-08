@@ -19,6 +19,7 @@ export const auditMessages = {
     actor: {
       system: 'System',
       api_key: 'API key',
+      apiKeyNamed: '{name} (API key)',
       integration: 'Integration',
       deleted: 'Deleted user',
     },

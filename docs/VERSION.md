@@ -49,6 +49,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 Milestone M5, not released yet. The complete API: M5-API-03..05, decision ED-76, verification [AUDIT.md](AUDIT.md)
 B.74, no migration, user guide [20](guides/20-use-the-api.md), developer docs [developers/](developers/README.md),
 founder checklist [m5-checklist.md](acceptance/m5-checklist.md#055-checklist-developer-docs).
+API keys and rate limits: M5-API-01, M5-API-02, M5-API-06, decision ED-75, verification
+[AUDIT.md](AUDIT.md) B.73, migration 0440, user guide [19](guides/19-api-keys.md), founder checklist
+[m5-checklist.md](acceptance/m5-checklist.md#055-checklist-api-keys).
 
 ### Added
 
@@ -74,12 +77,47 @@ founder checklist [m5-checklist.md](acceptance/m5-checklist.md#055-checklist-dev
 - **Developer docs: TypeScript client ready to publish** (M5-API-04): `@assettracker/api-client` has a README and the
   package fields for npm, and a new `apiKey` option for scripts. Not published yet (founder decision, ED-76).
 
+- **API keys** (M5-API-01, ED-75): **Settings > API keys** for Administrators: the list (name, owner, permissions,
+  created, expires, last used with the address, status **Active**, **Expired**, **Revoked** or **Disabled**, and a
+  **Limited** warning when the owner no longer has some of the key's permissions), filters by status; **Create API key**
+  with a name, an expiry (30, 90 or 365 days, or never) and the permissions grouped by area with the presets **Read
+  only** and **Custodian: check out / check in**; the key shown **once** with **Copy** and a `curl` example;
+  **Revoke** with a confirmation. Phone-sized as cards. API `GET /v1/api-keys/{id}` (new), `GET /v1/api-keys`
+  (`status` filter; new fields `status`, `missing_scopes`, `owner`, `last_used_ip`).
+- **API keys** (ED-75): a key acts for its owner (the person who made it) and never does more than the owner can do
+  at that moment: a permission the owner loses stops working for the key (`403`), a deactivated or archived owner
+  stops the key (`401`, shown as **Disabled**) until the owner is active again; the owner's site limits apply too.
+  Changes made with a key are in the audit log under the key's name.
+- **Rate limits** (M5-API-02, ED-75): all API keys of an organisation together may make `RATE_LIMIT_PER_MINUTE`
+  requests a minute (default 120; 0 = no limit, the self-hosted setting). Every key answer carries `RateLimit-Limit`,
+  `RateLimit-Remaining` and `RateLimit-Reset`; over the limit the answer is `429 too-many-requests` with
+  `Retry-After`. Counted in PostgreSQL, so several API servers share one count. People signed in on the web or the
+  phone are not counted (`RATE_LIMIT_SESSIONS=true` counts them too); health checks never are.
+- **Rate limits:** an organisation's own limit, or no limit, set by our staff with
+  `cli tenant:api-limit --slug <slug> --per-minute <n>|unlimited|default` (recorded in the operator audit; applies
+  within 30 seconds).
+
 ### Changed
 
 - **Complete API:** the contract says what `GET /v1/imports/{id}/rows` does: pages of 1 to 500 rows, 100 by default
   (it said 1 to 200, 50).
 - **Complete API:** CI now fails when `openapi.yaml`, `API.md`, the error catalogue or the Postman collection is not
   what its generator makes.
+
+- **API keys:** a new key lists each permission (no `asset:*` wildcards) and can never hold `apikey:manage`; at most 50
+  keys in use per organisation. Existing keys keep working as they are.
+- **API keys:** the last use (time and address) is written at most once a minute per key, in one conditional
+  statement, so a busy key does not write on every request.
+- **API keys:** the audit log names a key in **Who** (and as a record), and the screen shows "<name> (API key)".
+- **API keys** (M5-API-06, the isolation suite): the route replay and the location-scope replay run a third pass with an API key;
+  a new suite covers an API key against another organisation's ids, the webhook SSRF addresses, every view (report
+  views included) and the Snipe-IT staging rows, and the webhook delivery log's partitions, direct and pooled.
+
+### Security
+
+- **API keys:** `POST /v1/api-keys` refuses an `Idempotency-Key` (`400 idempotency-key-invalid`): the answer holds the
+  secret and would have been stored for a replay. The secret was and is stored only as a hash.
+
 
 ---
 

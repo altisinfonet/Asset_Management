@@ -274,3 +274,38 @@ Node.js on this PC and, for steps 5 to 8, Postman (the free desktop app; Insomni
 | 10  | Read [getting started](../developers/getting-started.md) and [errors](../developers/errors.md) | Plain English; the catalogue at the end of errors has a "How to fix it" for every code | |
 | 11  | Revoke the key: in **Settings > API keys** (when there), or in the console: `await fetch('/v1/api-keys/<id>', { method: 'DELETE', headers: { 'x-csrf-token': me.csrf_token } })` with the id of step 5's answer; then **Send** step 7 again | `401` `unauthorized` | |
 | 12  | Decide the founder questions 1 and 2 of ED-76 ([decisions.md](../engineering/decisions.md)): publish the docs site, publish the npm package | Your decision noted here | |
+
+## 0.5.5 checklist: API keys
+
+Keys for scripts with chosen permissions, shown once, revoked at once, and the per-organisation rate limit
+(M5-API-01, M5-API-02, ED-75). User guide [19](../guides/19-api-keys.md). About 25 minutes.
+
+- Written for **version 0.5.5** (unreleased). Before it (AUDIT B.73) the whole API suite ran directly and through
+  PgBouncer, including an API-key pass of the route replay and the site-limited replay.
+- Bring the stack up to date first: `git pull`, then `docker compose up -d --build` (migration 0440 runs by itself).
+- API keys are for Administrators: sign in as `owner@acme.example` (with the 6-digit code).
+- The API is at `http://localhost:3000`. The commands below are for PowerShell; with `curl` use
+  `curl -i -H "Authorization: Bearer <key>" http://localhost:3000/v1/assets?limit=2`.
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do this | Expected | OK / Not OK, note |
+| --- | ------- | -------- | ----------------- |
+| 1   | **Settings > API keys** | A sentence about API keys; **No API keys yet** (or the list); **Create API key** | |
+| 2   | **Create API key**: name `Checklist`, **Expires** In 90 days, quick choice **Read only** | The permissions are grouped by area; **Read only** ticks only "See ..." permissions; the counter says how many are chosen; there is no permission to manage API keys | |
+| 3   | **Clear**, then quick choice **Custodian: check out / check in**; **Create key** | **Your new API key** with the warning **Copy it now. You will not see it again.**, **Copy key** and a `curl` example. **Copy key** and paste it into a note | |
+| 4   | **Done** | The list shows `Checklist`, owner "Owner", the number of permissions, created today, expires in 90 days, **Never used**, **Active**. Opening the dialog again never shows the key | |
+| 5   | PowerShell: `$h = @{ Authorization = "Bearer <your key>" }` then `Invoke-WebRequest http://localhost:3000/v1/assets?limit=2 -Headers $h \| Select-Object StatusCode, Headers` | `200`; the headers include `RateLimit-Limit: 120`, `RateLimit-Remaining: 119` (or a little less) and `RateLimit-Reset` | |
+| 6   | Reload **Settings > API keys** | **Last used** is now, with the address `172.x` or `127.0.0.1` | |
+| 7   | `Invoke-RestMethod http://localhost:3000/v1/webhooks -Headers $h` | Refused with `403` (the key has no webhook permission) | |
+| 8   | Check out an asset with the key: `Invoke-RestMethod -Method Post http://localhost:3000/v1/assets/<asset id>/checkout -Headers ($h + @{ "Idempotency-Key" = "checklist-0001" }) -ContentType application/json -Body '{"person_id":"<a person id>"}'` (ids from the asset and person pages' addresses) | `200` and the asset is checked out on the web | |
+| 9   | **Settings > Audit log**, **Who** column of that check-out | "Checklist (API key)" | |
+| 10  | Rate limit: `docker compose run --rm --entrypoint node migrate dist/cli/main.js tenant:api-limit --slug acme --per-minute 5`, wait 30 seconds, then run step 5 seven times quickly | `acme: API rate limit = 5 requests per minute`; then `RateLimit-Limit: 5`, `Remaining` 4, 3, 2, 1, 0, then an error `429` (Too Many Requests) with `Retry-After` | |
+| 11  | While limited, use the web app (open Assets) | The web app works normally: people are not counted | |
+| 12  | `docker compose run --rm --entrypoint node migrate dist/cli/main.js tenant:api-limit --slug acme --per-minute default`, wait a minute | Back to 120 a minute | |
+| 13  | **Revoke** on `Checklist`, read the dialog, **Revoke key**; run step 5 again | The dialog says scripts stop at once; the key shows **Revoked**; step 5 now answers `401` | |
+| 14  | **Show**: Active / Expired / Revoked / All | Each filter shows only those keys | |
+| 15  | Sign in as `admin@acme.example` (Asset manager), then `viewer@acme.example` | No **API keys** under Settings; `/settings/api-keys` says you do not have access | |
+| 16  | On a phone or a narrow window (about 390 px): the list, the create dialog, the key shown once | Cards instead of a table; everything fits, the page never scrolls sideways; light and dark both readable | |

@@ -61,3 +61,8 @@ export {
   seedDemoLogins,
   type DemoLoginsResult,
 } from './demo-credentials.js';
+export {
+  parseApiLimitSetting,
+  setTenantApiLimit,
+  type ApiLimitSetting,
+} from './api-limit-admin.js';

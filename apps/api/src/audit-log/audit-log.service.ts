@@ -151,9 +151,11 @@ export class AuditLogService {
              a.at, a.actor_type, a.actor_user_id::text as actor_user_id, a.actor_ref::text as actor_ref,
              a.action, a.entity_type, a.entity_id::text as entity_id, a.diff, host(a.ip) as ip,
              a.user_agent, a.request_id,
-             coalesce(nullif(u.display_name, ''), u.email) as actor_name
+             -- a person by name; an API key by the key's name (M5-API-01, ED-75)
+             coalesce(nullif(u.display_name, ''), u.email, k.name) as actor_name
         from app.audit_log a
         left join app.user_account u on u.id = a.actor_user_id
+        left join app.api_key k on a.actor_type = 'api_key' and k.id = a.actor_ref
        where ${Prisma.join(where, ' and ')}
        order by a.at desc, a.id desc
        limit ${limit + 1}`;

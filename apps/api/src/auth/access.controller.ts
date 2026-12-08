@@ -12,6 +12,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
+import { z } from 'zod';
 import {
   type IfMatch,
   type ListQuery,
@@ -20,8 +21,8 @@ import {
   setEtag,
   ZodValidationPipe,
 } from '../platform/index.js';
-import { RequirePermission } from './access.js';
-import { ApiKeysService } from './api-keys.service.js';
+import { NoIdempotencyKey, RequirePermission } from './access.js';
+import { API_KEY_FILTERS, type ApiKeyFilter, ApiKeysService } from './api-keys.service.js';
 import { type AuthContext, CurrentAuth } from './auth-context.js';
 import {
   apiKeyCreateSchema,
@@ -38,7 +39,7 @@ import { UsersService } from './users.service.js';
 
 const idParam = () => new ZodValidationPipe(uuidParam, 'params');
 const listSchema = listQuerySchema.extend(userListQuerySchema.shape);
-const keyListSchema = listQuerySchema;
+const keyListSchema = listQuerySchema.extend({ status: z.enum(API_KEY_FILTERS).optional() });
 
 /** `/v1/users`, `/v1/roles`, `/v1/companies`, `/v1/api-keys` (tag Access). */
 @Controller()
@@ -212,13 +213,22 @@ export class AccessController {
   @RequirePermission('apikey:manage')
   listApiKeys(
     @CurrentAuth() auth: AuthContext,
-    @Query(new ZodValidationPipe(keyListSchema, 'query')) query: ListQuery,
+    @Query(new ZodValidationPipe(keyListSchema, 'query'))
+    query: ListQuery & { status?: ApiKeyFilter },
   ) {
     return this.keys.list(auth, query);
   }
 
+  @Get('api-keys/:id')
+  @RequirePermission('apikey:manage')
+  getApiKey(@CurrentAuth() auth: AuthContext, @Param('id', idParam()) id: string) {
+    return this.keys.get(auth, id);
+  }
+
   @Post('api-keys')
   @RequirePermission('apikey:manage')
+  // the answer carries the secret: an Idempotency-Key would keep it for a replay (ED-75)
+  @NoIdempotencyKey()
   @HttpCode(201)
   @Header('Cache-Control', 'no-store')
   async createApiKey(

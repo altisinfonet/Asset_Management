@@ -136,13 +136,15 @@ export interface paths {
         };
         /**
          * List API keys
-         * @description Requires permission `apikey:manage`.
+         * @description The organisation's keys, newest first, with their owner, status, the scopes the owner no longer holds and their last use. Secrets are never returned. Administrators only (`apikey:manage`, organisation-wide).
+         *
+         *     Requires permission `apikey:manage`.
          */
         get: operations["listApiKeys"];
         put?: never;
         /**
          * Create an API key
-         * @description The secret is returned **once** in this response. Scopes must be a subset of the caller's own permissions.
+         * @description Makes a key owned by you with the permissions in `scopes` and returns its secret in `secret` this ONE time (only its hash is stored; a lost key is revoked and replaced). Each scope must be a permission of the catalogue that you hold yourself (`403` otherwise, naming them); wildcards and `apikey:manage` are refused (`422` at `/scopes/<n>`, codes `invalid`, `not-allowed`). `expires_at` must be in the future (`422`). At most 50 keys in use (neither revoked nor expired) per organisation (`409`). An `Idempotency-Key` is refused with `400 idempotency-key-invalid` (it would keep the secret for a replay). Audited as `api_key.created` (name, prefix, scopes, expiry; never the secret).
          *
          *     Requires permission `apikey:manage`.
          */
@@ -160,12 +162,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get an API key
+         * @description Requires permission `apikey:manage`.
+         */
+        get: operations["getApiKey"];
         put?: never;
         post?: never;
         /**
          * Revoke an API key
-         * @description Immediately revokes the key (removes it from the pre-auth lookup).
+         * @description Stops the key at once (the next request with it answers `401`) and removes it from the sign-in lookup. The key stays in the list as `revoked`. `409` when it is revoked already. Audited as `api_key.revoked`.
          *
          *     Requires permission `apikey:manage`.
          */
@@ -7561,7 +7567,7 @@ export interface components {
             ip?: string | null;
             user_agent?: string | null;
             request_id?: string | null;
-            /** @description The acting user's name (or email) as it is now; `null` for the system, an API key or a deleted user. */
+            /** @description Who acted, by name as it is now: a person's name (or email), an API key's name (`actor_type: api_key`, ED-75); `null` for the system or a deleted user or key. */
             actor_name: string | null;
             /** @description A readable name of the record as it is now (an asset's tag and name, a person's or a licence's name...); `null` when the record no longer exists or has no name. */
             entity_name: string | null;
@@ -7906,30 +7912,94 @@ export interface components {
         };
         ApiKey: {
             /** Format: uuid */
-            readonly id: string;
+            id: string;
             name: string;
-            readonly key_prefix: string;
-            /** @description `resource:action` strings; a subset of the creator's permissions. */
+            /** @description The part before the dot: identifies the key in logs and the list (not a secret). */
+            key_prefix: string;
+            /** @description The permissions chosen when the key was made (`resource:action`). */
             scopes: string[];
+            /**
+             * @description `active`; `expired` (past `expires_at`); `revoked`; `disabled`: the owner is deactivated or archived (the key answers `401` until the owner is active again).
+             * @enum {string}
+             */
+            status: "active" | "expired" | "revoked" | "disabled";
+            /** @description Scopes the owner no longer holds: requests that need them answer `403` until the owner holds them again. Empty normally. */
+            missing_scopes: string[];
+            /** @description `null` when the owner's account no longer exists (the key cannot be used). */
+            owner: components["schemas"]["ApiKeyOwner"] | null;
+            /**
+             * Format: date-time
+             * @description `null`: never expires.
+             */
+            expires_at: string | null;
+            /**
+             * Format: date-time
+             * @description Last request with the key (updated at most once a minute).
+             */
+            last_used_at: string | null;
+            /** @description The address of that request. */
+            last_used_ip: string | null;
             /** Format: date-time */
-            expires_at?: string | null;
+            revoked_at: string | null;
             /** Format: date-time */
-            readonly last_used_at?: string | null;
-            /** Format: date-time */
-            readonly revoked_at?: string | null;
-            /** Format: date-time */
-            readonly created_at?: string;
-            /** Format: uuid */
-            readonly created_by?: string | null;
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The owner's user id.
+             */
+            created_by: string | null;
         };
         ApiKeyCreate: {
+            /** @description What the key is for, e.g. "Helpdesk sync". */
             name: string;
+            /** @description Permissions of the catalogue (`x-permission` values), each one you hold yourself. No wildcards; never `apikey:manage`. */
             scopes: string[];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description In the future; `null` or absent = never expires (the screen offers 30, 90 or 365 days, or never).
+             */
             expires_at?: string | null;
         };
-        ApiKeyCreated: components["schemas"]["ApiKey"] & {
-            /** @description The full key (`<prefix>.<secret>`). Shown **once**; only its hash is stored. */
+        /** @description The new key and its secret (create only). */
+        ApiKeyCreated: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The part before the dot: identifies the key in logs and the list (not a secret). */
+            key_prefix: string;
+            /** @description The permissions chosen when the key was made (`resource:action`). */
+            scopes: string[];
+            /**
+             * @description `active`; `expired` (past `expires_at`); `revoked`; `disabled`: the owner is deactivated or archived (the key answers `401` until the owner is active again).
+             * @enum {string}
+             */
+            status: "active" | "expired" | "revoked" | "disabled";
+            /** @description Scopes the owner no longer holds: requests that need them answer `403` until the owner holds them again. Empty normally. */
+            missing_scopes: string[];
+            /** @description `null` when the owner's account no longer exists (the key cannot be used). */
+            owner: components["schemas"]["ApiKeyOwner"] | null;
+            /**
+             * Format: date-time
+             * @description `null`: never expires.
+             */
+            expires_at: string | null;
+            /**
+             * Format: date-time
+             * @description Last request with the key (updated at most once a minute).
+             */
+            last_used_at: string | null;
+            /** @description The address of that request. */
+            last_used_ip: string | null;
+            /** Format: date-time */
+            revoked_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The owner's user id.
+             */
+            created_by: string | null;
+            /** @description The full key, `<prefix>.<secret>`. Shown ONLY in this answer: only its hash is stored. Send it as `Authorization: Bearer <key>`. */
             secret: string;
         };
         ApiKeyList: {
@@ -10607,6 +10677,14 @@ export interface components {
             /** @description Every attempt, oldest first. */
             attempts: components["schemas"]["WebhookAttempt"][];
         };
+        /** @description The person who made the key; it acts for them. */
+        ApiKeyOwner: {
+            /** Format: uuid */
+            id: string;
+            display_name: string;
+            /** Format: email */
+            email: string;
+        };
     };
     responses: {
         /** @description Malformed request (bad JSON, bad query parameter, invalid cursor). Codes: `bad-request`, `idempotency-key-required`, `idempotency-key-invalid`. */
@@ -11560,6 +11638,8 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Also return `page.total` (an extra count query; avoid on large lists). */
                 include_total?: components["parameters"]["IncludeTotal"];
+                /** @description `active`: neither revoked nor expired (a `disabled` key is listed here too, with its status); `expired`; `revoked`. Absent: every key. */
+                status?: "active" | "expired" | "revoked";
             };
             header?: never;
             path?: never;
@@ -11567,7 +11647,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A page of API keys (secrets are never returned). */
+            /** @description A page of API keys. */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -11587,8 +11667,18 @@ export interface operations {
                      *           "scopes": [
                      *             "asset:read"
                      *           ],
+                     *           "status": "active",
+                     *           "missing_scopes": [
+                     *             "Helpdesk sync missing scope"
+                     *           ],
+                     *           "owner": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "display_name": "Maria Lopez",
+                     *             "email": "maria.lopez@example.org"
+                     *           },
                      *           "expires_at": "2026-12-08T09:30:00Z",
                      *           "last_used_at": "2026-12-08T09:30:00Z",
+                     *           "last_used_ip": "Helpdesk sync last used ip",
                      *           "revoked_at": null,
                      *           "created_at": "2026-12-08T09:30:00Z",
                      *           "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c"
@@ -11617,8 +11707,6 @@ export interface operations {
             header?: {
                 /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
                 "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
-                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
             cookie?: never;
@@ -11629,15 +11717,19 @@ export interface operations {
                  * @example {
                  *       "name": "Helpdesk sync",
                  *       "scopes": [
-                 *         "asset:read"
-                 *       ]
+                 *         "asset:read",
+                 *         "asset:checkout",
+                 *         "asset:checkin",
+                 *         "person:read"
+                 *       ],
+                 *       "expires_at": "2027-03-08T00:00:00Z"
                  *     }
                  */
                 "application/json": components["schemas"]["ApiKeyCreate"];
             };
         };
         responses: {
-            /** @description Key created. */
+            /** @description The key and its secret. */
             201: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -11645,7 +11737,6 @@ export interface operations {
                     "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
                     "RateLimit-Reset": components["headers"]["RateLimitReset"];
                     Location: components["headers"]["Location"];
-                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -11657,8 +11748,18 @@ export interface operations {
                      *       "scopes": [
                      *         "asset:read"
                      *       ],
+                     *       "status": "active",
+                     *       "missing_scopes": [
+                     *         "Helpdesk sync missing scope"
+                     *       ],
+                     *       "owner": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "display_name": "Maria Lopez",
+                     *         "email": "maria.lopez@example.org"
+                     *       },
                      *       "expires_at": "2026-12-08T09:30:00Z",
                      *       "last_used_at": "2026-12-08T09:30:00Z",
+                     *       "last_used_ip": "Helpdesk sync last used ip",
                      *       "revoked_at": null,
                      *       "created_at": "2026-12-08T09:30:00Z",
                      *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
@@ -11671,8 +11772,83 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
+            /** @description The organisation has 50 keys in use already. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key (never its secret). */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Helpdesk sync",
+                     *       "key_prefix": "Ab3dE5fG7hJ9",
+                     *       "scopes": [
+                     *         "asset:read"
+                     *       ],
+                     *       "status": "active",
+                     *       "missing_scopes": [
+                     *         "Helpdesk sync missing scope"
+                     *       ],
+                     *       "owner": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "display_name": "Maria Lopez",
+                     *         "email": "maria.lopez@example.org"
+                     *       },
+                     *       "expires_at": "2026-12-08T09:30:00Z",
+                     *       "last_used_at": "2026-12-08T09:30:00Z",
+                     *       "last_used_ip": "Helpdesk sync last used ip",
+                     *       "revoked_at": null,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiKey"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };

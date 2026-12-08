@@ -21,6 +21,9 @@ export const IDENTITY_TENANT_TABLES = [
   'invitation_token',
   'security_event',
   'session',
+  // M5-API-02 (ED-75): the rate limit's counters and the organisation's override (before the directory row)
+  'api_request_window',
+  'tenant_api_limit',
   'tenant_overview',
   'tenant_directory',
 ] as const;

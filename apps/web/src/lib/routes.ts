@@ -204,6 +204,8 @@ export const SETTINGS_SECTIONS = [
   'audit-log',
   // M5-HOOK (ED-74): outgoing webhooks (webhook:manage); one endpoint is /settings/webhooks/view
   'webhooks',
+  // M5-API-01 (ED-75): API keys for scripts and integrations (apikey:manage)
+  'api-keys',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

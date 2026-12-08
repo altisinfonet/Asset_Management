@@ -28,6 +28,8 @@ export const SECTION_PERMISSION: Record<SettingsSection, string | readonly strin
   'audit-log': 'audit:read',
   // M5-HOOK (ED-74): Administrators only, organisation-wide (also guards /settings/webhooks/view)
   webhooks: 'webhook:manage',
+  // M5-API-01 (ED-75): Administrators only, organisation-wide
+  'api-keys': 'apikey:manage',
 };
 
 /** Shows the 403 screen (WEB-24) instead of a settings page the user's role cannot open. */

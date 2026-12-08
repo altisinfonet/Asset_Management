@@ -1457,10 +1457,10 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E5.6 REST API completeness
 
 - **M5-API-01** - API keys. Size: L - Owner: Claude - Deps: M1-TEN-08, M1-AUTH-01
-  - [ ] Scoped keys (`resource:action`), expiry, optional name/owner, shown once, stored hashed, looked up by prefix through `identity`; revocation and last-used tracking; UI.
-  - [ ] Key principals appear as `api_key` actors in audit; a key never exceeds its creator's permissions.
+  - [x] Scoped keys (`resource:action`), expiry, optional name/owner, shown once, stored hashed, looked up by prefix through `identity`; revocation and last-used tracking; UI. (0.5.5, ED-75, B.73: the owner is the creator; no wildcards, never `apikey:manage`; Settings > API keys)
+  - [x] Key principals appear as `api_key` actors in audit; a key never exceeds its creator's permissions. (0.5.5, ED-75, B.73: checked at creation and cut down at every request; the audit log names the key)
 - **M5-API-02** - Rate limiting. Size: M - Owner: Claude - Deps: M5-API-01
-  - [ ] Per-tenant limits by tier (Free 60, Starter 120, Pro 600 requests/min as configuration) via Redis, with `RateLimit-*` headers and 429 problem responses; Self-hosted unlimited by default.
+  - [x] Per-tenant limits by tier (Free 60, Starter 120, Pro 600 requests/min as configuration) via Redis, with `RateLimit-*` headers and 429 problem responses; Self-hosted unlimited by default. (0.5.5, ED-75, B.73: counted in PostgreSQL, not Redis (founder question 1); one default `RATE_LIMIT_PER_MINUTE` = 120 until plans (M6), 0 = unlimited for self-hosted, a per-organisation override with the CLI)
 - **M5-API-03** - UI-API parity gate. Size: M - Owner: Claude - Deps: M1-PLAT-03
   - [x] CI check enumerates UI actions (declared in a manifest used by the web app) and fails if any lacks an OpenAPI operation; gaps found are filled in this story. (0.5.5, ED-76, B.74: the manifest is derived from the web's typed-client calls and downloads, `scripts/ci/ui-api-parity.mjs`; 271 actions, no gap; the contract gap found by the conformance suite, the import rows page size, is fixed)
 - **M5-API-04** - OpenAPI polish and developer docs. Size: M - Owner: Claude - Deps: M5-API-03
@@ -1469,7 +1469,7 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 - **M5-API-05** - API conformance suite. Size: M - Owner: Claude - Deps: M5-API-03
   - [x] Automated conformance tests assert on every resource: RFC 9457 errors, cursor pagination, ETag/If-Match, `Idempotency-Key` where specified, bulk semantics, audit and outbox emission. (0.5.5, ED-76, B.74: `apps/api/test/conformance`, data-driven from the contract, explicit exemptions)
 - **M5-API-06** - Isolation suite extension. Size: M - Owner: Claude - Deps: M5-API-01, M5-HOOK-02, M5-RPT-01
-  - [ ] Suite covers API-key auth (a key from tenant A against tenant B ids), webhook SSRF fixtures, report views (security_invoker verified), Snipe-IT import rows, and webhook delivery partitions (direct-partition test); direct and pooled passes green.
+  - [x] Suite covers API-key auth (a key from tenant A against tenant B ids), webhook SSRF fixtures, report views (security_invoker verified), Snipe-IT import rows, and webhook delivery partitions (direct-partition test); direct and pooled passes green. (0.5.5, ED-75, B.73)
 
 ### E5.7 Quality and partners
 

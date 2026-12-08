@@ -4552,6 +4552,76 @@ S_.Me.required.push('mfa_policy');
 }
 // [M5-HOOK] END
 
+// [M5-API-KEYS] BEGIN API keys and rate limits (M5-API-01, M5-API-02, ED-75): keys with a chosen set of permissions,
+// an owner, an expiry, a status and their last use; the secret shown once; per-organisation rate limits with the
+// `RateLimit-*` fields and `429` + `Retry-After`. Administrators manage keys (`apikey:manage`, organisation-wide).
+{
+  const PERM = 'apikey:manage';
+  doc.info.description = doc.info.description.replace(
+    '- **Integrations / scripts:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.',
+    '- **Integrations / scripts (ED-75):** `Authorization: Bearer <prefix>.<secret>`, an API key made in Settings > API keys or with `POST /v1/api-keys` (shown once, stored hashed). A key holds a chosen list of permissions (`resource:action`, no wildcards, never `apikey:manage`) and acts for its **owner**, the person who made it: on every request its permissions are cut down to what the owner holds then (a permission the owner lost answers `403` for the key; a deactivated or archived owner makes it answer `401`), with the owner\'s location scope. It can expire, is revoked at once, and records when and from which address it was last used (at most once a minute). Changes made with a key are audited with `actor_type: api_key` and the key\'s id (`actor_ref`). A key never reaches the self-service routes (sessions, MFA: `403`).',
+  );
+  doc.info.description = doc.info.description.replace(
+    '## Rate limits\nPer tenant by plan tier. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; `429` adds `Retry-After`.',
+    '## Rate limits\nPer organisation (ED-75): all API keys of an organisation together may make a number of requests per minute (a fixed one-minute window; the installation default `RATE_LIMIT_PER_MINUTE`, 120 in the Cloud beta; unlimited self-hosted with 0; an organisation can have its own limit). Every answer to an API key carries `RateLimit-Limit` (requests allowed this minute), `RateLimit-Remaining` (left) and `RateLimit-Reset` (seconds until the minute ends). Over the limit the request is refused, before anything is read or written, with `429 too-many-requests` (RFC 9457) and `Retry-After` (seconds). Signed-in people (browser and phone) are not counted by default; health and readiness are never limited. An unlimited organisation\'s answers carry no `RateLimit-*` fields.',
+  );
+  C.securitySchemes.bearerApiKey.bearerFormat = '<prefix>.<secret>';
+  C.securitySchemes.bearerApiKey.description = 'API key for integrations and scripts (ED-75): `Authorization: Bearer <prefix>.<secret>`. The permissions chosen when it was made, never more than its owner holds at the time of the request. Counted against the organisation\'s rate limit.';
+  doc['x-problem-codes']['too-many-requests'].description = 'Rate limit exceeded: the organisation\'s API keys used up this minute (ED-75), or a throttle (sign-in, scan lookups). Wait `Retry-After` seconds.';
+  if (S_.AuditEntry?.properties?.actor_name) {
+    S_.AuditEntry.properties.actor_name = nstr({ description: 'Who acted, by name as it is now: a person\'s name (or email), an API key\'s name (`actor_type: api_key`, ED-75); `null` for the system or a deleted user or key.' });
+  }
+
+  const STATUS = ['active', 'expired', 'revoked', 'disabled'];
+  S_.ApiKeyOwner = obj({ id: uuid(), display_name: str(), email: str({ format: 'email' }) }, ['id', 'display_name', 'email'], { description: 'The person who made the key; it acts for them.' });
+  const keyProps = {
+    id: uuid(),
+    name: str({ minLength: 1, maxLength: 100 }),
+    key_prefix: str({ pattern: '^[A-Za-z0-9]{8,16}$', description: 'The part before the dot: identifies the key in logs and the list (not a secret).' }),
+    scopes: arr(str(), { description: 'The permissions chosen when the key was made (`resource:action`).' }),
+    status: en(STATUS, { description: '`active`; `expired` (past `expires_at`); `revoked`; `disabled`: the owner is deactivated or archived (the key answers `401` until the owner is active again).' }),
+    missing_scopes: arr(str(), { description: 'Scopes the owner no longer holds: requests that need them answer `403` until the owner holds them again. Empty normally.' }),
+    owner: { oneOf: [S('ApiKeyOwner'), { type: 'null' }], description: '`null` when the owner\'s account no longer exists (the key cannot be used).' },
+    expires_at: ndt({ description: '`null`: never expires.' }),
+    last_used_at: ndt({ description: 'Last request with the key (updated at most once a minute).' }),
+    last_used_ip: nstr({ description: 'The address of that request.' }),
+    revoked_at: ndt(),
+    created_at: dt(),
+    created_by: nuuid('The owner\'s user id.'),
+  };
+  S_.ApiKey = obj(keyProps, Object.keys(keyProps));
+  S_.ApiKeyCreate = obj({
+    name: str({ minLength: 1, maxLength: 100, description: 'What the key is for, e.g. "Helpdesk sync".' }),
+    scopes: arr(str({ pattern: '^[a-z_]+:[a-z_]+$' }), { minItems: 1, maxItems: 100, description: 'Permissions of the catalogue (`x-permission` values), each one you hold yourself. No wildcards; never `apikey:manage`.' }),
+    expires_at: ndt({ description: 'In the future; `null` or absent = never expires (the screen offers 30, 90 or 365 days, or never).' }),
+  }, ['name', 'scopes'], { additionalProperties: false });
+  S_.ApiKeyCreated = obj({ ...keyProps, secret: str({ pattern: '^[A-Za-z0-9]{8,16}\\.[A-Za-z0-9_-]{20,128}$', description: 'The full key, `<prefix>.<secret>`. Shown ONLY in this answer: only its hash is stored. Send it as `Authorization: Bearer <key>`.' }) }, [...Object.keys(keyProps), 'secret'], { description: 'The new key and its secret (create only).' });
+  S_.ApiKeyList = obj({ data: arr(S('ApiKey')), page: S('PageInfo') }, ['data', 'page']);
+
+  addOp('/v1/api-keys', 'get', {
+    tag: 'Access', id: 'listApiKeys', summary: 'List API keys', perm: PERM, hasId: false,
+    params: [P('Cursor'), P('Limit'), P('IncludeTotal'), qp('status', en(['active', 'expired', 'revoked']), '`active`: neither revoked nor expired (a `disabled` key is listed here too, with its status); `expired`; `revoked`. Absent: every key.')],
+    description: 'The organisation\'s keys, newest first, with their owner, status, the scopes the owner no longer holds and their last use. Secrets are never returned. Administrators only (`apikey:manage`, organisation-wide).',
+    success: { 200: okResp(200, 'A page of API keys.', S('ApiKeyList'), { replay: false }) },
+  });
+  addOp('/v1/api-keys/{id}', 'get', {
+    tag: 'Access', id: 'getApiKey', summary: 'Get an API key', perm: PERM, params: [ID],
+    success: { 200: okResp(200, 'The key (never its secret).', S('ApiKey'), { replay: false }) },
+  });
+  addOp('/v1/api-keys', 'post', {
+    tag: 'Access', id: 'createApiKey', summary: 'Create an API key', perm: PERM, hasId: false, idem: 'none',
+    description: 'Makes a key owned by you with the permissions in `scopes` and returns its secret in `secret` this ONE time (only its hash is stored; a lost key is revoked and replaced). Each scope must be a permission of the catalogue that you hold yourself (`403` otherwise, naming them); wildcards and `apikey:manage` are refused (`422` at `/scopes/<n>`, codes `invalid`, `not-allowed`). `expires_at` must be in the future (`422`). At most 50 keys in use (neither revoked nor expired) per organisation (`409`). An `Idempotency-Key` is refused with `400 idempotency-key-invalid` (it would keep the secret for a replay). Audited as `api_key.created` (name, prefix, scopes, expiry; never the secret).',
+    body: jsonBody(S('ApiKeyCreate'), true, { name: 'Helpdesk sync', scopes: ['asset:read', 'asset:checkout', 'asset:checkin', 'person:read'], expires_at: '2027-03-08T00:00:00Z' }),
+    problems: { 409: { codes: ['conflict'], text: 'The organisation has 50 keys in use already.' } },
+    success: { 201: okResp(201, 'The key and its secret.', S('ApiKeyCreated'), { location: true, replay: false }) },
+  });
+  addOp('/v1/api-keys/{id}', 'delete', {
+    tag: 'Access', id: 'revokeApiKey', summary: 'Revoke an API key', perm: PERM, params: [ID], idem: 'optional',
+    description: 'Stops the key at once (the next request with it answers `401`) and removes it from the sign-in lookup. The key stays in the list as `revoked`. `409` when it is revoked already. Audited as `api_key.revoked`.',
+    success: { 204: okResp(204, 'Revoked.') },
+  });
+}
+// [M5-API-KEYS] END
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:

@@ -1,0 +1,67 @@
+# API changelog
+
+What changed in the REST API, release by release, newest first. Only changes a script or integration can notice are
+listed; the full release notes are [`../VERSION.md`](../VERSION.md).
+
+**How to read it.** All releases so far only **added** to `/v1`: new operations, new optional fields, new problem
+codes, new enum values. None removed or renamed anything a client could rely on, so no deprecation has been needed yet.
+When one is, it is listed here with its dates, as the [deprecation policy](deprecation-policy.md) says.
+
+The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
+release on; earlier entries are listed for completeness.
+
+## Unreleased (0.5.5) - API keys and the complete API
+
+- **Added:** an example request and answer for every operation, and a curl sample (`x-codeSamples`).
+- **Added:** the fix for every problem code (`x-problem-codes.<code>.fix`) and the error catalogue page
+  ([errors](errors.md)).
+- **Added:** this developer documentation, a Postman collection and a self-contained HTML reference, all generated
+  from the contract.
+- **Changed:** `info.summary` and `info.description` of the contract (developer docs, examples, versioning and
+  deprecation).
+- **Guarantee:** a CI check makes sure every action of the web app is a documented operation (UI-API parity), and a
+  conformance suite checks the API conventions (errors, pagination, `ETag`, `Idempotency-Key`, bulk, audit) on every
+  operation.
+- Planned in the same release (M5-API-01, M5-API-02): the Settings > API keys page and per-organisation rate limits
+  (`RateLimit-*` headers, `429`).
+
+## 0.5.4 (2026-12-08) - Webhooks and the audit log screen
+
+- **Added:** tag `Webhooks`: endpoints, event catalogue, test event, pause and resume, secret rotation with an overlap,
+  delivery log and replay (13 operations). Signed deliveries `X-Signature: v1=...`.
+- **Added:** audit log filters (`actor_type` and more), facets, export, the organisation's audit retention
+  (`/v1/settings/audit-log`).
+
+## 0.5.3 (2026-12-08) - Reports and dashboard, Snipe-IT importer
+
+- **Added:** tag `Reports`: eleven standard reports with filters, columns and paging, CSV and XLSX export through a job,
+  the dashboard widgets, the reports overview and straight-line depreciation (`/v1/assets/{id}/depreciation`).
+- **Added:** tag `Integrations`: connections with encrypted credentials, the Snipe-IT importer (test, dry run, commit,
+  resume, reconciliation).
+
+## 0.5.1 (2026-12-07) - Software licences and the Cloud beta pieces
+
+- **Added:** tag `Licenses`: licences with an encrypted key (reveal is audited), seats for people and assets, expiry
+  alerts; licences and seats in the importer.
+- **Added:** organisation switching (`/v1/auth/organisations`, `/v1/auth/switch`), the first-run set-up guide
+  (`/v1/onboarding`), the full data export (`/v1/data-exports`), the operator console (`/v1/operator/*`, our staff
+  only), and problem code `tenant-inactive`.
+
+## 0.3.x (2026-12-01 to 2026-12-04) - The mobile app
+
+- **Added:** the mobile sign-in with PKCE and bearer access tokens (`/v1/auth/mobile/*`), `X-App-Version` with
+  `426 app-update-required`, `GET /v1/capabilities`, scan resolution, stocktakes (tag `Stocktakes`), the asset summary
+  for the phone's home screen.
+
+## 0.2.x (2026-11-19 to 2026-11-30) - Custody, labels and import
+
+- **Added:** locations, people, departments, check-out, check-in, transfer and undo, accessories, consumables and the
+  stock ledger, loaner pools and loans, repairs, notifications, saved views, exports, files with presigned uploads,
+  label templates and PDF batches, CSV and XLSX imports with a mandatory dry run, location-scoped roles.
+
+## 0.1.0 (2026-11-18) - The first contract
+
+- **Added:** `/v1` with sign-in, two-step verification, sessions, users and roles, API keys, the asset registry and
+  its catalogue (categories, manufacturers, models, custom fields, status labels, vendors), search, the audit log.
+  The conventions every later operation follows: problem documents, cursor pagination, `ETag`/`If-Match`,
+  `Idempotency-Key`.

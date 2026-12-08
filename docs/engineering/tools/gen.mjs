@@ -1,6 +1,7 @@
 // Generates docs/engineering/openapi.yaml (OpenAPI 3.1) from a compact definition.
 import YAML from 'yaml';
 import fs from 'fs';
+import { createHash } from 'crypto';
 
 const OUT = process.argv[2];
 
@@ -4550,6 +4551,317 @@ S_.Me.required.push('mfa_policy');
   });
 }
 // [M5-HOOK] END
+
+// [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
+// sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
+// Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:
+//   - `exampleOf()` builds a value from a schema: the schema's own `example`/`examples`/`default`, else a realistic
+//     value by property name (`HINTS`), by the named schema it sits in (`NAMES`), by format and pattern;
+//   - `EXAMPLE_OVERRIDES` (keyed by operationId) replaces a generated request or response where a hand-written one
+//     reads better; examples already written next to an operation are kept;
+//   - every example is checked against its schema by apps/api/src/openapi/examples.test.ts.
+// Values are made up (example.org addresses, ids of the form 0193..., no real keys or secrets).
+{
+  // -- contract corrections found by the conformance suite (M5-API-05): the contract now says what the API does.
+  {
+    // The per-row results of an import page by up to 500 rows (100 by default), not by the shared 1-200.
+    const rows = doc.paths['/v1/imports/{id}/rows'].get;
+    rows.parameters = rows.parameters.map((p) => (p.$ref === '#/components/parameters/Limit' ? { name: 'limit', in: 'query', description: 'Page size (rows of the file).', schema: int({ minimum: 1, maximum: 500, default: 100 }) } : p));
+  }
+
+  const hash = (s) => createHash('sha256').update(s).digest('hex');
+  /** A stable, made-up UUIDv7-shaped id for a name (`category_id` always gets the same one). */
+  const exampleId = (name) => { const h = hash(`id:${name}`); return `0193c1a0-${h.slice(0, 4)}-7${h.slice(4, 7)}-8${h.slice(7, 10)}-${h.slice(10, 22)}`; };
+  const AT = '2026-12-08T09:30:00Z';
+  const DAY = '2026-12-08';
+  /** Realistic values by property name (strings unless the schema says otherwise). */
+  const HINTS = {
+    email: 'maria.lopez@example.org', person_email: 'maria.lopez@example.org', owner_email: 'it-admin@oakvalley.example.org', contact_email: 'it-admin@oakvalley.example.org', operator_email: 'ops@assettracker.example', support_email: 'support@oakvalley.example.org',
+    display_name: 'Maria Lopez', first_name: 'Maria', last_name: 'Lopez', person_name: 'Maria Lopez', holder_name: 'Maria Lopez', owner_name: 'Ana Silva', manager_name: 'Ana Silva', contact_name: 'Ana Silva', actor_name: 'Ana Silva', requested_by_name: 'Ana Silva', started_by_name: 'Ana Silva', counted_by_name: 'Ana Silva', completed_by_name: 'Ana Silva', flagged_by_name: 'Ana Silva', target_name: 'Maria Lopez', entity_name: 'LAP-00042', licensed_to: 'Oak Valley School',
+    asset_tag: 'LAP-00042', serial: '5CG2481XYZ', model_number: '7440', order_number: 'PO-2026-118', employee_ref: 'E-10442', external_id: '1042', external_source: 'snipeit', ticket_ref: 'HD-2291', person_ref: 'E-10442', actor_ref: 'Ana Silva', ref: 'PO-2026-118',
+    notes: 'Bought with the 2026 laptop refresh.', note: 'Loan for the exam week.', description: 'Laptops for the science department.', reason: 'Screen cracked.', message: 'Delivered.', help_text: 'Gold, silver or bronze, as on the purchase order.', checkin_note: 'Returned with charger.', force_note: 'Found in room 12 during the stocktake.', resolution_notes: 'Replaced the screen.', issue: 'Screen cracked', unassign_note: 'Left the school.',
+    phone: '+31 20 123 4567', support_phone: '+31 20 123 4567', job_title: 'Science teacher', title: 'Asset Tracker',
+    url: 'https://hooks.example.com/asset-tracker', base_url: 'https://snipeit.example.org', support_url: 'https://help.oakvalley.example.org', logo_url: 'https://files.example.org/logo.png', thumbnail_url: 'https://files.example.org/thumb.png', download_url: 'https://files.example.org/download/abc', redirect_uri: 'assettracker://auth/callback', provisioning_uri: 'otpauth://totp/Asset%20Tracker:maria.lopez%40example.org?secret=EXAMPLEONLY&issuer=Asset%20Tracker', href_hint: '/assets/view?id=0193c1a0-0000-7000-8000-000000000000',
+    currency: 'EUR', base_currency: 'EUR', default_currency: 'EUR', currency_hint: 'EUR', country: 'NL', city: 'Utrecht', line1: 'Stationsplein 1', line2: 'Building B', postal_code: '3511 ED', region: 'Utrecht',
+    slug: 'oak-valley', tenant_slug: 'oak-valley', tenant_name: 'Oak Valley School', organisation_name: 'Oak Valley School', key: 'warranty_tier', label: 'Warranty tier', q: 'latitude', prefix: 'LAP-', tag_prefix: 'LAP-', code: 'R12', label_code: 'R12',
+    password: 'correct horse battery staple', totp_code: '123456', token: 'tok_from_the_email_link_example_only', secret: 'shown-once-example-only', csrf_token: 'csrf_example_only_9f2c4e', challenge_id: 'mfa_ch_example_only', key_prefix: 'Ab3dE5fG7hJ9', access_token: 'at_access_example_only', refresh_token: 'at_refresh_example_only', client_id: 'assettracker-mobile', code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', code_verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
+    request_id: '01JEX4MPLE0REQUEST0000001', next_cursor: 'eyJrIjpbIjIwMjYtMTItMDgiXX0', cursor: 'eyJrIjpbIjIwMjYtMTItMDgiXX0', time_zone: 'Europe/Amsterdam', timezone: 'Europe/Amsterdam', locale: 'en-GB', date_format: 'YYYY-MM-DD', number_format: '1,234.56', delimiter: ',', encoding: 'utf-8',
+    content_type: 'application/pdf', filename: 'invoice-2026-118.pdf', sha256: 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9', user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', ip: '203.0.113.24', device_name: 'Ana\'s iPhone', device_platform: 'ios', platform: 'ios', path: '/v1/assets',
+    version: '0.5.5', server_version: '0.5.5', min_app_version: '0.4.0', latest_app_version: '0.5.5', commit: '3f2c1ab', role: 'api', api_version: 'v1', cell: 'eu-1', plan: 'pro',
+    product: 'Microsoft 365 A3', vendor_name: 'CDW', pool_name: 'Library Chromebooks', category_name: 'Laptops', location_name: 'Room 12', expected_location_name: 'Room 12', scanned_location_name: 'Room 12', asset_name: 'Latitude 7440', asset_status_name: 'Ready to deploy', accessory_name: 'USB-C charger 65 W', consumable_name: 'Toner HP 59A', license_name: 'Microsoft 365 A3', saved_view_name: 'Laptops due for refresh', role_name: 'Asset manager', name_hint: 'Laptops',
+    scope: 'asset:read', permission: 'asset:read',
+    event_type: 'asset.checked_out', action: 'asset.checked_out', entity_type: 'asset', type: 'asset', field: 'asset_tag', column: 'Serial number', pointer: '/asset_tag', header: 'Serial number', header_line: 'Asset tag,Name,Serial', preset_key: 'assets', template_key: 'avery-l7651', error: 'The endpoint answered 500.', detail: 'Validation failed.', suggestion: 'LAP-00043', color: '#0F766E', accent_color: '#0F766E',
+  };
+  /** The `name` of the object a named schema describes. */
+  const NAMES = [
+    [/^Asset/, 'Latitude 7440 (room 12)'], [/^Category/, 'Laptops'], [/^Manufacturer/, 'Dell'], [/^Model/, 'Latitude 7440'], [/^Location/, 'Room 12'], [/^Department/, 'Science'], [/^Vendor/, 'CDW'], [/^StatusLabel/, 'Ready to deploy'], [/^Company/, 'Oak Valley School'], [/^Role/, 'Asset manager'], [/^ApiKey/, 'Helpdesk sync'], [/^LoanerPool/, 'Library Chromebooks'], [/^Accessor/, 'USB-C charger 65 W'], [/^Consumable/, 'Toner HP 59A'], [/^Licen/, 'Microsoft 365 A3'], [/^CustomField/, 'Warranty tier'], [/^(SavedView|View)/, 'Laptops due for refresh'], [/^Stocktake/, 'Room 12, December count'], [/^Webhook/, 'Helpdesk sync'], [/^Import/, 'Chromebook export'], [/^(User|Person|Me)/, 'Maria Lopez'], [/^Label/, 'Avery L7651'], [/^Integration/, 'Snipe-IT (old system)'], [/^Report/, 'Inventory'], [/^Notification/, 'Overdue loans'], [/^(Tenant|Organisation|Operator)/, 'Oak Valley School'],
+  ];
+  /** Values that satisfy the patterns the contract uses; the first that matches (and fits the length) is taken. */
+  const PATTERN_VALUES = ['EUR', '0.5.5', 'LAP-00042', 'LAP-', 'oak-valley', 'warranty_tier', '#0F766E', 'asset.checked_out', '123456', '123 456', 'NL', 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9', 'whsec_EXAMPLEonlyEXAMPLEonlyEXAMPLEonlyEXAMPLEonl', 'EXAMPLEonlyEXAMPLEonlyEXAMPLEonlyEXAMPLEonl', 'order-2026-118', 'R12'];
+  const NULL_IN_ANSWERS = /^(archived_at|revoked_at|cancelled_at|cancelled_by|dismissed_at|paused_at|paused_reason|failing_since|data_purged_at|replay_of|undone|error|resolution_error|disposal|previous_secret_expires_at|read_at|deleted_at|unassigned_at|unassigned_by|checked_in_at|checked_in_by|returned_at|completed_at|completed_by|finished_at|resolved_at|failed_phase|last_test_detail|duplicate_of)$/;
+  const nameFor = (ctx) => NAMES.find(([re]) => re.test(ctx ?? ''))?.[1] ?? 'Example';
+
+  function intFor(prop, s) {
+    const lo = s.minimum ?? (s.exclusiveMinimum !== undefined ? s.exclusiveMinimum + 1 : undefined);
+    const hi = s.maximum;
+    let v = prop === 'seats_used' ? 40 : prop === 'seats_available' ? 20 : /amount_minor|cost|value/.test(prop) ? 129900 : /seats/.test(prop) ? 60 : /percent/.test(prop) ? 25 : /latency/.test(prop) ? 182 : /status$/.test(prop) ? 200 : /bytes/.test(prop) ? 1048576 : /days?$|days_/.test(prop) ? 14 : /months/.test(prop) ? 36 : /year/.test(prop) ? 2026 : /_mm$/.test(prop) ? 10 : /^(n|index|row_no|line_no|position)$/.test(prop) ? 1 : /version/.test(prop) ? 3 : /count|total|qty|quantity|seats|number|max|min|limit|size/.test(prop) ? 3 : 1;
+    if (lo !== undefined && v < lo) v = lo;
+    if (hi !== undefined && v > hi) v = hi;
+    return v;
+  }
+  function stringFor(prop, s, ctx) {
+    const fits = (v) => typeof v === 'string' && (s.minLength === undefined || v.length >= s.minLength) && (s.maxLength === undefined || v.length <= s.maxLength) && (!s.pattern || new RegExp(s.pattern, 'u').test(v));
+    if (s.format === 'uuid') return exampleId(prop || ctx || 'id');
+    if (s.format === 'date-time') return AT;
+    if (s.format === 'date') return /expir|due|warranty_end|return|end|eol/.test(prop) ? '2027-06-30' : DAY;
+    if (s.format === 'email') return HINTS[prop] && HINTS[prop].includes('@') ? HINTS[prop] : 'maria.lopez@example.org';
+    if (s.format === 'uri' || s.format === 'uri-reference') return HINTS[prop] ?? (s.format === 'uri' ? 'https://files.example.org/example' : '/v1/assets/0193c1a0-0000-7000-8000-000000000000');
+    const candidates = [HINTS[prop], prop === 'name' ? nameFor(ctx) : undefined, ...(s.pattern ? PATTERN_VALUES : []), prop ? `${nameFor(ctx)} ${prop.replace(/_/g, ' ')}` : nameFor(ctx)];
+    const hit = candidates.find(fits);
+    if (hit !== undefined) return hit;
+    const base = candidates.find((c) => typeof c === 'string') ?? 'example';
+    return s.maxLength ? base.slice(0, s.maxLength) : base.padEnd(s.minLength ?? 0, 'x');
+  }
+
+  /** An example value for `schema`. `mode`: 'response' (every property) or 'request' (required ones, writable only). */
+  function exampleOf(schema, { mode = 'response', prop = '', ctx = '', depth = 0, seen = [] } = {}) {
+    if (!schema || depth > 24) return undefined;
+    if (schema.$ref) {
+      const name = schema.$ref.split('/').pop();
+      if (seen.includes(name)) return undefined;
+      const target = C.schemas[name] ?? C.responses[name];
+      return exampleOf(target, { mode, prop, ctx: name, depth: depth + 1, seen: [...seen, name] });
+    }
+    if (schema.example !== undefined) return schema.example;
+    // Answers: the "not yet / never" timestamps and markers of a live record are null, as they usually are.
+    const allowsNull = (x) => (Array.isArray(x.type) && x.type.includes('null')) || (x.oneOf ?? []).some((o) => o.type === 'null');
+    if (mode === 'response' && NULL_IN_ANSWERS.test(prop) && allowsNull(schema)) return null;
+    if (Array.isArray(schema.examples) && schema.examples.length) return schema.examples[0];
+    if (schema.const !== undefined) return schema.const;
+    if (schema.enum) return schema.enum.find((v) => v !== null);
+    if (schema.default !== undefined && mode === 'response' && typeof schema.default !== 'object') return schema.default;
+    const next = (s, p) => exampleOf(s, { mode, prop: p, ctx, depth: depth + 1, seen });
+    if (schema.allOf) {
+      const parts = schema.allOf.map((s) => next(s, prop));
+      if (parts.every((p) => p && typeof p === 'object' && !Array.isArray(p))) return Object.assign({}, ...parts);
+      return parts.find((p) => p !== undefined);
+    }
+    const options = schema.oneOf ?? schema.anyOf;
+    if (options && !schema.properties) {
+      const pick = options.find((o) => o.type !== 'null') ?? options[0];
+      return next(pick, prop);
+    }
+    const types = Array.isArray(schema.type) ? schema.type.filter((t) => t !== 'null') : [schema.type];
+    const type = types[0] ?? (schema.properties ? 'object' : schema.items ? 'array' : undefined);
+    if (type === 'string') return stringFor(prop, schema, ctx);
+    if (type === 'integer') return intFor(prop, schema);
+    if (type === 'number') { const v = /latitude/.test(prop) ? 52.0907 : /longitude/.test(prop) ? 5.1214 : 1.5; return Math.min(Math.max(v, schema.minimum ?? -Infinity), schema.maximum ?? Infinity); }
+    if (type === 'boolean') return schema.default ?? !/^(is_)?(archived|deleted|revoked|expired|disabled|locked|over_assigned|truncated|has_more|replayed|dry_run|force)/.test(prop);
+    if (type === 'array') {
+      if (!schema.items) return [];
+      const n = Math.max(1, schema.minItems ?? 0);
+      const items = [];
+      const enumItems = schema.items.enum ?? (schema.items.$ref ? C.schemas[schema.items.$ref.split('/').pop()]?.enum : undefined);
+      for (let i = 0; i < n; i++) items.push(enumItems && schema.uniqueItems ? enumItems[i % enumItems.length] : next(schema.items, prop.replace(/s$/, '')));
+      return schema.maxItems === 0 ? [] : items.filter((v) => v !== undefined);
+    }
+    if (type === 'object' || schema.properties) {
+      const props = schema.properties ?? {};
+      if (!Object.keys(props).length) {
+        if (prop === 'custom_data' || prop === 'custom_fields') return { warranty_tier: 'gold' };
+        if (schema.additionalProperties && typeof schema.additionalProperties === 'object') return { [prop === 'usage' ? 'assets' : 'example']: next(schema.additionalProperties, prop) };
+        return {};
+      }
+      // `oneOf` of `required` lists (exactly one target): take the first branch, leave out the other branches' members.
+      const branch = (schema.oneOf ?? []).filter((b) => Array.isArray(b.required));
+      const branchRequired = branch[0]?.required ?? [];
+      const excluded = new Set(branch.slice(1).flatMap((b) => b.required).filter((k) => !branchRequired.includes(k)));
+      const required = new Set([...(schema.required ?? []), ...branchRequired]);
+      let keys = Object.keys(props).filter((k) => !excluded.has(k));
+      if (mode === 'request') {
+        keys = keys.filter((k) => !props[k].readOnly);
+        const chosen = keys.filter((k) => required.has(k));
+        // An update with nothing required still needs something to change: the first one or two fields.
+        if (!chosen.length) chosen.push(...keys.filter((k) => !/_id$/.test(k)).slice(0, 2));
+        if (!chosen.length) chosen.push(...keys.slice(0, 1));
+        keys = keys.filter((k) => chosen.includes(k));
+      }
+      const out = {};
+      for (const k of keys) {
+        const v = next(props[k], k);
+        if (v !== undefined) out[k] = v;
+      }
+      return out;
+    }
+    return undefined;
+  }
+
+  // Hand-written examples where the generated one would read poorly. Keyed by operationId; `request` is the JSON body,
+  // `response` the body of the first 2xx answer.
+  const ID = exampleId;
+  const asset = exampleOf(S('Asset'));
+  Object.assign(asset, { id: ID('asset_id'), asset_tag: 'LAP-00042', name: 'Latitude 7440 (room 12)', serial: '5CG2481XYZ', category_id: ID('category_id'), model_id: ID('model_id'), status_id: ID('status_id'), location_id: ID('location_id') });
+  const EXAMPLE_OVERRIDES = {
+    createAsset: { request: { asset_tag: 'LAP-00042', name: 'Latitude 7440 (room 12)', serial: '5CG2481XYZ', category_id: ID('category_id'), model_id: ID('model_id'), location_id: ID('location_id'), purchase_date: '2026-09-01', purchase_cost: { amount_minor: 129900, currency: 'EUR' }, warranty_end: '2029-08-31' }, response: asset },
+    getAsset: { response: asset },
+    updateAsset: { request: { name: 'Latitude 7440 (library)', location_id: ID('location_id') }, response: asset },
+    createCategory: { request: { name: 'Laptops', kind: 'asset', tag_prefix: 'LAP-' } },
+    createManufacturer: { request: { name: 'Dell' } },
+    createModel: { request: { name: 'Latitude 7440', model_number: '7440', category_id: ID('category_id'), manufacturer_id: ID('manufacturer_id') } },
+    createLocation: { request: { name: 'Room 12', kind: 'room', parent_id: ID('parent_id') } },
+    createPerson: { request: { display_name: 'Maria Lopez', email: 'maria.lopez@example.org', kind: 'employee', employee_ref: 'E-10442' } },
+    checkinAsset: { request: { checkin_location_id: ID('location_id'), condition: 'good', note: 'Returned with charger.' } },
+    transferAsset: { request: { person_id: ID('person_id'), note: 'Moved to the new science teacher.' } },
+    createWebhookEndpoint: { request: { url: 'https://hooks.example.com/asset-tracker', description: 'Helpdesk sync', events: ['asset.checked_out', 'asset.checked_in'] } },
+    bulkUpdateAssets: { request: { ids: [ID('asset_id'), ID('asset_id_2')], changes: { status_id: ID('status_id') } } },
+    createImportTemplate: { request: { name: 'Chromebook export', entity_type: 'asset', columns: [{ header: 'Serial Number', target: 'serial' }, { header: 'Asset Tag', target: 'asset_tag' }] } },
+    updateImport: { request: { options: { match_on: 'auto', on_match: 'skip' } } },
+    createStocktake: { request: { name: 'Room 12, December count', location_id: ID('location_id'), include_sublocations: true } },
+    updateCustomFieldDef: { request: { label: 'Warranty tier', help_text: 'Gold, silver or bronze, as on the purchase order.' } },
+    updateIntegrationConnection: { request: { label: 'Snipe-IT (old system)', rate_per_minute: 120 } },
+    createRepair: { request: { asset_id: ID('asset_id'), title: 'Screen cracked' } },
+  };
+
+  // -- request and response examples, curl samples
+  const isJson = (ct) => /json/.test(ct);
+  const firstOk = (op) => Object.keys(op.responses).filter((s) => /^2/.test(s)).sort()[0];
+  const shellQuote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
+  const resolveParam = (p) => (p.$ref ? C.parameters[p.$ref.split('/').pop()] : p);
+  for (const [path, item] of Object.entries(doc.paths)) {
+    for (const [method, op] of Object.entries(item)) {
+      const over = EXAMPLE_OVERRIDES[op.operationId] ?? {};
+      let body;
+      for (const [ct, media] of Object.entries(op.requestBody?.content ?? {})) {
+        if (!isJson(ct)) continue;
+        if (media.example === undefined && media.examples === undefined) media.example = over.request ?? exampleOf(media.schema, { mode: 'request' });
+        body = media.example ?? Object.values(media.examples ?? {})[0]?.value;
+      }
+      for (const [status, res] of Object.entries(op.responses)) {
+        if (!/^2/.test(status) || res.$ref) continue;
+        for (const [ct, media] of Object.entries(res.content ?? {})) {
+          if (media.example !== undefined || media.examples !== undefined) continue;
+          if (isJson(ct)) media.example = status === firstOk(op) && over.response ? over.response : exampleOf(media.schema);
+          else if (ct === 'text/csv') media.example = 'asset_tag,name,serial\nLAP-00042,Latitude 7440 (room 12),5CG2481XYZ\n';
+        }
+      }
+      // curl: the credential the operation takes, the headers it needs, the example body.
+      const params = (op.parameters ?? []).map(resolveParam);
+      let url = path.replace(/\{([^}]+)\}/g, (_, n) => {
+        const p = params.find((x) => x.in === 'path' && x.name === n);
+        return p?.schema?.format === 'uuid' ? ID(n === 'id' ? `${op.tags[0]}_id` : n) : String(exampleOf(p?.schema ?? { type: 'string' }, { prop: n }));
+      });
+      if (params.some((p) => p.name === 'limit' && p.in === 'query')) url += '?limit=50';
+      const lines = [`curl -X ${method.toUpperCase()} "$AT_BASE_URL${url}"`];
+      const mutating = method !== 'get';
+      if (op['x-operator']) lines.push('  -b "__Host-at_operator=$AT_OPERATOR_SESSION"', ...(mutating ? ['  -H "X-CSRF-Token: $AT_CSRF_TOKEN"'] : []));
+      else if (op['x-self-service']) lines.push('  -b "__Host-at_session=$AT_SESSION"', ...(mutating ? ['  -H "X-CSRF-Token: $AT_CSRF_TOKEN"'] : []));
+      else if (!(Array.isArray(op.security) && op.security.length === 0)) lines.push('  -H "Authorization: Bearer $AT_API_KEY"');
+      if (params.some((p) => p.in === 'header' && p.name === 'Idempotency-Key' && p.required)) lines.push('  -H "Idempotency-Key: $(uuidgen)"');
+      if (params.some((p) => p.in === 'header' && p.name === 'If-Match' && p.required)) lines.push('  -H \'If-Match: W/"7"\'');
+      if (body !== undefined) lines.push('  -H "Content-Type: application/json"', `  -d ${shellQuote(JSON.stringify(body))}`);
+      op['x-codeSamples'] = [{ lang: 'Shell', label: 'curl', source: lines.join(' \\\n') }];
+    }
+  }
+  // Shared problem responses without an example get one built from their first code.
+  for (const res of Object.values(C.responses)) {
+    const media = res.content?.['application/problem+json'];
+    const code = res['x-problem-codes']?.[0];
+    if (media && media.example === undefined && code) {
+      const [[status]] = [PROBLEM_CODES[code]];
+      media.example = { type: `https://api.assettracker.test/problems/${code}`, title: code.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), status: status[0], code, detail: PROBLEM_CODES[code][1], request_id: '01JEX4MPLE0REQUEST0000001' };
+    }
+  }
+
+  // -- the error catalogue: how to fix each problem code (published in `x-problem-codes[code].fix`; the page
+  // docs/developers/errors.md is generated from it by docs/engineering/tools/gen-dev-docs.mjs).
+  const PROBLEM_FIXES = {
+    'bad-request': 'Check the JSON syntax, the query parameters (names, types, ranges) and the headers; `detail` names the part that is wrong.',
+    'invalid-cursor': 'Drop the `cursor` and read the list from the first page. Keep the same `sort` and filters while you follow `page.next_cursor`.',
+    'idempotency-key-required': 'Send an `Idempotency-Key` header (a new UUID per action is fine) and keep it for the retries of that action.',
+    'idempotency-key-invalid': 'Use 8-255 visible ASCII characters (a UUID works). Operations that return a secret take no key at all: leave the header out.',
+    unauthorized: 'Send `Authorization: Bearer <api key>` with a valid, not revoked and not expired key, or sign in again for a browser session.',
+    'invalid-credentials': 'Check the email and password. After repeated failures the account is locked for a while (`account-locked`).',
+    'mfa-invalid-code': 'Use the current 6-digit code from the authenticator app (check the phone clock) or an unused recovery code.',
+    'mfa-challenge-expired': 'Sign in again with email and password to get a new challenge.',
+    'session-expired': 'Sign in again. Sessions end after a period without use and after an absolute lifetime.',
+    'invalid-grant': 'Start the mobile sign-in again; codes and refresh tokens are single-use and short-lived.',
+    'invalid-client': 'Use the registered `client_id` and one of its registered `redirect_uri` values.',
+    'access-token-expired': 'Refresh the access token with `POST /v1/auth/mobile/token` (`grant_type=refresh_token`) and repeat the request.',
+    'device-signed-out': 'Delete the stored tokens and sign in again on the device.',
+    'refresh-token-reused': 'Sign in again. Store only the newest refresh token after each refresh.',
+    forbidden: 'Use a role, or an API key with a scope, that has the permission in `x-permission` of the operation; self-service operations need a browser session.',
+    'csrf-invalid': 'Send the `X-CSRF-Token` header (from the login answer or `GET /v1/auth/me`) on every cookie-authenticated change. API keys do not need it.',
+    'mfa-enrolment-required': 'Enrol an authenticator app (`POST /v1/auth/mfa/enrol`, then `/confirm`); the session is limited until then.',
+    'mfa-required-by-policy': 'Your organisation requires two-step verification; an administrator can change the policy.',
+    'reauth-failed': 'Send the current password or a current authenticator code in the body.',
+    'tenant-inactive': 'The organisation is suspended or being deleted. Contact the organisation\'s administrator or support.',
+    'not-found': 'Check the id. A record of another organisation, outside your location scope, or archived and not asked for, also answers 404.',
+    'token-invalid': 'Ask for a new password-reset email (or a new file link); each link works once.',
+    'invitation-not-found': 'Ask an administrator for a new invitation.',
+    'method-not-allowed': 'Use one of the methods the reference lists for this path.',
+    conflict: 'Read the resource again and check its state; for a uniqueness conflict choose another value. `usage` lists what still refers to the record.',
+    'idempotency-key-in-flight': 'Wait a moment and retry with the same key; the first request is still running.',
+    'cannot-revoke-current': 'Use sign out (`POST /v1/auth/logout`) to end the session you are using.',
+    'mfa-already-enrolled': 'Disable the current authenticator first (`DELETE /v1/auth/mfa`), then enrol again.',
+    'asset-already-checked-out': 'Check the asset in first, or transfer it (`POST /v1/assets/{id}/transfer`).',
+    'asset-not-checked-out': 'Nothing to return: the asset has no open check-out. Read it again to see its holder.',
+    'person-already-linked': 'Unlink the person from its current login first.',
+    'login-already-linked': 'Unlink the login from its current person first.',
+    'login-person-in-use': 'Check in or transfer the assets the login\'s own person record still holds (`usage.open_assignments`).',
+    'undo-expired': 'Undo works for five minutes only; make the opposite action instead (check in, transfer back).',
+    'undo-asset-changed': 'The asset changed after the action; make the opposite action by hand.',
+    'undo-not-possible': 'Make the opposite action by hand (it was already undone, or the earlier holder or status is gone).',
+    'asset-not-deployable': 'Change the asset\'s status to a deployable one (for example after a repair or when it is found) and try again.',
+    'insufficient-stock': 'Lower the quantity, or receive stock first.',
+    'stock-on-hand': 'Bring the stock to 0 first: a correction for a consumable, `qty_total: 0` for an accessory.',
+    'integration-connection-missing': 'Start a new Snipe-IT run with the address and API token.',
+    'no-free-seat': 'Free a seat (unassign one) or raise the licence\'s number of seats.',
+    'no-loaner-available': 'Wait for a device to come back, or add devices to the pool.',
+    'import-stale-dry-run': 'Run the dry run again and commit that one.',
+    'import-wrong-state': 'Follow the import steps in order; `state` and `allowed` in the answer say what is possible now.',
+    'import-quota-exceeded': 'Wait for a running import to finish; retry after `Retry-After` seconds.',
+    'loan-limit-reached': 'Return one of the borrower\'s loans first, or raise `max_loans_per_person` of the pool.',
+    'loaner-pool-inactive': 'Switch the pool on (`is_active: true`) or use another pool.',
+    'stocktake-closed': 'Start a new stocktake; a completed or cancelled one takes no changes.',
+    'upload-missing': 'PUT the file bytes to the upload URL first, then call complete.',
+    'token-expired': 'Ask for a new password-reset email (or a new file link).',
+    'invitation-expired': 'Ask an administrator to resend the invitation.',
+    'precondition-failed': 'GET the resource again, apply your change to the new version and send its `ETag` in `If-Match`.',
+    'payload-too-large': 'Send a smaller body or file; see `GET /v1/settings/files` for the upload limit.',
+    'unsupported-media-type': 'Send `Content-Type: application/json`, or for a file one of the allowed types (images, PDF, Office documents, CSV).',
+    validation: 'Fix the fields listed in `errors[]` (`pointer` is the JSON pointer of the field, `code` the rule) and send again.',
+    'idempotency-key-reuse': 'Use a new `Idempotency-Key` for a different request; reuse a key only to retry the very same request.',
+    'app-update-required': 'Update the mobile app to `min_app_version` or newer.',
+    'precondition-required': 'Send `If-Match` with the `ETag` you got from GET (for example `W/"7"`).',
+    'account-locked': 'Wait for the time in `Retry-After`, then try again with the right password or code.',
+    'too-many-requests': 'Wait for the time in `Retry-After` and slow down; spread bulk work over time.',
+    internal: 'Retry later. If it keeps happening, contact support and quote `request_id`.',
+    unavailable: 'Retry later with backoff; the service or one of its dependencies is starting or down.',
+  };
+  for (const code of Object.keys(PROBLEM_CODES)) {
+    if (!PROBLEM_FIXES[code]) throw new Error(`[M5-API-DOCS] no fix text for problem code ${code}`);
+    doc['x-problem-codes'][code].fix = PROBLEM_FIXES[code];
+  }
+  for (const code of Object.keys(PROBLEM_FIXES)) if (!PROBLEM_CODES[code]) throw new Error(`[M5-API-DOCS] fix text for unknown problem code ${code}`);
+  S_.Problem.description = 'RFC 9457 problem details. `type` is `<base>/<code>` (the base is `https://api.assettracker.test/problems` unless the installation sets `PROBLEM_TYPE_BASE`). The catalogue of codes, with what each means and how to fix it, is the root `x-problem-codes` extension and the page docs/developers/errors.md.';
+
+  // -- info: what is current, and where the developer docs are.
+  doc.info.summary = 'REST API of the Asset Tracker: everything the web app and the mobile app do.';
+  doc.info.description = doc.info.description.replace(
+    /^Asset Tracker REST API, milestones[^\n]*/,
+    'The Asset Tracker REST API. Everything the web app does goes through this API (a CI check, the UI-API parity gate, fails when a screen calls something not documented here), so a script can do what a person can do on screen.',
+  ) + '\n\n' + [
+    '## Developer documentation',
+    'Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/asset-tracker.postman_collection.json`.',
+    '',
+    '## Examples',
+    'Every operation has an example request body (when it takes one), an example answer and a curl sample (`x-codeSamples`) that reads the base URL and the key from `$AT_BASE_URL` and `$AT_API_KEY`. Ids and values in examples are made up.',
+    '',
+    '## Versioning and deprecation',
+    'The version is in the path (`/v1`). Within `/v1` changes are additive: new operations, new optional fields, new problem codes and new enum values may appear, so clients must ignore unknown fields and branch on the problem `code` they know. A breaking change needs a new version or a deprecation: the operation or field is marked `deprecated: true` here, listed in the API changelog, and kept working for at least **12 months** after the announcement.',
+  ].join('\n');
+}
+// [M5-API-DOCS] END
 
 // ---------------------------------------------------------------- prune unused components, order, emit
 const text =() => JSON.stringify({ paths: doc.paths, security: doc.security });

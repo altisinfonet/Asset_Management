@@ -30,6 +30,7 @@ screens change: see [`tools/README.md`](tools/README.md).
 | 16  | [Reports, the dashboard and book value](16-reports.md)                     | run the eleven standard reports, filter, choose columns, sort, export CSV or XLSX; the dashboard's widgets; depreciation and book value (0.5.3) |
 | 17  | [The audit log](17-audit-log.md)                                           | find who changed what and when, see the before and after of a change, export the log, choose how long entries are kept (0.5.4) |
 | 18  | [Webhooks](18-webhooks.md)                                                 | send events to another system, check the signature (Node, Python, PowerShell), the delivery log, replay, rotate the secret (0.5.4) |
+| 20  | [Connect a script or another system (the API)](20-use-the-api.md)         | make an API key with only the scopes it needs, a first call in PowerShell, try every request in Postman, revoke a key; the developer docs are in [`../developers/`](../developers/README.md) (0.5.5) |
 
 A good order for a school that starts from nothing: 12 (the set-up guide of the first sign-in), 8 (decide what goes where), 1 and 2 (bring the data in), 3 (labels),
 4 (carts), then 5, 6, 7 and 9 as they come up (9 when the next delivery arrives), and 11 at the end of each term.
@@ -46,6 +47,8 @@ A good order for a school that starts from nothing: 12 (the set-up guide of the 
 - **Drafts.** A guide that needs a screen that is still changing says so at the top. Tell us where a guide is unclear or
   wrong.
 
-Developers: the technical reference is in [`../engineering/developer-guide.md`](../engineering/developer-guide.md), the
+Developers: writing a script or an integration against the API starts at [`../developers/`](../developers/README.md)
+(getting started, authentication, pagination, errors, webhooks, changelog, deprecation policy). The technical reference
+of the code is in [`../engineering/developer-guide.md`](../engineering/developer-guide.md), the
 feature list in [`../FEATURES.md`](../FEATURES.md), and how to run the whole thing in
 [`../getting-started.md`](../getting-started.md).

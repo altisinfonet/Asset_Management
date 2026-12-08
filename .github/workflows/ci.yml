@@ -57,6 +57,31 @@ jobs:
       - name: Migration classifier (expand / contract)
         run: node apps/api/scripts/migration-classifier.mjs
 
+      # M5-API-03/04 (ED-76): openapi.yaml is what gen.mjs makes, API.md, the error catalogue and the Postman
+      # collection are generated from it, and every API call of the web app is a documented operation listed in the
+      # UI-API parity manifest (apps/web/src/lib/ui-actions.ts). ci.md, "Contract and developer docs".
+      - name: Contract and developer docs are current; UI-API parity
+        run: |
+          node docs/engineering/tools/gen.mjs "$RUNNER_TEMP/openapi.yaml"
+          if ! cmp -s docs/engineering/openapi.yaml "$RUNNER_TEMP/openapi.yaml"; then
+            echo "::error::docs/engineering/openapi.yaml is stale: run node docs/engineering/tools/gen.mjs docs/engineering/openapi.yaml"
+            exit 1
+          fi
+          node docs/engineering/tools/gen-api-md.mjs --check
+          node docs/engineering/tools/gen-dev-docs.mjs --check
+          node scripts/ci/ui-api-parity.mjs
+
+      # Redocly lint (also checks every example against its schema) and the self-contained HTML reference, kept as a
+      # build artifact only: it is not published anywhere (founder decision, ED-76).
+      - name: API reference (lint and HTML build)
+        run: node docs/engineering/tools/build-api-reference.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: api-reference
+          path: build/api-reference
+          if-no-files-found: error
+          retention-days: 7
+
       # lint includes the module-boundary and DB-driver import rules (ESLint no-restricted-imports, ADR 0003).
       - run: pnpm turbo run lint typecheck test build --cache-dir=.turbo
 

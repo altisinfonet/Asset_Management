@@ -5242,7 +5242,7 @@ export interface components {
             /** @description Process role: `api`, `worker`, `scheduler` or `migrate`. */
             role: string;
         };
-        /** @description RFC 9457 problem details. */
+        /** @description RFC 9457 problem details. `type` is `<base>/<code>` (the base is `https://api.assettracker.test/problems` unless the installation sets `PROBLEM_TYPE_BASE`). The catalogue of codes, with what each means and how to fix it, is the root `x-problem-codes` extension and the page docs/developers/errors.md. */
         Problem: {
             /**
              * Format: uri-reference
@@ -10638,6 +10638,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "https://api.assettracker.test/problems/unauthorized",
+                 *       "title": "Unauthorized",
+                 *       "status": 401,
+                 *       "code": "unauthorized",
+                 *       "detail": "No credential, or the credential is not valid (generic).",
+                 *       "request_id": "01JEX4MPLE0REQUEST0000001"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -10648,6 +10658,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "https://api.assettracker.test/problems/forbidden",
+                 *       "title": "Forbidden",
+                 *       "status": 403,
+                 *       "code": "forbidden",
+                 *       "detail": "Authenticated, but the principal lacks the required permission (or the request needs a browser session).",
+                 *       "request_id": "01JEX4MPLE0REQUEST0000001"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -10658,6 +10678,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "https://api.assettracker.test/problems/not-found",
+                 *       "title": "Not found",
+                 *       "status": 404,
+                 *       "code": "not-found",
+                 *       "detail": "The resource does not exist, belongs to another tenant, or is outside the caller's scope.",
+                 *       "request_id": "01JEX4MPLE0REQUEST0000001"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -10668,6 +10698,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "https://api.assettracker.test/problems/conflict",
+                 *       "title": "Conflict",
+                 *       "status": 409,
+                 *       "code": "conflict",
+                 *       "detail": "State conflict: uniqueness violation, or the resource is in the wrong state for this action.",
+                 *       "request_id": "01JEX4MPLE0REQUEST0000001"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -10678,6 +10718,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "https://api.assettracker.test/problems/precondition-failed",
+                 *       "title": "Precondition failed",
+                 *       "status": 412,
+                 *       "code": "precondition-failed",
+                 *       "detail": "`If-Match` does not match the current version.",
+                 *       "request_id": "01JEX4MPLE0REQUEST0000001"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -10688,6 +10738,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "https://api.assettracker.test/problems/precondition-required",
+                 *       "title": "Precondition required",
+                 *       "status": 428,
+                 *       "code": "precondition-required",
+                 *       "detail": "`If-Match` is required for this operation.",
+                 *       "request_id": "01JEX4MPLE0REQUEST0000001"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -10751,6 +10811,16 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                 *       "title": "Too many requests",
+                 *       "status": 429,
+                 *       "code": "too-many-requests",
+                 *       "detail": "Rate limit exceeded; wait for Retry-After.",
+                 *       "request_id": "01JEX4MPLE0REQUEST0000001"
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -10848,6 +10918,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *           "name": "USB-C charger 65 W",
+                     *           "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *           "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "model_number": "7440",
+                     *           "qty_total": 3,
+                     *           "min_qty": 0,
+                     *           "purchase_date": "2026-12-08",
+                     *           "purchase_cost": {
+                     *             "amount_minor": 129900,
+                     *             "currency": "EUR"
+                     *           },
+                     *           "notes": "Bought with the 2026 laptop refresh.",
+                     *           "qty_checked_out": 3,
+                     *           "qty_available": 3,
+                     *           "low_stock": true,
+                     *           "label_code": "R12"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["AccessoryList"];
                 };
             };
@@ -10872,6 +10978,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                 *       "name": "USB-C charger 65 W",
+                 *       "qty_total": 3
+                 *     }
+                 */
                 "application/json": components["schemas"]["AccessoryCreate"];
             };
         };
@@ -10889,6 +11002,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "name": "USB-C charger 65 W",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "model_number": "7440",
+                     *       "qty_total": 3,
+                     *       "min_qty": 0,
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "qty_checked_out": 3,
+                     *       "qty_available": 3,
+                     *       "low_stock": true,
+                     *       "label_code": "R12"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Accessory"];
                 };
             };
@@ -10924,6 +11064,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "name": "USB-C charger 65 W",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "model_number": "7440",
+                     *       "qty_total": 3,
+                     *       "min_qty": 0,
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "qty_checked_out": 3,
+                     *       "qty_available": 3,
+                     *       "low_stock": true,
+                     *       "label_code": "R12"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Accessory"];
                 };
             };
@@ -11012,6 +11179,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "USB-C charger 65 W",
+                 *       "model_number": "7440"
+                 *     }
+                 */
                 "application/json": components["schemas"]["AccessoryUpdate"];
             };
         };
@@ -11028,6 +11201,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "name": "USB-C charger 65 W",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "model_number": "7440",
+                     *       "qty_total": 3,
+                     *       "min_qty": 0,
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "qty_checked_out": 3,
+                     *       "qty_available": 3,
+                     *       "low_stock": true,
+                     *       "label_code": "R12"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Accessory"];
                 };
             };
@@ -11090,6 +11290,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *           "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *           "quantity": 3,
+                     *           "quantity_returned": 3,
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *           "expected_return": "2027-06-30",
+                     *           "checked_in_at": null,
+                     *           "checked_in_by": null,
+                     *           "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *           "acceptance_state": "not_required",
+                     *           "note": "Loan for the exam week.",
+                     *           "checkin_note": "Returned with charger.",
+                     *           "checkin_condition": "good",
+                     *           "attachment_ids": [
+                     *             "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *           ],
+                     *           "checkin_attachment_ids": [
+                     *             "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *           ],
+                     *           "overdue": true,
+                     *           "asset_tag": "LAP-00042",
+                     *           "asset_name": "Latitude 7440",
+                     *           "accessory_name": "USB-C charger 65 W",
+                     *           "target_name": "Maria Lopez"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssignmentList"];
                 };
             };
@@ -11118,6 +11361,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6"
+                 *     }
+                 */
                 "application/json": components["schemas"]["AccessoryCheckinRequest"];
             };
         };
@@ -11133,6 +11381,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *       "quantity": 3,
+                     *       "quantity_returned": 3,
+                     *       "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *       "checked_out_at": "2026-12-08T09:30:00Z",
+                     *       "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *       "expected_return": "2027-06-30",
+                     *       "checked_in_at": null,
+                     *       "checked_in_by": null,
+                     *       "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *       "acceptance_state": "not_required",
+                     *       "note": "Loan for the exam week.",
+                     *       "checkin_note": "Returned with charger.",
+                     *       "checkin_condition": "good",
+                     *       "attachment_ids": [
+                     *         "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *       ],
+                     *       "checkin_attachment_ids": [
+                     *         "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *       ],
+                     *       "overdue": true,
+                     *       "asset_tag": "LAP-00042",
+                     *       "asset_name": "Latitude 7440",
+                     *       "accessory_name": "USB-C charger 65 W",
+                     *       "target_name": "Maria Lopez"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Assignment"];
                 };
             };
@@ -11204,6 +11486,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *       "quantity": 3,
+                     *       "quantity_returned": 3,
+                     *       "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *       "checked_out_at": "2026-12-08T09:30:00Z",
+                     *       "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *       "expected_return": "2027-06-30",
+                     *       "checked_in_at": null,
+                     *       "checked_in_by": null,
+                     *       "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *       "acceptance_state": "not_required",
+                     *       "note": "Loan for the exam week.",
+                     *       "checkin_note": "Returned with charger.",
+                     *       "checkin_condition": "good",
+                     *       "attachment_ids": [
+                     *         "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *       ],
+                     *       "checkin_attachment_ids": [
+                     *         "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *       ],
+                     *       "overdue": true,
+                     *       "asset_tag": "LAP-00042",
+                     *       "asset_name": "Latitude 7440",
+                     *       "accessory_name": "USB-C charger 65 W",
+                     *       "target_name": "Maria Lopez"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Assignment"];
                 };
             };
@@ -11261,6 +11577,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Helpdesk sync",
+                     *           "key_prefix": "Ab3dE5fG7hJ9",
+                     *           "scopes": [
+                     *             "asset:read"
+                     *           ],
+                     *           "expires_at": "2026-12-08T09:30:00Z",
+                     *           "last_used_at": "2026-12-08T09:30:00Z",
+                     *           "revoked_at": null,
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiKeyList"];
                 };
             };
@@ -11285,6 +11625,14 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Helpdesk sync",
+                 *       "scopes": [
+                 *         "asset:read"
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["ApiKeyCreate"];
             };
         };
@@ -11301,6 +11649,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Helpdesk sync",
+                     *       "key_prefix": "Ab3dE5fG7hJ9",
+                     *       "scopes": [
+                     *         "asset:read"
+                     *       ],
+                     *       "expires_at": "2026-12-08T09:30:00Z",
+                     *       "last_used_at": "2026-12-08T09:30:00Z",
+                     *       "revoked_at": null,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "secret": "shown-once-example-only"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiKeyCreated"];
                 };
             };
@@ -11396,6 +11760,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "count": 3,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "assets": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "asset_tag": "LAP-00042",
+                     *           "serial": "5CG2481XYZ"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssetReceipt"];
                 };
             };
@@ -11438,6 +11818,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "serials": [
+                 *         "5CG2481XYZ"
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["ReceiptSerialCheck"];
             };
         };
@@ -11452,6 +11839,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "index": 1,
+                     *           "serial": "5CG2481XYZ",
+                     *           "code": "duplicate",
+                     *           "message": "Delivered.",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "asset_tag": "LAP-00042"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["ReceiptSerialCheckResult"];
                 };
             };
@@ -11553,6 +11954,71 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "asset_tag": "LAP-00042",
+                     *           "name": "Latitude 7440 (room 12)",
+                     *           "serial": "5CG2481XYZ",
+                     *           "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *           "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *           "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *           "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *           "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *           "purchase_date": "2026-12-08",
+                     *           "purchase_cost": {
+                     *             "amount_minor": 129900,
+                     *             "currency": "EUR"
+                     *           },
+                     *           "order_number": "PO-2026-118",
+                     *           "warranty_end": "2027-06-30",
+                     *           "notes": "Bought with the 2026 laptop refresh.",
+                     *           "custom_data": {
+                     *             "warranty_tier": "gold"
+                     *           },
+                     *           "external_source": "snipeit",
+                     *           "external_id": "1042",
+                     *           "label_code": "R12",
+                     *           "current_assignment": {
+                     *             "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *             "target_type": "person",
+                     *             "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *             "target_name": "Maria Lopez",
+                     *             "checked_out_at": "2026-12-08T09:30:00Z",
+                     *             "expected_return": "2027-06-30",
+                     *             "overdue": true,
+                     *             "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *           },
+                     *           "disposal": null,
+                     *           "status": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "name": "Latitude 7440 (room 12)",
+                     *             "state_type": "Latitude 7440 (room 12) state type"
+                     *           },
+                     *           "expanded": {},
+                     *           "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *           "depreciation_months": 36,
+                     *           "residual_value": {
+                     *             "amount_minor": 129900,
+                     *             "currency": "EUR"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssetList"];
                 };
             };
@@ -11606,6 +12072,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_tag": "LAP-00042",
+                     *       "name": "Latitude 7440 (room 12)",
+                     *       "serial": "5CG2481XYZ",
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *       "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "order_number": "PO-2026-118",
+                     *       "warranty_end": "2027-06-30",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "custom_data": {
+                     *         "warranty_tier": "gold"
+                     *       },
+                     *       "external_source": "snipeit",
+                     *       "external_id": "1042",
+                     *       "label_code": "R12",
+                     *       "current_assignment": {
+                     *         "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *         "target_type": "person",
+                     *         "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *         "target_name": "Maria Lopez",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "expected_return": "2027-06-30",
+                     *         "overdue": true,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *       },
+                     *       "disposal": null,
+                     *       "status": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "state_type": "Latitude 7440 (room 12) state type"
+                     *       },
+                     *       "expanded": {},
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "depreciation_months": 36,
+                     *       "residual_value": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Asset"];
                 };
             };
@@ -11644,6 +12166,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_tag": "LAP-00042",
+                     *       "name": "Latitude 7440 (room 12)",
+                     *       "serial": "5CG2481XYZ",
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *       "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "order_number": "PO-2026-118",
+                     *       "warranty_end": "2027-06-30",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "custom_data": {
+                     *         "warranty_tier": "gold"
+                     *       },
+                     *       "external_source": "snipeit",
+                     *       "external_id": "1042",
+                     *       "label_code": "R12",
+                     *       "current_assignment": {
+                     *         "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *         "target_type": "person",
+                     *         "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *         "target_name": "Maria Lopez",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "expected_return": "2027-06-30",
+                     *         "overdue": true,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *       },
+                     *       "disposal": null,
+                     *       "status": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "state_type": "Latitude 7440 (room 12) state type"
+                     *       },
+                     *       "expanded": {},
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "depreciation_months": 36,
+                     *       "residual_value": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Asset"];
                 };
             };
@@ -11715,6 +12293,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Latitude 7440 (library)",
+                 *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                 *     }
+                 */
                 "application/json": components["schemas"]["AssetUpdate"];
             };
         };
@@ -11731,6 +12315,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_tag": "LAP-00042",
+                     *       "name": "Latitude 7440 (room 12)",
+                     *       "serial": "5CG2481XYZ",
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *       "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "order_number": "PO-2026-118",
+                     *       "warranty_end": "2027-06-30",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "custom_data": {
+                     *         "warranty_tier": "gold"
+                     *       },
+                     *       "external_source": "snipeit",
+                     *       "external_id": "1042",
+                     *       "label_code": "R12",
+                     *       "current_assignment": {
+                     *         "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *         "target_type": "person",
+                     *         "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *         "target_name": "Maria Lopez",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "expected_return": "2027-06-30",
+                     *         "overdue": true,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *       },
+                     *       "disposal": null,
+                     *       "status": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "state_type": "Latitude 7440 (room 12) state type"
+                     *       },
+                     *       "expanded": {},
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "depreciation_months": 36,
+                     *       "residual_value": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Asset"];
                 };
             };
@@ -11773,6 +12413,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *           "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *           "quantity": 3,
+                     *           "quantity_returned": 3,
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *           "expected_return": "2027-06-30",
+                     *           "checked_in_at": null,
+                     *           "checked_in_by": null,
+                     *           "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *           "acceptance_state": "not_required",
+                     *           "note": "Loan for the exam week.",
+                     *           "checkin_note": "Returned with charger.",
+                     *           "checkin_condition": "good",
+                     *           "attachment_ids": [
+                     *             "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *           ],
+                     *           "checkin_attachment_ids": [
+                     *             "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *           ],
+                     *           "overdue": true,
+                     *           "asset_tag": "LAP-00042",
+                     *           "asset_name": "Latitude 7440",
+                     *           "accessory_name": "USB-C charger 65 W",
+                     *           "target_name": "Maria Lopez"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssignmentList"];
                 };
             };
@@ -11803,6 +12486,13 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "checkin_location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                 *       "condition": "good",
+                 *       "note": "Returned with charger."
+                 *     }
+                 */
                 "application/json": components["schemas"]["CheckinRequest"];
             };
         };
@@ -11819,6 +12509,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "asset": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "serial": "5CG2481XYZ",
+                     *         "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *         "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *         "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *         "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *         "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *         "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *         "purchase_date": "2026-12-08",
+                     *         "purchase_cost": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         },
+                     *         "order_number": "PO-2026-118",
+                     *         "warranty_end": "2027-06-30",
+                     *         "notes": "Bought with the 2026 laptop refresh.",
+                     *         "custom_data": {
+                     *           "warranty_tier": "gold"
+                     *         },
+                     *         "external_source": "snipeit",
+                     *         "external_id": "1042",
+                     *         "label_code": "R12",
+                     *         "current_assignment": {
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "target_type": "person",
+                     *           "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *           "target_name": "Maria Lopez",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "expected_return": "2027-06-30",
+                     *           "overdue": true,
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         },
+                     *         "disposal": null,
+                     *         "status": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Latitude 7440 (room 12)",
+                     *           "state_type": "Latitude 7440 (room 12) state type"
+                     *         },
+                     *         "expanded": {},
+                     *         "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *         "depreciation_months": 36,
+                     *         "residual_value": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         }
+                     *       },
+                     *       "assignment": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *         "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *         "quantity": 3,
+                     *         "quantity_returned": 3,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *         "expected_return": "2027-06-30",
+                     *         "checked_in_at": null,
+                     *         "checked_in_by": null,
+                     *         "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *         "acceptance_state": "not_required",
+                     *         "note": "Loan for the exam week.",
+                     *         "checkin_note": "Returned with charger.",
+                     *         "checkin_condition": "good",
+                     *         "attachment_ids": [
+                     *           "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *         ],
+                     *         "checkin_attachment_ids": [
+                     *           "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *         ],
+                     *         "overdue": true,
+                     *         "asset_tag": "LAP-00042",
+                     *         "asset_name": "Latitude 7440",
+                     *         "accessory_name": "USB-C charger 65 W",
+                     *         "target_name": "Maria Lopez"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["CustodyResult"];
                 };
             };
@@ -11894,6 +12674,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "asset": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "serial": "5CG2481XYZ",
+                     *         "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *         "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *         "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *         "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *         "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *         "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *         "purchase_date": "2026-12-08",
+                     *         "purchase_cost": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         },
+                     *         "order_number": "PO-2026-118",
+                     *         "warranty_end": "2027-06-30",
+                     *         "notes": "Bought with the 2026 laptop refresh.",
+                     *         "custom_data": {
+                     *           "warranty_tier": "gold"
+                     *         },
+                     *         "external_source": "snipeit",
+                     *         "external_id": "1042",
+                     *         "label_code": "R12",
+                     *         "current_assignment": {
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "target_type": "person",
+                     *           "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *           "target_name": "Maria Lopez",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "expected_return": "2027-06-30",
+                     *           "overdue": true,
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         },
+                     *         "disposal": null,
+                     *         "status": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Latitude 7440 (room 12)",
+                     *           "state_type": "Latitude 7440 (room 12) state type"
+                     *         },
+                     *         "expanded": {},
+                     *         "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *         "depreciation_months": 36,
+                     *         "residual_value": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         }
+                     *       },
+                     *       "assignment": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *         "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *         "quantity": 3,
+                     *         "quantity_returned": 3,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *         "expected_return": "2027-06-30",
+                     *         "checked_in_at": null,
+                     *         "checked_in_by": null,
+                     *         "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *         "acceptance_state": "not_required",
+                     *         "note": "Loan for the exam week.",
+                     *         "checkin_note": "Returned with charger.",
+                     *         "checkin_condition": "good",
+                     *         "attachment_ids": [
+                     *           "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *         ],
+                     *         "checkin_attachment_ids": [
+                     *           "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *         ],
+                     *         "overdue": true,
+                     *         "asset_tag": "LAP-00042",
+                     *         "asset_name": "Latitude 7440",
+                     *         "accessory_name": "USB-C charger 65 W",
+                     *         "target_name": "Maria Lopez"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["CustodyResult"];
                 };
             };
@@ -11943,6 +12813,14 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "count": 3,
+                 *       "copy_fields": [
+                 *         "name"
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["AssetCloneRequest"];
             };
         };
@@ -11958,6 +12836,66 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "asset_tag": "LAP-00042",
+                     *           "name": "Latitude 7440 (room 12)",
+                     *           "serial": "5CG2481XYZ",
+                     *           "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *           "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *           "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *           "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *           "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *           "purchase_date": "2026-12-08",
+                     *           "purchase_cost": {
+                     *             "amount_minor": 129900,
+                     *             "currency": "EUR"
+                     *           },
+                     *           "order_number": "PO-2026-118",
+                     *           "warranty_end": "2027-06-30",
+                     *           "notes": "Bought with the 2026 laptop refresh.",
+                     *           "custom_data": {
+                     *             "warranty_tier": "gold"
+                     *           },
+                     *           "external_source": "snipeit",
+                     *           "external_id": "1042",
+                     *           "label_code": "R12",
+                     *           "current_assignment": {
+                     *             "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *             "target_type": "person",
+                     *             "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *             "target_name": "Maria Lopez",
+                     *             "checked_out_at": "2026-12-08T09:30:00Z",
+                     *             "expected_return": "2027-06-30",
+                     *             "overdue": true,
+                     *             "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *           },
+                     *           "disposal": null,
+                     *           "status": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "name": "Latitude 7440 (room 12)",
+                     *             "state_type": "Latitude 7440 (room 12) state type"
+                     *           },
+                     *           "expanded": {},
+                     *           "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *           "depreciation_months": 36,
+                     *           "residual_value": {
+                     *             "amount_minor": 129900,
+                     *             "currency": "EUR"
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssetCloneResult"];
                 };
             };
@@ -11993,6 +12931,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "purchase_date": "2026-12-08",
+                     *       "months": 36,
+                     *       "months_source": "asset",
+                     *       "residual_value": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "elapsed_months": 36,
+                     *       "current_value": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "depreciated": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "fully_depreciated_on": "2026-12-08",
+                     *       "fully_depreciated": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssetDepreciation"];
                 };
             };
@@ -12044,6 +13009,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_tag": "LAP-00042",
+                     *       "name": "Latitude 7440 (room 12)",
+                     *       "serial": "5CG2481XYZ",
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *       "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "order_number": "PO-2026-118",
+                     *       "warranty_end": "2027-06-30",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "custom_data": {
+                     *         "warranty_tier": "gold"
+                     *       },
+                     *       "external_source": "snipeit",
+                     *       "external_id": "1042",
+                     *       "label_code": "R12",
+                     *       "current_assignment": {
+                     *         "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *         "target_type": "person",
+                     *         "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *         "target_name": "Maria Lopez",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "expected_return": "2027-06-30",
+                     *         "overdue": true,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *       },
+                     *       "disposal": null,
+                     *       "status": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "state_type": "Latitude 7440 (room 12) state type"
+                     *       },
+                     *       "expanded": {},
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "depreciation_months": 36,
+                     *       "residual_value": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Asset"];
                 };
             };
@@ -12109,6 +13130,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "event_type": "created",
+                     *           "actor_type": "user",
+                     *           "actor_id": "0193c1a0-25d1-782a-8298-b7f720aaf7f1",
+                     *           "actor": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "display_name": "Maria Lopez"
+                     *           },
+                     *           "asset_tag": "LAP-00042",
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "transfer_id": "0193c1a0-a4f0-7ba5-8d61-0dc451d5c480",
+                     *           "summary": "Example summary",
+                     *           "payload": {}
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["HistoryEventList"];
                 };
             };
@@ -12149,6 +13198,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "license_id": "0193c1a0-83f9-7f2d-8bd2-6093047c2123",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "holder_name": "Maria Lopez",
+                     *           "license_name": "Microsoft 365 A3",
+                     *           "active": true,
+                     *           "assigned_at": "2026-12-08T09:30:00Z",
+                     *           "assigned_by": "0193c1a0-9c80-7ffd-8866-5fc74ea3e140",
+                     *           "note": "Loan for the exam week.",
+                     *           "unassigned_at": null,
+                     *           "unassigned_by": null,
+                     *           "unassign_note": "Left the school."
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LicenseSeatList"];
                 };
             };
@@ -12179,6 +13254,11 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "note": "Loan for the exam week."
+                 *     }
+                 */
                 "application/json": components["schemas"]["MarkFoundRequest"];
             };
         };
@@ -12195,6 +13275,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_tag": "LAP-00042",
+                     *       "name": "Latitude 7440 (room 12)",
+                     *       "serial": "5CG2481XYZ",
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *       "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "order_number": "PO-2026-118",
+                     *       "warranty_end": "2027-06-30",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "custom_data": {
+                     *         "warranty_tier": "gold"
+                     *       },
+                     *       "external_source": "snipeit",
+                     *       "external_id": "1042",
+                     *       "label_code": "R12",
+                     *       "current_assignment": {
+                     *         "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *         "target_type": "person",
+                     *         "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *         "target_name": "Maria Lopez",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "expected_return": "2027-06-30",
+                     *         "overdue": true,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *       },
+                     *       "disposal": null,
+                     *       "status": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "state_type": "Latitude 7440 (room 12) state type"
+                     *       },
+                     *       "expanded": {},
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "depreciation_months": 36,
+                     *       "residual_value": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Asset"];
                 };
             };
@@ -12246,6 +13382,11 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "note": "Loan for the exam week."
+                 *     }
+                 */
                 "application/json": components["schemas"]["MarkLostRequest"];
             };
         };
@@ -12262,6 +13403,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_tag": "LAP-00042",
+                     *       "name": "Latitude 7440 (room 12)",
+                     *       "serial": "5CG2481XYZ",
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *       "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "order_number": "PO-2026-118",
+                     *       "warranty_end": "2027-06-30",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "custom_data": {
+                     *         "warranty_tier": "gold"
+                     *       },
+                     *       "external_source": "snipeit",
+                     *       "external_id": "1042",
+                     *       "label_code": "R12",
+                     *       "current_assignment": {
+                     *         "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *         "target_type": "person",
+                     *         "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *         "target_name": "Maria Lopez",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "expected_return": "2027-06-30",
+                     *         "overdue": true,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *       },
+                     *       "disposal": null,
+                     *       "status": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "state_type": "Latitude 7440 (room 12) state type"
+                     *       },
+                     *       "expanded": {},
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "depreciation_months": 36,
+                     *       "residual_value": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Asset"];
                 };
             };
@@ -12335,6 +13532,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_tag": "LAP-00042",
+                     *       "name": "Latitude 7440 (room 12)",
+                     *       "serial": "5CG2481XYZ",
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *       "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "order_number": "PO-2026-118",
+                     *       "warranty_end": "2027-06-30",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "custom_data": {
+                     *         "warranty_tier": "gold"
+                     *       },
+                     *       "external_source": "snipeit",
+                     *       "external_id": "1042",
+                     *       "label_code": "R12",
+                     *       "current_assignment": {
+                     *         "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *         "target_type": "person",
+                     *         "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *         "target_name": "Maria Lopez",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "expected_return": "2027-06-30",
+                     *         "overdue": true,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *       },
+                     *       "disposal": null,
+                     *       "status": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "state_type": "Latitude 7440 (room 12) state type"
+                     *       },
+                     *       "expanded": {},
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "depreciation_months": 36,
+                     *       "residual_value": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Asset"];
                 };
             };
@@ -12389,6 +13642,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "open_count": 3,
+                     *       "total_count": 3,
+                     *       "total_cost": [
+                     *         {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["RepairSummary"];
                 };
             };
@@ -12430,6 +13696,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_tag": "LAP-00042",
+                     *       "name": "Latitude 7440 (room 12)",
+                     *       "serial": "5CG2481XYZ",
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *       "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "order_number": "PO-2026-118",
+                     *       "warranty_end": "2027-06-30",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "custom_data": {
+                     *         "warranty_tier": "gold"
+                     *       },
+                     *       "external_source": "snipeit",
+                     *       "external_id": "1042",
+                     *       "label_code": "R12",
+                     *       "current_assignment": {
+                     *         "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *         "target_type": "person",
+                     *         "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *         "target_name": "Maria Lopez",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "expected_return": "2027-06-30",
+                     *         "overdue": true,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *       },
+                     *       "disposal": null,
+                     *       "status": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "state_type": "Latitude 7440 (room 12) state type"
+                     *       },
+                     *       "expanded": {},
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "depreciation_months": 36,
+                     *       "residual_value": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Asset"];
                 };
             };
@@ -12462,6 +13784,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                 *       "note": "Moved to the new science teacher."
+                 *     }
+                 */
                 "application/json": components["schemas"]["TransferRequest"];
             };
         };
@@ -12479,6 +13807,108 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "asset": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "serial": "5CG2481XYZ",
+                     *         "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *         "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *         "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *         "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *         "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *         "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *         "purchase_date": "2026-12-08",
+                     *         "purchase_cost": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         },
+                     *         "order_number": "PO-2026-118",
+                     *         "warranty_end": "2027-06-30",
+                     *         "notes": "Bought with the 2026 laptop refresh.",
+                     *         "custom_data": {
+                     *           "warranty_tier": "gold"
+                     *         },
+                     *         "external_source": "snipeit",
+                     *         "external_id": "1042",
+                     *         "label_code": "R12",
+                     *         "current_assignment": {
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "target_type": "person",
+                     *           "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *           "target_name": "Maria Lopez",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "expected_return": "2027-06-30",
+                     *           "overdue": true,
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         },
+                     *         "disposal": null,
+                     *         "status": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Latitude 7440 (room 12)",
+                     *           "state_type": "Latitude 7440 (room 12) state type"
+                     *         },
+                     *         "expanded": {},
+                     *         "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *         "depreciation_months": 36,
+                     *         "residual_value": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         }
+                     *       },
+                     *       "transfer": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *         "from_assignment_id": "0193c1a0-cefd-7102-83a7-542d836193e8",
+                     *         "to_assignment_id": "0193c1a0-dcbb-74d2-8158-ab6d8e54d450",
+                     *         "from_location_id": "0193c1a0-e353-7041-870a-748edd7146e3",
+                     *         "to_location_id": "0193c1a0-3eca-767b-8063-3d07506524bc",
+                     *         "reason": "Screen cracked.",
+                     *         "note": "Loan for the exam week.",
+                     *         "transferred_at": "2026-12-08T09:30:00Z",
+                     *         "transferred_by": "0193c1a0-789f-722b-8ff4-b0e14de5a339"
+                     *       },
+                     *       "assignment": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *         "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *         "quantity": 3,
+                     *         "quantity_returned": 3,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *         "expected_return": "2027-06-30",
+                     *         "checked_in_at": null,
+                     *         "checked_in_by": null,
+                     *         "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *         "acceptance_state": "not_required",
+                     *         "note": "Loan for the exam week.",
+                     *         "checkin_note": "Returned with charger.",
+                     *         "checkin_condition": "good",
+                     *         "attachment_ids": [
+                     *           "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *         ],
+                     *         "checkin_attachment_ids": [
+                     *           "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *         ],
+                     *         "overdue": true,
+                     *         "asset_tag": "LAP-00042",
+                     *         "asset_name": "Latitude 7440",
+                     *         "accessory_name": "USB-C charger 65 W",
+                     *         "target_name": "Maria Lopez"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["TransferResult"];
                 };
             };
@@ -12551,6 +13981,97 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "asset": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "serial": "5CG2481XYZ",
+                     *         "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *         "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *         "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *         "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *         "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *         "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *         "purchase_date": "2026-12-08",
+                     *         "purchase_cost": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         },
+                     *         "order_number": "PO-2026-118",
+                     *         "warranty_end": "2027-06-30",
+                     *         "notes": "Bought with the 2026 laptop refresh.",
+                     *         "custom_data": {
+                     *           "warranty_tier": "gold"
+                     *         },
+                     *         "external_source": "snipeit",
+                     *         "external_id": "1042",
+                     *         "label_code": "R12",
+                     *         "current_assignment": {
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "target_type": "person",
+                     *           "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *           "target_name": "Maria Lopez",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "expected_return": "2027-06-30",
+                     *           "overdue": true,
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         },
+                     *         "disposal": null,
+                     *         "status": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Latitude 7440 (room 12)",
+                     *           "state_type": "Latitude 7440 (room 12) state type"
+                     *         },
+                     *         "expanded": {},
+                     *         "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *         "depreciation_months": 36,
+                     *         "residual_value": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         }
+                     *       },
+                     *       "assignment": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *         "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *         "quantity": 3,
+                     *         "quantity_returned": 3,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *         "expected_return": "2027-06-30",
+                     *         "checked_in_at": null,
+                     *         "checked_in_by": null,
+                     *         "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *         "acceptance_state": "not_required",
+                     *         "note": "Loan for the exam week.",
+                     *         "checkin_note": "Returned with charger.",
+                     *         "checkin_condition": "good",
+                     *         "attachment_ids": [
+                     *           "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *         ],
+                     *         "checkin_attachment_ids": [
+                     *           "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *         ],
+                     *         "overdue": true,
+                     *         "asset_tag": "LAP-00042",
+                     *         "asset_name": "Latitude 7440",
+                     *         "accessory_name": "USB-C charger 65 W",
+                     *         "target_name": "Maria Lopez"
+                     *       },
+                     *       "undone": "checkout"
+                     *     }
+                     */
                     "application/json": components["schemas"]["UndoResult"];
                 };
             };
@@ -12598,6 +14119,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "ids": [
+                 *         "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["BulkAssetIds"];
             };
         };
@@ -12613,6 +14141,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "results": [
+                     *         {
+                     *           "index": 1,
+                     *           "status": 200,
+                     *           "data": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "created_at": "2026-12-08T09:30:00Z",
+                     *             "updated_at": "2026-12-08T09:30:00Z",
+                     *             "archived_at": null,
+                     *             "asset_tag": "LAP-00042",
+                     *             "name": "Latitude 7440 (room 12)",
+                     *             "serial": "5CG2481XYZ",
+                     *             "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *             "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *             "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *             "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *             "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *             "purchase_date": "2026-12-08",
+                     *             "purchase_cost": {
+                     *               "amount_minor": 129900,
+                     *               "currency": "EUR"
+                     *             },
+                     *             "order_number": "PO-2026-118",
+                     *             "warranty_end": "2027-06-30",
+                     *             "notes": "Bought with the 2026 laptop refresh.",
+                     *             "custom_data": {
+                     *               "warranty_tier": "gold"
+                     *             },
+                     *             "external_source": "snipeit",
+                     *             "external_id": "1042",
+                     *             "label_code": "R12",
+                     *             "current_assignment": {
+                     *               "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *               "target_type": "person",
+                     *               "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *               "target_name": "Maria Lopez",
+                     *               "checked_out_at": "2026-12-08T09:30:00Z",
+                     *               "expected_return": "2027-06-30",
+                     *               "overdue": true,
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *             },
+                     *             "disposal": null,
+                     *             "status": {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "name": "Latitude 7440 (room 12)",
+                     *               "state_type": "Latitude 7440 (room 12) state type"
+                     *             },
+                     *             "expanded": {},
+                     *             "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *             "depreciation_months": 36,
+                     *             "residual_value": {
+                     *               "amount_minor": 129900,
+                     *               "currency": "EUR"
+                     *             }
+                     *           },
+                     *           "error": {
+                     *             "type": "asset",
+                     *             "title": "Asset Tracker",
+                     *             "status": 400,
+                     *             "detail": "Validation failed.",
+                     *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
+                     *             "code": "validation",
+                     *             "request_id": "01JEX4MPLE0REQUEST0000001",
+                     *             "errors": [
+                     *               {
+                     *                 "pointer": "/asset_tag",
+                     *                 "message": "Delivered.",
+                     *                 "code": "R12"
+                     *               }
+                     *             ],
+                     *             "usage": {
+                     *               "assets": 1
+                     *             },
+                     *             "min_app_version": "0.4.0",
+                     *             "latest_app_version": "0.5.5"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "summary": {
+                     *         "total": 3,
+                     *         "succeeded": 1,
+                     *         "failed": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["BulkAssetResult"];
                 };
             };
@@ -12638,6 +14256,14 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "ids": [
+                 *         "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                 *       ],
+                 *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                 *     }
+                 */
                 "application/json": components["schemas"]["BulkAssetMove"];
             };
         };
@@ -12653,6 +14279,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "results": [
+                     *         {
+                     *           "index": 1,
+                     *           "status": 200,
+                     *           "data": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "created_at": "2026-12-08T09:30:00Z",
+                     *             "updated_at": "2026-12-08T09:30:00Z",
+                     *             "archived_at": null,
+                     *             "asset_tag": "LAP-00042",
+                     *             "name": "Latitude 7440 (room 12)",
+                     *             "serial": "5CG2481XYZ",
+                     *             "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *             "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *             "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *             "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *             "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *             "purchase_date": "2026-12-08",
+                     *             "purchase_cost": {
+                     *               "amount_minor": 129900,
+                     *               "currency": "EUR"
+                     *             },
+                     *             "order_number": "PO-2026-118",
+                     *             "warranty_end": "2027-06-30",
+                     *             "notes": "Bought with the 2026 laptop refresh.",
+                     *             "custom_data": {
+                     *               "warranty_tier": "gold"
+                     *             },
+                     *             "external_source": "snipeit",
+                     *             "external_id": "1042",
+                     *             "label_code": "R12",
+                     *             "current_assignment": {
+                     *               "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *               "target_type": "person",
+                     *               "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *               "target_name": "Maria Lopez",
+                     *               "checked_out_at": "2026-12-08T09:30:00Z",
+                     *               "expected_return": "2027-06-30",
+                     *               "overdue": true,
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *             },
+                     *             "disposal": null,
+                     *             "status": {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "name": "Latitude 7440 (room 12)",
+                     *               "state_type": "Latitude 7440 (room 12) state type"
+                     *             },
+                     *             "expanded": {},
+                     *             "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *             "depreciation_months": 36,
+                     *             "residual_value": {
+                     *               "amount_minor": 129900,
+                     *               "currency": "EUR"
+                     *             }
+                     *           },
+                     *           "error": {
+                     *             "type": "asset",
+                     *             "title": "Asset Tracker",
+                     *             "status": 400,
+                     *             "detail": "Validation failed.",
+                     *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
+                     *             "code": "validation",
+                     *             "request_id": "01JEX4MPLE0REQUEST0000001",
+                     *             "errors": [
+                     *               {
+                     *                 "pointer": "/asset_tag",
+                     *                 "message": "Delivered.",
+                     *                 "code": "R12"
+                     *               }
+                     *             ],
+                     *             "usage": {
+                     *               "assets": 1
+                     *             },
+                     *             "min_app_version": "0.4.0",
+                     *             "latest_app_version": "0.5.5"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "summary": {
+                     *         "total": 3,
+                     *         "succeeded": 1,
+                     *         "failed": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["BulkAssetResult"];
                 };
             };
@@ -12678,6 +14394,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "ids": [
+                 *         "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["BulkAssetIds"];
             };
         };
@@ -12693,6 +14416,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "results": [
+                     *         {
+                     *           "index": 1,
+                     *           "status": 200,
+                     *           "data": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "created_at": "2026-12-08T09:30:00Z",
+                     *             "updated_at": "2026-12-08T09:30:00Z",
+                     *             "archived_at": null,
+                     *             "asset_tag": "LAP-00042",
+                     *             "name": "Latitude 7440 (room 12)",
+                     *             "serial": "5CG2481XYZ",
+                     *             "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *             "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *             "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *             "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *             "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *             "purchase_date": "2026-12-08",
+                     *             "purchase_cost": {
+                     *               "amount_minor": 129900,
+                     *               "currency": "EUR"
+                     *             },
+                     *             "order_number": "PO-2026-118",
+                     *             "warranty_end": "2027-06-30",
+                     *             "notes": "Bought with the 2026 laptop refresh.",
+                     *             "custom_data": {
+                     *               "warranty_tier": "gold"
+                     *             },
+                     *             "external_source": "snipeit",
+                     *             "external_id": "1042",
+                     *             "label_code": "R12",
+                     *             "current_assignment": {
+                     *               "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *               "target_type": "person",
+                     *               "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *               "target_name": "Maria Lopez",
+                     *               "checked_out_at": "2026-12-08T09:30:00Z",
+                     *               "expected_return": "2027-06-30",
+                     *               "overdue": true,
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *             },
+                     *             "disposal": null,
+                     *             "status": {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "name": "Latitude 7440 (room 12)",
+                     *               "state_type": "Latitude 7440 (room 12) state type"
+                     *             },
+                     *             "expanded": {},
+                     *             "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *             "depreciation_months": 36,
+                     *             "residual_value": {
+                     *               "amount_minor": 129900,
+                     *               "currency": "EUR"
+                     *             }
+                     *           },
+                     *           "error": {
+                     *             "type": "asset",
+                     *             "title": "Asset Tracker",
+                     *             "status": 400,
+                     *             "detail": "Validation failed.",
+                     *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
+                     *             "code": "validation",
+                     *             "request_id": "01JEX4MPLE0REQUEST0000001",
+                     *             "errors": [
+                     *               {
+                     *                 "pointer": "/asset_tag",
+                     *                 "message": "Delivered.",
+                     *                 "code": "R12"
+                     *               }
+                     *             ],
+                     *             "usage": {
+                     *               "assets": 1
+                     *             },
+                     *             "min_app_version": "0.4.0",
+                     *             "latest_app_version": "0.5.5"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "summary": {
+                     *         "total": 3,
+                     *         "succeeded": 1,
+                     *         "failed": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["BulkAssetResult"];
                 };
             };
@@ -12718,6 +14531,17 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "ids": [
+                 *         "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                 *         "0193c1a0-bd5e-7e7a-8c54-71eff778f9f2"
+                 *       ],
+                 *       "changes": {
+                 *         "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f"
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["BulkAssetUpdate"];
             };
         };
@@ -12733,6 +14557,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "results": [
+                     *         {
+                     *           "index": 1,
+                     *           "status": 200,
+                     *           "data": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "created_at": "2026-12-08T09:30:00Z",
+                     *             "updated_at": "2026-12-08T09:30:00Z",
+                     *             "archived_at": null,
+                     *             "asset_tag": "LAP-00042",
+                     *             "name": "Latitude 7440 (room 12)",
+                     *             "serial": "5CG2481XYZ",
+                     *             "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *             "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *             "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *             "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *             "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *             "purchase_date": "2026-12-08",
+                     *             "purchase_cost": {
+                     *               "amount_minor": 129900,
+                     *               "currency": "EUR"
+                     *             },
+                     *             "order_number": "PO-2026-118",
+                     *             "warranty_end": "2027-06-30",
+                     *             "notes": "Bought with the 2026 laptop refresh.",
+                     *             "custom_data": {
+                     *               "warranty_tier": "gold"
+                     *             },
+                     *             "external_source": "snipeit",
+                     *             "external_id": "1042",
+                     *             "label_code": "R12",
+                     *             "current_assignment": {
+                     *               "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *               "target_type": "person",
+                     *               "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *               "target_name": "Maria Lopez",
+                     *               "checked_out_at": "2026-12-08T09:30:00Z",
+                     *               "expected_return": "2027-06-30",
+                     *               "overdue": true,
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *             },
+                     *             "disposal": null,
+                     *             "status": {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "name": "Latitude 7440 (room 12)",
+                     *               "state_type": "Latitude 7440 (room 12) state type"
+                     *             },
+                     *             "expanded": {},
+                     *             "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *             "depreciation_months": 36,
+                     *             "residual_value": {
+                     *               "amount_minor": 129900,
+                     *               "currency": "EUR"
+                     *             }
+                     *           },
+                     *           "error": {
+                     *             "type": "asset",
+                     *             "title": "Asset Tracker",
+                     *             "status": 400,
+                     *             "detail": "Validation failed.",
+                     *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
+                     *             "code": "validation",
+                     *             "request_id": "01JEX4MPLE0REQUEST0000001",
+                     *             "errors": [
+                     *               {
+                     *                 "pointer": "/asset_tag",
+                     *                 "message": "Delivered.",
+                     *                 "code": "R12"
+                     *               }
+                     *             ],
+                     *             "usage": {
+                     *               "assets": 1
+                     *             },
+                     *             "min_app_version": "0.4.0",
+                     *             "latest_app_version": "0.5.5"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "summary": {
+                     *         "total": 3,
+                     *         "succeeded": 1,
+                     *         "failed": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["BulkAssetResult"];
                 };
             };
@@ -12763,6 +14677,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "as_of": "2026-12-08T09:30:00Z",
+                     *       "total": 3,
+                     *       "available": 1,
+                     *       "on_loan": 1,
+                     *       "overdue": 1,
+                     *       "in_repair": 1,
+                     *       "trend": {
+                     *         "interval": "week",
+                     *         "points": [
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           },
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           },
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           },
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           },
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           },
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           },
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           },
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           },
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           },
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           },
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           },
+                     *           {
+                     *             "end": "2027-06-30",
+                     *             "total": 3
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssetSummary"];
                 };
             };
@@ -12800,6 +14777,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "entity_type": "asset",
+                     *           "entity_id": "0193c1a0-01bb-761f-8876-70fd937c4037",
+                     *           "kind": "photo",
+                     *           "filename": "invoice-2026-118.pdf",
+                     *           "content_type": "application/pdf",
+                     *           "size_bytes": 1048576,
+                     *           "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
+                     *           "scan_status": "pending",
+                     *           "uploaded_at": "2026-12-08T09:30:00Z",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "scan_detail": "Example scan detail",
+                     *           "width": 1,
+                     *           "height": 1,
+                     *           "thumbnail_url": "https://files.example.org/thumb.png",
+                     *           "download_url": "https://files.example.org/download/abc"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["AttachmentList"];
                 };
             };
@@ -12824,6 +14830,15 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "entity_type": "asset",
+                 *       "entity_id": "0193c1a0-01bb-761f-8876-70fd937c4037",
+                 *       "filename": "invoice-2026-118.pdf",
+                 *       "content_type": "application/pdf",
+                 *       "size_bytes": 1048576
+                 *     }
+                 */
                 "application/json": components["schemas"]["AttachmentCreate"];
             };
         };
@@ -12840,6 +14855,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "attachment": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "entity_type": "asset",
+                     *         "entity_id": "0193c1a0-01bb-761f-8876-70fd937c4037",
+                     *         "kind": "photo",
+                     *         "filename": "invoice-2026-118.pdf",
+                     *         "content_type": "application/pdf",
+                     *         "size_bytes": 1048576,
+                     *         "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
+                     *         "scan_status": "pending",
+                     *         "uploaded_at": "2026-12-08T09:30:00Z",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "scan_detail": "Example scan detail",
+                     *         "width": 1,
+                     *         "height": 1,
+                     *         "thumbnail_url": "https://files.example.org/thumb.png",
+                     *         "download_url": "https://files.example.org/download/abc"
+                     *       },
+                     *       "upload": {
+                     *         "method": "PUT",
+                     *         "url": "https://hooks.example.com/asset-tracker",
+                     *         "headers": {
+                     *           "example": "Example headers"
+                     *         },
+                     *         "expires_at": "2026-12-08T09:30:00Z"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["AttachmentUpload"];
                 };
             };
@@ -12912,6 +14957,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "entity_type": "asset",
+                     *       "entity_id": "0193c1a0-01bb-761f-8876-70fd937c4037",
+                     *       "kind": "photo",
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "content_type": "application/pdf",
+                     *       "size_bytes": 1048576,
+                     *       "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
+                     *       "scan_status": "pending",
+                     *       "uploaded_at": "2026-12-08T09:30:00Z",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "scan_detail": "Example scan detail",
+                     *       "width": 1,
+                     *       "height": 1,
+                     *       "thumbnail_url": "https://files.example.org/thumb.png",
+                     *       "download_url": "https://files.example.org/download/abc"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Attachment"];
                 };
             };
@@ -12987,6 +15052,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "entity_type": "asset",
+                     *       "entity_id": "0193c1a0-01bb-761f-8876-70fd937c4037",
+                     *       "kind": "photo",
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "content_type": "application/pdf",
+                     *       "size_bytes": 1048576,
+                     *       "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
+                     *       "scan_status": "pending",
+                     *       "uploaded_at": "2026-12-08T09:30:00Z",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "scan_detail": "Example scan detail",
+                     *       "width": 1,
+                     *       "height": 1,
+                     *       "thumbnail_url": "https://files.example.org/thumb.png",
+                     *       "download_url": "https://files.example.org/download/abc"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Attachment"];
                 };
             };
@@ -13113,6 +15198,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "actor_type": "user",
+                     *           "actor_user_id": "0193c1a0-8e03-7a96-8a67-a277af993a53",
+                     *           "actor_ref": "0193c1a0-1a3d-7e10-8dfa-64614e89ce21",
+                     *           "action": "asset.checkout",
+                     *           "entity_type": "asset",
+                     *           "entity_id": "0193c1a0-01bb-761f-8876-70fd937c4037",
+                     *           "diff": {},
+                     *           "ip": "203.0.113.24",
+                     *           "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                     *           "request_id": "01JEX4MPLE0REQUEST0000001",
+                     *           "actor_name": "Ana Silva",
+                     *           "entity_name": "LAP-00042"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["AuditEntryList"];
                 };
             };
@@ -13142,6 +15254,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "entity_types": [
+                     *         "asset"
+                     *       ],
+                     *       "actions": [
+                     *         "asset.checked_out"
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["AuditLogFacets"];
                 };
             };
@@ -13173,6 +15295,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "email": "maria.lopez@example.org",
+                     *       "display_name": "Maria Lopez",
+                     *       "tenant_name": "Oak Valley School",
+                     *       "role_name": "Asset manager",
+                     *       "expires_at": "2026-12-08T09:30:00Z",
+                     *       "mfa_enrolment_required": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["InvitationInfo"];
                 };
             };
@@ -13249,6 +15381,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "token": "tok_from_the_email_link_example_only",
+                 *       "password": "correct horse battery staple",
+                 *       "display_name": "Maria Lopez"
+                 *     }
+                 */
                 "application/json": components["schemas"]["AcceptInvitationRequest"];
             };
         };
@@ -13261,6 +15400,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "authenticated",
+                     *       "csrf_token": "csrf_example_only_9f2c4e",
+                     *       "mfa": {
+                     *         "challenge_id": "mfa_ch_example_only",
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       },
+                     *       "tenants": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Oak Valley School"
+                     *         }
+                     *       ],
+                     *       "user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "status": "invited",
+                     *         "locale": "en-GB",
+                     *         "timezone": "Europe/Amsterdam",
+                     *         "role_assignments": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *             "scope_type": "tenant",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *           }
+                     *         ],
+                     *         "mfa_enabled": true,
+                     *         "last_login_at": "2026-12-08T09:30:00Z",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoginResponse"];
                 };
             };
@@ -13393,6 +15573,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "authenticated",
+                     *       "csrf_token": "csrf_example_only_9f2c4e",
+                     *       "mfa": {
+                     *         "challenge_id": "mfa_ch_example_only",
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       },
+                     *       "tenants": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Oak Valley School"
+                     *         }
+                     *       ],
+                     *       "user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "status": "invited",
+                     *         "locale": "en-GB",
+                     *         "timezone": "Europe/Amsterdam",
+                     *         "role_assignments": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *             "scope_type": "tenant",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *           }
+                     *         ],
+                     *         "mfa_enabled": true,
+                     *         "last_login_at": "2026-12-08T09:30:00Z",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoginResponse"];
                 };
             };
@@ -13512,6 +15733,85 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "status": "invited",
+                     *         "locale": "en-GB",
+                     *         "timezone": "Europe/Amsterdam",
+                     *         "role_assignments": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *             "scope_type": "tenant",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *           }
+                     *         ],
+                     *         "mfa_enabled": true,
+                     *         "last_login_at": "2026-12-08T09:30:00Z",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       },
+                     *       "tenant": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Maria Lopez",
+                     *         "plan": "pro",
+                     *         "base_currency": "EUR",
+                     *         "cell": "eu-1",
+                     *         "branding": {
+                     *           "logo_url": "https://files.example.org/logo.png",
+                     *           "accent_color": "#0F766E"
+                     *         },
+                     *         "slug": "oak-valley"
+                     *       },
+                     *       "default_company_id": "0193c1a0-a75a-75c1-8941-7daa58581aa5",
+                     *       "permissions": [
+                     *         "asset:read"
+                     *       ],
+                     *       "role_assignments": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *           "scope_type": "tenant",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *         }
+                     *       ],
+                     *       "auth": {
+                     *         "method": "session",
+                     *         "mfa_verified": true,
+                     *         "api_key_id": "0193c1a0-b44c-703b-892e-449e202b3c13",
+                     *         "scopes": [
+                     *           "asset:read"
+                     *         ]
+                     *       },
+                     *       "mfa_enrolment_required": true,
+                     *       "session": {
+                     *         "idle_expires_at": "2026-12-08T09:30:00Z",
+                     *         "absolute_expires_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "csrf_token": "csrf_example_only_9f2c4e",
+                     *       "mfa_policy": {
+                     *         "required": true,
+                     *         "scope": "off"
+                     *       },
+                     *       "location_scope": {
+                     *         "locations": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "name": "Example",
+                     *             "path": "/v1/assets"
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Me"];
                 };
             };
@@ -13573,6 +15873,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "password": "correct horse battery staple",
+                 *       "totp_code": "123456"
+                 *     }
+                 */
                 "application/json": components["schemas"]["ReauthRequest"];
             };
         };
@@ -13696,6 +16002,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "secret": "shown-once-example-only",
+                     *       "provisioning_uri": "otpauth://totp/Asset%20Tracker:maria.lopez%40example.org?secret=EXAMPLEONLY&issuer=Asset%20Tracker"
+                     *     }
+                     */
                     "application/json": components["schemas"]["MfaEnrolment"];
                 };
             };
@@ -13754,6 +16066,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
                 "application/json": components["schemas"]["MfaConfirmRequest"];
             };
         };
@@ -13768,6 +16085,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "recovery_codes": [
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code"
+                     *       ],
+                     *       "csrf_token": "csrf_example_only_9f2c4e"
+                     *     }
+                     */
                     "application/json": components["schemas"]["MfaEnrolmentConfirmed"];
                 };
             };
@@ -13868,6 +16202,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "password": "correct horse battery staple",
+                 *       "totp_code": "123456"
+                 *     }
+                 */
                 "application/json": components["schemas"]["ReauthRequest"];
             };
         };
@@ -13882,6 +16222,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "recovery_codes": [
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code",
+                     *         "Example recovery code"
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["MfaRecoveryCodes"];
                 };
             };
@@ -13979,6 +16335,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "challenge_id": "mfa_ch_example_only",
+                 *       "method": "totp",
+                 *       "code": "R12"
+                 *     }
+                 */
                 "application/json": components["schemas"]["MfaVerifyRequest"];
             };
         };
@@ -13991,6 +16354,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "authenticated",
+                     *       "csrf_token": "csrf_example_only_9f2c4e",
+                     *       "mfa": {
+                     *         "challenge_id": "mfa_ch_example_only",
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       },
+                     *       "tenants": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Oak Valley School"
+                     *         }
+                     *       ],
+                     *       "user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "status": "invited",
+                     *         "locale": "en-GB",
+                     *         "timezone": "Europe/Amsterdam",
+                     *         "role_assignments": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *             "scope_type": "tenant",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *           }
+                     *         ],
+                     *         "mfa_enabled": true,
+                     *         "last_login_at": "2026-12-08T09:30:00Z",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoginResponse"];
                 };
             };
@@ -14052,6 +16456,20 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "email": "maria.lopez@example.org",
+                 *       "password": "correct horse battery staple",
+                 *       "client_id": "assettracker-mobile",
+                 *       "redirect_uri": "assettracker://auth/callback",
+                 *       "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                 *       "code_challenge_method": "S256",
+                 *       "device": {
+                 *         "id": "LAP-00042",
+                 *         "platform": "ios"
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["MobileAuthorizeRequest"];
             };
         };
@@ -14063,6 +16481,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "authorization_code",
+                     *       "code": "R12",
+                     *       "expires_in": 1,
+                     *       "mfa": {
+                     *         "challenge_id": "mfa_ch_example_only",
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       },
+                     *       "tenants": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Oak Valley School"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["MobileAuthorizeResponse"];
                 };
             };
@@ -14179,6 +16616,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "challenge_id": "mfa_ch_example_only",
+                 *       "method": "totp",
+                 *       "code": "R12"
+                 *     }
+                 */
                 "application/json": components["schemas"]["MobileAuthorizeMfaRequest"];
             };
         };
@@ -14190,6 +16634,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "authorization_code",
+                     *       "code": "R12",
+                     *       "expires_in": 1,
+                     *       "mfa": {
+                     *         "challenge_id": "mfa_ch_example_only",
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       },
+                     *       "tenants": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Oak Valley School"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["MobileAuthorizeResponse"];
                 };
             };
@@ -14251,6 +16714,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "token": "tok_from_the_email_link_example_only",
+                 *       "client_id": "assettracker-mobile"
+                 *     }
+                 */
                 "application/json": components["schemas"]["MobileRevokeRequest"];
             };
         };
@@ -14341,6 +16810,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "authenticated",
+                     *       "tokens": {
+                     *         "token_type": "Bearer",
+                     *         "access_token": "at_access_example_only",
+                     *         "expires_in": 1,
+                     *         "refresh_token": "at_refresh_example_only",
+                     *         "refresh_expires_in": 1,
+                     *         "session_id": "0193c1a0-4dbd-7914-8fc8-61d9deca6d4d",
+                     *         "user": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "status": "invited",
+                     *           "locale": "en-GB",
+                     *           "timezone": "Europe/Amsterdam",
+                     *           "role_assignments": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *               "scope_type": "tenant",
+                     *               "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *               "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *             }
+                     *           ],
+                     *           "mfa_enabled": true,
+                     *           "last_login_at": "2026-12-08T09:30:00Z",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         },
+                     *         "tenant": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "slug": "oak-valley",
+                     *           "name": "Example"
+                     *         }
+                     *       },
+                     *       "mfa": {
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["MobileSwitchOrganisationResponse"];
                 };
             };
@@ -14457,6 +16972,16 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "grant_type": "authorization_code",
+                 *       "code": "R12",
+                 *       "code_verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+                 *       "client_id": "assettracker-mobile",
+                 *       "redirect_uri": "assettracker://auth/callback",
+                 *       "device_id": "LAP-00042"
+                 *     }
+                 */
                 "application/json": components["schemas"]["MobileTokenRequest"];
             };
         };
@@ -14468,6 +16993,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "token_type": "Bearer",
+                     *       "access_token": "at_access_example_only",
+                     *       "expires_in": 1,
+                     *       "refresh_token": "at_refresh_example_only",
+                     *       "refresh_expires_in": 1,
+                     *       "session_id": "0193c1a0-4dbd-7914-8fc8-61d9deca6d4d",
+                     *       "user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "status": "invited",
+                     *         "locale": "en-GB",
+                     *         "timezone": "Europe/Amsterdam",
+                     *         "role_assignments": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *             "scope_type": "tenant",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *           }
+                     *         ],
+                     *         "mfa_enabled": true,
+                     *         "last_login_at": "2026-12-08T09:30:00Z",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       },
+                     *       "tenant": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "slug": "oak-valley",
+                     *         "name": "Example"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["MobileTokenResponse"];
                 };
             };
@@ -14576,6 +17139,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Oak Valley School",
+                     *           "current": true,
+                     *           "mfa_required": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["OrganisationList"];
                 };
             };
@@ -14622,6 +17197,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "min_length": 12,
+                     *       "max_length": 128,
+                     *       "composition_rules": true,
+                     *       "breached_check": {
+                     *         "enabled": true,
+                     *         "sources": [
+                     *           "local_list"
+                     *         ]
+                     *       },
+                     *       "rejection_codes": [
+                     *         "too-short"
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["PasswordPolicy"];
                 };
             };
@@ -14753,6 +17344,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "token": "tok_from_the_email_link_example_only",
+                 *       "password": "correct horse battery staple"
+                 *     }
+                 */
                 "application/json": components["schemas"]["ResetPasswordRequest"];
             };
         };
@@ -14889,6 +17486,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "last_seen_at": "2026-12-08T09:30:00Z",
+                     *           "ip": "203.0.113.24",
+                     *           "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                     *           "current": true,
+                     *           "client": "browser",
+                     *           "device_name": "Ana's iPhone",
+                     *           "device_platform": "ios"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["SessionInfoList"];
                 };
             };
@@ -15087,6 +17701,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "authenticated",
+                     *       "csrf_token": "csrf_example_only_9f2c4e",
+                     *       "user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "status": "invited",
+                     *         "locale": "en-GB",
+                     *         "timezone": "Europe/Amsterdam",
+                     *         "role_assignments": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *             "scope_type": "tenant",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *           }
+                     *         ],
+                     *         "mfa_enabled": true,
+                     *         "last_login_at": "2026-12-08T09:30:00Z",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       },
+                     *       "tenant": {
+                     *         "slug": "oak-valley",
+                     *         "name": "Oak Valley School"
+                     *       },
+                     *       "mfa": {
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["SwitchOrganisationResponse"];
                 };
             };
@@ -15210,6 +17862,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "product": "assettracker",
+                     *       "api_version": "v1",
+                     *       "server_version": "0.5.5",
+                     *       "mobile": {
+                     *         "min_app_version": "0.4.0",
+                     *         "latest_app_version": "0.5.5",
+                     *         "client_id": "assettracker-mobile",
+                     *         "redirect_uris": [
+                     *           "assettracker://auth/callback"
+                     *         ],
+                     *         "pkce_methods": [
+                     *           "S256"
+                     *         ],
+                     *         "grant_types": [
+                     *           "authorization_code"
+                     *         ],
+                     *         "sign_in_methods": [
+                     *           "password"
+                     *         ],
+                     *         "mfa_methods": [
+                     *           "totp"
+                     *         ],
+                     *         "access_token_ttl_seconds": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["CapabilitiesResponse"];
                 };
             };
@@ -15250,6 +17930,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "name": "Laptops",
+                     *           "kind": "asset",
+                     *           "tag_prefix": "LAP-",
+                     *           "description": "Laptops for the science department."
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["CategoryList"];
                 };
             };
@@ -15274,6 +17975,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Laptops",
+                 *       "kind": "asset",
+                 *       "tag_prefix": "LAP-"
+                 *     }
+                 */
                 "application/json": components["schemas"]["CategoryCreate"];
             };
         };
@@ -15291,6 +17999,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Laptops",
+                     *       "kind": "asset",
+                     *       "tag_prefix": "LAP-",
+                     *       "description": "Laptops for the science department."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Category"];
                 };
             };
@@ -15326,6 +18046,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Laptops",
+                     *       "kind": "asset",
+                     *       "tag_prefix": "LAP-",
+                     *       "description": "Laptops for the science department."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Category"];
                 };
             };
@@ -15396,6 +18128,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Laptops",
+                 *       "kind": "asset"
+                 *     }
+                 */
                 "application/json": components["schemas"]["CategoryUpdate"];
             };
         };
@@ -15412,6 +18150,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Laptops",
+                     *       "kind": "asset",
+                     *       "tag_prefix": "LAP-",
+                     *       "description": "Laptops for the science department."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Category"];
                 };
             };
@@ -15458,6 +18208,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Laptops",
+                     *       "kind": "asset",
+                     *       "tag_prefix": "LAP-",
+                     *       "description": "Laptops for the science department."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Category"];
                 };
             };
@@ -15490,6 +18252,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Oak Valley School",
+                     *           "code": "R12",
+                     *           "is_default": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["CompanyList"];
                 };
             };
@@ -15537,6 +18311,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *           "name": "Toner HP 59A",
+                     *           "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *           "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "model_number": "7440",
+                     *           "unit": "each",
+                     *           "min_qty": 0,
+                     *           "unit_cost": {
+                     *             "amount_minor": 129900,
+                     *             "currency": "EUR"
+                     *           },
+                     *           "notes": "Bought with the 2026 laptop refresh.",
+                     *           "qty_on_hand": 3,
+                     *           "low_stock": true,
+                     *           "label_code": "R12"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ConsumableList"];
                 };
             };
@@ -15561,6 +18369,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                 *       "name": "Toner HP 59A"
+                 *     }
+                 */
                 "application/json": components["schemas"]["ConsumableCreate"];
             };
         };
@@ -15578,6 +18392,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "name": "Toner HP 59A",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "model_number": "7440",
+                     *       "unit": "each",
+                     *       "min_qty": 0,
+                     *       "unit_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "qty_on_hand": 3,
+                     *       "low_stock": true,
+                     *       "label_code": "R12"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Consumable"];
                 };
             };
@@ -15613,6 +18452,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "name": "Toner HP 59A",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "model_number": "7440",
+                     *       "unit": "each",
+                     *       "min_qty": 0,
+                     *       "unit_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "qty_on_hand": 3,
+                     *       "low_stock": true,
+                     *       "label_code": "R12"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Consumable"];
                 };
             };
@@ -15701,6 +18565,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Toner HP 59A",
+                 *       "model_number": "7440"
+                 *     }
+                 */
                 "application/json": components["schemas"]["ConsumableUpdate"];
             };
         };
@@ -15717,6 +18587,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "name": "Toner HP 59A",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "model_number": "7440",
+                     *       "unit": "each",
+                     *       "min_qty": 0,
+                     *       "unit_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "qty_on_hand": 3,
+                     *       "low_stock": true,
+                     *       "label_code": "R12"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Consumable"];
                 };
             };
@@ -15763,6 +18658,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "consumable_id": "0193c1a0-c477-7eb8-8afc-c59d7ff5f901",
+                     *           "qty_delta": 3,
+                     *           "reason": "receive",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "note": "Loan for the exam week.",
+                     *           "balance_after": 1,
+                     *           "by_user_id": "0193c1a0-73ea-7467-8b18-c86c05770dd1",
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "consumable_name": "Toner HP 59A",
+                     *           "person_name": "Maria Lopez"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["StockMovementList"];
                 };
             };
@@ -15815,6 +18734,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "consumable_id": "0193c1a0-c477-7eb8-8afc-c59d7ff5f901",
+                     *       "qty_delta": 3,
+                     *       "reason": "receive",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "note": "Loan for the exam week.",
+                     *       "balance_after": 1,
+                     *       "by_user_id": "0193c1a0-73ea-7467-8b18-c86c05770dd1",
+                     *       "at": "2026-12-08T09:30:00Z",
+                     *       "consumable_name": "Toner HP 59A",
+                     *       "person_name": "Maria Lopez"
+                     *     }
+                     */
                     "application/json": components["schemas"]["StockMovement"];
                 };
             };
@@ -15880,6 +18814,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *           "key": "warranty_tier",
+                     *           "label": "Warranty tier",
+                     *           "data_type": "text",
+                     *           "required": false,
+                     *           "options": [
+                     *             {
+                     *               "value": "Warranty tier value",
+                     *               "label": "Warranty tier"
+                     *             }
+                     *           ],
+                     *           "validation": {},
+                     *           "help_text": "Gold, silver or bronze, as on the purchase order.",
+                     *           "position": 0,
+                     *           "show_in_list": false
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["CustomFieldDefList"];
                 };
             };
@@ -15904,6 +18870,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "key": "warranty_tier",
+                 *       "label": "Warranty tier",
+                 *       "data_type": "text"
+                 *     }
+                 */
                 "application/json": components["schemas"]["CustomFieldDefCreate"];
             };
         };
@@ -15921,6 +18894,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "key": "warranty_tier",
+                     *       "label": "Warranty tier",
+                     *       "data_type": "text",
+                     *       "required": false,
+                     *       "options": [
+                     *         {
+                     *           "value": "Warranty tier value",
+                     *           "label": "Warranty tier"
+                     *         }
+                     *       ],
+                     *       "validation": {},
+                     *       "help_text": "Gold, silver or bronze, as on the purchase order.",
+                     *       "position": 0,
+                     *       "show_in_list": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["CustomFieldDef"];
                 };
             };
@@ -15956,6 +18952,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "key": "warranty_tier",
+                     *       "label": "Warranty tier",
+                     *       "data_type": "text",
+                     *       "required": false,
+                     *       "options": [
+                     *         {
+                     *           "value": "Warranty tier value",
+                     *           "label": "Warranty tier"
+                     *         }
+                     *       ],
+                     *       "validation": {},
+                     *       "help_text": "Gold, silver or bronze, as on the purchase order.",
+                     *       "position": 0,
+                     *       "show_in_list": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["CustomFieldDef"];
                 };
             };
@@ -16026,6 +19045,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "label": "Warranty tier",
+                 *       "help_text": "Gold, silver or bronze, as on the purchase order."
+                 *     }
+                 */
                 "application/json": components["schemas"]["CustomFieldDefUpdate"];
             };
         };
@@ -16042,6 +19067,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "key": "warranty_tier",
+                     *       "label": "Warranty tier",
+                     *       "data_type": "text",
+                     *       "required": false,
+                     *       "options": [
+                     *         {
+                     *           "value": "Warranty tier value",
+                     *           "label": "Warranty tier"
+                     *         }
+                     *       ],
+                     *       "validation": {},
+                     *       "help_text": "Gold, silver or bronze, as on the purchase order.",
+                     *       "position": 0,
+                     *       "show_in_list": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["CustomFieldDef"];
                 };
             };
@@ -16076,6 +19124,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "event_type": "asset.checked_out",
+                     *           "summary": "Example summary",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "asset_tag": "LAP-00042",
+                     *           "asset_name": "Latitude 7440",
+                     *           "actor_name": "Ana Silva"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["DashboardActivity"];
                 };
             };
@@ -16104,6 +19168,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "as_of": "2026-12-08T09:30:00Z",
+                     *       "total": 3,
+                     *       "by_status": [
+                     *         {
+                     *           "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *           "name": "Example",
+                     *           "color": "#0F766E",
+                     *           "state_type": "Example state type",
+                     *           "count": 3
+                     *         }
+                     *       ],
+                     *       "by_category": [
+                     *         {
+                     *           "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *           "name": "Example",
+                     *           "count": 3
+                     *         }
+                     *       ],
+                     *       "by_location": [
+                     *         {
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *           "name": "Example",
+                     *           "count": 3
+                     *         }
+                     *       ],
+                     *       "other": {
+                     *         "categories": 1,
+                     *         "locations": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["DashboardCounts"];
                 };
             };
@@ -16135,6 +19232,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "days": 14,
+                     *       "warranties": {
+                     *         "count": 3,
+                     *         "items": [
+                     *           {
+                     *             "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *             "asset_tag": "LAP-00042",
+                     *             "name": "Example",
+                     *             "warranty_end": "2027-06-30",
+                     *             "days_left": 14
+                     *           }
+                     *         ]
+                     *       },
+                     *       "licenses": {
+                     *         "count": 3,
+                     *         "items": [
+                     *           {
+                     *             "license_id": "0193c1a0-83f9-7f2d-8bd2-6093047c2123",
+                     *             "name": "Example",
+                     *             "expiration_date": "2027-06-30",
+                     *             "days_left": 14,
+                     *             "seats": 60
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["DashboardExpiring"];
                 };
             };
@@ -16164,6 +19290,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "count": 3,
+                     *       "items": [
+                     *         {
+                     *           "kind": "consumable",
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Example",
+                     *           "quantity": 3,
+                     *           "minimum": 3
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["DashboardLowStock"];
                 };
             };
@@ -16192,6 +19332,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "count": 3,
+                     *       "items": [
+                     *         {
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "asset_tag": "LAP-00042",
+                     *           "name": "Example",
+                     *           "holder_name": "Maria Lopez",
+                     *           "holder_type": "person",
+                     *           "expected_return": "2027-06-30",
+                     *           "days_overdue": 14,
+                     *           "loan": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["DashboardOverdue"];
                 };
             };
@@ -16227,6 +19384,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "status": "queued",
+                     *           "phase": "Example phase",
+                     *           "progress": 1,
+                     *           "counts": {
+                     *             "example": 3
+                     *           },
+                     *           "file_count": 3,
+                     *           "size_bytes": 1048576,
+                     *           "filename": "invoice-2026-118.pdf",
+                     *           "error": null,
+                     *           "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *           "requested_by_name": "Ana Silva",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "started_at": "2026-12-08T09:30:00Z",
+                     *           "completed_at": null,
+                     *           "expires_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["DataExportList"];
                 };
             };
@@ -16261,6 +19448,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "status": "queued",
+                     *       "phase": "Example phase",
+                     *       "progress": 1,
+                     *       "counts": {
+                     *         "example": 3
+                     *       },
+                     *       "file_count": 3,
+                     *       "size_bytes": 1048576,
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "error": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "requested_by_name": "Ana Silva",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "completed_at": null,
+                     *       "expires_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["DataExport"];
                 };
             };
@@ -16329,6 +19537,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "status": "queued",
+                     *       "phase": "Example phase",
+                     *       "progress": 1,
+                     *       "counts": {
+                     *         "example": 3
+                     *       },
+                     *       "file_count": 3,
+                     *       "size_bytes": 1048576,
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "error": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "requested_by_name": "Ana Silva",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "completed_at": null,
+                     *       "expires_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["DataExport"];
                 };
             };
@@ -16367,6 +19596,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "expires_at": "2026-12-08T09:30:00Z",
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "size_bytes": 1048576
+                     *     }
+                     */
                     "application/json": components["schemas"]["DataExportDownload"];
                 };
             };
@@ -16428,6 +19665,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "name": "Science",
+                     *           "code": "R12",
+                     *           "description": "Laptops for the science department.",
+                     *           "manager_person_id": "0193c1a0-ed99-7f19-89db-8617a6f8bbcf",
+                     *           "manager_name": "Ana Silva",
+                     *           "person_count": 3,
+                     *           "asset_count": 3
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["DepartmentList"];
                 };
             };
@@ -16452,6 +19713,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Science"
+                 *     }
+                 */
                 "application/json": components["schemas"]["DepartmentCreate"];
             };
         };
@@ -16469,6 +19735,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Science",
+                     *       "code": "R12",
+                     *       "description": "Laptops for the science department.",
+                     *       "manager_person_id": "0193c1a0-ed99-7f19-89db-8617a6f8bbcf",
+                     *       "manager_name": "Ana Silva",
+                     *       "person_count": 3,
+                     *       "asset_count": 3
+                     *     }
+                     */
                     "application/json": components["schemas"]["Department"];
                 };
             };
@@ -16504,6 +19785,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Science",
+                     *       "code": "R12",
+                     *       "description": "Laptops for the science department.",
+                     *       "manager_person_id": "0193c1a0-ed99-7f19-89db-8617a6f8bbcf",
+                     *       "manager_name": "Ana Silva",
+                     *       "person_count": 3,
+                     *       "asset_count": 3
+                     *     }
+                     */
                     "application/json": components["schemas"]["Department"];
                 };
             };
@@ -16579,6 +19875,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Science",
+                 *       "code": "R12"
+                 *     }
+                 */
                 "application/json": components["schemas"]["DepartmentUpdate"];
             };
         };
@@ -16595,6 +19897,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Science",
+                     *       "code": "R12",
+                     *       "description": "Laptops for the science department.",
+                     *       "manager_person_id": "0193c1a0-ed99-7f19-89db-8617a6f8bbcf",
+                     *       "manager_name": "Ana Silva",
+                     *       "person_count": 3,
+                     *       "asset_count": 3
+                     *     }
+                     */
                     "application/json": components["schemas"]["Department"];
                 };
             };
@@ -16636,6 +19953,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "resource": "assets",
+                     *           "format": "csv",
+                     *           "status": "queued",
+                     *           "filters": {},
+                     *           "row_count": 3,
+                     *           "size_bytes": 1048576,
+                     *           "filename": "invoice-2026-118.pdf",
+                     *           "error": null,
+                     *           "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "started_at": "2026-12-08T09:30:00Z",
+                     *           "completed_at": null,
+                     *           "expires_at": "2026-12-08T09:30:00Z",
+                     *           "download_url": "https://files.example.org/download/abc",
+                     *           "download_expires_at": "2026-12-08T09:30:00Z",
+                     *           "columns": [
+                     *             "Serial number"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ExportList"];
                 };
             };
@@ -16660,6 +20009,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "resource": "assets"
+                 *     }
+                 */
                 "application/json": components["schemas"]["ExportCreate"];
             };
         };
@@ -16674,6 +20028,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "resource": "assets",
+                     *       "format": "csv",
+                     *       "status": "queued",
+                     *       "filters": {},
+                     *       "row_count": 3,
+                     *       "size_bytes": 1048576,
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "error": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "completed_at": null,
+                     *       "expires_at": "2026-12-08T09:30:00Z",
+                     *       "download_url": "https://files.example.org/download/abc",
+                     *       "download_expires_at": "2026-12-08T09:30:00Z",
+                     *       "columns": [
+                     *         "Serial number"
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["Export"];
                 };
             };
@@ -16726,6 +20103,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "resource": "assets",
+                     *       "format": "csv",
+                     *       "status": "queued",
+                     *       "filters": {},
+                     *       "row_count": 3,
+                     *       "size_bytes": 1048576,
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "error": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "completed_at": null,
+                     *       "expires_at": "2026-12-08T09:30:00Z",
+                     *       "download_url": "https://files.example.org/download/abc",
+                     *       "download_expires_at": "2026-12-08T09:30:00Z",
+                     *       "columns": [
+                     *         "Serial number"
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["Export"];
                 };
             };
@@ -16965,6 +20365,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "ok",
+                     *       "checks": {
+                     *         "db": {
+                     *           "status": "ok",
+                     *           "latencyMs": 1.5,
+                     *           "error": "The endpoint answered 500."
+                     *         }
+                     *       },
+                     *       "uptimeSeconds": 1.5
+                     *     }
+                     */
                     "application/json": components["schemas"]["HealthResponse"];
                 };
             };
@@ -17007,6 +20420,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Chromebook export",
+                     *           "description": "Laptops for the science department.",
+                     *           "entity_type": "asset",
+                     *           "columns": [
+                     *             {
+                     *               "header": "Serial number",
+                     *               "target": "Chromebook export target",
+                     *               "date_format": "auto",
+                     *               "currency": "EUR"
+                     *             }
+                     *           ],
+                     *           "options": {
+                     *             "match_on": "auto",
+                     *             "on_match": "skip",
+                     *             "blank_cells": "ignore",
+                     *             "date_format": "auto",
+                     *             "number_format": "auto",
+                     *             "default_currency": "EUR",
+                     *             "external_source": "snipeit",
+                     *             "references": {
+                     *               "example": "create"
+                     *             },
+                     *             "defaults": {
+                     *               "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *               "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *               "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *               "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *               "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *             },
+                     *             "location_kind": "site",
+                     *             "assign": true,
+                     *             "detect_changes": true
+                     *           },
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportTemplateList"];
                 };
             };
@@ -17031,6 +20494,22 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Chromebook export",
+                 *       "entity_type": "asset",
+                 *       "columns": [
+                 *         {
+                 *           "header": "Serial Number",
+                 *           "target": "serial"
+                 *         },
+                 *         {
+                 *           "header": "Asset Tag",
+                 *           "target": "asset_tag"
+                 *         }
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["ImportTemplateCreate"];
             };
         };
@@ -17047,6 +20526,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Chromebook export",
+                     *       "description": "Laptops for the science department.",
+                     *       "entity_type": "asset",
+                     *       "columns": [
+                     *         {
+                     *           "header": "Serial number",
+                     *           "target": "Chromebook export target",
+                     *           "date_format": "auto",
+                     *           "currency": "EUR"
+                     *         }
+                     *       ],
+                     *       "options": {
+                     *         "match_on": "auto",
+                     *         "on_match": "skip",
+                     *         "blank_cells": "ignore",
+                     *         "date_format": "auto",
+                     *         "number_format": "auto",
+                     *         "default_currency": "EUR",
+                     *         "external_source": "snipeit",
+                     *         "references": {
+                     *           "example": "create"
+                     *         },
+                     *         "defaults": {
+                     *           "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *           "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *           "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *           "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *           "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *         },
+                     *         "location_kind": "site",
+                     *         "assign": true,
+                     *         "detect_changes": true
+                     *       },
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportTemplate"];
                 };
             };
@@ -17082,6 +20602,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Chromebook export",
+                     *       "description": "Laptops for the science department.",
+                     *       "entity_type": "asset",
+                     *       "columns": [
+                     *         {
+                     *           "header": "Serial number",
+                     *           "target": "Chromebook export target",
+                     *           "date_format": "auto",
+                     *           "currency": "EUR"
+                     *         }
+                     *       ],
+                     *       "options": {
+                     *         "match_on": "auto",
+                     *         "on_match": "skip",
+                     *         "blank_cells": "ignore",
+                     *         "date_format": "auto",
+                     *         "number_format": "auto",
+                     *         "default_currency": "EUR",
+                     *         "external_source": "snipeit",
+                     *         "references": {
+                     *           "example": "create"
+                     *         },
+                     *         "defaults": {
+                     *           "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *           "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *           "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *           "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *           "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *         },
+                     *         "location_kind": "site",
+                     *         "assign": true,
+                     *         "detect_changes": true
+                     *       },
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportTemplate"];
                 };
             };
@@ -17151,6 +20712,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Chromebook export",
+                 *       "description": "Laptops for the science department."
+                 *     }
+                 */
                 "application/json": components["schemas"]["ImportTemplateUpdate"];
             };
         };
@@ -17167,6 +20734,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Chromebook export",
+                     *       "description": "Laptops for the science department.",
+                     *       "entity_type": "asset",
+                     *       "columns": [
+                     *         {
+                     *           "header": "Serial number",
+                     *           "target": "Chromebook export target",
+                     *           "date_format": "auto",
+                     *           "currency": "EUR"
+                     *         }
+                     *       ],
+                     *       "options": {
+                     *         "match_on": "auto",
+                     *         "on_match": "skip",
+                     *         "blank_cells": "ignore",
+                     *         "date_format": "auto",
+                     *         "number_format": "auto",
+                     *         "default_currency": "EUR",
+                     *         "external_source": "snipeit",
+                     *         "references": {
+                     *           "example": "create"
+                     *         },
+                     *         "defaults": {
+                     *           "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *           "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *           "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *           "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *           "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *         },
+                     *         "location_kind": "site",
+                     *         "assign": true,
+                     *         "detect_changes": true
+                     *       },
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportTemplate"];
                 };
             };
@@ -17210,6 +20818,140 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "entity_type": "asset",
+                     *           "source": "csv",
+                     *           "preset_key": "assets",
+                     *           "state": "draft",
+                     *           "filename": "invoice-2026-118.pdf",
+                     *           "file_attachment_id": "0193c1a0-e620-7c1d-89a5-b33d39ddf0cd",
+                     *           "parse": {
+                     *             "format": "Chromebook export format",
+                     *             "encoding": "utf-8",
+                     *             "delimiter": ",",
+                     *             "sheet": "Chromebook export sheet",
+                     *             "sheets": [
+                     *               "Chromebook export sheet"
+                     *             ],
+                     *             "header_line": 1
+                     *           },
+                     *           "headers": [
+                     *             "Serial number"
+                     *           ],
+                     *           "mapping": {
+                     *             "columns": [
+                     *               {
+                     *                 "index": 1,
+                     *                 "target": "Chromebook export target",
+                     *                 "date_format": "auto",
+                     *                 "currency": "EUR"
+                     *               }
+                     *             ],
+                     *             "constants": {
+                     *               "example": "Chromebook export constants"
+                     *             }
+                     *           },
+                     *           "options": {
+                     *             "match_on": "auto",
+                     *             "on_match": "skip",
+                     *             "blank_cells": "ignore",
+                     *             "date_format": "auto",
+                     *             "number_format": "auto",
+                     *             "default_currency": "EUR",
+                     *             "external_source": "snipeit",
+                     *             "references": {
+                     *               "example": "create"
+                     *             },
+                     *             "defaults": {
+                     *               "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *               "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *               "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *               "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *               "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *             },
+                     *             "location_kind": "site",
+                     *             "assign": true,
+                     *             "detect_changes": true
+                     *           },
+                     *           "rows_total": 3,
+                     *           "counts": {
+                     *             "dry_run": {
+                     *               "create": 1,
+                     *               "update": 1,
+                     *               "skip": 1,
+                     *               "error": 1
+                     *             },
+                     *             "commit": {
+                     *               "created": 1,
+                     *               "updated": 1,
+                     *               "skipped": 1,
+                     *               "error": 1
+                     *             }
+                     *           },
+                     *           "progress": {
+                     *             "phase": "analyze",
+                     *             "processed": 1,
+                     *             "total": 3,
+                     *             "percent": 25
+                     *           },
+                     *           "dry_run_digest": "Chromebook export dry run digest",
+                     *           "dry_run_at": "2026-12-08T09:30:00Z",
+                     *           "committed_at": "2026-12-08T09:30:00Z",
+                     *           "started_at": "2026-12-08T09:30:00Z",
+                     *           "finished_at": null,
+                     *           "data_purged_at": null,
+                     *           "cancel_requested": true,
+                     *           "error": null,
+                     *           "summary": {},
+                     *           "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "profile": [
+                     *             {
+                     *               "index": 1,
+                     *               "header": "Serial number",
+                     *               "non_blank": 1,
+                     *               "blank": 1,
+                     *               "distinct": 1,
+                     *               "distinct_capped": true,
+                     *               "duplicates": 1,
+                     *               "type": "empty",
+                     *               "date_order": "iso",
+                     *               "max_length": 3,
+                     *               "samples": [
+                     *                 "Chromebook export sample"
+                     *               ],
+                     *               "currency_hint": "EUR"
+                     *             }
+                     *           ],
+                     *           "samples": [
+                     *             [
+                     *               "Chromebook export sample"
+                     *             ]
+                     *           ],
+                     *           "confidence": {
+                     *             "example": 1.5
+                     *           },
+                     *           "value_map": {
+                     *             "example": {
+                     *               "example": {
+                     *                 "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                     *               }
+                     *             }
+                     *           }
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportList"];
                 };
             };
@@ -17234,6 +20976,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "entity_type": "asset"
+                 *     }
+                 */
                 "application/json": components["schemas"]["ImportCreate"];
             };
         };
@@ -17250,6 +20997,131 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "entity_type": "asset",
+                     *       "source": "csv",
+                     *       "preset_key": "assets",
+                     *       "state": "draft",
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "file_attachment_id": "0193c1a0-e620-7c1d-89a5-b33d39ddf0cd",
+                     *       "parse": {
+                     *         "format": "Chromebook export format",
+                     *         "encoding": "utf-8",
+                     *         "delimiter": ",",
+                     *         "sheet": "Chromebook export sheet",
+                     *         "sheets": [
+                     *           "Chromebook export sheet"
+                     *         ],
+                     *         "header_line": 1
+                     *       },
+                     *       "headers": [
+                     *         "Serial number"
+                     *       ],
+                     *       "mapping": {
+                     *         "columns": [
+                     *           {
+                     *             "index": 1,
+                     *             "target": "Chromebook export target",
+                     *             "date_format": "auto",
+                     *             "currency": "EUR"
+                     *           }
+                     *         ],
+                     *         "constants": {
+                     *           "example": "Chromebook export constants"
+                     *         }
+                     *       },
+                     *       "options": {
+                     *         "match_on": "auto",
+                     *         "on_match": "skip",
+                     *         "blank_cells": "ignore",
+                     *         "date_format": "auto",
+                     *         "number_format": "auto",
+                     *         "default_currency": "EUR",
+                     *         "external_source": "snipeit",
+                     *         "references": {
+                     *           "example": "create"
+                     *         },
+                     *         "defaults": {
+                     *           "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *           "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *           "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *           "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *           "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *         },
+                     *         "location_kind": "site",
+                     *         "assign": true,
+                     *         "detect_changes": true
+                     *       },
+                     *       "rows_total": 3,
+                     *       "counts": {
+                     *         "dry_run": {
+                     *           "create": 1,
+                     *           "update": 1,
+                     *           "skip": 1,
+                     *           "error": 1
+                     *         },
+                     *         "commit": {
+                     *           "created": 1,
+                     *           "updated": 1,
+                     *           "skipped": 1,
+                     *           "error": 1
+                     *         }
+                     *       },
+                     *       "progress": {
+                     *         "phase": "analyze",
+                     *         "processed": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "dry_run_digest": "Chromebook export dry run digest",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "data_purged_at": null,
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "summary": {},
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "profile": [
+                     *         {
+                     *           "index": 1,
+                     *           "header": "Serial number",
+                     *           "non_blank": 1,
+                     *           "blank": 1,
+                     *           "distinct": 1,
+                     *           "distinct_capped": true,
+                     *           "duplicates": 1,
+                     *           "type": "empty",
+                     *           "date_order": "iso",
+                     *           "max_length": 3,
+                     *           "samples": [
+                     *             "Chromebook export sample"
+                     *           ],
+                     *           "currency_hint": "EUR"
+                     *         }
+                     *       ],
+                     *       "samples": [
+                     *         [
+                     *           "Chromebook export sample"
+                     *         ]
+                     *       ],
+                     *       "confidence": {
+                     *         "example": 1.5
+                     *       },
+                     *       "value_map": {
+                     *         "example": {
+                     *           "example": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                     *           }
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportJob"];
                 };
             };
@@ -17285,6 +21157,131 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "entity_type": "asset",
+                     *       "source": "csv",
+                     *       "preset_key": "assets",
+                     *       "state": "draft",
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "file_attachment_id": "0193c1a0-e620-7c1d-89a5-b33d39ddf0cd",
+                     *       "parse": {
+                     *         "format": "Chromebook export format",
+                     *         "encoding": "utf-8",
+                     *         "delimiter": ",",
+                     *         "sheet": "Chromebook export sheet",
+                     *         "sheets": [
+                     *           "Chromebook export sheet"
+                     *         ],
+                     *         "header_line": 1
+                     *       },
+                     *       "headers": [
+                     *         "Serial number"
+                     *       ],
+                     *       "mapping": {
+                     *         "columns": [
+                     *           {
+                     *             "index": 1,
+                     *             "target": "Chromebook export target",
+                     *             "date_format": "auto",
+                     *             "currency": "EUR"
+                     *           }
+                     *         ],
+                     *         "constants": {
+                     *           "example": "Chromebook export constants"
+                     *         }
+                     *       },
+                     *       "options": {
+                     *         "match_on": "auto",
+                     *         "on_match": "skip",
+                     *         "blank_cells": "ignore",
+                     *         "date_format": "auto",
+                     *         "number_format": "auto",
+                     *         "default_currency": "EUR",
+                     *         "external_source": "snipeit",
+                     *         "references": {
+                     *           "example": "create"
+                     *         },
+                     *         "defaults": {
+                     *           "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *           "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *           "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *           "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *           "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *         },
+                     *         "location_kind": "site",
+                     *         "assign": true,
+                     *         "detect_changes": true
+                     *       },
+                     *       "rows_total": 3,
+                     *       "counts": {
+                     *         "dry_run": {
+                     *           "create": 1,
+                     *           "update": 1,
+                     *           "skip": 1,
+                     *           "error": 1
+                     *         },
+                     *         "commit": {
+                     *           "created": 1,
+                     *           "updated": 1,
+                     *           "skipped": 1,
+                     *           "error": 1
+                     *         }
+                     *       },
+                     *       "progress": {
+                     *         "phase": "analyze",
+                     *         "processed": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "dry_run_digest": "Chromebook export dry run digest",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "data_purged_at": null,
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "summary": {},
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "profile": [
+                     *         {
+                     *           "index": 1,
+                     *           "header": "Serial number",
+                     *           "non_blank": 1,
+                     *           "blank": 1,
+                     *           "distinct": 1,
+                     *           "distinct_capped": true,
+                     *           "duplicates": 1,
+                     *           "type": "empty",
+                     *           "date_order": "iso",
+                     *           "max_length": 3,
+                     *           "samples": [
+                     *             "Chromebook export sample"
+                     *           ],
+                     *           "currency_hint": "EUR"
+                     *         }
+                     *       ],
+                     *       "samples": [
+                     *         [
+                     *           "Chromebook export sample"
+                     *         ]
+                     *       ],
+                     *       "confidence": {
+                     *         "example": 1.5
+                     *       },
+                     *       "value_map": {
+                     *         "example": {
+                     *           "example": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                     *           }
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportJob"];
                 };
             };
@@ -17314,6 +21311,14 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "options": {
+                 *         "match_on": "auto",
+                 *         "on_match": "skip"
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["ImportUpdate"];
             };
         };
@@ -17330,6 +21335,131 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "entity_type": "asset",
+                     *       "source": "csv",
+                     *       "preset_key": "assets",
+                     *       "state": "draft",
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "file_attachment_id": "0193c1a0-e620-7c1d-89a5-b33d39ddf0cd",
+                     *       "parse": {
+                     *         "format": "Chromebook export format",
+                     *         "encoding": "utf-8",
+                     *         "delimiter": ",",
+                     *         "sheet": "Chromebook export sheet",
+                     *         "sheets": [
+                     *           "Chromebook export sheet"
+                     *         ],
+                     *         "header_line": 1
+                     *       },
+                     *       "headers": [
+                     *         "Serial number"
+                     *       ],
+                     *       "mapping": {
+                     *         "columns": [
+                     *           {
+                     *             "index": 1,
+                     *             "target": "Chromebook export target",
+                     *             "date_format": "auto",
+                     *             "currency": "EUR"
+                     *           }
+                     *         ],
+                     *         "constants": {
+                     *           "example": "Chromebook export constants"
+                     *         }
+                     *       },
+                     *       "options": {
+                     *         "match_on": "auto",
+                     *         "on_match": "skip",
+                     *         "blank_cells": "ignore",
+                     *         "date_format": "auto",
+                     *         "number_format": "auto",
+                     *         "default_currency": "EUR",
+                     *         "external_source": "snipeit",
+                     *         "references": {
+                     *           "example": "create"
+                     *         },
+                     *         "defaults": {
+                     *           "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *           "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *           "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *           "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *           "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *         },
+                     *         "location_kind": "site",
+                     *         "assign": true,
+                     *         "detect_changes": true
+                     *       },
+                     *       "rows_total": 3,
+                     *       "counts": {
+                     *         "dry_run": {
+                     *           "create": 1,
+                     *           "update": 1,
+                     *           "skip": 1,
+                     *           "error": 1
+                     *         },
+                     *         "commit": {
+                     *           "created": 1,
+                     *           "updated": 1,
+                     *           "skipped": 1,
+                     *           "error": 1
+                     *         }
+                     *       },
+                     *       "progress": {
+                     *         "phase": "analyze",
+                     *         "processed": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "dry_run_digest": "Chromebook export dry run digest",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "data_purged_at": null,
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "summary": {},
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "profile": [
+                     *         {
+                     *           "index": 1,
+                     *           "header": "Serial number",
+                     *           "non_blank": 1,
+                     *           "blank": 1,
+                     *           "distinct": 1,
+                     *           "distinct_capped": true,
+                     *           "duplicates": 1,
+                     *           "type": "empty",
+                     *           "date_order": "iso",
+                     *           "max_length": 3,
+                     *           "samples": [
+                     *             "Chromebook export sample"
+                     *           ],
+                     *           "currency_hint": "EUR"
+                     *         }
+                     *       ],
+                     *       "samples": [
+                     *         [
+                     *           "Chromebook export sample"
+                     *         ]
+                     *       ],
+                     *       "confidence": {
+                     *         "example": 1.5
+                     *       },
+                     *       "value_map": {
+                     *         "example": {
+                     *           "example": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                     *           }
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportJob"];
                 };
             };
@@ -17378,6 +21508,14 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "parse": {
+                 *         "encoding": "utf-8",
+                 *         "delimiter": ","
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["ImportAnalyze"];
             };
         };
@@ -17391,6 +21529,131 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "entity_type": "asset",
+                     *       "source": "csv",
+                     *       "preset_key": "assets",
+                     *       "state": "draft",
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "file_attachment_id": "0193c1a0-e620-7c1d-89a5-b33d39ddf0cd",
+                     *       "parse": {
+                     *         "format": "Chromebook export format",
+                     *         "encoding": "utf-8",
+                     *         "delimiter": ",",
+                     *         "sheet": "Chromebook export sheet",
+                     *         "sheets": [
+                     *           "Chromebook export sheet"
+                     *         ],
+                     *         "header_line": 1
+                     *       },
+                     *       "headers": [
+                     *         "Serial number"
+                     *       ],
+                     *       "mapping": {
+                     *         "columns": [
+                     *           {
+                     *             "index": 1,
+                     *             "target": "Chromebook export target",
+                     *             "date_format": "auto",
+                     *             "currency": "EUR"
+                     *           }
+                     *         ],
+                     *         "constants": {
+                     *           "example": "Chromebook export constants"
+                     *         }
+                     *       },
+                     *       "options": {
+                     *         "match_on": "auto",
+                     *         "on_match": "skip",
+                     *         "blank_cells": "ignore",
+                     *         "date_format": "auto",
+                     *         "number_format": "auto",
+                     *         "default_currency": "EUR",
+                     *         "external_source": "snipeit",
+                     *         "references": {
+                     *           "example": "create"
+                     *         },
+                     *         "defaults": {
+                     *           "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *           "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *           "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *           "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *           "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *         },
+                     *         "location_kind": "site",
+                     *         "assign": true,
+                     *         "detect_changes": true
+                     *       },
+                     *       "rows_total": 3,
+                     *       "counts": {
+                     *         "dry_run": {
+                     *           "create": 1,
+                     *           "update": 1,
+                     *           "skip": 1,
+                     *           "error": 1
+                     *         },
+                     *         "commit": {
+                     *           "created": 1,
+                     *           "updated": 1,
+                     *           "skipped": 1,
+                     *           "error": 1
+                     *         }
+                     *       },
+                     *       "progress": {
+                     *         "phase": "analyze",
+                     *         "processed": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "dry_run_digest": "Chromebook export dry run digest",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "data_purged_at": null,
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "summary": {},
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "profile": [
+                     *         {
+                     *           "index": 1,
+                     *           "header": "Serial number",
+                     *           "non_blank": 1,
+                     *           "blank": 1,
+                     *           "distinct": 1,
+                     *           "distinct_capped": true,
+                     *           "duplicates": 1,
+                     *           "type": "empty",
+                     *           "date_order": "iso",
+                     *           "max_length": 3,
+                     *           "samples": [
+                     *             "Chromebook export sample"
+                     *           ],
+                     *           "currency_hint": "EUR"
+                     *         }
+                     *       ],
+                     *       "samples": [
+                     *         [
+                     *           "Chromebook export sample"
+                     *         ]
+                     *       ],
+                     *       "confidence": {
+                     *         "example": 1.5
+                     *       },
+                     *       "value_map": {
+                     *         "example": {
+                     *           "example": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                     *           }
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportJob"];
                 };
             };
@@ -17459,6 +21722,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "template_id": "0193c1a0-51c3-7df7-8c7f-971daec7b3ed"
+                 *     }
+                 */
                 "application/json": components["schemas"]["ImportTemplateApply"];
             };
         };
@@ -17475,6 +21743,131 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "entity_type": "asset",
+                     *       "source": "csv",
+                     *       "preset_key": "assets",
+                     *       "state": "draft",
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "file_attachment_id": "0193c1a0-e620-7c1d-89a5-b33d39ddf0cd",
+                     *       "parse": {
+                     *         "format": "Chromebook export format",
+                     *         "encoding": "utf-8",
+                     *         "delimiter": ",",
+                     *         "sheet": "Chromebook export sheet",
+                     *         "sheets": [
+                     *           "Chromebook export sheet"
+                     *         ],
+                     *         "header_line": 1
+                     *       },
+                     *       "headers": [
+                     *         "Serial number"
+                     *       ],
+                     *       "mapping": {
+                     *         "columns": [
+                     *           {
+                     *             "index": 1,
+                     *             "target": "Chromebook export target",
+                     *             "date_format": "auto",
+                     *             "currency": "EUR"
+                     *           }
+                     *         ],
+                     *         "constants": {
+                     *           "example": "Chromebook export constants"
+                     *         }
+                     *       },
+                     *       "options": {
+                     *         "match_on": "auto",
+                     *         "on_match": "skip",
+                     *         "blank_cells": "ignore",
+                     *         "date_format": "auto",
+                     *         "number_format": "auto",
+                     *         "default_currency": "EUR",
+                     *         "external_source": "snipeit",
+                     *         "references": {
+                     *           "example": "create"
+                     *         },
+                     *         "defaults": {
+                     *           "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *           "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *           "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *           "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *           "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *         },
+                     *         "location_kind": "site",
+                     *         "assign": true,
+                     *         "detect_changes": true
+                     *       },
+                     *       "rows_total": 3,
+                     *       "counts": {
+                     *         "dry_run": {
+                     *           "create": 1,
+                     *           "update": 1,
+                     *           "skip": 1,
+                     *           "error": 1
+                     *         },
+                     *         "commit": {
+                     *           "created": 1,
+                     *           "updated": 1,
+                     *           "skipped": 1,
+                     *           "error": 1
+                     *         }
+                     *       },
+                     *       "progress": {
+                     *         "phase": "analyze",
+                     *         "processed": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "dry_run_digest": "Chromebook export dry run digest",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "data_purged_at": null,
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "summary": {},
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "profile": [
+                     *         {
+                     *           "index": 1,
+                     *           "header": "Serial number",
+                     *           "non_blank": 1,
+                     *           "blank": 1,
+                     *           "distinct": 1,
+                     *           "distinct_capped": true,
+                     *           "duplicates": 1,
+                     *           "type": "empty",
+                     *           "date_order": "iso",
+                     *           "max_length": 3,
+                     *           "samples": [
+                     *             "Chromebook export sample"
+                     *           ],
+                     *           "currency_hint": "EUR"
+                     *         }
+                     *       ],
+                     *       "samples": [
+                     *         [
+                     *           "Chromebook export sample"
+                     *         ]
+                     *       ],
+                     *       "confidence": {
+                     *         "example": 1.5
+                     *       },
+                     *       "value_map": {
+                     *         "example": {
+                     *           "example": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                     *           }
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportJob"];
                 };
             };
@@ -17531,6 +21924,131 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "entity_type": "asset",
+                     *       "source": "csv",
+                     *       "preset_key": "assets",
+                     *       "state": "draft",
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "file_attachment_id": "0193c1a0-e620-7c1d-89a5-b33d39ddf0cd",
+                     *       "parse": {
+                     *         "format": "Chromebook export format",
+                     *         "encoding": "utf-8",
+                     *         "delimiter": ",",
+                     *         "sheet": "Chromebook export sheet",
+                     *         "sheets": [
+                     *           "Chromebook export sheet"
+                     *         ],
+                     *         "header_line": 1
+                     *       },
+                     *       "headers": [
+                     *         "Serial number"
+                     *       ],
+                     *       "mapping": {
+                     *         "columns": [
+                     *           {
+                     *             "index": 1,
+                     *             "target": "Chromebook export target",
+                     *             "date_format": "auto",
+                     *             "currency": "EUR"
+                     *           }
+                     *         ],
+                     *         "constants": {
+                     *           "example": "Chromebook export constants"
+                     *         }
+                     *       },
+                     *       "options": {
+                     *         "match_on": "auto",
+                     *         "on_match": "skip",
+                     *         "blank_cells": "ignore",
+                     *         "date_format": "auto",
+                     *         "number_format": "auto",
+                     *         "default_currency": "EUR",
+                     *         "external_source": "snipeit",
+                     *         "references": {
+                     *           "example": "create"
+                     *         },
+                     *         "defaults": {
+                     *           "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *           "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *           "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *           "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *           "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *         },
+                     *         "location_kind": "site",
+                     *         "assign": true,
+                     *         "detect_changes": true
+                     *       },
+                     *       "rows_total": 3,
+                     *       "counts": {
+                     *         "dry_run": {
+                     *           "create": 1,
+                     *           "update": 1,
+                     *           "skip": 1,
+                     *           "error": 1
+                     *         },
+                     *         "commit": {
+                     *           "created": 1,
+                     *           "updated": 1,
+                     *           "skipped": 1,
+                     *           "error": 1
+                     *         }
+                     *       },
+                     *       "progress": {
+                     *         "phase": "analyze",
+                     *         "processed": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "dry_run_digest": "Chromebook export dry run digest",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "data_purged_at": null,
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "summary": {},
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "profile": [
+                     *         {
+                     *           "index": 1,
+                     *           "header": "Serial number",
+                     *           "non_blank": 1,
+                     *           "blank": 1,
+                     *           "distinct": 1,
+                     *           "distinct_capped": true,
+                     *           "duplicates": 1,
+                     *           "type": "empty",
+                     *           "date_order": "iso",
+                     *           "max_length": 3,
+                     *           "samples": [
+                     *             "Chromebook export sample"
+                     *           ],
+                     *           "currency_hint": "EUR"
+                     *         }
+                     *       ],
+                     *       "samples": [
+                     *         [
+                     *           "Chromebook export sample"
+                     *         ]
+                     *       ],
+                     *       "confidence": {
+                     *         "example": 1.5
+                     *       },
+                     *       "value_map": {
+                     *         "example": {
+                     *           "example": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                     *           }
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportJob"];
                 };
             };
@@ -17577,6 +22095,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "dry_run_digest": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+                 *     }
+                 */
                 "application/json": components["schemas"]["ImportCommit"];
             };
         };
@@ -17591,6 +22114,131 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "entity_type": "asset",
+                     *       "source": "csv",
+                     *       "preset_key": "assets",
+                     *       "state": "draft",
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "file_attachment_id": "0193c1a0-e620-7c1d-89a5-b33d39ddf0cd",
+                     *       "parse": {
+                     *         "format": "Chromebook export format",
+                     *         "encoding": "utf-8",
+                     *         "delimiter": ",",
+                     *         "sheet": "Chromebook export sheet",
+                     *         "sheets": [
+                     *           "Chromebook export sheet"
+                     *         ],
+                     *         "header_line": 1
+                     *       },
+                     *       "headers": [
+                     *         "Serial number"
+                     *       ],
+                     *       "mapping": {
+                     *         "columns": [
+                     *           {
+                     *             "index": 1,
+                     *             "target": "Chromebook export target",
+                     *             "date_format": "auto",
+                     *             "currency": "EUR"
+                     *           }
+                     *         ],
+                     *         "constants": {
+                     *           "example": "Chromebook export constants"
+                     *         }
+                     *       },
+                     *       "options": {
+                     *         "match_on": "auto",
+                     *         "on_match": "skip",
+                     *         "blank_cells": "ignore",
+                     *         "date_format": "auto",
+                     *         "number_format": "auto",
+                     *         "default_currency": "EUR",
+                     *         "external_source": "snipeit",
+                     *         "references": {
+                     *           "example": "create"
+                     *         },
+                     *         "defaults": {
+                     *           "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *           "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *           "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *           "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *           "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *         },
+                     *         "location_kind": "site",
+                     *         "assign": true,
+                     *         "detect_changes": true
+                     *       },
+                     *       "rows_total": 3,
+                     *       "counts": {
+                     *         "dry_run": {
+                     *           "create": 1,
+                     *           "update": 1,
+                     *           "skip": 1,
+                     *           "error": 1
+                     *         },
+                     *         "commit": {
+                     *           "created": 1,
+                     *           "updated": 1,
+                     *           "skipped": 1,
+                     *           "error": 1
+                     *         }
+                     *       },
+                     *       "progress": {
+                     *         "phase": "analyze",
+                     *         "processed": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "dry_run_digest": "Chromebook export dry run digest",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "data_purged_at": null,
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "summary": {},
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "profile": [
+                     *         {
+                     *           "index": 1,
+                     *           "header": "Serial number",
+                     *           "non_blank": 1,
+                     *           "blank": 1,
+                     *           "distinct": 1,
+                     *           "distinct_capped": true,
+                     *           "duplicates": 1,
+                     *           "type": "empty",
+                     *           "date_order": "iso",
+                     *           "max_length": 3,
+                     *           "samples": [
+                     *             "Chromebook export sample"
+                     *           ],
+                     *           "currency_hint": "EUR"
+                     *         }
+                     *       ],
+                     *       "samples": [
+                     *         [
+                     *           "Chromebook export sample"
+                     *         ]
+                     *       ],
+                     *       "confidence": {
+                     *         "example": 1.5
+                     *       },
+                     *       "value_map": {
+                     *         "example": {
+                     *           "example": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                     *           }
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportJob"];
                 };
             };
@@ -17686,6 +22334,131 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "entity_type": "asset",
+                     *       "source": "csv",
+                     *       "preset_key": "assets",
+                     *       "state": "draft",
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "file_attachment_id": "0193c1a0-e620-7c1d-89a5-b33d39ddf0cd",
+                     *       "parse": {
+                     *         "format": "Chromebook export format",
+                     *         "encoding": "utf-8",
+                     *         "delimiter": ",",
+                     *         "sheet": "Chromebook export sheet",
+                     *         "sheets": [
+                     *           "Chromebook export sheet"
+                     *         ],
+                     *         "header_line": 1
+                     *       },
+                     *       "headers": [
+                     *         "Serial number"
+                     *       ],
+                     *       "mapping": {
+                     *         "columns": [
+                     *           {
+                     *             "index": 1,
+                     *             "target": "Chromebook export target",
+                     *             "date_format": "auto",
+                     *             "currency": "EUR"
+                     *           }
+                     *         ],
+                     *         "constants": {
+                     *           "example": "Chromebook export constants"
+                     *         }
+                     *       },
+                     *       "options": {
+                     *         "match_on": "auto",
+                     *         "on_match": "skip",
+                     *         "blank_cells": "ignore",
+                     *         "date_format": "auto",
+                     *         "number_format": "auto",
+                     *         "default_currency": "EUR",
+                     *         "external_source": "snipeit",
+                     *         "references": {
+                     *           "example": "create"
+                     *         },
+                     *         "defaults": {
+                     *           "category": "0193c1a0-8090-7c27-81e3-b32b156152c5",
+                     *           "status": "0193c1a0-9607-795c-84b8-0b5d45a1b2ec",
+                     *           "location": "0193c1a0-c2ba-75c4-88c9-e74afdef56b8",
+                     *           "department": "0193c1a0-bb4e-7eae-8012-12a95b6030d4",
+                     *           "vendor": "0193c1a0-1749-72fe-8866-910ea4ad0460"
+                     *         },
+                     *         "location_kind": "site",
+                     *         "assign": true,
+                     *         "detect_changes": true
+                     *       },
+                     *       "rows_total": 3,
+                     *       "counts": {
+                     *         "dry_run": {
+                     *           "create": 1,
+                     *           "update": 1,
+                     *           "skip": 1,
+                     *           "error": 1
+                     *         },
+                     *         "commit": {
+                     *           "created": 1,
+                     *           "updated": 1,
+                     *           "skipped": 1,
+                     *           "error": 1
+                     *         }
+                     *       },
+                     *       "progress": {
+                     *         "phase": "analyze",
+                     *         "processed": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "dry_run_digest": "Chromebook export dry run digest",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "data_purged_at": null,
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "summary": {},
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "profile": [
+                     *         {
+                     *           "index": 1,
+                     *           "header": "Serial number",
+                     *           "non_blank": 1,
+                     *           "blank": 1,
+                     *           "distinct": 1,
+                     *           "distinct_capped": true,
+                     *           "duplicates": 1,
+                     *           "type": "empty",
+                     *           "date_order": "iso",
+                     *           "max_length": 3,
+                     *           "samples": [
+                     *             "Chromebook export sample"
+                     *           ],
+                     *           "currency_hint": "EUR"
+                     *         }
+                     *       ],
+                     *       "samples": [
+                     *         [
+                     *           "Chromebook export sample"
+                     *         ]
+                     *       ],
+                     *       "confidence": {
+                     *         "example": 1.5
+                     *       },
+                     *       "value_map": {
+                     *         "example": {
+                     *           "example": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                     *           }
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportJob"];
                 };
             };
@@ -17777,6 +22550,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example asset_tag,name,serial
+                     *     LAP-00042,Latitude 7440 (room 12),5CG2481XYZ
+                     */
                     "text/csv": string;
                 };
             };
@@ -17790,8 +22567,8 @@ export interface operations {
     listImportRows: {
         parameters: {
             query?: {
-                /** @description Page size. */
-                limit?: components["parameters"]["Limit"];
+                /** @description Page size (rows of the file). */
+                limit?: number;
                 /** @description Opaque cursor from `page.next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Defaults to the latest phase. */
@@ -17820,6 +22597,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "row_no": 1,
+                     *           "line_no": 1,
+                     *           "phase": "dry_run",
+                     *           "outcome": "Chromebook export outcome",
+                     *           "plan": "create",
+                     *           "result": "created",
+                     *           "entity_id": "0193c1a0-01bb-761f-8876-70fd937c4037",
+                     *           "created_id": "0193c1a0-0464-7fef-80bc-8ad09d55e996",
+                     *           "duplicate_of": null,
+                     *           "errors": [
+                     *             {
+                     *               "field": "asset_tag",
+                     *               "message": "Delivered.",
+                     *               "code": "R12"
+                     *             }
+                     *           ],
+                     *           "warnings": [
+                     *             {
+                     *               "field": "asset_tag",
+                     *               "message": "Delivered.",
+                     *               "code": "R12"
+                     *             }
+                     *           ],
+                     *           "source": {
+                     *             "example": "Chromebook export source"
+                     *           },
+                     *           "mapped": {},
+                     *           "before_image": {}
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportRowList"];
                 };
             };
@@ -17860,6 +22678,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "field": "category",
+                     *       "column": "Serial number",
+                     *       "distinct": 1,
+                     *       "data": [
+                     *         {
+                     *           "value": "Chromebook export value",
+                     *           "count": 3,
+                     *           "suggestion": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "name": "Chromebook export"
+                     *           },
+                     *           "issue": {
+                     *             "code": "R12",
+                     *             "message": "Delivered.",
+                     *             "rows": 1,
+                     *             "categories": [
+                     *               "Chromebook export categorie"
+                     *             ]
+                     *           },
+                     *           "entry": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportValues"];
                 };
             };
@@ -17891,6 +22737,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "key": "warranty_tier",
+                     *           "label": "Warranty tier",
+                     *           "description": "Laptops for the science department.",
+                     *           "entity_type": "asset",
+                     *           "source": "csv",
+                     *           "notes": [
+                     *             "Loan for the exam week."
+                     *           ],
+                     *           "sets_up": {
+                     *             "category": "Chromebook export category",
+                     *             "custom_fields": [
+                     *               "Chromebook export custom field"
+                     *             ]
+                     *           },
+                     *           "columns": [
+                     *             {
+                     *               "column": "Serial number",
+                     *               "target": "Chromebook export target",
+                     *               "description": "Laptops for the science department.",
+                     *               "required": "Chromebook export required",
+                     *               "example": "Chromebook export example"
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["ImportPresetList"];
                 };
             };
@@ -17924,6 +22801,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example asset_tag,name,serial
+                     *     LAP-00042,Latitude 7440 (room 12),5CG2481XYZ
+                     */
                     "text/csv": string;
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
@@ -17960,6 +22841,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "provider": "snipeit",
+                     *           "label": "Warranty tier",
+                     *           "base_url": "https://snipeit.example.org",
+                     *           "has_credential": true,
+                     *           "saved": true,
+                     *           "rate_per_minute": 3,
+                     *           "page_size": 3,
+                     *           "last_tested_at": "2026-12-08T09:30:00Z",
+                     *           "last_test_ok": true,
+                     *           "last_test_detail": null,
+                     *           "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["IntegrationConnectionList"];
                 };
             };
@@ -18009,6 +22917,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "provider": "snipeit",
+                     *       "label": "Warranty tier",
+                     *       "base_url": "https://snipeit.example.org",
+                     *       "has_credential": true,
+                     *       "saved": true,
+                     *       "rate_per_minute": 3,
+                     *       "page_size": 3,
+                     *       "last_tested_at": "2026-12-08T09:30:00Z",
+                     *       "last_test_ok": true,
+                     *       "last_test_detail": null,
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["IntegrationConnection"];
                 };
             };
@@ -18044,6 +22970,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "provider": "snipeit",
+                     *       "label": "Warranty tier",
+                     *       "base_url": "https://snipeit.example.org",
+                     *       "has_credential": true,
+                     *       "saved": true,
+                     *       "rate_per_minute": 3,
+                     *       "page_size": 3,
+                     *       "last_tested_at": "2026-12-08T09:30:00Z",
+                     *       "last_test_ok": true,
+                     *       "last_test_detail": null,
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["IntegrationConnection"];
                 };
             };
@@ -18112,6 +23056,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "label": "Snipe-IT (old system)",
+                 *       "rate_per_minute": 120
+                 *     }
+                 */
                 "application/json": components["schemas"]["IntegrationConnectionUpdate"];
             };
         };
@@ -18128,6 +23078,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "provider": "snipeit",
+                     *       "label": "Warranty tier",
+                     *       "base_url": "https://snipeit.example.org",
+                     *       "has_credential": true,
+                     *       "saved": true,
+                     *       "rate_per_minute": 3,
+                     *       "page_size": 3,
+                     *       "last_tested_at": "2026-12-08T09:30:00Z",
+                     *       "last_test_ok": true,
+                     *       "last_test_detail": null,
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["IntegrationConnection"];
                 };
             };
@@ -18168,6 +23136,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "kind": "invalid-url",
+                     *       "message": "Delivered.",
+                     *       "assets_total": 3,
+                     *       "estimate": {
+                     *         "requests": 1,
+                     *         "minutes": 3,
+                     *         "history_requests": 1,
+                     *         "history_minutes": 3,
+                     *         "files_requests": 1,
+                     *         "files_minutes": 3,
+                     *         "per_asset_history_minutes": 3,
+                     *         "exact": true
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["SnipeItTestResult"];
                 };
             };
@@ -18202,6 +23188,90 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "state": "fetching",
+                     *           "failed_phase": null,
+                     *           "connection_id": "0193c1a0-dfca-7538-83d1-da18808838b5",
+                     *           "base_url": "https://snipeit.example.org",
+                     *           "objects": [
+                     *             "custom_fields"
+                     *           ],
+                     *           "include_history": true,
+                     *           "include_files": true,
+                     *           "stage": "Example stage",
+                     *           "progress": {
+                     *             "phase": "fetch",
+                     *             "stage": "Example stage",
+                     *             "done": 1,
+                     *             "total": 3,
+                     *             "percent": 25
+                     *           },
+                     *           "counts": {
+                     *             "example": {
+                     *               "source": 1,
+                     *               "staged": 1,
+                     *               "plan": {
+                     *                 "create": 1,
+                     *                 "update": 1,
+                     *                 "skip": 1,
+                     *                 "error": 1
+                     *               },
+                     *               "result": {
+                     *                 "created": 1,
+                     *                 "updated": 1,
+                     *                 "skipped": 1,
+                     *                 "error": 1
+                     *               },
+                     *               "reasons": [
+                     *                 {
+                     *                   "phase": "fetch",
+                     *                   "code": "R12",
+                     *                   "message": "Delivered.",
+                     *                   "n": 1
+                     *                 }
+                     *               ]
+                     *             }
+                     *           },
+                     *           "child_imports": {
+                     *             "example": "0193c1a0-0167-7071-84fa-dcf6ff2d6bc6"
+                     *           },
+                     *           "estimate": {
+                     *             "requests": 1,
+                     *             "minutes": 3,
+                     *             "history_requests": 1,
+                     *             "history_minutes": 3,
+                     *             "files_requests": 1,
+                     *             "files_minutes": 3,
+                     *             "per_asset_history_minutes": 3,
+                     *             "exact": true
+                     *           },
+                     *           "requests_made": 1,
+                     *           "throttled": 1,
+                     *           "next_request_at": "2026-12-08T09:30:00Z",
+                     *           "dry_run_digest": "Example dry run digest",
+                     *           "cancel_requested": true,
+                     *           "error": null,
+                     *           "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *           "started_at": "2026-12-08T09:30:00Z",
+                     *           "fetched_at": "2026-12-08T09:30:00Z",
+                     *           "dry_run_at": "2026-12-08T09:30:00Z",
+                     *           "committed_at": "2026-12-08T09:30:00Z",
+                     *           "finished_at": null,
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["SnipeItRunList"];
                 };
             };
@@ -18246,6 +23316,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "state": "fetching",
+                     *       "failed_phase": null,
+                     *       "connection_id": "0193c1a0-dfca-7538-83d1-da18808838b5",
+                     *       "base_url": "https://snipeit.example.org",
+                     *       "objects": [
+                     *         "custom_fields"
+                     *       ],
+                     *       "include_history": true,
+                     *       "include_files": true,
+                     *       "stage": "Example stage",
+                     *       "progress": {
+                     *         "phase": "fetch",
+                     *         "stage": "Example stage",
+                     *         "done": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "counts": {
+                     *         "example": {
+                     *           "source": 1,
+                     *           "staged": 1,
+                     *           "plan": {
+                     *             "create": 1,
+                     *             "update": 1,
+                     *             "skip": 1,
+                     *             "error": 1
+                     *           },
+                     *           "result": {
+                     *             "created": 1,
+                     *             "updated": 1,
+                     *             "skipped": 1,
+                     *             "error": 1
+                     *           },
+                     *           "reasons": [
+                     *             {
+                     *               "phase": "fetch",
+                     *               "code": "R12",
+                     *               "message": "Delivered.",
+                     *               "n": 1
+                     *             }
+                     *           ]
+                     *         }
+                     *       },
+                     *       "child_imports": {
+                     *         "example": "0193c1a0-0167-7071-84fa-dcf6ff2d6bc6"
+                     *       },
+                     *       "estimate": {
+                     *         "requests": 1,
+                     *         "minutes": 3,
+                     *         "history_requests": 1,
+                     *         "history_minutes": 3,
+                     *         "files_requests": 1,
+                     *         "files_minutes": 3,
+                     *         "per_asset_history_minutes": 3,
+                     *         "exact": true
+                     *       },
+                     *       "requests_made": 1,
+                     *       "throttled": 1,
+                     *       "next_request_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_digest": "Example dry run digest",
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "fetched_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SnipeItRun"];
                 };
             };
@@ -18299,6 +23444,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "state": "fetching",
+                     *       "failed_phase": null,
+                     *       "connection_id": "0193c1a0-dfca-7538-83d1-da18808838b5",
+                     *       "base_url": "https://snipeit.example.org",
+                     *       "objects": [
+                     *         "custom_fields"
+                     *       ],
+                     *       "include_history": true,
+                     *       "include_files": true,
+                     *       "stage": "Example stage",
+                     *       "progress": {
+                     *         "phase": "fetch",
+                     *         "stage": "Example stage",
+                     *         "done": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "counts": {
+                     *         "example": {
+                     *           "source": 1,
+                     *           "staged": 1,
+                     *           "plan": {
+                     *             "create": 1,
+                     *             "update": 1,
+                     *             "skip": 1,
+                     *             "error": 1
+                     *           },
+                     *           "result": {
+                     *             "created": 1,
+                     *             "updated": 1,
+                     *             "skipped": 1,
+                     *             "error": 1
+                     *           },
+                     *           "reasons": [
+                     *             {
+                     *               "phase": "fetch",
+                     *               "code": "R12",
+                     *               "message": "Delivered.",
+                     *               "n": 1
+                     *             }
+                     *           ]
+                     *         }
+                     *       },
+                     *       "child_imports": {
+                     *         "example": "0193c1a0-0167-7071-84fa-dcf6ff2d6bc6"
+                     *       },
+                     *       "estimate": {
+                     *         "requests": 1,
+                     *         "minutes": 3,
+                     *         "history_requests": 1,
+                     *         "history_minutes": 3,
+                     *         "files_requests": 1,
+                     *         "files_minutes": 3,
+                     *         "per_asset_history_minutes": 3,
+                     *         "exact": true
+                     *       },
+                     *       "requests_made": 1,
+                     *       "throttled": 1,
+                     *       "next_request_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_digest": "Example dry run digest",
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "fetched_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SnipeItRun"];
                 };
             };
@@ -18334,6 +23554,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "state": "fetching",
+                     *       "failed_phase": null,
+                     *       "connection_id": "0193c1a0-dfca-7538-83d1-da18808838b5",
+                     *       "base_url": "https://snipeit.example.org",
+                     *       "objects": [
+                     *         "custom_fields"
+                     *       ],
+                     *       "include_history": true,
+                     *       "include_files": true,
+                     *       "stage": "Example stage",
+                     *       "progress": {
+                     *         "phase": "fetch",
+                     *         "stage": "Example stage",
+                     *         "done": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "counts": {
+                     *         "example": {
+                     *           "source": 1,
+                     *           "staged": 1,
+                     *           "plan": {
+                     *             "create": 1,
+                     *             "update": 1,
+                     *             "skip": 1,
+                     *             "error": 1
+                     *           },
+                     *           "result": {
+                     *             "created": 1,
+                     *             "updated": 1,
+                     *             "skipped": 1,
+                     *             "error": 1
+                     *           },
+                     *           "reasons": [
+                     *             {
+                     *               "phase": "fetch",
+                     *               "code": "R12",
+                     *               "message": "Delivered.",
+                     *               "n": 1
+                     *             }
+                     *           ]
+                     *         }
+                     *       },
+                     *       "child_imports": {
+                     *         "example": "0193c1a0-0167-7071-84fa-dcf6ff2d6bc6"
+                     *       },
+                     *       "estimate": {
+                     *         "requests": 1,
+                     *         "minutes": 3,
+                     *         "history_requests": 1,
+                     *         "history_minutes": 3,
+                     *         "files_requests": 1,
+                     *         "files_minutes": 3,
+                     *         "per_asset_history_minutes": 3,
+                     *         "exact": true
+                     *       },
+                     *       "requests_made": 1,
+                     *       "throttled": 1,
+                     *       "next_request_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_digest": "Example dry run digest",
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "fetched_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SnipeItRun"];
                 };
             };
@@ -18380,6 +23675,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "dry_run_digest": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+                 *     }
+                 */
                 "application/json": components["schemas"]["SnipeItRunCommit"];
             };
         };
@@ -18393,6 +23693,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "state": "fetching",
+                     *       "failed_phase": null,
+                     *       "connection_id": "0193c1a0-dfca-7538-83d1-da18808838b5",
+                     *       "base_url": "https://snipeit.example.org",
+                     *       "objects": [
+                     *         "custom_fields"
+                     *       ],
+                     *       "include_history": true,
+                     *       "include_files": true,
+                     *       "stage": "Example stage",
+                     *       "progress": {
+                     *         "phase": "fetch",
+                     *         "stage": "Example stage",
+                     *         "done": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "counts": {
+                     *         "example": {
+                     *           "source": 1,
+                     *           "staged": 1,
+                     *           "plan": {
+                     *             "create": 1,
+                     *             "update": 1,
+                     *             "skip": 1,
+                     *             "error": 1
+                     *           },
+                     *           "result": {
+                     *             "created": 1,
+                     *             "updated": 1,
+                     *             "skipped": 1,
+                     *             "error": 1
+                     *           },
+                     *           "reasons": [
+                     *             {
+                     *               "phase": "fetch",
+                     *               "code": "R12",
+                     *               "message": "Delivered.",
+                     *               "n": 1
+                     *             }
+                     *           ]
+                     *         }
+                     *       },
+                     *       "child_imports": {
+                     *         "example": "0193c1a0-0167-7071-84fa-dcf6ff2d6bc6"
+                     *       },
+                     *       "estimate": {
+                     *         "requests": 1,
+                     *         "minutes": 3,
+                     *         "history_requests": 1,
+                     *         "history_minutes": 3,
+                     *         "files_requests": 1,
+                     *         "files_minutes": 3,
+                     *         "per_asset_history_minutes": 3,
+                     *         "exact": true
+                     *       },
+                     *       "requests_made": 1,
+                     *       "throttled": 1,
+                     *       "next_request_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_digest": "Example dry run digest",
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "fetched_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SnipeItRun"];
                 };
             };
@@ -18448,6 +23823,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "state": "fetching",
+                     *       "failed_phase": null,
+                     *       "connection_id": "0193c1a0-dfca-7538-83d1-da18808838b5",
+                     *       "base_url": "https://snipeit.example.org",
+                     *       "objects": [
+                     *         "custom_fields"
+                     *       ],
+                     *       "include_history": true,
+                     *       "include_files": true,
+                     *       "stage": "Example stage",
+                     *       "progress": {
+                     *         "phase": "fetch",
+                     *         "stage": "Example stage",
+                     *         "done": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "counts": {
+                     *         "example": {
+                     *           "source": 1,
+                     *           "staged": 1,
+                     *           "plan": {
+                     *             "create": 1,
+                     *             "update": 1,
+                     *             "skip": 1,
+                     *             "error": 1
+                     *           },
+                     *           "result": {
+                     *             "created": 1,
+                     *             "updated": 1,
+                     *             "skipped": 1,
+                     *             "error": 1
+                     *           },
+                     *           "reasons": [
+                     *             {
+                     *               "phase": "fetch",
+                     *               "code": "R12",
+                     *               "message": "Delivered.",
+                     *               "n": 1
+                     *             }
+                     *           ]
+                     *         }
+                     *       },
+                     *       "child_imports": {
+                     *         "example": "0193c1a0-0167-7071-84fa-dcf6ff2d6bc6"
+                     *       },
+                     *       "estimate": {
+                     *         "requests": 1,
+                     *         "minutes": 3,
+                     *         "history_requests": 1,
+                     *         "history_minutes": 3,
+                     *         "files_requests": 1,
+                     *         "files_minutes": 3,
+                     *         "per_asset_history_minutes": 3,
+                     *         "exact": true
+                     *       },
+                     *       "requests_made": 1,
+                     *       "throttled": 1,
+                     *       "next_request_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_digest": "Example dry run digest",
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "fetched_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SnipeItRun"];
                 };
             };
@@ -18501,6 +23951,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "state": "fetching",
+                     *       "failed_phase": null,
+                     *       "connection_id": "0193c1a0-dfca-7538-83d1-da18808838b5",
+                     *       "base_url": "https://snipeit.example.org",
+                     *       "objects": [
+                     *         "custom_fields"
+                     *       ],
+                     *       "include_history": true,
+                     *       "include_files": true,
+                     *       "stage": "Example stage",
+                     *       "progress": {
+                     *         "phase": "fetch",
+                     *         "stage": "Example stage",
+                     *         "done": 1,
+                     *         "total": 3,
+                     *         "percent": 25
+                     *       },
+                     *       "counts": {
+                     *         "example": {
+                     *           "source": 1,
+                     *           "staged": 1,
+                     *           "plan": {
+                     *             "create": 1,
+                     *             "update": 1,
+                     *             "skip": 1,
+                     *             "error": 1
+                     *           },
+                     *           "result": {
+                     *             "created": 1,
+                     *             "updated": 1,
+                     *             "skipped": 1,
+                     *             "error": 1
+                     *           },
+                     *           "reasons": [
+                     *             {
+                     *               "phase": "fetch",
+                     *               "code": "R12",
+                     *               "message": "Delivered.",
+                     *               "n": 1
+                     *             }
+                     *           ]
+                     *         }
+                     *       },
+                     *       "child_imports": {
+                     *         "example": "0193c1a0-0167-7071-84fa-dcf6ff2d6bc6"
+                     *       },
+                     *       "estimate": {
+                     *         "requests": 1,
+                     *         "minutes": 3,
+                     *         "history_requests": 1,
+                     *         "history_minutes": 3,
+                     *         "files_requests": 1,
+                     *         "files_minutes": 3,
+                     *         "per_asset_history_minutes": 3,
+                     *         "exact": true
+                     *       },
+                     *       "requests_made": 1,
+                     *       "throttled": 1,
+                     *       "next_request_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_digest": "Example dry run digest",
+                     *       "cancel_requested": true,
+                     *       "error": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "fetched_at": "2026-12-08T09:30:00Z",
+                     *       "dry_run_at": "2026-12-08T09:30:00Z",
+                     *       "committed_at": "2026-12-08T09:30:00Z",
+                     *       "finished_at": null,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SnipeItRun"];
                 };
             };
@@ -18562,6 +24087,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "ok": true,
+                     *       "kind": "invalid-url",
+                     *       "message": "Delivered.",
+                     *       "assets_total": 3,
+                     *       "estimate": {
+                     *         "requests": 1,
+                     *         "minutes": 3,
+                     *         "history_requests": 1,
+                     *         "history_minutes": 3,
+                     *         "files_requests": 1,
+                     *         "files_minutes": 3,
+                     *         "per_asset_history_minutes": 3,
+                     *         "exact": true
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["SnipeItTestResult"];
                 };
             };
@@ -18603,6 +24146,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "status": "queued",
+                     *           "template_key": "avery-l7651",
+                     *           "source": "asset_ids",
+                     *           "asset_count": 3,
+                     *           "copies": 1,
+                     *           "label_count": 3,
+                     *           "start_position": 1,
+                     *           "codes": [
+                     *             "qr"
+                     *           ],
+                     *           "fields": [
+                     *             "asset_tag"
+                     *           ],
+                     *           "outlines": true,
+                     *           "logo_attachment_id": "0193c1a0-32ae-7d58-8c0b-abf3b087f42a",
+                     *           "page_count": 3,
+                     *           "filename": "invoice-2026-118.pdf",
+                     *           "size_bytes": 1048576,
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "rendered_at": "2026-12-08T09:30:00Z",
+                     *           "expires_at": "2026-12-08T09:30:00Z",
+                     *           "download_url": "https://files.example.org/download/abc",
+                     *           "download_expires_at": "2026-12-08T09:30:00Z",
+                     *           "error": null
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LabelBatchList"];
                 };
             };
@@ -18627,6 +24208,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "template_key": "avery-l7651"
+                 *     }
+                 */
                 "application/json": components["schemas"]["LabelBatchCreate"];
             };
         };
@@ -18643,6 +24229,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "status": "queued",
+                     *       "template_key": "avery-l7651",
+                     *       "source": "asset_ids",
+                     *       "asset_count": 3,
+                     *       "copies": 1,
+                     *       "label_count": 3,
+                     *       "start_position": 1,
+                     *       "codes": [
+                     *         "qr"
+                     *       ],
+                     *       "fields": [
+                     *         "asset_tag"
+                     *       ],
+                     *       "outlines": true,
+                     *       "logo_attachment_id": "0193c1a0-32ae-7d58-8c0b-abf3b087f42a",
+                     *       "page_count": 3,
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "size_bytes": 1048576,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "rendered_at": "2026-12-08T09:30:00Z",
+                     *       "expires_at": "2026-12-08T09:30:00Z",
+                     *       "download_url": "https://files.example.org/download/abc",
+                     *       "download_expires_at": "2026-12-08T09:30:00Z",
+                     *       "error": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["LabelBatch"];
                 };
             };
@@ -18695,6 +24310,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "status": "queued",
+                     *       "template_key": "avery-l7651",
+                     *       "source": "asset_ids",
+                     *       "asset_count": 3,
+                     *       "copies": 1,
+                     *       "label_count": 3,
+                     *       "start_position": 1,
+                     *       "codes": [
+                     *         "qr"
+                     *       ],
+                     *       "fields": [
+                     *         "asset_tag"
+                     *       ],
+                     *       "outlines": true,
+                     *       "logo_attachment_id": "0193c1a0-32ae-7d58-8c0b-abf3b087f42a",
+                     *       "page_count": 3,
+                     *       "filename": "invoice-2026-118.pdf",
+                     *       "size_bytes": 1048576,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "rendered_at": "2026-12-08T09:30:00Z",
+                     *       "expires_at": "2026-12-08T09:30:00Z",
+                     *       "download_url": "https://files.example.org/download/abc",
+                     *       "download_expires_at": "2026-12-08T09:30:00Z",
+                     *       "error": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["LabelBatch"];
                 };
             };
@@ -18724,6 +24368,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "key": "warranty_tier",
+                     *           "name": "Avery L7651",
+                     *           "page_size": "letter",
+                     *           "page_width_mm": 1.5,
+                     *           "page_height_mm": 1.5,
+                     *           "label_width_mm": 1.5,
+                     *           "label_height_mm": 1.5,
+                     *           "cols": 1,
+                     *           "rows": 1,
+                     *           "slots": 1,
+                     *           "margin_top_mm": 1.5,
+                     *           "margin_left_mm": 1.5,
+                     *           "gap_x_mm": 1.5,
+                     *           "gap_y_mm": 1.5,
+                     *           "offset_x_mm": 1.5,
+                     *           "offset_y_mm": 1.5,
+                     *           "code_type": "qr",
+                     *           "fields": [
+                     *             "asset_tag"
+                     *           ],
+                     *           "is_system": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["LabelTemplateList"];
                 };
             };
@@ -18756,6 +24430,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "key": "warranty_tier",
+                     *       "name": "Avery L7651",
+                     *       "page_size": "letter",
+                     *       "page_width_mm": 1.5,
+                     *       "page_height_mm": 1.5,
+                     *       "label_width_mm": 1.5,
+                     *       "label_height_mm": 1.5,
+                     *       "cols": 1,
+                     *       "rows": 1,
+                     *       "slots": 1,
+                     *       "margin_top_mm": 1.5,
+                     *       "margin_left_mm": 1.5,
+                     *       "gap_x_mm": 1.5,
+                     *       "gap_y_mm": 1.5,
+                     *       "offset_x_mm": 1.5,
+                     *       "offset_y_mm": 1.5,
+                     *       "code_type": "qr",
+                     *       "fields": [
+                     *         "asset_tag"
+                     *       ],
+                     *       "is_system": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["LabelTemplate"];
                 };
             };
@@ -18785,6 +24485,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "offset_x_mm": 1.5,
+                 *       "offset_y_mm": 1.5
+                 *     }
+                 */
                 "application/json": components["schemas"]["LabelTemplateUpdate"];
             };
         };
@@ -18801,6 +24507,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "key": "warranty_tier",
+                     *       "name": "Avery L7651",
+                     *       "page_size": "letter",
+                     *       "page_width_mm": 1.5,
+                     *       "page_height_mm": 1.5,
+                     *       "label_width_mm": 1.5,
+                     *       "label_height_mm": 1.5,
+                     *       "cols": 1,
+                     *       "rows": 1,
+                     *       "slots": 1,
+                     *       "margin_top_mm": 1.5,
+                     *       "margin_left_mm": 1.5,
+                     *       "gap_x_mm": 1.5,
+                     *       "gap_y_mm": 1.5,
+                     *       "offset_x_mm": 1.5,
+                     *       "offset_y_mm": 1.5,
+                     *       "code_type": "qr",
+                     *       "fields": [
+                     *         "asset_tag"
+                     *       ],
+                     *       "is_system": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["LabelTemplate"];
                 };
             };
@@ -18862,6 +24594,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "name": "Microsoft 365 A3",
+                     *           "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *           "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *           "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "seats": 60,
+                     *           "order_number": "PO-2026-118",
+                     *           "purchase_date": "2026-12-08",
+                     *           "purchase_cost": {
+                     *             "amount_minor": 129900,
+                     *             "currency": "EUR"
+                     *           },
+                     *           "expiration_date": "2027-06-30",
+                     *           "licensed_to": "Oak Valley School",
+                     *           "notes": "Bought with the 2026 laptop refresh.",
+                     *           "seats_used": 40,
+                     *           "seats_available": 20,
+                     *           "over_assigned": false,
+                     *           "has_key": true,
+                     *           "expired": false
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LicenseList"];
                 };
             };
@@ -18886,6 +24655,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Microsoft 365 A3",
+                 *       "seats": 60
+                 *     }
+                 */
                 "application/json": components["schemas"]["LicenseCreate"];
             };
         };
@@ -18903,6 +24678,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Microsoft 365 A3",
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "seats": 60,
+                     *       "order_number": "PO-2026-118",
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "expiration_date": "2027-06-30",
+                     *       "licensed_to": "Oak Valley School",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "seats_used": 40,
+                     *       "seats_available": 20,
+                     *       "over_assigned": false,
+                     *       "has_key": true,
+                     *       "expired": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["License"];
                 };
             };
@@ -18938,6 +24741,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Microsoft 365 A3",
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "seats": 60,
+                     *       "order_number": "PO-2026-118",
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "expiration_date": "2027-06-30",
+                     *       "licensed_to": "Oak Valley School",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "seats_used": 40,
+                     *       "seats_available": 20,
+                     *       "over_assigned": false,
+                     *       "has_key": true,
+                     *       "expired": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["License"];
                 };
             };
@@ -19026,6 +24857,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Microsoft 365 A3",
+                 *       "seats": 60
+                 *     }
+                 */
                 "application/json": components["schemas"]["LicenseUpdate"];
             };
         };
@@ -19042,6 +24879,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Microsoft 365 A3",
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "seats": 60,
+                     *       "order_number": "PO-2026-118",
+                     *       "purchase_date": "2026-12-08",
+                     *       "purchase_cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "expiration_date": "2027-06-30",
+                     *       "licensed_to": "Oak Valley School",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "seats_used": 40,
+                     *       "seats_available": 20,
+                     *       "over_assigned": false,
+                     *       "has_key": true,
+                     *       "expired": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["License"];
                 };
             };
@@ -19082,6 +24947,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "key": "warranty_tier"
+                     *     }
+                     */
                     "application/json": components["schemas"]["LicenseKeyReveal"];
                 };
             };
@@ -19121,6 +24991,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "license_id": "0193c1a0-83f9-7f2d-8bd2-6093047c2123",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "holder_name": "Maria Lopez",
+                     *           "license_name": "Microsoft 365 A3",
+                     *           "active": true,
+                     *           "assigned_at": "2026-12-08T09:30:00Z",
+                     *           "assigned_by": "0193c1a0-9c80-7ffd-8866-5fc74ea3e140",
+                     *           "note": "Loan for the exam week.",
+                     *           "unassigned_at": null,
+                     *           "unassigned_by": null,
+                     *           "unassign_note": "Left the school."
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LicenseSeatList"];
                 };
             };
@@ -19171,6 +25067,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "license_id": "0193c1a0-83f9-7f2d-8bd2-6093047c2123",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "holder_name": "Maria Lopez",
+                     *       "license_name": "Microsoft 365 A3",
+                     *       "active": true,
+                     *       "assigned_at": "2026-12-08T09:30:00Z",
+                     *       "assigned_by": "0193c1a0-9c80-7ffd-8866-5fc74ea3e140",
+                     *       "note": "Loan for the exam week.",
+                     *       "unassigned_at": null,
+                     *       "unassigned_by": null,
+                     *       "unassign_note": "Left the school."
+                     *     }
+                     */
                     "application/json": components["schemas"]["LicenseSeat"];
                 };
             };
@@ -19221,6 +25134,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                 *     }
+                 */
                 "application/json": components["schemas"]["LicenseSeatAssignRequest"];
             };
         };
@@ -19237,6 +25155,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "license_id": "0193c1a0-83f9-7f2d-8bd2-6093047c2123",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "holder_name": "Maria Lopez",
+                     *       "license_name": "Microsoft 365 A3",
+                     *       "active": true,
+                     *       "assigned_at": "2026-12-08T09:30:00Z",
+                     *       "assigned_by": "0193c1a0-9c80-7ffd-8866-5fc74ea3e140",
+                     *       "note": "Loan for the exam week.",
+                     *       "unassigned_at": null,
+                     *       "unassigned_by": null,
+                     *       "unassign_note": "Left the school."
+                     *     }
+                     */
                     "application/json": components["schemas"]["LicenseSeat"];
                 };
             };
@@ -19287,6 +25222,11 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "note": "Loan for the exam week."
+                 *     }
+                 */
                 "application/json": components["schemas"]["LicenseSeatUnassignRequest"];
             };
         };
@@ -19302,6 +25242,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "license_id": "0193c1a0-83f9-7f2d-8bd2-6093047c2123",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "holder_name": "Maria Lopez",
+                     *       "license_name": "Microsoft 365 A3",
+                     *       "active": true,
+                     *       "assigned_at": "2026-12-08T09:30:00Z",
+                     *       "assigned_by": "0193c1a0-9c80-7ffd-8866-5fc74ea3e140",
+                     *       "note": "Loan for the exam week.",
+                     *       "unassigned_at": null,
+                     *       "unassigned_by": null,
+                     *       "unassign_note": "Left the school."
+                     *     }
+                     */
                     "application/json": components["schemas"]["LicenseSeat"];
                 };
             };
@@ -19351,6 +25308,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "name": "Library Chromebooks",
+                     *           "description": "Laptops for the science department.",
+                     *           "home_location_id": "0193c1a0-44f4-77af-8d0a-e47333ba001f",
+                     *           "default_loan_days": 14,
+                     *           "max_loan_days": 14,
+                     *           "max_loans_per_person": 3,
+                     *           "eligible_person_kinds": [
+                     *             "employee"
+                     *           ],
+                     *           "owner_user_id": "0193c1a0-c85a-72c4-8a4a-aeaba13d0783",
+                     *           "is_active": true,
+                     *           "email_borrowers_without_login": true,
+                     *           "effective_default_loan_days": 14,
+                     *           "member_count": 3,
+                     *           "available_count": 3,
+                     *           "checked_out_count": 3,
+                     *           "overdue_count": 3,
+                     *           "due_today_count": 3
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanerPoolList"];
                 };
             };
@@ -19375,6 +25367,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Library Chromebooks"
+                 *     }
+                 */
                 "application/json": components["schemas"]["LoanerPoolCreate"];
             };
         };
@@ -19392,6 +25389,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Library Chromebooks",
+                     *       "description": "Laptops for the science department.",
+                     *       "home_location_id": "0193c1a0-44f4-77af-8d0a-e47333ba001f",
+                     *       "default_loan_days": 14,
+                     *       "max_loan_days": 14,
+                     *       "max_loans_per_person": 3,
+                     *       "eligible_person_kinds": [
+                     *         "employee"
+                     *       ],
+                     *       "owner_user_id": "0193c1a0-c85a-72c4-8a4a-aeaba13d0783",
+                     *       "is_active": true,
+                     *       "email_borrowers_without_login": true,
+                     *       "effective_default_loan_days": 14,
+                     *       "member_count": 3,
+                     *       "available_count": 3,
+                     *       "checked_out_count": 3,
+                     *       "overdue_count": 3,
+                     *       "due_today_count": 3
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanerPool"];
                 };
             };
@@ -19427,6 +25450,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Library Chromebooks",
+                     *       "description": "Laptops for the science department.",
+                     *       "home_location_id": "0193c1a0-44f4-77af-8d0a-e47333ba001f",
+                     *       "default_loan_days": 14,
+                     *       "max_loan_days": 14,
+                     *       "max_loans_per_person": 3,
+                     *       "eligible_person_kinds": [
+                     *         "employee"
+                     *       ],
+                     *       "owner_user_id": "0193c1a0-c85a-72c4-8a4a-aeaba13d0783",
+                     *       "is_active": true,
+                     *       "email_borrowers_without_login": true,
+                     *       "effective_default_loan_days": 14,
+                     *       "member_count": 3,
+                     *       "available_count": 3,
+                     *       "checked_out_count": 3,
+                     *       "overdue_count": 3,
+                     *       "due_today_count": 3
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanerPool"];
                 };
             };
@@ -19497,6 +25546,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Library Chromebooks",
+                 *       "description": "Laptops for the science department."
+                 *     }
+                 */
                 "application/json": components["schemas"]["LoanerPoolUpdate"];
             };
         };
@@ -19513,6 +25568,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Library Chromebooks",
+                     *       "description": "Laptops for the science department.",
+                     *       "home_location_id": "0193c1a0-44f4-77af-8d0a-e47333ba001f",
+                     *       "default_loan_days": 14,
+                     *       "max_loan_days": 14,
+                     *       "max_loans_per_person": 3,
+                     *       "eligible_person_kinds": [
+                     *         "employee"
+                     *       ],
+                     *       "owner_user_id": "0193c1a0-c85a-72c4-8a4a-aeaba13d0783",
+                     *       "is_active": true,
+                     *       "email_borrowers_without_login": true,
+                     *       "effective_default_loan_days": 14,
+                     *       "member_count": 3,
+                     *       "available_count": 3,
+                     *       "checked_out_count": 3,
+                     *       "overdue_count": 3,
+                     *       "due_today_count": 3
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanerPool"];
                 };
             };
@@ -19545,6 +25626,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                 *     }
+                 */
                 "application/json": components["schemas"]["LoanerCheckoutRequest"];
             };
         };
@@ -19562,6 +25648,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "asset": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "serial": "5CG2481XYZ",
+                     *         "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *         "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *         "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *         "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *         "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *         "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *         "purchase_date": "2026-12-08",
+                     *         "purchase_cost": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         },
+                     *         "order_number": "PO-2026-118",
+                     *         "warranty_end": "2027-06-30",
+                     *         "notes": "Bought with the 2026 laptop refresh.",
+                     *         "custom_data": {
+                     *           "warranty_tier": "gold"
+                     *         },
+                     *         "external_source": "snipeit",
+                     *         "external_id": "1042",
+                     *         "label_code": "R12",
+                     *         "current_assignment": {
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "target_type": "person",
+                     *           "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *           "target_name": "Maria Lopez",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "expected_return": "2027-06-30",
+                     *           "overdue": true,
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         },
+                     *         "disposal": null,
+                     *         "status": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Latitude 7440 (room 12)",
+                     *           "state_type": "Latitude 7440 (room 12) state type"
+                     *         },
+                     *         "expanded": {},
+                     *         "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *         "depreciation_months": 36,
+                     *         "residual_value": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         }
+                     *       },
+                     *       "assignment": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *         "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *         "quantity": 3,
+                     *         "quantity_returned": 3,
+                     *         "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *         "checked_out_at": "2026-12-08T09:30:00Z",
+                     *         "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *         "expected_return": "2027-06-30",
+                     *         "checked_in_at": null,
+                     *         "checked_in_by": null,
+                     *         "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *         "acceptance_state": "not_required",
+                     *         "note": "Loan for the exam week.",
+                     *         "checkin_note": "Returned with charger.",
+                     *         "checkin_condition": "good",
+                     *         "attachment_ids": [
+                     *           "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *         ],
+                     *         "checkin_attachment_ids": [
+                     *           "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *         ],
+                     *         "overdue": true,
+                     *         "asset_tag": "LAP-00042",
+                     *         "asset_name": "Latitude 7440",
+                     *         "accessory_name": "USB-C charger 65 W",
+                     *         "target_name": "Maria Lopez"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["CustodyResult"];
                 };
             };
@@ -19622,6 +25798,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "added_at": "2026-12-08T09:30:00Z",
+                     *           "available": true,
+                     *           "asset": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "created_at": "2026-12-08T09:30:00Z",
+                     *             "updated_at": "2026-12-08T09:30:00Z",
+                     *             "archived_at": null,
+                     *             "asset_tag": "LAP-00042",
+                     *             "name": "Latitude 7440 (room 12)",
+                     *             "serial": "5CG2481XYZ",
+                     *             "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *             "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *             "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *             "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *             "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *             "purchase_date": "2026-12-08",
+                     *             "purchase_cost": {
+                     *               "amount_minor": 129900,
+                     *               "currency": "EUR"
+                     *             },
+                     *             "order_number": "PO-2026-118",
+                     *             "warranty_end": "2027-06-30",
+                     *             "notes": "Bought with the 2026 laptop refresh.",
+                     *             "custom_data": {
+                     *               "warranty_tier": "gold"
+                     *             },
+                     *             "external_source": "snipeit",
+                     *             "external_id": "1042",
+                     *             "label_code": "R12",
+                     *             "current_assignment": {
+                     *               "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *               "target_type": "person",
+                     *               "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *               "target_name": "Maria Lopez",
+                     *               "checked_out_at": "2026-12-08T09:30:00Z",
+                     *               "expected_return": "2027-06-30",
+                     *               "overdue": true,
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *             },
+                     *             "disposal": null,
+                     *             "status": {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "name": "Latitude 7440 (room 12)",
+                     *               "state_type": "Latitude 7440 (room 12) state type"
+                     *             },
+                     *             "expanded": {},
+                     *             "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *             "depreciation_months": 36,
+                     *             "residual_value": {
+                     *               "amount_minor": 129900,
+                     *               "currency": "EUR"
+                     *             }
+                     *           }
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanerPoolMemberList"];
                 };
             };
@@ -19650,6 +25897,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1"
+                 *     }
+                 */
                 "application/json": {
                     /** Format: uuid */
                     asset_id: string;
@@ -19668,6 +25920,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *       "added_at": "2026-12-08T09:30:00Z",
+                     *       "available": true,
+                     *       "asset": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "serial": "5CG2481XYZ",
+                     *         "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *         "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *         "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *         "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *         "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *         "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *         "purchase_date": "2026-12-08",
+                     *         "purchase_cost": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         },
+                     *         "order_number": "PO-2026-118",
+                     *         "warranty_end": "2027-06-30",
+                     *         "notes": "Bought with the 2026 laptop refresh.",
+                     *         "custom_data": {
+                     *           "warranty_tier": "gold"
+                     *         },
+                     *         "external_source": "snipeit",
+                     *         "external_id": "1042",
+                     *         "label_code": "R12",
+                     *         "current_assignment": {
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "target_type": "person",
+                     *           "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *           "target_name": "Maria Lopez",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "expected_return": "2027-06-30",
+                     *           "overdue": true,
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         },
+                     *         "disposal": null,
+                     *         "status": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Latitude 7440 (room 12)",
+                     *           "state_type": "Latitude 7440 (room 12) state type"
+                     *         },
+                     *         "expanded": {},
+                     *         "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *         "depreciation_months": 36,
+                     *         "residual_value": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanerPoolMember"];
                 };
             };
@@ -19682,6 +25996,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *       "added_at": "2026-12-08T09:30:00Z",
+                     *       "available": true,
+                     *       "asset": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "serial": "5CG2481XYZ",
+                     *         "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *         "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *         "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *         "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *         "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *         "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *         "purchase_date": "2026-12-08",
+                     *         "purchase_cost": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         },
+                     *         "order_number": "PO-2026-118",
+                     *         "warranty_end": "2027-06-30",
+                     *         "notes": "Bought with the 2026 laptop refresh.",
+                     *         "custom_data": {
+                     *           "warranty_tier": "gold"
+                     *         },
+                     *         "external_source": "snipeit",
+                     *         "external_id": "1042",
+                     *         "label_code": "R12",
+                     *         "current_assignment": {
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "target_type": "person",
+                     *           "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *           "target_name": "Maria Lopez",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "expected_return": "2027-06-30",
+                     *           "overdue": true,
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         },
+                     *         "disposal": null,
+                     *         "status": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Latitude 7440 (room 12)",
+                     *           "state_type": "Latitude 7440 (room 12) state type"
+                     *         },
+                     *         "expanded": {},
+                     *         "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *         "depreciation_months": 36,
+                     *         "residual_value": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         }
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanerPoolMember"];
                 };
             };
@@ -19769,6 +26145,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "ids": [
+                 *         "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["LoanerPoolMembersBulk"];
             };
         };
@@ -19784,6 +26167,102 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "results": [
+                     *         {
+                     *           "index": 1,
+                     *           "status": 200,
+                     *           "data": {
+                     *             "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *             "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *             "added_at": "2026-12-08T09:30:00Z",
+                     *             "available": true,
+                     *             "asset": {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "created_at": "2026-12-08T09:30:00Z",
+                     *               "updated_at": "2026-12-08T09:30:00Z",
+                     *               "archived_at": null,
+                     *               "asset_tag": "LAP-00042",
+                     *               "name": "Latitude 7440 (room 12)",
+                     *               "serial": "5CG2481XYZ",
+                     *               "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *               "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *               "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *               "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *               "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *               "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *               "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *               "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *               "purchase_date": "2026-12-08",
+                     *               "purchase_cost": {
+                     *                 "amount_minor": 129900,
+                     *                 "currency": "EUR"
+                     *               },
+                     *               "order_number": "PO-2026-118",
+                     *               "warranty_end": "2027-06-30",
+                     *               "notes": "Bought with the 2026 laptop refresh.",
+                     *               "custom_data": {
+                     *                 "warranty_tier": "gold"
+                     *               },
+                     *               "external_source": "snipeit",
+                     *               "external_id": "1042",
+                     *               "label_code": "R12",
+                     *               "current_assignment": {
+                     *                 "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *                 "target_type": "person",
+                     *                 "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *                 "target_name": "Maria Lopez",
+                     *                 "checked_out_at": "2026-12-08T09:30:00Z",
+                     *                 "expected_return": "2027-06-30",
+                     *                 "overdue": true,
+                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *               },
+                     *               "disposal": null,
+                     *               "status": {
+                     *                 "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *                 "name": "Latitude 7440 (room 12)",
+                     *                 "state_type": "Latitude 7440 (room 12) state type"
+                     *               },
+                     *               "expanded": {},
+                     *               "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *               "depreciation_months": 36,
+                     *               "residual_value": {
+                     *                 "amount_minor": 129900,
+                     *                 "currency": "EUR"
+                     *               }
+                     *             }
+                     *           },
+                     *           "error": {
+                     *             "type": "asset",
+                     *             "title": "Asset Tracker",
+                     *             "status": 400,
+                     *             "detail": "Validation failed.",
+                     *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
+                     *             "code": "validation",
+                     *             "request_id": "01JEX4MPLE0REQUEST0000001",
+                     *             "errors": [
+                     *               {
+                     *                 "pointer": "/asset_tag",
+                     *                 "message": "Delivered.",
+                     *                 "code": "R12"
+                     *               }
+                     *             ],
+                     *             "usage": {
+                     *               "assets": 1
+                     *             },
+                     *             "min_app_version": "0.4.0",
+                     *             "latest_app_version": "0.5.5"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "summary": {
+                     *         "total": 3,
+                     *         "succeeded": 1,
+                     *         "failed": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanerPoolMemberBulkResult"];
                 };
             };
@@ -19813,6 +26292,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "ids": [
+                 *         "0193c1a0-8e9f-79dd-844d-b883b4f1efef"
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["LoanerPoolMembersBulk"];
             };
         };
@@ -19828,6 +26314,102 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "results": [
+                     *         {
+                     *           "index": 1,
+                     *           "status": 200,
+                     *           "data": {
+                     *             "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *             "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *             "added_at": "2026-12-08T09:30:00Z",
+                     *             "available": true,
+                     *             "asset": {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "created_at": "2026-12-08T09:30:00Z",
+                     *               "updated_at": "2026-12-08T09:30:00Z",
+                     *               "archived_at": null,
+                     *               "asset_tag": "LAP-00042",
+                     *               "name": "Latitude 7440 (room 12)",
+                     *               "serial": "5CG2481XYZ",
+                     *               "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *               "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *               "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *               "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *               "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *               "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *               "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *               "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *               "purchase_date": "2026-12-08",
+                     *               "purchase_cost": {
+                     *                 "amount_minor": 129900,
+                     *                 "currency": "EUR"
+                     *               },
+                     *               "order_number": "PO-2026-118",
+                     *               "warranty_end": "2027-06-30",
+                     *               "notes": "Bought with the 2026 laptop refresh.",
+                     *               "custom_data": {
+                     *                 "warranty_tier": "gold"
+                     *               },
+                     *               "external_source": "snipeit",
+                     *               "external_id": "1042",
+                     *               "label_code": "R12",
+                     *               "current_assignment": {
+                     *                 "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *                 "target_type": "person",
+                     *                 "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *                 "target_name": "Maria Lopez",
+                     *                 "checked_out_at": "2026-12-08T09:30:00Z",
+                     *                 "expected_return": "2027-06-30",
+                     *                 "overdue": true,
+                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *               },
+                     *               "disposal": null,
+                     *               "status": {
+                     *                 "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *                 "name": "Latitude 7440 (room 12)",
+                     *                 "state_type": "Latitude 7440 (room 12) state type"
+                     *               },
+                     *               "expanded": {},
+                     *               "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *               "depreciation_months": 36,
+                     *               "residual_value": {
+                     *                 "amount_minor": 129900,
+                     *                 "currency": "EUR"
+                     *               }
+                     *             }
+                     *           },
+                     *           "error": {
+                     *             "type": "asset",
+                     *             "title": "Asset Tracker",
+                     *             "status": 400,
+                     *             "detail": "Validation failed.",
+                     *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
+                     *             "code": "validation",
+                     *             "request_id": "01JEX4MPLE0REQUEST0000001",
+                     *             "errors": [
+                     *               {
+                     *                 "pointer": "/asset_tag",
+                     *                 "message": "Delivered.",
+                     *                 "code": "R12"
+                     *               }
+                     *             ],
+                     *             "usage": {
+                     *               "assets": 1
+                     *             },
+                     *             "min_app_version": "0.4.0",
+                     *             "latest_app_version": "0.5.5"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "summary": {
+                     *         "total": 3,
+                     *         "succeeded": 1,
+                     *         "failed": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanerPoolMemberBulkResult"];
                 };
             };
@@ -19857,6 +26439,14 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                 *       "codes": [
+                 *         "R12"
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["QuickLoanRequest"];
             };
         };
@@ -19872,6 +26462,140 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "person": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "display_name": "Maria Lopez",
+                     *         "kind": "employee",
+                     *         "email": "maria.lopez@example.org",
+                     *         "employee_ref": "E-10442"
+                     *       },
+                     *       "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *       "expected_return": "2027-06-30",
+                     *       "results": [
+                     *         {
+                     *           "index": 1,
+                     *           "code": "R12",
+                     *           "status": 200,
+                     *           "data": {
+                     *             "asset": {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "created_at": "2026-12-08T09:30:00Z",
+                     *               "updated_at": "2026-12-08T09:30:00Z",
+                     *               "archived_at": null,
+                     *               "asset_tag": "LAP-00042",
+                     *               "name": "Latitude 7440 (room 12)",
+                     *               "serial": "5CG2481XYZ",
+                     *               "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *               "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *               "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *               "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *               "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *               "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *               "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *               "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *               "purchase_date": "2026-12-08",
+                     *               "purchase_cost": {
+                     *                 "amount_minor": 129900,
+                     *                 "currency": "EUR"
+                     *               },
+                     *               "order_number": "PO-2026-118",
+                     *               "warranty_end": "2027-06-30",
+                     *               "notes": "Bought with the 2026 laptop refresh.",
+                     *               "custom_data": {
+                     *                 "warranty_tier": "gold"
+                     *               },
+                     *               "external_source": "snipeit",
+                     *               "external_id": "1042",
+                     *               "label_code": "R12",
+                     *               "current_assignment": {
+                     *                 "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *                 "target_type": "person",
+                     *                 "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *                 "target_name": "Maria Lopez",
+                     *                 "checked_out_at": "2026-12-08T09:30:00Z",
+                     *                 "expected_return": "2027-06-30",
+                     *                 "overdue": true,
+                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *               },
+                     *               "disposal": null,
+                     *               "status": {
+                     *                 "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *                 "name": "Latitude 7440 (room 12)",
+                     *                 "state_type": "Latitude 7440 (room 12) state type"
+                     *               },
+                     *               "expanded": {},
+                     *               "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *               "depreciation_months": 36,
+                     *               "residual_value": {
+                     *                 "amount_minor": 129900,
+                     *                 "currency": "EUR"
+                     *               }
+                     *             },
+                     *             "assignment": {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *               "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *               "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *               "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *               "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *               "quantity": 3,
+                     *               "quantity_returned": 3,
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *               "checked_out_at": "2026-12-08T09:30:00Z",
+                     *               "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *               "expected_return": "2027-06-30",
+                     *               "checked_in_at": null,
+                     *               "checked_in_by": null,
+                     *               "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *               "acceptance_state": "not_required",
+                     *               "note": "Loan for the exam week.",
+                     *               "checkin_note": "Returned with charger.",
+                     *               "checkin_condition": "good",
+                     *               "attachment_ids": [
+                     *                 "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *               ],
+                     *               "checkin_attachment_ids": [
+                     *                 "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *               ],
+                     *               "overdue": true,
+                     *               "asset_tag": "LAP-00042",
+                     *               "asset_name": "Latitude 7440",
+                     *               "accessory_name": "USB-C charger 65 W",
+                     *               "target_name": "Maria Lopez"
+                     *             }
+                     *           },
+                     *           "error": {
+                     *             "type": "asset",
+                     *             "title": "Asset Tracker",
+                     *             "status": 400,
+                     *             "detail": "Validation failed.",
+                     *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
+                     *             "code": "validation",
+                     *             "request_id": "01JEX4MPLE0REQUEST0000001",
+                     *             "errors": [
+                     *               {
+                     *                 "pointer": "/asset_tag",
+                     *                 "message": "Delivered.",
+                     *                 "code": "R12"
+                     *               }
+                     *             ],
+                     *             "usage": {
+                     *               "assets": 1
+                     *             },
+                     *             "min_app_version": "0.4.0",
+                     *             "latest_app_version": "0.5.5"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "summary": {
+                     *         "total": 3,
+                     *         "succeeded": 1,
+                     *         "failed": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["QuickLoanResult"];
                 };
             };
@@ -19958,6 +26682,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "as_of": "2026-12-08",
+                     *       "totals": {
+                     *         "pools": 1,
+                     *         "members": 1,
+                     *         "available": 1,
+                     *         "checked_out": 1,
+                     *         "overdue": 1,
+                     *         "due_today": 14,
+                     *         "due_soon": 1
+                     *       },
+                     *       "pools": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Example",
+                     *           "is_active": true,
+                     *           "member_count": 3,
+                     *           "available_count": 3,
+                     *           "checked_out_count": 3,
+                     *           "overdue_count": 3,
+                     *           "due_today_count": 3,
+                     *           "due_soon_count": 3
+                     *         }
+                     *       ],
+                     *       "recent": [
+                     *         {
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "kind": "checked_out",
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "asset_tag": "LAP-00042",
+                     *           "asset_name": "Latitude 7440",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "person_name": "Maria Lopez",
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "pool_name": "Library Chromebooks",
+                     *           "expected_return": "2027-06-30"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanerDashboard"];
                 };
             };
@@ -20007,6 +26773,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "asset_tag": "LAP-00042",
+                     *           "asset_name": "Latitude 7440",
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "pool_name": "Library Chromebooks",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "person_name": "Maria Lopez",
+                     *           "person_email": "maria.lopez@example.org",
+                     *           "person_ref": "E-10442",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "expected_return": "2027-06-30",
+                     *           "returned_at": null,
+                     *           "state": "on_loan",
+                     *           "days_overdue": 14,
+                     *           "note": "Loan for the exam week."
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanList"];
                 };
             };
@@ -20039,6 +26834,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "asset_tag": "LAP-00042",
+                     *       "asset_name": "Latitude 7440",
+                     *       "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *       "pool_name": "Library Chromebooks",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "person_name": "Maria Lopez",
+                     *       "person_email": "maria.lopez@example.org",
+                     *       "person_ref": "E-10442",
+                     *       "checked_out_at": "2026-12-08T09:30:00Z",
+                     *       "expected_return": "2027-06-30",
+                     *       "returned_at": null,
+                     *       "state": "on_loan",
+                     *       "days_overdue": 14,
+                     *       "note": "Loan for the exam week."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Loan"];
                 };
             };
@@ -20066,6 +26881,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "expected_return": "2027-06-30"
+                 *     }
+                 */
                 "application/json": components["schemas"]["LoanExtendRequest"];
             };
         };
@@ -20081,6 +26901,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "asset_tag": "LAP-00042",
+                     *       "asset_name": "Latitude 7440",
+                     *       "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *       "pool_name": "Library Chromebooks",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "person_name": "Maria Lopez",
+                     *       "person_email": "maria.lopez@example.org",
+                     *       "person_ref": "E-10442",
+                     *       "checked_out_at": "2026-12-08T09:30:00Z",
+                     *       "expected_return": "2027-06-30",
+                     *       "returned_at": null,
+                     *       "state": "on_loan",
+                     *       "days_overdue": 14,
+                     *       "note": "Loan for the exam week."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Loan"];
                 };
             };
@@ -20124,6 +26964,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "asset_tag": "LAP-00042",
+                     *           "asset_name": "Latitude 7440",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *           "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *           "holder_name": "Maria Lopez",
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "pool_name": "Library Chromebooks",
+                     *           "expected_return": "2027-06-30",
+                     *           "days_overdue": 14
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["OverdueCheckoutList"];
                 };
             };
@@ -20148,6 +27013,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "codes": [
+                 *         "R12"
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["LoanReturnRequest"];
             };
         };
@@ -20163,6 +27035,131 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "results": [
+                     *         {
+                     *           "index": 1,
+                     *           "code": "R12",
+                     *           "status": 200,
+                     *           "data": {
+                     *             "asset": {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "created_at": "2026-12-08T09:30:00Z",
+                     *               "updated_at": "2026-12-08T09:30:00Z",
+                     *               "archived_at": null,
+                     *               "asset_tag": "LAP-00042",
+                     *               "name": "Latitude 7440 (room 12)",
+                     *               "serial": "5CG2481XYZ",
+                     *               "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *               "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *               "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *               "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *               "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *               "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *               "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *               "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *               "purchase_date": "2026-12-08",
+                     *               "purchase_cost": {
+                     *                 "amount_minor": 129900,
+                     *                 "currency": "EUR"
+                     *               },
+                     *               "order_number": "PO-2026-118",
+                     *               "warranty_end": "2027-06-30",
+                     *               "notes": "Bought with the 2026 laptop refresh.",
+                     *               "custom_data": {
+                     *                 "warranty_tier": "gold"
+                     *               },
+                     *               "external_source": "snipeit",
+                     *               "external_id": "1042",
+                     *               "label_code": "R12",
+                     *               "current_assignment": {
+                     *                 "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *                 "target_type": "person",
+                     *                 "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *                 "target_name": "Maria Lopez",
+                     *                 "checked_out_at": "2026-12-08T09:30:00Z",
+                     *                 "expected_return": "2027-06-30",
+                     *                 "overdue": true,
+                     *                 "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *               },
+                     *               "disposal": null,
+                     *               "status": {
+                     *                 "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *                 "name": "Latitude 7440 (room 12)",
+                     *                 "state_type": "Latitude 7440 (room 12) state type"
+                     *               },
+                     *               "expanded": {},
+                     *               "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *               "depreciation_months": 36,
+                     *               "residual_value": {
+                     *                 "amount_minor": 129900,
+                     *                 "currency": "EUR"
+                     *               }
+                     *             },
+                     *             "assignment": {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *               "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *               "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *               "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *               "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *               "quantity": 3,
+                     *               "quantity_returned": 3,
+                     *               "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *               "checked_out_at": "2026-12-08T09:30:00Z",
+                     *               "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *               "expected_return": "2027-06-30",
+                     *               "checked_in_at": null,
+                     *               "checked_in_by": null,
+                     *               "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *               "acceptance_state": "not_required",
+                     *               "note": "Loan for the exam week.",
+                     *               "checkin_note": "Returned with charger.",
+                     *               "checkin_condition": "good",
+                     *               "attachment_ids": [
+                     *                 "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *               ],
+                     *               "checkin_attachment_ids": [
+                     *                 "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *               ],
+                     *               "overdue": true,
+                     *               "asset_tag": "LAP-00042",
+                     *               "asset_name": "Latitude 7440",
+                     *               "accessory_name": "USB-C charger 65 W",
+                     *               "target_name": "Maria Lopez"
+                     *             }
+                     *           },
+                     *           "error": {
+                     *             "type": "asset",
+                     *             "title": "Asset Tracker",
+                     *             "status": 400,
+                     *             "detail": "Validation failed.",
+                     *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
+                     *             "code": "validation",
+                     *             "request_id": "01JEX4MPLE0REQUEST0000001",
+                     *             "errors": [
+                     *               {
+                     *                 "pointer": "/asset_tag",
+                     *                 "message": "Delivered.",
+                     *                 "code": "R12"
+                     *               }
+                     *             ],
+                     *             "usage": {
+                     *               "assets": 1
+                     *             },
+                     *             "min_app_version": "0.4.0",
+                     *             "latest_app_version": "0.5.5"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "summary": {
+                     *         "total": 3,
+                     *         "succeeded": 1,
+                     *         "failed": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LoanReturnResult"];
                 };
             };
@@ -20253,6 +27250,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "parent_id": "0193c1a0-c4d0-71f0-879c-61c5db8f10c9",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "name": "Room 12",
+                     *           "kind": "site",
+                     *           "code": "R12",
+                     *           "address": {
+                     *             "line1": "Stationsplein 1",
+                     *             "line2": "Building B",
+                     *             "city": "Utrecht",
+                     *             "region": "Utrecht",
+                     *             "postal_code": "3511 ED",
+                     *             "country": "NL"
+                     *           },
+                     *           "latitude": 52.0907,
+                     *           "longitude": 5.1214,
+                     *           "notes": "Bought with the 2026 laptop refresh.",
+                     *           "depth": 1,
+                     *           "ancestor_ids": [
+                     *             "0193c1a0-e7c9-7c16-8966-45e555e44283"
+                     *           ],
+                     *           "asset_count": 3,
+                     *           "direct_asset_count": 3,
+                     *           "child_count": 3
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LocationList"];
                 };
             };
@@ -20277,6 +27314,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Room 12",
+                 *       "kind": "room",
+                 *       "parent_id": "0193c1a0-c4d0-71f0-879c-61c5db8f10c9"
+                 *     }
+                 */
                 "application/json": components["schemas"]["LocationCreate"];
             };
         };
@@ -20294,6 +27338,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "parent_id": "0193c1a0-c4d0-71f0-879c-61c5db8f10c9",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "name": "Room 12",
+                     *       "kind": "site",
+                     *       "code": "R12",
+                     *       "address": {
+                     *         "line1": "Stationsplein 1",
+                     *         "line2": "Building B",
+                     *         "city": "Utrecht",
+                     *         "region": "Utrecht",
+                     *         "postal_code": "3511 ED",
+                     *         "country": "NL"
+                     *       },
+                     *       "latitude": 52.0907,
+                     *       "longitude": 5.1214,
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "depth": 1,
+                     *       "ancestor_ids": [
+                     *         "0193c1a0-e7c9-7c16-8966-45e555e44283"
+                     *       ],
+                     *       "asset_count": 3,
+                     *       "direct_asset_count": 3,
+                     *       "child_count": 3
+                     *     }
+                     */
                     "application/json": components["schemas"]["Location"];
                 };
             };
@@ -20329,6 +27404,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "parent_id": "0193c1a0-c4d0-71f0-879c-61c5db8f10c9",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "name": "Room 12",
+                     *       "kind": "site",
+                     *       "code": "R12",
+                     *       "address": {
+                     *         "line1": "Stationsplein 1",
+                     *         "line2": "Building B",
+                     *         "city": "Utrecht",
+                     *         "region": "Utrecht",
+                     *         "postal_code": "3511 ED",
+                     *         "country": "NL"
+                     *       },
+                     *       "latitude": 52.0907,
+                     *       "longitude": 5.1214,
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "depth": 1,
+                     *       "ancestor_ids": [
+                     *         "0193c1a0-e7c9-7c16-8966-45e555e44283"
+                     *       ],
+                     *       "asset_count": 3,
+                     *       "direct_asset_count": 3,
+                     *       "child_count": 3
+                     *     }
+                     */
                     "application/json": components["schemas"]["Location"];
                 };
             };
@@ -20399,6 +27505,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Room 12",
+                 *       "kind": "site"
+                 *     }
+                 */
                 "application/json": components["schemas"]["LocationUpdate"];
             };
         };
@@ -20415,6 +27527,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "parent_id": "0193c1a0-c4d0-71f0-879c-61c5db8f10c9",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "name": "Room 12",
+                     *       "kind": "site",
+                     *       "code": "R12",
+                     *       "address": {
+                     *         "line1": "Stationsplein 1",
+                     *         "line2": "Building B",
+                     *         "city": "Utrecht",
+                     *         "region": "Utrecht",
+                     *         "postal_code": "3511 ED",
+                     *         "country": "NL"
+                     *       },
+                     *       "latitude": 52.0907,
+                     *       "longitude": 5.1214,
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "depth": 1,
+                     *       "ancestor_ids": [
+                     *         "0193c1a0-e7c9-7c16-8966-45e555e44283"
+                     *       ],
+                     *       "asset_count": 3,
+                     *       "direct_asset_count": 3,
+                     *       "child_count": 3
+                     *     }
+                     */
                     "application/json": components["schemas"]["Location"];
                 };
             };
@@ -20462,6 +27605,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "name": "Dell",
+                     *           "url": "https://hooks.example.com/asset-tracker",
+                     *           "support_url": "https://help.oakvalley.example.org",
+                     *           "support_email": "support@oakvalley.example.org",
+                     *           "support_phone": "+31 20 123 4567",
+                     *           "notes": "Bought with the 2026 laptop refresh."
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ManufacturerList"];
                 };
             };
@@ -20486,6 +27652,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Dell"
+                 *     }
+                 */
                 "application/json": components["schemas"]["ManufacturerCreate"];
             };
         };
@@ -20503,6 +27674,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Dell",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "support_url": "https://help.oakvalley.example.org",
+                     *       "support_email": "support@oakvalley.example.org",
+                     *       "support_phone": "+31 20 123 4567",
+                     *       "notes": "Bought with the 2026 laptop refresh."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Manufacturer"];
                 };
             };
@@ -20538,6 +27723,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Dell",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "support_url": "https://help.oakvalley.example.org",
+                     *       "support_email": "support@oakvalley.example.org",
+                     *       "support_phone": "+31 20 123 4567",
+                     *       "notes": "Bought with the 2026 laptop refresh."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Manufacturer"];
                 };
             };
@@ -20608,6 +27807,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Dell",
+                 *       "url": "https://hooks.example.com/asset-tracker"
+                 *     }
+                 */
                 "application/json": components["schemas"]["ManufacturerUpdate"];
             };
         };
@@ -20624,6 +27829,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Dell",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "support_url": "https://help.oakvalley.example.org",
+                     *       "support_email": "support@oakvalley.example.org",
+                     *       "support_phone": "+31 20 123 4567",
+                     *       "notes": "Bought with the 2026 laptop refresh."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Manufacturer"];
                 };
             };
@@ -20673,6 +27892,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *           "name": "Latitude 7440",
+                     *           "model_number": "7440",
+                     *           "category": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "name": "Latitude 7440"
+                     *           },
+                     *           "manufacturer": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "name": "Latitude 7440"
+                     *           },
+                     *           "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *           "min_in_stock": 3,
+                     *           "counts": {
+                     *             "total": 3,
+                     *             "in_stock": 1,
+                     *             "assigned": 1,
+                     *             "not_deployable": 1,
+                     *             "lost": 1,
+                     *             "archived": 1
+                     *           },
+                     *           "low_stock": true
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["ModelStockList"];
                 };
             };
@@ -20719,6 +27973,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *           "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *           "name": "Latitude 7440 (room 12)",
+                     *           "model_number": "7440",
+                     *           "default_depreciation_months": 36,
+                     *           "eol_date": "2027-06-30",
+                     *           "notes": "Bought with the 2026 laptop refresh.",
+                     *           "min_in_stock": 3,
+                     *           "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *           "residual_percent": 1.5
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssetModelList"];
                 };
             };
@@ -20743,6 +28024,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                 *       "name": "Latitude 7440 (room 12)"
+                 *     }
+                 */
                 "application/json": components["schemas"]["AssetModelCreate"];
             };
         };
@@ -20760,6 +28047,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "name": "Latitude 7440 (room 12)",
+                     *       "model_number": "7440",
+                     *       "default_depreciation_months": 36,
+                     *       "eol_date": "2027-06-30",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "min_in_stock": 3,
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "residual_percent": 1.5
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssetModel"];
                 };
             };
@@ -20795,6 +28100,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "name": "Latitude 7440 (room 12)",
+                     *       "model_number": "7440",
+                     *       "default_depreciation_months": 36,
+                     *       "eol_date": "2027-06-30",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "min_in_stock": 3,
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "residual_percent": 1.5
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssetModel"];
                 };
             };
@@ -20865,6 +28188,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Latitude 7440 (room 12)",
+                 *       "model_number": "7440"
+                 *     }
+                 */
                 "application/json": components["schemas"]["AssetModelUpdate"];
             };
         };
@@ -20881,6 +28210,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "manufacturer_id": "0193c1a0-3844-7e1c-8b72-7e04d43e1b05",
+                     *       "name": "Latitude 7440 (room 12)",
+                     *       "model_number": "7440",
+                     *       "default_depreciation_months": 36,
+                     *       "eol_date": "2027-06-30",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "min_in_stock": 3,
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "residual_percent": 1.5
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssetModel"];
                 };
             };
@@ -20918,6 +28265,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *       "name": "Latitude 7440",
+                     *       "model_number": "7440",
+                     *       "category": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Latitude 7440"
+                     *       },
+                     *       "manufacturer": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Latitude 7440"
+                     *       },
+                     *       "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *       "min_in_stock": 3,
+                     *       "counts": {
+                     *         "total": 3,
+                     *         "in_stock": 1,
+                     *         "assigned": 1,
+                     *         "not_deployable": 1,
+                     *         "lost": 1,
+                     *         "archived": 1
+                     *       },
+                     *       "low_stock": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["ModelStock"];
                 };
             };
@@ -20964,6 +28337,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "notification_id": "0193c1a0-97ec-7ee1-84b7-7857f9e6eac4",
+                     *           "user_id": "0193c1a0-0a2f-7f7d-8a66-1c5b30b66bce",
+                     *           "type": "asset",
+                     *           "channel": "in_app",
+                     *           "status": "delivered",
+                     *           "reason": "Screen cracked.",
+                     *           "created_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationDeliveryList"];
                 };
             };
@@ -20993,6 +28387,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "type": "asset",
+                     *           "label": "Warranty tier",
+                     *           "description": "Laptops for the science department.",
+                     *           "in_app": true,
+                     *           "email": "immediate",
+                     *           "is_default": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationPreferenceList"];
                 };
             };
@@ -21037,6 +28445,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "in_app": true,
+                 *       "email": "immediate"
+                 *     }
+                 */
                 "application/json": components["schemas"]["NotificationPreferenceUpdate"];
             };
         };
@@ -21052,6 +28466,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "asset",
+                     *       "label": "Warranty tier",
+                     *       "description": "Laptops for the science department.",
+                     *       "in_app": true,
+                     *       "email": "immediate",
+                     *       "is_default": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationPreference"];
                 };
             };
@@ -21101,6 +28525,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "type": "asset",
+                     *           "label": "Warranty tier",
+                     *           "description": "Laptops for the science department.",
+                     *           "enabled": true,
+                     *           "recipients": "Overdue loans recipients",
+                     *           "role_configurable": true,
+                     *           "recipient_roles": [
+                     *             "Overdue loans recipient role"
+                     *           ],
+                     *           "updated_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationRuleList"];
                 };
             };
@@ -21127,6 +28569,14 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "enabled": true,
+                 *       "recipient_roles": [
+                 *         "warranty_tier"
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["NotificationRuleUpdate"];
             };
         };
@@ -21142,6 +28592,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "type": "asset",
+                     *       "label": "Warranty tier",
+                     *       "description": "Laptops for the science department.",
+                     *       "enabled": true,
+                     *       "recipients": "Overdue loans recipients",
+                     *       "role_configurable": true,
+                     *       "recipient_roles": [
+                     *         "Overdue loans recipient role"
+                     *       ],
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationRule"];
                 };
             };
@@ -21180,6 +28644,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "type": "asset",
+                     *           "title": "Asset Tracker",
+                     *           "body": "Overdue loans body",
+                     *           "link": "Overdue loans link",
+                     *           "entity_type": "asset",
+                     *           "entity_id": "0193c1a0-01bb-761f-8876-70fd937c4037",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "read_at": null
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationList"];
                 };
             };
@@ -21236,6 +28722,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "type": "asset",
+                     *       "title": "Asset Tracker",
+                     *       "body": "Overdue loans body",
+                     *       "link": "Overdue loans link",
+                     *       "entity_type": "asset",
+                     *       "entity_id": "0193c1a0-01bb-761f-8876-70fd937c4037",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "read_at": null
+                     *     }
+                     */
                     "application/json": components["schemas"]["Notification"];
                 };
             };
@@ -21289,6 +28788,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "updated": 1
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationReadAllResult"];
                 };
             };
@@ -21335,6 +28839,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "count": 3
+                     *     }
+                     */
                     "application/json": components["schemas"]["NotificationUnreadCount"];
                 };
             };
@@ -21381,6 +28890,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "open",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "completed_at": null,
+                     *       "dismissed_at": null,
+                     *       "steps": [
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "activation": {
+                     *         "first_asset_at": "2026-12-08T09:30:00Z",
+                     *         "hundred_assets_at": "2026-12-08T09:30:00Z",
+                     *         "first_label_printed_at": "2026-12-08T09:30:00Z"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Onboarding"];
                 };
             };
@@ -21415,6 +28964,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "open",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "completed_at": null,
+                     *       "dismissed_at": null,
+                     *       "steps": [
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "activation": {
+                     *         "first_asset_at": "2026-12-08T09:30:00Z",
+                     *         "hundred_assets_at": "2026-12-08T09:30:00Z",
+                     *         "first_label_printed_at": "2026-12-08T09:30:00Z"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Onboarding"];
                 };
             };
@@ -21449,6 +29038,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "open",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "completed_at": null,
+                     *       "dismissed_at": null,
+                     *       "steps": [
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "activation": {
+                     *         "first_asset_at": "2026-12-08T09:30:00Z",
+                     *         "hundred_assets_at": "2026-12-08T09:30:00Z",
+                     *         "first_label_printed_at": "2026-12-08T09:30:00Z"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Onboarding"];
                 };
             };
@@ -21495,6 +29124,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "status": "open",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "completed_at": null,
+                     *       "dismissed_at": null,
+                     *       "steps": [
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         },
+                     *         {
+                     *           "key": "details",
+                     *           "state": "pending",
+                     *           "at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "activation": {
+                     *         "first_asset_at": "2026-12-08T09:30:00Z",
+                     *         "hundred_assets_at": "2026-12-08T09:30:00Z",
+                     *         "first_label_printed_at": "2026-12-08T09:30:00Z"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["Onboarding"];
                 };
             };
@@ -21533,6 +29202,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "operator_id": "0193c1a0-9edb-76d3-8361-79fe7550af7b",
+                     *           "operator_email": "ops@assettracker.example",
+                     *           "action": "operator.organisation.suspend",
+                     *           "outcome": "succeeded",
+                     *           "organisation_id": "0193c1a0-76b5-77a6-8d0d-5e3b17b836f7",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "ip": "203.0.113.24",
+                     *           "detail": {}
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["OperatorAuditEventList"];
                 };
             };
@@ -21591,6 +29283,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "email": "maria.lopez@example.org",
+                 *       "password": "correct horse battery staple",
+                 *       "code": "123456"
+                 *     }
+                 */
                 "application/json": components["schemas"]["OperatorLoginRequest"];
             };
         };
@@ -21603,6 +29302,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "operator": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "last_login_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "csrf_token": "csrf_example_only_9f2c4e",
+                     *       "session": {
+                     *         "idle_expires_at": "2026-12-08T09:30:00Z",
+                     *         "absolute_expires_at": "2026-12-08T09:30:00Z"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["OperatorSession"];
                 };
             };
@@ -21779,6 +29493,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "operator": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "last_login_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "csrf_token": "csrf_example_only_9f2c4e",
+                     *       "session": {
+                     *         "idle_expires_at": "2026-12-08T09:30:00Z",
+                     *         "absolute_expires_at": "2026-12-08T09:30:00Z"
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["OperatorSession"];
                 };
             };
@@ -21849,6 +29578,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Oak Valley School",
+                     *           "slug": "oak-valley",
+                     *           "status": "active",
+                     *           "plan": {
+                     *             "key": "beta",
+                     *             "name": "Beta"
+                     *           },
+                     *           "active_assets": 1,
+                     *           "users": 1,
+                     *           "owner_email": "it-admin@oakvalley.example.org",
+                     *           "owner_status": "invited",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "counted_at": "2026-12-08T09:30:00Z",
+                     *           "activation": {
+                     *             "first_asset_at": "2026-12-08T09:30:00Z",
+                     *             "hundred_assets_at": "2026-12-08T09:30:00Z",
+                     *             "first_label_printed_at": "2026-12-08T09:30:00Z"
+                     *           },
+                     *           "setup_guide": {
+                     *             "status": "open",
+                     *             "started_at": "2026-12-08T09:30:00Z",
+                     *             "completed_at": null,
+                     *             "dismissed_at": null
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["OperatorOrganisationList"];
                 };
             };
@@ -21930,6 +29692,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Oak Valley School",
+                     *       "slug": "oak-valley",
+                     *       "status": "active",
+                     *       "plan": {
+                     *         "key": "beta",
+                     *         "name": "Beta"
+                     *       },
+                     *       "active_assets": 1,
+                     *       "users": 1,
+                     *       "owner_email": "it-admin@oakvalley.example.org",
+                     *       "owner_status": "invited",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "counted_at": "2026-12-08T09:30:00Z",
+                     *       "activation": {
+                     *         "first_asset_at": "2026-12-08T09:30:00Z",
+                     *         "hundred_assets_at": "2026-12-08T09:30:00Z",
+                     *         "first_label_printed_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "setup_guide": {
+                     *         "status": "open",
+                     *         "started_at": "2026-12-08T09:30:00Z",
+                     *         "completed_at": null,
+                     *         "dismissed_at": null
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["OperatorOrganisation"];
                 };
             };
@@ -22032,6 +29823,11 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "reason": "Screen cracked."
+                 *     }
+                 */
                 "application/json": components["schemas"]["OperatorStatusChange"];
             };
         };
@@ -22046,6 +29842,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Oak Valley School",
+                     *       "slug": "oak-valley",
+                     *       "status": "active",
+                     *       "plan": {
+                     *         "key": "beta",
+                     *         "name": "Beta"
+                     *       },
+                     *       "active_assets": 1,
+                     *       "users": 1,
+                     *       "owner_email": "it-admin@oakvalley.example.org",
+                     *       "owner_status": "invited",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "counted_at": "2026-12-08T09:30:00Z",
+                     *       "activation": {
+                     *         "first_asset_at": "2026-12-08T09:30:00Z",
+                     *         "hundred_assets_at": "2026-12-08T09:30:00Z",
+                     *         "first_label_printed_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "setup_guide": {
+                     *         "status": "open",
+                     *         "started_at": "2026-12-08T09:30:00Z",
+                     *         "completed_at": null,
+                     *         "dismissed_at": null
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["OperatorOrganisation"];
                 };
             };
@@ -22256,6 +30081,11 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "reason": "Screen cracked."
+                 *     }
+                 */
                 "application/json": components["schemas"]["OperatorStatusChange"];
             };
         };
@@ -22270,6 +30100,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Oak Valley School",
+                     *       "slug": "oak-valley",
+                     *       "status": "active",
+                     *       "plan": {
+                     *         "key": "beta",
+                     *         "name": "Beta"
+                     *       },
+                     *       "active_assets": 1,
+                     *       "users": 1,
+                     *       "owner_email": "it-admin@oakvalley.example.org",
+                     *       "owner_status": "invited",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "counted_at": "2026-12-08T09:30:00Z",
+                     *       "activation": {
+                     *         "first_asset_at": "2026-12-08T09:30:00Z",
+                     *         "hundred_assets_at": "2026-12-08T09:30:00Z",
+                     *         "first_label_printed_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "setup_guide": {
+                     *         "status": "open",
+                     *         "started_at": "2026-12-08T09:30:00Z",
+                     *         "completed_at": null,
+                     *         "dismissed_at": null
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["OperatorOrganisation"];
                 };
             };
@@ -22401,6 +30260,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "kind": "employee",
+                     *           "display_name": "Maria Lopez",
+                     *           "first_name": "Maria",
+                     *           "last_name": "Lopez",
+                     *           "email": "maria.lopez@example.org",
+                     *           "phone": "+31 20 123 4567",
+                     *           "employee_ref": "E-10442",
+                     *           "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *           "job_title": "Science teacher",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "status": "active",
+                     *           "notes": "Bought with the 2026 laptop refresh.",
+                     *           "user_id": "0193c1a0-0a2f-7f7d-8a66-1c5b30b66bce",
+                     *           "department": "Maria Lopez department",
+                     *           "assets_held": 1,
+                     *           "is_login_placeholder": true
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["PersonList"];
                 };
             };
@@ -22425,6 +30318,14 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "display_name": "Maria Lopez",
+                 *       "email": "maria.lopez@example.org",
+                 *       "kind": "employee",
+                 *       "employee_ref": "E-10442"
+                 *     }
+                 */
                 "application/json": components["schemas"]["PersonCreate"];
             };
         };
@@ -22442,6 +30343,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "kind": "employee",
+                     *       "display_name": "Maria Lopez",
+                     *       "first_name": "Maria",
+                     *       "last_name": "Lopez",
+                     *       "email": "maria.lopez@example.org",
+                     *       "phone": "+31 20 123 4567",
+                     *       "employee_ref": "E-10442",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "job_title": "Science teacher",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "status": "active",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "user_id": "0193c1a0-0a2f-7f7d-8a66-1c5b30b66bce",
+                     *       "department": "Maria Lopez department",
+                     *       "assets_held": 1,
+                     *       "is_login_placeholder": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["Person"];
                 };
             };
@@ -22477,6 +30403,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "kind": "employee",
+                     *       "display_name": "Maria Lopez",
+                     *       "first_name": "Maria",
+                     *       "last_name": "Lopez",
+                     *       "email": "maria.lopez@example.org",
+                     *       "phone": "+31 20 123 4567",
+                     *       "employee_ref": "E-10442",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "job_title": "Science teacher",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "status": "active",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "user_id": "0193c1a0-0a2f-7f7d-8a66-1c5b30b66bce",
+                     *       "department": "Maria Lopez department",
+                     *       "assets_held": 1,
+                     *       "is_login_placeholder": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["Person"];
                 };
             };
@@ -22547,6 +30498,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "kind": "employee",
+                 *       "display_name": "Maria Lopez"
+                 *     }
+                 */
                 "application/json": components["schemas"]["PersonUpdate"];
             };
         };
@@ -22563,6 +30520,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "kind": "employee",
+                     *       "display_name": "Maria Lopez",
+                     *       "first_name": "Maria",
+                     *       "last_name": "Lopez",
+                     *       "email": "maria.lopez@example.org",
+                     *       "phone": "+31 20 123 4567",
+                     *       "employee_ref": "E-10442",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "job_title": "Science teacher",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "status": "active",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "user_id": "0193c1a0-0a2f-7f7d-8a66-1c5b30b66bce",
+                     *       "department": "Maria Lopez department",
+                     *       "assets_held": 1,
+                     *       "is_login_placeholder": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["Person"];
                 };
             };
@@ -22607,6 +30589,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "accessory_id": "0193c1a0-5a9d-7a91-840d-2544dfb493c9",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *           "target_asset_id": "0193c1a0-1e09-7b11-895e-2992b83ac5f8",
+                     *           "quantity": 3,
+                     *           "quantity_returned": 3,
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "checked_out_by": "0193c1a0-3fe6-722d-8c5b-a875ce2d08c5",
+                     *           "expected_return": "2027-06-30",
+                     *           "checked_in_at": null,
+                     *           "checked_in_by": null,
+                     *           "checkin_location_id": "0193c1a0-8518-7917-894b-3b1a76e3915f",
+                     *           "acceptance_state": "not_required",
+                     *           "note": "Loan for the exam week.",
+                     *           "checkin_note": "Returned with charger.",
+                     *           "checkin_condition": "good",
+                     *           "attachment_ids": [
+                     *             "0193c1a0-f2c4-7eb4-8f80-35de53ccf7b5"
+                     *           ],
+                     *           "checkin_attachment_ids": [
+                     *             "0193c1a0-c67f-762d-8808-b79015a28f47"
+                     *           ],
+                     *           "overdue": true,
+                     *           "asset_tag": "LAP-00042",
+                     *           "asset_name": "Latitude 7440",
+                     *           "accessory_name": "USB-C charger 65 W",
+                     *           "target_name": "Maria Lopez"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssignmentList"];
                 };
             };
@@ -22645,6 +30670,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "event_type": "created",
+                     *           "actor_type": "user",
+                     *           "actor_id": "0193c1a0-25d1-782a-8298-b7f720aaf7f1",
+                     *           "actor": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "display_name": "Maria Lopez"
+                     *           },
+                     *           "asset_tag": "LAP-00042",
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "transfer_id": "0193c1a0-a4f0-7ba5-8d61-0dc451d5c480",
+                     *           "summary": "Example summary",
+                     *           "payload": {}
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["HistoryEventList"];
                 };
             };
@@ -22685,6 +30738,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "license_id": "0193c1a0-83f9-7f2d-8bd2-6093047c2123",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "holder_name": "Maria Lopez",
+                     *           "license_name": "Microsoft 365 A3",
+                     *           "active": true,
+                     *           "assigned_at": "2026-12-08T09:30:00Z",
+                     *           "assigned_by": "0193c1a0-9c80-7ffd-8866-5fc74ea3e140",
+                     *           "note": "Loan for the exam week.",
+                     *           "unassigned_at": null,
+                     *           "unassigned_by": null,
+                     *           "unassign_note": "Left the school."
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["LicenseSeatList"];
                 };
             };
@@ -22736,6 +30815,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "kind": "employee",
+                     *       "display_name": "Maria Lopez",
+                     *       "first_name": "Maria",
+                     *       "last_name": "Lopez",
+                     *       "email": "maria.lopez@example.org",
+                     *       "phone": "+31 20 123 4567",
+                     *       "employee_ref": "E-10442",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "job_title": "Science teacher",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "status": "active",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "user_id": "0193c1a0-0a2f-7f7d-8a66-1c5b30b66bce",
+                     *       "department": "Maria Lopez department",
+                     *       "assets_held": 1,
+                     *       "is_login_placeholder": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["Person"];
                 };
             };
@@ -22799,6 +30903,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "kind": "employee",
+                     *       "display_name": "Maria Lopez",
+                     *       "first_name": "Maria",
+                     *       "last_name": "Lopez",
+                     *       "email": "maria.lopez@example.org",
+                     *       "phone": "+31 20 123 4567",
+                     *       "employee_ref": "E-10442",
+                     *       "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *       "job_title": "Science teacher",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *       "status": "active",
+                     *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "user_id": "0193c1a0-0a2f-7f7d-8a66-1c5b30b66bce",
+                     *       "department": "Maria Lopez department",
+                     *       "assets_held": 1,
+                     *       "is_login_placeholder": true
+                     *     }
+                     */
                     "application/json": components["schemas"]["Person"];
                 };
             };
@@ -22858,6 +30987,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "consumable_id": "0193c1a0-c477-7eb8-8afc-c59d7ff5f901",
+                     *           "qty_delta": 3,
+                     *           "reason": "receive",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "note": "Loan for the exam week.",
+                     *           "balance_after": 1,
+                     *           "by_user_id": "0193c1a0-73ea-7467-8b18-c86c05770dd1",
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "consumable_name": "Toner HP 59A",
+                     *           "person_name": "Maria Lopez"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["StockMovementList"];
                 };
             };
@@ -22911,6 +31064,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "kind": "repair",
+                     *           "title": "Asset Tracker",
+                     *           "description": "Laptops for the science department.",
+                     *           "reported_at": "2026-12-08T09:30:00Z",
+                     *           "started_at": "2026-12-08T09:30:00Z",
+                     *           "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *           "performed_by_person_id": "0193c1a0-4931-7380-870b-cad8ac6cc98d",
+                     *           "ticket_ref": "HD-2291",
+                     *           "cost": {
+                     *             "amount_minor": 129900,
+                     *             "currency": "EUR"
+                     *           },
+                     *           "restore_status_id": "0193c1a0-b03f-73c0-8ae8-94ab63f6853d",
+                     *           "status": "open",
+                     *           "completed_at": null,
+                     *           "resolution_notes": "Replaced the screen.",
+                     *           "set_status_id": "0193c1a0-d8de-7253-856a-885f708fa2a2",
+                     *           "asset_tag": "LAP-00042",
+                     *           "asset_name": "Latitude 7440",
+                     *           "vendor_name": "CDW"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["RepairList"];
                 };
             };
@@ -22935,6 +31126,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                 *       "title": "Screen cracked"
+                 *     }
+                 */
                 "application/json": components["schemas"]["RepairCreate"];
             };
         };
@@ -22952,6 +31149,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "kind": "repair",
+                     *       "title": "Asset Tracker",
+                     *       "description": "Laptops for the science department.",
+                     *       "reported_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "performed_by_person_id": "0193c1a0-4931-7380-870b-cad8ac6cc98d",
+                     *       "ticket_ref": "HD-2291",
+                     *       "cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "restore_status_id": "0193c1a0-b03f-73c0-8ae8-94ab63f6853d",
+                     *       "status": "open",
+                     *       "completed_at": null,
+                     *       "resolution_notes": "Replaced the screen.",
+                     *       "set_status_id": "0193c1a0-d8de-7253-856a-885f708fa2a2",
+                     *       "asset_tag": "LAP-00042",
+                     *       "asset_name": "Latitude 7440",
+                     *       "vendor_name": "CDW"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Repair"];
                 };
             };
@@ -23005,6 +31231,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "kind": "repair",
+                     *       "title": "Asset Tracker",
+                     *       "description": "Laptops for the science department.",
+                     *       "reported_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "performed_by_person_id": "0193c1a0-4931-7380-870b-cad8ac6cc98d",
+                     *       "ticket_ref": "HD-2291",
+                     *       "cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "restore_status_id": "0193c1a0-b03f-73c0-8ae8-94ab63f6853d",
+                     *       "status": "open",
+                     *       "completed_at": null,
+                     *       "resolution_notes": "Replaced the screen.",
+                     *       "set_status_id": "0193c1a0-d8de-7253-856a-885f708fa2a2",
+                     *       "asset_tag": "LAP-00042",
+                     *       "asset_name": "Latitude 7440",
+                     *       "vendor_name": "CDW"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Repair"];
                 };
             };
@@ -23075,6 +31330,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "kind": "repair",
+                 *       "title": "Asset Tracker"
+                 *     }
+                 */
                 "application/json": components["schemas"]["RepairUpdate"];
             };
         };
@@ -23091,6 +31352,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "kind": "repair",
+                     *       "title": "Asset Tracker",
+                     *       "description": "Laptops for the science department.",
+                     *       "reported_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "performed_by_person_id": "0193c1a0-4931-7380-870b-cad8ac6cc98d",
+                     *       "ticket_ref": "HD-2291",
+                     *       "cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "restore_status_id": "0193c1a0-b03f-73c0-8ae8-94ab63f6853d",
+                     *       "status": "open",
+                     *       "completed_at": null,
+                     *       "resolution_notes": "Replaced the screen.",
+                     *       "set_status_id": "0193c1a0-d8de-7253-856a-885f708fa2a2",
+                     *       "asset_tag": "LAP-00042",
+                     *       "asset_name": "Latitude 7440",
+                     *       "vendor_name": "CDW"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Repair"];
                 };
             };
@@ -23125,6 +31415,12 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "completed_at": "2026-12-08T09:30:00Z",
+                 *       "resolution_notes": "Replaced the screen."
+                 *     }
+                 */
                 "application/json": components["schemas"]["RepairCompleteRequest"];
             };
         };
@@ -23141,6 +31437,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *       "kind": "repair",
+                     *       "title": "Asset Tracker",
+                     *       "description": "Laptops for the science department.",
+                     *       "reported_at": "2026-12-08T09:30:00Z",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *       "performed_by_person_id": "0193c1a0-4931-7380-870b-cad8ac6cc98d",
+                     *       "ticket_ref": "HD-2291",
+                     *       "cost": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       },
+                     *       "restore_status_id": "0193c1a0-b03f-73c0-8ae8-94ab63f6853d",
+                     *       "status": "open",
+                     *       "completed_at": null,
+                     *       "resolution_notes": "Replaced the screen.",
+                     *       "set_status_id": "0193c1a0-d8de-7253-856a-885f708fa2a2",
+                     *       "asset_tag": "LAP-00042",
+                     *       "asset_name": "Latitude 7440",
+                     *       "vendor_name": "CDW"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Repair"];
                 };
             };
@@ -23175,6 +31500,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "key": "inventory",
+                     *           "name": "Inventory",
+                     *           "description": "Laptops for the science department.",
+                     *           "requires": [
+                     *             "Inventory require"
+                     *           ],
+                     *           "columns": [
+                     *             {
+                     *               "key": "warranty_tier",
+                     *               "label": "Warranty tier",
+                     *               "type": "text",
+                     *               "sortable": true,
+                     *               "default_visible": true
+                     *             }
+                     *           ],
+                     *           "filters": [
+                     *             {
+                     *               "key": "warranty_tier",
+                     *               "label": "Warranty tier",
+                     *               "type": "uuid",
+                     *               "options": [
+                     *                 "Inventory option"
+                     *               ],
+                     *               "default": "Inventory default",
+                     *               "min": 3,
+                     *               "max": 3,
+                     *               "ref": "location"
+                     *             }
+                     *           ],
+                     *           "default_sort": "Inventory default sort",
+                     *           "has_totals": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["ReportCatalogue"];
                 };
             };
@@ -23219,6 +31583,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "report": "inventory",
+                     *       "as_of": "2026-12-08T09:30:00Z",
+                     *       "data": [
+                     *         {
+                     *           "id": "Inventory id",
+                     *           "ref_id": "0193c1a0-81f6-7c47-8f62-026cd2de398d",
+                     *           "values": {
+                     *             "example": "Inventory values"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       },
+                     *       "totals": [
+                     *         {
+                     *           "currency": "EUR",
+                     *           "values": {
+                     *             "example": {
+                     *               "amount_minor": 129900,
+                     *               "currency": "EUR"
+                     *             }
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["ReportResult"];
                 };
             };
@@ -23274,6 +31669,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-12-08",
+                     *       "to": "2026-12-08",
+                     *       "previous_from": "2026-12-08",
+                     *       "previous_to": "2026-12-08",
+                     *       "days": 14,
+                     *       "interval": "day",
+                     *       "time_zone": "UTC",
+                     *       "as_of": "2026-12-08T09:30:00Z",
+                     *       "buckets": [
+                     *         {
+                     *           "start": "2026-12-08",
+                     *           "end": "2027-06-30"
+                     *         }
+                     *       ],
+                     *       "cards": [
+                     *         {
+                     *           "key": "overdue_returns",
+                     *           "kind": "point_in_time",
+                     *           "value": 129900,
+                     *           "previous": 1
+                     *         }
+                     *       ],
+                     *       "charts": [
+                     *         {
+                     *           "key": "assets",
+                     *           "series": [
+                     *             {
+                     *               "key": "checkouts",
+                     *               "values": [
+                     *                 129900
+                     *               ],
+                     *               "previous": [
+                     *                 1
+                     *               ],
+                     *               "total": 3,
+                     *               "previous_total": 3
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["ReportOverview"];
                 };
             };
@@ -23303,6 +31742,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "key": "warranty_tier",
+                     *           "name": "Asset manager",
+                     *           "description": "Laptops for the science department.",
+                     *           "permissions": [
+                     *             "asset:read"
+                     *           ],
+                     *           "is_builtin": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["RoleList"];
                 };
             };
@@ -23340,6 +31795,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "resource": "assets",
+                     *           "name": "Laptops due for refresh",
+                     *           "filters": {},
+                     *           "columns": [
+                     *             "Serial number"
+                     *           ],
+                     *           "sort": "Laptops due for refresh sort",
+                     *           "is_shared": true,
+                     *           "is_owner": true,
+                     *           "owner": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "display_name": "Maria Lopez"
+                     *           },
+                     *           "warnings": [
+                     *             {
+                     *               "field": "asset_tag",
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "reason": "not-found"
+                     *             }
+                     *           ],
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["SavedViewList"];
                 };
             };
@@ -23382,6 +31873,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Laptops due for refresh"
+                 *     }
+                 */
                 "application/json": components["schemas"]["SavedViewCreate"];
             };
         };
@@ -23399,6 +31895,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "resource": "assets",
+                     *       "name": "Laptops due for refresh",
+                     *       "filters": {},
+                     *       "columns": [
+                     *         "Serial number"
+                     *       ],
+                     *       "sort": "Laptops due for refresh sort",
+                     *       "is_shared": true,
+                     *       "is_owner": true,
+                     *       "owner": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "display_name": "Maria Lopez"
+                     *       },
+                     *       "warnings": [
+                     *         {
+                     *           "field": "asset_tag",
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "reason": "not-found"
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SavedView"];
                 };
             };
@@ -23452,6 +31975,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "resource": "assets",
+                     *       "name": "Laptops due for refresh",
+                     *       "filters": {},
+                     *       "columns": [
+                     *         "Serial number"
+                     *       ],
+                     *       "sort": "Laptops due for refresh sort",
+                     *       "is_shared": true,
+                     *       "is_owner": true,
+                     *       "owner": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "display_name": "Maria Lopez"
+                     *       },
+                     *       "warnings": [
+                     *         {
+                     *           "field": "asset_tag",
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "reason": "not-found"
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SavedView"];
                 };
             };
@@ -23557,6 +32107,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Laptops due for refresh",
+                 *       "filters": {}
+                 *     }
+                 */
                 "application/json": components["schemas"]["SavedViewUpdate"];
             };
         };
@@ -23573,6 +32129,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "resource": "assets",
+                     *       "name": "Laptops due for refresh",
+                     *       "filters": {},
+                     *       "columns": [
+                     *         "Serial number"
+                     *       ],
+                     *       "sort": "Laptops due for refresh sort",
+                     *       "is_shared": true,
+                     *       "is_owner": true,
+                     *       "owner": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "display_name": "Maria Lopez"
+                     *       },
+                     *       "warnings": [
+                     *         {
+                     *           "field": "asset_tag",
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "reason": "not-found"
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SavedView"];
                 };
             };
@@ -23625,6 +32208,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "shared": true
+                 *     }
+                 */
                 "application/json": components["schemas"]["SavedViewShare"];
             };
         };
@@ -23641,6 +32229,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "resource": "assets",
+                     *       "name": "Laptops due for refresh",
+                     *       "filters": {},
+                     *       "columns": [
+                     *         "Serial number"
+                     *       ],
+                     *       "sort": "Laptops due for refresh sort",
+                     *       "is_shared": true,
+                     *       "is_owner": true,
+                     *       "owner": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "display_name": "Maria Lopez"
+                     *       },
+                     *       "warnings": [
+                     *         {
+                     *           "field": "asset_tag",
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "reason": "not-found"
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["SavedView"];
                 };
             };
@@ -23678,6 +32293,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "match_type": "label_code",
+                     *       "asset": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "asset_tag": "LAP-00042",
+                     *         "name": "Latitude 7440 (room 12)",
+                     *         "serial": "5CG2481XYZ",
+                     *         "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *         "model_id": "0193c1a0-3824-7799-86be-ed3334d8f15c",
+                     *         "status_id": "0193c1a0-57eb-70da-8307-e0199bdfd11f",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "department_id": "0193c1a0-82b5-720b-89f6-7a2a2208cc2b",
+                     *         "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *         "vendor_id": "0193c1a0-4df0-7cdb-8691-8d68d0109675",
+                     *         "parent_asset_id": "0193c1a0-c218-716c-827b-9f8cdd56edf6",
+                     *         "purchase_date": "2026-12-08",
+                     *         "purchase_cost": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         },
+                     *         "order_number": "PO-2026-118",
+                     *         "warranty_end": "2027-06-30",
+                     *         "notes": "Bought with the 2026 laptop refresh.",
+                     *         "custom_data": {
+                     *           "warranty_tier": "gold"
+                     *         },
+                     *         "external_source": "snipeit",
+                     *         "external_id": "1042",
+                     *         "label_code": "R12",
+                     *         "current_assignment": {
+                     *           "assignment_id": "0193c1a0-77e2-75a1-8688-5a16649ebda6",
+                     *           "target_type": "person",
+                     *           "target_id": "0193c1a0-f7c7-79dc-827a-9b3fe86fc430",
+                     *           "target_name": "Maria Lopez",
+                     *           "checked_out_at": "2026-12-08T09:30:00Z",
+                     *           "expected_return": "2027-06-30",
+                     *           "overdue": true,
+                     *           "loaner_pool_id": "0193c1a0-d193-74ec-8d3b-3cb2555b379c"
+                     *         },
+                     *         "disposal": null,
+                     *         "status": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Latitude 7440 (room 12)",
+                     *           "state_type": "Latitude 7440 (room 12) state type"
+                     *         },
+                     *         "expanded": {},
+                     *         "image_attachment_id": "0193c1a0-39b9-7b64-8a1b-100af68a22bb",
+                     *         "depreciation_months": 36,
+                     *         "residual_value": {
+                     *           "amount_minor": 129900,
+                     *           "currency": "EUR"
+                     *         }
+                     *       },
+                     *       "allowed_actions": [
+                     *         "checkout"
+                     *       ],
+                     *       "entity_type": "asset"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ScanResolveResponse"];
                 };
             };
@@ -23734,6 +32412,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "type": "asset",
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "label": "Warranty tier",
+                     *           "sublabel": "Example sublabel",
+                     *           "href_hint": "/assets/view?id=0193c1a0-0000-7000-8000-000000000000"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["SearchResultList"];
                 };
             };
@@ -23764,6 +32455,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "prefix": "",
+                     *       "width": 5,
+                     *       "use_category_prefix": true,
+                     *       "example": "Latitude 7440 (room 12) example"
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssetTagTemplate"];
                 };
             };
@@ -23789,6 +32488,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "prefix": "LAP-",
+                 *       "width": 1
+                 *     }
+                 */
                 "application/json": components["schemas"]["AssetTagTemplate"];
             };
         };
@@ -23805,6 +32510,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "prefix": "",
+                     *       "width": 5,
+                     *       "use_category_prefix": true,
+                     *       "example": "Latitude 7440 (room 12) example"
+                     *     }
+                     */
                     "application/json": components["schemas"]["AssetTagTemplate"];
                 };
             };
@@ -23838,6 +32551,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "retention_months": 36,
+                     *       "effective_months": 36,
+                     *       "max_months": 36,
+                     *       "keeps_from": "2026-12-08"
+                     *     }
+                     */
                     "application/json": components["schemas"]["AuditLogSettings"];
                 };
             };
@@ -23884,6 +32605,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "retention_months": 36,
+                     *       "effective_months": 36,
+                     *       "max_months": 36,
+                     *       "keeps_from": "2026-12-08"
+                     *     }
+                     */
                     "application/json": components["schemas"]["AuditLogSettings"];
                 };
             };
@@ -23917,6 +32646,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "default_expected_return_days": 14,
+                     *       "loan_reminder_days": 2
+                     *     }
+                     */
                     "application/json": components["schemas"]["CustodySettings"];
                 };
             };
@@ -23942,6 +32677,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "default_expected_return_days": 14,
+                 *       "loan_reminder_days": 14
+                 *     }
+                 */
                 "application/json": components["schemas"]["CustodySettingsUpdate"];
             };
         };
@@ -23958,6 +32699,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "default_expected_return_days": 14,
+                     *       "loan_reminder_days": 2
+                     *     }
+                     */
                     "application/json": components["schemas"]["CustodySettings"];
                 };
             };
@@ -23991,6 +32738,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "license_days": [
+                     *         14
+                     *       ],
+                     *       "warranty_days": [
+                     *         14
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["ExpiryAlertSettings"];
                 };
             };
@@ -24044,6 +32801,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "license_days": [
+                     *         14
+                     *       ],
+                     *       "warranty_days": [
+                     *         14
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["ExpiryAlertSettings"];
                 };
             };
@@ -24077,6 +32844,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "strip_exif_original": true,
+                     *       "max_upload_bytes": 1048576,
+                     *       "effective_max_upload_bytes": 1048576,
+                     *       "tier_max_upload_bytes": 1048576
+                     *     }
+                     */
                     "application/json": components["schemas"]["FilesSettings"];
                 };
             };
@@ -24102,6 +32877,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "strip_exif_original": true,
+                 *       "max_upload_bytes": 1048576
+                 *     }
+                 */
                 "application/json": components["schemas"]["FilesSettingsUpdate"];
             };
         };
@@ -24118,6 +32899,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "strip_exif_original": true,
+                     *       "max_upload_bytes": 1048576,
+                     *       "effective_max_upload_bytes": 1048576,
+                     *       "tier_max_upload_bytes": 1048576
+                     *     }
+                     */
                     "application/json": components["schemas"]["FilesSettings"];
                 };
             };
@@ -24151,6 +32940,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "name": "Oak Valley School",
+                     *       "base_currency": "USD"
+                     *     }
+                     */
                     "application/json": components["schemas"]["OrganisationSettings"];
                 };
             };
@@ -24198,6 +32993,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "name": "Oak Valley School",
+                     *       "base_currency": "USD"
+                     *     }
+                     */
                     "application/json": components["schemas"]["OrganisationSettings"];
                 };
             };
@@ -24243,6 +33044,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "name": "Ready to deploy",
+                     *           "state_type": "deployable",
+                     *           "color": "#0F766E",
+                     *           "description": "Laptops for the science department.",
+                     *           "position": 0,
+                     *           "is_default": false
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["StatusLabelList"];
                 };
             };
@@ -24267,6 +33091,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Ready to deploy",
+                 *       "state_type": "deployable"
+                 *     }
+                 */
                 "application/json": components["schemas"]["StatusLabelCreate"];
             };
         };
@@ -24284,6 +33114,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Ready to deploy",
+                     *       "state_type": "deployable",
+                     *       "color": "#0F766E",
+                     *       "description": "Laptops for the science department.",
+                     *       "position": 0,
+                     *       "is_default": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["StatusLabel"];
                 };
             };
@@ -24319,6 +33163,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Ready to deploy",
+                     *       "state_type": "deployable",
+                     *       "color": "#0F766E",
+                     *       "description": "Laptops for the science department.",
+                     *       "position": 0,
+                     *       "is_default": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["StatusLabel"];
                 };
             };
@@ -24389,6 +33247,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Ready to deploy",
+                 *       "state_type": "deployable"
+                 *     }
+                 */
                 "application/json": components["schemas"]["StatusLabelUpdate"];
             };
         };
@@ -24405,6 +33269,20 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "Ready to deploy",
+                     *       "state_type": "deployable",
+                     *       "color": "#0F766E",
+                     *       "description": "Laptops for the science department.",
+                     *       "position": 0,
+                     *       "is_default": false
+                     *     }
+                     */
                     "application/json": components["schemas"]["StatusLabel"];
                 };
             };
@@ -24448,6 +33326,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "name": "Room 12, December count",
+                     *           "status": "open",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *           "location_name": "Room 12",
+                     *           "include_sublocations": true,
+                     *           "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *           "category_name": "Laptops",
+                     *           "saved_view_id": "0193c1a0-c81f-744e-8524-3cdc5411b436",
+                     *           "saved_view_name": "Laptops due for refresh",
+                     *           "filters": {},
+                     *           "note": "Loan for the exam week.",
+                     *           "counts": {
+                     *             "expected": 1,
+                     *             "found": 1,
+                     *             "missing": 1,
+                     *             "pending": 1,
+                     *             "unexpected": 1,
+                     *             "unknown": 1,
+                     *             "misplaced": 1,
+                     *             "checked_out": 1,
+                     *             "flagged": 1,
+                     *             "needs_attention": 1
+                     *           },
+                     *           "progress_percent": 25,
+                     *           "started_at": "2026-12-08T09:30:00Z",
+                     *           "started_by": "0193c1a0-5667-74ad-8549-1d73ecaf1363",
+                     *           "started_by_name": "Ana Silva",
+                     *           "completed_at": null,
+                     *           "completed_by": null,
+                     *           "completed_by_name": "Ana Silva",
+                     *           "cancelled_at": null,
+                     *           "cancelled_by": null,
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["StocktakeList"];
                 };
             };
@@ -24472,6 +33398,13 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "Room 12, December count",
+                 *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                 *       "include_sublocations": true
+                 *     }
+                 */
                 "application/json": components["schemas"]["StocktakeCreate"];
             };
         };
@@ -24489,6 +33422,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Room 12, December count",
+                     *       "status": "open",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "location_name": "Room 12",
+                     *       "include_sublocations": true,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "category_name": "Laptops",
+                     *       "saved_view_id": "0193c1a0-c81f-744e-8524-3cdc5411b436",
+                     *       "saved_view_name": "Laptops due for refresh",
+                     *       "filters": {},
+                     *       "note": "Loan for the exam week.",
+                     *       "counts": {
+                     *         "expected": 1,
+                     *         "found": 1,
+                     *         "missing": 1,
+                     *         "pending": 1,
+                     *         "unexpected": 1,
+                     *         "unknown": 1,
+                     *         "misplaced": 1,
+                     *         "checked_out": 1,
+                     *         "flagged": 1,
+                     *         "needs_attention": 1
+                     *       },
+                     *       "progress_percent": 25,
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "started_by": "0193c1a0-5667-74ad-8549-1d73ecaf1363",
+                     *       "started_by_name": "Ana Silva",
+                     *       "completed_at": null,
+                     *       "completed_by": null,
+                     *       "completed_by_name": "Ana Silva",
+                     *       "cancelled_at": null,
+                     *       "cancelled_by": null,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Stocktake"];
                 };
             };
@@ -24523,6 +33495,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Room 12, December count",
+                     *       "status": "open",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "location_name": "Room 12",
+                     *       "include_sublocations": true,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "category_name": "Laptops",
+                     *       "saved_view_id": "0193c1a0-c81f-744e-8524-3cdc5411b436",
+                     *       "saved_view_name": "Laptops due for refresh",
+                     *       "filters": {},
+                     *       "note": "Loan for the exam week.",
+                     *       "counts": {
+                     *         "expected": 1,
+                     *         "found": 1,
+                     *         "missing": 1,
+                     *         "pending": 1,
+                     *         "unexpected": 1,
+                     *         "unknown": 1,
+                     *         "misplaced": 1,
+                     *         "checked_out": 1,
+                     *         "flagged": 1,
+                     *         "needs_attention": 1
+                     *       },
+                     *       "progress_percent": 25,
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "started_by": "0193c1a0-5667-74ad-8549-1d73ecaf1363",
+                     *       "started_by_name": "Ana Silva",
+                     *       "completed_at": null,
+                     *       "completed_by": null,
+                     *       "completed_by_name": "Ana Silva",
+                     *       "cancelled_at": null,
+                     *       "cancelled_by": null,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Stocktake"];
                 };
             };
@@ -24552,6 +33563,11 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "note": "Loan for the exam week."
+                 *     }
+                 */
                 "application/json": components["schemas"]["StocktakeCancelRequest"];
             };
         };
@@ -24568,6 +33584,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Room 12, December count",
+                     *       "status": "open",
+                     *       "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *       "location_name": "Room 12",
+                     *       "include_sublocations": true,
+                     *       "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *       "category_name": "Laptops",
+                     *       "saved_view_id": "0193c1a0-c81f-744e-8524-3cdc5411b436",
+                     *       "saved_view_name": "Laptops due for refresh",
+                     *       "filters": {},
+                     *       "note": "Loan for the exam week.",
+                     *       "counts": {
+                     *         "expected": 1,
+                     *         "found": 1,
+                     *         "missing": 1,
+                     *         "pending": 1,
+                     *         "unexpected": 1,
+                     *         "unknown": 1,
+                     *         "misplaced": 1,
+                     *         "checked_out": 1,
+                     *         "flagged": 1,
+                     *         "needs_attention": 1
+                     *       },
+                     *       "progress_percent": 25,
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "started_by": "0193c1a0-5667-74ad-8549-1d73ecaf1363",
+                     *       "started_by_name": "Ana Silva",
+                     *       "completed_at": null,
+                     *       "completed_by": null,
+                     *       "completed_by_name": "Ana Silva",
+                     *       "cancelled_at": null,
+                     *       "cancelled_by": null,
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Stocktake"];
                 };
             };
@@ -24619,6 +33674,12 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "missing_action": "ignore",
+                 *       "unexpected_action": "ignore"
+                 *     }
+                 */
                 "application/json": components["schemas"]["StocktakeCompleteRequest"];
             };
         };
@@ -24635,6 +33696,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "stocktake": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Room 12, December count",
+                     *         "status": "open",
+                     *         "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c",
+                     *         "location_name": "Room 12",
+                     *         "include_sublocations": true,
+                     *         "category_id": "0193c1a0-f87a-7441-89bd-ac0385a9aa1c",
+                     *         "category_name": "Laptops",
+                     *         "saved_view_id": "0193c1a0-c81f-744e-8524-3cdc5411b436",
+                     *         "saved_view_name": "Laptops due for refresh",
+                     *         "filters": {},
+                     *         "note": "Loan for the exam week.",
+                     *         "counts": {
+                     *           "expected": 1,
+                     *           "found": 1,
+                     *           "missing": 1,
+                     *           "pending": 1,
+                     *           "unexpected": 1,
+                     *           "unknown": 1,
+                     *           "misplaced": 1,
+                     *           "checked_out": 1,
+                     *           "flagged": 1,
+                     *           "needs_attention": 1
+                     *         },
+                     *         "progress_percent": 25,
+                     *         "started_at": "2026-12-08T09:30:00Z",
+                     *         "started_by": "0193c1a0-5667-74ad-8549-1d73ecaf1363",
+                     *         "started_by_name": "Ana Silva",
+                     *         "completed_at": null,
+                     *         "completed_by": null,
+                     *         "completed_by_name": "Ana Silva",
+                     *         "cancelled_at": null,
+                     *         "cancelled_by": null,
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "summary": {
+                     *         "applied": 1,
+                     *         "failed": 1,
+                     *         "ignored": 1
+                     *       },
+                     *       "failures": [
+                     *         {
+                     *           "item_id": "0193c1a0-4e08-7fda-8bc5-0177a0e2d989",
+                     *           "action": "mark_lost",
+                     *           "detail": "Validation failed."
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["StocktakeCompleteResult"];
                 };
             };
@@ -24706,6 +33820,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "stocktake_id": "0193c1a0-1021-7008-8ee0-bb6ce3fed6dd",
+                     *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *           "asset_tag": "LAP-00042",
+                     *           "asset_name": "Latitude 7440",
+                     *           "asset_status_name": "Ready to deploy",
+                     *           "asset_state_type": "Room 12, December count asset state type",
+                     *           "code": "R12",
+                     *           "expected": true,
+                     *           "result": "pending",
+                     *           "method": "scan",
+                     *           "expected_location_id": "0193c1a0-1a16-71f2-8aa0-19cfcef10d5a",
+                     *           "expected_location_name": "Room 12",
+                     *           "scanned_location_id": "0193c1a0-8a5f-7551-88a5-86b48d47efc6",
+                     *           "scanned_location_name": "Room 12",
+                     *           "misplaced": true,
+                     *           "counted_at": "2026-12-08T09:30:00Z",
+                     *           "counted_by": "0193c1a0-1c2f-78c9-8b13-616399d4f2cc",
+                     *           "counted_by_name": "Ana Silva",
+                     *           "resolution": "mark_lost",
+                     *           "resolution_status": "applied",
+                     *           "resolution_error": null,
+                     *           "resolved_at": null,
+                     *           "unexpected_reason": "checked_out",
+                     *           "checked_out": {
+                     *             "holder_type": "person",
+                     *             "holder_id": "0193c1a0-9dc6-73fb-8b56-cae1bbaf22b9",
+                     *             "holder_name": "Maria Lopez",
+                     *             "due_on": "2027-06-30",
+                     *             "overdue": true
+                     *           },
+                     *           "flagged": true,
+                     *           "flagged_at": "2026-12-08T09:30:00Z",
+                     *           "flagged_by": "0193c1a0-9697-7c19-8fc1-8b2668c92ec6",
+                     *           "flagged_by_name": "Ana Silva"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["StocktakeItemList"];
                 };
             };
@@ -24736,6 +33898,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "flagged": true
+                 *     }
+                 */
                 "application/json": components["schemas"]["StocktakeItemFlag"];
             };
         };
@@ -24751,6 +33918,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "item": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "stocktake_id": "0193c1a0-1021-7008-8ee0-bb6ce3fed6dd",
+                     *         "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *         "asset_tag": "LAP-00042",
+                     *         "asset_name": "Latitude 7440",
+                     *         "asset_status_name": "Ready to deploy",
+                     *         "asset_state_type": "Room 12, December count asset state type",
+                     *         "code": "R12",
+                     *         "expected": true,
+                     *         "result": "pending",
+                     *         "method": "scan",
+                     *         "expected_location_id": "0193c1a0-1a16-71f2-8aa0-19cfcef10d5a",
+                     *         "expected_location_name": "Room 12",
+                     *         "scanned_location_id": "0193c1a0-8a5f-7551-88a5-86b48d47efc6",
+                     *         "scanned_location_name": "Room 12",
+                     *         "misplaced": true,
+                     *         "counted_at": "2026-12-08T09:30:00Z",
+                     *         "counted_by": "0193c1a0-1c2f-78c9-8b13-616399d4f2cc",
+                     *         "counted_by_name": "Ana Silva",
+                     *         "resolution": "mark_lost",
+                     *         "resolution_status": "applied",
+                     *         "resolution_error": null,
+                     *         "resolved_at": null,
+                     *         "unexpected_reason": "checked_out",
+                     *         "checked_out": {
+                     *           "holder_type": "person",
+                     *           "holder_id": "0193c1a0-9dc6-73fb-8b56-cae1bbaf22b9",
+                     *           "holder_name": "Maria Lopez",
+                     *           "due_on": "2027-06-30",
+                     *           "overdue": true
+                     *         },
+                     *         "flagged": true,
+                     *         "flagged_at": "2026-12-08T09:30:00Z",
+                     *         "flagged_by": "0193c1a0-9697-7c19-8fc1-8b2668c92ec6",
+                     *         "flagged_by_name": "Ana Silva"
+                     *       },
+                     *       "counts": {
+                     *         "expected": 1,
+                     *         "found": 1,
+                     *         "missing": 1,
+                     *         "pending": 1,
+                     *         "unexpected": 1,
+                     *         "unknown": 1,
+                     *         "misplaced": 1,
+                     *         "checked_out": 1,
+                     *         "flagged": 1,
+                     *         "needs_attention": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["StocktakeMarkResult"];
                 };
             };
@@ -24801,6 +34021,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "result": "found"
+                 *     }
+                 */
                 "application/json": components["schemas"]["StocktakeItemMark"];
             };
         };
@@ -24816,6 +34041,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "item": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "stocktake_id": "0193c1a0-1021-7008-8ee0-bb6ce3fed6dd",
+                     *         "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *         "asset_tag": "LAP-00042",
+                     *         "asset_name": "Latitude 7440",
+                     *         "asset_status_name": "Ready to deploy",
+                     *         "asset_state_type": "Room 12, December count asset state type",
+                     *         "code": "R12",
+                     *         "expected": true,
+                     *         "result": "pending",
+                     *         "method": "scan",
+                     *         "expected_location_id": "0193c1a0-1a16-71f2-8aa0-19cfcef10d5a",
+                     *         "expected_location_name": "Room 12",
+                     *         "scanned_location_id": "0193c1a0-8a5f-7551-88a5-86b48d47efc6",
+                     *         "scanned_location_name": "Room 12",
+                     *         "misplaced": true,
+                     *         "counted_at": "2026-12-08T09:30:00Z",
+                     *         "counted_by": "0193c1a0-1c2f-78c9-8b13-616399d4f2cc",
+                     *         "counted_by_name": "Ana Silva",
+                     *         "resolution": "mark_lost",
+                     *         "resolution_status": "applied",
+                     *         "resolution_error": null,
+                     *         "resolved_at": null,
+                     *         "unexpected_reason": "checked_out",
+                     *         "checked_out": {
+                     *           "holder_type": "person",
+                     *           "holder_id": "0193c1a0-9dc6-73fb-8b56-cae1bbaf22b9",
+                     *           "holder_name": "Maria Lopez",
+                     *           "due_on": "2027-06-30",
+                     *           "overdue": true
+                     *         },
+                     *         "flagged": true,
+                     *         "flagged_at": "2026-12-08T09:30:00Z",
+                     *         "flagged_by": "0193c1a0-9697-7c19-8fc1-8b2668c92ec6",
+                     *         "flagged_by_name": "Ana Silva"
+                     *       },
+                     *       "counts": {
+                     *         "expected": 1,
+                     *         "found": 1,
+                     *         "missing": 1,
+                     *         "pending": 1,
+                     *         "unexpected": 1,
+                     *         "unknown": 1,
+                     *         "misplaced": 1,
+                     *         "checked_out": 1,
+                     *         "flagged": 1,
+                     *         "needs_attention": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["StocktakeMarkResult"];
                 };
             };
@@ -24864,6 +34142,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "code": "R12"
+                 *     }
+                 */
                 "application/json": components["schemas"]["StocktakeScanRequest"];
             };
         };
@@ -24879,6 +34162,61 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "outcome": "found",
+                     *       "duplicate": true,
+                     *       "item": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "stocktake_id": "0193c1a0-1021-7008-8ee0-bb6ce3fed6dd",
+                     *         "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
+                     *         "asset_tag": "LAP-00042",
+                     *         "asset_name": "Latitude 7440",
+                     *         "asset_status_name": "Ready to deploy",
+                     *         "asset_state_type": "Room 12, December count asset state type",
+                     *         "code": "R12",
+                     *         "expected": true,
+                     *         "result": "pending",
+                     *         "method": "scan",
+                     *         "expected_location_id": "0193c1a0-1a16-71f2-8aa0-19cfcef10d5a",
+                     *         "expected_location_name": "Room 12",
+                     *         "scanned_location_id": "0193c1a0-8a5f-7551-88a5-86b48d47efc6",
+                     *         "scanned_location_name": "Room 12",
+                     *         "misplaced": true,
+                     *         "counted_at": "2026-12-08T09:30:00Z",
+                     *         "counted_by": "0193c1a0-1c2f-78c9-8b13-616399d4f2cc",
+                     *         "counted_by_name": "Ana Silva",
+                     *         "resolution": "mark_lost",
+                     *         "resolution_status": "applied",
+                     *         "resolution_error": null,
+                     *         "resolved_at": null,
+                     *         "unexpected_reason": "checked_out",
+                     *         "checked_out": {
+                     *           "holder_type": "person",
+                     *           "holder_id": "0193c1a0-9dc6-73fb-8b56-cae1bbaf22b9",
+                     *           "holder_name": "Maria Lopez",
+                     *           "due_on": "2027-06-30",
+                     *           "overdue": true
+                     *         },
+                     *         "flagged": true,
+                     *         "flagged_at": "2026-12-08T09:30:00Z",
+                     *         "flagged_by": "0193c1a0-9697-7c19-8fc1-8b2668c92ec6",
+                     *         "flagged_by_name": "Ana Silva"
+                     *       },
+                     *       "counts": {
+                     *         "expected": 1,
+                     *         "found": 1,
+                     *         "missing": 1,
+                     *         "pending": 1,
+                     *         "unexpected": 1,
+                     *         "unknown": 1,
+                     *         "misplaced": 1,
+                     *         "checked_out": 1,
+                     *         "flagged": 1,
+                     *         "needs_attention": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["StocktakeScanResult"];
                 };
             };
@@ -24932,6 +34270,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "stocktake_id": "0193c1a0-1021-7008-8ee0-bb6ce3fed6dd",
+                     *       "status": "open",
+                     *       "counts": {
+                     *         "expected": 1,
+                     *         "found": 1,
+                     *         "missing": 1,
+                     *         "pending": 1,
+                     *         "unexpected": 1,
+                     *         "unknown": 1,
+                     *         "misplaced": 1,
+                     *         "checked_out": 1,
+                     *         "flagged": 1,
+                     *         "needs_attention": 1
+                     *       },
+                     *       "progress_percent": 25,
+                     *       "variance": 1,
+                     *       "resolutions": {
+                     *         "marked_lost": 1,
+                     *         "moved": 1,
+                     *         "checked_in": 1,
+                     *         "ignored": 1,
+                     *         "failed": 1
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["StocktakeVariance"];
                 };
             };
@@ -24978,6 +34343,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "status": "invited",
+                     *           "locale": "en-GB",
+                     *           "timezone": "Europe/Amsterdam",
+                     *           "role_assignments": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *               "scope_type": "tenant",
+                     *               "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *               "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *             }
+                     *           ],
+                     *           "mfa_enabled": true,
+                     *           "last_login_at": "2026-12-08T09:30:00Z",
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["UserList"];
                 };
             };
@@ -25002,6 +34401,17 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "email": "maria.lopez@example.org",
+                 *       "display_name": "Maria Lopez",
+                 *       "role_assignments": [
+                 *         {
+                 *           "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d"
+                 *         }
+                 *       ]
+                 *     }
+                 */
                 "application/json": components["schemas"]["UserCreate"];
             };
         };
@@ -25019,6 +34429,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "email": "maria.lopez@example.org",
+                     *       "display_name": "Maria Lopez",
+                     *       "status": "invited",
+                     *       "locale": "en-GB",
+                     *       "timezone": "Europe/Amsterdam",
+                     *       "role_assignments": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *           "scope_type": "tenant",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *         }
+                     *       ],
+                     *       "mfa_enabled": true,
+                     *       "last_login_at": "2026-12-08T09:30:00Z",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *     }
+                     */
                     "application/json": components["schemas"]["User"];
                 };
             };
@@ -25054,6 +34489,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "email": "maria.lopez@example.org",
+                     *       "display_name": "Maria Lopez",
+                     *       "status": "invited",
+                     *       "locale": "en-GB",
+                     *       "timezone": "Europe/Amsterdam",
+                     *       "role_assignments": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *           "scope_type": "tenant",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *         }
+                     *       ],
+                     *       "mfa_enabled": true,
+                     *       "last_login_at": "2026-12-08T09:30:00Z",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *     }
+                     */
                     "application/json": components["schemas"]["User"];
                 };
             };
@@ -25124,6 +34584,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "email": "maria.lopez@example.org",
+                 *       "display_name": "Maria Lopez"
+                 *     }
+                 */
                 "application/json": components["schemas"]["UserUpdate"];
             };
         };
@@ -25140,6 +34606,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "email": "maria.lopez@example.org",
+                     *       "display_name": "Maria Lopez",
+                     *       "status": "invited",
+                     *       "locale": "en-GB",
+                     *       "timezone": "Europe/Amsterdam",
+                     *       "role_assignments": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *           "scope_type": "tenant",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *         }
+                     *       ],
+                     *       "mfa_enabled": true,
+                     *       "last_login_at": "2026-12-08T09:30:00Z",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *     }
+                     */
                     "application/json": components["schemas"]["User"];
                 };
             };
@@ -25285,6 +34776,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d"
+                 *     }
+                 */
                 "application/json": components["schemas"]["RoleAssignment"];
             };
         };
@@ -25301,6 +34797,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "email": "maria.lopez@example.org",
+                     *       "display_name": "Maria Lopez",
+                     *       "status": "invited",
+                     *       "locale": "en-GB",
+                     *       "timezone": "Europe/Amsterdam",
+                     *       "role_assignments": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *           "scope_type": "tenant",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *         }
+                     *       ],
+                     *       "mfa_enabled": true,
+                     *       "last_login_at": "2026-12-08T09:30:00Z",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *     }
+                     */
                     "application/json": components["schemas"]["User"];
                 };
             };
@@ -25349,6 +34870,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "email": "maria.lopez@example.org",
+                     *       "display_name": "Maria Lopez",
+                     *       "status": "invited",
+                     *       "locale": "en-GB",
+                     *       "timezone": "Europe/Amsterdam",
+                     *       "role_assignments": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *           "scope_type": "tenant",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *         }
+                     *       ],
+                     *       "mfa_enabled": true,
+                     *       "last_login_at": "2026-12-08T09:30:00Z",
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *     }
+                     */
                     "application/json": components["schemas"]["User"];
                 };
             };
@@ -25384,6 +34930,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "last_seen_at": "2026-12-08T09:30:00Z",
+                     *           "ip": "203.0.113.24",
+                     *           "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                     *           "current": true,
+                     *           "client": "browser",
+                     *           "device_name": "Ana's iPhone",
+                     *           "device_platform": "ios"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["SessionInfoList"];
                 };
             };
@@ -25465,6 +35028,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "archived_at": null,
+                     *           "name": "CDW",
+                     *           "contact_name": "Ana Silva",
+                     *           "contact_email": "it-admin@oakvalley.example.org",
+                     *           "phone": "+31 20 123 4567",
+                     *           "url": "https://hooks.example.com/asset-tracker",
+                     *           "address": "CDW address",
+                     *           "notes": "Bought with the 2026 laptop refresh."
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["VendorList"];
                 };
             };
@@ -25489,6 +35076,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "CDW"
+                 *     }
+                 */
                 "application/json": components["schemas"]["VendorCreate"];
             };
         };
@@ -25506,6 +35098,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "CDW",
+                     *       "contact_name": "Ana Silva",
+                     *       "contact_email": "it-admin@oakvalley.example.org",
+                     *       "phone": "+31 20 123 4567",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "address": "CDW address",
+                     *       "notes": "Bought with the 2026 laptop refresh."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Vendor"];
                 };
             };
@@ -25541,6 +35148,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "CDW",
+                     *       "contact_name": "Ana Silva",
+                     *       "contact_email": "it-admin@oakvalley.example.org",
+                     *       "phone": "+31 20 123 4567",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "address": "CDW address",
+                     *       "notes": "Bought with the 2026 laptop refresh."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Vendor"];
                 };
             };
@@ -25611,6 +35233,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "name": "CDW",
+                 *       "contact_name": "Ana Silva"
+                 *     }
+                 */
                 "application/json": components["schemas"]["VendorUpdate"];
             };
         };
@@ -25627,6 +35255,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "archived_at": null,
+                     *       "name": "CDW",
+                     *       "contact_name": "Ana Silva",
+                     *       "contact_email": "it-admin@oakvalley.example.org",
+                     *       "phone": "+31 20 123 4567",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "address": "CDW address",
+                     *       "notes": "Bought with the 2026 laptop refresh."
+                     *     }
+                     */
                     "application/json": components["schemas"]["Vendor"];
                 };
             };
@@ -25658,6 +35301,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "name": "Example",
+                     *       "version": "0.5.5",
+                     *       "commit": "3f2c1ab",
+                     *       "role": "api"
+                     *     }
+                     */
                     "application/json": components["schemas"]["VersionResponse"];
                 };
             };
@@ -25688,6 +35339,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "url": "https://hooks.example.com/asset-tracker",
+                     *           "description": "Laptops for the science department.",
+                     *           "events": [
+                     *             "asset.created"
+                     *           ],
+                     *           "status": "active",
+                     *           "paused_reason": null,
+                     *           "paused_at": null,
+                     *           "secret_rotated_at": "2026-12-08T09:30:00Z",
+                     *           "previous_secret_expires_at": null,
+                     *           "consecutive_failures": 1,
+                     *           "failing_since": null,
+                     *           "last_delivery_at": "2026-12-08T09:30:00Z",
+                     *           "last_delivery_status": "succeeded",
+                     *           "last_success_at": "2026-12-08T09:30:00Z",
+                     *           "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpointList"];
                 };
             };
@@ -25736,6 +35419,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "description": "Laptops for the science department.",
+                     *       "events": [
+                     *         "asset.created"
+                     *       ],
+                     *       "status": "active",
+                     *       "paused_reason": null,
+                     *       "paused_at": null,
+                     *       "secret_rotated_at": "2026-12-08T09:30:00Z",
+                     *       "previous_secret_expires_at": null,
+                     *       "consecutive_failures": 1,
+                     *       "failing_since": null,
+                     *       "last_delivery_at": "2026-12-08T09:30:00Z",
+                     *       "last_delivery_status": "succeeded",
+                     *       "last_success_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "secret": "whsec_EXAMPLEonlyEXAMPLEonlyEXAMPLEonlyEXAMPLEonl"
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpointWithSecret"];
                 };
             };
@@ -25789,6 +35496,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "description": "Laptops for the science department.",
+                     *       "events": [
+                     *         "asset.created"
+                     *       ],
+                     *       "status": "active",
+                     *       "paused_reason": null,
+                     *       "paused_at": null,
+                     *       "secret_rotated_at": "2026-12-08T09:30:00Z",
+                     *       "previous_secret_expires_at": null,
+                     *       "consecutive_failures": 1,
+                     *       "failing_since": null,
+                     *       "last_delivery_at": "2026-12-08T09:30:00Z",
+                     *       "last_delivery_status": "succeeded",
+                     *       "last_success_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpoint"];
                 };
             };
@@ -25857,6 +35587,12 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "url": "https://hooks.example.com/asset-tracker",
+                 *       "description": "Laptops for the science department."
+                 *     }
+                 */
                 "application/json": components["schemas"]["WebhookEndpointUpdate"];
             };
         };
@@ -25873,6 +35609,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "description": "Laptops for the science department.",
+                     *       "events": [
+                     *         "asset.created"
+                     *       ],
+                     *       "status": "active",
+                     *       "paused_reason": null,
+                     *       "paused_at": null,
+                     *       "secret_rotated_at": "2026-12-08T09:30:00Z",
+                     *       "previous_secret_expires_at": null,
+                     *       "consecutive_failures": 1,
+                     *       "failing_since": null,
+                     *       "last_delivery_at": "2026-12-08T09:30:00Z",
+                     *       "last_delivery_status": "succeeded",
+                     *       "last_success_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpoint"];
                 };
             };
@@ -25919,6 +35678,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "endpoint_id": "0193c1a0-ebbd-79ba-8a72-a854a9701ae3",
+                     *           "event_id": "0193c1a0-35d9-7380-8f46-2ad3e717fbaf",
+                     *           "event_type": "asset.checked_out",
+                     *           "status": "pending",
+                     *           "attempt_count": 3,
+                     *           "next_attempt_at": "2026-12-08T09:30:00Z",
+                     *           "last_attempt_at": "2026-12-08T09:30:00Z",
+                     *           "response_status": 200,
+                     *           "latency_ms": 182,
+                     *           "error": null,
+                     *           "replay_of": null,
+                     *           "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *           "created_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookDeliveryList"];
                 };
             };
@@ -25954,6 +35741,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "endpoint_id": "0193c1a0-ebbd-79ba-8a72-a854a9701ae3",
+                     *       "event_id": "0193c1a0-35d9-7380-8f46-2ad3e717fbaf",
+                     *       "event_type": "asset.checked_out",
+                     *       "status": "pending",
+                     *       "attempt_count": 3,
+                     *       "next_attempt_at": "2026-12-08T09:30:00Z",
+                     *       "last_attempt_at": "2026-12-08T09:30:00Z",
+                     *       "response_status": 200,
+                     *       "latency_ms": 182,
+                     *       "error": null,
+                     *       "replay_of": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "request": {
+                     *         "url": "https://hooks.example.com/asset-tracker",
+                     *         "headers": {
+                     *           "example": "Helpdesk sync headers"
+                     *         },
+                     *         "body": "Helpdesk sync body"
+                     *       },
+                     *       "response": {
+                     *         "status": 200,
+                     *         "body": "Helpdesk sync body"
+                     *       },
+                     *       "attempts": [
+                     *         {
+                     *           "n": 1,
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "outcome": "succeeded",
+                     *           "response_status": 200,
+                     *           "latency_ms": 182,
+                     *           "error": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookDeliveryDetail"];
                 };
             };
@@ -25994,6 +35821,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "endpoint_id": "0193c1a0-ebbd-79ba-8a72-a854a9701ae3",
+                     *       "event_id": "0193c1a0-35d9-7380-8f46-2ad3e717fbaf",
+                     *       "event_type": "asset.checked_out",
+                     *       "status": "pending",
+                     *       "attempt_count": 3,
+                     *       "next_attempt_at": "2026-12-08T09:30:00Z",
+                     *       "last_attempt_at": "2026-12-08T09:30:00Z",
+                     *       "response_status": 200,
+                     *       "latency_ms": 182,
+                     *       "error": null,
+                     *       "replay_of": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookDelivery"];
                 };
             };
@@ -26052,6 +35898,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "description": "Laptops for the science department.",
+                     *       "events": [
+                     *         "asset.created"
+                     *       ],
+                     *       "status": "active",
+                     *       "paused_reason": null,
+                     *       "paused_at": null,
+                     *       "secret_rotated_at": "2026-12-08T09:30:00Z",
+                     *       "previous_secret_expires_at": null,
+                     *       "consecutive_failures": 1,
+                     *       "failing_since": null,
+                     *       "last_delivery_at": "2026-12-08T09:30:00Z",
+                     *       "last_delivery_status": "succeeded",
+                     *       "last_success_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpoint"];
                 };
             };
@@ -26091,6 +35960,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "description": "Laptops for the science department.",
+                     *       "events": [
+                     *         "asset.created"
+                     *       ],
+                     *       "status": "active",
+                     *       "paused_reason": null,
+                     *       "paused_at": null,
+                     *       "secret_rotated_at": "2026-12-08T09:30:00Z",
+                     *       "previous_secret_expires_at": null,
+                     *       "consecutive_failures": 1,
+                     *       "failing_since": null,
+                     *       "last_delivery_at": "2026-12-08T09:30:00Z",
+                     *       "last_delivery_status": "succeeded",
+                     *       "last_success_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpoint"];
                 };
             };
@@ -26116,6 +36008,11 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "overlap_hours": 1
+                 *     }
+                 */
                 "application/json": components["schemas"]["WebhookSecretRotate"];
             };
         };
@@ -26131,6 +36028,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "url": "https://hooks.example.com/asset-tracker",
+                     *       "description": "Laptops for the science department.",
+                     *       "events": [
+                     *         "asset.created"
+                     *       ],
+                     *       "status": "active",
+                     *       "paused_reason": null,
+                     *       "paused_at": null,
+                     *       "secret_rotated_at": "2026-12-08T09:30:00Z",
+                     *       "previous_secret_expires_at": null,
+                     *       "consecutive_failures": 1,
+                     *       "failing_since": null,
+                     *       "last_delivery_at": "2026-12-08T09:30:00Z",
+                     *       "last_delivery_status": "succeeded",
+                     *       "last_success_at": "2026-12-08T09:30:00Z",
+                     *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "secret": "whsec_EXAMPLEonlyEXAMPLEonlyEXAMPLEonlyEXAMPLEonl"
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEndpointWithSecret"];
                 };
             };
@@ -26171,6 +36092,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "endpoint_id": "0193c1a0-ebbd-79ba-8a72-a854a9701ae3",
+                     *       "event_id": "0193c1a0-35d9-7380-8f46-2ad3e717fbaf",
+                     *       "event_type": "asset.checked_out",
+                     *       "status": "pending",
+                     *       "attempt_count": 3,
+                     *       "next_attempt_at": "2026-12-08T09:30:00Z",
+                     *       "last_attempt_at": "2026-12-08T09:30:00Z",
+                     *       "response_status": 200,
+                     *       "latency_ms": 182,
+                     *       "error": null,
+                     *       "replay_of": null,
+                     *       "requested_by": "0193c1a0-f790-71a7-84d4-a8c494b3cf6c",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookDelivery"];
                 };
             };
@@ -26200,6 +36140,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "type": "asset.created",
+                     *           "description": "Laptops for the science department.",
+                     *           "resource": "asset"
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["WebhookEventTypeList"];
                 };
             };

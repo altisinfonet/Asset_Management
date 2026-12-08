@@ -25,6 +25,11 @@ export interface TypedClientOptions {
   fetch?: typeof fetch;
   etags?: ETagStore;
   getCsrfToken?: () => string | undefined;
+  /**
+   * An API key (`<prefix>.<secret>`) for scripts and integrations: sent as `Authorization: Bearer <key>` on every
+   * request (M5-API-04). A function is called per request, so a key can be read from a secret store lazily.
+   */
+  apiKey?: string | (() => string | undefined);
   /** Called for every response after it was recorded, before an `ApiError` is thrown. */
   onResponse?: (info: { pathname: string; response: Response; problemCode?: string }) => void;
   newIdempotencyKey?: () => string;
@@ -56,6 +61,10 @@ export function createTypedClient(options: TypedClientOptions = {}): TypedClient
   const middleware: Middleware = {
     onRequest({ request }) {
       request.headers.set('accept', 'application/json, application/problem+json');
+      const key = typeof options.apiKey === 'function' ? options.apiKey() : options.apiKey;
+      if (key && !request.headers.has('authorization')) {
+        request.headers.set('authorization', `Bearer ${key}`);
+      }
       // The request is changed in place and nothing is returned: openapi-fetch then keeps it as it is.
       if (SAFE_METHODS.has(request.method)) return;
       const csrf = options.getCsrfToken?.();

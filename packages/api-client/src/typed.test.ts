@@ -26,6 +26,23 @@ function setup(respond: (request: Request) => Response | Promise<Response>) {
 }
 
 describe('typed client', () => {
+  it('sends an API key as a bearer token on every request (scripts, M5-API-04)', async () => {
+    const seen: Request[] = [];
+    const client = createTypedClient({
+      baseUrl: 'http://api.test',
+      apiKey: 'Ab3dE5fG7hJ9.example-only',
+      fetch: (async (input: RequestInfo | URL) => {
+        seen.push((input as Request).clone());
+        return json({ data: [], page: { next_cursor: null, has_more: false } });
+      }) as typeof fetch,
+    });
+    await client.GET('/v1/assets');
+    await client.POST('/v1/locations', { body: { name: 'Room 12' } });
+    for (const r of seen)
+      expect(r.headers.get('authorization')).toBe('Bearer Ab3dE5fG7hJ9.example-only');
+    expect(seen[1]!.headers.get('x-csrf-token')).toBeNull();
+  });
+
   it('serialises arrays comma-separated and custom fields as cf[key]', async () => {
     const { client, seen } = setup(() =>
       json({ data: [], page: { next_cursor: null, has_more: false } }),

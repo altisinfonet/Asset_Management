@@ -2,7 +2,17 @@
   "name": "@assettracker/api-client",
   "version": "0.5.4",
   "private": true,
-  "description": "Typed fetch client for the REST API; types are generated from docs/engineering/openapi.yaml",
+  "description": "Typed fetch client for the Asset Tracker REST API; types are generated from docs/engineering/openapi.yaml",
+  "keywords": [
+    "asset-tracker",
+    "asset-management",
+    "it-asset-management",
+    "api-client",
+    "openapi",
+    "typescript"
+  ],
+  "license": "UNLICENSED",
+  "author": "Asset Tracker",
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",
@@ -11,18 +21,27 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "generate": "node scripts/generate.mjs",
     "generate:check": "node scripts/generate.mjs --check",
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "node scripts/generate.mjs --check && tsc -p tsconfig.build.json && vitest run"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0"

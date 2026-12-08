@@ -11,6 +11,8 @@ export const EXPORT_RESOURCES = [
   'stocktake_items',
   // M5-RPT-02 (ED-72): a standard report; its key is `filters.report`
   'report',
+  // M5-AUD-01 (ED-73): the audit log with the filters of `GET /v1/audit-log`
+  'audit_log',
 ] as const;
 export const EXPORT_FORMATS = ['csv', 'xlsx'] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];

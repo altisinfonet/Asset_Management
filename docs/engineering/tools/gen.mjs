@@ -1169,7 +1169,10 @@ S_.AuditEntry = obj({
   ip: nstr(),
   user_agent: nstr(),
   request_id: nstr(),
-}, ['id', 'at', 'actor_type', 'action', 'entity_type']);
+  // M5-AUD-01 (ED-73): names for the screen, looked up when the page is read
+  actor_name: nstr({ description: 'The acting user\'s name (or email) as it is now; `null` for the system, an API key or a deleted user.' }),
+  entity_name: nstr({ description: 'A readable name of the record as it is now (an asset\'s tag and name, a person\'s or a licence\'s name...); `null` when the record no longer exists or has no name.' }),
+}, ['id', 'at', 'actor_type', 'action', 'entity_type', 'actor_name', 'entity_name']);
 S_.AuditEntryList = obj({ data: arr(S('AuditEntry')), page: S('PageInfo') }, ['data', 'page']);
 
 // ---------------------------------------------------------------- auth / access schemas
@@ -2450,9 +2453,12 @@ addOp('/v1/files/{token}', 'get', {
 // ---------------------------------------------------------------- AUDIT
 addOp('/v1/audit-log', 'get', {
   tag: 'Audit', id: 'listAuditLog', summary: 'Query the audit log', perm: 'audit:read', hasId: false,
-  description: 'Newest first. Retention depends on the plan tier. Responses are also available as CSV with `Accept: text/csv`.',
-  params: [P('Cursor'), P('Limit'), qp('entity_type', str(), 'Filter by entity type.'), qp('entity_id', uuid(), 'Filter by entity id.'), qp('actor_user_id', uuid(), 'Filter by acting user.'), qp('action', str(), 'Exact action, e.g. `asset.checkout`.'), qp('request_id', str(), 'Everything done by one request.'), qp('from', dt(), 'At or after.'), qp('to', dt(), 'Before.')],
-  success: { 200: { description: 'A page of audit entries.', headers: { 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('AuditEntryList') }, 'text/csv': { schema: str() } } } },
+  description: [
+    'Newest first (keyset on the time and the id; the cursor is bound to the filters). The organisation\'s own entries only (row-level security); `audit:read` is an organisation-wide permission (a location-scoped role never holds it, ED-26). How long entries are kept is the organisation\'s audit retention (`GET /v1/settings/audit-log`, M5-AUD-02).',
+    'Secrets never appear: `diff` was redacted when it was written and the redaction runs again on every read (passwords and their hashes, tokens, keys, licence keys, credentials...). For a file, export a filtered list with `POST /v1/exports` (`resource: audit_log`, CSV or XLSX), which is audited as a sensitive read.',
+  ].join('\n\n'),
+  params: [P('Cursor'), P('Limit'), qp('entity_type', str({ maxLength: 60 }), 'Filter by entity type, e.g. `asset`.'), qp('entity_id', uuid(), 'Filter by entity id.'), qp('actor_user_id', uuid(), 'Filter by acting user.'), qp('actor_type', en(['user', 'api_key', 'integration', 'system']), '[M5-AUD-01] Filter by the kind of actor.'), qp('action', str({ maxLength: 100 }), 'Exact action, e.g. `asset.checkout`.'), qp('request_id', str({ maxLength: 200 }), 'Everything done by one request.'), qp('from', dt(), 'At or after.'), qp('to', dt(), 'Before.')],
+  success: { 200: okResp(200, 'A page of audit entries.', S('AuditEntryList'), { replay: false }) },
 });
 
 // ================================================================ [M2-W2 NOT] BEGIN
@@ -4280,6 +4286,48 @@ S_.Me.required.push('mfa_policy');
   widget('/v1/dashboard/low-stock', 'getDashboardLowStock', 'Low stock', 'DashboardLowStock', 'Consumables (with `consumable:read`) and accessories (with `accessory:read`) at or below their minimum, inside the caller\'s scope, and, for organisation-wide readers, models at or below their minimum in stock: the count and the 8 furthest below.');
 }
 // [M5-RPT] END
+
+// [M5-AUD] BEGIN the audit log screen and its retention (M5-AUD-01/02, ED-73): the facets of the filters, the
+// organisation's audit retention and the audit log export through the export job.
+{
+  S_.AuditLogFacets = obj({
+    entity_types: arr(str(), { description: 'Every entity type the organisation\'s log holds, sorted.' }),
+    actions: arr(str(), { description: 'Every action the organisation\'s log holds, sorted.' }),
+  }, ['entity_types', 'actions']);
+  addOp('/v1/audit-log/facets', 'get', {
+    tag: 'Audit', id: 'getAuditLogFacets', summary: 'Entity types and actions in the audit log', perm: 'audit:read', hasId: false,
+    description: 'The values the entity type and action filters of `GET /v1/audit-log` can take for this organisation (what its log holds now), for the filter menus of the audit log screen.',
+    success: { 200: okResp(200, 'The facets.', S('AuditLogFacets'), { replay: false }) },
+  });
+
+  S_.AuditLogSettings = obj({
+    retention_months: { type: ['integer', 'null'], minimum: 1, description: 'How many whole months the organisation keeps its audit log; `null` = as long as the service keeps it (`max_months`).' },
+    effective_months: ro(int({ minimum: 1, description: 'The retention in force: `retention_months`, never above `max_months`.' })),
+    max_months: ro(int({ minimum: 1, description: 'The longest retention this service offers (the plan\'s from M6; today the service-wide setting).' })),
+    keeps_from: ro(date({ description: 'The first day (UTC) of the oldest month kept: entries before it are removed by the next daily retention run.' })),
+  }, ['retention_months', 'effective_months', 'max_months', 'keeps_from']);
+  S_.AuditLogSettingsUpdate = obj({
+    retention_months: { type: ['integer', 'null'], minimum: 1, maximum: 1200, description: '`null` = as long as the service keeps it. Above `max_months` is `422`.' },
+  }, ['retention_months'], { additionalProperties: false });
+  addOp('/v1/settings/audit-log', 'get', {
+    tag: 'Audit', id: 'getAuditLogSettings', summary: 'Get the audit retention', perm: 'audit:read', hasId: false,
+    description: 'How long the organisation keeps its audit log (M5-AUD-02). Versioned with the organisation (`ETag`). Every day the retention job removes the entries of the months before `keeps_from` (whole months, UTC), as the narrow retention role; the removal is itself recorded in the audit log (`audit_log.purged`, with the number of entries and the cutoff).',
+    success: { 200: okResp(200, 'The settings.', S('AuditLogSettings'), { etag: true, replay: false }) },
+  });
+  addOp('/v1/settings/audit-log', 'put', {
+    tag: 'Audit', id: 'putAuditLogSettings', summary: 'Change the audit retention', perm: 'organisation:manage', ifMatch: true, conflict: false, hasId: false,
+    description: 'Sets how many months the audit log is kept (`null` = as long as the service keeps it). A shorter period removes the older entries at the next daily retention run, for good. Audited as `tenant_settings.audit_log_updated`. Organisation-wide administrators only (`organisation:manage`).',
+    body: jsonBody(S('AuditLogSettingsUpdate'), true, { retention_months: 12 }),
+    success: { 200: okResp(200, 'The new settings.', S('AuditLogSettings'), { etag: true }) },
+  });
+
+  // ---- the audit log export through the export job
+  const RESOURCES = ['assets', 'people', 'locations', 'stocktake_items', 'report', 'audit_log'];
+  S_.ExportCreate.properties.resource = en(RESOURCES);
+  S_.Export.properties.resource = en(RESOURCES);
+  S_.ExportCreate.properties.filters.description += ' For `audit_log` (M5-AUD-01): the filters of `GET /v1/audit-log` (`actor_user_id`, `actor_type`, `entity_type`, `entity_id`, `action`, `request_id`, `from`, `to`); it needs `audit:read`. The file has one row per entry, newest first, with the redacted changes as JSON.';
+}
+// [M5-AUD] END
 
 // [M5-RPT-OVERVIEW] BEGIN the Reports overview (founder request 2026-12-08, ED-72 amendment): summary cards with the
 // change against the previous period and activity series per day, week or month, in one request.

@@ -50,6 +50,23 @@ describe('audit redaction', () => {
     expect(isSensitiveKey('purchase_price')).toBe(false);
   });
 
+  it('redacts licence keys and envelope-encrypted values (M5-AUD-01, ED-73)', () => {
+    const out = redactSensitive({
+      license_key: 'LIC-1',
+      licenceKey: 'LIC-2',
+      key_ciphertext: 'c',
+      credential_envelope: 'e',
+      has_key: true,
+    });
+    expect(out).toEqual({
+      license_key: REDACTED,
+      licenceKey: REDACTED,
+      key_ciphertext: REDACTED,
+      credential_envelope: REDACTED,
+      has_key: true,
+    });
+  });
+
   it('truncates absurdly long strings', () => {
     expect((redactSensitive({ notes: 'x'.repeat(5000) }).notes as string).length).toBeLessThan(
       2100,

@@ -1,6 +1,13 @@
 // Retention (M4-DB-02, ED-62): what deletes or drops data, run as the role `app_retention` over its own pool
 // (`RETENTION_DATABASE_URL`, scheduler and CLI only). The runtime role can do none of it.
 export { RetentionRefusedError, type RetentionActor } from './actor.js';
+// M5-AUD-02 (ED-73): each organisation's own audit retention, by row deletion under its RLS context
+export {
+  effectiveRetentionMonths,
+  purgeExpiredAuditEntries,
+  storedRetentionMonths,
+  type AuditPurge,
+} from './audit-retention.js';
 export {
   dropExpiredPartitions,
   insertOperatorAudit,

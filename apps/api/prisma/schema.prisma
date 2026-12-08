@@ -399,6 +399,7 @@ model audit_log {
   request_id    String?
 
   @@id([id, at])
+  @@index([tenant_id, action, at(sort: Desc)], map: "audit_log_action_idx")
   @@index([tenant_id, actor_user_id, at(sort: Desc)], map: "audit_log_actor_idx", where: raw("(actor_user_id IS NOT NULL)"))
   @@index([tenant_id, entity_type, entity_id, at(sort: Desc)], map: "audit_log_entity_idx")
   @@index([tenant_id, at(sort: Desc), id(sort: Desc)], map: "audit_log_tenant_time_idx")

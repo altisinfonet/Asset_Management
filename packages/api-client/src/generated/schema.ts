@@ -830,11 +830,35 @@ export interface paths {
         };
         /**
          * Query the audit log
-         * @description Newest first. Retention depends on the plan tier. Responses are also available as CSV with `Accept: text/csv`.
+         * @description Newest first (keyset on the time and the id; the cursor is bound to the filters). The organisation's own entries only (row-level security); `audit:read` is an organisation-wide permission (a location-scoped role never holds it, ED-26). How long entries are kept is the organisation's audit retention (`GET /v1/settings/audit-log`, M5-AUD-02).
+         *
+         *     Secrets never appear: `diff` was redacted when it was written and the redaction runs again on every read (passwords and their hashes, tokens, keys, licence keys, credentials...). For a file, export a filtered list with `POST /v1/exports` (`resource: audit_log`, CSV or XLSX), which is audited as a sensitive read.
          *
          *     Requires permission `audit:read`.
          */
         get: operations["listAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/audit-log/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entity types and actions in the audit log
+         * @description The values the entity type and action filters of `GET /v1/audit-log` can take for this organisation (what its log holds now), for the filter menus of the audit log screen.
+         *
+         *     Requires permission `audit:read`.
+         */
+        get: operations["getAuditLogFacets"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4193,6 +4217,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/settings/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the audit retention
+         * @description How long the organisation keeps its audit log (M5-AUD-02). Versioned with the organisation (`ETag`). Every day the retention job removes the entries of the months before `keeps_from` (whole months, UTC), as the narrow retention role; the removal is itself recorded in the audit log (`audit_log.purged`, with the number of entries and the cutoff).
+         *
+         *     Requires permission `audit:read`.
+         */
+        get: operations["getAuditLogSettings"];
+        /**
+         * Change the audit retention
+         * @description Sets how many months the audit log is kept (`null` = as long as the service keeps it). A shorter period removes the older entries at the next daily retention run, for good. Audited as `tenant_settings.audit_log_updated`. Organisation-wide administrators only (`organisation:manage`).
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        put: operations["putAuditLogSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/settings/custody": {
         parameters: {
             query?: never;
@@ -7269,6 +7321,10 @@ export interface components {
             ip?: string | null;
             user_agent?: string | null;
             request_id?: string | null;
+            /** @description The acting user's name (or email) as it is now; `null` for the system, an API key or a deleted user. */
+            actor_name: string | null;
+            /** @description A readable name of the record as it is now (an asset's tag and name, a person's or a licence's name...); `null` when the record no longer exists or has no name. */
+            entity_name: string | null;
         };
         AuditEntryList: {
             data: components["schemas"]["AuditEntry"][];
@@ -8143,14 +8199,14 @@ export interface components {
         };
         ExportCreate: {
             /** @enum {string} */
-            resource: "assets" | "people" | "locations" | "stocktake_items" | "report";
+            resource: "assets" | "people" | "locations" | "stocktake_items" | "report" | "audit_log";
             /**
              * @description `xlsx`: one sheet with a bold, frozen header row; numbers as numbers, dates as dates, never a formula.
              * @default csv
              * @enum {string}
              */
             format?: "csv" | "xlsx";
-            /** @description The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row. For `report` (M5-RPT-02): `report` (required, a report key) and the report's own filters (`GET /v1/reports`); an unknown name is `422 unknown-filter`, a report the caller may not run is `403`. */
+            /** @description The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row. For `report` (M5-RPT-02): `report` (required, a report key) and the report's own filters (`GET /v1/reports`); an unknown name is `422 unknown-filter`, a report the caller may not run is `403`. For `audit_log` (M5-AUD-01): the filters of `GET /v1/audit-log` (`actor_user_id`, `actor_type`, `entity_type`, `entity_id`, `action`, `request_id`, `from`, `to`); it needs `audit:read`. The file has one row per entry, newest first, with the redacted changes as JSON. */
             filters?: {
                 [key: string]: string | number | boolean | string[];
             };
@@ -8164,7 +8220,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            resource: "assets" | "people" | "locations" | "stocktake_items" | "report";
+            resource: "assets" | "people" | "locations" | "stocktake_items" | "report" | "audit_log";
             /** @enum {string} */
             format: "csv" | "xlsx";
             /** @enum {string} */
@@ -9947,6 +10003,29 @@ export interface components {
                 quantity: number;
                 minimum: number;
             }[];
+        };
+        AuditLogFacets: {
+            /** @description Every entity type the organisation's log holds, sorted. */
+            entity_types: string[];
+            /** @description Every action the organisation's log holds, sorted. */
+            actions: string[];
+        };
+        AuditLogSettings: {
+            /** @description How many whole months the organisation keeps its audit log; `null` = as long as the service keeps it (`max_months`). */
+            retention_months: number | null;
+            /** @description The retention in force: `retention_months`, never above `max_months`. */
+            readonly effective_months: number;
+            /** @description The longest retention this service offers (the plan's from M6; today the service-wide setting). */
+            readonly max_months: number;
+            /**
+             * Format: date
+             * @description The first day (UTC) of the oldest month kept: entries before it are removed by the next daily retention run.
+             */
+            readonly keeps_from: string;
+        };
+        AuditLogSettingsUpdate: {
+            /** @description `null` = as long as the service keeps it. Above `max_months` is `422`. */
+            retention_months: number | null;
         };
         ReportOverviewCard: {
             /**
@@ -12492,12 +12571,14 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Page size. */
                 limit?: components["parameters"]["Limit"];
-                /** @description Filter by entity type. */
+                /** @description Filter by entity type, e.g. `asset`. */
                 entity_type?: string;
                 /** @description Filter by entity id. */
                 entity_id?: string;
                 /** @description Filter by acting user. */
                 actor_user_id?: string;
+                /** @description [M5-AUD-01] Filter by the kind of actor. */
+                actor_type?: "user" | "api_key" | "integration" | "system";
                 /** @description Exact action, e.g. `asset.checkout`. */
                 action?: string;
                 /** @description Everything done by one request. */
@@ -12517,14 +12598,44 @@ export interface operations {
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEntryList"];
-                    "text/csv": string;
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getAuditLogFacets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The facets. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogFacets"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             426: components["responses"]["AppUpdateRequired"];
@@ -23186,6 +23297,85 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetTagTemplate"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getAuditLogSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    putAuditLogSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "retention_months": 12
+                 *     }
+                 */
+                "application/json": components["schemas"]["AuditLogSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The new settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogSettings"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -1,4 +1,5 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
+import { AuditLogModule } from '../audit-log/index.js';
 import { JobHandlerRegistry } from '../jobs/index.js';
 import { LocationsModule } from '../locations/index.js';
 import { PeopleModule } from '../people/index.js';
@@ -17,7 +18,14 @@ import { ExportsService } from './exports.service.js';
  * (which the notifications module turns into a notification). `export.sweep` deletes expired files.
  */
 @Module({
-  imports: [RegistryModule, PeopleModule, LocationsModule, StocktakesModule, ReportsModule],
+  imports: [
+    RegistryModule,
+    PeopleModule,
+    LocationsModule,
+    StocktakesModule,
+    ReportsModule,
+    AuditLogModule,
+  ],
   controllers: [ExportsController],
   providers: [ExportsService, ExportRunner],
   exports: [ExportsService],

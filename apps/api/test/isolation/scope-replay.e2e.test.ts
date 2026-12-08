@@ -255,6 +255,14 @@ describe.skipIf(!dbEnabled)(
         'put /v1/onboarding/steps/:step': [
           orgOnly('PUT', '/v1/onboarding/steps/details', { state: 'done' }),
         ],
+        // [M5-AUD] (ED-73): the audit log is organisation-wide only (`audit:read` and `organisation:manage` are never
+        // granted by a scoped role)
+        'get /v1/audit-log': [orgOnly('GET', '/v1/audit-log')],
+        'get /v1/audit-log/facets': [orgOnly('GET', '/v1/audit-log/facets')],
+        'get /v1/settings/audit-log': [orgOnly('GET', '/v1/settings/audit-log')],
+        'put /v1/settings/audit-log': [
+          orgOnly('PUT', '/v1/settings/audit-log', { retention_months: 1 }),
+        ],
         'get /v1/settings/custody': [list('/v1/settings/custody')],
         'put /v1/settings/custody': [
           orgOnly('PUT', '/v1/settings/custody', { default_expected_return_days: 3 }),
@@ -924,6 +932,8 @@ describe.skipIf(!dbEnabled)(
         'get /v1/exports': [list('/v1/exports?limit=200')],
         'post /v1/exports': [
           ok('POST', '/v1/exports', { resource: 'assets' }, 202),
+          // [M5-AUD] the audit log export needs the org-only `audit:read`
+          orgOnly('POST', '/v1/exports', { resource: 'audit_log', filters: {} }),
           refused('POST', '/v1/exports', {
             resource: 'stocktake_items',
             filters: { stocktake_id: c.stkOut },

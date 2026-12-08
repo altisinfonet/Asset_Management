@@ -28,6 +28,7 @@ screens change: see [`tools/README.md`](tools/README.md).
 | 14  | [Software licences](14-software-licences.md)                               | record licences with their key, give seats to people and devices, show a key, get expiry and warranty alerts, import licences and seats |
 | 15  | [Move from Snipe-IT](15-migrate-from-snipe-it.md)                         | connect with the address and an API token, dry run the whole move, import everything (history and files optional), run it again without duplicates |
 | 16  | [Reports, the dashboard and book value](16-reports.md)                     | run the eleven standard reports, filter, choose columns, sort, export CSV or XLSX; the dashboard's widgets; depreciation and book value (0.5.3) |
+| 17  | [The audit log](17-audit-log.md)                                           | find who changed what and when, see the before and after of a change, export the log, choose how long entries are kept (0.5.4) |
 
 A good order for a school that starts from nothing: 12 (the set-up guide of the first sign-in), 8 (decide what goes where), 1 and 2 (bring the data in), 3 (labels),
 4 (carts), then 5, 6, 7 and 9 as they come up (9 when the next delivery arrives), and 11 at the end of each term.

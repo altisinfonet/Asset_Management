@@ -16,6 +16,7 @@ import { mutateRegistry, registry } from './registry-state';
 import type { MockAsset } from './registry-fixtures';
 import type { ScopedUser } from './scope';
 import { checkReportExport, reportExportTable } from './report-export';
+import { auditExportTable, unknownAuditFilters } from './audit-handlers';
 import { stocktakeExportErrors, stocktakeExportRows } from './stocktake-handlers';
 import { checkText, fail, idempotent, isUuid, notFound, rejectUnknown } from './w2-common';
 import {
@@ -1107,6 +1108,8 @@ const READ_PERMISSION: Record<string, string> = {
   stocktake_items: 'stocktake:read',
   // M5-RPT-02 (ED-72): plus the read permissions of the report itself (checked on request)
   report: 'report:read',
+  // M5-AUD-01 (ED-73): the audit log
+  audit_log: 'audit:read',
 };
 /** M5-RPT-02: every export is CSV or XLSX. */
 const FORMATS = ['csv', 'xlsx'];
@@ -1144,6 +1147,10 @@ function exportTable(
   filters: Record<string, unknown>,
   user: ScopedUser,
 ): { header: string[]; rows: unknown[][] } {
+  if (resource === 'audit_log') {
+    // M5-AUD-01 (ED-73): the entries the audit log shows for these filters, newest first
+    return auditExportTable(filters);
+  }
   if (resource === 'stocktake_items') {
     // M3-STK-03: one stocktake's items with the item list's filters, in the requester's scope
     return stocktakeExportRows(filters, user);
@@ -1360,6 +1367,19 @@ const exportHandlers: HttpHandler[] = [
       // its columns and the permissions it needs
       const report = checkReportExport(flat, picked, guard.user);
       if (!report.ok) return report.response;
+    }
+    if (resource === 'audit_log') {
+      // M5-AUD-01: the audit log's own filters only (AT-006: an unknown one would export everything)
+      const unknown = unknownAuditFilters(flat);
+      if (unknown.length > 0) {
+        return validation(
+          unknown.map((key) => ({
+            pointer: `/filters/${key}`,
+            message: 'is not a filter of the audit_log list',
+            code: 'unknown-filter',
+          })),
+        );
+      }
     }
     const pending = w2().exports.filter(
       (e) => e.requested_by === guard.user.id && (e.status === 'queued' || e.status === 'running'),

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { AUDIT_LOG_FILTERS, auditLogFilterSchema } from '../audit-log/index.js';
 import { type AuthContext, locationScopeFor, permits } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
@@ -57,6 +58,8 @@ const READ_PERMISSION: Record<ExportResource, string> = {
   stocktake_items: 'stocktake:read',
   // M5-RPT-02 (ED-72): plus the read permissions of the report itself (checked on request)
   report: REPORT_PERMISSION,
+  // M5-AUD-01 (ED-73): organisation-wide (ED-26), so the stored scope is always null
+  audit_log: 'audit:read',
 };
 
 /**
@@ -304,6 +307,12 @@ export class ExportsService extends RegistryBase {
           await this.locations.list(auth, parsed.data);
           return;
         }
+        case 'audit_log': {
+          // M5-AUD-01 (ED-73): the list's own filters (dates, ids, the actor kind)
+          const parsed = auditLogFilterSchema.safeParse(filters);
+          if (!parsed.success) throw invalid(parsed.error.issues);
+          return;
+        }
         case 'stocktake_items': {
           // M3-STK-03: one stocktake's items (`stocktake_id`), with the item list's own filters
           const { stocktake_id: stocktakeId, ...rest } = filters;
@@ -354,6 +363,7 @@ const KNOWN_FILTERS: Record<ExportResource, ReadonlySet<string>> = {
   stocktake_items: new Set([...Object.keys(itemListSchema.shape), 'stocktake_id']),
   // a report's filters are its own (ReportsService.exportFilters)
   report: new Set(['report']),
+  audit_log: AUDIT_LOG_FILTERS,
 };
 
 /** The names in `keys` that the list of `resource` does not know. */

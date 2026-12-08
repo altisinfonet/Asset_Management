@@ -26,6 +26,7 @@ import { licensesMessages } from './licenses';
 import { reportsMessages } from './reports';
 import { depreciationMessages } from './depreciation';
 import { snipeitMessages } from './snipeit';
+import { auditMessages } from './audit';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -322,6 +323,7 @@ export const en = {
       notifications: 'Notification rules',
       departments: 'Departments',
       'data-export': 'Data export',
+      'audit-log': 'Audit log',
     },
     links: { imports: 'Imports', snipeit: 'Snipe-IT import', loanerPools: 'Loaner pools' },
   },
@@ -590,6 +592,7 @@ export const en = {
   ...reportsMessages,
   ...depreciationMessages,
   ...snipeitMessages,
+  ...auditMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

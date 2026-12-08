@@ -389,7 +389,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **285 operations on 205 paths in 32 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **288 operations on 207 paths in 32 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -815,9 +815,12 @@ File metadata and presigned upload/download.
 
 Append-only audit log.
 
-| Method | Path            | Permission   | Requires | Purpose             |
-| ------ | --------------- | ------------ | -------- | ------------------- |
-| GET    | `/v1/audit-log` | `audit:read` | -        | Query the audit log |
+| Method | Path                     | Permission            | Requires | Purpose                                   |
+| ------ | ------------------------ | --------------------- | -------- | ----------------------------------------- |
+| GET    | `/v1/audit-log`          | `audit:read`          | -        | Query the audit log                       |
+| GET    | `/v1/audit-log/facets`   | `audit:read`          | -        | Entity types and actions in the audit log |
+| GET    | `/v1/settings/audit-log` | `audit:read`          | -        | Get the audit retention                   |
+| PUT    | `/v1/settings/audit-log` | `organisation:manage` | If-Match | Change the audit retention                |
 
 ### Organisation
 

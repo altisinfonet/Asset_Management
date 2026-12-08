@@ -2990,7 +2990,9 @@ paths:
       operationId: listAuditLog
       summary: Query the audit log
       description: |-
-        Newest first. Retention depends on the plan tier. Responses are also available as CSV with `Accept: text/csv`.
+        Newest first (keyset on the time and the id; the cursor is bound to the filters). The organisation's own entries only (row-level security); `audit:read` is an organisation-wide permission (a location-scoped role never holds it, ED-26). How long entries are kept is the organisation's audit retention (`GET /v1/settings/audit-log`, M5-AUD-02).
+
+        Secrets never appear: `diff` was redacted when it was written and the redaction runs again on every read (passwords and their hashes, tokens, keys, licence keys, credentials...). For a file, export a filtered list with `POST /v1/exports` (`resource: audit_log`, CSV or XLSX), which is audited as a sensitive read.
 
         Requires permission `audit:read`.
       x-permission: audit:read
@@ -2999,9 +3001,10 @@ paths:
         - $ref: "#/components/parameters/Limit"
         - name: entity_type
           in: query
-          description: Filter by entity type.
+          description: Filter by entity type, e.g. `asset`.
           schema:
             type: string
+            maxLength: 60
         - name: entity_id
           in: query
           description: Filter by entity id.
@@ -3014,16 +3017,28 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: actor_type
+          in: query
+          description: "[M5-AUD-01] Filter by the kind of actor."
+          schema:
+            type: string
+            enum:
+              - user
+              - api_key
+              - integration
+              - system
         - name: action
           in: query
           description: Exact action, e.g. `asset.checkout`.
           schema:
             type: string
+            maxLength: 100
         - name: request_id
           in: query
           description: Everything done by one request.
           schema:
             type: string
+            maxLength: 200
         - name: from
           in: query
           description: At or after.
@@ -3042,15 +3057,53 @@ paths:
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuditEntryList"
-            text/csv:
-              schema:
-                type: string
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/audit-log/facets:
+    get:
+      tags:
+        - Audit
+      operationId: getAuditLogFacets
+      summary: Entity types and actions in the audit log
+      description: |-
+        The values the entity type and action filters of `GET /v1/audit-log` can take for this organisation (what its log holds now), for the filter menus of the audit log screen.
+
+        Requires permission `audit:read`.
+      x-permission: audit:read
+      responses:
+        "200":
+          description: The facets.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogFacets"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -15563,6 +15616,101 @@ paths:
           $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/settings/audit-log:
+    get:
+      tags:
+        - Audit
+      operationId: getAuditLogSettings
+      summary: Get the audit retention
+      description: |-
+        How long the organisation keeps its audit log (M5-AUD-02). Versioned with the organisation (`ETag`). Every day the retention job removes the entries of the months before `keeps_from` (whole months, UTC), as the narrow retention role; the removal is itself recorded in the audit log (`audit_log.purged`, with the number of entries and the cutoff).
+
+        Requires permission `audit:read`.
+      x-permission: audit:read
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      tags:
+        - Audit
+      operationId: putAuditLogSettings
+      summary: Change the audit retention
+      description: |-
+        Sets how many months the audit log is kept (`null` = as long as the service keeps it). A shorter period removes the older entries at the next daily retention run, for good. Audited as `tenant_settings.audit_log_updated`. Organisation-wide administrators only (`organisation:manage`).
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuditLogSettingsUpdate"
+            example:
+              retention_months: 12
+      responses:
+        "200":
+          description: The new settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/settings/custody:
     get:
       tags:
@@ -23600,12 +23748,24 @@ components:
           type:
             - string
             - "null"
+        actor_name:
+          type:
+            - string
+            - "null"
+          description: The acting user's name (or email) as it is now; `null` for the system, an API key or a deleted user.
+        entity_name:
+          type:
+            - string
+            - "null"
+          description: A readable name of the record as it is now (an asset's tag and name, a person's or a licence's name...); `null` when the record no longer exists or has no name.
       required:
         - id
         - at
         - actor_type
         - action
         - entity_type
+        - actor_name
+        - entity_name
     AuditEntryList:
       type: object
       properties:
@@ -25588,6 +25748,7 @@ components:
             - locations
             - stocktake_items
             - report
+            - audit_log
         format:
           type: string
           enum:
@@ -25605,7 +25766,7 @@ components:
               - type: array
                 items:
                   type: string
-          description: "The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `\"cf[key]\": \"value\"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row. For `report` (M5-RPT-02): `report` (required, a report key) and the report's own filters (`GET /v1/reports`); an unknown name is `422 unknown-filter`, a report the caller may not run is `403`."
+          description: "The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `\"cf[key]\": \"value\"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row. For `report` (M5-RPT-02): `report` (required, a report key) and the report's own filters (`GET /v1/reports`); an unknown name is `422 unknown-filter`, a report the caller may not run is `403`. For `audit_log` (M5-AUD-01): the filters of `GET /v1/audit-log` (`actor_user_id`, `actor_type`, `entity_type`, `entity_id`, `action`, `request_id`, `from`, `to`); it needs `audit:read`. The file has one row per entry, newest first, with the redacted changes as JSON."
         columns:
           type: array
           items:
@@ -25631,6 +25792,7 @@ components:
             - locations
             - stocktake_items
             - report
+            - audit_log
         format:
           type: string
           enum:
@@ -30017,6 +30179,64 @@ components:
       required:
         - count
         - items
+    AuditLogFacets:
+      type: object
+      properties:
+        entity_types:
+          type: array
+          items:
+            type: string
+          description: Every entity type the organisation's log holds, sorted.
+        actions:
+          type: array
+          items:
+            type: string
+          description: Every action the organisation's log holds, sorted.
+      required:
+        - entity_types
+        - actions
+    AuditLogSettings:
+      type: object
+      properties:
+        retention_months:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          description: How many whole months the organisation keeps its audit log; `null` = as long as the service keeps it (`max_months`).
+        effective_months:
+          type: integer
+          minimum: 1
+          description: "The retention in force: `retention_months`, never above `max_months`."
+          readOnly: true
+        max_months:
+          type: integer
+          minimum: 1
+          description: The longest retention this service offers (the plan's from M6; today the service-wide setting).
+          readOnly: true
+        keeps_from:
+          type: string
+          format: date
+          description: "The first day (UTC) of the oldest month kept: entries before it are removed by the next daily retention run."
+          readOnly: true
+      required:
+        - retention_months
+        - effective_months
+        - max_months
+        - keeps_from
+    AuditLogSettingsUpdate:
+      type: object
+      properties:
+        retention_months:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          maximum: 1200
+          description: "`null` = as long as the service keeps it. Above `max_months` is `422`."
+      required:
+        - retention_months
+      additionalProperties: false
     ReportOverviewCard:
       type: object
       properties:

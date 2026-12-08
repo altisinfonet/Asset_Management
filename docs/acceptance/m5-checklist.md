@@ -161,3 +161,42 @@ depreciation (M5-RPT-01..04, ED-72). User guide [16](../guides/16-reports.md). A
 | 29  | **All reports** | Eleven cards in five groups (Assets, Custody and loans, Licences, Money, Stocktake), each with an icon and one line; each opens its report | |
 | 30  | An old link: `/reports?report=cost_summary&group_by=location` | Opens the **Cost summary** grouped by location on `/reports/run` | |
 | 31  | Optional: a user limited to one building; then the overview on a phone (or a narrow window) | Smaller numbers (that building only; licence cards stay organisation-wide); on the phone the cards are one column and the charts fit, nothing scrolls sideways | |
+
+## 0.5.4 checklist: the audit log
+
+Settings > **Audit log**: the list of every change with filters, the details of one change with its before and after,
+export, and how long entries are kept (M5-AUD-01/02, ED-73). User guide [17](../guides/17-audit-log.md). About 20
+minutes.
+
+- Written for **version 0.5.4** (unreleased). Before it (AUDIT B.71) the whole API suite ran directly and through
+  PgBouncer, including a test with two organisations where one organisation's clean-up never touched the other's
+  entries.
+- Bring the stack up to date first: `git pull`, then `docker compose up -d --build` (migration 0400 runs by itself).
+  The demo data is enough; make a few changes first (edit an asset, check one out, change a licence's key) so the log
+  has something recent.
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do this | Expected | OK / Not OK, note |
+| --- | ------- | -------- | ----------------- |
+| 1   | Sign in as `admin@acme.example` (Asset manager), **Settings** > **Audit log** | The newest changes first: **When**, **Who**, **Action** (plain words with the exact name under it), **Record**; your own changes from just now at the top | |
+| 2   | **Who**: pick yourself | Only your changes; the address changed (reload: same filter) | |
+| 3   | **Kind of record** `Asset`, then **Action** `Asset updated`; then **From** and **To** set to today | Only asset edits of today; **Clear filters** brings everything back | |
+| 4   | **Next** and **Previous** | Other entries, then the first page again; no entry twice | |
+| 5   | Click an asset edit | A panel: when, who, the record as a link, IP address, request ID, browser; **Changes** with **Before** and **After** of each changed field | |
+| 6   | Click the record link | The asset's page opens | |
+| 7   | Back; open the entry of the licence whose key you changed | No key anywhere; **Details** says the key changed; any secret field shows **Hidden** | |
+| 8   | In the panel: **Show all changes to this record** | Only that record's entries; a chip with its name; the cross on the chip shows everything again | |
+| 9   | **Export CSV** with a filter set; download when ready and open it | Only the filtered entries; columns `at`, `actor`, `action`, `entity_type`, `entity_name`, `ip`, ..., `changes`; no secret anywhere in the file | |
+| 10  | **Export XLSX** | The same in a sheet; **at** is a real date and time | |
+| 11  | Back in the log: filter **Action** `Export requested` | Your two exports; their details say `sensitive_read` | |
+| 12  | **How long entries are kept** as the Asset manager | "Entries are kept as long as the service keeps them (36 months) ..."; **Only an Administrator can change this.** | |
+| 13  | Sign in as `owner@acme.example` (Administrator, with the 6-digit code), **Settings** > **Audit log**, **Keep entries for** `12 months`, **Save** | A question: entries older than 12 months will be removed for good; confirm; the panel says 12 months and the oldest date kept; the log has a new entry for the change | |
+| 14  | Set it back to **As long as the service keeps them** | Saved without a question (nothing is removed) | |
+| 15  | Optional, in a terminal (removes old entries for good, so only on demo data): set 1 month in the screen, then `docker compose run --rm --entrypoint node scheduler dist/cli/main.js retention:run` | It prints how many entries it removed for Acme; the log has an **Audit log purged** entry by **System** with the number and the date; set the retention back afterwards | |
+| 16  | Sign in as `viewer@acme.example`, then `technician@acme.example` | No **Audit log** in **Settings**; `/settings/audit-log` says you do not have access | |
+| 17  | On a phone (or a window about 390 px wide), as `admin@acme.example` | The filters stack, the page never scrolls sideways; the panel covers the screen and closes | |
+| 18  | Switch the theme to **Dark** and repeat steps 1 and 5 | Everything readable; **Hidden** and the before/after colours still clear | |
+| 19  | Note: the phone app has no audit log; plan-based retention (Free, Starter, Pro) comes with billing in M6 (founder question in ED-73) | | |

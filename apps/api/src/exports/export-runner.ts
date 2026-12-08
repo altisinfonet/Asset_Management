@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { AuditLogService, auditLogFilterSchema } from '../audit-log/index.js';
 import type { TenantJobContext } from '../jobs/index.js';
 import { LocationsService, locationListSchema } from '../locations/index.js';
 import { ApiProblem } from '../platform/index.js';
@@ -82,6 +83,7 @@ export class ExportRunner {
     private readonly locations: LocationsService,
     private readonly stocktakes: StocktakesService,
     private readonly reports: ReportsService,
+    private readonly auditLog: AuditLogService,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) private readonly outbox: OutboxPublisher,
@@ -127,7 +129,7 @@ export class ExportRunner {
       const body = built.toBuffer();
       await this.storage.write(key, body, { contentType: CONTENT_TYPE[format] });
       const now = new Date();
-      const base = report ? report.key.replace(/_/g, '-') : job.resource;
+      const base = report ? report.key.replace(/_/g, '-') : job.resource.replace(/_/g, '-');
       const filename = `${base}-${now.toISOString().slice(0, 10)}.${format}`;
       await tx.export_job.update({
         where: { id },
@@ -222,6 +224,8 @@ export class ExportRunner {
         return this.buildStocktakeItems(scope, filters, open);
       case 'report':
         return this.buildReport(scope, filters, columns, open);
+      case 'audit_log':
+        return this.buildAuditLog(tx, filters, open);
     }
   }
 
@@ -520,6 +524,61 @@ export class ExportRunner {
         cols.map((c) => exportCell(c, row, xlsx)),
       );
     });
+    return out;
+  }
+
+  /**
+   * M5-AUD-01 (ED-73): the audit log with the list's filters, newest first, through the same reader as
+   * `GET /v1/audit-log` (row-level security, the diff redacted again, the names as they are now). The changes are
+   * one JSON cell; times are UTC (real date-times in XLSX).
+   */
+  private async buildAuditLog(
+    tx: Tx,
+    filters: Record<string, string>,
+    open: Open,
+  ): Promise<TableWriter> {
+    const parsed = auditLogFilterSchema.safeParse(filters);
+    if (!parsed.success) throw new ExportFailure(filterMessage(parsed.error.issues[0]));
+    const out = open([
+      'at',
+      'actor',
+      'actor_type',
+      'actor_user_id',
+      'action',
+      'entity_type',
+      'entity_id',
+      'entity_name',
+      'ip',
+      'user_agent',
+      'request_id',
+      'changes',
+    ]);
+    const xlsx = out instanceof XlsxWriter;
+    let cursor: string | undefined;
+    do {
+      const page = await this.auditLog.page(tx, {
+        ...parsed.data,
+        limit: PAGE,
+        ...(cursor ? { cursor } : {}),
+      });
+      for (const e of page.data) {
+        this.add(out, [
+          xlsx ? { date: new Date(e.at), dateOnly: false } : e.at,
+          e.actor_name,
+          e.actor_type,
+          e.actor_user_id,
+          e.action,
+          e.entity_type,
+          e.entity_id,
+          e.entity_name,
+          e.ip,
+          e.user_agent,
+          e.request_id,
+          e.diff ? JSON.stringify(e.diff) : null,
+        ]);
+      }
+      cursor = page.page.next_cursor ?? undefined;
+    } while (cursor);
     return out;
   }
 }

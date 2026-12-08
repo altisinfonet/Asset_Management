@@ -3,6 +3,7 @@
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { SettingsSection } from '@/lib/routes';
+import { AuditLogScreen } from './audit-log-screen';
 import { CategoriesScreen } from './categories-screen';
 import { DataExportScreen } from './data-export-screen';
 import {
@@ -47,6 +48,8 @@ export function SettingsSectionScreen({ section }: { section: SettingsSection })
         <SetupScreen />
       ) : section === 'data-export' ? (
         <DataExportScreen />
+      ) : section === 'audit-log' ? (
+        <AuditLogScreen />
       ) : (
         <OrganisationScreen />
       )}

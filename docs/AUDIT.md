@@ -3514,6 +3514,58 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
     (adjacent pairs pass; the legend with totals, the readout and the table carry the identity as well); screen
     readers other than the axe checks.
 
+### B.71 The audit log screen and audit retention (M5-AUD-01/02) - 2026-12-08 (unreleased, in 0.5.4)
+
+- **Scope:** `GET /v1/audit-log` served for the first time (keyset paging bound to the filters, the filters of the
+  first contract plus `actor_type`, `actor_name` and `entity_name` looked up for the page, the diff redacted again on
+  read), `GET /v1/audit-log/facets` (loose index scans), `GET` / `PUT /v1/settings/audit-log` (the organisation's
+  retention in `tenant.settings`), the export resource `audit_log` (CSV and XLSX), the per-organisation purge
+  `purgeExpiredAuditEntries` in the daily partition job and `retention:run`, the web page Settings > **Audit log**;
+  decision ED-73; migration 0400 (the export job's resource widened, `audit_log_action_idx`, INSERT on the audit log
+  for `app_retention`); contract via `gen.mjs` (207 paths, 288 operations), API.md and api-client regenerated. Branch
+  `worktree-agent-a1fa09b891d52c4be` on `main` `1b9f76e` (v0.5.3); built in parallel with the webhooks (B.72).
+- **Checks on the database:** migration classifier OK (0400: three expand statements; the index is built in place,
+  see ED-73); migrations applied on a fresh database; `schema.prisma` gains the new index; the role audit expects the
+  new grant and still reports any other INSERT of `app_retention` (the retention test now plants INSERT on
+  `asset_history` to prove it); `app_user` DELETE on the audit log `42501` (tested again, with a tenant context).
+- **Two organisations and the purge** (`test/audit-log/audit-log.e2e.test.ts`): organisation A keeps 1 month, B the
+  default; an entry of each from three months ago; after `purgeExpiredAuditEntries` as `app_retention` A's old entry is
+  gone, B's is still there, A's entries of this month stay; A's log has `audit_log.purged` (system, the number, the
+  cutoff, the months) and the control plane `operator.retention.audit_purged`; B has none; a second run removes and
+  records nothing. Partitions are shared by every organisation, so the per-organisation purge deletes rows under the
+  organisation's own RLS context instead of dropping partitions (ED-73); the retention role cannot insert a row of
+  another organisation (RLS `WITH CHECK`, tested).
+- **API tests:** unit **957** (+7: the stored and effective retention, the purge's transactions, context, cutoff,
+  entry and control-plane row on a fake connection, a rollback on error; the new redaction fragments; the role matrix
+  of the three new operations). E2E on the own compose project `ataud` (ports 58301-58309, `-p` and `--env-file`
+  every time, `down -v` after): **1067/1067 direct** and **1067/1067 through PgBouncer**, no skipped test
+  (`assert-no-skips`). New `test/audit-log/audit-log.e2e.test.ts` (10): newest first with names (a record that no
+  longer exists has none), filters by actor, kind of actor, action and dates, exact cursor paging and a cursor refused
+  under other filters, bad values `400`; no secret in a list of an entry written with raw secrets (`key_secret`,
+  `license_key`, `password_hash`, a nested token); facets of the organisation only; another organisation sees none
+  of the entries; the Technician and the Viewer `403`; the retention setting (default, `428` without `If-Match`, `412`
+  stale, `422` above the maximum or 0, `403` for the Auditor and the Asset manager, audited); CSV and XLSX export
+  (header, filters, no secret, `sensitive_read` on request and download, `422 unknown-filter`, a bad date, `403`
+  without `export:run`); the purge above. Route replay and the scoped replay cover the four new routes (a scoped
+  Administrator gets `403`, also for an `audit_log` export). Found on the way: the route replay's tenant B sees its own
+  export request in its own log, so an export filtered by A's id would show A's id (typed by B, not a leak); the
+  replay case uses B's own filter.
+- **Web:** unit **1274** (118 files; new: the address state, the diff rows and the redaction, the "licence" spelling,
+  the mock handlers, the screen); mock export rebuilt, full mock e2e **1062/1063** (Chrome, own port 58311; the one
+  failure the route-guard test of `auth.spec.ts` that times out on a loaded machine, as in B.70: the file passed 22/22
+  alone; `audit-log.spec.ts` 13/13 again after the last change) with the new `audit-log.spec.ts` (13: the table,
+  filters in the address, paging, the drawer with **Hidden** and no secret text on the page, the drill-through,
+  **Show all changes to this record**, CSV export requested, retention change with the confirmation for the
+  Administrator and read-only for the Asset manager, no access for the Viewer, axe light and dark with the drawer open,
+  no sideways scroll at 390 px). Screenshots light and dark at 1280, light at 390, the drawer with a diff.
+- **Repository:** turbo **24/24** (`--concurrency=2`); `format:check` clean.
+- **Not verified:** the screen by hand in a browser against the real API (API e2e and mock e2e only); the purge on a
+  large organisation (one transaction per organisation; at the beta's size, seconds); the index build time on a large
+  audit log (built in place, writes wait).
+- **Docs:** ED-73 (with the founder question on the default and the M6 tiers); VERSION "Unreleased (in 0.5.4)";
+  FEATURES (audit log screen, audit retention); STATUS M5 and 3c; backlog M5-AUD-01/02 ticked; guide
+  [17](guides/17-audit-log.md); m5-checklist "0.5.4 checklist: the audit log".
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

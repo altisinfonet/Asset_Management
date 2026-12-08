@@ -427,8 +427,8 @@ export const RETENTION_COLUMNS: Readonly<
  * Role audit of `app_retention` (M4-DB-02, ED-62): an ordinary login role (member of nothing, no CREATE...) whose
  * privileges are exactly SELECT and DELETE on EVERY tenant table of schema `app` (read from the catalogue: a tenant
  * table created without the grant is reported), the columns above, SELECT and DELETE on the organisation's sign-in
- * rows, INSERT on the operator audit, nothing else (no INSERT on a tenant table, no UPDATE of the audit log or the
- * asset history). It owns exactly the monthly partitions of `audit_log` and `asset_history` (so that it alone drops
+ * rows, INSERT on the operator audit and on the audit log (an organisation's `audit_log.purged` entry, ED-73),
+ * nothing else (no other INSERT, no UPDATE of the audit log or the asset history). It owns exactly the monthly partitions of `audit_log` and `asset_history` (so that it alone drops
  * them), every one of them, and nothing else; `app_owner` is a member of it (the partition hand-over).
  */
 async function auditRetentionRole(client: Queryable): Promise<string[]> {
@@ -446,6 +446,8 @@ async function auditRetentionRole(client: Queryable): Promise<string[]> {
      where c.relnamespace = 'app'::regnamespace and c.relkind in ('r', 'p') and not c.relispartition`);
   const tables: Record<string, readonly string[]> = {};
   for (const t of tenantTables) tables[String(t.rel)] = ['SELECT', 'DELETE'];
+  // M5-AUD-02 (ED-73, migration 0400): an organisation's audit purge writes its own `audit_log.purged` entry
+  tables['app.audit_log'] = ['SELECT', 'DELETE', 'INSERT'];
   for (const t of RETENTION_IDENTITY_TABLES) tables[`identity.${t}`] = ['SELECT', 'DELETE'];
   tables['identity.operator_audit'] = ['INSERT'];
   violations.push(

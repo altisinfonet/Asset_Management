@@ -31,7 +31,7 @@ import { dbEnabled, env, mode, sqlState, withClient } from '../support/db.js';
 /**
  * M4-DB-02 (ED-62): the retention role `app_retention`, direct and through PgBouncer, with two organisations:
  *  - `app_user` still cannot delete from or drop the audit log or the asset history; the retention role cannot
- *    insert into or update the audit log, and sees nothing without a tenant context;
+ *    update the audit log nor insert into another organisation's (ED-73), and sees nothing without a tenant context;
  *  - the offboarding purge of a SUSPENDED organisation removes every row of every tenant table, its sign-in rows,
  *    its directory row and its stored files, audited in the control plane; the other organisation is untouched;
  *  - erasing one person deletes their sign-in and personal rows and anonymises the person and the login, keeps the
@@ -287,10 +287,12 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
       });
     });
 
-    it('the retention role never inserts into or updates the audit log, and sees nothing without a tenant', async () => {
+    it("the retention role never updates the audit log, inserts only into its own organisation's, and sees nothing without a tenant", async () => {
       await withClient(env.retentionUrl!, async (c) => {
         const { rows } = await c.query<{ n: number }>('select count(*)::int as n from app.asset');
         expect(rows[0]!.n).toBe(0);
+        // M5-AUD-02 (ED-73): it may write an organisation's `audit_log.purged` entry, under that organisation's
+        // context only (row-level security refuses a row of another organisation), and nothing else
         await c.query('begin');
         await c.query(`select set_config('app.tenant_id', $1, true)`, [A.tenantId]);
         expect(
@@ -298,6 +300,18 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
             c.query(
               `insert into app.audit_log (id, tenant_id, actor_type, action, entity_type)
              values ($1, $2, 'system', 'forged', 'tenant')`,
+              [randomUUID(), B.tenantId],
+            ),
+          ),
+        ).toBe('42501');
+        await c.query('rollback');
+        await c.query('begin');
+        await c.query(`select set_config('app.tenant_id', $1, true)`, [A.tenantId]);
+        expect(
+          await sqlState(
+            c.query(
+              `insert into app.asset_history (id, tenant_id, asset_id, event_type)
+             values ($1, $2, $1, 'updated')`,
               [randomUUID(), A.tenantId],
             ),
           ),
@@ -650,11 +664,11 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
         );
         await c.query('begin');
         try {
-          await c.query('grant insert on app.audit_log to app_retention');
+          await c.query('grant insert on app.asset_history to app_retention');
           await c.query('revoke delete on app.asset from app_retention');
           await c.query(`alter table app."${rows[0]!.name}" owner to app_owner`);
           const v = (await auditRoles(c)).join('\n');
-          expect(v).toMatch(/app_retention has INSERT on app\.audit_log/);
+          expect(v).toMatch(/app_retention has INSERT on app\.asset_history/);
           expect(v).toMatch(/app_retention lacks DELETE on app\.asset/);
           expect(v).toMatch(new RegExp(`app\\.${rows[0]!.name} is not owned by app_retention`));
         } finally {

@@ -1,5 +1,6 @@
 import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
+import { AuditLogModule } from './audit-log/index.js';
 import { AuthModule } from './auth/index.js';
 import { ConfigModule } from './config/config.module.js';
 import type { AppConfig } from './config/env.js';
@@ -89,6 +90,8 @@ export class AppModule {
               // M5: software licences (ED-66)
               LicensesModule,
               IntegrationsModule,
+              // M5: the audit log screen and the audit retention (ED-73)
+              AuditLogModule,
             ]
           : []),
         HealthModule,

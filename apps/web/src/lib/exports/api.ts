@@ -25,6 +25,8 @@ export const EXPORT_READ_PERMISSION: Record<ExportResource, string> = {
   stocktake_items: 'stocktake:read',
   // M5-RPT-02 (ED-72): plus the read permissions the report itself needs (checked by the API)
   report: 'report:read',
+  // M5-AUD-01 (ED-73): the audit log (organisation-wide)
+  audit_log: 'audit:read',
 };
 
 /** Spreadsheet formats of an export: CSV (every list) and XLSX (M5-RPT-02). */

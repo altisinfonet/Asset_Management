@@ -344,6 +344,11 @@ describe('role x operation matrix', () => {
     markStocktakeItem: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
     completeStocktake: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
     cancelStocktake: ['tenant_admin', 'asset_manager', 'technician', 'auditor'],
+    // [M5-AUD] the audit log screen (ED-73): its readers see the facets and the retention; only an
+    // organisation-wide Administrator changes the retention
+    getAuditLogFacets: ['tenant_admin', 'asset_manager', 'auditor'],
+    getAuditLogSettings: ['tenant_admin', 'asset_manager', 'auditor'],
+    putAuditLogSettings: ['tenant_admin'],
   };
   it.each(Object.entries(allowed))('%s is allowed for exactly %j', (operationId, expectedRoles) => {
     const op = operations.find((o) => o.operationId === operationId);

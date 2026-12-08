@@ -588,6 +588,24 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           expect: [200],
         },
       ],
+      // ---- [M5-AUD] the audit log screen (ED-73): B's log, facets and retention hold none of A's entries, even when
+      // filtered by A's ids; B changing ITS retention leaves A's untouched (checked at the end)
+      'get /v1/audit-log': [
+        list('/v1/audit-log?limit=200'),
+        list(`/v1/audit-log?entity_id=${c.assetId}`),
+        list(`/v1/audit-log?entity_type=asset&entity_id=${c.personId}`),
+        list(`/v1/audit-log?actor_type=user&action=asset.created&limit=200`),
+      ],
+      'get /v1/audit-log/facets': [list('/v1/audit-log/facets')],
+      'get /v1/settings/audit-log': [list('/v1/settings/audit-log')],
+      'put /v1/settings/audit-log': [
+        {
+          method: 'PUT',
+          url: '/v1/settings/audit-log',
+          body: { retention_months: 6 },
+          expect: [200],
+        },
+      ],
       // ---- [M5-RPT] reports and dashboard (ED-72): B's reports and widgets hold none of A's rows, even when
       // filtered by A's ids; the depreciation of A's asset is a 404
       'get /v1/reports': [list('/v1/reports')],
@@ -999,6 +1017,13 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           method: 'POST',
           url: '/v1/exports',
           body: { resource: 'assets', filters: { q: 'no-such-asset-in-b' } },
+          expect: [202],
+        },
+        // [M5-AUD] B exports its audit log: accepted, the worker only ever reads B's entries
+        {
+          method: 'POST',
+          url: '/v1/exports',
+          body: { resource: 'audit_log', filters: { entity_type: 'asset' } },
           expect: [202],
         },
       ],
@@ -1878,6 +1903,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       ),
       expirySettings: await etag('/v1/settings/expiry-alerts'),
       organisation: await etag('/v1/settings/organisation'),
+      // [M5-AUD] A's audit retention is untouched by B's change
+      auditLogSettings: await etag('/v1/settings/audit-log'),
       onboarding: JSON.stringify((await A.admin.get('/v1/onboarding')).body),
       // custody of A's asset is untouched: the same open assignment and the same history
       assignments: JSON.stringify(

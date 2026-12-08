@@ -73,6 +73,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-68 | External bug report of 2026-12-04, security group (0.5.1, AUDIT B.66): every API answer without its own carries `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` (HSTS stays with the TLS edge); an attachment's name is stored sanitised by the download rule and the stored name answered; Account > Security gets **Sign out all other devices** on the existing `DELETE /v1/auth/sessions`. Lockout strategy, company scope, the Technician's rights and password strength left to the founder. **Amended 2026-12-07** (founder decisions): sliding sign-in lockout per account and address with an account-wide cap of 50 (AT-009), no new company-scoped grants (AT-010), passwords of a short repeated pattern or plain sequence refused (AT-015), Technician kept (AT-028) | M5 | `openapi.yaml` (description of `AttachmentCreate.filename`; amendment: descriptions, `PasswordPolicy.rejection_codes`), no migration |
 | ED-69 | Bug report 2026-12-04, web screens (0.5.1, AUDIT B.67): the assets list writes its search, filters, sort and page into its address (`router.replace`, the deep-link names; a linked page walks the cursors before it, up to page 100) and keeps its columns and density in this browser (`at-asset-list-layout`, forgotten on Switch organisation); the command palette searches people, locations, accessories and consumables, and offers **Open asset** only until the asset search has answered | M5 | web only; no contract change |
 | ED-70 | Bug report 2026-12-04, layout on phones and tablets (0.5.1, AUDIT B.68): from 1024 to 1279 px the sidebar starts as the 56 px rail, a choice kept per range (`at-sidebar-tablet`); a DataTable pins its trailing action column to the end edge, is its own stacking context and, below 768 px, has no height of its own; tabs never wrap; a dialog's body scrolls under a pinned header and close button; below 640 px the breadcrumb is a back arrow and the current name, the theme is in the user menu and the asset filters fold behind **Filters** | M5 | web only; no contract change |
+| ED-73 | The audit log screen (0.5.4, M5-AUD-01/02, AUDIT B.71): `GET /v1/audit-log` served (keyset, filters incl. `actor_type`, `actor_name` / `entity_name` as they are now, the diff redacted again on read), `GET /v1/audit-log/facets` (loose index scans), export `resource: audit_log` (CSV/XLSX, sensitive read); the organisation's audit retention in `tenant.settings.audit_log` (`null` = the service maximum, 36 months; founder question on the default and the M6 tiers) enforced per organisation by row deletion under its own RLS context as `app_retention`, which writes `audit_log.purged` in the same transaction (new INSERT grant on the audit log parent); `app_user` still cannot delete | M5 | migration 0400 (export resource, `audit_log_action_idx`, the grant); contract tag Audit (3 new operations, `AuditEntry` names, `actor_type`), API.md, api-client, web mock |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -2894,3 +2895,79 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     **Needs attention** keeps its place, title and tile, and now reads `GET /v1/dashboard/overdue` (holder, loan or
     check-out, due date, days late, the longest overdue first, a link to the loaners and overdue report); the
     duplicate **Overdue returns** widget of **At a glance** is removed.
+
+## ED-73. The audit log screen: reading, redaction on read, export, and each organisation's audit retention
+
+- **Context** (M5-AUD-01/02, 0.5.4, AUDIT B.71). The contract had `GET /v1/audit-log` since M1 but nothing served it,
+  and nothing showed the log. The backlog asks for a screen with filters by actor, entity, action and date, a
+  drill-through to the record, a before/after diff with redaction, a CSV export audited as a sensitive read, and a
+  retention per plan tier (30 days Free, 1 year Starter, 3 years Pro, custom Enterprise) "enforced by dropping old
+  partitions or a narrowly granted retention role (the `app` role still cannot delete)", the purge audited and tested
+  with two organisations. Plan tiers and billing are M6.
+- **Decision** (0.5.4).
+  - **Reading** (`apps/api/src/audit-log`). `GET /v1/audit-log` (`audit:read`): newest first, keyset on `(at, id)`
+    (the `audit_log_tenant_time_idx` order), the cursor bound to the filters (`400 invalid-cursor` otherwise); filters
+    `actor_user_id`, `actor_type` (new), `entity_type`, `entity_id`, `action`, `request_id`, `from` (at or after),
+    `to` (before). Each entry carries `actor_name` (the user's name or email as it is now; `null` for the system, an
+    API key, an integration or a deleted user) and `entity_name` (the record's readable name as it is now, from a fixed
+    query per entity type over the page's ids under RLS; `null` when the record is gone or the type has no name: the
+    screen then shows no link). The `Accept: text/csv` variant of the first contract is dropped: files come from the
+    export job. `audit:read` is organisation-wide (ORG_ONLY_PERMISSIONS, ED-26), so the reader applies no location
+    scope; tenant isolation is RLS.
+  - **Redaction on read.** The writer redacts every diff by key (M1-PLAT-04); the reader runs the same redaction
+    again on every entry, so a key added to the list later also hides older entries. New key fragments `licensekey`,
+    `licencekey`, `ciphertext`, `envelope` (the licence key itself is never written: the audit says `has_key` /
+    `key_changed`, ED-66). The web hides a `[REDACTED]` value and any value under a secret-looking key as **Hidden**,
+    a third layer.
+  - **Facets.** `GET /v1/audit-log/facets` (`audit:read`) returns the distinct entity types and actions of the
+    organisation's log for the filter menus. Each is a loose index scan (a recursive CTE that jumps to the next value),
+    one index probe per value and partition, never a scan of the log. Entity types use `audit_log_entity_idx`; actions
+    use the new `audit_log_action_idx (tenant_id, action, at desc)` (migration 0400), which also serves the action
+    filter. The index is built in place, not `CONCURRENTLY`: a partitioned table would need one concurrent build per
+    monthly partition (names that depend on the database's age) and then the parent; writes to the audit log wait for
+    the build, a few seconds at the beta's size (the classifier warns; accepted for 0.5.4).
+  - **Export.** `POST /v1/exports` takes `resource: audit_log` with the list's filters (an unknown name is
+    `422 unknown-filter`, a bad value `422`), CSV or XLSX, read permission `audit:read` on top of `export:run`. The
+    worker pages through the same reader (RLS, redaction again, names) and writes `at, actor, actor_type,
+    actor_user_id, action, entity_type, entity_id, entity_name, ip, user_agent, request_id, changes` (the redacted
+    diff as JSON); file `audit-log-<date>.<format>`. Request and download are audited with `sensitive_read: true`, as
+    for every export. The Auditor already has `export:run` (ED-72); the Asset manager and the Administrator too.
+  - **Retention setting.** `GET /v1/settings/audit-log` (`audit:read`) and `PUT` (`organisation:manage`, `If-Match`,
+    versioned with the organisation, audited `tenant_settings.audit_log_updated`, outbox) keep
+    `app.tenant.settings.audit_log.retention_months` (no column, no table). `null` (the default) = as long as the
+    service keeps the log, `AUDIT_LOG_RETENTION_MONTHS` (36, the partition drop of ED-62); a number = whole months,
+    1 to that maximum (above is `422`). The answer adds `effective_months`, `max_months` and `keeps_from` (the first
+    day of the oldest month kept). The web offers 1, 3, 6, 12, 24 and 36 months and asks before shortening.
+  - **Purge: rows, per organisation, by the retention role.** The monthly partitions are shared by every
+    organisation, so dropping one removes everyone's month; a per-organisation retention can only delete that
+    organisation's rows. The daily `maintenance.partition-rotate` job (and the CLI `retention:run`), as
+    `app_retention`, first drops the partitions past the service maximum (ED-62, unchanged), then
+    `purgeExpiredAuditEntries`: for each organisation in the directory, one transaction under ITS row-level security
+    context (`set_config('app.tenant_id', id, true)`) reads its setting and, when it keeps less than the maximum,
+    `DELETE FROM app.audit_log WHERE at < keeps_from` (whole months, like the partitions). RLS confines the delete to
+    that organisation whatever the statement says (`app_retention` is NOBYPASSRLS and FORCE RLS binds it). In the same
+    transaction it writes the organisation's own entry `audit_log.purged` (actor `system`, entity type `audit_log`,
+    `meta: {deleted, before, retention_months}`) and the control-plane row `operator.retention.audit_purged`; nothing
+    to remove writes nothing.
+  - **Grant.** `app_retention` gains INSERT on the `app.audit_log` parent (migration 0400; the role audit expects it,
+    and still refuses INSERT anywhere else and UPDATE of the log). It can only insert rows of the organisation whose
+    context is set (RLS `WITH CHECK`). `app_user` still has SELECT and INSERT only: DELETE is `42501` (tested again).
+  - **Web.** Settings > **Audit log** (`audit:read`: Administrator, Asset manager, Auditor): a retention panel, filters
+    in the address (who, kind of actor, kind of record, action, from and to dates, a record chosen from the drawer as a
+    removable chip), a table (when, who, action, record, from where), 25 per page with cursors, a drawer with the
+    details, a before/after table with **Hidden** for secrets, a link to the record while it exists (records without a
+    page of their own open their Settings list) and **Show all changes to this record**; **Export CSV** / **Export
+    XLSX** through the export dialog.
+- **Founder question, recommendation.** What should the default retention be, and how should the plan tiers map to
+  it in M6? Recommendation: during the Cloud beta keep everything for the service maximum (36 months, `null`), so no
+  organisation loses history it did not choose to lose; in M6 the plan sets `max_months` (Free 1, Starter 12, Pro 36,
+  Enterprise custom) through the entitlements, and an organisation may choose less but never more. Not blocking: the
+  setting and the purge work the same either way.
+- **Rationale.** Rows under RLS keep one organisation's choice away from another's data with the guarantee the rest of
+  the product already relies on; partition drops stay the cheap path for the common maximum. Writing the purge entry
+  in the same transaction keeps "the purge is audited" true even when it fails half-way (it then did not happen).
+  Re-redacting on read costs microseconds per entry and removes a whole class of "an old entry shows a secret".
+- **Consequences.** Deleting many rows is slower than dropping a partition; the first run after an organisation
+  shortens its retention may delete a lot in one transaction (at the beta's size, seconds). No phone screen. The
+  facets list what the log holds now (an action that only ever happened in removed months disappears from the menu).
+- **Milestone.** M5 (0.5.4).

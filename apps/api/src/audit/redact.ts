@@ -31,6 +31,11 @@ export const SENSITIVE_KEY_FRAGMENTS = [
   'csrf',
   'signature',
   'bearer',
+  // M5-AUD-01 (ED-73): the audit log screen shows diffs, so the licence key and envelope-encrypted values are named too
+  'licensekey',
+  'licencekey',
+  'ciphertext',
+  'envelope',
 ] as const;
 
 const MAX_DEPTH = 8;

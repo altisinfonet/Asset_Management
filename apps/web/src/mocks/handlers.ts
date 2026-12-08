@@ -26,6 +26,7 @@ import { problem, requireSession, tenantInactive } from './http';
 import { roleIdFor } from './registry-fixtures';
 import { registry } from './registry-state';
 import { locationScopeView, withScope } from './scope';
+import { auditHandlers } from './audit-handlers';
 import { dataExportHandlers } from './data-export-handlers';
 import { licenseHandlers } from './license-handlers';
 import { departmentHandlers } from './dept-handlers';
@@ -342,6 +343,7 @@ export const handlers: HttpHandler[] = [
   // the Reports overview (2026-12-08): before `/v1/reports/:key`
   ...reportOverviewHandlers,
   ...reportHandlers,
+  ...auditHandlers,
   ...depreciationHandlers,
   // M5-SNIPE: integration connections and the Snipe-IT importer
   ...snipeitHandlers,

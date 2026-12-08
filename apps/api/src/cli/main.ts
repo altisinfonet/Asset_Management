@@ -19,6 +19,7 @@ import { PgOutboxPublisher } from '../outbox/index.js';
 import {
   dropExpiredPartitions,
   erasePerson,
+  purgeExpiredAuditEntries,
   purgeTenant,
   type RetentionActor,
   RetentionRefusedError,
@@ -65,7 +66,8 @@ const USAGE = `usage: cli <command> [options]
       notifications follow through the worker (outbox relay). --today moves the clock (testing). Uses DATABASE_URL.
   retention:run
       Drop the months of audit_log and asset_history past AUDIT_LOG_RETENTION_MONTHS (36) /
-      ASSET_HISTORY_RETENTION_MONTHS (84) now (the scheduler does it daily). Uses RETENTION_DATABASE_URL.
+      ASSET_HISTORY_RETENTION_MONTHS (84) now, then remove each organisation's audit entries older than its own
+      audit retention (Settings > Audit log; M5-AUD-02) (the scheduler does both daily). Uses RETENTION_DATABASE_URL.
 `;
 
 /** What operator:create / operator:reset need: argon2id with the api's parameters, the api's master key. */
@@ -463,6 +465,18 @@ ${USAGE}`);
       console.log(
         `audit_log keeps from ${result.keepsFrom.audit_log}, asset_history from ${result.keepsFrom.asset_history}`,
       );
+      const purged = await withOwnerClient(
+        need('RETENTION_DATABASE_URL'),
+        (c) => purgeExpiredAuditEntries(c, config.AUDIT_LOG_RETENTION_MONTHS, cliActor()),
+        'assettracker-cli-retention',
+      );
+      for (const p of purged) {
+        console.log(
+          `organisation ${p.tenantId}: ${p.deleted} audit entries before ${p.keepsFrom} removed (keeps ${p.months} months)`,
+        );
+      }
+      if (purged.length === 0)
+        console.log('no organisation has audit entries past its own retention');
       return 0;
     }
 

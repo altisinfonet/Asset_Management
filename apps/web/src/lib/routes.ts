@@ -198,6 +198,8 @@ export const SETTINGS_SECTIONS = [
   'notifications',
   // M4-SHA-02: the full export of the organisation's data (organisation:manage)
   'data-export',
+  // M5-AUD-01 (ED-73): the audit log and its retention (audit:read)
+  'audit-log',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

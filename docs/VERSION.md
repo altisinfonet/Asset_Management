@@ -44,6 +44,34 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.5.4) - Webhooks and the audit log screen
+
+Milestone M5. Not tagged yet.
+
+### Added
+
+- **Audit log** (M5-AUD-01; decision ED-73, verification [AUDIT.md](AUDIT.md) B.71, migration 0400, user guide
+  [17](guides/17-audit-log.md), founder checklist
+  [m5-checklist.md](acceptance/m5-checklist.md#054-checklist-the-audit-log)): Settings > **Audit log** for
+  Administrators, Asset managers and Auditors: every change with who, when, the action, the record and where from;
+  filters by who, kind of actor, kind of record, action and dates (kept in the address); pages; a details panel with
+  the before and after of each field (secrets always **Hidden**), a link to the record while it exists and **Show all
+  changes to this record**; **Export CSV** / **Export XLSX** through the export job, audited as a sensitive read. API
+  `GET /v1/audit-log` (now served; new filter `actor_type`, new fields `actor_name` and `entity_name`),
+  `GET /v1/audit-log/facets`; `POST /v1/exports` takes `resource: audit_log`.
+- **Audit log: how long entries are kept** (M5-AUD-02, ED-73): an organisation setting, as long as the service keeps
+  them (36 months, the default) or 1 to 24 months, changed by an organisation-wide Administrator (audited). The
+  nightly clean-up removes that organisation's older entries only, as the retention role, and records **Audit log
+  purged** with the number and the date in the same step. API `GET` / `PUT /v1/settings/audit-log`; CLI
+  `retention:run` does it too.
+
+### Changed
+
+- **Audit log:** the audit log is redacted again whenever it is read, and licence keys and encrypted values are added
+  to the names that are always redacted. The retention role may now add an organisation's own clean-up entry to its
+  audit log (and nothing else new); the app's own database role still cannot delete an entry. The contract no longer
+  offers the audit log as CSV with `Accept: text/csv`: files come from the export job.
+
 ## 0.5.3 - 2026-12-08 - Reports and dashboard (with the 0.5.2 Snipe-IT importer)
 
 Milestone M5 (M5-RPT-01..04), tagged `v0.5.3`. It also releases the work listed below under 0.5.2: it shares `main`

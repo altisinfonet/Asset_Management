@@ -1,5 +1,9 @@
 import { ensurePartitions, withOwnerClient } from '../db/maintenance.js';
-import { dropExpiredPartitions, type PartitionRetention } from '../retention/index.js';
+import {
+  dropExpiredPartitions,
+  purgeExpiredAuditEntries,
+  type PartitionRetention,
+} from '../retention/index.js';
 import type { JobHandlerRegistry } from './registry.js';
 
 /**
@@ -48,5 +52,17 @@ export function registerBuiltinJobs(
       'partition-retention',
     );
     ctx.logger.info({ dropped, keeps_from: keepsFrom }, 'partition retention done');
+
+    // M5-AUD-02 (ED-73): then each organisation's own, shorter audit retention (rows, under its RLS context)
+    const purged = await withOwnerClient(
+      retentionUrl,
+      (client) =>
+        purgeExpiredAuditEntries(client, retention.auditLogMonths, { subject: 'scheduler' }),
+      'audit-retention',
+    );
+    ctx.logger.info(
+      { organisations: purged.length, deleted: purged.reduce((n, p) => n + p.deleted, 0) },
+      'audit retention done',
+    );
   });
 }

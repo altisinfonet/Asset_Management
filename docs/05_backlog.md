@@ -1450,9 +1450,9 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E5.5 Audit log
 
 - **M5-AUD-01** - Audit log UI and export. Size: M - Owner: Both - Deps: M1-PLAT-04
-  - [ ] Filter by actor, entity, action, date; drill-through to the entity; before/after diff view with redaction; CSV export (audited as a sensitive read).
+  - [x] Filter by actor, entity, action, date; drill-through to the entity; before/after diff view with redaction; CSV export (audited as a sensitive read). (0.5.4, ED-73, B.71: Settings > Audit log; XLSX too; the diff redacted again on every read)
 - **M5-AUD-02** - Retention and purge. Size: M - Owner: Claude - Deps: M5-AUD-01, M1-TEN-06
-  - [ ] Retention per tier (30 days Free, 1 year Starter, 3 years Pro, custom Enterprise) enforced by dropping old partitions or a narrowly granted retention role (the `app` role still cannot delete); purge is audited and tested with two tenants.
+  - [x] Retention per tier (30 days Free, 1 year Starter, 3 years Pro, custom Enterprise) enforced by dropping old partitions or a narrowly granted retention role (the `app` role still cannot delete); purge is audited and tested with two tenants. (0.5.4, ED-73, B.71: an organisation setting, default the service maximum of 36 months, deleted per organisation under its own RLS context by `app_retention`, `audit_log.purged` in the same transaction; the tiers themselves wait for billing in M6, founder question in ED-73)
 
 ### E5.6 REST API completeness
 

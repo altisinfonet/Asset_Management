@@ -53,6 +53,7 @@ export const FACADE_MODULES = [
   // M5 SSRF-safe outbound HTTP and the integrations (Snipe-IT importer, ED-71)
   'outbound',
   'integrations',
+  'audit-log',
 ];
 /** Platform kernel directories (may import each other's facades, never domain/application code). */
 export const KERNEL_DIRS = [
@@ -104,6 +105,7 @@ export const DOMAIN_DIRS = [
   'data-export',
   // M5
   'integrations',
+  'audit-log',
 ];
 /** Application-level code that wires modules together. */
 export const APP_DIRS = ['bootstrap', 'seed', 'cli', 'health', 'operator'];

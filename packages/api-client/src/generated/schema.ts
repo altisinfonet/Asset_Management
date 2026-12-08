@@ -7914,7 +7914,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            /** @description The part before the dot: identifies the key in logs and the list (not a secret). */
+            /**
+             * @description The part before the dot: identifies the key in logs and the list (not a secret).
+             * @example Ab3dE5fG7hJ9
+             */
             key_prefix: string;
             /** @description The permissions chosen when the key was made (`resource:action`). */
             scopes: string[];
@@ -7965,7 +7968,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            /** @description The part before the dot: identifies the key in logs and the list (not a secret). */
+            /**
+             * @description The part before the dot: identifies the key in logs and the list (not a secret).
+             * @example Ab3dE5fG7hJ9
+             */
             key_prefix: string;
             /** @description The permissions chosen when the key was made (`resource:action`). */
             scopes: string[];
@@ -7999,7 +8005,10 @@ export interface components {
              * @description The owner's user id.
              */
             created_by: string | null;
-            /** @description The full key, `<prefix>.<secret>`. Shown ONLY in this answer: only its hash is stored. Send it as `Authorization: Bearer <key>`. */
+            /**
+             * @description The full key, `<prefix>.<secret>`. Shown ONLY in this answer: only its hash is stored. Send it as `Authorization: Bearer <key>`.
+             * @example Ab3dE5fG7hJ9.example-only-00000000000000000000000000000000
+             */
             secret: string;
         };
         ApiKeyList: {
@@ -11763,7 +11772,7 @@ export interface operations {
                      *       "revoked_at": null,
                      *       "created_at": "2026-12-08T09:30:00Z",
                      *       "created_by": "0193c1a0-0bad-7b16-8859-8823fc3d292c",
-                     *       "secret": "shown-once-example-only"
+                     *       "secret": "Ab3dE5fG7hJ9.example-only-00000000000000000000000000000000"
                      *     }
                      */
                     "application/json": components["schemas"]["ApiKeyCreated"];

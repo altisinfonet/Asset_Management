@@ -3649,6 +3649,70 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   test); full mock e2e **1106/1106** with `a11y-webhooks.spec.ts` (32: no sideways scroll of the page or a table box
   at 390, 768 and 1024 px, light and dark, axe); turbo **24/24**; `format:check` clean.
 
+### B.73 API keys and rate limits (M5-API-01, M5-API-02, M5-API-06) - 2026-12-08 (unreleased, in 0.5.5)
+
+- **Scope:** API keys that act for their owner (status, missing scopes, owner, last use and address, a single read,
+  a status filter; no wildcards, never `apikey:manage`, at most 50 in use, create refuses an `Idempotency-Key`), the
+  audit log naming keys, Settings > API keys, the per-organisation rate limit (`RateLimit-*`, `429` + `Retry-After`,
+  a per-organisation override with `cli tenant:api-limit`) and the isolation suite extended to API keys; decision
+  ED-75; migration 0440 (two identity tables: the UNLOGGED counter `api_request_window` and `tenant_api_limit`; no
+  change to `app.api_key`). Contract block `[M5-API-KEYS]` in `gen.mjs` (217 paths, 302 operations: `GET
+  /v1/api-keys/{id}` new), API.md, api-client, the developer docs (errors, Postman) regenerated (`--check` clean);
+  `docs/developers/authentication.md` "Status and expiry" and "Rate limits" now describe the built behaviour. Built in
+  parallel with the complete API (B.74) and rebased on it (`bb53805`): both contract blocks kept (`[M5-API-KEYS]`
+  before `[M5-API-DOCS]`, so the new operations get examples), the UI-API parity manifest rewritten (275 actions, 0
+  problems).
+- **Checks on the database:** migration classifier OK (0440: 9 statements, all expand); migrations applied; `db:pull`
+  reproduces the committed `schema.prisma`; `schema:lint` and the role audit OK after adding the two tables to the
+  `app_identity` allow-list (counter SIUD, override SELECT) and to the retention allow-list and the tenant purge.
+- **API tests:** unit **989** (+5 in `rate-limit.test.ts`: the window state and headers, the 429 problem with
+  `Retry-After`, the CLI's `--per-minute` parser, the key status order; the shipped-migrations count now reads
+  `create unlogged table`). E2E on the own compose project `atkeys` (ports 57501-57509: 58501-58509 lie in a Windows
+  excluded port range on this machine; `-p` and `--env-file` every time, `down -v` after): **1136/1136 direct and
+  1136/1136 through PgBouncer, no skipped test** (`assert-no-skips`), after the rebase, with B.74's conformance suite
+  (it walks the new operations too, no exemption added). A first full run before the rebase had one failure, the served
+  contract bundle not regenerated (fixed). New:
+  - `test/auth/api-keys.e2e.test.ts` (7): the secret once (not in the single read, the list, the audit entry; a
+    64-hex hash in the lookup), `no-store`; `Idempotency-Key`, wildcard, `apikey:manage`, a past expiry and an Asset
+    manager refused; the owner moved to Asset manager -> `webhook:manage` answers `403` and shows in
+    `missing_scopes`; the owner disabled -> `401` and `disabled`, reactivated -> works; last use written once a minute
+    (a second request from another address within the minute writes nothing); revoke and expiry -> `401`, the
+    status filters; a key's change audited as `api_key` with the key's name; the 50-key limit (`409`).
+  - `test/auth/rate-limit.e2e.test.ts` (6): two api instances, one organisation, limit 5: `Remaining` 4..0 across
+    both, then `429` problem documents with `Retry-After` = `RateLimit-Reset` (a route the key may not use also
+    `429`, not `403`); the organisation's people, health and another organisation unaffected; a wrong key never
+    counted; an override (7) and `unlimited` (no headers, no counter row), recorded in the operator audit, `default`
+    removes it; **40 requests at once through two instances to a limit of 30: exactly 30 `200` with `Remaining`
+    29..0 and 10 `429`**; `RATE_LIMIT_SESSIONS=true` counts people, `0` limits nobody; the cost, **p50 0.81 ms / p95
+    1.22 ms direct, p50 1.06 ms / p95 2.46 ms pooled** (300 calls).
+  - `test/isolation/m5-isolation.e2e.test.ts` (17): a key of A against B's asset, key, webhook and user (`404`;
+    `403` for the key route), lists without B's rows; a tenant in headers or the query ignored; a key of B against A's
+    asset (read and write `404`); eleven webhook SSRF addresses sent with a key (metadata v4 and v6, mapped, loopback
+    with a port, RFC 1918, CGNAT, decimal, hex, localhost) all `422` at `/url`; every view of schema `app`
+    `security_invoker`, nothing without a tenant, only the tenant's rows (the depreciation view 3 and 3); the
+    Snipe-IT run, staging, crosswalk and connection tables isolated, a write for B `42501`, staging pointed at B's run
+    `23503`, an update across `0` rows; the webhook delivery partitions FORCE RLS without a grant, a direct read
+    `42501`, the parent isolates, a cross-tenant insert `42501`, update `0` rows, delete `42501`; the rate limit tables
+    `42501` for the runtime role and an insert by the sign-in role `42501`.
+  - The route replay gains a third pass with B's API key (every permission but `apikey:manage`; 403 also accepted,
+    at least 90 % of answers exactly the cookie's) and `GET /v1/api-keys/{id}`; A's rate limit rows are fixtures of
+    the catalogue probe; the exports case accepts `409` on a later pass (five exports waiting). The location-scope
+    replay gains a pass with a key owned by the location administrator, planted in the database with every
+    permission: the owner's scope holds on every route. The default `startApp` limit is 1,000,000, so the limiter
+    runs in every suite without getting in the way.
+- **Web:** Settings > API keys (list as a table from `md` and cards below, the status filter in the address, the
+  create dialog with the permission picker grouped by area and the two quick choices, the key shown once with Copy and
+  a curl example, revoke with a confirmation), the audit log's "<name> (API key)", mock handlers enforcing the
+  server's rules. Unit **1303/1303** after the rebase (+7 for the screen); full mock e2e **1125/1125** (`--workers=3`) with the new
+  `api-keys.spec.ts` (19: 403 for an Asset manager and a Viewer, axe light and dark on the list, the dialog and the
+  key, no sideways scroll at 390, 768 and 1024 px). Before the rebase 1125/1125 with `--workers=3`; a run with the
+  default worker count on this machine crashed its browsers ("Target crashed", exit 0xC0000142) under load, not a
+  test failure. Screenshots (list, create dialog, key shown once; light and dark at 1280, light at 390) were taken
+  from the mock build.
+- **Repository:** `pnpm turbo run lint typecheck test build --concurrency=2` **24/24**; `format:check` clean.
+- **Not verified:** the screens against the real API by hand (API e2e and mock e2e only); the rate limit under real
+  production traffic (the cost was measured on the dev machine); a Redis-backed limiter (not built, ED-75 question 1).
+
 ### B.74 The complete API (M5-API-03..05) - 2026-12-08 (unreleased, in 0.5.5)
 
 - **Scope:** the UI-API parity gate (`scripts/ci/ui-api-parity.mjs`, manifest `apps/web/src/lib/ui-actions.ts`

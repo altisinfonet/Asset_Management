@@ -4577,7 +4577,7 @@ S_.Me.required.push('mfa_policy');
   const keyProps = {
     id: uuid(),
     name: str({ minLength: 1, maxLength: 100 }),
-    key_prefix: str({ pattern: '^[A-Za-z0-9]{8,16}$', description: 'The part before the dot: identifies the key in logs and the list (not a secret).' }),
+    key_prefix: str({ example: 'Ab3dE5fG7hJ9', pattern: '^[A-Za-z0-9]{8,16}$', description: 'The part before the dot: identifies the key in logs and the list (not a secret).' }),
     scopes: arr(str(), { description: 'The permissions chosen when the key was made (`resource:action`).' }),
     status: en(STATUS, { description: '`active`; `expired` (past `expires_at`); `revoked`; `disabled`: the owner is deactivated or archived (the key answers `401` until the owner is active again).' }),
     missing_scopes: arr(str(), { description: 'Scopes the owner no longer holds: requests that need them answer `403` until the owner holds them again. Empty normally.' }),
@@ -4595,7 +4595,7 @@ S_.Me.required.push('mfa_policy');
     scopes: arr(str({ pattern: '^[a-z_]+:[a-z_]+$' }), { minItems: 1, maxItems: 100, description: 'Permissions of the catalogue (`x-permission` values), each one you hold yourself. No wildcards; never `apikey:manage`.' }),
     expires_at: ndt({ description: 'In the future; `null` or absent = never expires (the screen offers 30, 90 or 365 days, or never).' }),
   }, ['name', 'scopes'], { additionalProperties: false });
-  S_.ApiKeyCreated = obj({ ...keyProps, secret: str({ pattern: '^[A-Za-z0-9]{8,16}\\.[A-Za-z0-9_-]{20,128}$', description: 'The full key, `<prefix>.<secret>`. Shown ONLY in this answer: only its hash is stored. Send it as `Authorization: Bearer <key>`.' }) }, [...Object.keys(keyProps), 'secret'], { description: 'The new key and its secret (create only).' });
+  S_.ApiKeyCreated = obj({ ...keyProps, secret: str({ example: 'Ab3dE5fG7hJ9.example-only-00000000000000000000000000000000', pattern: '^[A-Za-z0-9]{8,16}\\.[A-Za-z0-9_-]{20,128}$', description: 'The full key, `<prefix>.<secret>`. Shown ONLY in this answer: only its hash is stored. Send it as `Authorization: Bearer <key>`.' }) }, [...Object.keys(keyProps), 'secret'], { description: 'The new key and its secret (create only).' });
   S_.ApiKeyList = obj({ data: arr(S('ApiKey')), page: S('PageInfo') }, ['data', 'page']);
 
   addOp('/v1/api-keys', 'get', {

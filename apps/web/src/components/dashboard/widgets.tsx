@@ -1,7 +1,7 @@
 'use client';
 
 import type { UseQueryResult } from '@tanstack/react-query';
-import { CalendarClock, History, KeyRound, PackageMinus, ShieldCheck } from 'lucide-react';
+import { CalendarClock, History, KeyRound, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Banner } from '@/components/ui/banner';
@@ -15,7 +15,6 @@ import {
   useDashboardActivity,
   useDashboardCounts,
   useDashboardExpiring,
-  useDashboardLowStock,
 } from '@/lib/dashboard/queries';
 import { REPORT_PERMISSION } from '@/lib/reports/api';
 import { routes } from '@/lib/routes';
@@ -263,8 +262,9 @@ function CountsBody({ data }: { data: DashboardCounts }) {
 /**
  * "At a glance" (M5-RPT-03, ED-72): the fixed dashboard widgets under "Needs attention", each loaded
  * on its own when it scrolls into view: assets by status, category and place; warranties and
- * licences expiring in the next 30 days; recent activity; and low stock (overdue returns are the
- * "Overdue check-outs" panel under "Needs attention", founder decision 2026-12-08). The server scopes every widget to what the caller may read; a link to the matching
+ * licences expiring in the next 30 days; and recent activity. Overdue returns and low stock are the
+ * "Overdue check-outs" and "Low stock" panels under "Needs attention" (founder decisions 2026-12-08), not
+ * second widgets. The server scopes every widget to what the caller may read; a link to the matching
  * report is offered to those who may run reports.
  */
 export function DashboardWidgets() {
@@ -287,10 +287,10 @@ export function DashboardWidgets() {
       <h2 id="dashboard-insights" className="text-lg font-semibold text-text">
         {t('insights.heading')}
       </h2>
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 xl:items-start">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
         <Widget
           id="counts"
-          className="xl:col-span-3"
+          className="xl:col-span-2"
           title={t('insights.counts.title')}
           icon={ShieldCheck}
           useData={useDashboardCounts}
@@ -415,42 +415,6 @@ export function DashboardWidgets() {
                   );
                 })}
               </ul>
-            )
-          }
-        </Widget>
-
-        <Widget
-          id="low-stock"
-          title={t('insights.lowStock.title')}
-          icon={PackageMinus}
-          useData={useDashboardLowStock}
-        >
-          {(data) =>
-            data.items.length === 0 ? (
-              <Empty>{t('insights.lowStock.empty')}</Empty>
-            ) : (
-              <div className="flex flex-col gap-1">
-                <ul className="flex flex-col">
-                  {data.items.map((item) => (
-                    <Row
-                      key={`${item.kind}-${item.id}`}
-                      href={
-                        item.kind === 'model'
-                          ? routes.stockModel(item.id)
-                          : routes.stockView(item.kind, item.id)
-                      }
-                      primary={item.name}
-                      secondary={t(`insights.lowStock.kind.${item.kind}`)}
-                      tone={item.quantity <= 0 ? 'danger' : 'warning'}
-                      aside={t('insights.lowStock.level', {
-                        count: item.quantity,
-                        min: item.minimum,
-                      })}
-                    />
-                  ))}
-                </ul>
-                <More count={data.count - data.items.length} />
-              </div>
             )
           }
         </Widget>

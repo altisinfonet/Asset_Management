@@ -69,7 +69,7 @@ test.describe('dashboard', () => {
       'href',
       /\/assets\/?\?status=/,
     );
-    for (const id of ['expiring', 'activity', 'low-stock']) {
+    for (const id of ['expiring', 'activity']) {
       const widget = page.getByTestId(`widget-${id}`);
       await widget.scrollIntoViewIfNeeded();
       await expect(widget).toHaveAttribute('aria-busy', 'false');
@@ -78,13 +78,14 @@ test.describe('dashboard', () => {
     await expect(page.getByTestId('widget-expiring-licenses')).toBeVisible();
     // one overdue list only: the "Overdue check-outs" panel reads /v1/dashboard/overdue (2026-12-08)
     await expect(page.getByTestId('widget-overdue')).toHaveCount(0);
+    // one low-stock list only: the "Low stock" panel under "Needs attention" (2026-12-08)
+    await expect(page.getByTestId('widget-low-stock')).toHaveCount(0);
     expect(new Set(asked)).toEqual(
       new Set([
         '/v1/dashboard/counts',
         '/v1/dashboard/expiring',
         '/v1/dashboard/overdue',
         '/v1/dashboard/activity',
-        '/v1/dashboard/low-stock',
       ]),
     );
 
@@ -156,8 +157,8 @@ test.describe('dashboard', () => {
       await openDashboard(page);
       await expect(page.getByTestId('panel-repairs').getByRole('listitem').first()).toBeVisible();
       // M5-RPT-03: the "At a glance" widgets loaded too
-      await page.getByTestId('widget-low-stock').scrollIntoViewIfNeeded();
-      await expect(page.getByTestId('widget-low-stock')).toHaveAttribute('aria-busy', 'false');
+      await page.getByTestId('widget-activity').scrollIntoViewIfNeeded();
+      await expect(page.getByTestId('widget-activity')).toHaveAttribute('aria-busy', 'false');
       // back to the top: nothing sits under the sticky top bar while axe measures the targets
       await page.evaluate(() => window.scrollTo(0, 0));
       await settled(page);

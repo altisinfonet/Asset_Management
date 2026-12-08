@@ -51,18 +51,17 @@ describe('DashboardWidgets (M5-RPT-03)', () => {
         .getAttribute('href'),
     ).toBe('/reports/run?report=inventory');
     await loaded('activity');
-    await loaded('low-stock');
     await loaded('expiring');
-    // overdue returns are the dashboard's "Overdue check-outs" panel, not a second widget (2026-12-08)
+    // overdue returns and low stock are the dashboard's "Needs attention" panels, not second widgets (2026-12-08)
     expect(screen.queryByTestId('widget-overdue')).toBeNull();
+    expect(screen.queryByTestId('widget-low-stock')).toBeNull();
     await expectNoA11yViolations(container);
   });
 
-  it('lists expiring warranties and licences, activity and low stock', async () => {
-    const [expiring, activity, low] = await Promise.all([
+  it('lists expiring warranties and licences, and activity', async () => {
+    const [expiring, activity] = await Promise.all([
       dashboardApi.expiring(),
       dashboardApi.activity(),
-      dashboardApi.lowStock(),
     ]);
     renderApp(<DashboardWidgets />);
 
@@ -80,16 +79,6 @@ describe('DashboardWidgets (M5-RPT-03)', () => {
 
     const act = await loaded('activity');
     expect(within(act).getAllByRole('listitem')).toHaveLength(activity.items.length);
-
-    const stock = await loaded('low-stock');
-    expect(low.items.length).toBeGreaterThan(0);
-    const item = low.items[0]!;
-    expect(within(stock).getByRole('link', { name: new RegExp(item.name) })).toHaveAttribute(
-      'href',
-      item.kind === 'model'
-        ? `/stock/model?id=${item.id}`
-        : `/stock/view?kind=${item.kind}&id=${item.id}`,
-    );
   });
 
   it('shows a skeleton while a widget loads, then its empty state', async () => {
@@ -98,13 +87,11 @@ describe('DashboardWidgets (M5-RPT-03)', () => {
         await delay(200);
         return HttpResponse.json({ items: [] });
       }),
-      http.get('/v1/dashboard/low-stock', () => HttpResponse.json({ count: 0, items: [] })),
     );
     const { container } = renderApp(<DashboardWidgets />);
     expect(widget('activity')).toHaveAttribute('aria-busy', 'true');
     expect(container.querySelectorAll('[data-skeleton]').length).toBeGreaterThan(0);
     expect(await within(await loaded('activity')).findByText(/Nothing happened/)).toBeVisible();
-    expect(within(await loaded('low-stock')).getByText('Nothing is running low.')).toBeVisible();
   });
 
   it('shows an error with a retry for one widget only, and recovers', async () => {
@@ -119,7 +106,7 @@ describe('DashboardWidgets (M5-RPT-03)', () => {
     const act = await loaded('activity');
     expect(await within(act).findByText('We could not load this.')).toBeVisible();
     // the other widgets are not held up
-    expect(within(await loaded('low-stock')).queryByText('We could not load this.')).toBeNull();
+    expect(within(await loaded('expiring')).queryByText('We could not load this.')).toBeNull();
     failing = false;
     await user.click(within(act).getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(within(act).queryByText('We could not load this.')).toBeNull());

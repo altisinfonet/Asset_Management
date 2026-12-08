@@ -207,11 +207,3 @@ export function useDashboardActivity(enabled: boolean) {
     enabled,
   });
 }
-
-export function useDashboardLowStock(enabled: boolean) {
-  return useQuery({
-    queryKey: ['dashboard', 'widget', 'low-stock'],
-    queryFn: () => dashboardApi.lowStock(),
-    enabled,
-  });
-}

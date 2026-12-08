@@ -111,9 +111,18 @@ export function RepairDrawer({
     <>
       <Drawer open={!!repairId} onOpenChange={(open) => !open && onClose()}>
         <DrawerContent>
-          <DrawerHeader>
-            <DrawerTitle>{value?.title ?? t('repairs.detail.title')}</DrawerTitle>
-            <DrawerDescription>{t('repairs.detail.description')}</DrawerDescription>
+          <DrawerHeader className="flex-row items-start gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <DrawerTitle>{value?.title ?? t('repairs.detail.title')}</DrawerTitle>
+              <DrawerDescription>{t('repairs.detail.description')}</DrawerDescription>
+            </div>
+            {/* Edit sits by the title (founder 2026-12-08): the footer keeps the repair's actions on one line */}
+            {value && manage ? (
+              <Button size="sm" onClick={() => setEditing(true)}>
+                <Pencil aria-hidden className="size-4" />
+                {t('repairs.edit')}
+              </Button>
+            ) : null}
           </DrawerHeader>
           <DrawerBody>
             {repair.isLoading ? <Skeleton className="h-40 w-full" /> : null}
@@ -157,46 +166,42 @@ export function RepairDrawer({
                 {t('repairs.deleteOpenHint')}
               </p>
             ) : null}
-            {value && manage ? (
-              <Button onClick={() => setEditing(true)}>
-                <Pencil aria-hidden className="size-4" />
-                {t('repairs.edit')}
-              </Button>
-            ) : null}
             {value && manage && isClosed(value) ? (
               <Button variant="danger" onClick={() => setDeleting(true)}>
                 <Trash2 aria-hidden className="size-4" />
                 {t('repairs.deleteRepair')}
               </Button>
             ) : null}
-            {value && manage && value.status === 'open' ? (
-              <Button
-                onClick={() =>
-                  void change('in_progress', t('repairs.started')).catch((err: unknown) => {
-                    const ui = getApi().toUiError(err);
-                    toast({
-                      variant: 'danger',
-                      title: uiErrorText(t, ui),
-                      requestId: ui.requestId,
-                    });
-                  })
-                }
-              >
-                <Play aria-hidden className="size-4" />
-                {t('repairs.start')}
-              </Button>
-            ) : null}
             {value && manage && !isClosed(value) ? (
-              <>
+              <div className="mr-auto flex flex-wrap gap-2">
+                {value.status === 'open' ? (
+                  <Button
+                    onClick={() =>
+                      void change('in_progress', t('repairs.started')).catch((err: unknown) => {
+                        const ui = getApi().toUiError(err);
+                        toast({
+                          variant: 'danger',
+                          title: uiErrorText(t, ui),
+                          requestId: ui.requestId,
+                        });
+                      })
+                    }
+                  >
+                    <Play aria-hidden className="size-4" />
+                    {t('repairs.start')}
+                  </Button>
+                ) : null}
                 <Button onClick={() => setCancelling(true)}>
                   <XCircle aria-hidden className="size-4" />
                   {t('repairs.cancelRepair')}
                 </Button>
-                <Button variant="primary" onClick={() => setClosing(true)}>
-                  <CircleCheck aria-hidden className="size-4" />
-                  {t('repairs.complete')}
-                </Button>
-              </>
+              </div>
+            ) : null}
+            {value && manage && !isClosed(value) ? (
+              <Button variant="primary" onClick={() => setClosing(true)}>
+                <CircleCheck aria-hidden className="size-4" />
+                {t('repairs.complete')}
+              </Button>
             ) : null}
           </DrawerFooter>
         </DrawerContent>

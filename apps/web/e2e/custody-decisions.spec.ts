@@ -73,17 +73,26 @@ test.describe('custody decisions of 2026-12-07', () => {
       const drawer = page.getByRole('dialog', { name: 'Loose hinge' });
       const hint = drawer.getByTestId('repair-delete-hint');
       await expect(hint).toBeVisible();
-      const [h, d, edit] = await Promise.all([
+      const [h, d, edit, cancel, close] = await Promise.all([
         hint.boundingBox(),
         drawer.boundingBox(),
         drawer.getByRole('button', { name: 'Edit' }).boundingBox(),
+        drawer.getByRole('button', { name: 'Cancel repair' }).boundingBox(),
+        drawer.getByRole('button', { name: 'Close repair' }).boundingBox(),
       ]);
       // inside the drawer, never spilling onto the dimmed page
       expect(h!.x).toBeGreaterThanOrEqual(d!.x);
       expect(h!.x + h!.width).toBeLessThanOrEqual(d!.x + d!.width + 1);
       // its own line above the buttons, not a narrow column beside them
-      expect(h!.y + h!.height).toBeLessThanOrEqual(edit!.y + 1);
+      expect(h!.y + h!.height).toBeLessThanOrEqual(cancel!.y + 1);
       expect(h!.width).toBeGreaterThan(d!.width * 0.6);
+      // Edit sits by the title, above the details (founder 2026-12-08)
+      expect(edit!.y).toBeLessThan(h!.y);
+      if (size.width >= 1024) {
+        // the actions fit on one line, Close repair on the right
+        expect(Math.abs(close!.y - cancel!.y)).toBeLessThan(2);
+        expect(close!.x).toBeGreaterThan(cancel!.x);
+      }
       if (process.env.E2E_SHOTS) {
         await drawer.screenshot({
           path: `${process.env.E2E_SHOTS}/repair-drawer-${size.width}.png`,

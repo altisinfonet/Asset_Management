@@ -51,7 +51,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 - The repair drawer's footer (founder report 2026-12-08): the hint "To delete a repair logged by mistake, cancel it
   first." has its own full-width line above the buttons; it was squeezed into a narrow column beside them and, on a
   narrow window, spilled out of the drawer onto the dimmed page. Drawer footers now wrap their buttons onto a second
-  line when they do not fit (all drawers). Mock e2e checks at 1280 and 390 px.
+  line when they do not fit (all drawers). Mock e2e checks at 1280 and 390 px. Then (founder, same day) **Edit** moved to the
+  drawer's header next to the title, so the footer keeps the repair's actions on one line: Start work and Cancel repair
+  on the left, **Close repair** on the right.
 
 ## 0.5.1 - 2026-12-07 - Software licences (with the 0.4.0 Cloud beta pieces and 0.3.7)
 

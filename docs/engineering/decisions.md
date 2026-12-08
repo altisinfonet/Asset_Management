@@ -2670,3 +2670,68 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   and desktop sidebar choices are independent: expanding it at a tablet width does not change a desktop window.
   Tests: `apps/web/e2e/responsive.spec.ts`, AUDIT B.68.
 - **Milestone.** M5 (0.5.1).
+
+## ED-72. Reports and dashboard: report framework, export formats, permissions and straight-line depreciation
+
+- **Context** (M5-RPT-01..04, 0.5.3, AUDIT B.70). The backlog asks for ten standard reports (inventory, by location,
+  by assignee, aging, warranty expiry, licence expiry, check-out history, stocktake variance, cost summary,
+  loaner/overdue) implemented only through `security_invoker` views or tenant-scoped queries, each filterable,
+  paginated, exportable (CSV and XLSX through a worker job, audited), permission-gated and within the 500 ms budget on
+  50,000 assets; a fuller fixed-widget dashboard (p95 < 500 ms server side); and (Should) straight-line depreciation.
+- **Decision** (0.5.3).
+  - **One engine, eleven definitions** (`apps/api/src/reports`). A report is one SELECT over the tenant's tables and
+    the report views, with a `row_key`, a `ref_id` and one column per definition column; the engine wraps it with the
+    sort (empty values last in both directions, `row_key` as tiebreaker), a keyset cursor bound to the report, sort
+    and filters, and the page limit. Assets are filtered with the asset list's own `assetConditions` (the location
+    scope is one of them, ED-26). No per-row correlated subquery inside an aggregate (AUDIT B.49); report statements
+    run with `SET LOCAL enable_nestloop = off` because under RLS the planner cannot know the tenant, estimates a few
+    hundred rows and otherwise chose nested loops that ran once per asset (the depreciation report went from about
+    650 to about 200 ms p95 at 50,000 assets).
+  - **Endpoints.** `GET /v1/reports` (the catalogue the caller may run: columns with types and default visibility,
+    filters with kinds, options and defaults), `GET /v1/reports/{key}` (one page; filters as query parameters, `sort`,
+    `limit`, `cursor`, `include_total`; per-currency `totals` of the whole report on the first page). A name that is
+    neither a filter of the report nor a paging parameter is refused (`400`, field code `unknown-filter`); in an
+    export `422 unknown-filter` at `/filters/<name>` (the AT-006 / ED-67 rule). The eleventh report is
+    **depreciation** (M5-RPT-04).
+  - **Views** (migration 0380), `security_invoker = true`, SELECT to `app_user` only (nothing to `app_retention`,
+    `app_identity`, `app_operator`), checked by the schema lint test: `app.v_open_custody` (the open custody of every
+    asset with the holder's name and kind) and `app.v_asset_depreciation` (the asset row plus the `dep_*` columns).
+    Index `assignment_checked_out_idx` (migration 0381, `CONCURRENTLY`) for the check-out history.
+  - **Money** is never summed across currencies: every report row has one `currency`; the cost summary has one row
+    per group AND currency (assets without a cost are a row with no currency); totals have one entry per currency
+    (the repairs footer rule). Exports write a money column as a decimal in its currency and always with the
+    `currency` column next to it.
+  - **Export** reuses the list export job (`export.run`, M2-REG-02): `POST /v1/exports` with `resource: report`,
+    `filters.report` = the key, `format: csv | xlsx` (XLSX now also allowed for the list exports) and `columns` (the
+    report columns in order; empty = all). Requested, completed and downloaded exports are audited as before; the
+    location scope stored with the job is the request's narrowed by `report:read` and every permission the report
+    requires. **XLSX writer:** minimal Office Open XML written by hand and zipped with `fflate`, already a dependency
+    (the import templates, the data export): one sheet, bold frozen header, inline strings, numbers as numbers, dates
+    as Excel dates with a date style, never a formula. No new library, so no minimum-release-age question.
+  - **Permissions.** New `report:read`: Administrator (`*`), Asset manager, Auditor. The Auditor also gains
+    `export:run` (it already reads every list; exporting its reports is no new data). Technician and Viewer: no
+    reports (founder may change). A report also needs the read permission of what it shows (`requires`: `asset:read`,
+    `license:read`, `stocktake:read`, `loaner:read`, the cost summary `repair:read`); the location scope is the
+    intersection of their scopes, so a site-limited user's reports cover their sites only. There is no `asset:cost`
+    permission: costs are already visible to asset readers. Licences stay organisation-wide (ED-66): the licence
+    expiry report lists them for a site-limited reader too.
+  - **Dashboard widgets**, one request each so the page loads them lazily, permission `asset:read` (every built-in
+    role): `GET /v1/dashboard/counts` (by status, the 8 largest categories and places), `/expiring?days=30`
+    (warranties; licences with `license:read`), `/overdue`, `/activity` (the last 10 history events of the last 30
+    days), `/low-stock` (consumables and accessories at or below their minimum inside the scope; models below their
+    minimum in stock for organisation-wide readers only).
+  - **Depreciation formula** (straight line, computed on read, never stored). Months = the asset's
+    `depreciation_months`, else the model's `default_depreciation_months`; none = the asset does not depreciate (also
+    without a purchase cost or date). Residual = the asset's `residual_value` (in the cost's currency, never above the
+    cost), else `round(cost x model residual_percent / 100)`, else 0. Elapsed = whole months from the purchase date to
+    today (UTC; the month difference minus one when today's day is before the purchase day), never below 0. Book
+    value = residual when elapsed >= months (a period of 0 included), else
+    `cost - round((cost - residual) x elapsed / months)`. `GET /v1/assets/{id}/depreciation` and the report read the
+    same view.
+- **Rationale.** One engine keeps paging, sorting, scope and the unknown-filter rule identical for every report and
+  makes the eleventh report a definition, not a module. Reusing the export job keeps one audited download path. A
+  hand-written one-sheet XLSX is a few dozen lines on a dependency we already ship.
+- **Consequences.** The custom report builder and configurable dashboards stay v2; other depreciation methods v2. The
+  phone app has no reports (not in scope). Every report's first page and every widget measured at most 233 ms p95 at
+  50,000 assets (AUDIT B.70).
+- **Milestone.** M5 (0.5.3).

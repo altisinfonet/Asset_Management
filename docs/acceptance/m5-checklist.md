@@ -69,3 +69,43 @@ give and free seats; `technician@acme.example` only sees them). Guide 14, "On th
 | P7  | Open a demo laptop that is checked out to a person (Assets list), then **Licences of <name>** under the holder; also on **Loaners**, a pool, scan a borrower's badge, **Licences**                     | The person view with their name and email and the licences they hold (for example Microsoft 365 Business Standard), the same badges and dates; **Add licence** and **Free seat** work there too          |                   |
 | P8  | Sign out, sign in as `technician@acme.example`, scan the laptop of P1                                                                                                                         | The **Licences** section is there; no **Add licence** and no **Free seat**                                                                                                                                   |                   |
 | P9  | Settings on the phone (**Me**): Light and Dark, and two other accents; open a card with licences and the **Add licence** sheet (as `admin@acme.example`)                                        | Readable in every combination; the badges say **Expired** / **Expiring soon** in words; TalkBack or VoiceOver reads each licence as one line and announces **Seat given**                                   |                   |
+
+## 0.5.3 checklist: reports and dashboard
+
+Eleven standard reports with filters, columns, sorting, CSV and XLSX export; the dashboard's widgets; straight-line
+depreciation (M5-RPT-01..04, ED-72). User guide [16](../guides/16-reports.md). About 30 minutes.
+
+- Written for **version 0.5.3** (unreleased). Before it (AUDIT B.70) the whole API suite ran directly and through
+  PgBouncer, and every report's first page and every widget was measured at 50,000 assets (at most 233 ms, budget
+  500 ms).
+- Bring the stack up to date first: `git pull`, then `docker compose up -d --build` (migrations 0380 and 0381 run by
+  themselves). The demo data is enough: the Acme assets have costs, purchase dates and warranties, and its models have
+  depreciation periods.
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do this | Expected | OK / Not OK, note |
+| --- | ------- | -------- | ----------------- |
+| 1   | Sign in as `admin@acme.example` (Asset manager), open **Reports** in the menu | The page **Reports** opens on **Inventory** with every Acme asset; **Report** lists eleven reports | |
+| 2   | **Filters**: pick a location (a building) | Only the assets of that place and the rooms inside it; the address changed | |
+| 3   | Click the **Purchase date** heading twice | Newest purchase first; assets without a purchase date stay at the end both times | |
+| 4   | **Columns**: hide **Serial**, show **Manufacturer**; then **Default columns** | The table follows; the defaults come back | |
+| 5   | **Next** and **Previous** (Inventory has more than one page) | Other rows, then the first page again; no row twice | |
+| 6   | Report **Cost summary**, **Group by** `Location` | One row per place and currency; the **Totals** under the table have one line per currency (mixed currencies say "each currency counted separately") | |
+| 7   | Report **Warranty expiry**; then tick **Include ended warranties** | The warranties ending in 90 days, soonest first, with **Days left**; ended ones appear with a negative number | |
+| 8   | Report **Licence expiry** | The demo licences that end in 90 days (Adobe Creative Cloud All Apps), with seats **In use** and **Free**; Zoom Workplace Pro only with **Include ended licences** | |
+| 9   | Reports **Assets by location**, **Assets by assignee**, **Asset age**, **Check-out history**, **Loaners and overdue**, **Stocktake differences** one after the other | Each shows rows that fit the demo (checked-out laptops under their holders, overdue loans with **Days overdue**, ...); none shows an error | |
+| 10  | Back on **Inventory** with a filter: **Export XLSX**; wait for **Download XLSX** and open the file in Excel or LibreOffice | One sheet, a bold header that stays in view, only the filtered rows and the shown columns; costs as numbers with a **Currency** column next to them; dates as dates | |
+| 11  | **Export CSV** of **Cost summary** and open it | The same rows as the screen, amounts like `1299.00` with the currency beside them | |
+| 12  | In a terminal: `docker compose exec postgres psql -U postgres -d app -c "select action, at from app.audit_log where action like 'export.%' order by at desc limit 6"` | `export.requested`, `export.completed` and `export.downloaded` for the exports of steps 10 and 11 | |
+| 13  | **Settings > Models**, edit a laptop model: **Depreciation (months)** `36`, **Residual value (%)** `10`, save; open an asset of that model with a cost and a purchase date | The asset page shows **Book value** with today's value, the residual value, what is depreciated so far and **Fully depreciated on**; the value matches cost - (cost - residual) x months since purchase / 36 | |
+| 14  | Edit that asset: **Depreciation period (months)** `12`, save | **Book value** now says **(set on this asset)** and uses 12 months; the report **Depreciation** shows the same value, with totals per currency | |
+| 15  | Edit it again: **Residual value** larger than the purchase cost, save | Refused: the residual value must not be more than the purchase cost | |
+| 16  | Open the **Dashboard** and scroll down | The tiles and **Needs attention** as before; under **At a glance** five parts fill in one by one (placeholders first): status, category and place bars, expiring warranties and licences, overdue returns, recent activity, low stock | |
+| 17  | Click a bar of **By status** | The asset list opens filtered by that status | |
+| 18  | Sign in as `viewer@acme.example` | No **Reports** in the menu; `/reports` says you do not have access; the dashboard and its widgets still show | |
+| 19  | Sign in as `technician@acme.example` | Same as step 18 | |
+| 20  | Optional, a site-limited user (guide 06): sign in as a user limited to one building, open **Reports** > **Inventory** and the dashboard | Only that building's assets everywhere, also in an export | |
+| 21  | Note: the phone has no reports; your own reports and dashboards, and other depreciation methods, are v2 | | |

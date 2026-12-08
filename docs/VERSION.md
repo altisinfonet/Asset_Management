@@ -44,6 +44,36 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.5.3) - Reports and dashboard
+
+Milestone M5 (M5-RPT-01..04). Decision ED-72; verification [AUDIT.md](AUDIT.md) B.70; migrations 0380 and 0381; user
+guide [16](guides/16-reports.md); founder checklist
+[m5-checklist.md](acceptance/m5-checklist.md#053-checklist-reports-and-dashboard).
+
+### Added
+
+- **Reports** (M5-RPT-01, M5-RPT-02): a **Reports** page in the menu with eleven reports: **Inventory**, **Assets by
+  location**, **Assets by assignee**, **Asset age**, **Warranty expiry**, **Licence expiry**, **Check-out history**,
+  **Stocktake differences**, **Cost summary**, **Loaners and overdue** and **Depreciation**. Each has its own filters,
+  a **Columns** chooser, sorting by its column headings, pages, and **Export CSV** / **Export XLSX** through the
+  export job with a download when ready (audited). Money is shown in its own currency and totals are per currency,
+  never added across currencies. API `GET /v1/reports`, `GET /v1/reports/{key}`; `POST /v1/exports` takes
+  `resource: report`, `format: xlsx` and `columns`.
+- **Dashboard** (M5-RPT-03): an **At a glance** section under the tiles with assets by status, category and place,
+  warranties and licences expiring in 30 days, overdue returns, recent activity and low stock; each widget loads on
+  its own when it comes into view, with a placeholder, and covers only what the user may see (sites included). API
+  `GET /v1/dashboard/counts`, `/expiring`, `/overdue`, `/activity`, `/low-stock`.
+- **Straight-line depreciation** (M5-RPT-04): a model's **Residual value (%)** next to its depreciation months; an
+  asset's own **Depreciation period (months)** and **Residual value**; a **Book value** card on the asset page
+  (computed when read, never stored) and the depreciation report. API `GET /v1/assets/{id}/depreciation`; fields
+  `residual_percent` (models), `depreciation_months` and `residual_value` (assets).
+
+### Changed
+
+- **Permissions:** the new `report:read` for the Asset manager and the Auditor (the Administrator has everything); the
+  Auditor may now also export (`export:run`). Technicians and Viewers have no reports; the dashboard is for everyone.
+- The list exports (assets, people, locations, stocktake items) can also be written as XLSX through the API.
+
 ## Unreleased (in 0.5.2)
 
 ### Fixed

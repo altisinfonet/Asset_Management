@@ -1427,14 +1427,14 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E5.3 Reports and dashboard
 
 - **M5-RPT-01** - Standard report framework and ten reports. Size: L - Owner: Claude - Deps: M2-LIFE-06, M5-LIC-02
-  - [ ] Reports: inventory, by location, by assignee, aging, warranty expiry, licence expiry, checkout history, stocktake variance, cost summary, loaner/overdue; implemented through `security_invoker` views or tenant-scoped queries only, listed in the schema lint.
-  - [ ] Each report is filterable, paginated, exportable, permission-gated and exercised with 50k-asset data within the performance budget.
+  - [x] Reports: inventory, by location, by assignee, aging, warranty expiry, licence expiry, checkout history, stocktake variance, cost summary, loaner/overdue; implemented through `security_invoker` views or tenant-scoped queries only, listed in the schema lint.
+  - [x] Each report is filterable, paginated, exportable, permission-gated and exercised with 50k-asset data within the performance budget. (0.5.3, unreleased; ED-72, AUDIT B.70: every first page at most 233 ms p95 at 50,000 assets)
 - **M5-RPT-02** - Reports UI and export. Size: M - Owner: Both - Deps: M5-RPT-01
-  - [ ] Report picker, filters, column control, CSV and XLSX export through a worker job; exports audited.
+  - [x] Report picker, filters, column control, CSV and XLSX export through a worker job; exports audited. (0.5.3, unreleased)
 - **M5-RPT-03** - Dashboard (fixed widgets). Size: M - Owner: Both - Deps: M5-RPT-01
-  - [ ] Counts by status/category/location, expiring items, overdue returns, recent activity, low stock; widgets lazy-load and respect role and location scope; p95 < 500 ms server side.
+  - [x] Counts by status/category/location, expiring items, overdue returns, recent activity, low stock; widgets lazy-load and respect role and location scope; p95 < 500 ms server side. (0.5.3, unreleased; at most 63 ms p95)
 - **M5-RPT-04** - Straight-line depreciation (Should). Size: M - Owner: Claude - Deps: M1-REG-05
-  - [ ] Per-model or per-asset depreciation months and residual value; current value computed on read; depreciation report.
+  - [x] Per-model or per-asset depreciation months and residual value; current value computed on read; depreciation report. (0.5.3, unreleased)
 
 ### E5.4 Webhooks
 

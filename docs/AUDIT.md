@@ -3331,6 +3331,58 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   (B.66) matched its toast text loosely and failed 2 in 5 when the toast's live region repeated it; now exact (10/10).
 - **Docs:** VERSION "Unreleased (in 0.5.1)" Fixed; ED-70; the triage's "Layout on phones and tablets" section.
 
+### B.70 Reports and dashboard (M5-RPT-01..04) - 2026-12-08 (unreleased, in 0.5.3)
+
+- **Scope:** the report engine and eleven reports (ten standard and depreciation), report export to CSV and XLSX
+  through the export job, the dashboard widgets, straight-line depreciation; decision ED-72; migrations 0380 (two
+  nullable asset columns, one model column, the export job's widened resource and format and its `columns`, the
+  `security_invoker` views `v_open_custody` and `v_asset_depreciation`, `report:read` and the Auditor's `export:run`,
+  `provision_tenant` from the 0300 definition) and 0381 (`assignment_checked_out_idx`, `CONCURRENTLY`); contract via
+  `gen.mjs` (194 paths, 270 operations), API.md and api-client regenerated. Branch `worktree-agent-a2e85091cf474fa03`
+  rebased on `main` `2745b7b` (v0.5.1); the phone app is not in scope.
+- **Checks on the database:** migration classifier OK (0380: one reviewed `compatible:` DO block that only appends
+  permissions; 0381 no transaction); migrations applied twice (second a no-op); `db:pull` reproduces the committed
+  `schema.prisma`; `schema:lint` 0 violations and role audit OK. New schema-lint test: the two report views exist, are
+  `security_invoker=true`, are granted SELECT to `app_user` only (nothing to `app_retention`, `app_identity`,
+  `app_operator`), and are empty for the runtime role without a tenant.
+- **API tests:** unit **908** (+22: the XLSX writer read back by the importer's reader, the catalogue, sorting and
+  cursor rules, permission checks, money cells, export columns). E2E on the own compose project `atrpt` (ports
+  59901-59909, `-p` and `--env-file` every time, `down -v` after): **1039/1039 direct and 1039/1039 through
+  PgBouncer, no skipped test** (`assert-no-skips`). New `test/reports/reports.e2e.test.ts` (15): the catalogue per
+  role (Viewer and Technician 403 on every report), every report for the Administrator and the Auditor, filters (a
+  place with the rooms below, status type, search, bands, windows, open/late, stocktake result, kind), sorting with
+  empty values last, exact cursor paging, an unknown filter, a bad value, an unsortable column and a foreign cursor
+  refused, cost summary rows per currency with per-currency totals (USD and EUR never added), depreciation from the
+  endpoint and the report agreeing with the formula (25 of 36 months, 10 % residual: 375.00 of 1,000.00; a 0-month
+  period gives the residual), residual-value validation, a site-limited Asset manager's reports, widgets and export
+  limited to the site, another organisation seeing none of the rows, ids or names, CSV and XLSX exports (labels,
+  chosen columns, the currency next to the money, numbers and real dates, no formula; the workbook opened with the
+  importer's reader and the cells checked), audit of a report export, 422 for unknown filters and columns, the
+  dashboard widgets for a Viewer and a Technician. Route replay and the scoped replay cover the eight new routes (the
+  scoped replay found that a scoped user's own unknown scanned codes come back in the stocktake report, like the item
+  list; the replay leaves them out the same way); job payload lint with a report export; role seed, exports and
+  registry contract tests updated (the Auditor exports; XLSX is a format; the depreciation endpoint walked).
+- **Performance** (`test/perf/reports-perf.e2e.test.ts`, `PERF=1`, a fresh database, 50,000 assets in 125 places,
+  10,000 open check-outs half overdue, 20,000 returned, 5,000 repairs in two currencies, 500 licences, a stocktake of
+  one site, next to a second organisation of 50,000; 30 samples; ms p95): inventory 193, with total 227, sorted by
+  purchase date 160, one site 130; by location 66; by assignee 93; age 198; warranty 58; licence 18; check-out
+  history 104, late only 97; stocktake differences 59, one count 60; cost summary 107, by location 108; loaners and
+  overdue 50; depreciation 209, with total 233; dashboard counts 32, expiring 18, overdue 63, activity 29, low stock
+  14. Budget 500. Found on the way: under RLS the planner estimated a few hundred rows for 50,000 and ran nested loops
+  per asset (depreciation 650 ms, inventory 375 ms); report statements now run with `enable_nestloop` off and the
+  depreciation view is the asset row itself (no self-join), the cost summary groups by the foreign key and names the
+  groups afterwards.
+- **Web:** unit **1208** (110 files); mock export rebuilt, full mock e2e **1001/1001** (Chrome, own port 4791) with
+  axe light and dark on the reports page (with totals and the column chooser open) and the dashboard widgets; lint
+  and typecheck clean.
+- **Repository:** `pnpm turbo run lint typecheck test build` TURBO_COUNT; `format:check` clean; no secrets added
+  (fixtures and dev credentials only).
+- **Not verified:** the screens by hand in a browser against the real API (mock e2e and API e2e only); Excel itself
+  opening the XLSX (the workbook is checked with our reader and by its XML); the phone (not in scope).
+- **Docs:** ED-72; VERSION "Unreleased (in 0.5.3) - Reports and dashboard"; FEATURES (depreciation, standard reports,
+  full dashboard); STATUS M5; backlog M5-RPT-01..04 ticked; guide [16](guides/16-reports.md); m5-checklist "0.5.3
+  checklist: reports and dashboard".
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

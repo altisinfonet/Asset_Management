@@ -585,6 +585,38 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           expect: [200],
         },
       ],
+      // ---- [M5-RPT] reports and dashboard (ED-72): B's reports and widgets hold none of A's rows, even when
+      // filtered by A's ids; the depreciation of A's asset is a 404
+      'get /v1/reports': [list('/v1/reports')],
+      'get /v1/reports/:key': [
+        ...[
+          'inventory',
+          'assets_by_location',
+          'assets_by_assignee',
+          'asset_aging',
+          'warranty_expiry',
+          'license_expiry',
+          'checkout_history',
+          'stocktake_variance',
+          'cost_summary',
+          'loaners_overdue',
+          'depreciation',
+        ].map((k) => list(`/v1/reports/${k}?limit=200&include_total=true`)),
+        list(`/v1/reports/inventory?location_id=${c.locationId}&category_id=${c.categoryId}`),
+        list(`/v1/reports/inventory?q=${c.assetTag}&model_id=${c.modelId}`),
+        list(`/v1/reports/assets_by_assignee?person_id=${c.personId}`),
+        list(`/v1/reports/checkout_history?asset_id=${c.assetId}&person_id=${c.personId}`),
+        list(`/v1/reports/license_expiry?vendor_id=${c.vendorId}&include_expired=true`),
+        list(`/v1/reports/cost_summary?group_by=location&department_id=${c.departmentId}`),
+        list(`/v1/reports/loaners_overdue?loaner_pool_id=${c.loanerPoolId}`),
+        list('/v1/reports/warranty_expiry?within_days=3650&include_expired=true'),
+      ],
+      'get /v1/dashboard/counts': [list('/v1/dashboard/counts')],
+      'get /v1/dashboard/expiring': [list('/v1/dashboard/expiring?days=365')],
+      'get /v1/dashboard/overdue': [list('/v1/dashboard/overdue')],
+      'get /v1/dashboard/activity': [list('/v1/dashboard/activity')],
+      'get /v1/dashboard/low-stock': [list('/v1/dashboard/low-stock')],
+      'get /v1/assets/:id/depreciation': [notFound('GET', `/v1/assets/${c.assetId}/depreciation`)],
       // ---- [M5-LIC] licences (ED-66)
       ...crud('licenses', c.licenseId, { notes: 'b was here' }),
       'get /v1/licenses': [

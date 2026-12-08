@@ -24,6 +24,7 @@ import {
   type StorageAdapter,
 } from '../ports/index.js';
 import { AssetsFacade, RegistryBase, assetListSchema } from '../registry/index.js';
+import { REPORT_PERMISSION, ReportsService } from '../reports/index.js';
 import { StocktakesService, itemListSchema } from '../stocktakes/index.js';
 import {
   TenancyService,
@@ -32,6 +33,7 @@ import {
   type Tx,
 } from '../tenancy/index.js';
 import { EXPORT_JOB } from './export-runner.js';
+import { XLSX_CONTENT_TYPE } from './xlsx.js';
 import {
   FORBIDDEN_FILTERS,
   type ExportCreate,
@@ -53,6 +55,8 @@ const READ_PERMISSION: Record<ExportResource, string> = {
   people: 'person:read',
   locations: 'location:read',
   stocktake_items: 'stocktake:read',
+  // M5-RPT-02 (ED-72): plus the read permissions of the report itself (checked on request)
+  report: REPORT_PERMISSION,
 };
 
 /**
@@ -83,6 +87,7 @@ function exportDto(
     format: r.format,
     status: expired ? 'expired' : r.status,
     filters: r.filters,
+    columns: r.columns,
     row_count: r.row_count,
     size_bytes: r.size_bytes === null ? null : Number(r.size_bytes),
     filename: r.filename,
@@ -116,6 +121,7 @@ export class ExportsService extends RegistryBase {
     private readonly people: PeopleService,
     private readonly locations: LocationsService,
     private readonly stocktakes: StocktakesService,
+    private readonly reports: ReportsService,
   ) {
     super(tenancy, audit, outbox);
   }
@@ -136,7 +142,16 @@ export class ExportsService extends RegistryBase {
         })),
       );
     }
-    const unknown = unknownFilters(body.resource, Object.keys(body.filters));
+    if (body.resource !== 'report' && body.columns.length > 0) {
+      throw problem.validation([
+        { pointer: '/columns', message: 'applies to report exports only', code: 'invalid' },
+      ]);
+    }
+    const filters = toQueryRecord(body.filters);
+    // M5-RPT-02 (ED-72): a report checks its own filters (an unknown one is 422 unknown-filter) and permissions
+    const report =
+      body.resource === 'report' ? this.reports.exportFilters(auth, filters, body.columns) : null;
+    const unknown = report ? [] : unknownFilters(body.resource, Object.keys(body.filters));
     if (unknown.length > 0) {
       // AT-006: a list ignores a query parameter it does not know, so a misspelled filter would export
       // every row; an export refuses it instead
@@ -148,9 +163,8 @@ export class ExportsService extends RegistryBase {
         })),
       );
     }
-    const filters = toQueryRecord(body.filters);
     return this.tx(auth, async (trx) => {
-      await this.validate(auth, body.resource, filters);
+      if (!report) await this.validate(auth, body.resource, filters);
       const pending = await trx.export_job.count({
         where: { requested_by: auth.userId, status: { in: ['queued', 'running'] } },
       });
@@ -162,11 +176,13 @@ export class ExportsService extends RegistryBase {
       const id = uuidv7();
       // M2-LOC-03 (ED-26): the rows the requester may LIST: the export:run scope narrowed to the
       // scope of the resource's read permission (they can differ with custom role bundles)
-      const scope = await intersectLocationScopes(
-        trx,
-        currentLocationScope(),
-        locationScopeFor(auth.grants, READ_PERMISSION[body.resource]),
-      );
+      const scope = report
+        ? await this.reports.exportScope(trx, auth, report.def, currentLocationScope())
+        : await intersectLocationScopes(
+            trx,
+            currentLocationScope(),
+            locationScopeFor(auth.grants, READ_PERMISSION[body.resource]),
+          );
       const row = await trx.export_job.create({
         data: {
           id,
@@ -178,6 +194,7 @@ export class ExportsService extends RegistryBase {
           // M2-LOC-03 (ED-26): the worker applies the requester's scope as it was at request time
           location_scoped: scope !== null,
           location_scope: scope ? [...scope] : [],
+          columns: body.columns,
           created_by: auth.userId,
         },
       });
@@ -188,7 +205,12 @@ export class ExportsService extends RegistryBase {
         id,
         version: row.version,
         before: null,
-        after: { resource: body.resource, format: body.format, filters },
+        after: {
+          resource: body.resource,
+          format: body.format,
+          filters,
+          ...(body.columns.length > 0 ? { columns: body.columns } : {}),
+        },
         meta: { sensitive_read: true },
         refs: { requestedBy: auth.userId },
       });
@@ -237,8 +259,8 @@ export class ExportsService extends RegistryBase {
 
       const presigned = await this.storage.presignDownload({
         key: row.storage_key!,
-        filename: row.filename ?? `${row.resource}.csv`,
-        contentType: 'text/csv; charset=utf-8',
+        filename: row.filename ?? `${row.resource}.${row.format}`,
+        contentType: row.format === 'xlsx' ? XLSX_CONTENT_TYPE : 'text/csv; charset=utf-8',
         disposition: 'attachment',
         ttlSeconds: this.config.FILES_DOWNLOAD_URL_TTL_SECONDS,
       });
@@ -330,6 +352,8 @@ const KNOWN_FILTERS: Record<ExportResource, ReadonlySet<string>> = {
   people: new Set(Object.keys(personListSchema.shape)),
   locations: new Set(Object.keys(locationListSchema.shape)),
   stocktake_items: new Set([...Object.keys(itemListSchema.shape), 'stocktake_id']),
+  // a report's filters are its own (ReportsService.exportFilters)
+  report: new Set(['report']),
 };
 
 /** The names in `keys` that the list of `resource` does not know. */

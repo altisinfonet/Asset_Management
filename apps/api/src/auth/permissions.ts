@@ -48,6 +48,7 @@ export const PERMISSIONS = [
   'person:read',
   'repair:manage',
   'repair:read',
+  'report:read',
   'role:read',
   'search:read',
   'stocktake:manage',
@@ -123,6 +124,8 @@ export const BUILTIN_ROLES: readonly BuiltinRole[] = [
       'stocktake:manage',
       'license:manage',
       'license:reveal',
+      // M5-RPT (ED-72): the standard reports
+      'report:read',
     ],
   },
   {
@@ -155,6 +158,9 @@ export const BUILTIN_ROLES: readonly BuiltinRole[] = [
       // founder decision 2026-12-01 (ED-51): auditors run stocktakes; never a Viewer
       'stocktake:read',
       'stocktake:manage',
+      // M5-RPT (ED-72): auditors read the standard reports and export them
+      'report:read',
+      'export:run',
     ],
   },
   { key: 'viewer', name: 'Viewer', permissions: [...READ] },

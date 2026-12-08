@@ -16,8 +16,10 @@ import { AssetsFacade, type TxScope, inSavepoint } from '../registry/index.js';
 import { newObjectKey } from '../storage/index.js';
 import { StocktakesService, itemListSchema } from '../stocktakes/index.js';
 import type { Tx } from '../tenancy/index.js';
+import { type ReportDefinition, ReportsService, reportByKey } from '../reports/index.js';
 import { type Cell, CsvWriter, decimalOf } from './csv.js';
-import type { ExportResource } from './schemas.js';
+import type { ExportFormat, ExportResource } from './schemas.js';
+import { XLSX_CONTENT_TYPE, type XlsxCell, XlsxWriter } from './xlsx.js';
 
 /** Queue names (src/jobs/catalogue.ts). */
 export const EXPORT_JOB = 'export.run';
@@ -34,6 +36,19 @@ const RETRY_LIMIT = 2;
 export class ExportFailure extends Error {}
 
 type Row = Record<string, unknown>;
+
+/** A CSV or XLSX file being written (M5-RPT-02: the same builders write either). */
+interface TableWriter {
+  rows: number;
+  add(values: readonly XlsxCell[]): void;
+  toBuffer(): Buffer;
+}
+type Open = (header: readonly string[]) => TableWriter;
+
+const CONTENT_TYPE: Record<ExportFormat, string> = {
+  csv: 'text/csv; charset=utf-8',
+  xlsx: XLSX_CONTENT_TYPE,
+};
 const uuid = z.uuid();
 
 /** Display value of a custom field: text and numbers as such, lists joined with `|`. */
@@ -66,6 +81,7 @@ export class ExportRunner {
     private readonly people: PeopleService,
     private readonly locations: LocationsService,
     private readonly stocktakes: StocktakesService,
+    private readonly reports: ReportsService,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) private readonly outbox: OutboxPublisher,
@@ -96,20 +112,23 @@ export class ExportRunner {
     };
 
     let key: string | null = null;
+    const format: ExportFormat = job.format === 'xlsx' ? 'xlsx' : 'csv';
+    const filters = job.filters as Record<string, string>;
+    const report = job.resource === 'report' ? (reportByKey(filters.report ?? '') ?? null) : null;
+    const open: Open = (header) =>
+      format === 'xlsx'
+        ? new XlsxWriter(header, report?.name ?? job.resource)
+        : new CsvWriter(header);
     try {
       const built = await inSavepoint(tx, () =>
-        this.build(
-          tx,
-          scope,
-          job.resource as ExportResource,
-          job.filters as Record<string, string>,
-        ),
+        this.build(tx, scope, job.resource as ExportResource, filters, job.columns, open),
       );
-      key = newObjectKey(ctx.tenantId, { variant: 'csv' });
+      key = newObjectKey(ctx.tenantId, { variant: format });
       const body = built.toBuffer();
-      await this.storage.write(key, body, { contentType: 'text/csv; charset=utf-8' });
+      await this.storage.write(key, body, { contentType: CONTENT_TYPE[format] });
       const now = new Date();
-      const filename = `${job.resource}-${now.toISOString().slice(0, 10)}.csv`;
+      const base = report ? report.key.replace(/_/g, '-') : job.resource;
+      const filename = `${base}-${now.toISOString().slice(0, 10)}.${format}`;
       await tx.export_job.update({
         where: { id },
         data: {
@@ -129,6 +148,8 @@ export class ExportRunner {
         entityId: id,
         meta: {
           resource: job.resource,
+          format,
+          ...(report ? { report: report.key } : {}),
           rows: built.rows,
           bytes: body.length,
           requested_by: job.requested_by,
@@ -187,20 +208,24 @@ export class ExportRunner {
     scope: TxScope,
     resource: ExportResource,
     filters: Record<string, string>,
-  ): Promise<CsvWriter> {
+    columns: readonly string[],
+    open: Open,
+  ): Promise<TableWriter> {
     switch (resource) {
       case 'assets':
-        return this.buildAssets(tx, scope, filters);
+        return this.buildAssets(tx, scope, filters, open);
       case 'people':
-        return this.buildPeople(tx, scope, filters);
+        return this.buildPeople(tx, scope, filters, open);
       case 'locations':
-        return this.buildLocations(tx, scope, filters);
+        return this.buildLocations(tx, scope, filters, open);
       case 'stocktake_items':
-        return this.buildStocktakeItems(scope, filters);
+        return this.buildStocktakeItems(scope, filters, open);
+      case 'report':
+        return this.buildReport(scope, filters, columns, open);
     }
   }
 
-  private add(csv: CsvWriter, values: readonly Cell[]): void {
+  private add(csv: TableWriter, values: readonly XlsxCell[]): void {
     if (csv.rows >= EXPORT_MAX_ROWS) {
       throw new ExportFailure(
         `The export has more than ${EXPORT_MAX_ROWS.toLocaleString('en')} rows. Narrow the filters and try again.`,
@@ -213,14 +238,15 @@ export class ExportRunner {
     tx: Tx,
     scope: TxScope,
     filters: Record<string, string>,
-  ): Promise<CsvWriter> {
+    open: Open,
+  ): Promise<TableWriter> {
     const defs = await tx.custom_field_def.findMany({
       where: { archived_at: null },
       orderBy: [{ position: 'asc' }, { key: 'asc' }],
       select: { key: true },
     });
     const keys = [...new Set(defs.map((d) => d.key))];
-    const csv = new CsvWriter([
+    const csv = open([
       'asset_tag',
       'name',
       'serial',
@@ -294,13 +320,14 @@ export class ExportRunner {
     tx: Tx,
     scope: TxScope,
     filters: Record<string, string>,
-  ): Promise<CsvWriter> {
+    open: Open,
+  ): Promise<TableWriter> {
     const parsed = personListSchema.safeParse({ ...filters, limit: String(PAGE) });
     if (!parsed.success) throw new ExportFailure(filterMessage(parsed.error.issues[0]));
     const places = new Map(
       (await tx.location.findMany({ select: { id: true, name: true } })).map((l) => [l.id, l.name]),
     );
-    const csv = new CsvWriter([
+    const csv = open([
       'display_name',
       'first_name',
       'last_name',
@@ -344,13 +371,14 @@ export class ExportRunner {
     tx: Tx,
     scope: TxScope,
     filters: Record<string, string>,
-  ): Promise<CsvWriter> {
+    open: Open,
+  ): Promise<TableWriter> {
     const parsed = locationListSchema.safeParse({ ...filters, limit: String(PAGE) });
     if (!parsed.success) throw new ExportFailure(filterMessage(parsed.error.issues[0]));
     const names = new Map(
       (await tx.location.findMany({ select: { id: true, name: true } })).map((l) => [l.id, l.name]),
     );
-    const csv = new CsvWriter([
+    const csv = open([
       'name',
       'path',
       'parent',
@@ -407,14 +435,15 @@ export class ExportRunner {
   private async buildStocktakeItems(
     scope: TxScope,
     filters: Record<string, string>,
-  ): Promise<CsvWriter> {
+    open: Open,
+  ): Promise<TableWriter> {
     const { stocktake_id: stocktakeId, ...rest } = filters;
     const parsed = itemListSchema.safeParse({ ...rest, limit: String(PAGE) });
     if (!parsed.success) throw new ExportFailure(filterMessage(parsed.error.issues[0]));
     if (!stocktakeId || !uuid.safeParse(stocktakeId).success) {
       throw new ExportFailure('The export does not name a stocktake.');
     }
-    const csv = new CsvWriter([
+    const csv = open([
       'asset_tag',
       'asset_name',
       'code',
@@ -465,6 +494,83 @@ export class ExportRunner {
       cursor = page.page.next_cursor ?? undefined;
     } while (cursor);
     return csv;
+  }
+
+  /**
+   * M5-RPT-02 (ED-72): a standard report, every row in the report's default order, the columns asked for (all of
+   * them when none were), headed by their labels. A money column is written as a decimal number in its row's
+   * currency and is never without the `currency` column (added after the first money column when it was not
+   * chosen): an amount is never shown without its currency, and the export adds nothing up.
+   */
+  private async buildReport(
+    scope: TxScope,
+    filters: Record<string, string>,
+    columns: readonly string[],
+    open: Open,
+  ): Promise<TableWriter> {
+    const { report: key, ...rest } = filters;
+    const def = reportByKey(key ?? '');
+    if (!def) throw new ExportFailure('The report of this export does not exist any more.');
+    const cols = reportColumns(def, columns);
+    const out = open(cols.map((c) => c.label));
+    const xlsx = out instanceof XlsxWriter;
+    await this.reports.exportRows(scope, def, rest, (row) => {
+      this.add(
+        out,
+        cols.map((c) => exportCell(c, row, xlsx)),
+      );
+    });
+    return out;
+  }
+}
+
+type ReportColumn = ReportDefinition<unknown>['columns'][number];
+
+/** The columns of a report export, in the order asked for; the currency follows the first money column. */
+export function reportColumns(
+  def: ReportDefinition<unknown>,
+  keys: readonly string[],
+): ReportColumn[] {
+  const picked =
+    keys.length > 0
+      ? keys
+          .map((k) => def.columns.find((c) => c.key === k))
+          .filter((c): c is ReportColumn => c !== undefined)
+      : [...def.columns];
+  const currency = def.columns.find((c) => c.key === 'currency');
+  if (currency && !picked.includes(currency) && picked.some((c) => c.type === 'money')) {
+    const at = picked.findIndex((c) => c.type === 'money');
+    picked.splice(at + 1, 0, currency);
+  }
+  return picked;
+}
+
+/** One cell of a report row: dates as real dates in XLSX and ISO text in CSV, money as a decimal number. */
+export function exportCell(col: ReportColumn, row: Row, xlsx: boolean): XlsxCell {
+  const v = row[col.key];
+  if (v === null || v === undefined) return null;
+  switch (col.type) {
+    case 'money': {
+      const currency = typeof row.currency === 'string' ? row.currency : null;
+      if (!currency) return null;
+      const text = decimalOf(Number(v), currency);
+      return xlsx ? Number(text) : text;
+    }
+    case 'date': {
+      const d = v instanceof Date ? v : new Date(`${String(v).slice(0, 10)}T00:00:00Z`);
+      return xlsx ? { date: d, dateOnly: true } : d.toISOString().slice(0, 10);
+    }
+    case 'datetime': {
+      const d = v instanceof Date ? v : new Date(String(v));
+      return xlsx ? { date: d, dateOnly: false } : d.toISOString();
+    }
+    case 'integer':
+    case 'number':
+      return Number(v);
+    case 'boolean':
+      return v ? 'yes' : 'no';
+    case 'text':
+      return String(v);
   }
 }
 

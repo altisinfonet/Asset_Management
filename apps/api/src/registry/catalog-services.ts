@@ -280,6 +280,7 @@ interface ModelRow extends CatalogRow {
   notes: string | null;
   image_attachment_id: string | null;
   min_in_stock: number | null;
+  residual_percent: Prisma.Decimal | null;
 }
 
 @Injectable()
@@ -343,6 +344,10 @@ export class ModelsService extends CatalogService<ModelRow, ModelCreate, ModelUp
         name: b.name,
         model_number: b.model_number ?? null,
         default_depreciation_months: b.default_depreciation_months ?? null,
+        residual_percent:
+          b.residual_percent === null || b.residual_percent === undefined
+            ? null
+            : new Prisma.Decimal(b.residual_percent),
         eol_date: b.eol_date ? toDate(b.eol_date) : null,
         notes: b.notes ?? null,
         min_in_stock: b.min_in_stock ?? null,
@@ -366,7 +371,14 @@ export class ModelsService extends CatalogService<ModelRow, ModelCreate, ModelUp
       }
       await this.checkRefs(trx, refs);
       if (b.image_attachment_id) await this.checkImage(trx, row.id, b.image_attachment_id);
-      return changed(row, { ...b }, { eol_date: toDate });
+      return changed(
+        row,
+        { ...b },
+        {
+          eol_date: toDate,
+          residual_percent: (v) => (v === null ? null : new Prisma.Decimal(v as number)),
+        },
+      );
     },
     assertArchivable: async (trx, row) => {
       const assets = await trx.asset.count({ where: { model_id: row.id } });

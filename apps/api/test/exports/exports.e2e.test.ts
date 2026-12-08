@@ -344,10 +344,10 @@ describe.skipIf(!dbEnabled)(`exports (${mode})`, () => {
       422,
     );
     expect(
-      (await manager.client.post('/v1/exports', { resource: 'assets', format: 'xlsx' })).status,
+      (await manager.client.post('/v1/exports', { resource: 'assets', format: 'pdf' })).status,
     ).toBe(422);
 
-    // export:run belongs to administrators and asset managers
+    // export:run belongs to administrators, asset managers and (ED-72) auditors
     const tech = await createUser(app, t, 'technician');
     const viewer = await createUser(app, t, 'viewer');
     expect((await tech.client.post('/v1/exports', { resource: 'assets' })).status).toBe(403);

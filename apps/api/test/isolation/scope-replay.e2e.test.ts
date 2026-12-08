@@ -502,6 +502,48 @@ describe.skipIf(!dbEnabled)(
           list(`/v1/people/${c.personIn}/stock-movements`),
         ],
 
+        // ---- [M5-RPT] reports and dashboard (ED-72): a location administrator's reports and widgets cover its
+        // site only, even when filtered by the other site's ids; the depreciation of an asset outside is a 404
+        'get /v1/reports': [list('/v1/reports')],
+        'get /v1/reports/:key': [
+          ...[
+            'inventory',
+            'assets_by_location',
+            'assets_by_assignee',
+            'asset_aging',
+            'warranty_expiry',
+            'license_expiry',
+            'checkout_history',
+            'stocktake_variance',
+            'cost_summary',
+            'loaners_overdue',
+            'depreciation',
+          ].map((k) =>
+            // the codes this principal scanned in its own stocktake come back as "unknown" items (what the
+            // caller typed, like the item list above, which leaves them out the same way)
+            k === 'stocktake_variance'
+              ? list(`/v1/reports/${k}?result=pending,found,missing,unexpected&limit=200`)
+              : list(`/v1/reports/${k}?limit=200&include_total=true`),
+          ),
+          list(`/v1/reports/inventory?location_id=${c.siteOut}`),
+          list(`/v1/reports/inventory?q=${c.assetOutTag}&include_archived=true`),
+          list(`/v1/reports/checkout_history?asset_id=${c.assetOut}`),
+          list(`/v1/reports/stocktake_variance?stocktake_id=${c.stkOut}`),
+          list(`/v1/reports/stocktake_variance?stocktake_id=${c.stkNone}`),
+          list('/v1/reports/cost_summary?group_by=location&include_archived=true'),
+          list('/v1/reports/warranty_expiry?within_days=3650&include_expired=true'),
+          list('/v1/reports/loaners_overdue?kind=loan'),
+        ],
+        'get /v1/dashboard/counts': [list('/v1/dashboard/counts')],
+        'get /v1/dashboard/expiring': [list('/v1/dashboard/expiring?days=365')],
+        'get /v1/dashboard/overdue': [list('/v1/dashboard/overdue')],
+        'get /v1/dashboard/activity': [list('/v1/dashboard/activity')],
+        'get /v1/dashboard/low-stock': [list('/v1/dashboard/low-stock')],
+        'get /v1/assets/:id/depreciation': [
+          notFound('GET', `/v1/assets/${c.assetOut}/depreciation`),
+          list(`/v1/assets/${c.assetIn}/depreciation`),
+        ],
+
         // ---- [M5-LIC] licences are organisation-wide (ED-66): managing them and showing a key are org-only
         // (403 for a location administrator); reading is not (an unknown licence is a 404; the seats of
         // holders outside the scope are hidden, test/licenses); the alert settings follow the catalogue

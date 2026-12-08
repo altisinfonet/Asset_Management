@@ -3,6 +3,7 @@ import { JobHandlerRegistry } from '../jobs/index.js';
 import { LocationsModule } from '../locations/index.js';
 import { PeopleModule } from '../people/index.js';
 import { RegistryModule } from '../registry/index.js';
+import { ReportsModule } from '../reports/index.js';
 import { StocktakesModule } from '../stocktakes/index.js';
 import { EXPORT_JOB, EXPORT_SWEEP_JOB, ExportRunner } from './export-runner.js';
 import { ExportsController } from './exports.controller.js';
@@ -16,7 +17,7 @@ import { ExportsService } from './exports.service.js';
  * (which the notifications module turns into a notification). `export.sweep` deletes expired files.
  */
 @Module({
-  imports: [RegistryModule, PeopleModule, LocationsModule, StocktakesModule],
+  imports: [RegistryModule, PeopleModule, LocationsModule, StocktakesModule, ReportsModule],
   controllers: [ExportsController],
   providers: [ExportsService, ExportRunner],
   exports: [ExportsService],

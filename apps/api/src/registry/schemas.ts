@@ -105,6 +105,14 @@ export const modelCreateSchema = z.strictObject({
   name: trimmed(1, 200),
   model_number: nullableText(200).optional(),
   default_depreciation_months: z.number().int().min(0).max(1200).nullable().optional(),
+  /** M5-RPT-04 (ED-72): residual value as a percentage of the purchase cost (0-100, two decimals). */
+  residual_percent: z
+    .number()
+    .min(0)
+    .max(100)
+    .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'at most two decimals')
+    .nullable()
+    .optional(),
   eol_date: isoDate.nullable().optional(),
   notes: nullableText(10_000).optional(),
   /** M2-REG-04 (ED-42): minimum units in stock; null = none. */
@@ -248,6 +256,10 @@ export const assetUpdateSchema = z.strictObject({
   external_id: nullableText(200).optional(),
   /** M2-FILE-03: the asset's primary picture, an image attachment whose owner is this asset. */
   image_attachment_id: z.uuid().nullable().optional(),
+  /** M5-RPT-04 (ED-72): the asset's own depreciation schedule in months; null = the model's default. */
+  depreciation_months: z.number().int().min(0).max(1200).nullable().optional(),
+  /** M5-RPT-04 (ED-72): the value at the end of the schedule, in the purchase cost's currency. */
+  residual_value: money.nullable().optional(),
 });
 // A picture is an attachment OF the asset, so it can only be set once the asset exists.
 export const assetCreateSchema = assetUpdateSchema

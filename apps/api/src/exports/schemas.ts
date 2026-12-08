@@ -4,7 +4,16 @@ import { listQuerySchema } from '../platform/index.js';
 /** Request schemas of the export endpoints (openapi `ExportCreate`, `Export`). */
 
 export const uuidParam = z.uuid();
-export const EXPORT_RESOURCES = ['assets', 'people', 'locations', 'stocktake_items'] as const;
+export const EXPORT_RESOURCES = [
+  'assets',
+  'people',
+  'locations',
+  'stocktake_items',
+  // M5-RPT-02 (ED-72): a standard report; its key is `filters.report`
+  'report',
+] as const;
+export const EXPORT_FORMATS = ['csv', 'xlsx'] as const;
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 export type ExportResource = (typeof EXPORT_RESOURCES)[number];
 export const EXPORT_STATUSES = ['queued', 'running', 'succeeded', 'failed', 'expired'] as const;
 
@@ -20,11 +29,13 @@ const filterValue = z.union([
 
 export const exportCreateSchema = z.strictObject({
   resource: z.enum(EXPORT_RESOURCES),
-  format: z.enum(['csv']).default('csv'),
+  format: z.enum(EXPORT_FORMATS).default('csv'),
   filters: z
     .record(z.string().max(80), filterValue)
     .refine((v) => Object.keys(v).length <= 40, 'at most 40 filters')
     .default({}),
+  /** M5-RPT-02: the report columns to write, in this order (report exports only; empty = every column). */
+  columns: z.array(z.string().min(1).max(60)).max(60).default([]),
 });
 export type ExportCreate = z.output<typeof exportCreateSchema>;
 

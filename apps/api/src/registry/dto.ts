@@ -85,6 +85,7 @@ export const modelDto = (
     notes: string | null;
     image_attachment_id: string | null;
     min_in_stock?: number | null;
+    residual_percent?: { toNumber(): number } | null;
   },
 ) => ({
   ...stamps(r),
@@ -97,6 +98,7 @@ export const modelDto = (
   notes: r.notes,
   image_attachment_id: r.image_attachment_id,
   min_in_stock: r.min_in_stock ?? null,
+  residual_percent: r.residual_percent ? r.residual_percent.toNumber() : null,
 });
 
 export const statusLabelDto = (

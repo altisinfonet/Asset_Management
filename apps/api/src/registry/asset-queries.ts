@@ -45,6 +45,10 @@ export interface AssetRow {
   disposal_note: string | null;
   /** M2-FILE-03; optional so fixtures that predate the column still type-check. */
   image_attachment_id?: string | null;
+  /** M5-RPT-04 (ED-72): the asset's own depreciation schedule (null = the model's default). */
+  depreciation_months?: number | null;
+  /** M5-RPT-04 (ED-72): residual value in the asset's currency (null = the model's percentage, else 0). */
+  residual_value_minor?: bigint | null;
   status_name: string;
   status_state_type: string;
   /** The open custody period (attached by {@link withStatus}); null when the asset is in stock. */
@@ -68,7 +72,8 @@ export const ASSET_COLUMNS = Prisma.sql`a.id, a.asset_tag, a.label_code, a.name,
   a.model_id, a.status_id, a.location_id, a.company_id, a.vendor_id, a.parent_asset_id, a.purchase_date,
   a.purchase_cost_minor, a.currency, a.order_number, a.warranty_end, a.notes, a.custom_data,
   a.external_source, a.external_id, a.created_at, a.updated_at, a.archived_at, a.version,
-  a.disposed_on, a.disposal_reason, a.disposal_note, a.image_attachment_id, a.department_id`;
+  a.disposed_on, a.disposal_reason, a.disposal_note, a.image_attachment_id, a.department_id,
+  a.depreciation_months, a.residual_value_minor`;
 
 /** Row of the asset queries before the status label and the open custody period are attached. */
 export type BareAssetRow = Omit<AssetRow, 'status_name' | 'status_state_type' | 'assignment'>;
@@ -210,6 +215,11 @@ export function assetDto(r: AssetRow, expanded?: Record<string, unknown>) {
     external_id: r.external_id,
     label_code: r.label_code,
     image_attachment_id: r.image_attachment_id ?? null,
+    depreciation_months: r.depreciation_months ?? null,
+    residual_value:
+      r.residual_value_minor === null || r.residual_value_minor === undefined || r.currency === null
+        ? (null as { amount_minor: number; currency: string } | null)
+        : { amount_minor: Number(r.residual_value_minor), currency: r.currency },
     current_assignment: r.assignment ?? (null as AssignmentSummaryDto | null),
     disposal:
       r.disposed_on && r.disposal_reason

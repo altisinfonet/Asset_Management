@@ -8,6 +8,9 @@ export {
   type AssetRow,
   type AssignmentSummaryDto,
   assetDto,
+  // M5-RPT (ED-72): the reports filter assets with the list's own conditions (location scope included)
+  assetConditions,
+  assetScopeSql,
   loadAsset,
   loadAssetRows,
   lockAsset,
@@ -76,6 +79,8 @@ export {
   assetCreateSchema,
   assetListSchema,
   assetUpdateSchema,
+  STATE_TYPES,
+  type AssetListQuery,
   type AssetCreate,
   type AssetUpdate,
 } from './schemas.js';

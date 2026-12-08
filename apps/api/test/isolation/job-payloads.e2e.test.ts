@@ -139,6 +139,16 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
     expect(batch.status, batch.raw).toBe(202);
     const exp = await admin.post('/v1/exports', { resource: 'assets' });
     expect(exp.status, exp.raw).toBe(202);
+    // M5-RPT-02 (ED-72): a report export is the same `export.run` job, ids only (the filters stay in the row)
+    const reportExport = await admin.post('/v1/exports', {
+      resource: 'report',
+      format: 'xlsx',
+      filters: { report: 'inventory', q: 'lint' },
+      columns: ['asset_tag', 'purchase_cost'],
+    });
+    expect(reportExport.status, reportExport.raw).toBe(202);
+    const queued = seen.filter((j) => j.name === 'export.run').at(-1)!;
+    expect(Object.keys(queued.payload).sort()).toEqual(['exportId', 'tenantId']);
     // the full data export (data_export.run, M4-SHA-02)
     const dataExport = await admin.post('/v1/data-exports', {});
     expect(dataExport.status, dataExport.raw).toBe(202);

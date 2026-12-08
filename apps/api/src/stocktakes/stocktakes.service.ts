@@ -250,6 +250,17 @@ const RESULT_PREDICATE: Record<ItemResult, Prisma.Sql> = {
 const VARIANCE = Prisma.sql`((i.expected and (i.result is null or i.result = 'missing'))
   or i.result in ('unexpected', 'unknown') or ${MISPLACED} or i.flagged_at is not null)`;
 
+/**
+ * M5-RPT (ED-72): the stocktake variance report reads the same rules as the item list and the variance CSV. Aliases:
+ * `s` the stocktake, `i` the item, `a` its asset, `el` its expected place.
+ */
+export const STOCKTAKE_SQL = {
+  variance: VARIANCE,
+  misplaced: MISPLACED,
+  stocktakeScope: stocktakeScopeSql,
+  itemScope: itemScopeSql,
+} as const;
+
 // ======================================================================================= DTOs
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);

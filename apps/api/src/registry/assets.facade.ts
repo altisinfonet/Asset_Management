@@ -454,6 +454,13 @@ export class AssetsFacade extends RegistryBase {
       customData = mergeCustomData({}, provided.values);
       errors.push(...missingRequired(defs, customData, at('/custom_data')));
     }
+    errors.push(
+      ...residualValueErrors(
+        body.residual_value,
+        body.purchase_cost ?? null,
+        at('/residual_value'),
+      ),
+    );
     if (errors.length > 0) throw problem.validation(errors);
 
     const manual = body.asset_tag !== undefined;
@@ -491,6 +498,10 @@ export class AssetsFacade extends RegistryBase {
           currency: body.purchase_cost ? body.purchase_cost.currency : null,
           order_number: body.order_number ?? null,
           warranty_end: toDate(body.warranty_end) ?? null,
+          depreciation_months: body.depreciation_months ?? null,
+          residual_value_minor: body.residual_value
+            ? BigInt(body.residual_value.amount_minor)
+            : null,
           notes: body.notes ?? null,
           custom_data: customData as Prisma.InputJsonObject,
           external_source: body.external_source ?? null,
@@ -665,6 +676,25 @@ export class AssetsFacade extends RegistryBase {
       }
       errors.push(...missingRequired(defs, nextCustom));
     }
+    if (body.residual_value !== undefined || body.purchase_cost !== undefined) {
+      const currentCost =
+        current.purchase_cost_minor !== null && current.currency !== null
+          ? { amount_minor: Number(current.purchase_cost_minor), currency: current.currency }
+          : null;
+      const currentResidual =
+        current.residual_value_minor !== null &&
+        current.residual_value_minor !== undefined &&
+        current.currency !== null
+          ? { amount_minor: Number(current.residual_value_minor), currency: current.currency }
+          : null;
+      errors.push(
+        ...residualValueErrors(
+          body.residual_value !== undefined ? body.residual_value : currentResidual,
+          body.purchase_cost !== undefined ? body.purchase_cost : currentCost,
+          '/residual_value',
+        ),
+      );
+    }
     if (errors.length > 0) throw problem.validation(errors);
 
     const data: Record<string, unknown> = {};
@@ -704,6 +734,13 @@ export class AssetsFacade extends RegistryBase {
       const currency = body.purchase_cost ? body.purchase_cost.currency : null;
       set('purchase_cost_minor', minor, current.purchase_cost_minor === minor);
       set('currency', currency, current.currency === currency);
+    }
+    if (body.depreciation_months !== undefined) {
+      set('depreciation_months', body.depreciation_months);
+    }
+    if (body.residual_value !== undefined) {
+      const minor = body.residual_value ? BigInt(body.residual_value.amount_minor) : null;
+      set('residual_value_minor', minor, (current.residual_value_minor ?? null) === minor);
     }
     if (body.image_attachment_id !== undefined)
       set('image_attachment_id', body.image_attachment_id);
@@ -1554,6 +1591,34 @@ export class AssetsFacade extends RegistryBase {
  * scope and become invisible to them). Moving it to a location outside the scope is refused by the
  * location lookup itself (an out-of-scope location does not exist for them).
  */
+/**
+ * M5-RPT-04 (ED-72): a residual value is in the purchase cost's currency and never above the cost (the asset is
+ * written as one amount and one currency).
+ */
+function residualValueErrors(
+  residual: { amount_minor: number; currency: string } | null | undefined,
+  cost: { amount_minor: number; currency: string } | null,
+  pointer: string,
+): FieldError[] {
+  if (!residual) return [];
+  if (!cost) {
+    return [{ pointer, message: 'needs a purchase cost', code: 'invalid' }];
+  }
+  if (residual.currency !== cost.currency) {
+    return [
+      {
+        pointer,
+        message: `must be in the purchase cost's currency (${cost.currency})`,
+        code: 'invalid',
+      },
+    ];
+  }
+  if (residual.amount_minor > cost.amount_minor) {
+    return [{ pointer, message: 'must not be more than the purchase cost', code: 'invalid' }];
+  }
+  return [];
+}
+
 function assertScopedLocationKept(locationId: string | null | undefined): void {
   if (isLocationScoped() && !locationId) {
     throw problem.validation([

@@ -27,6 +27,35 @@ describe.skipIf(!dbEnabled)('schema lint, role audit and migrations (M1-TEN-03, 
     });
   });
 
+  it('M5-RPT (ED-72): the report views are security_invoker, readable by app_user only, and isolate tenants', async () => {
+    const REPORT_VIEWS = ['v_asset_depreciation', 'v_open_custody'];
+    await withClient(env.migratorUrl!, async (c) => {
+      const views = await c.query<{ relname: string; reloptions: string[] | null }>(
+        `select c.relname, c.reloptions from pg_class c join pg_namespace n on n.oid = c.relnamespace
+          where n.nspname = 'app' and c.relkind = 'v' and c.relname = any($1) order by c.relname`,
+        [REPORT_VIEWS],
+      );
+      expect(views.rows.map((v) => v.relname)).toEqual(REPORT_VIEWS);
+      for (const v of views.rows) expect(v.reloptions).toContain('security_invoker=true');
+      const grants = await c.query<{ table_name: string; grantee: string; privilege_type: string }>(
+        `select table_name, grantee, privilege_type from information_schema.role_table_grants
+          where table_schema = 'app' and table_name = any($1) and grantee not in ('app_owner', 'postgres')
+          order by table_name, grantee`,
+        [REPORT_VIEWS],
+      );
+      expect(grants.rows).toEqual(
+        REPORT_VIEWS.map((v) => ({ table_name: v, grantee: 'app_user', privilege_type: 'SELECT' })),
+      );
+      // without a tenant the views are empty for the runtime role (the RLS of the tables underneath applies)
+    });
+    await withClient(env.databaseUrl!, async (c) => {
+      for (const v of REPORT_VIEWS) {
+        const rows = await c.query(`select count(*)::int as n from app.${v}`);
+        expect(rows.rows[0].n, v).toBe(0);
+      }
+    });
+  });
+
   it('migrating again is a no-op (checksums match, nothing applied)', async () => {
     await withClient(env.migratorUrl!, async (c) => {
       const migrations = await loadMigrations(DEFAULT_MIGRATIONS_DIR);

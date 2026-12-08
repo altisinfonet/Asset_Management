@@ -57,8 +57,17 @@ describe.skipIf(!dbEnabled)('built-in roles in the database', () => {
     expect(byKey.get('tenant_admin')).toContain('*');
     for (const [key, permissions] of byKey) {
       if (key === 'asset_manager' || permissions.includes('*')) continue;
-      expect(permissions, key).not.toContain('export:run');
+      // 0380 (ED-72): the auditor exports the reports it reads
+      if (key !== 'auditor') expect(permissions, key).not.toContain('export:run');
       expect(permissions, key).not.toContain('view:share');
+    }
+    // 0380 (ED-72): reports for the asset manager and the auditor; never the technician or the viewer
+    for (const key of ['asset_manager', 'auditor']) {
+      expect(byKey.get(key), key).toEqual(expect.arrayContaining(['report:read']));
+    }
+    expect(byKey.get('auditor')).toContain('export:run');
+    for (const key of ['technician', 'viewer']) {
+      expect(byKey.get(key), key).not.toContain('report:read');
     }
     // 0230 (ED-51, founder decision 2026-12-01): technicians, asset managers and auditors run
     // stocktakes; never a Viewer (not even reading them)

@@ -23,6 +23,7 @@ import { OnboardingModule } from './onboarding/index.js';
 import { OperatorModule } from './operator/index.js';
 import { PeopleModule } from './people/index.js';
 import { PlatformModule } from './platform/index.js';
+import { ReportsModule } from './reports/index.js';
 import { FilesModule } from './files/index.js';
 import { RegistryModule } from './registry/index.js';
 import { StockModule } from './stock/index.js';
@@ -73,6 +74,7 @@ export class AppModule {
               NotificationsModule,
               ViewsModule,
               ExportsModule,
+              ReportsModule,
               // M2 wave 3
               ImportModule,
               // M3: stocktake

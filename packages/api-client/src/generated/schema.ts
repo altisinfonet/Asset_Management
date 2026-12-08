@@ -17533,7 +17533,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description Another Snipe-IT run of the organisation is still running. Codes: `import-quota-exceeded`, `conflict`. */
+            /** @description Another Snipe-IT run of the organisation is still running. Codes: `conflict`. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -17542,10 +17542,10 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "type": "https://api.assettracker.test/problems/import-quota-exceeded",
-                     *       "title": "import quota exceeded",
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
                      *       "status": 409,
-                     *       "code": "import-quota-exceeded",
+                     *       "code": "conflict",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */

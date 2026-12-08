@@ -3188,7 +3188,7 @@ S_.Me.required.push('mfa_policy');
       RUN_NOTE,
     ].join('\n\n'),
     body: jsonBody(S('SnipeItRunCreate'), true, { connection: { base_url: 'https://snipe.example.com', token: 'DEMO-SNIPE-TOKEN' }, include_history: true }),
-    problems: { 409: { codes: ['import-quota-exceeded', 'conflict'], text: 'Another Snipe-IT run of the organisation is still running.' } },
+    problems: { 409: { codes: ['conflict'], text: 'Another Snipe-IT run of the organisation is still running.' } },
     success: runQueued('Run started.'),
   });
   addOp('/v1/integrations/snipeit/runs/{id}', 'get', {

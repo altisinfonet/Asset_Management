@@ -8814,7 +8814,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
-          description: "Another Snipe-IT run of the organisation is still running. Codes: `import-quota-exceeded`, `conflict`."
+          description: "Another Snipe-IT run of the organisation is still running. Codes: `conflict`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -8823,13 +8823,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
               example:
-                type: https://api.assettracker.test/problems/import-quota-exceeded
-                title: import quota exceeded
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
                 status: 409
-                code: import-quota-exceeded
+                code: conflict
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
-            - import-quota-exceeded
             - conflict
         "422":
           $ref: "#/components/responses/Unprocessable"

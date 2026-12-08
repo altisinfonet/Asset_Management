@@ -3331,6 +3331,65 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   (B.66) matched its toast text loosely and failed 2 in 5 when the toast's live region repeated it; now exact (10/10).
 - **Docs:** VERSION "Unreleased (in 0.5.1)" Fixed; ED-70; the triage's "Layout on phones and tablets" section.
 
+### B.69 Snipe-IT importer - 2026-12-08 (unreleased, in 0.5.2)
+
+- **Scope:** M5-SNIPE-01..05 (ED-71). Branch `worktree-agent-a11543c31de596e65`, rebased on `main` `20e97c3` (after the
+  reports work, B.70; counts after that rebase). Migration 0360 (`integration_connection`, `snipeit_run`,
+  `snipeit_record`, `external_ref`; `import_job.source` widened); new modules `apps/api/src/outbound` (SSRF-safe HTTP)
+  and `apps/api/src/integrations`; contract tag Integrations (14 operations, permission `integration:manage`, problem
+  code `integration-connection-missing`) through `gen.mjs`, `openapi.yaml`, `API.md` and the api-client regenerated
+  (Redocly valid, `gen-api-md --check` and `generate:check` clean); web wizard and MSW mock.
+- **AGPL:** no Snipe-IT code was read or copied. The client and the test fixtures were written from Snipe-IT's public
+  REST API reference (snipe-it.readme.io, API 8.x) only. Fields that reference does not show (user rows, seat rows,
+  activity rows, file rows) are read defensively (several spellings) and are **not verified against a live
+  instance**.
+- **Method:** a fake Snipe-IT HTTP server (`apps/api/test/support/fake-snipeit.ts`, the recorded fixture set: `{ total,
+  rows }` paging with `limit`/`offset` capped at 500, `{ id, name }` references, `{ date | datetime, formatted }`
+  dates, locale-formatted costs, `custom_fields`, `assigned_to { id, name, type }`, `product_key`, 401 on a bad token,
+  200 `{ status: "error" }` for a missing object, optional 429 with `Retry-After`, optional 500s, HTML for a non-API
+  address, PDF and EXE files). Unit: the client against it (paging, Bearer token, pacing at the rate, every error
+  kind), the SSRF policy (`outbound.test.ts`: loopback, RFC 1918, CGNAT, 169.254.169.254, `::1`, `fd00:ec2::254`,
+  IPv4-mapped forms, NAT64, a name resolving to loopback; allow-list by host, host:port and CIDR), values (costs in
+  both decimal conventions, dates, custom field keys and types, dependencies, the estimate). E2E
+  (`test/integrations/snipeit.e2e.test.ts`, direct and pooled): connections (token encrypted, never in an answer or
+  the audit log, a new address needs a new token, tenant B gets 404), the test endpoint's plain answers and refusals
+  (127.0.0.1 on an unlisted port, 169.254.169.254, 10.1.2.3, `localhost`, `[::1]`, ftp), a run against a refused
+  address, a full import of 300 assets with every object type, history and files (a simulated crash during the read
+  and during the commit; nothing written by the dry run; counts per kind; ChromeOS custom fields; checked-out assets;
+  `2.297,10` read as 2297.10; warranty from months; the licence key encrypted, revealed equal, absent from the staged
+  JSON and the import rows; the `.exe` refused; the one-off connection and the staging deleted; the token nowhere in the
+  database; tenant B blind), a re-run with a 429 every 7th request (0 created, the renamed asset updated, no
+  duplicate licence, history not imported twice), a failure on `/users` then resume from the checkpoint, cancel.
+  Harnesses: route-replay (14 routes; fixture rows for the 4 tables), scope-replay (403 for a location
+  Administrator), job payloads (`snipeit.step` producer; `snipeit.sweep` scheduled), retention (the 4 tables purged
+  with the organisation), data export (3 tables not exported, `external_ref` exported), schema lint and role audit
+  clean, migration classifier OK (0360: 12 expand), `db:pull` without drift, gitleaks clean on the branch.
+- **Performance** (`test/perf/snipeit-perf.e2e.test.ts`; 5,000 assets, 1,000 users, 3,332 history events with
+  `PERF=1`, 300 assets by default; fake source unthrottled at 6,000 requests a minute, worker played by the test on a
+  loaded workstation): reading 1.4 to 2.1 s with 36 requests; dry run 24 to 41 s; commit 67 to 120 s. At hosted
+  Snipe-IT's 120 a minute the same source reads in about 1 minute (28 list requests) plus about 1 minute of history
+  (8 activity-report requests) against about 42 minutes for one history request per asset; files would take about 50
+  minutes (one listing per asset plus downloads).
+- **Dockerised Snipe-IT in CI (M5-SNIPE-01/-04): evaluated, not built; founder decides.** The official `snipe/snipe-it`
+  image is roughly 250 to 300 MB compressed plus a MySQL/MariaDB service; a run needs an `APP_KEY`, the database
+  migrated, an admin user and a personal API token created inside the container (no documented one-step CLI for the
+  token), and the default 120 requests a minute makes seeding 5,000 assets through its API about 42 minutes unless
+  `API_THROTTLE_PER_MINUTE` is raised. Estimated 10 to 20 minutes per run with the throttle raised, plus maintenance
+  when Snipe-IT changes its setup. Recommendation: an optional nightly workflow (not on every pull request) seeded with
+  a few hundred objects, after the founder's run against a real instance shows which fields differ from the
+  fixtures. Nothing of it is in the repository yet.
+- **Results:** all green. API unit 942 (73 files), API e2e 1046/1046 (95 files) direct and 1046/1046 pooled with no skipped test
+  (`assert-no-skips`), web unit 1239 (113 files), mock e2e 1036/1036 (`out-mock` rebuilt first), turbo lint, typecheck,
+  test and build 24/24, `format:check` clean. While running the whole suite in parallel the retention test "partitions
+  past retention" failed twice on "could not obtain lock on relation app.asset" (its partition creation waits 200 ms
+  for a lock while other files write assets; the Snipe-IT files add sustained asset writes): it now tries again, as the
+  scheduler does, and the default perf size is 300 assets.
+- **Not verified:** a real Snipe-IT (founder, M5 checklist section 0.5.2); google2snipe's real field names; Snipe-IT
+  versions before 8 (older field spellings are read where known); TLS failures against a real certificate (the
+  classification is unit-level); a live ClamAV verdict on imported files (the scan job is queued as for uploads).
+- **Docs:** ED-71; VERSION "Unreleased (in 0.5.2) - Snipe-IT importer"; FEATURES; STATUS (M5 row, section 3c, section
+  4); backlog E5.1; guide 15; M5 checklist section 0.5.2; developer guide (calling a customer URL); `.env.example` and
+  `docker-compose.yml` (`OUTBOUND_PRIVATE_ALLOWLIST`).
 ### B.70 Reports and dashboard (M5-RPT-01..04) - 2026-12-08 (unreleased, in 0.5.3)
 
 - **Scope:** the report engine and eleven reports (ten standard and depreciation), report export to CSV and XLSX
@@ -3390,6 +3449,7 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 | Label die-lines and print calibration unverified                                                         | Labels may be off the physical stock until printed and measured       | Founder 👤, M2-TAG-04, F-02                                                                              |
 | Real USB scanner not yet tested                                                                          | Scanner input timing is only simulated                                | Founder 👤, LIFE-08, F-02                                                                                |
 | External bug report 2026-12-04, layout defaults to confirm: phone assets list as a table or cards (AT-037), tablet rail (AT-041), theme in the user menu on phones (AT-047) (B.68) | Low; defaults taken, options in the triage | Founder 👤 |
+| Snipe-IT importer: the founder run against a real Snipe-IT (M5 checklist 0.5.2); the dockerised Snipe-IT CI bench (evaluated, not built); two Snipe-IT instances in one organisation share `external_source = snipeit` on assets (B.69, ED-71) | The importer is tested against fixtures written from the public API reference only | Founder 👤 |
 | Security review deferrals SR-12, SR-13, SR-16 and founder items SR-14, SR-15, SR-17 (B.62)               | Low; listed with reasons in security-review-2026-12.md                | Founder 👤 / M6-SEC                                                                                      |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | Isolation re-verification on the real cloud stack, RDS Proxy test                                        | The spike covered PgBouncer only                                      | M6-SEC-01                                                                                                |

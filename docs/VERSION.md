@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.5.4** (webhooks and the audit log screen). Tag `v0.5.4`; see the entry below for the commit.
+**Current version: 0.5.5** (API keys, rate limits and the complete API with developer docs). Tag `v0.5.5`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,9 +44,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.5.5) - API keys and the complete API
+## 0.5.5 - 2026-12-08 - API keys and the complete API
 
-Milestone M5, not released yet. The complete API: M5-API-03..05, decision ED-76, verification [AUDIT.md](AUDIT.md)
+Milestone M5, tagged `v0.5.5`. The complete API: M5-API-03..05, decision ED-76, verification [AUDIT.md](AUDIT.md)
 B.74, no migration, user guide [20](guides/20-use-the-api.md), developer docs [developers/](developers/README.md),
 founder checklist [m5-checklist.md](acceptance/m5-checklist.md#055-checklist-developer-docs).
 API keys and rate limits: M5-API-01, M5-API-02, M5-API-06, decision ED-75, verification

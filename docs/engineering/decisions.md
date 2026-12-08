@@ -2565,6 +2565,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     **can** add a late file; the refusal applies to an API key scoped to files without repairs (and to custom roles
     when they come). Taking the Technician out would need a permission the Technician lacks, and the Technician may
     already Edit and Delete a closed repair (AT-029), so it is kept consistent with that.
+    **Founder confirmed 2026-12-08:** Technicians keep `repair:manage` (edit, delete and late files on repairs), because
+    they do the repairs and receive the invoices; every change is audited and a closed repair's files are never removed.
   - **Deleting:** a file of a closed repair is **never** deleted. `DELETE /v1/attachments/{id}` reads the owning
     repair's status `FOR SHARE` after locking the attachment and answers `409 conflict` ("The repair is closed: its
     files are kept. Add a corrected file instead.") for every caller, the Administrator included; a completion or

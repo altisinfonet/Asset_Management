@@ -66,8 +66,9 @@ Add these as **required** status checks (names are the job names above):
 `CI gate` aggregates the matrix and the image jobs, so Postgres 16 and 18 and the smoke test are
 enforced through it. If you prefer to see each one in the required list, also add
 `Lint, typecheck, test, build`, `API e2e + tenant isolation (Postgres 16)`, `API e2e + tenant isolation (Postgres 18)`,
-`Compose smoke`, `Web e2e (real stack)` and `Image scan (Trivy) and SBOM`. `Web routing e2e (mock API, optional)` is
-deliberately not required: it only checks deep links and refresh on the mock; the real-stack suite is the gate. A check name only appears in the
+`Compose smoke`, `Web e2e (real stack)` and `Image scan (Trivy) and SBOM`. `Web routing e2e (mock API, optional, 1/2)` and
+`2/2` are deliberately not required (two shards in parallel since 2026-12-08, the suite outgrew one 30-minute job):
+they check the screens on the mock; the real-stack suite is the gate. A check name only appears in the
 picker after it has run once, so open a first PR before configuring the rule.
 
 ## 3. Security scanning (M1-CI-03)

@@ -79,14 +79,17 @@ jobs:
   web-e2e:
     # Deep-link / refresh / back-forward cases against the static export (ADR-0002), on the MOCK API.
     # Not a required check; the required end-to-end check is `web-e2e-real` below (real stack).
-    name: Web routing e2e (mock API, optional)
+    name: Web routing e2e (mock API, optional, ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     needs: check
     continue-on-error: true
-    # The mock suite has grown to over 800 tests (two workers on the 4-vCPU runner): it ran 13.5 to over
-    # 15 minutes on the hosted runner and the job was cancelled at its old 15-minute limit before it
-    # could report.
+    # The mock suite has grown to over 1,000 tests (two workers on the 4-vCPU runner): one job took 27
+    # minutes and then passed its 30-minute limit (v0.5.3, 2026-12-08), so it runs as two shards in parallel.
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -101,11 +104,11 @@ jobs:
       - name: Build workspace packages the web app imports
         run: pnpm --filter "@assettracker/web^..." run build
       - run: pnpm --filter @assettracker/web exec playwright install --with-deps chromium
-      - run: pnpm --filter @assettracker/web test:e2e
+      - run: pnpm --filter @assettracker/web test:e2e --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: web-e2e-traces
+          name: web-e2e-traces-${{ matrix.shard }}
           path: apps/web/test-results
           retention-days: 7
 

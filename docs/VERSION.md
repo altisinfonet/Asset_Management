@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.5.3** (reports, the Reports overview and the dashboard widgets; released with it: the 0.5.2 Snipe-IT importer). Tag `v0.5.3`; see the entry below for the commit.
+**Current version: 0.5.4** (webhooks and the audit log screen). Tag `v0.5.4`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,9 +44,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.5.4) - Webhooks and the audit log screen
+## 0.5.4 - 2026-12-08 - Webhooks and the audit log screen
 
-Milestone M5. Not tagged yet. Webhooks: M5-HOOK-01..03, decision ED-74, verification [AUDIT.md](AUDIT.md) B.72, migration 0420, user
+Milestone M5, tagged `v0.5.4`. Webhooks: M5-HOOK-01..03, decision ED-74, verification [AUDIT.md](AUDIT.md) B.72, migration 0420, user
 guide [18](guides/18-webhooks.md), founder checklist
 [m5-checklist.md](acceptance/m5-checklist.md#054-checklist-webhooks).
 

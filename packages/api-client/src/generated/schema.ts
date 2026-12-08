@@ -371,6 +371,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assets/{id}/depreciation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Today's book value of an asset (straight line)
+         * @description Straight-line depreciation (M5-RPT-04, ED-72), computed on read, never stored: from the purchase cost on the purchase date down to the residual value over `months` whole months. Same tenant and location scope as `GET /v1/assets/{id}`.
+         *
+         *     Requires permission `asset:read`.
+         */
+        get: operations["getAssetDepreciation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/assets/{id}/dispose": {
         parameters: {
             query?: never;
@@ -1523,6 +1545,126 @@ export interface paths {
          * @description Requires permission `catalog:manage`.
          */
         patch: operations["updateCustomFieldDef"];
+        trace?: never;
+    };
+    "/v1/dashboard/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent activity
+         * @description The last 10 events of the history of the assets the caller may read, within the last 30 days.
+         *
+         *     One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+         *
+         *     Requires permission `asset:read`.
+         */
+        get: operations["getDashboardActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboard/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset counts by status, category and location
+         * @description Counts of the assets the caller may read by status, by category (largest 8) and by place (largest 8, no place included).
+         *
+         *     One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+         *
+         *     Requires permission `asset:read`.
+         */
+        get: operations["getDashboardCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboard/expiring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Warranties and licences ending soon
+         * @description Warranties (and, with `license:read`, licences) that end within `days` (default 30), soonest first: the count and the first 8.
+         *
+         *     One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+         *
+         *     Requires permission `asset:read`.
+         */
+        get: operations["getDashboardExpiring"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboard/low-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Low stock
+         * @description Consumables (with `consumable:read`) and accessories (with `accessory:read`) at or below their minimum, inside the caller's scope, and, for organisation-wide readers, models at or below their minimum in stock: the count and the 8 furthest below.
+         *
+         *     One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+         *
+         *     Requires permission `asset:read`.
+         */
+        get: operations["getDashboardLowStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dashboard/overdue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overdue returns
+         * @description Assets checked out past their due date (loans included), the longest overdue first: the count and the first 8.
+         *
+         *     One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+         *
+         *     Requires permission `asset:read`.
+         */
+        get: operations["getDashboardOverdue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/data-exports": {
@@ -3561,6 +3703,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reports the caller can run
+         * @description The standard reports (M5-RPT-01, ED-72) the caller may run, with their columns and filters. A report also needs the read permission of what it shows (`requires`): for example the licence expiry report needs `license:read`.
+         *
+         *     Requires permission `report:read`.
+         */
+        get: operations["listReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run a report (one page)
+         * @description One page of the report over what the caller may read: tenant isolation by row-level security, the location scope of `report:read` narrowed to the scope of each permission the report `requires` (a site-limited user's report covers their sites only). Rows are computed when asked (`as_of`).
+         *
+         *     Money is never summed across currencies: each row has one `currency`, and `totals` has one entry per currency.
+         *
+         *     Requires permission `report:read`.
+         */
+        get: operations["runReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/roles": {
         parameters: {
             query?: never;
@@ -4737,6 +4925,8 @@ export interface components {
              * @description Primary picture: an image attachment (`entity_type=asset_model`) of this model. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it.
              */
             image_attachment_id?: string | null;
+            /** @description [M5-RPT-04, ED-72] Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first. */
+            residual_percent?: number | null;
         };
         AssetModelCreate: {
             /**
@@ -4754,6 +4944,8 @@ export interface components {
             notes?: string | null;
             /** @description [M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left. */
             min_in_stock?: number | null;
+            /** @description [M5-RPT-04, ED-72] Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first. */
+            residual_percent?: number | null;
         };
         /** @description Partial update (RFC 7396 merge semantics): omitted fields are unchanged, `null` clears a nullable field. */
         AssetModelUpdate: {
@@ -4777,6 +4969,8 @@ export interface components {
              * @description Primary picture: an image attachment (`entity_type=asset_model`) of this model. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it.
              */
             image_attachment_id?: string | null;
+            /** @description [M5-RPT-04, ED-72] Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first. */
+            residual_percent?: number | null;
         };
         AssetModelList: {
             data: components["schemas"]["AssetModel"][];
@@ -5777,6 +5971,10 @@ export interface components {
              * @description Primary picture: an image attachment (`entity_type=asset`) of this asset. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it. Not accepted on create.
              */
             image_attachment_id?: string | null;
+            /** @description [M5-RPT-04, ED-72] The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once. */
+            depreciation_months?: number | null;
+            /** @description [M5-RPT-04, ED-72] What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0. */
+            residual_value?: components["schemas"]["Money"] | null;
         };
         AssetCreate: {
             /** @description Unique per tenant (case-insensitive). If omitted on create, generated from the category `tag_prefix`. */
@@ -5825,6 +6023,10 @@ export interface components {
             /** @description Origin system, e.g. `snipe_it`, `google_admin`. Set together with `external_id`. */
             external_source?: string | null;
             external_id?: string | null;
+            /** @description [M5-RPT-04, ED-72] The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once. */
+            depreciation_months?: number | null;
+            /** @description [M5-RPT-04, ED-72] What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0. */
+            residual_value?: components["schemas"]["Money"] | null;
         };
         /** @description Partial update (merge semantics). `custom_data` is merged per key; set a key to null to remove it. Changing status or location writes history events. */
         AssetUpdate: {
@@ -5879,6 +6081,10 @@ export interface components {
              * @description Primary picture: an image attachment (`entity_type=asset`) of this asset. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it. Not accepted on create.
              */
             image_attachment_id?: string | null;
+            /** @description [M5-RPT-04, ED-72] The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once. */
+            depreciation_months?: number | null;
+            /** @description [M5-RPT-04, ED-72] What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0. */
+            residual_value?: components["schemas"]["Money"] | null;
         };
         AssetList: {
             data: components["schemas"]["Asset"][];
@@ -7665,24 +7871,30 @@ export interface components {
         };
         ExportCreate: {
             /** @enum {string} */
-            resource: "assets" | "people" | "locations" | "stocktake_items";
+            resource: "assets" | "people" | "locations" | "stocktake_items" | "report";
             /**
+             * @description `xlsx`: one sheet with a bold, frozen header row; numbers as numbers, dates as dates, never a formula.
              * @default csv
              * @enum {string}
              */
-            format?: "csv";
-            /** @description The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row. */
+            format?: "csv" | "xlsx";
+            /** @description The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row. For `report` (M5-RPT-02): `report` (required, a report key) and the report's own filters (`GET /v1/reports`); an unknown name is `422 unknown-filter`, a report the caller may not run is `403`. */
             filters?: {
                 [key: string]: string | number | boolean | string[];
             };
+            /**
+             * @description [M5-RPT-02] Report exports only (`422` otherwise): the columns to write, in this order; empty = every column. A money column always comes with the `currency` column.
+             * @default []
+             */
+            columns?: string[];
         };
         Export: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            resource: "assets" | "people" | "locations" | "stocktake_items";
+            resource: "assets" | "people" | "locations" | "stocktake_items" | "report";
             /** @enum {string} */
-            format: "csv";
+            format: "csv" | "xlsx";
             /** @enum {string} */
             status: "queued" | "running" | "succeeded" | "failed" | "expired";
             /** @description The filters the export was requested with (normalised to query-string form). */
@@ -7709,11 +7921,13 @@ export interface components {
             expires_at: string | null;
             /**
              * Format: uri
-             * @description Short-lived link to the CSV file; only while `status=succeeded`. A new link is issued by every `GET /v1/exports/{id}` and each issue is audited as a sensitive read.
+             * @description Short-lived link to the file (CSV or XLSX); only while `status=succeeded`. A new link is issued by every `GET /v1/exports/{id}` and each issue is audited as a sensitive read.
              */
             download_url: string | null;
             /** Format: date-time */
             download_expires_at: string | null;
+            /** @description The report columns asked for (empty = every column; always empty for a list export). */
+            columns: string[];
         };
         ExportList: {
             data: components["schemas"]["Export"][];
@@ -9008,6 +9222,209 @@ export interface components {
         OperatorAuditEventList: {
             data: components["schemas"]["OperatorAuditEvent"][];
             page: components["schemas"]["PageInfo"];
+        };
+        AssetDepreciation: {
+            /** Format: uuid */
+            asset_id: string;
+            purchase_cost: components["schemas"]["Money"] | null;
+            /** Format: date */
+            purchase_date: string | null;
+            /** @description The period: the asset's own, else its model's; `null` = the asset does not depreciate. */
+            months: number | null;
+            /** @enum {string|null} */
+            months_source: "asset" | "model" | null;
+            residual_value: components["schemas"]["Money"] | null;
+            /** @description Whole months from the purchase date to today (UTC). */
+            elapsed_months: number | null;
+            /** @description Today's book value: `cost - round((cost - residual) x elapsed / months)`, the residual value once `elapsed >= months`. `null` without a period, a cost or a purchase date. */
+            current_value: components["schemas"]["Money"] | null;
+            depreciated: components["schemas"]["Money"] | null;
+            /** Format: date */
+            fully_depreciated_on: string | null;
+            fully_depreciated: boolean | null;
+        };
+        ReportColumn: {
+            key: string;
+            label: string;
+            /**
+             * @description `money` values are `Money` objects in the row's own currency (the `currency` column); a report never adds amounts of different currencies.
+             * @enum {string}
+             */
+            type: "text" | "integer" | "number" | "money" | "date" | "datetime" | "boolean";
+            sortable: boolean;
+            /** @description Shown until the user hides it; the others are offered by the column chooser. */
+            default_visible: boolean;
+        };
+        ReportFilter: {
+            /** @description The query parameter (and the export filter name). */
+            key: string;
+            label: string;
+            /**
+             * @description `*_list`: comma-separated values.
+             * @enum {string}
+             */
+            type: "uuid" | "uuid_list" | "enum" | "enum_list" | "boolean" | "date" | "integer" | "text";
+            options: string[] | null;
+            default: string | number | boolean | null;
+            min: number | null;
+            max: number | null;
+            /**
+             * @description What a uuid filter points at.
+             * @enum {string|null}
+             */
+            ref: "location" | "category" | "model" | "status" | "department" | "person" | "vendor" | "manufacturer" | "loaner_pool" | "stocktake" | "asset" | null;
+        };
+        ReportDefinition: {
+            /** @enum {string} */
+            key: "inventory" | "assets_by_location" | "assets_by_assignee" | "asset_aging" | "warranty_expiry" | "license_expiry" | "checkout_history" | "stocktake_variance" | "cost_summary" | "loaners_overdue" | "depreciation";
+            name: string;
+            description: string;
+            /** @description The permissions the report needs: `report:read` and the read permissions of what it shows. */
+            requires: string[];
+            columns: components["schemas"]["ReportColumn"][];
+            filters: components["schemas"]["ReportFilter"][];
+            default_sort: string;
+            /** @description The report returns per-currency `totals`. */
+            has_totals: boolean;
+        };
+        ReportCatalogue: {
+            data: components["schemas"]["ReportDefinition"][];
+        };
+        ReportValue: string | number | boolean | components["schemas"]["Money"] | null;
+        ReportRow: {
+            /** @description Unique within the report. */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The record the row is about (an asset, a licence, a location or a stocktake), for a link.
+             */
+            ref_id: string | null;
+            /** @description One member per column key. */
+            values: {
+                [key: string]: components["schemas"]["ReportValue"];
+            };
+        };
+        ReportCurrencyTotal: {
+            currency: string | null;
+            values: {
+                [key: string]: components["schemas"]["Money"] | number | null;
+            };
+        };
+        ReportResult: {
+            /** @enum {string} */
+            report: "inventory" | "assets_by_location" | "assets_by_assignee" | "asset_aging" | "warranty_expiry" | "license_expiry" | "checkout_history" | "stocktake_variance" | "cost_summary" | "loaners_overdue" | "depreciation";
+            /** Format: date-time */
+            as_of: string;
+            data: components["schemas"]["ReportRow"][];
+            page: components["schemas"]["PageInfo"];
+            /** @description Per-currency totals of the WHOLE report (all pages), one entry per currency, on the first page only; `null` for a report without totals and on later pages. Amounts in different currencies are never added together. */
+            totals: components["schemas"]["ReportCurrencyTotal"][] | null;
+        };
+        DashboardCounts: {
+            /** Format: date-time */
+            as_of: string;
+            total: number;
+            by_status: {
+                /** Format: uuid */
+                status_id: string;
+                name: string;
+                color: string | null;
+                state_type: string;
+                count: number;
+            }[];
+            /** @description The 8 largest categories. */
+            by_category: {
+                /** Format: uuid */
+                category_id: string;
+                name: string;
+                count: number;
+            }[];
+            /** @description The 8 places holding the most assets (directly, not counting the places below). */
+            by_location: {
+                /**
+                 * Format: uuid
+                 * @description `null` = assets with no place.
+                 */
+                location_id: string | null;
+                name: string | null;
+                count: number;
+            }[];
+            /** @description Assets in the categories and places past the first 8. */
+            other: {
+                categories: number;
+                locations: number;
+            };
+        };
+        DashboardExpiring: {
+            days: number;
+            warranties: {
+                count: number;
+                items: {
+                    /** Format: uuid */
+                    asset_id: string;
+                    asset_tag: string;
+                    name: string | null;
+                    /** Format: date */
+                    warranty_end: string;
+                    days_left: number;
+                }[];
+            };
+            /** @description `null` without `license:read`. */
+            licenses: {
+                count: number;
+                items: {
+                    /** Format: uuid */
+                    license_id: string;
+                    name: string;
+                    /** Format: date */
+                    expiration_date: string;
+                    days_left: number;
+                    seats: number;
+                }[];
+            } | null;
+        };
+        DashboardOverdue: {
+            count: number;
+            items: {
+                /** Format: uuid */
+                asset_id: string;
+                asset_tag: string;
+                name: string | null;
+                holder_name: string | null;
+                /** @enum {string} */
+                holder_type: "person" | "location" | "asset";
+                /** Format: date */
+                expected_return: string;
+                days_overdue: number;
+                loan: boolean;
+            }[];
+        };
+        DashboardActivity: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                at: string;
+                event_type: string;
+                summary: string | null;
+                /** Format: uuid */
+                asset_id: string;
+                asset_tag: string;
+                asset_name: string | null;
+                actor_name: string | null;
+            }[];
+        };
+        DashboardLowStock: {
+            count: number;
+            items: {
+                /** @enum {string} */
+                kind: "consumable" | "accessory" | "model";
+                /** Format: uuid */
+                id: string;
+                name: string;
+                quantity: number;
+                minimum: number;
+            }[];
         };
     };
     responses: {
@@ -10369,6 +10786,38 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getAssetDepreciation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The depreciation. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDepreciation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -14392,6 +14841,150 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             426: components["responses"]["AppUpdateRequired"];
             428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getDashboardActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The widget. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardActivity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getDashboardCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The widget. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardCounts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getDashboardExpiring: {
+        parameters: {
+            query?: {
+                /** @description The window in days. */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The widget. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardExpiring"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getDashboardLowStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The widget. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardLowStock"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getDashboardOverdue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The widget. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardOverdue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -20710,6 +21303,98 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             426: components["responses"]["AppUpdateRequired"];
             428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCatalogue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    runReport: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Also return `page.total` (an extra count query; avoid on large lists). */
+                include_total?: components["parameters"]["IncludeTotal"];
+                /** @description Comma-separated sortable column keys, `-` prefix = descending; the report's `default_sort` otherwise. Empty values sort last in both directions. */
+                sort?: string;
+                /** @description The report's filters (`ReportDefinition.filters`) as query parameters, lists comma-separated. A name that is neither a filter of the report nor a paging parameter is refused (`400`, field code `unknown-filter`), so a misspelled filter never shows every row. */
+                filters?: {
+                    [key: string]: string;
+                };
+            };
+            header?: never;
+            path: {
+                /** @description The report. */
+                key: "inventory" | "assets_by_location" | "assets_by_assignee" | "asset_aging" | "warranty_expiry" | "license_expiry" | "checkout_history" | "stocktake_variance" | "cost_summary" | "loaners_overdue" | "depreciation";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the report. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing `report:read` or a permission the report requires. Codes: `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };

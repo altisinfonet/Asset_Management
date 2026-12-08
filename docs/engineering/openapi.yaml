@@ -121,6 +121,8 @@ tags:
     description: Saved list views (filters, columns, sort), private or shared tenant-wide.
   - name: Exports
     description: CSV exports of lists, produced by a background job and downloaded through a short-lived link.
+  - name: Reports
+    description: "Standard reports (M5-RPT, ED-72): pick a report, filter, sort, page and export it (CSV or XLSX through `POST /v1/exports`); the dashboard widgets; depreciation."
 paths:
   /v1/accessories:
     get:
@@ -1640,6 +1642,45 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/assets/{id}/depreciation:
+    get:
+      tags:
+        - Assets
+      operationId: getAssetDepreciation
+      summary: Today's book value of an asset (straight line)
+      description: |-
+        Straight-line depreciation (M5-RPT-04, ED-72), computed on read, never stored: from the purchase cost on the purchase date down to the residual value over `months` whole months. Same tenant and location scope as `GET /v1/assets/{id}`.
+
+        Requires permission `asset:read`.
+      x-permission: asset:read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The depreciation.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetDepreciation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "426":
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
@@ -6132,6 +6173,202 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/dashboard/activity:
+    get:
+      tags:
+        - Reports
+      operationId: getDashboardActivity
+      summary: Recent activity
+      description: |-
+        The last 10 events of the history of the assets the caller may read, within the last 30 days.
+
+        One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+
+        Requires permission `asset:read`.
+      x-permission: asset:read
+      responses:
+        "200":
+          description: The widget.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardActivity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/dashboard/counts:
+    get:
+      tags:
+        - Reports
+      operationId: getDashboardCounts
+      summary: Asset counts by status, category and location
+      description: |-
+        Counts of the assets the caller may read by status, by category (largest 8) and by place (largest 8, no place included).
+
+        One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+
+        Requires permission `asset:read`.
+      x-permission: asset:read
+      responses:
+        "200":
+          description: The widget.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardCounts"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/dashboard/expiring:
+    get:
+      tags:
+        - Reports
+      operationId: getDashboardExpiring
+      summary: Warranties and licences ending soon
+      description: |-
+        Warranties (and, with `license:read`, licences) that end within `days` (default 30), soonest first: the count and the first 8.
+
+        One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+
+        Requires permission `asset:read`.
+      x-permission: asset:read
+      parameters:
+        - name: days
+          in: query
+          description: The window in days.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 30
+      responses:
+        "200":
+          description: The widget.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardExpiring"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/dashboard/low-stock:
+    get:
+      tags:
+        - Reports
+      operationId: getDashboardLowStock
+      summary: Low stock
+      description: |-
+        Consumables (with `consumable:read`) and accessories (with `accessory:read`) at or below their minimum, inside the caller's scope, and, for organisation-wide readers, models at or below their minimum in stock: the count and the 8 furthest below.
+
+        One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+
+        Requires permission `asset:read`.
+      x-permission: asset:read
+      responses:
+        "200":
+          description: The widget.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardLowStock"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/dashboard/overdue:
+    get:
+      tags:
+        - Reports
+      operationId: getDashboardOverdue
+      summary: Overdue returns
+      description: |-
+        Assets checked out past their due date (loans included), the longest overdue first: the count and the first 8.
+
+        One widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as `GET /v1/assets`; archived assets are left out.
+
+        Requires permission `asset:read`.
+      x-permission: asset:read
+      responses:
+        "200":
+          description: The widget.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardOverdue"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /v1/data-exports:
@@ -13754,6 +13991,135 @@ paths:
           $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /v1/reports:
+    get:
+      tags:
+        - Reports
+      operationId: listReports
+      summary: The reports the caller can run
+      description: |-
+        The standard reports (M5-RPT-01, ED-72) the caller may run, with their columns and filters. A report also needs the read permission of what it shows (`requires`): for example the licence expiry report needs `license:read`.
+
+        Requires permission `report:read`.
+      x-permission: report:read
+      responses:
+        "200":
+          description: The catalogue.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportCatalogue"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/reports/{key}:
+    get:
+      tags:
+        - Reports
+      operationId: runReport
+      summary: Run a report (one page)
+      description: |-
+        One page of the report over what the caller may read: tenant isolation by row-level security, the location scope of `report:read` narrowed to the scope of each permission the report `requires` (a site-limited user's report covers their sites only). Rows are computed when asked (`as_of`).
+
+        Money is never summed across currencies: each row has one `currency`, and `totals` has one entry per currency.
+
+        Requires permission `report:read`.
+      x-permission: report:read
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: The report.
+          schema:
+            type: string
+            enum:
+              - inventory
+              - assets_by_location
+              - assets_by_assignee
+              - asset_aging
+              - warranty_expiry
+              - license_expiry
+              - checkout_history
+              - stocktake_variance
+              - cost_summary
+              - loaners_overdue
+              - depreciation
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/IncludeTotal"
+        - name: sort
+          in: query
+          description: Comma-separated sortable column keys, `-` prefix = descending; the report's `default_sort` otherwise. Empty values sort last in both directions.
+          schema:
+            type: string
+            maxLength: 200
+        - name: filters
+          in: query
+          style: form
+          explode: true
+          description: The report's filters (`ReportDefinition.filters`) as query parameters, lists comma-separated. A name that is neither a filter of the report nor a paging parameter is refused (`400`, field code `unknown-filter`), so a misspelled filter never shows every row.
+          schema:
+            type: object
+            additionalProperties:
+              type: string
+              maxLength: 2000
+      responses:
+        "200":
+          description: A page of the report.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Missing `report:read` or a permission the report requires. Codes: `forbidden`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /v1/roles:
     get:
       tags:
@@ -17815,6 +18181,14 @@ components:
             - "null"
           format: uuid
           description: "Primary picture: an image attachment (`entity_type=asset_model`) of this model. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it."
+        residual_percent:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          maximum: 100
+          multipleOf: 0.01
+          description: "[M5-RPT-04, ED-72] Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first."
       required:
         - id
         - category_id
@@ -17860,6 +18234,14 @@ components:
           minimum: 0
           maximum: 100000
           description: "[M2-REG-04, ED-42] Minimum number of units in stock (assets of this model, not archived, in a status of state type `deployable`). When the count falls to or below it, the users who add assets for the whole organisation are told once (notification `asset_model.low_stock`); it re-arms when the count rises above it. `null` (default) = no minimum; `0` = tell me when none is left."
+        residual_percent:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          maximum: 100
+          multipleOf: 0.01
+          description: "[M5-RPT-04, ED-72] Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first."
       required:
         - category_id
         - name
@@ -17911,6 +18293,14 @@ components:
             - "null"
           format: uuid
           description: "Primary picture: an image attachment (`entity_type=asset_model`) of this model. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it."
+        residual_percent:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          maximum: 100
+          multipleOf: 0.01
+          description: "[M5-RPT-04, ED-72] Residual value of the model's assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset's own `residual_value` comes first."
       additionalProperties: false
       description: "Partial update (RFC 7396 merge semantics): omitted fields are unchanged, `null` clears a nullable field."
     AssetModelList:
@@ -20107,6 +20497,18 @@ components:
             - "null"
           format: uuid
           description: "Primary picture: an image attachment (`entity_type=asset`) of this asset. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it. Not accepted on create."
+        depreciation_months:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 1200
+          description: "[M5-RPT-04, ED-72] The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once."
+        residual_value:
+          oneOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+          description: "[M5-RPT-04, ED-72] What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0."
       required:
         - id
         - asset_tag
@@ -20203,6 +20605,18 @@ components:
           type:
             - string
             - "null"
+        depreciation_months:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 1200
+          description: "[M5-RPT-04, ED-72] The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once."
+        residual_value:
+          oneOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+          description: "[M5-RPT-04, ED-72] What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0."
       required:
         - category_id
       additionalProperties: false
@@ -20302,6 +20716,18 @@ components:
             - "null"
           format: uuid
           description: "Primary picture: an image attachment (`entity_type=asset`) of this asset. Upload it with `POST /v1/attachments`, then set its id here; `null` clears it. Not accepted on create."
+        depreciation_months:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 1200
+          description: "[M5-RPT-04, ED-72] The asset's own depreciation period in months; `null` = the model's `default_depreciation_months`. `0` = fully depreciated at once."
+        residual_value:
+          oneOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+          description: "[M5-RPT-04, ED-72] What the asset is worth at the end of the period, in the purchase cost's currency and never above it (`422` at `/residual_value` otherwise). `null` = the model's `residual_percent` of the cost, else 0."
       additionalProperties: false
       description: Partial update (merge semantics). `custom_data` is merged per key; set a key to null to remove it. Changing status or location writes history events.
     AssetList:
@@ -24370,11 +24796,14 @@ components:
             - people
             - locations
             - stocktake_items
+            - report
         format:
           type: string
           enum:
             - csv
+            - xlsx
           default: csv
+          description: "`xlsx`: one sheet with a bold, frozen header row; numbers as numbers, dates as dates, never a formula."
         filters:
           type: object
           additionalProperties:
@@ -24385,7 +24814,15 @@ components:
               - type: array
                 items:
                   type: string
-          description: 'The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row.'
+          description: "The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `\"cf[key]\": \"value\"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row. For `report` (M5-RPT-02): `report` (required, a report key) and the report's own filters (`GET /v1/reports`); an unknown name is `422 unknown-filter`, a report the caller may not run is `403`."
+        columns:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+          maxItems: 60
+          default: []
+          description: "[M5-RPT-02] Report exports only (`422` otherwise): the columns to write, in this order; empty = every column. A money column always comes with the `currency` column."
       required:
         - resource
       additionalProperties: false
@@ -24402,10 +24839,12 @@ components:
             - people
             - locations
             - stocktake_items
+            - report
         format:
           type: string
           enum:
             - csv
+            - xlsx
         status:
           type: string
           enum:
@@ -24464,12 +24903,17 @@ components:
             - string
             - "null"
           format: uri
-          description: Short-lived link to the CSV file; only while `status=succeeded`. A new link is issued by every `GET /v1/exports/{id}` and each issue is audited as a sensitive read.
+          description: Short-lived link to the file (CSV or XLSX); only while `status=succeeded`. A new link is issued by every `GET /v1/exports/{id}` and each issue is audited as a sensitive read.
         download_expires_at:
           type:
             - string
             - "null"
           format: date-time
+        columns:
+          type: array
+          items:
+            type: string
+          description: The report columns asked for (empty = every column; always empty for a list export).
       required:
         - id
         - resource
@@ -24487,6 +24931,7 @@ components:
         - expires_at
         - download_url
         - download_expires_at
+        - columns
     ExportList:
       type: object
       properties:
@@ -27542,6 +27987,619 @@ components:
       required:
         - data
         - page
+    AssetDepreciation:
+      type: object
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        purchase_cost:
+          oneOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+        purchase_date:
+          type:
+            - string
+            - "null"
+          format: date
+        months:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          description: "The period: the asset's own, else its model's; `null` = the asset does not depreciate."
+        months_source:
+          type:
+            - string
+            - "null"
+          enum:
+            - asset
+            - model
+            - null
+        residual_value:
+          oneOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+        elapsed_months:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          description: Whole months from the purchase date to today (UTC).
+        current_value:
+          oneOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+          description: "Today's book value: `cost - round((cost - residual) x elapsed / months)`, the residual value once `elapsed >= months`. `null` without a period, a cost or a purchase date."
+        depreciated:
+          oneOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+        fully_depreciated_on:
+          type:
+            - string
+            - "null"
+          format: date
+        fully_depreciated:
+          type:
+            - boolean
+            - "null"
+      required:
+        - asset_id
+        - purchase_cost
+        - purchase_date
+        - months
+        - months_source
+        - residual_value
+        - elapsed_months
+        - current_value
+        - depreciated
+        - fully_depreciated_on
+        - fully_depreciated
+    ReportColumn:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+          enum:
+            - text
+            - integer
+            - number
+            - money
+            - date
+            - datetime
+            - boolean
+          description: "`money` values are `Money` objects in the row's own currency (the `currency` column); a report never adds amounts of different currencies."
+        sortable:
+          type: boolean
+        default_visible:
+          type: boolean
+          description: Shown until the user hides it; the others are offered by the column chooser.
+      required:
+        - key
+        - label
+        - type
+        - sortable
+        - default_visible
+    ReportFilter:
+      type: object
+      properties:
+        key:
+          type: string
+          description: The query parameter (and the export filter name).
+        label:
+          type: string
+        type:
+          type: string
+          enum:
+            - uuid
+            - uuid_list
+            - enum
+            - enum_list
+            - boolean
+            - date
+            - integer
+            - text
+          description: "`*_list`: comma-separated values."
+        options:
+          type:
+            - array
+            - "null"
+          items:
+            type: string
+        default:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: "null"
+        min:
+          type:
+            - integer
+            - "null"
+        max:
+          type:
+            - integer
+            - "null"
+        ref:
+          type:
+            - string
+            - "null"
+          enum:
+            - location
+            - category
+            - model
+            - status
+            - department
+            - person
+            - vendor
+            - manufacturer
+            - loaner_pool
+            - stocktake
+            - asset
+            - null
+          description: What a uuid filter points at.
+      required:
+        - key
+        - label
+        - type
+        - options
+        - default
+        - min
+        - max
+        - ref
+    ReportDefinition:
+      type: object
+      properties:
+        key:
+          type: string
+          enum:
+            - inventory
+            - assets_by_location
+            - assets_by_assignee
+            - asset_aging
+            - warranty_expiry
+            - license_expiry
+            - checkout_history
+            - stocktake_variance
+            - cost_summary
+            - loaners_overdue
+            - depreciation
+        name:
+          type: string
+        description:
+          type: string
+        requires:
+          type: array
+          items:
+            type: string
+          description: "The permissions the report needs: `report:read` and the read permissions of what it shows."
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportColumn"
+        filters:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportFilter"
+        default_sort:
+          type: string
+        has_totals:
+          type: boolean
+          description: The report returns per-currency `totals`.
+      required:
+        - key
+        - name
+        - description
+        - requires
+        - columns
+        - filters
+        - default_sort
+        - has_totals
+    ReportCatalogue:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportDefinition"
+      required:
+        - data
+    ReportValue:
+      oneOf:
+        - type: string
+        - type: number
+        - type: boolean
+        - $ref: "#/components/schemas/Money"
+        - type: "null"
+    ReportRow:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique within the report.
+        ref_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The record the row is about (an asset, a licence, a location or a stocktake), for a link.
+        values:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/ReportValue"
+          description: One member per column key.
+      required:
+        - id
+        - ref_id
+        - values
+    ReportCurrencyTotal:
+      type: object
+      properties:
+        currency:
+          type:
+            - string
+            - "null"
+          pattern: ^[A-Z]{3}$
+        values:
+          type: object
+          additionalProperties:
+            oneOf:
+              - $ref: "#/components/schemas/Money"
+              - type: integer
+              - type: "null"
+      required:
+        - currency
+        - values
+    ReportResult:
+      type: object
+      properties:
+        report:
+          type: string
+          enum:
+            - inventory
+            - assets_by_location
+            - assets_by_assignee
+            - asset_aging
+            - warranty_expiry
+            - license_expiry
+            - checkout_history
+            - stocktake_variance
+            - cost_summary
+            - loaners_overdue
+            - depreciation
+        as_of:
+          type: string
+          format: date-time
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportRow"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+        totals:
+          type:
+            - array
+            - "null"
+          items:
+            $ref: "#/components/schemas/ReportCurrencyTotal"
+          description: Per-currency totals of the WHOLE report (all pages), one entry per currency, on the first page only; `null` for a report without totals and on later pages. Amounts in different currencies are never added together.
+      required:
+        - report
+        - as_of
+        - data
+        - page
+        - totals
+    DashboardCounts:
+      type: object
+      properties:
+        as_of:
+          type: string
+          format: date-time
+        total:
+          type: integer
+          minimum: 0
+        by_status:
+          type: array
+          items:
+            type: object
+            properties:
+              status_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              color:
+                type:
+                  - string
+                  - "null"
+              state_type:
+                type: string
+              count:
+                type: integer
+                minimum: 0
+            required:
+              - status_id
+              - name
+              - color
+              - state_type
+              - count
+        by_category:
+          type: array
+          items:
+            type: object
+            properties:
+              category_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              count:
+                type: integer
+                minimum: 0
+            required:
+              - category_id
+              - name
+              - count
+          description: The 8 largest categories.
+        by_location:
+          type: array
+          items:
+            type: object
+            properties:
+              location_id:
+                type:
+                  - string
+                  - "null"
+                format: uuid
+                description: "`null` = assets with no place."
+              name:
+                type:
+                  - string
+                  - "null"
+              count:
+                type: integer
+                minimum: 0
+            required:
+              - location_id
+              - name
+              - count
+          description: The 8 places holding the most assets (directly, not counting the places below).
+        other:
+          type: object
+          properties:
+            categories:
+              type: integer
+              minimum: 0
+            locations:
+              type: integer
+              minimum: 0
+          required:
+            - categories
+            - locations
+          description: Assets in the categories and places past the first 8.
+      required:
+        - as_of
+        - total
+        - by_status
+        - by_category
+        - by_location
+        - other
+    DashboardExpiring:
+      type: object
+      properties:
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+        warranties:
+          type: object
+          properties:
+            count:
+              type: integer
+              minimum: 0
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  asset_id:
+                    type: string
+                    format: uuid
+                  asset_tag:
+                    type: string
+                  name:
+                    type:
+                      - string
+                      - "null"
+                  warranty_end:
+                    type: string
+                    format: date
+                  days_left:
+                    type: integer
+                required:
+                  - asset_id
+                  - asset_tag
+                  - name
+                  - warranty_end
+                  - days_left
+          required:
+            - count
+            - items
+        licenses:
+          oneOf:
+            - type: object
+              properties:
+                count:
+                  type: integer
+                  minimum: 0
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      license_id:
+                        type: string
+                        format: uuid
+                      name:
+                        type: string
+                      expiration_date:
+                        type: string
+                        format: date
+                      days_left:
+                        type: integer
+                      seats:
+                        type: integer
+                        minimum: 0
+                    required:
+                      - license_id
+                      - name
+                      - expiration_date
+                      - days_left
+                      - seats
+              required:
+                - count
+                - items
+            - type: "null"
+          description: "`null` without `license:read`."
+      required:
+        - days
+        - warranties
+        - licenses
+    DashboardOverdue:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              asset_id:
+                type: string
+                format: uuid
+              asset_tag:
+                type: string
+              name:
+                type:
+                  - string
+                  - "null"
+              holder_name:
+                type:
+                  - string
+                  - "null"
+              holder_type:
+                type: string
+                enum:
+                  - person
+                  - location
+                  - asset
+              expected_return:
+                type: string
+                format: date
+              days_overdue:
+                type: integer
+                minimum: 1
+              loan:
+                type: boolean
+            required:
+              - asset_id
+              - asset_tag
+              - name
+              - holder_name
+              - holder_type
+              - expected_return
+              - days_overdue
+              - loan
+      required:
+        - count
+        - items
+    DashboardActivity:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              at:
+                type: string
+                format: date-time
+              event_type:
+                type: string
+              summary:
+                type:
+                  - string
+                  - "null"
+              asset_id:
+                type: string
+                format: uuid
+              asset_tag:
+                type: string
+              asset_name:
+                type:
+                  - string
+                  - "null"
+              actor_name:
+                type:
+                  - string
+                  - "null"
+            required:
+              - id
+              - at
+              - event_type
+              - summary
+              - asset_id
+              - asset_tag
+              - asset_name
+              - actor_name
+      required:
+        - items
+    DashboardLowStock:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                  - consumable
+                  - accessory
+                  - model
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              quantity:
+                type: integer
+              minimum:
+                type: integer
+                minimum: 0
+            required:
+              - kind
+              - id
+              - name
+              - quantity
+              - minimum
+      required:
+        - count
+        - items
 x-problem-codes:
   bad-request:
     status:

@@ -3926,6 +3926,160 @@ S_.Me.required.push('mfa_policy');
 }
 // [ED-68 amendment 2026-12-07] END
 
+// [M5-RPT] BEGIN reports and dashboard (M5-RPT-01..04, ED-72): the standard reports and their export (CSV and XLSX
+// through the export job), the dashboard widgets, straight-line depreciation (settings on models and assets, the
+// book value computed on read).
+{
+  doc.tags.push({ name: 'Reports', description: 'Standard reports (M5-RPT, ED-72): pick a report, filter, sort, page and export it (CSV or XLSX through `POST /v1/exports`); the dashboard widgets; depreciation.' });
+  const REPORT_KEYS = ['inventory', 'assets_by_location', 'assets_by_assignee', 'asset_aging', 'warranty_expiry', 'license_expiry', 'checkout_history', 'stocktake_variance', 'cost_summary', 'loaners_overdue', 'depreciation'];
+
+  // ---- depreciation settings
+  const months = { type: ['integer', 'null'], minimum: 0, maximum: 1200, description: '[M5-RPT-04, ED-72] The asset\'s own depreciation period in months; `null` = the model\'s `default_depreciation_months`. `0` = fully depreciated at once.' };
+  const residual = { oneOf: [S('Money'), { type: 'null' }], description: '[M5-RPT-04, ED-72] What the asset is worth at the end of the period, in the purchase cost\'s currency and never above it (`422` at `/residual_value` otherwise). `null` = the model\'s `residual_percent` of the cost, else 0.' };
+  for (const s of ['Asset', 'AssetCreate', 'AssetUpdate']) {
+    S_[s].properties.depreciation_months = months;
+    S_[s].properties.residual_value = residual;
+  }
+  const percent = { type: ['number', 'null'], minimum: 0, maximum: 100, multipleOf: 0.01, description: '[M5-RPT-04, ED-72] Residual value of the model\'s assets as a percentage of their purchase cost (two decimals); `null` = 0. An asset\'s own `residual_value` comes first.' };
+  for (const s of ['AssetModel', 'AssetModelCreate', 'AssetModelUpdate']) S_[s].properties.residual_percent = percent;
+
+  S_.AssetDepreciation = obj({
+    asset_id: uuid(),
+    purchase_cost: nref('Money'),
+    purchase_date: ndate(),
+    months: { type: ['integer', 'null'], minimum: 0, description: 'The period: the asset\'s own, else its model\'s; `null` = the asset does not depreciate.' },
+    months_source: { type: ['string', 'null'], enum: ['asset', 'model', null] },
+    residual_value: nref('Money'),
+    elapsed_months: { type: ['integer', 'null'], minimum: 0, description: 'Whole months from the purchase date to today (UTC).' },
+    current_value: { ...nref('Money'), description: 'Today\'s book value: `cost - round((cost - residual) x elapsed / months)`, the residual value once `elapsed >= months`. `null` without a period, a cost or a purchase date.' },
+    depreciated: nref('Money'),
+    fully_depreciated_on: ndate(),
+    fully_depreciated: { type: ['boolean', 'null'] },
+  }, ['asset_id', 'purchase_cost', 'purchase_date', 'months', 'months_source', 'residual_value', 'elapsed_months', 'current_value', 'depreciated', 'fully_depreciated_on', 'fully_depreciated']);
+  addOp('/v1/assets/{id}/depreciation', 'get', {
+    tag: 'Assets', id: 'getAssetDepreciation', summary: 'Today\'s book value of an asset (straight line)', perm: 'asset:read', params: [ID],
+    description: 'Straight-line depreciation (M5-RPT-04, ED-72), computed on read, never stored: from the purchase cost on the purchase date down to the residual value over `months` whole months. Same tenant and location scope as `GET /v1/assets/{id}`.',
+    success: { 200: okResp(200, 'The depreciation.', S('AssetDepreciation'), { replay: false }) },
+  });
+
+  // ---- the report catalogue and one report
+  const money = S('Money');
+  S_.ReportColumn = obj({
+    key: str(),
+    label: str(),
+    type: en(['text', 'integer', 'number', 'money', 'date', 'datetime', 'boolean'], { description: '`money` values are `Money` objects in the row\'s own currency (the `currency` column); a report never adds amounts of different currencies.' }),
+    sortable: bool(),
+    default_visible: bool({ description: 'Shown until the user hides it; the others are offered by the column chooser.' }),
+  }, ['key', 'label', 'type', 'sortable', 'default_visible']);
+  S_.ReportFilter = obj({
+    key: str({ description: 'The query parameter (and the export filter name).' }),
+    label: str(),
+    type: en(['uuid', 'uuid_list', 'enum', 'enum_list', 'boolean', 'date', 'integer', 'text'], { description: '`*_list`: comma-separated values.' }),
+    options: { type: ['array', 'null'], items: str() },
+    default: { oneOf: [str(), { type: 'number' }, bool(), { type: 'null' }] },
+    min: { type: ['integer', 'null'] },
+    max: { type: ['integer', 'null'] },
+    ref: { type: ['string', 'null'], enum: ['location', 'category', 'model', 'status', 'department', 'person', 'vendor', 'manufacturer', 'loaner_pool', 'stocktake', 'asset', null], description: 'What a uuid filter points at.' },
+  }, ['key', 'label', 'type', 'options', 'default', 'min', 'max', 'ref']);
+  S_.ReportDefinition = obj({
+    key: en(REPORT_KEYS),
+    name: str(),
+    description: str(),
+    requires: arr(str(), { description: 'The permissions the report needs: `report:read` and the read permissions of what it shows.' }),
+    columns: arr(S('ReportColumn')),
+    filters: arr(S('ReportFilter')),
+    default_sort: str(),
+    has_totals: bool({ description: 'The report returns per-currency `totals`.' }),
+  }, ['key', 'name', 'description', 'requires', 'columns', 'filters', 'default_sort', 'has_totals']);
+  S_.ReportCatalogue = obj({ data: arr(S('ReportDefinition')) }, ['data']);
+  S_.ReportValue = { oneOf: [str(), { type: 'number' }, bool(), money, { type: 'null' }] };
+  S_.ReportRow = obj({
+    id: str({ description: 'Unique within the report.' }),
+    ref_id: nuuid('The record the row is about (an asset, a licence, a location or a stocktake), for a link.'),
+    values: { type: 'object', additionalProperties: S('ReportValue'), description: 'One member per column key.' },
+  }, ['id', 'ref_id', 'values']);
+  S_.ReportCurrencyTotal = obj({
+    currency: nstr({ pattern: '^[A-Z]{3}$' }),
+    values: { type: 'object', additionalProperties: { oneOf: [money, { type: 'integer' }, { type: 'null' }] } },
+  }, ['currency', 'values']);
+  S_.ReportResult = obj({
+    report: en(REPORT_KEYS),
+    as_of: dt(),
+    data: arr(S('ReportRow')),
+    page: S('PageInfo'),
+    totals: { type: ['array', 'null'], items: S('ReportCurrencyTotal'), description: 'Per-currency totals of the WHOLE report (all pages), one entry per currency, on the first page only; `null` for a report without totals and on later pages. Amounts in different currencies are never added together.' },
+  }, ['report', 'as_of', 'data', 'page', 'totals']);
+  addOp('/v1/reports', 'get', {
+    tag: 'Reports', id: 'listReports', summary: 'The reports the caller can run', perm: 'report:read', hasId: false,
+    description: 'The standard reports (M5-RPT-01, ED-72) the caller may run, with their columns and filters. A report also needs the read permission of what it shows (`requires`): for example the licence expiry report needs `license:read`.',
+    success: { 200: okResp(200, 'The catalogue.', S('ReportCatalogue'), { replay: false }) },
+  });
+  addOp('/v1/reports/{key}', 'get', {
+    tag: 'Reports', id: 'runReport', summary: 'Run a report (one page)', perm: 'report:read',
+    params: [
+      { name: 'key', in: 'path', required: true, description: 'The report.', schema: en(REPORT_KEYS) },
+      P('Cursor'), P('Limit'), P('IncludeTotal'),
+      qp('sort', str({ maxLength: 200 }), 'Comma-separated sortable column keys, `-` prefix = descending; the report\'s `default_sort` otherwise. Empty values sort last in both directions.'),
+      { name: 'filters', in: 'query', style: 'form', explode: true, description: 'The report\'s filters (`ReportDefinition.filters`) as query parameters, lists comma-separated. A name that is neither a filter of the report nor a paging parameter is refused (`400`, field code `unknown-filter`), so a misspelled filter never shows every row.', schema: { type: 'object', additionalProperties: str({ maxLength: 2000 }) } },
+    ],
+    description: [
+      'One page of the report over what the caller may read: tenant isolation by row-level security, the location scope of `report:read` narrowed to the scope of each permission the report `requires` (a site-limited user\'s report covers their sites only). Rows are computed when asked (`as_of`).',
+      'Money is never summed across currencies: each row has one `currency`, and `totals` has one entry per currency.',
+    ].join('\n\n'),
+    problems: { 403: { codes: ['forbidden'], text: 'Missing `report:read` or a permission the report requires.' } },
+    success: { 200: okResp(200, 'A page of the report.', S('ReportResult'), { replay: false }) },
+  });
+
+  // ---- report exports through the export job
+  S_.ExportCreate.properties.resource = en(['assets', 'people', 'locations', 'stocktake_items', 'report']);
+  S_.ExportCreate.properties.format = en(['csv', 'xlsx'], { default: 'csv', description: '`xlsx`: one sheet with a bold, frozen header row; numbers as numbers, dates as dates, never a formula.' });
+  S_.ExportCreate.properties.columns = arr(str({ maxLength: 60 }), { maxItems: 60, default: [], description: '[M5-RPT-02] Report exports only (`422` otherwise): the columns to write, in this order; empty = every column. A money column always comes with the `currency` column.' });
+  S_.ExportCreate.properties.filters.description += ' For `report` (M5-RPT-02): `report` (required, a report key) and the report\'s own filters (`GET /v1/reports`); an unknown name is `422 unknown-filter`, a report the caller may not run is `403`.';
+  S_.Export.properties.resource = en(['assets', 'people', 'locations', 'stocktake_items', 'report']);
+  S_.Export.properties.format = en(['csv', 'xlsx']);
+  S_.Export.properties.columns = arr(str(), { description: 'The report columns asked for (empty = every column; always empty for a list export).' });
+  S_.Export.required.push('columns');
+  S_.Export.properties.download_url.description = 'Short-lived link to the file (CSV or XLSX); only while `status=succeeded`. A new link is issued by every `GET /v1/exports/{id}` and each issue is audited as a sensitive read.';
+
+  // ---- dashboard widgets
+  const item = (props, required) => obj(props, required);
+  S_.DashboardCounts = obj({
+    as_of: dt(),
+    total: int({ minimum: 0 }),
+    by_status: arr(item({ status_id: uuid(), name: str(), color: nstr(), state_type: str(), count: int({ minimum: 0 }) }, ['status_id', 'name', 'color', 'state_type', 'count'])),
+    by_category: arr(item({ category_id: uuid(), name: str(), count: int({ minimum: 0 }) }, ['category_id', 'name', 'count']), { description: 'The 8 largest categories.' }),
+    by_location: arr(item({ location_id: nuuid('`null` = assets with no place.'), name: nstr(), count: int({ minimum: 0 }) }, ['location_id', 'name', 'count']), { description: 'The 8 places holding the most assets (directly, not counting the places below).' }),
+    other: obj({ categories: int({ minimum: 0 }), locations: int({ minimum: 0 }) }, ['categories', 'locations'], { description: 'Assets in the categories and places past the first 8.' }),
+  }, ['as_of', 'total', 'by_status', 'by_category', 'by_location', 'other']);
+  S_.DashboardExpiring = obj({
+    days: int({ minimum: 1, maximum: 365 }),
+    warranties: obj({ count: int({ minimum: 0 }), items: arr(item({ asset_id: uuid(), asset_tag: str(), name: nstr(), warranty_end: date(), days_left: int() }, ['asset_id', 'asset_tag', 'name', 'warranty_end', 'days_left'])) }, ['count', 'items']),
+    licenses: { oneOf: [obj({ count: int({ minimum: 0 }), items: arr(item({ license_id: uuid(), name: str(), expiration_date: date(), days_left: int(), seats: int({ minimum: 0 }) }, ['license_id', 'name', 'expiration_date', 'days_left', 'seats'])) }, ['count', 'items']), { type: 'null' }], description: '`null` without `license:read`.' },
+  }, ['days', 'warranties', 'licenses']);
+  S_.DashboardOverdue = obj({
+    count: int({ minimum: 0 }),
+    items: arr(item({ asset_id: uuid(), asset_tag: str(), name: nstr(), holder_name: nstr(), holder_type: en(['person', 'location', 'asset']), expected_return: date(), days_overdue: int({ minimum: 1 }), loan: bool() }, ['asset_id', 'asset_tag', 'name', 'holder_name', 'holder_type', 'expected_return', 'days_overdue', 'loan'])),
+  }, ['count', 'items']);
+  S_.DashboardActivity = obj({
+    items: arr(item({ id: uuid(), at: dt(), event_type: str(), summary: nstr(), asset_id: uuid(), asset_tag: str(), asset_name: nstr(), actor_name: nstr() }, ['id', 'at', 'event_type', 'summary', 'asset_id', 'asset_tag', 'asset_name', 'actor_name'])),
+  }, ['items']);
+  S_.DashboardLowStock = obj({
+    count: int({ minimum: 0 }),
+    items: arr(item({ kind: en(['consumable', 'accessory', 'model']), id: uuid(), name: str(), quantity: int(), minimum: int({ minimum: 0 }) }, ['kind', 'id', 'name', 'quantity', 'minimum'])),
+  }, ['count', 'items']);
+  const widget = (path, id, summary, schema, description, params = []) => addOp(path, 'get', {
+    tag: 'Reports', id, summary, perm: 'asset:read', hasId: false, params,
+    description: `${description}\n\nOne widget of the dashboard (M5-RPT-03, ED-72): each is its own request so the page loads them lazily. Same tenant and location scope as \`GET /v1/assets\`; archived assets are left out.`,
+    success: { 200: okResp(200, 'The widget.', S(schema), { replay: false }) },
+  });
+  widget('/v1/dashboard/counts', 'getDashboardCounts', 'Asset counts by status, category and location', 'DashboardCounts', 'Counts of the assets the caller may read by status, by category (largest 8) and by place (largest 8, no place included).');
+  widget('/v1/dashboard/expiring', 'getDashboardExpiring', 'Warranties and licences ending soon', 'DashboardExpiring', 'Warranties (and, with `license:read`, licences) that end within `days` (default 30), soonest first: the count and the first 8.', [qp('days', int({ minimum: 1, maximum: 365, default: 30 }), 'The window in days.')]);
+  widget('/v1/dashboard/overdue', 'getDashboardOverdue', 'Overdue returns', 'DashboardOverdue', 'Assets checked out past their due date (loans included), the longest overdue first: the count and the first 8.');
+  widget('/v1/dashboard/activity', 'getDashboardActivity', 'Recent activity', 'DashboardActivity', 'The last 10 events of the history of the assets the caller may read, within the last 30 days.');
+  widget('/v1/dashboard/low-stock', 'getDashboardLowStock', 'Low stock', 'DashboardLowStock', 'Consumables (with `consumable:read`) and accessories (with `accessory:read`) at or below their minimum, inside the caller\'s scope, and, for organisation-wide readers, models at or below their minimum in stock: the count and the 8 furthest below.');
+}
+// [M5-RPT] END
+
 // ---------------------------------------------------------------- prune unused components, order, emit
 const text =() => JSON.stringify({ paths: doc.paths, security: doc.security });
 function prune() {

@@ -760,6 +760,8 @@ export interface paths {
          *
          *     The declared `content_type` must be on the allow-list (JPEG, PNG, WebP, GIF, PDF, Office documents, ODF, CSV; never SVG or HTML) and match the file name extension. An `import_file` may also be a `.txt` or `.tsv` text file declared as `text/csv`, `text/plain` or `text/tab-separated-values`; it is stored as `text/csv` and sniffed as CSV text (ED-40). The size must be within the organisation's cap. The owner (`entity_type` + `entity_id`) must exist in your organisation (`422` otherwise, also for an owner type that is not available yet). To attach photos to a record that does not exist yet (a check-in), upload them against the asset and send their ids with the check-in.
          *
+         *     A **closed repair** (`entity_type=maintenance_record` with status `completed` or `cancelled`) still takes files, such as the final invoice that arrives later, but only from a caller that also holds `repair:manage` (`403` otherwise). Files of a closed repair are kept: they cannot be deleted.
+         *
          *     Requires permission `attachment:write`.
          */
         post: operations["createAttachment"];
@@ -787,7 +789,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an attachment
-         * @description Deletes the file. The attachment row stays as history (archived, with who and when in the audit trail) and is never listed, served or linked again; there is no way to take it back. Right after the request commits, the worker removes the stored object and its thumbnail from the storage (job `attachment.purge`, retried while the storage fails; ED-43). `409` while the attachment is the primary picture of an asset or model (clear it there first).
+         * @description Deletes the file. The attachment row stays as history (archived, with who and when in the audit trail) and is never listed, served or linked again; there is no way to take it back. Right after the request commits, the worker removes the stored object and its thumbnail from the storage (job `attachment.purge`, retried while the storage fails; ED-43). `409` while the attachment is the primary picture of an asset or model (clear it there first), and for every caller, the Administrator included, while the attachment belongs to a closed repair (status `completed` or `cancelled`): "The repair is closed: its files are kept. Add a corrected file instead."
          *
          *     Requires permission `attachment:write`.
          */

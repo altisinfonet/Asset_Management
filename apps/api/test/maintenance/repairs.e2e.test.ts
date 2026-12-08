@@ -6,6 +6,7 @@ import { mode } from '../support/db.js';
 import {
   type App,
   type Basics,
+  type Client,
   type TenantFixture,
   auditRows,
   basics,
@@ -639,6 +640,129 @@ describe.skipIf(!dbEnabled)(`repairs (${mode})`, () => {
         `/v1/attachments?entity_type=maintenance_record&entity_id=${rec.id}`,
       );
       expect(all.body.data).toHaveLength(3);
+    });
+
+    // ED-67 amendment 2026-12-08: a closed repair takes late files from repair:manage, and keeps all its files
+    describe('a closed repair', () => {
+      const KEPT = 'The repair is closed: its files are kept. Add a corrected file instead.';
+      const upload = (client: Client, repairId: string, opts: Parameters<Client['post']>[2] = {}) =>
+        client.post(
+          '/v1/attachments',
+          {
+            entity_type: 'maintenance_record',
+            entity_id: repairId,
+            kind: 'document',
+            filename: `${unique('invoice')}.pdf`,
+            content_type: 'application/pdf',
+            size_bytes: 50,
+          },
+          opts,
+        );
+      /** A bearer API key with `attachment:write` but without `repair:manage`. */
+      const filesOnlyKey = async () => {
+        const key = await a().post('/v1/api-keys', {
+          name: unique('files-only'),
+          scopes: ['attachment:read', 'attachment:write', 'repair:read'],
+        });
+        if (key.status !== 201) throw new Error(`api key: ${key.status} ${key.raw}`);
+        return {
+          client: a().clone(),
+          opts: { headers: { authorization: `Bearer ${key.body.secret}` }, cookie: false } as const,
+        };
+      };
+
+      it('takes files from whoever may manage repairs; refuses them without repair:manage; an open repair is unchanged', async () => {
+        const asset = await newAsset(a(), b.categoryId);
+        const rec = await open(asset.id);
+        const key = await filesOnlyKey();
+        // open: attachment:write alone is enough, as before
+        expect((await upload(key.client, rec.id, key.opts)).status).toBe(201);
+
+        const done = await a().post(`/v1/repairs/${rec.id}/complete`, {}, ifMatch(rec.etag));
+        expect(done.status).toBe(200);
+        const manager = await createUser(app, t, 'asset_manager');
+        const tech = await createUser(app, t, 'technician');
+        // the final invoice arrives after the repair was closed
+        const late = await upload(manager.client, rec.id);
+        expect(late.status).toBe(201);
+        expect(late.body.attachment.entity_id).toBe(rec.id);
+        // a Technician holds repair:manage in the built-in roles, so it may too
+        expect((await upload(tech.client, rec.id)).status).toBe(201);
+        expect((await upload(a(), rec.id)).status).toBe(201);
+        const refused = await upload(key.client, rec.id, key.opts);
+        expect(refused.status).toBe(403);
+        expect(refused.body.code).toBe('forbidden');
+        expect(refused.body.detail).toMatch(/closed.*repair:manage/);
+        const listed = await a().get(
+          `/v1/attachments?entity_type=maintenance_record&entity_id=${rec.id}`,
+        );
+        expect(listed.body.data).toHaveLength(4);
+      });
+
+      it('never deletes a file of a completed or cancelled repair, for any role; an open repair still can', async () => {
+        const manager = await createUser(app, t, 'asset_manager');
+        const tech = await createUser(app, t, 'technician');
+        const key = await filesOnlyKey();
+
+        // open: deleting works as before
+        const openAsset = await newAsset(a(), b.categoryId);
+        const openRec = await open(openAsset.id);
+        const scratch = (await upload(a(), openRec.id)).body.attachment.id as string;
+        expect((await tech.client.del(`/v1/attachments/${scratch}`)).status).toBe(204);
+
+        // completed: a file from before and a file added after the closing are both kept
+        const doneAsset = await newAsset(a(), b.categoryId);
+        const doneRec = await open(doneAsset.id);
+        const before = (await upload(a(), doneRec.id)).body.attachment.id as string;
+        expect(
+          (await a().post(`/v1/repairs/${doneRec.id}/complete`, {}, ifMatch(doneRec.etag))).status,
+        ).toBe(200);
+        const after = (await upload(manager.client, doneRec.id)).body.attachment.id as string;
+        for (const id of [before, after]) {
+          for (const [client, opts] of [
+            [a(), {}],
+            [manager.client, {}],
+            [tech.client, {}],
+            [key.client, key.opts],
+          ] as const) {
+            const res = await client.del(`/v1/attachments/${id}`, undefined, opts);
+            expect(res.status).toBe(409);
+            expect(res.body).toMatchObject({ code: 'conflict', detail: KEPT });
+          }
+        }
+
+        // cancelled: the same
+        const cancelAsset = await newAsset(a(), b.categoryId);
+        const cancelRec = await open(cancelAsset.id);
+        const photo = (await upload(a(), cancelRec.id)).body.attachment.id as string;
+        expect(
+          (
+            await a().patch(
+              `/v1/repairs/${cancelRec.id}`,
+              { status: 'cancelled' },
+              ifMatch(cancelRec.etag),
+            )
+          ).status,
+        ).toBe(200);
+        const cancelled = await a().del(`/v1/attachments/${photo}`);
+        expect(cancelled.status).toBe(409);
+        expect(cancelled.body.detail).toBe(KEPT);
+
+        // nothing was archived or audited as deleted
+        const kept = await a().get(
+          `/v1/attachments?entity_type=maintenance_record&entity_id=${doneRec.id}`,
+        );
+        expect(kept.body.data.map((x: { id: string }) => x.id).sort()).toEqual(
+          [before, after].sort(),
+        );
+        expect(
+          (await auditRows(t.tenantId, `entity_id = '${before}'`)).map((r) => r.action),
+        ).not.toContain('attachment.archived');
+
+        // another organisation sees neither the repair nor its files
+        expect((await other.admin.del(`/v1/attachments/${before}`)).status).toBe(404);
+        expect((await upload(other.admin, doneRec.id)).status).toBe(422);
+      });
     });
   });
 

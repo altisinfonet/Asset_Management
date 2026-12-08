@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Readable } from 'node:stream';
-import type { AuthContext } from '../auth/index.js';
+import { type AuthContext, permits } from '../auth/index.js';
 import { diffRecords } from '../audit/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
@@ -132,6 +132,20 @@ const ATTACHMENT_LIST_SPEC = {
   sortable: { id: { kind: 'string' as const }, created_at: { kind: 'date' as const } },
   defaultSort: '-id',
 };
+
+/** A repair in one of these states is closed (`maintenance/schemas.ts`). */
+const CLOSED_REPAIR = new Set(['completed', 'cancelled']);
+
+/**
+ * The status of the repair that owns a file, read `FOR SHARE` in the caller's transaction so a completion or
+ * a cancellation running at the same time waits for it (and this read waits for theirs): the check and the
+ * write it guards see one state. `null` when the record does not exist.
+ */
+async function repairStatus(trx: Tx, id: string): Promise<string | null> {
+  const [row] = await trx.$queryRaw<Array<{ status: string }>>`
+    select status from app.maintenance_record where id = ${id}::uuid for share`;
+  return row?.status ?? null;
+}
 
 /** Outcome of a confirm that has to answer with an error AFTER the rejection was committed. */
 type CompleteOutcome =
@@ -278,6 +292,17 @@ export class AttachmentsService {
         throw problem.validation([
           { pointer: '/entity_id', message: `No such ${body.entity_type}.`, code: 'not-found' },
         ]);
+      }
+      // ED-67 amendment 2026-12-08: a closed repair takes late files (the final invoice) only from someone who
+      // may manage repairs, as its Edit does; a file added then is kept like the others (see `archive`)
+      if (
+        body.entity_type === 'maintenance_record' &&
+        CLOSED_REPAIR.has((await repairStatus(trx, body.entity_id)) ?? '') &&
+        !permits(auth.permissions, 'repair:manage')
+      ) {
+        throw problem.forbidden(
+          'The repair is closed: adding a file to it needs the permission to manage repairs (repair:manage).',
+        );
       }
 
       const id = uuidv7();
@@ -560,6 +585,15 @@ export class AttachmentsService {
       // Locked before counting: a PATCH that is making this file a picture reads it `FOR SHARE`
       // (registry/picture.ts), so the two cannot both pass their check (ED-46).
       await trx.$queryRaw`select id from app.attachment where id = ${id}::uuid for update`;
+      // ED-67 amendment 2026-12-08: what a closed repair records stays recorded, for every role
+      if (
+        row.entity_type === 'maintenance_record' &&
+        CLOSED_REPAIR.has((await repairStatus(trx, row.entity_id)) ?? '')
+      ) {
+        throw problem.conflict(
+          'The repair is closed: its files are kept. Add a corrected file instead.',
+        );
+      }
       const usage = {
         assets: await trx.asset.count({ where: { image_attachment_id: id } }),
         models: await trx.asset_model.count({ where: { image_attachment_id: id } }),

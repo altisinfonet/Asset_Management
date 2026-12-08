@@ -3336,6 +3336,23 @@ S_.Me.required.push('mfa_policy');
 }
 // ================================================================ [ED-43] END
 
+// ================================================================ [ED-67 closed repair files] BEGIN
+// Founder decision 2026-12-08 (ED-67 amendment): files can be added to a closed repair by someone who may
+// manage repairs; the files of a closed repair are never deleted.
+{
+  const add = doc.paths['/v1/attachments'].post;
+  add.description = add.description.replace(
+    'To attach photos to a record that does not exist yet (a check-in), upload them against the asset and send their ids with the check-in.',
+    '$&\n\nA **closed repair** (`entity_type=maintenance_record` with status `completed` or `cancelled`) still takes files, such as the final invoice that arrives later, but only from a caller that also holds `repair:manage` (`403` otherwise). Files of a closed repair are kept: they cannot be deleted.',
+  );
+  const del = doc.paths['/v1/attachments/{id}'].delete;
+  del.description = del.description.replace(
+    '(clear it there first).',
+    '(clear it there first), and for every caller, the Administrator included, while the attachment belongs to a closed repair (status `completed` or `cancelled`): "The repair is closed: its files are kept. Add a corrected file instead."',
+  );
+}
+// ================================================================ [ED-67 closed repair files] END
+
 // ================================================================ [M2-LOC-03] BEGIN
 // Location scoping of role assignments (story M2-LOC-03, ED-26). A role assignment with
 // `scope_type=location` limits the principal to that location subtree for the permissions of the role.

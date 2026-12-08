@@ -151,7 +151,9 @@ export function RepairDrawer({
           </DrawerBody>
           <DrawerFooter>
             {value && manage && !isClosed(value) ? (
-              <p className="mr-auto text-sm text-text" data-testid="repair-delete-hint">
+              // its own full-width line above the buttons: in the button row it was squeezed into a narrow
+              // column and, on a narrow window, spilled out of the drawer (founder report 2026-12-08)
+              <p className="basis-full text-sm text-muted" data-testid="repair-delete-hint">
                 {t('repairs.deleteOpenHint')}
               </p>
             ) : null}

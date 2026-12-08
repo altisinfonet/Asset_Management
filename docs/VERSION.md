@@ -44,6 +44,15 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.5.2)
+
+### Fixed
+
+- The repair drawer's footer (founder report 2026-12-08): the hint "To delete a repair logged by mistake, cancel it
+  first." has its own full-width line above the buttons; it was squeezed into a narrow column beside them and, on a
+  narrow window, spilled out of the drawer onto the dimmed page. Drawer footers now wrap their buttons onto a second
+  line when they do not fit (all drawers). Mock e2e checks at 1280 and 390 px.
+
 ## 0.5.1 - 2026-12-07 - Software licences (with the 0.4.0 Cloud beta pieces and 0.3.7)
 
 Milestone M5, first release (M5-LIC-01..04), tagged `v0.5.1`. It also releases the work listed below under 0.4.0 and

@@ -55,6 +55,43 @@ test.describe('custody decisions of 2026-12-07', () => {
     await expect(page.getByRole('row', { name: /Replace screen/ })).toHaveCount(0);
   });
 
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`an open repair's delete hint has its own line inside the drawer at ${size.width}px (founder report 2026-12-08)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      const asset = await readyAsset(page);
+      const repair = await api<{ id: string }>(page, 'POST', '/v1/repairs', {
+        asset_id: asset.id,
+        title: 'Loose hinge',
+      });
+      expect(repair.status).toBe(201);
+      await page.goto(`/repairs?id=${repair.json.id}`);
+      const drawer = page.getByRole('dialog', { name: 'Loose hinge' });
+      const hint = drawer.getByTestId('repair-delete-hint');
+      await expect(hint).toBeVisible();
+      const [h, d, edit] = await Promise.all([
+        hint.boundingBox(),
+        drawer.boundingBox(),
+        drawer.getByRole('button', { name: 'Edit' }).boundingBox(),
+      ]);
+      // inside the drawer, never spilling onto the dimmed page
+      expect(h!.x).toBeGreaterThanOrEqual(d!.x);
+      expect(h!.x + h!.width).toBeLessThanOrEqual(d!.x + d!.width + 1);
+      // its own line above the buttons, not a narrow column beside them
+      expect(h!.y + h!.height).toBeLessThanOrEqual(edit!.y + 1);
+      expect(h!.width).toBeGreaterThan(d!.width * 0.6);
+      if (process.env.E2E_SHOTS) {
+        await drawer.screenshot({
+          path: `${process.env.E2E_SHOTS}/repair-drawer-${size.width}.png`,
+        });
+      }
+    });
+  }
+
   test('a consumable with stock on hand is not archived (AT-034)', async ({ page }) => {
     await page.goto('/stock');
     await page.getByRole('tab', { name: 'Consumables' }).click();

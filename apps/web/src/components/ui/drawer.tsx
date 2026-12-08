@@ -78,7 +78,10 @@ export function DrawerBody({ className, ...props }: ComponentProps<'div'>) {
 export function DrawerFooter({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
-      className={cn('flex items-center justify-end gap-2 border-t border-border p-4', className)}
+      className={cn(
+        'flex flex-wrap items-center justify-end gap-2 border-t border-border p-4',
+        className,
+      )}
       {...props}
     />
   );

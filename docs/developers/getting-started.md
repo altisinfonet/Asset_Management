@@ -5,11 +5,11 @@ In ten minutes: find the base URL, get an API key, and read your first assets wi
 ## 1. The base URL
 
 The API lives on the same address as the web app, under `/v1`. If you open the app at
-`https://oak-valley.assettracker.example`, the API is `https://oak-valley.assettracker.example/v1/...`.
+`https://app.assettracker.example`, the API is `https://app.assettracker.example/v1/...`.
 
 | Where                                  | Base URL                                                   |
 | -------------------------------------- | ---------------------------------------------------------- |
-| Cloud                                  | the address you sign in at, for example `https://oak-valley.assettracker.example` |
+| Cloud                                  | the address you sign in at, for example `https://app.assettracker.example` |
 | Your own installation                  | the address of your web app (it forwards `/v1` to the API) |
 | A developer machine (`docker compose`) | `http://localhost:3000` (the API itself)                   |
 
@@ -37,12 +37,12 @@ when it is made. Store it like a password (a secret manager, an environment vari
 How to make one is in [Authentication](authentication.md#make-a-key). Then put it in a variable:
 
 ```sh
-export AT_BASE_URL="https://oak-valley.assettracker.example"
+export AT_BASE_URL="https://app.assettracker.example"
 export AT_API_KEY="Ab3dE5fG7hJ9.paste-the-rest-here"
 ```
 
 ```powershell
-$env:AT_BASE_URL = "https://oak-valley.assettracker.example"
+$env:AT_BASE_URL = "https://app.assettracker.example"
 $env:AT_API_KEY  = "Ab3dE5fG7hJ9.paste-the-rest-here"
 ```
 

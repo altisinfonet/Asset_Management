@@ -21,7 +21,7 @@ Node.js 22.13 or newer (it uses the built-in `fetch`), or any browser.
 import { ApiError, createTypedClient } from '@assettracker/api-client';
 
 const api = createTypedClient({
-  baseUrl: process.env.AT_BASE_URL, // for example https://oak-valley.assettracker.example
+  baseUrl: process.env.AT_BASE_URL, // for example https://app.assettracker.example
   apiKey: process.env.AT_API_KEY, // <prefix>.<secret>, sent as Authorization: Bearer
 });
 

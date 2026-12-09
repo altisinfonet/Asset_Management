@@ -124,7 +124,9 @@ The lawyer and the pictures take the longest.
       (new accounts get up to $200 in credits) and apply for **AWS Activate Founders** ($1,000, up to $5,000) with a
       business email on your own domain and a company website.
 - [ ] **Email sending** (F-19): Amazon SES production access (or another provider) and the domain's email records.
-- [ ] **Final domain** (F-03): it is printed on every label, so it must not change after the beta.
+- [ ] **Final domain** (F-03): it is printed on every label, so it must not change after the beta. One domain is
+      enough (decision 32): `app.<domain>` for every organisation, `files.<domain>`, and at launch the main site,
+      `docs.` and `status.`; subdomains are free. Check the name as a trademark, in the stores and on npm.
 - [ ] **Monitoring accounts** (F-22): error tracking (Sentry), metrics, uptime checks, a status page, alerts to your
       phone.
 - [ ] **Support routine** (F-27): response targets and incident message templates.

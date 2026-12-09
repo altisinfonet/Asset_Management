@@ -13,7 +13,7 @@ curl, PowerShell and Node.js, is in [`../developers/`](../developers/README.md).
 ## Before you start
 
 - Somebody who can write a small script (PowerShell, Python, Node.js) or use a tool such as Postman.
-- The address you open the Asset Tracker at, for example `https://oak-valley.assettracker.example`. The API is at the
+- The address you open the Asset Tracker at, for example `https://app.assettracker.example`. The API is at the
   same address, under `/v1`.
 
 ## Steps
@@ -30,7 +30,7 @@ curl, PowerShell and Node.js, is in [`../developers/`](../developers/README.md).
 
    ```powershell
    $headers = @{ Authorization = "Bearer <the key>" }
-   Invoke-RestMethod -Uri "https://oak-valley.assettracker.example/v1/assets?limit=5" -Headers $headers
+   Invoke-RestMethod -Uri "https://app.assettracker.example/v1/assets?limit=5" -Headers $headers
    ```
 
    You see five assets. Next steps for the developer: [Getting started](../developers/getting-started.md).

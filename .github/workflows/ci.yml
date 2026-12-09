@@ -141,7 +141,9 @@ jobs:
   api-e2e:
     name: API e2e + tenant isolation (Postgres ${{ matrix.postgres }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Both passes (direct and through PgBouncer) of the whole suite: with the 0.5.5 conformance and isolation tests
+    # Postgres 18 took 20 minutes and Postgres 16 passed the old 25-minute limit (v0.5.5, 2026-12-08).
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

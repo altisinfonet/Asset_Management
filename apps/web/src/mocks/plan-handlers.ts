@@ -22,6 +22,7 @@ import { startSession } from './handlers';
  *   { "plan": { "key": "free", "payment": "none", "assetsInUse": 232 } }   Free, 232 of 250 (the 90 % warning)
  *   { "plan": { "key": "free", "assetsInUse": 250 } }                       Free, at the limit: creates are refused
  *   { "plan": { "key": "pro", "payment": "invoiced", "contractEnd": "2027-12-31" } }
+ *   { "plan": { "key": "pro" }, "prices": { "starter": "..." } }                 list prices (none are decided yet)
  *   { "signupClosed": true }                                                sign-up switched off
  *
  * `assetsInUse` stands for the active assets in use (the seeded registry has about 200), so the screens show a
@@ -54,6 +55,8 @@ export interface MockPlan {
 interface MockPlanState {
   plan?: MockPlan;
   signupClosed?: boolean;
+  /** List prices a test sets (none are decided, F-23): `{ "prices": { "starter": "£4 a month" } }`. */
+  prices?: Partial<Record<PlanKey, string>>;
   /** Sign-up links already used to create an organisation. */
   usedSignupTokens?: string[];
   approvalRequested?: boolean;
@@ -110,12 +113,37 @@ const DEFINITIONS: Record<
     assets: number | null;
     licenses: number | null;
     api: number | null;
+    /** Add-ons an operator may switch on (Pro: SAML). */
+    addons: Array<'saml'>;
+    /** Limits, price and terms are agreed with us (Enterprise). */
+    byAgreement: boolean;
   }
 > = {
-  free: { name: 'Free', assets: 250, licenses: 25, api: 60 },
-  starter: { name: 'Starter', assets: 500, licenses: null, api: 120 },
-  pro: { name: 'Pro', assets: 2500, licenses: null, api: 600 },
-  enterprise: { name: 'Enterprise', assets: 10000, licenses: null, api: null },
+  free: { name: 'Free', assets: 250, licenses: 25, api: 60, addons: [], byAgreement: false },
+  starter: {
+    name: 'Starter',
+    assets: 500,
+    licenses: null,
+    api: 120,
+    addons: [],
+    byAgreement: false,
+  },
+  pro: {
+    name: 'Pro',
+    assets: 2500,
+    licenses: null,
+    api: 600,
+    addons: ['saml'],
+    byAgreement: false,
+  },
+  enterprise: {
+    name: 'Enterprise',
+    assets: 10000,
+    licenses: null,
+    api: null,
+    addons: ['saml'],
+    byAgreement: true,
+  },
 };
 
 const CORE = [
@@ -139,6 +167,10 @@ function includes(key: PlanKey): string[] {
       ? ['Limit a person to a site (location scoping)']
       : []),
   ];
+}
+
+function featuresOf(key: PlanKey): OrganisationPlan['features'] {
+  return { location_scoping: key !== 'free', saml: key === 'enterprise' };
 }
 
 /** Active assets of the mock registry: not archived, not disposed, not in a retired status. */
@@ -189,7 +221,6 @@ export function planView(): OrganisationPlan {
     else if (licenses >= def.licenses * 0.9) warnings.push('licenses_near_limit');
   }
   const checkout = !plan.noCheckout && payment !== 'invoiced';
-  const all = plan.key !== 'free';
   return {
     plan: { key: plan.key, name: def.name },
     payment,
@@ -210,7 +241,7 @@ export function planView(): OrganisationPlan {
       integrations: true,
       audit_log: true,
     },
-    features: { location_scoping: all, saml: plan.key === 'enterprise' },
+    features: featuresOf(plan.key),
     addons: [],
     api_requests_per_minute: def.api,
     contract:
@@ -225,10 +256,14 @@ export function planView(): OrganisationPlan {
     offers: (['free', 'starter', 'pro', 'enterprise'] as const).map((key) => ({
       key,
       name: DEFINITIONS[key].name,
-      // prices are not decided (F-23): none is shown
-      price: null,
+      // prices are not decided (F-23): none is shown, unless a test sets one (`prices`)
+      price: load().prices?.[key] ?? null,
       limits: { assets: DEFINITIONS[key].assets, users: null, licenses: DEFINITIONS[key].licenses },
       includes: includes(key),
+      features: featuresOf(key),
+      addons_allowed: [...DEFINITIONS[key].addons],
+      api_requests_per_minute: DEFINITIONS[key].api,
+      by_agreement: DEFINITIONS[key].byAgreement,
       checkout: key === 'starter' || key === 'pro',
     })),
   };

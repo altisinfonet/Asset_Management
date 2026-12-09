@@ -64,6 +64,45 @@ describe('plan helpers (ED-77)', () => {
     expect(planLimitText(t, forbidden)).toBeNull();
   });
 
+  it('the mock offers carry every field of the contract: features, add-ons, API rate, agreement', () => {
+    const offers = Object.fromEntries(planView().offers.map((o) => [o.key, o]));
+    expect(Object.keys(offers)).toEqual(['free', 'starter', 'pro', 'enterprise']);
+    for (const o of Object.values(offers)) {
+      expect(Object.keys(o).sort()).toEqual(
+        [
+          'addons_allowed',
+          'api_requests_per_minute',
+          'by_agreement',
+          'checkout',
+          'features',
+          'includes',
+          'key',
+          'limits',
+          'name',
+          'price',
+        ].sort(),
+      );
+      expect(o.price).toBeNull();
+    }
+    expect(offers.free).toMatchObject({
+      features: { location_scoping: false, saml: false },
+      addons_allowed: [],
+      api_requests_per_minute: 60,
+      limits: { assets: 250, users: null, licenses: 25 },
+    });
+    expect(offers.pro).toMatchObject({
+      features: { location_scoping: true, saml: false },
+      addons_allowed: ['saml'],
+      api_requests_per_minute: 600,
+    });
+    expect(offers.enterprise).toMatchObject({
+      features: { location_scoping: true, saml: true },
+      api_requests_per_minute: null,
+      by_agreement: true,
+      checkout: false,
+    });
+  });
+
   it('module flags: an item of a module the plan leaves out is not open; unknown ids and plans are', () => {
     const modules = { ...planView().modules, stocktake: false, reports: false };
     expect(moduleOpen('stocktake', modules)).toBe(false);

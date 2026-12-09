@@ -11102,6 +11102,13 @@ export interface components {
             limits: components["schemas"]["PlanLimits"];
             /** @description What the plan includes, one line each. */
             includes: string[];
+            features: components["schemas"]["PlanFeatures"];
+            /** @description Add-ons an operator may switch on for the plan (`saml` on Pro). */
+            addons_allowed: "saml"[];
+            /** @description API requests a minute the plan allows (ED-75); `null` = by agreement (Enterprise). */
+            api_requests_per_minute: number | null;
+            /** @description Limits, price and terms are agreed with us (Enterprise): the screen says "Contact us" and offers no checkout. */
+            by_agreement: boolean;
             /** @description Can be bought with a card through `POST /v1/plan/checkout` (Starter, Pro). */
             checkout: boolean;
         };
@@ -33963,6 +33970,15 @@ export interface operations {
                      *           "includes": [
                      *             "Example include"
                      *           ],
+                     *           "features": {
+                     *             "location_scoping": true,
+                     *             "saml": true
+                     *           },
+                     *           "addons_allowed": [
+                     *             "saml"
+                     *           ],
+                     *           "api_requests_per_minute": 3,
+                     *           "by_agreement": true,
                      *           "checkout": true
                      *         }
                      *       ]
@@ -34071,6 +34087,15 @@ export interface operations {
                      *           "includes": [
                      *             "Example include"
                      *           ],
+                     *           "features": {
+                     *             "location_scoping": true,
+                     *             "saml": true
+                     *           },
+                     *           "addons_allowed": [
+                     *             "saml"
+                     *           ],
+                     *           "api_requests_per_minute": 3,
+                     *           "by_agreement": true,
                      *           "checkout": true
                      *         }
                      *       ]

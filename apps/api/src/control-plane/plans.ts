@@ -65,6 +65,11 @@ export interface PlanDefinition {
   apiRequestsPerMinute: number | null;
   /** What the plan includes, in plain words, for the billing page (one line each). */
   includes: readonly string[];
+  /**
+   * Limits, price and terms are agreed with us (Enterprise): the billing page says "Contact us" and offers no
+   * checkout. The numbers above are the starting point of the agreement.
+   */
+  byAgreement: boolean;
 }
 
 const ALL_MODULES = Object.fromEntries(MODULE_KEYS.map((k) => [k, true])) as Record<
@@ -98,6 +103,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
       'Up to 25 software licences',
       'API: 60 requests a minute',
     ],
+    byAgreement: false,
   },
   starter: {
     key: 'starter',
@@ -115,6 +121,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
       'Limit a person to a site (location scoping)',
       'API: 120 requests a minute',
     ],
+    byAgreement: false,
   },
   pro: {
     key: 'pro',
@@ -133,6 +140,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
       'SAML single sign-on as a paid add-on',
       'API: 600 requests a minute',
     ],
+    byAgreement: false,
   },
   enterprise: {
     key: 'enterprise',
@@ -153,6 +161,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
       'Named contact and onboarding',
       'API rate by agreement',
     ],
+    byAgreement: true,
   },
 };
 

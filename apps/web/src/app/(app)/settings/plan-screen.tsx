@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, CreditCard } from 'lucide-react';
+import { Check, CreditCard, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { planWarningLines, UsageMeter } from '@/components/plan/plan-banner';
@@ -180,6 +180,7 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
   };
 
   const offers = plan.offers;
+  const currentRank = offers.findIndex((o) => o.key === plan.plan.key);
   return (
     <section
       aria-labelledby="plan-upgrade"
@@ -202,40 +203,86 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
         message={error ? `${t('plan.changeFailed')} ${uiErrorText(t, error)}` : null}
         requestId={error?.requestId}
       />
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {offers.map((offer) => {
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {offers.map((offer, rank) => {
           const current = offer.key === plan.plan.key;
+          const bigger = rank > currentRank;
+          const over = current || bigger ? [] : overLimits(offer, plan.usage);
+          const canBuy = offer.checkout && plan.checkout_available;
+          const overId = `plan-offer-${offer.key}-over`;
           return (
             <li
               key={offer.key}
-              className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4"
+              className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4"
               data-testid={`plan-offer-${offer.key}`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-base font-semibold text-text">{offer.name}</h4>
-                {current ? <Badge tone="primary">{t('plan.yourPlan')}</Badge> : null}
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-lg font-semibold text-text">{offer.name}</h4>
+                  {current ? <Badge tone="primary">{t('plan.yourPlan')}</Badge> : null}
+                </div>
+                {offer.price ? (
+                  <p className="text-base font-medium text-text" data-testid="plan-offer-price">
+                    {offer.price}
+                  </p>
+                ) : (
+                  <p className="text-sm text-muted" data-testid="plan-offer-price">
+                    {t('plan.offer.priceSoon')}
+                  </p>
+                )}
               </div>
-              {offer.price ? <p className="text-base text-text">{offer.price}</p> : null}
-              <p className="text-sm text-muted">
-                {offer.limits.assets === null
-                  ? t('plan.offerUnlimited')
-                  : t('plan.offerLimit', { count: formatNumber(offer.limits.assets) })}
-              </p>
-              <div className="mt-auto pt-2">
-                {current ? null : offer.key === 'enterprise' ? (
+              <ul
+                aria-label={t('plan.offer.includesLabel', { name: offer.name })}
+                className="flex flex-col gap-1.5"
+                data-testid={`plan-offer-${offer.key}-features`}
+              >
+                {offerFeatures(offer, t, formatNumber).map((line) => (
+                  <li key={line} className="flex items-start gap-2 text-sm text-text">
+                    <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+                    {line}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-auto flex flex-col gap-2 pt-2">
+                {over.length > 0 ? (
+                  <div
+                    id={overId}
+                    className="flex items-start gap-2 rounded-md bg-warning-subtle p-2 text-sm text-warning-text"
+                    data-testid={overId}
+                  >
+                    <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    <div className="flex flex-col gap-0.5">
+                      {over.map((o) => (
+                        <p key={o.type}>
+                          {t(`plan.offer.over${o.type}`, {
+                            used: formatNumber(o.used),
+                            limit: formatNumber(o.limit),
+                            plan: offer.name,
+                          })}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {current ? null : offer.by_agreement ? (
                   <p className="text-sm text-muted">
                     <span className="block font-medium text-text">{t('plan.contactUs')}</span>
                     {t('plan.enterpriseHint')}
                   </p>
-                ) : offer.checkout && plan.checkout_available ? (
+                ) : canBuy ? (
                   <Button
-                    variant="primary"
+                    variant={bigger ? 'primary' : 'secondary'}
                     loading={busy === offer.key}
-                    disabled={busy !== null}
+                    disabled={busy !== null || over.length > 0}
+                    aria-describedby={over.length > 0 ? overId : undefined}
                     onClick={() => void choose(offer)}
                   >
-                    {t('plan.choose', { name: offer.name })}
+                    {t(bigger ? 'plan.offer.upgradeTo' : 'plan.offer.moveTo', { name: offer.name })}
                   </Button>
+                ) : !bigger ? (
+                  <p className="text-sm text-muted">
+                    {t('plan.offer.moveByContact', { name: offer.name })}
+                  </p>
                 ) : null}
               </div>
             </li>
@@ -244,4 +291,63 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
       </ul>
     </section>
   );
+}
+
+type Translate = ReturnType<typeof useI18n>['t'];
+
+/** What a plan includes, in plain words, from the plan's own data (the API's `PlanOffer`). */
+function offerFeatures(
+  offer: PlanOffer,
+  t: Translate,
+  formatNumber: (n: number) => string,
+): string[] {
+  const lines: string[] = [];
+  const { assets, licenses, users } = offer.limits;
+  lines.push(
+    assets === null
+      ? t('plan.offer.assetsUnlimited')
+      : t(offer.by_agreement ? 'plan.offer.assetsAgreement' : 'plan.offer.assets', {
+          count: formatNumber(assets),
+        }),
+  );
+  lines.push(
+    licenses === null
+      ? t('plan.offer.licensesUnlimited')
+      : t('plan.offer.licenses', { count: formatNumber(licenses) }),
+  );
+  lines.push(
+    users === null
+      ? t('plan.offer.usersUnlimited')
+      : t('plan.offer.users', { count: formatNumber(users) }),
+  );
+  if (offer.features.location_scoping) lines.push(t('plan.offer.siteRoles'));
+  if (offer.features.saml) lines.push(t('plan.offer.samlIncluded'));
+  else if (offer.addons_allowed.includes('saml')) lines.push(t('plan.offer.samlAddon'));
+  lines.push(
+    offer.api_requests_per_minute === null
+      ? t('plan.offer.apiAgreement')
+      : t('plan.offer.api', { count: formatNumber(offer.api_requests_per_minute) }),
+  );
+  if (offer.by_agreement) lines.push(t('plan.offer.customLimits'), t('plan.offer.invoiced'));
+  return lines;
+}
+
+interface OverLimit {
+  /** The suffix of the message key: `Assets`, `Users` or `Licenses`. */
+  type: 'Assets' | 'Users' | 'Licenses';
+  used: number;
+  limit: number;
+}
+
+/** The limits of a smaller plan the organisation is over now (needs the usage: Administrators only). */
+function overLimits(offer: PlanOffer, usage: OrganisationPlan['usage']): OverLimit[] {
+  if (!usage) return [];
+  const out: OverLimit[] = [];
+  const check = (type: OverLimit['type'], used: number, limit: number | null) => {
+    if (limit !== null && used > limit) out.push({ type, used, limit });
+  };
+  check('Assets', usage.active_assets, offer.limits.assets);
+  check('Users', usage.users, offer.limits.users);
+  check('Licenses', usage.licenses, offer.limits.licenses);
+  return out;
 }

@@ -8,8 +8,8 @@ import { PlanScreen } from './plan-screen';
 
 vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
 
-function setMockPlan(plan: Record<string, unknown>) {
-  window.localStorage.setItem('at-mock-plan', JSON.stringify({ plan }));
+function setMockPlan(plan: Record<string, unknown>, extra: Record<string, unknown> = {}) {
+  window.localStorage.setItem('at-mock-plan', JSON.stringify({ plan, ...extra }));
 }
 
 describe('Settings > Plan and billing (ED-77)', () => {
@@ -38,9 +38,109 @@ describe('Settings > Plan and billing (ED-77)', () => {
     // prices are not decided (F-23): no price on any card
     expect(screen.queryByText(/[$€£₹]\s?\d/)).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
-    await userEvent.click(screen.getByRole('button', { name: 'Choose Starter' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Upgrade to Starter' }));
     expect(await screen.findByRole('heading', { name: 'Starter plan' })).toBeVisible();
     expect(screen.getByText('Paid by card')).toBeVisible();
+  });
+
+  it('every card lists what the plan includes, from the plan data', async () => {
+    setMockPlan({ key: 'free', assetsInUse: 10 });
+    seedSession();
+    renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    const lines = (key: string) =>
+      within(screen.getByTestId(`plan-offer-${key}-features`))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent);
+    expect(lines('free')).toEqual([
+      'Up to 250 active assets',
+      'Up to 25 software licences',
+      'Unlimited users',
+      'API: 60 requests a minute',
+    ]);
+    expect(lines('starter')).toEqual([
+      'Up to 500 active assets',
+      'Unlimited software licences',
+      'Unlimited users',
+      'Limit a person to a site',
+      'API: 120 requests a minute',
+    ]);
+    expect(lines('pro')).toContain('SAML single sign-on as an add-on');
+    expect(lines('pro')).toContain('API: 600 requests a minute');
+    expect(lines('enterprise')).toEqual([
+      '10,000 active assets or more, by agreement',
+      'Unlimited software licences',
+      'Unlimited users',
+      'Limit a person to a site',
+      'SAML single sign-on included',
+      'API rate by agreement',
+      'Custom limits',
+      'Invoiced, with contract terms',
+    ]);
+  });
+
+  it('no price is decided: Price coming soon on every card; a price from the data is shown as it is', async () => {
+    setMockPlan({ key: 'free', assetsInUse: 10 });
+    seedSession();
+    const first = renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    const prices = screen.getAllByTestId('plan-offer-price');
+    expect(prices).toHaveLength(4);
+    prices.forEach((p) => expect(p).toHaveTextContent('Price coming soon'));
+    first.unmount();
+    setMockPlan({ key: 'free', assetsInUse: 10 }, { prices: { starter: 'GBP 4 a user' } });
+    renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    expect(
+      within(screen.getByTestId('plan-offer-starter')).getByTestId('plan-offer-price'),
+    ).toHaveTextContent('GBP 4 a user');
+    expect(
+      within(screen.getByTestId('plan-offer-pro')).getByText('Price coming soon'),
+    ).toBeVisible();
+  });
+
+  it('the current plan has the badge and no button; bigger plans say Upgrade, Enterprise says Contact us', async () => {
+    setMockPlan({ key: 'starter', assetsInUse: 10 });
+    seedSession();
+    renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    const starter = screen.getByTestId('plan-offer-starter');
+    expect(within(starter).getByText('Your plan')).toBeVisible();
+    expect(within(starter).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upgrade to Pro' })).toBeEnabled();
+    const enterprise = screen.getByTestId('plan-offer-enterprise');
+    expect(within(enterprise).getByText('Contact us')).toBeVisible();
+    expect(within(enterprise).queryByRole('button')).not.toBeInTheDocument();
+    // Free cannot be bought: it says so instead of a button
+    expect(
+      within(screen.getByTestId('plan-offer-free')).getByText('To move to Free, contact us.'),
+    ).toBeVisible();
+  });
+
+  it('a smaller plan the organisation is over says why and its button is disabled', async () => {
+    setMockPlan({ key: 'pro', assetsInUse: 1200 });
+    seedSession();
+    renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    const starter = screen.getByTestId('plan-offer-starter');
+    expect(
+      within(starter).getByText('You have 1,200 active assets; Starter allows 500.'),
+    ).toBeVisible();
+    const button = within(starter).getByRole('button', { name: 'Move to Starter' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('You have 1,200 active assets; Starter allows 500.');
+    // Pro is the current plan: no warning on it
+    expect(screen.queryByTestId('plan-offer-pro-over')).not.toBeInTheDocument();
+  });
+
+  it('a smaller plan the organisation fits is a Move button that works', async () => {
+    setMockPlan({ key: 'pro', assetsInUse: 300 });
+    seedSession();
+    renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    expect(screen.queryByTestId('plan-offer-starter-over')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Move to Starter' }));
+    expect(await screen.findByRole('heading', { name: 'Starter plan' })).toBeVisible();
   });
 
   it('an invoiced plan is managed by the account manager: no card form, no buttons', async () => {
@@ -54,7 +154,7 @@ describe('Settings > Plan and billing (ED-77)', () => {
     renderApp(<PlanScreen />);
     expect(await screen.findByText('Your plan is managed by your account manager.')).toBeVisible();
     expect(screen.queryByTestId('plan-offers')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Choose/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Upgrade to|Move to)/ })).not.toBeInTheDocument();
     expect(screen.getByText('Invoiced by us')).toBeVisible();
     expect(screen.getByText(/^Ends /)).toBeVisible();
   });
@@ -68,6 +168,6 @@ describe('Settings > Plan and billing (ED-77)', () => {
         'Online payment is not available yet. Contact us to change your plan.',
       ),
     ).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^Choose/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Upgrade to|Move to)/ })).not.toBeInTheDocument();
   });
 });

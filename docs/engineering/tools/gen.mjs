@@ -4675,8 +4675,12 @@ S_.Me.required.push('mfa_policy');
     price: nstr({ description: 'The list price as the screens show it, once prices are decided (founder decision F-23); `null` until then, and the screens show no price.' }),
     limits: S('PlanLimits'),
     includes: arr(str(), { description: 'What the plan includes, one line each.' }),
+    features: S('PlanFeatures'),
+    addons_allowed: arr(en(['saml']), { maxItems: 1, description: 'Add-ons an operator may switch on for the plan (`saml` on Pro).' }),
+    api_requests_per_minute: { type: ['integer', 'null'], minimum: 1, description: 'API requests a minute the plan allows (ED-75); `null` = by agreement (Enterprise).' },
+    by_agreement: bool({ description: 'Limits, price and terms are agreed with us (Enterprise): the screen says "Contact us" and offers no checkout.' }),
     checkout: bool({ description: 'Can be bought with a card through `POST /v1/plan/checkout` (Starter, Pro).' }),
-  }, ['key', 'name', 'price', 'limits', 'includes', 'checkout']);
+  }, ['key', 'name', 'price', 'limits', 'includes', 'features', 'addons_allowed', 'api_requests_per_minute', 'by_agreement', 'checkout']);
   S_.PlanContract = obj({
     start: ndate({ description: 'Contract start (operator-managed plans).' }),
     end: ndate({ description: 'Contract end, inclusive. Operators get a reminder 30 and 7 days before it.' }),

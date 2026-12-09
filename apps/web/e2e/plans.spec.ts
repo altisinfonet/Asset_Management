@@ -43,7 +43,7 @@ test.describe('Plan and billing', () => {
     await expect(page.getByText(/Placeholder checkout: no payment is taken/)).toBeVisible();
     await settled(page);
     expect(await violations(page)).toEqual([]);
-    await page.getByRole('button', { name: 'Choose Starter' }).click();
+    await page.getByRole('button', { name: 'Upgrade to Starter' }).click();
     await expect(page.getByRole('heading', { name: 'Starter plan' })).toBeVisible();
     await expect(page.getByText('Paid by card')).toBeVisible();
   });
@@ -70,11 +70,111 @@ test.describe('Plan and billing', () => {
     ).toHaveCount(1);
   });
 
+  test('the cards list what each plan includes; no price is decided, so Price coming soon', async ({
+    page,
+  }) => {
+    await mockPlan(page, { plan: { key: 'free', assetsInUse: 10 } });
+    await gotoApp(page, '/settings/plan');
+    const free = page.getByTestId('plan-offer-free');
+    await expect(free.getByText('Up to 250 active assets')).toBeVisible();
+    await expect(free.getByText('Up to 25 software licences')).toBeVisible();
+    await expect(free.getByText('API: 60 requests a minute')).toBeVisible();
+    await expect(free.getByText('Your plan')).toBeVisible();
+    await expect(free.getByRole('button')).toHaveCount(0);
+    const pro = page.getByTestId('plan-offer-pro');
+    await expect(pro.getByText('SAML single sign-on as an add-on')).toBeVisible();
+    await expect(pro.getByText('Limit a person to a site')).toBeVisible();
+    await expect(pro.getByRole('button', { name: 'Upgrade to Pro' })).toBeEnabled();
+    const enterprise = page.getByTestId('plan-offer-enterprise');
+    await expect(enterprise.getByText('Invoiced, with contract terms')).toBeVisible();
+    await expect(enterprise.getByText('Contact us')).toBeVisible();
+    const prices = page.getByTestId('plan-offer-price');
+    await expect(prices).toHaveCount(4);
+    for (const text of await prices.allTextContents()) expect(text).toBe('Price coming soon');
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test('a price from the plan data is shown as it is', async ({ page }) => {
+    await mockPlan(page, {
+      plan: { key: 'free', assetsInUse: 10 },
+      prices: { starter: 'GBP 4 a user a month' },
+    });
+    await gotoApp(page, '/settings/plan');
+    await expect(page.getByTestId('plan-offer-starter').getByTestId('plan-offer-price')).toHaveText(
+      'GBP 4 a user a month',
+    );
+    await expect(page.getByTestId('plan-offer-pro').getByTestId('plan-offer-price')).toHaveText(
+      'Price coming soon',
+    );
+  });
+
+  test('moving to a smaller plan the organisation is over: a warning on the card and the button is off', async ({
+    page,
+  }) => {
+    await mockPlan(page, { plan: { key: 'pro', assetsInUse: 1200 } });
+    await gotoApp(page, '/settings/plan');
+    const starter = page.getByTestId('plan-offer-starter');
+    await expect(
+      starter.getByText('You have 1,200 active assets; Starter allows 500.'),
+    ).toBeVisible();
+    await expect(starter.getByRole('button', { name: 'Move to Starter' })).toBeDisabled();
+    await expect(page.getByTestId('plan-offer-pro').getByText('Your plan')).toBeVisible();
+    await expect(page.getByTestId('plan-offer-pro').getByRole('button')).toHaveCount(0);
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const [name, width] of [
+      ['wide', 1280],
+      ['tablet', 768],
+      ['phone', 390],
+    ] as const) {
+      test(`the cards line up and stay inside the page: ${scheme}, ${name} (${width}px)`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height: 1000 });
+        await mockPlan(page, { plan: { key: 'pro', assetsInUse: 1200 } });
+        await gotoApp(page, '/settings/plan');
+        await expect(page.getByTestId('plan-offer-starter')).toBeVisible();
+        await settled(page);
+        const boxes = await Promise.all(
+          ['free', 'starter', 'pro', 'enterprise'].map((k) =>
+            page.getByTestId(`plan-offer-${k}`).boundingBox(),
+          ),
+        );
+        const rows = new Map<number, number[]>();
+        boxes.forEach((b, i) => {
+          if (!b) throw new Error('card not laid out');
+          const row = rows.get(Math.round(b.y)) ?? [];
+          row.push(i);
+          rows.set(Math.round(b.y), row);
+        });
+        // 4 across, 2 on a tablet, 1 on a phone; the cards of a row are as tall as each other
+        expect([...rows.values()].map((r) => r.length)).toEqual(
+          width >= 1280 ? [4] : width >= 640 ? [2, 2] : [1, 1, 1, 1],
+        );
+        for (const row of rows.values()) {
+          const heights = row.map((i) => Math.round(boxes[i]!.height));
+          expect(new Set(heights).size).toBe(1);
+        }
+        const scroll = await page.evaluate(() => ({
+          client: document.documentElement.clientWidth,
+          scroll: document.documentElement.scrollWidth,
+        }));
+        expect(scroll.scroll).toBeLessThanOrEqual(scroll.client);
+        expect(await violations(page)).toEqual([]);
+      });
+    }
+  }
+
   test('an invoiced plan is managed by the account manager', async ({ page }) => {
     await mockPlan(page, { plan: { key: 'pro', payment: 'invoiced', contractEnd: '2027-12-31' } });
     await gotoApp(page, '/settings/plan');
     await expect(page.getByText('Your plan is managed by your account manager.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Choose/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Upgrade to|Move to)/ })).toHaveCount(0);
   });
 });
 

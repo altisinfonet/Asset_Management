@@ -24365,6 +24365,13 @@ paths:
                       licenses: 1
                     includes:
                       - Example include
+                    features:
+                      location_scoping: true
+                      saml: true
+                    addons_allowed:
+                      - saml
+                    api_requests_per_minute: 3
+                    by_agreement: true
                     checkout: true
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -24467,6 +24474,13 @@ paths:
                       licenses: 1
                     includes:
                       - Example include
+                    features:
+                      location_scoping: true
+                      saml: true
+                    addons_allowed:
+                      - saml
+                    api_requests_per_minute: 3
+                    by_agreement: true
                     checkout: true
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -45948,6 +45962,25 @@ components:
           items:
             type: string
           description: What the plan includes, one line each.
+        features:
+          $ref: "#/components/schemas/PlanFeatures"
+        addons_allowed:
+          type: array
+          items:
+            type: string
+            enum:
+              - saml
+          maxItems: 1
+          description: Add-ons an operator may switch on for the plan (`saml` on Pro).
+        api_requests_per_minute:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          description: API requests a minute the plan allows (ED-75); `null` = by agreement (Enterprise).
+        by_agreement:
+          type: boolean
+          description: 'Limits, price and terms are agreed with us (Enterprise): the screen says "Contact us" and offers no checkout.'
         checkout:
           type: boolean
           description: Can be bought with a card through `POST /v1/plan/checkout` (Starter, Pro).
@@ -45957,6 +45990,10 @@ components:
         - price
         - limits
         - includes
+        - features
+        - addons_allowed
+        - api_requests_per_minute
+        - by_agreement
         - checkout
     PlanContract:
       type: object

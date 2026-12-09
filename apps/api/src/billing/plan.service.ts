@@ -72,6 +72,10 @@ function offers() {
       price: p.price,
       limits: { ...p.limits },
       includes: [...p.includes],
+      features: { ...p.features },
+      addons_allowed: [...p.addonsAllowed],
+      api_requests_per_minute: p.apiRequestsPerMinute,
+      by_agreement: p.byAgreement,
       checkout: key === 'starter' || key === 'pro',
     };
   });

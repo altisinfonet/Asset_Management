@@ -150,6 +150,22 @@ dependency-free (Node 22+, global `fetch`): `PERF_CONNECTIONS` (default 10) conc
 | `GET /v1/assets?q=` (search)      | < 200 ms                   | backlog 9.3                    | enforced; p95 89 ms measured locally                                    |
 | `GET /v1/assets?tag=` (tag lookup)| < 150 ms                   | backlog 9.3                    | enforced; p95 56 ms measured locally                                    |
 
+**M5 operations (M5-QA-01, AUDIT B.76).** `perf-seed.sh` also seeds the M5 data model (`PERF_M5=1`, the default:
+`scripts/ci/perf-seed-m5.sql` per tenant: places for the PERF assets, 3,000 people, 10,000 open and 20,000 returned
+check-outs, 5,000 repairs, 5,000 licences with 10 active seats each on people and assets, a year of asset history
+(2 x 200,000) and audit log (2 x 300,000), 100,000 deliveries of one webhook endpoint of Acme), and the budgets file
+measures 51 endpoints: scan resolve (150 ms) and global search (200 ms); the licence list, its sort, search and
+seat filters and the seat lists (300 / 500 / 200 ms, ED-66); the 11 reports' first pages, two with totals, and the
+Reports overview for 7 days, 30 days, 90 days, 12 months and 12 months by day (500 ms, ED-72); the five dashboard
+widgets (500 ms); the audit log list, its filters and facets (300 / 500 ms); the webhook delivery log with its filters
+(300 ms); and three reads with an API key (the same budgets as with a session). Each entry names its principal
+(`as`: `viewer`, `manager` = the demo Asset manager, `owner` = the demo Owner signed in with the demo TOTP secret,
+`apikey` = a key the owner creates for the run and revokes at the end). The reports and the overview run with
+**2 connections** (`connections` in the budgets file): their budget is per request and each statement reads the
+whole organisation, so 10 at once measure the runner's CPUs (B.76: p95 0.8-1.2 s with Postgres capped at 4 CPUs,
+0.17-0.23 s at 2 connections). The workflow starts the stack with `RATE_LIMIT_PER_MINUTE=1000000` so the API-key
+entries are not answered `429` (the limiter still counts each request). `PERF_ONLY=<regex>` runs a subset.
+
 The later budgets of the backlog (check-out, scan resolve, the 500-label PDF, import throughput and dry run,
 and a location-scoped user's access) are measured in process by M2-OPS-01, see the next section.
 The backlog measures on **two tenants of 50,000 assets each**: `scripts/ci/perf-seed.sh` inserts them (one
@@ -161,8 +177,8 @@ laptop use `PERF_BUDGET_SCALE=2`; never in CI.
 Local run:
 
 ```bash
-COMPOSE_PROJECT=atperf KEEP_STACK=1 scripts/ci/compose-smoke.sh
-COMPOSE_PROJECT=atperf scripts/ci/perf-seed.sh                       # 2 x 50,000 (PERF_ASSETS=2000 for a quick run)
+RATE_LIMIT_PER_MINUTE=1000000 COMPOSE_PROJECT=atperf KEEP_STACK=1 scripts/ci/compose-smoke.sh
+COMPOSE_PROJECT=atperf scripts/ci/perf-seed.sh                       # 2 x 50,000 + M5 data (PERF_ASSETS=2000 PERF_M5=0 for a quick run)
 PERF_REQUIRE_REGISTRY=1 PERF_BASE_URL=http://127.0.0.1:3000 node scripts/ci/perf-check.mjs
 docker compose -f docker-compose.yml -f docker/compose.ci.yml -p atperf down -v
 ```

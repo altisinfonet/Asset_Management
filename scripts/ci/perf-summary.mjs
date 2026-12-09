@@ -63,6 +63,30 @@ if (stocktake) {
     '',
   );
 } else lines.push('stocktake-perf.json: not written', '');
+// M5-QA-01 (AUDIT B.76): the M5 suites (reports, dashboard and overview, ED-72; licences, ED-66)
+const reports = read('reports-perf.json');
+if (reports) {
+  lines.push(
+    `Reports, dashboard and overview (M5-RPT, ED-72): ${reports.assets.toLocaleString('en')} assets x 2 tenants, ` +
+      `${reports.samples} samples (budget 500 ms, ${reports.enforce ? 'enforced' : 'recorded only'})`,
+    '',
+    '| Measurement | p50 ms | p95 ms | max ms |',
+    '| --- | ---: | ---: | ---: |',
+    ...reports.results.map((s) => `| ${s.name} | ${s.p50} | ${s.p95} | ${s.max} |`),
+    '',
+  );
+} else lines.push('reports-perf.json: not written', '');
+const licenses = read('licenses-perf.json');
+if (licenses) {
+  lines.push(
+    `Licences (M5-LIC, ED-66): ${licenses.licenses.toLocaleString('en')} licences, ${licenses.seats.toLocaleString('en')} seats: ${Object.entries(
+      licenses.results,
+    )
+      .map(([k, v]) => `${k} ${v}`)
+      .join(', ')} (${licenses.enforce ? 'enforced' : 'recorded only'})`,
+    '',
+  );
+} else lines.push('licenses-perf.json: not written', '');
 
 const text = `${lines.join('\n')}\n`;
 process.stdout.write(text);

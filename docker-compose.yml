@@ -64,6 +64,10 @@ services:
     image: postgres:18
     # max_connections: the e2e suite in DIRECT mode keeps up to six test files with their pools open at once.
     command: ['postgres', '-c', 'max_connections=300']
+    # Parallel queries share memory through /dev/shm, which Docker caps at 64 MB: ten report requests at once on
+    # 50,000 assets ran out of it ("could not resize shared memory segment ... No space left on device", HTTP 500;
+    # M5-QA-01, AUDIT B.76). A limit, not a reservation: tmpfs uses only what the queries need.
+    shm_size: 512mb
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: dev

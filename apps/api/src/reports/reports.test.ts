@@ -8,7 +8,8 @@ import {
   reportSortTerms,
   unknownReportParams,
 } from './engine.js';
-import { mayRun } from './reports.service.js';
+import { REPORT_EXPORT_PAGE_ROWS, mayRun, withHashJoins } from './reports.service.js';
+import type { Tx } from '../tenancy/index.js';
 import { ApiProblem } from '../platform/index.js';
 
 /** M5-RPT-01..04 (ED-72): the report catalogue and the engine, without a database. */
@@ -155,5 +156,37 @@ describe('report catalogue', () => {
     expect(exportCell(day, { purchase_date: d }, true)).toEqual({ date: d, dateOnly: true });
     const flag = def.columns.find((c) => c.key === 'fully_depreciated')!;
     expect(exportCell(flag, { fully_depreciated: true }, false)).toBe('yes');
+  });
+});
+
+/** M5-QA-01 (AUDIT B.76): the nested-loop switch around report statements and the export page size. */
+describe('report statements', () => {
+  function fakeTx() {
+    const sent: string[] = [];
+    const trx = {
+      $executeRaw: (parts: TemplateStringsArray) => {
+        sent.push(parts.join(''));
+        return Promise.resolve(0);
+      },
+    } as unknown as Tx;
+    return { trx, sent };
+  }
+
+  it('turns nested loops off for the statements and back on after them', async () => {
+    const { trx, sent } = fakeTx();
+    expect(await withHashJoins(trx, () => Promise.resolve(42))).toBe(42);
+    expect(sent).toEqual(['set local enable_nestloop = off', 'set local enable_nestloop = on']);
+  });
+
+  it('lets the real error of a failed statement through and sends nothing after it', async () => {
+    const { trx, sent } = fakeTx();
+    const failure = new Error('could not resize shared memory segment');
+    await expect(withHashJoins(trx, () => Promise.reject(failure))).rejects.toBe(failure);
+    // a statement after the failure would fail with 25P02 (transaction aborted) and hide this error
+    expect(sent).toEqual(['set local enable_nestloop = off']);
+  });
+
+  it('reads an export in pages of 5,000 rows', () => {
+    expect(REPORT_EXPORT_PAGE_ROWS).toBe(5_000);
   });
 });

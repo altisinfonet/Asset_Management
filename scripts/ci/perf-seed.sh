@@ -10,11 +10,20 @@
 #   COMPOSE_PROJECT   compose project of the running stack      (default: ci-perf)
 #   PERF_ASSETS       assets per tenant                         (default: 50000)
 #   PERF_TENANTS      space separated demo tenant slugs         (default: "acme globex")
+#   PERF_M5           1 = also the M5 data model (scripts/ci/perf-seed-m5.sql), 0 = assets only (default: 1)
+#   PERF_LICENSES     licences per tenant, 10 active seats each  (default: 5000)
+#   PERF_AUDIT        audit log rows per tenant, over 12 months  (default: 300000)
+#   PERF_HISTORY      asset history rows per tenant              (default: 200000)
+#   PERF_DELIVERIES   webhook deliveries of one endpoint of the FIRST tenant (default: 100000)
 #
 # One INSERT .. SELECT generate_series per tenant, run as the Postgres superuser inside the postgres
 # container (RLS does not apply to it, so every row carries its tenant_id explicitly). It reuses the
 # tenant's own demo categories, models, vendors and status labels, so the rows are valid registry data.
 # Idempotent: tags are `PERF-000001 ...`; a second run adds nothing (it tops up to PERF_ASSETS).
+# M5-QA-01 (AUDIT B.76): with PERF_M5=1 each tenant also gets places for the PERF assets, 3,000 people, 10,000 open
+# and 20,000 returned check-outs, 5,000 repairs, PERF_LICENSES licences with 10 active seats each (people and assets),
+# a year of asset history and audit log (2 x 300,000 = 600,000 audit rows) and, in the first tenant, one webhook
+# endpoint with PERF_DELIVERIES deliveries.
 # Ends with VACUUM ANALYZE so the planner statistics are those of a settled table.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -23,6 +32,11 @@ cd "$(dirname "$0")/../.."
 PROJECT="${COMPOSE_PROJECT:-ci-perf}"
 N="${PERF_ASSETS:-50000}"
 TENANTS="${PERF_TENANTS:-acme globex}"
+M5="${PERF_M5:-1}"
+LICENSES="${PERF_LICENSES:-5000}"
+AUDIT="${PERF_AUDIT:-300000}"
+HISTORY="${PERF_HISTORY:-200000}"
+DELIVERIES="${PERF_DELIVERIES:-100000}"
 compose() { docker compose -p "$PROJECT" "$@"; }
 psql_() { compose exec -T postgres psql -U postgres -d app -v ON_ERROR_STOP=1 -X -q "$@"; }
 
@@ -64,8 +78,23 @@ select gen_random_uuid(), :'tenant'::uuid,
 SQL
 done
 
+if [ "$M5" = "1" ]; then
+  first=1
+  for slug in $TENANTS; do
+    tenant="$(psql_ -At -c "select tenant_id from identity.tenant_directory where slug = '$slug'")"
+    d=0; [ "$first" = "1" ] && d="$DELIVERIES"; first=0
+    echo "[perf-seed] $slug: M5 data model ($LICENSES licences, $AUDIT audit rows, $HISTORY history rows, $d deliveries)"
+    psql_ -v tenant="$tenant" -v licenses="$LICENSES" -v audit="$AUDIT" -v history="$HISTORY" -v deliveries="$d"       < scripts/ci/perf-seed-m5.sql
+  done
+fi
+
 echo "[perf-seed] analyzing"
 psql_ -c 'vacuum (analyze) app.asset' -c 'vacuum (analyze) app.asset_model' -c 'vacuum (analyze) app.status_label'
+if [ "$M5" = "1" ]; then
+  for t in person assignment maintenance_record license license_seat asset_history audit_log webhook_delivery webhook_endpoint; do
+    psql_ -c "vacuum (analyze) app.$t"
+  done
+fi
 for slug in $TENANTS; do
   c="$(psql_ -At -c "select count(*) from app.asset a join identity.tenant_directory d on d.tenant_id = a.tenant_id where d.slug = '$slug' and a.asset_tag like 'PERF-%'")"
   echo "[perf-seed] $slug: $c perf assets"

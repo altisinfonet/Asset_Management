@@ -1474,7 +1474,7 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E5.7 Quality and partners
 
 - **M5-QA-01** - Performance regression pass. Size: S - Owner: Claude - Deps: M5-RPT-03, M5-LIC-02
-  - [ ] Nightly perf budgets (list, search, scan, reports, dashboard) re-run on the full data model with 2 x 50k assets and 5k licences; regressions fixed or budgets consciously amended.
+  - [x] Nightly perf budgets (list, search, scan, reports, dashboard) re-run on the full data model with 2 x 50k assets and 5k licences; regressions fixed or budgets consciously amended. (2026-12-09, unreleased, in 0.5.6; AUDIT B.76: 51 endpoints incl. licences, the 11 reports, the overview, widgets, audit log, delivery log and API keys, pooled and direct, all within budget; fixed: reports answering 500 under concurrent load (Postgres `/dev/shm`), the real error hidden behind `25P02`, report exports 3x faster; the reports and the overview measured at 2 connections in the nightly, budgets unchanged; no migration.)
 - **M5-BUF-01** - Partner feedback buffer. Size: L - Owner: Both - Deps: M4-SHA-05
   - [ ] Reserved capacity (about 20% of the milestone) for defects and top-voted requests from design partners; each release to the Cloud beta ships with notes.
 - **M5-UX-01** - M5 founder acceptance. Size: S - Owner: Founder - Deps: all M5 stories

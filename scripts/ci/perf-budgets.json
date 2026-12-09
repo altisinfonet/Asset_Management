@@ -1,5 +1,5 @@
 {
-  "$comment": "Performance budgets (docs/05_backlog.md section 9.3, M1-CI-05; docs/engineering/ci.md). p95 server-side latency in ms under PERF_CONNECTIONS concurrent connections. `requires: registry` entries are SKIPPED (not failed) while the route answers 404/405 or the seeded data is missing, unless PERF_REQUIRE_REGISTRY=1 (set it once M1-REG-07/08 have landed). `health` is a proposed budget of this repo (not in the backlog): the liveness-plus-DB-round-trip endpoint through PgBouncer.",
+  "$comment": "Performance budgets (docs/05_backlog.md section 9.3, M1-CI-05; docs/engineering/ci.md). p95 server-side latency in ms under PERF_CONNECTIONS concurrent connections. `requires: registry` entries are SKIPPED (not failed) while the route answers 404/405 or the seeded data is missing, unless PERF_REQUIRE_REGISTRY=1 (set it once M1-REG-07/08 have landed). `health` is a proposed budget of this repo (not in the backlog): the liveness-plus-DB-round-trip endpoint through PgBouncer. M5-QA-01 (AUDIT B.76): the M5 operations (`requires: m5`, seeded by perf-seed.sh with PERF_M5=1: 5,000 licences per tenant with seats on people and assets, a year of audit log (2 x 300,000) and asset history, 100,000 deliveries of one webhook endpoint). `as` picks the principal (viewer by default; manager = the demo Asset manager; owner = the demo Owner with TOTP; apikey = an API key of the owner, so the key lookup and the rate limiter are measured). Budgets of the reports, dashboard and overview: ED-72 (500 ms); licences: ED-66 / licenses-perf (list 300, filters 500, seats 200); audit log list and delivery log: lists of this repo (300 ms), audit filters and facets 500 ms (proposed in B.76). `connections` (optional) lowers PERF_CONNECTIONS for one endpoint: the reports and the overview are measured with 2 concurrent requests, because their budget (ED-72) is a per-request server-side time and each statement reads the whole organisation (about 0.3 CPU-seconds with its parallel workers at 50,000 assets); 10 at once measure the runner's CPU, not the report (B.76: p95 0.8-1.2 s with Postgres capped at 4 CPUs, 0.17-0.23 s at 2 connections on the same cap).",
   "endpoints": [
     {
       "name": "health",
@@ -45,6 +45,483 @@
       "p95Ms": 150,
       "maxErrorRate": 0,
       "requires": "registry"
+    },
+    {
+      "name": "scan-resolve",
+      "description": "GET /v1/scan/resolve?code=<tag> (the phone scan path; backlog budget p95 < 150 ms)",
+      "path": "/v1/scan/resolve?code={{assetTag}}",
+      "auth": true,
+      "p95Ms": 150,
+      "maxErrorRate": 0,
+      "requires": "registry"
+    },
+    {
+      "name": "global-search",
+      "description": "GET /v1/search?q=<tag> (global search; backlog budget p95 < 200 ms)",
+      "path": "/v1/search?q={{searchTerm}}",
+      "auth": true,
+      "p95Ms": 200,
+      "maxErrorRate": 0,
+      "requires": "registry"
+    },
+    {
+      "name": "license-list",
+      "description": "GET /v1/licenses, first page with the total (ED-66; 5,000 licences per tenant)",
+      "path": "/v1/licenses?limit=50&include_total=true",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 300,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "license-list-by-expiry",
+      "description": "GET /v1/licenses sorted by expiry",
+      "path": "/v1/licenses?limit=50&sort=expiration_date",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 300,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "license-over-assigned",
+      "description": "GET /v1/licenses?over_assigned=true with the total (seat counts per licence)",
+      "path": "/v1/licenses?limit=50&over_assigned=true&include_total=true",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "license-free-seats",
+      "description": "GET /v1/licenses?has_free_seats=true",
+      "path": "/v1/licenses?limit=50&has_free_seats=true",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "license-search",
+      "description": "GET /v1/licenses?q=<name>",
+      "path": "/v1/licenses?limit=50&q=PERF%20licence%2004",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 300,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "license-seats",
+      "description": "GET /v1/licenses/{id}/seats, every seat of one licence",
+      "path": "/v1/licenses/{{licenseId}}/seats?limit=50&state=all",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 200,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "person-license-seats",
+      "description": "GET /v1/people/{id}/license-seats (a person holding seats)",
+      "path": "/v1/people/{{seatPersonId}}/license-seats?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 200,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "asset-license-seats",
+      "description": "GET /v1/assets/{id}/license-seats (an asset holding seats)",
+      "path": "/v1/assets/{{seatAssetId}}/license-seats?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 200,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-inventory",
+      "description": "GET /v1/reports/inventory, first page (ED-72 budget 500 ms)",
+      "path": "/v1/reports/inventory?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-assets_by_location",
+      "description": "GET /v1/reports/assets_by_location, first page (ED-72 budget 500 ms)",
+      "path": "/v1/reports/assets_by_location?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-assets_by_assignee",
+      "description": "GET /v1/reports/assets_by_assignee, first page (ED-72 budget 500 ms)",
+      "path": "/v1/reports/assets_by_assignee?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-asset_aging",
+      "description": "GET /v1/reports/asset_aging, first page (ED-72 budget 500 ms)",
+      "path": "/v1/reports/asset_aging?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-warranty_expiry",
+      "description": "GET /v1/reports/warranty_expiry, first page (ED-72 budget 500 ms)",
+      "path": "/v1/reports/warranty_expiry?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-license_expiry",
+      "description": "GET /v1/reports/license_expiry, first page (ED-72 budget 500 ms)",
+      "path": "/v1/reports/license_expiry?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-checkout_history",
+      "description": "GET /v1/reports/checkout_history, first page (ED-72 budget 500 ms)",
+      "path": "/v1/reports/checkout_history?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-stocktake_variance",
+      "description": "GET /v1/reports/stocktake_variance, first page (ED-72 budget 500 ms)",
+      "path": "/v1/reports/stocktake_variance?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-cost_summary",
+      "description": "GET /v1/reports/cost_summary, first page (ED-72 budget 500 ms)",
+      "path": "/v1/reports/cost_summary?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-loaners_overdue",
+      "description": "GET /v1/reports/loaners_overdue, first page (ED-72 budget 500 ms)",
+      "path": "/v1/reports/loaners_overdue?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-depreciation",
+      "description": "GET /v1/reports/depreciation, first page (ED-72 budget 500 ms)",
+      "path": "/v1/reports/depreciation?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-inventory-total",
+      "description": "GET /v1/reports/inventory with the total",
+      "path": "/v1/reports/inventory?limit=50&include_total=true",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "report-depreciation-total",
+      "description": "GET /v1/reports/depreciation with the total",
+      "path": "/v1/reports/depreciation?limit=50&include_total=true",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "overview-7d",
+      "description": "GET /v1/reports/overview, 7 days by day (ED-72)",
+      "path": "/v1/reports/overview?from={{from7d}}",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "overview-30d",
+      "description": "GET /v1/reports/overview, the default 30 days by day",
+      "path": "/v1/reports/overview",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "overview-90d",
+      "description": "GET /v1/reports/overview, 90 days by week",
+      "path": "/v1/reports/overview?from={{from90d}}",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "overview-12m",
+      "description": "GET /v1/reports/overview, 12 months by month",
+      "path": "/v1/reports/overview?from={{from12m}}",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "overview-12m-by-day",
+      "description": "GET /v1/reports/overview, 12 months by day (the largest)",
+      "path": "/v1/reports/overview?from={{from12m}}&interval=day",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "dashboard-counts",
+      "description": "GET /v1/dashboard/counts (ED-72 budget 500 ms)",
+      "path": "/v1/dashboard/counts",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "dashboard-expiring",
+      "description": "GET /v1/dashboard/expiring (ED-72 budget 500 ms)",
+      "path": "/v1/dashboard/expiring",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "dashboard-overdue",
+      "description": "GET /v1/dashboard/overdue (ED-72 budget 500 ms)",
+      "path": "/v1/dashboard/overdue",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "dashboard-activity",
+      "description": "GET /v1/dashboard/activity (ED-72 budget 500 ms)",
+      "path": "/v1/dashboard/activity",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "dashboard-low-stock",
+      "description": "GET /v1/dashboard/low-stock (ED-72 budget 500 ms)",
+      "path": "/v1/dashboard/low-stock",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "audit-log",
+      "description": "GET /v1/audit-log, first page (ED-73; 2 x 300,000 entries over a year)",
+      "path": "/v1/audit-log?limit=50",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 300,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "audit-log-entity-type",
+      "description": "GET /v1/audit-log?entity_type=license",
+      "path": "/v1/audit-log?limit=50&entity_type=license",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "audit-log-action",
+      "description": "GET /v1/audit-log?action=person.archived",
+      "path": "/v1/audit-log?limit=50&action=person.archived",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "audit-log-actor-type",
+      "description": "GET /v1/audit-log?actor_type=api_key",
+      "path": "/v1/audit-log?limit=50&actor_type=api_key",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "audit-log-entity",
+      "description": "GET /v1/audit-log?entity_type=license&entity_id=<id> (the record drawer)",
+      "path": "/v1/audit-log?limit=50&entity_type=license&entity_id={{licenseId}}",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "audit-log-from-to",
+      "description": "GET /v1/audit-log?from=<30 days ago>&action=asset.updated",
+      "path": "/v1/audit-log?limit=50&action=asset.updated&from={{auditFrom}}",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "audit-log-facets",
+      "description": "GET /v1/audit-log/facets (loose index scans)",
+      "path": "/v1/audit-log/facets",
+      "auth": true,
+      "as": "manager",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "webhook-deliveries",
+      "description": "GET /v1/webhooks/{id}/deliveries, first page (100,000 deliveries)",
+      "path": "/v1/webhooks/{{webhookId}}/deliveries?limit=50",
+      "auth": true,
+      "as": "owner",
+      "p95Ms": 300,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "webhook-deliveries-dead",
+      "description": "GET /v1/webhooks/{id}/deliveries?status=dead",
+      "path": "/v1/webhooks/{{webhookId}}/deliveries?limit=50&status=dead",
+      "auth": true,
+      "as": "owner",
+      "p95Ms": 300,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "webhook-deliveries-event",
+      "description": "GET /v1/webhooks/{id}/deliveries?event_type=asset.checked_in",
+      "path": "/v1/webhooks/{{webhookId}}/deliveries?limit=50&event_type=asset.checked_in",
+      "auth": true,
+      "as": "owner",
+      "p95Ms": 300,
+      "maxErrorRate": 0,
+      "requires": "m5"
+    },
+    {
+      "name": "apikey-tag-lookup",
+      "description": "GET /v1/assets?tag=<tag> with an API key (key lookup + rate limiter; compare tag-lookup)",
+      "path": "/v1/assets?tag={{assetTag}}",
+      "auth": true,
+      "as": "apikey",
+      "p95Ms": 150,
+      "maxErrorRate": 0,
+      "requires": "registry"
+    },
+    {
+      "name": "apikey-asset-list",
+      "description": "GET /v1/assets?limit=50 with an API key (compare asset-list)",
+      "path": "/v1/assets?limit=50",
+      "auth": true,
+      "as": "apikey",
+      "p95Ms": 500,
+      "maxErrorRate": 0,
+      "requires": "registry"
+    },
+    {
+      "name": "apikey-report-inventory",
+      "description": "GET /v1/reports/inventory with an API key",
+      "path": "/v1/reports/inventory?limit=50",
+      "auth": true,
+      "as": "apikey",
+      "p95Ms": 500,
+      "connections": 2,
+      "maxErrorRate": 0,
+      "requires": "m5"
     }
   ]
 }

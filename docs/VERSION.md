@@ -46,6 +46,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.5.6) - M5 fixes and performance
 
+The fixes of the M5 checklist run (AUDIT B.75) and the M5 performance pass (M5-QA-01, AUDIT B.76).
+
 ### Changed
 
 - **The demo webhooks start paused** (founder 2026-12-09, after the M5 checklist run): their `.example` addresses
@@ -54,6 +56,25 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   resume to try)"; **Old CRM (retired)** stays paused after failures. Their delivery logs are unchanged. A demo
   organisation seeded on 2026-12-08 gets its two active demo endpoints paused once by the next
   `docker compose run --rm migrate`; an endpoint already resumed or edited is left alone.
+- The nightly performance job measures every M5 operation on 2 x 50,000 assets: `scripts/ci/perf-seed.sh` also seeds
+  the M5 data model (new `scripts/ci/perf-seed-m5.sql`: 5,000 licences per organisation with seats on people and
+  assets, a year of audit log and asset history, 100,000 webhook deliveries), and `scripts/ci/perf-budgets.json` grows
+  from 5 to 51 endpoints (scan resolve, global search, licences and seats, the 11 reports, the Reports overview, the
+  dashboard widgets, the audit log with filters and facets, the delivery log, reads with an API key).
+  `perf-check.mjs` signs in as the principal each entry names (Viewer, Asset manager, Owner with the demo TOTP
+  secret, or an API key it creates and revokes), takes `connections` per entry and `PERF_ONLY`; the reports and the
+  overview are measured with 2 connections (budgets unchanged, reason in B.76). `perf.yml` raises the rate limit of
+  its stack for the API-key entries and runs for up to 75 minutes; the job summary adds the reports and licence suites.
+- Report exports read 5,000 rows per statement instead of 500: inventory CSV of 48,682 rows 13.3 s -> 4.0 s, XLSX
+  15.1 s -> 5.5 s, depreciation 11.5 s -> 5.6 s, asset age 10.5 s -> 2.1 s.
+
+### Fixed
+
+- Reports answered HTTP 500 when several ran at once on a large organisation in the Docker Compose stack: Postgres's
+  parallel queries ran out of Docker's 64 MB `/dev/shm` ("could not resize shared memory segment"). The `postgres`
+  service now has `shm_size: 512mb` (at ten concurrent report requests: up to 95 % errors before, none after).
+- A failed report statement was logged and answered as "current transaction is aborted" (`25P02`) instead of its own
+  error: the planner setting of the reports is now put back only after success.
 
 ## 0.5.5 - 2026-12-08 - API keys and the complete API
 

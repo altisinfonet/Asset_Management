@@ -2,6 +2,9 @@
 # docs/engineering/ci.md). Not a required check on PRs; a red nightly run is a defect to triage next morning.
 # The registry budgets (asset list, search, tag lookup on 2 x 50,000 assets) are ENFORCED: a registry endpoint
 # that cannot be measured fails the run. Set the repository variable PERF_REQUIRE_REGISTRY to 0 to skip them.
+# M5-QA-01 (AUDIT B.76): the seed adds the M5 data model (5,000 licences per tenant with seats, a year of audit log
+# and asset history, 100,000 webhook deliveries) and perf-check measures the M5 operations too (licences, the 11
+# reports, the Reports overview, the dashboard widgets, the audit log and its facets, the delivery log, API keys).
 name: Performance
 
 on:
@@ -31,7 +34,7 @@ jobs:
   perf:
     name: Performance budgets
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -56,10 +59,14 @@ jobs:
         env:
           BUILD_IMAGE: '0'
           KEEP_STACK: '1'
+          # the API-key budgets drive one key with 10 connections: the organisation limit (ED-75, default 120 a
+          # minute) would answer 429; the limiter still counts every request
+          RATE_LIMIT_PER_MINUTE: '1000000'
         run: scripts/ci/compose-smoke.sh
 
       # M1-CI-05: 2 x 50,000 assets (Acme and Globex), one INSERT .. SELECT per tenant, then VACUUM ANALYZE.
-      - name: Seed 2 x 50,000 assets
+      # M5-QA-01: PERF_M5=1 (the default) adds scripts/ci/perf-seed-m5.sql per tenant (about 2 minutes).
+      - name: Seed 2 x 50,000 assets and the M5 data model
         run: scripts/ci/perf-seed.sh
 
       - name: Measure budgets
@@ -85,6 +92,8 @@ jobs:
       # scoped user (ED-26) and scan resolve (registry-perf); each suite writes apps/api/test-results/*.json.
       # M2-IMP-09: import-corpus-scale imports the generated 100,000-row messy file under PERF=1 (2,000 rows in
       # the ordinary e2e run of ci.yml, which also runs the checked-in corpus, test/importer/corpus.e2e.test.ts).
+      # M5: reports-perf (11 reports, widgets, overview on 2 x 50,000 assets) and licenses-perf (5,000 licences) run
+      # here too and are summarised by perf-summary.mjs.
       - name: Registry, custody, scan, scoped access, labels and import budgets (vitest, PERF=1)
         env:
           PERF: '1'

@@ -57,6 +57,14 @@ import {
 /** The permission every report needs; each report also needs the read permissions of what it shows. */
 export const REPORT_PERMISSION = 'report:read';
 
+/**
+ * Rows per statement when an export job reads a whole report (M5-QA-01, AUDIT B.76). Every page of a report
+ * evaluates the report over the organisation and keeps the rows after the cursor, so the page count is the cost:
+ * 500-row pages took 98 statements and about 13 s for 48,682 assets; 5,000-row pages take 10. Each page is handed
+ * to the file writer before the next is read (an export holds at most `EXPORT_MAX_ROWS`, 100,000 rows).
+ */
+export const REPORT_EXPORT_PAGE_ROWS = 5_000;
+
 /** May the caller run this report (report:read and every permission the report requires)? */
 export function mayRun(
   auth: Pick<AuthContext, 'permissions'>,
@@ -103,14 +111,15 @@ function definitionDto(def: ReportDefinition<unknown>) {
  * picks nested loops that run once per asset (a report reads most of the organisation); hash joins of the small
  * reference tables are right for every report. `SET LOCAL` lasts until the end of the transaction, so it is put
  * back afterwards (PgBouncer transaction pooling keeps it inside the transaction).
+ *
+ * Put back only after success (M5-QA-01, AUDIT B.76): when a statement fails the transaction is aborted and rolls
+ * back (the setting with it); a `finally` would send one more statement, fail with `25P02` and hide the real error.
  */
-async function withHashJoins<T>(trx: Tx, fn: () => Promise<T>): Promise<T> {
+export async function withHashJoins<T>(trx: Tx, fn: () => Promise<T>): Promise<T> {
   await trx.$executeRaw`set local enable_nestloop = off`;
-  try {
-    return await fn();
-  } finally {
-    await trx.$executeRaw`set local enable_nestloop = on`;
-  }
+  const result = await fn();
+  await trx.$executeRaw`set local enable_nestloop = on`;
+  return result;
 }
 
 /** A query string as the router hands it: a repeated parameter is an array, which no report filter takes. */
@@ -314,7 +323,9 @@ export class ReportsService extends RegistryBase {
     const parsed = parseReportFilters(def, filters, 'body');
     await this.tx(scope, async (trx) => {
       await withHashJoins(trx, async () => {
-        for await (const row of reportRows(trx, def, parsed, undefined)) onRow(row);
+        for await (const row of reportRows(trx, def, parsed, undefined, REPORT_EXPORT_PAGE_ROWS)) {
+          onRow(row);
+        }
       });
     });
   }

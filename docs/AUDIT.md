@@ -3778,10 +3778,225 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
 - **Not verifiable here:** Expo Go on a phone 👤, a real Snipe-IT 👤, the look in light and dark by eye 👤, the
   founder's ED-76 decisions 👤.
 
+### B.76 M5 performance pass (M5-QA-01) - 2026-12-09 (unreleased, in 0.5.6)
+
+- **Scope:** the nightly budgets re-run on the full M5 data model and extended to every M5 operation; EXPLAIN
+  (ANALYZE, BUFFERS) of everything near its budget and of the audit and delivery log edge cases; fixes with before and
+  after numbers. Branch `worktree-agent-a1cd82b26e0fafad3` on `main` `fb610b6` (v0.5.5 + the CI timeout fix).
+- **Machine (not the CI runner):** a shared Windows Server 2022 workstation (28 logical CPUs, Docker Desktop with
+  28 CPUs and 31 GB for its VM), own compose project `atperf` (ports 61800-61891, `-p` and `--env-file` every time,
+  `down -v` at the end; another agent ran the M5 checklist on 61700-61799 at the same time). PostgreSQL 18.7 with the
+  compose configuration the nightly uses (`max_connections=300`, everything else default: `shared_buffers` 128 MB,
+  `work_mem` 4 MB, `effective_cache_size` 4 GB, `max_parallel_workers_per_gather` 2) and, after the fix below,
+  `shm_size: 512mb`. API, worker and scheduler from the runtime image of this branch; a second API container
+  (`api-direct`, port 61801) with the same image straight to Postgres. Numbers are this machine's; the CI runner has
+  4 vCPUs (see the CPU-capped run below).
+- **Data (2 x 50,000 assets):** `scripts/ci/perf-seed.sh` (now with `PERF_M5=1`, new `scripts/ci/perf-seed-m5.sql`)
+  on the demo organisations Acme and Globex, each: 50,210 assets (50,000 PERF in their 18 places, 1,515 archived),
+  3,016 people (500 archived), 30,124 check-outs (10,123 open, half overdue; 20,000 returned over the year), 5,012
+  repairs (two currencies, reported over the year), **5,013 licences with 55,196 seats** (40,000 on people, 10,145 on
+  assets, 5,000 freed; 1,000 licences over-assigned), **200,335 asset history rows** and **300,001 audit log entries**
+  over 12 monthly partitions (85 % people, 10 % system, 5 % API keys; 45 actions over 19 kinds of record), and in Acme
+  one webhook endpoint with **100,024 deliveries** over 90 days (5 % dead, 1 % cancelled). Database 951 MB; the past
+  months' partitions created by `ensure_partitions` as the owner (the demo seed's back-dated rows moved out of the
+  default partitions first). `VACUUM ANALYZE` after the seed.
+- **Method:** `scripts/ci/perf-check.mjs` (extended: principals, M5 placeholders, `PERF_ONLY`, per-endpoint
+  `connections`) over 51 endpoints, 10 s each after 20 warm-up requests: **pooled** = the production path (API ->
+  PgBouncer transaction pooling -> Postgres) and **direct** (`api-direct`), both at 10 connections; **serial** = 1
+  connection, 5 s (comparable to the in-process numbers of ED-72); **cold** = Postgres restarted before each endpoint
+  (empty shared buffers; the Docker VM's page cache stays warm, not dropped because the VM is shared), first request
+  timed. Principals: Viewer (registry), the demo Asset manager (licences, reports, overview, dashboard, audit log), the
+  demo Owner with TOTP (delivery log, API key) and an API key of the Owner (scopes `asset:read license:read
+  report:read`, `RATE_LIMIT_PER_MINUTE=1000000` so the limiter counts every request without refusing). The worker and
+  scheduler ran during the "before" runs; they had stopped after the Postgres re-creation during the "after" runs
+  (noticed and restarted before the export runs; an idle worker polls a few statements a second). The in-process
+  suites ran with `PERF=1` against the same stack (as the nightly does). Export jobs: request to `succeeded` through the
+  worker, 3 runs each. Snipe-IT staging tables: not measured (not cheap: needs a Snipe-IT or a large staged run).
+
+**Results after the fixes** (ms; p50 / p95 / p99; the reports and the overview at 10 connections here, the nightly
+measures them at 2, see Budgets):
+
+| Area / operation | Pooled, 10 conn. | Direct, 10 conn. | Serial p50 / p95 | Cold 1st | Budget p95 | Verdict |
+| --- | --- | --- | --- | ---: | ---: | --- |
+| health | 6 / 9 / 13 | 6 / 10 / 14 | 4 / 7 | 4 | 100 | pass |
+| **Registry:** asset list | 65 / 81 / 98 | 68 / 85 / 100 | 11 / 18 | 26 | 500 | pass |
+| asset search (`q=`) | 49 / 75 / 104 | 49 / 63 / 69 | 33 / 38 | 80 | 200 | pass |
+| model stock | 42 / 57 / 72 | 40 / 57 / 69 | 17 / 23 | 39 | 300 | pass |
+| tag lookup | 41 / 54 / 65 | 41 / 49 / 57 | 9 / 17 | 15 | 150 | pass |
+| scan resolve | 50 / 64 / 75 | 47 / 58 / 80 | 11 / 19 | 23 | 150 | pass |
+| global search | 52 / 69 / 80 | 51 / 70 / 87 | 39 / 43 | 47 | 200 | pass |
+| **Licences:** list + total | 49 / 64 / 72 | 51 / 69 / 78 | 12 / 22 | 25 | 300 | pass |
+| list by expiry | 49 / 68 / 85 | 47 / 58 / 71 | 9 / 14 | 15 | 300 | pass |
+| over-assigned + total | 67 / 87 / 105 | 63 / 79 / 91 | 19 / 27 | 32 | 500 | pass |
+| free seats | 121 / 155 / 183 | 115 / 143 / 168 | 26 / 32 | 41 | 500 | pass |
+| search | 48 / 65 / 78 | 48 / 65 / 82 | 14 / 25 | 22 | 300 | pass |
+| seats of a licence / of a person / of an asset | 39 / 57 / 75 | 39 / 48 / 57 | 10 / 19 | 17-31 | 200 | pass |
+| **Reports (first page):** inventory | 180 / 299 / 333 | 175 / 308 / 330 | 164 / 179 | 185 | 500 | pass |
+| assets by location | 76 / 144 / 161 | 70 / 135 / 149 | 49 / 58 | 49 | 500 | pass |
+| assets by assignee | 105 / 170 / 180 | 107 / 175 / 200 | 79 / 94 | 98 | 500 | pass |
+| asset age | 215 / 244 / 265 | 214 / 244 / 259 | 187 / 190 | 187 | 500 | pass |
+| warranty expiry | 69 / 99 / 111 | 69 / 97 / 108 | 56 / 65 | 53 | 500 | pass |
+| licence expiry | 45 / 56 / 70 | 42 / 54 / 67 | 17 / 28 | 23 | 500 | pass |
+| check-out history | 139 / 264 / 301 | 127 / 269 / 286 | 122 / 134 | 119 | 500 | pass |
+| stocktake differences | 39 / 49 / 58 | 41 / 54 / 68 | 12 / 21 | 18 | 500 | pass |
+| cost summary | 118 / 148 / 173 | 114 / 147 / 162 | 102 / 119 | 126 | 500 | pass |
+| loaners and overdue | 77 / 132 / 152 | 71 / 118 / 128 | 46 / 54 | 48 | 500 | pass |
+| depreciation | 228 / 398 / 436 | 214 / 336 / 411 | 180 / 200 | 128 | 500 | pass |
+| inventory + total | 218 / 297 / 370 | 218 / 310 / 383 | 210 / 227 | 222 | 500 | pass |
+| depreciation + total | 259 / **428** / 454 | 261 / 423 / 500 | 216 / 232 | 157 | 500 | pass (86 % at 10 conn.) |
+| **Reports overview:** 7 days | 161 / 196 / 210 | 164 / 207 / 226 | 141 / 148 | 174 | 500 | pass |
+| 30 days (default) | 165 / 221 / 259 | 171 / 214 / 231 | 148 / 157 | 176 | 500 | pass |
+| 90 days by week | 176 / 222 / 239 | 190 / 253 / 279 | 172 / 183 | 195 | 500 | pass |
+| 12 months by month | 197 / 247 / 259 | 217 / 277 / 297 | 194 / 211 | 206 | 500 | pass |
+| 12 months by day | 221 / 275 / 294 | 221 / 282 / 301 | 201 / 218 | 222 | 500 | pass |
+| **Dashboard:** counts | 45 / 58 / 78 | 45 / 54 / 69 | 23 / 30 | 60 | 500 | pass |
+| expiring | 39 / 54 / 67 | 37 / 46 / 54 | 13 / 22 | 37 | 500 | pass |
+| overdue | 74 / 96 / 120 | 73 / 89 / 98 | 61 / 70 | 73 | 500 | pass |
+| activity | 46 / 59 / 69 | 47 / 64 / 76 | 23 / 30 | 71 | 500 | pass |
+| low stock | 37 / 47 / 57 | 41 / 56 / 71 | 8 / 17 | 25 | 500 | pass |
+| **Audit log** (2 x 300,000): first page | 57 / 72 / 85 | 59 / 79 / 91 | 12 / 21 | 53 | 300 | pass |
+| `entity_type=license` | 45 / 61 / 78 | 48 / 71 / 89 | 12 / 21 | 49 | 500 | pass |
+| `action=person.archived` | 46 / 64 / 79 | 48 / 61 / 71 | 12 / 22 | 46 | 500 | pass |
+| `actor_type=api_key` (5 %) | 59 / 73 / 89 | 64 / 83 / 94 | 24 / 30 | 82 | 500 | pass |
+| one record (the drawer) | 37 / 47 / 56 | 39 / 59 / 77 | 11 / 20 | 18 | 500 | pass |
+| `action` + `from` (30 days) | 45 / 56 / 66 | 42 / 56 / 64 | 12 / 22 | 27 | 500 | pass |
+| facets | 40 / 53 / 62 | 41 / 51 / 57 | 18 / 24 | 33 | 500 | pass |
+| **Delivery log** (100,000): first page | 41 / 55 / 74 | 47 / 64 / 79 | 12 / 21 | 23 | 300 | pass |
+| `status=dead` | 45 / 55 / 65 | 42 / 57 / 69 | 15 / 28 | 80 | 300 | pass |
+| `event_type=asset.checked_in` | 43 / 54 / 65 | 44 / 54 / 60 | 15 / 25 | 66 | 300 | pass |
+| **API key:** tag lookup | 47 / 68 / 95 | 44 / 59 / 79 | 9 / 18 | 15 | 150 | pass |
+| asset list | 65 / 81 / 98 | 64 / 78 / 90 | 11 / 20 | 20 | 500 | pass |
+| inventory report | 194 / 324 / 349 | 179 / 310 / 332 | 161 / 181 | 178 | 500 | pass |
+
+- **Worst p95 per area (pooled, 10 connections):** registry 81 (list; tag lookup 54 of 150), licences 155 (free-seat
+  filter, of 500), reports 428 (depreciation with totals, of 500; 299 for the inventory), overview 275 (12 months by
+  day), dashboard 96 (overdue), audit log 73, delivery log 55, API key tag lookup 68 (of 150). Compared with the
+  records: list 81 (M1: 61), search 75 (89), tag lookup 54 (56); serial report pages 179-232 (ED-72: at most 233);
+  overview 12 months by day 218 serial (B.70: 175 in process).
+- **API key and rate limiter cost** (the same request with a key instead of a session; the key path adds the key
+  lookup on the sign-in pool, the organisation's counter upsert and a last-use touch at most once a minute): serial
+  through PgBouncer **+1.9 ms p50 / +3.8 ms p95** (tag lookup), direct +0.2 / +1.0 ms; at 10 connections through
+  PgBouncer +6.0 / +14.4 ms (tag lookup; the counter row is one row per organisation and minute, so ten clients of
+  one organisation queue on it), direct +3.9 / +10.1 ms; on the heavier list and report reads within noise. B.73
+  measured the limiter alone at 1.06 / 2.46 ms pooled.
+- **In-process suites (`PERF=1`, the same stack, direct):** `reports-perf`, `licenses-perf`, `registry-perf`,
+  `model-stock-perf` all green (17/17, 4 files in parallel as the nightly does, 453 s). `reports-perf` alone (its seed:
+  50,000 assets and a year of activity, 30 samples): inventory 146, asset age 183, depreciation 201, depreciation with
+  totals 246, overview 12 months by day 204, **12 months by day for a site-limited Asset manager 312** (B.70: 304),
+  every widget at most 44. In the parallel run the scoped overview read 494 (max 519) next to the three other suites
+  seeding 50,000-asset organisations: contention, not a regression (alone 312). Licences (5,000 / 50,000 seats): list
+  18, by expiry 15, over-assigned 124, free seats 82, search 20, seats 17, assign 42. Registry (2 x 50,000): list 17,
+  lookup 20, scan 19-20, check-out 53, search 61-74, the heaviest sort 155 (location + assigned), mixed load of 8
+  clients 79. Model stock first page 29.5.
+- **Cold:** the first request after a Postgres restart costs at most a few tens of milliseconds more (search 80 vs
+  35, the delivery log filters 66-80 vs 17-20, the audit log first page 53 vs 22); every first request is inside its
+  budget (worst 222: inventory with totals and the overview 12 months by day).
+- **Export jobs** (request to `succeeded`, median of 3, after the fix): inventory CSV 48,682 rows **4.0 s** (was 13.3),
+  asset age 2.1 s (10.5), depreciation 46,121 rows 5.6 s (11.5), check-out history 30,113 rows 1.3 s (5.8), assets by
+  assignee 0.75 s (2.2), the others under 0.6 s; XLSX inventory 5.5 s (15.1), depreciation 6.5 s (14.0); the audit log
+  of the last 30 days (25,000 rows) 1.9 s; the whole audit log (300,000) refused as designed after 5.6 s ("more than
+  100,000 rows. Narrow the filters"). No budget exists for export jobs (asynchronous).
+
+**Found and fixed**
+
+1. **Reports answered HTTP 500 under concurrent load** (a regression of the full data model; the nightly would have
+   gone red). At 10 connections 32-95 % of the requests of six reports failed, pooled and direct alike: inventory
+   1,361 of 1,446, inventory with totals 1,396 of 1,471, check-out history 1,228 of 1,470, assets by assignee 1,141 of
+   1,449, warranty 596 of 1,560, loaners 444 of 1,369, the inventory through an API key 1,270 of 1,332. Postgres:
+   `could not resize shared memory segment "/PostgreSQL.…" to 4194304 bytes: No space left on device`: parallel hash
+   joins share memory through `/dev/shm`, which Docker limits to 64 MB, and ten report statements with two workers
+   each ran out of it. **Fix:** `shm_size: 512mb` on the `postgres` service of `docker-compose.yml` (a limit, not a
+   reservation). **After:** 0 errors in 51 x 2 runs; inventory p95 299 ms pooled. Managed Postgres in the Cloud is not
+   affected (no Docker `/dev/shm`); the compose stacks of the nightly, of development and of a future self-hosted
+   install are.
+2. **The real error was hidden** behind `25P02 current transaction is aborted`: `withHashJoins` (ED-72) put
+   `enable_nestloop` back in a `finally`, so after a failed report statement it sent one more statement into the
+   aborted transaction, and the log and the problem document showed that one. **Fix:** put back only after success
+   (a failed transaction rolls back and the `SET LOCAL` with it). Unit tests: the setting around the statements, the
+   original error passed through and nothing sent after it.
+3. **Report exports re-ran the whole report once per 500 rows**: each keyset page evaluates the report over the
+   organisation (the cursor is on a computed key), so 48,682 rows were 98 statements. **Fix:**
+   `REPORT_EXPORT_PAGE_ROWS = 5000` for the export job (10 statements); the web's pages are unchanged. Before / after
+   in the export list above (inventory 13.3 -> 4.0 s, XLSX 15.1 -> 5.5 s). Same rows, same order (the report e2e
+   exports pass).
+
+**EXPLAIN findings (no index added)**
+
+- **Reports** (auto_explain with ANALYZE and BUFFERS on the API's own statements): every report reads the organisation
+  through a tenant-leading index (bitmap on `tenant_id`), hash joins the reference tables and sorts with a top-N
+  heapsort; all buffers were hits (2,803 for the depreciation page). The depreciation page computes the view for
+  46,121 assets (~45 ms) and joins them (~57 ms) before keeping 51: CPU-bound and linear in the organisation's size,
+  the same shape ED-72 chose (nested loops off). An index-ordered first page would need nested loops (or a merge
+  join) under RLS; not done (no regression, 40 % headroom serial), recorded as the lever if reports approach the
+  budget on larger organisations.
+- **Throughput limit:** one inventory page costs about 0.3 CPU-seconds with its parallel workers. With Postgres capped
+  at 4 CPUs (`docker update --cpus 4`, the size of a GitHub runner), 10 connections gave inventory p50 / p95 **723 /
+  1,193 ms** (13 requests/s), depreciation 783 / 1,206, asset age 511 / 708, check-out history 494 / 875, overview 12
+  months by day 691 / 822; at 2 connections on the same cap 159 / 170, 168 / 197, 182 / 203, 119 / 131, 200 / 218, and
+  at 1 connection the same as uncapped. Every other endpoint stayed inside its budget at 10 connections on 4 CPUs
+  (worst: dashboard overdue 250, of 500). Capacity note for Cloud sizing: about 13 inventory pages a second per 4
+  database cores at 50,000 assets.
+- **Audit log** (as `app_user` under RLS, Acme): newest page 0.9 ms (index on `(tenant_id, at, id)` per partition);
+  `action` absent 0.4 ms and the actor filter 0.7 ms (their indexes); an entity type with no entries 0.3 ms; a one-day
+  window 300 days back 0.09 ms; facets 4.6 ms (loose index scan, index-only). `request_id` (no index) is a sequential
+  scan of every partition: **35 ms** for one entry, 33 ms for none; `actor_type=integration` (none) 32 ms;
+  `actor_type=api_key` 23 ms (index walk filtering). Linear in the whole log (both organisations' 600,000 rows are
+  read): fine today, about 0.5 s at 10 million rows. Not indexed: the write cost lands on every audited request
+  and the filter is a support tool; revisit if the log passes a few million rows per partition set.
+- **Delivery log:** first pages from `webhook_delivery_endpoint_idx`; a status with no rows 0.5 ms (it stops at the
+  partitions' ends), an event type with none 25.6 ms (filters all 100,000 rows of the endpoint).
+- **Overview series:** the time columns of check-ins, seats given and freed, stock movements and people have no
+  tenant-leading time index; each series reads the organisation's rows by `tenant_id` and filters (7-15 ms; new
+  assets 36 ms). The overview stays at 201-218 ms serial, so no index (each would cost writes on hot tables).
+- **Sequential scans on big tables:** none by the measured endpoints except `assignment` in the reports' open-custody
+  join (`Parallel Seq Scan ... tenant_id = …`): with 2-6 organisations the planner's estimate for "this tenant" is 1/n
+  of the table, so a scan looks cheaper than the partial index `assignment_one_open_per_asset_uq`; it reads every
+  organisation's assignments (132,000 here, about 10 ms). The estimate falls as organisations are added, so the
+  planner moves to the index on its own; watch it in the Cloud (`pg_stat_user_tables.seq_tup_read` on `assignment`).
+  `identity.session` is read by a sequential scan per request only because it held 63 rows (unique index on
+  `token_hash` present).
+- **RLS predicates:** the tenant condition (`tenant_id = (InitPlan).col1`, the policy's `current_setting`) was an index
+  condition on a tenant-leading index in every plan except the `assignment` scan above, where it is a filter; no
+  function or cast in a predicate kept an index from being used.
+
+**Budgets**
+
+- Unchanged values: list 500, search 200, tag lookup 150, model stock 300, health 100 (M1); scan resolve 150 and
+  global search 200 (backlog) are now also measured over HTTP; licences 300 / 500 / 200 (ED-66); reports, overview and
+  widgets 500 (ED-72).
+- **New, proposed by this pass:** audit log first page 300 ms, its filters and facets 500 ms; webhook delivery log and
+  its filters 300 ms; API-key reads carry the session read's budget (the key path must fit inside it).
+- **Changed load, not value:** the 11 reports, the two with totals, the overview and the API key's inventory report are
+  measured with **2 connections** in the nightly (`connections: 2` in `perf-budgets.json`; everything else keeps 10).
+  Reason: ED-72's budget is a per-request server-side time, and each of these statements reads the whole
+  organisation; on the 4-vCPU runner 10 at once measure CPU saturation (p95 0.8-1.2 s above), not a regression of a
+  report. Two concurrent report readers per organisation is the realistic load of the beta; the throughput limit is
+  recorded above for capacity planning.
+
+**Changes to the tooling:** `perf-seed.sh` seeds the M5 data model by default (`PERF_M5`, `PERF_LICENSES`,
+`PERF_AUDIT`, `PERF_HISTORY`, `PERF_DELIVERIES`; about 1.5 minutes), `perf-check.mjs` signs in as the principal each
+entry names (the Owner with the demo TOTP secret), creates and revokes the API key, fills the M5 placeholders,
+takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.yml` starts the stack with
+`RATE_LIMIT_PER_MINUTE=1000000`, 75 minutes; `perf-summary.mjs` adds the reports and licence suites;
+`docs/engineering/ci.md` section 4.
+
+- **Tests:** API unit **992** (+3: the nested-loop switch around the statements, the original error passed through
+  with nothing sent after it, the export page size); migration classifier OK (no new migration); API e2e on a fresh
+  small database in the same project (`down -v` of the perf data first; a first run started before the database was
+  migrated and was discarded): **1136/1136 direct and 1136/1136 through PgBouncer**, no skipped test
+  (`assert-no-skips`); turbo `lint typecheck test build` **24/24** (`--concurrency=2`); `format:check` clean;
+  no secrets added (demo credentials and the public demo TOTP secret only, already in the repository).
+- **Not measured:** the Snipe-IT staging tables; a true cold start of the operating system's page cache (the Docker
+  VM is shared with other stacks); the phone; the web (server-side numbers only); 100 or more organisations in one
+  database (6 at most here); organisations larger than 50,000 assets; the nightly itself on GitHub (this machine only,
+  with a 4-CPU cap as the runner's stand-in).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Report throughput at scale (B.76): each report page evaluates the whole organisation (about 0.3 CPU-s at 50,000 assets; 13 inventory pages/s per 4 database cores); an index-ordered first page would need nested loops under RLS | Capacity of the Cloud database as organisations grow; the nightly measures reports at 2 connections | Claude, M6 capacity planning |
+| Audit log `request_id` filter has no index (B.76: 35 ms sequential scan over 600,000 entries, linear in the log) | Slower filter once the log reaches millions of rows | Claude, revisit with the Cloud's real volumes |
 | Label die-lines and print calibration unverified                                                         | Labels may be off the physical stock until printed and measured       | Founder 👤, M2-TAG-04, F-02                                                                              |
 | Real USB scanner not yet tested                                                                          | Scanner input timing is only simulated                                | Founder 👤, LIFE-08, F-02                                                                                |
 | External bug report 2026-12-04, layout defaults to confirm: phone assets list as a table or cards (AT-037), tablet rail (AT-041), theme in the user menu on phones (AT-047) (B.68) | Low; defaults taken, options in the triage | Founder 👤 |

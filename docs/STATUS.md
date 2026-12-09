@@ -820,13 +820,17 @@ founder.
   governs both.
 - **Placeholder:** card plans use a fake payment provider in development and tests only (refused in production) until
   F-17 is decided.
-- **Founder questions** (recommendations built): ED-77 1-8 (which features in which plan, the beta organisations at
-  the launch, hard or soft limit on paid plans, audit retention per plan, grace and reminders, the Pro trial, usage for
+- **Also in v0.6.1:** the Change plan cards list what each plan includes (Free says "Free", Starter and Pro "Price
+  coming soon", Enterprise "Price on request"; "Upgrade to ..." / "Move to ..." with a warning when over the smaller
+  plan's limits); the API key permission picker and the webhook event picker as one row per area (one shared
+  component); the phone app opens on Sign in with the Cloud address built in and the web's "Connect the mobile app"
+  card is gone (plan decision 32; Expo Go uses `apps/mobile/.env`); the phone's "Lost this phone?" note.
+- **Founder questions** (recommendations built): ED-77 1-8 (which features in which plan, design partners get a plan
+  set by the operator, hard or soft limit on paid plans, audit retention per plan, grace and reminders, the Pro trial, usage for
   administrators only, no prices until F-23) and ED-78 1-6 (no CAPTCHA, the daily limits, disposable domains, mail about approvals,
   `SIGNUP_ENABLED` at the launch, who counts as a person).
 - **Not done here:** the payment provider and its checkout, portal, proration, dunning and tax (M6-BILL-01, M6-BILL-03,
-  👤 F-17); organisation-type templates in the sign-up; a "Create an organisation" link in the phone app (the app does
-  not know the web address); audit retention by plan (founder question).
+  👤 F-17); organisation-type templates in the sign-up; a "Create an organisation" link in the phone app; audit retention by plan (founder question).
 
 ## 4. Waiting on the founder 👤
 
@@ -859,6 +863,15 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
       limits 20 per address, 5 mails per email, 3 organisations per email, 5 per address; `SIGNUP_ENABLED` off in
       production until you open it at the launch.
 - [ ] Payment provider (F-17): Stripe, Razorpay or both; until then card plans are a placeholder (development only).
+- [ ] Prices of Starter and Pro (F-23); the cards say "Price coming soon" until they are set.
+- [ ] Cloud set-up (F-16), discussed 2026-12-09: Coolify on a server in India with a managed PostgreSQL for the beta
+      (about $80-180 a month), or AWS Mumbai fully managed (about $250-400); for the paid launch a managed database with a
+      standby. AWS: create the account on the Paid plan and apply for AWS Activate Founders.
+- [ ] Store builds: a free Expo account for the builds (recommended), or builds without Expo (Android on any machine,
+      iPhone on a Mac or GitHub's macOS runners, signing keys kept by us).
+- [x] One Free organisation per person, any number of paid ones (decision 30, re-confirmed 2026-12-09); one shared
+      `app.<domain>` for every organisation (decision 32, 2026-12-09); no Beta exemption, every organisation starts on
+      Free (2026-12-09); docs site, npm package and the 12-month deprecation promise (ED-76, 2026-12-09).
 - [ ] Product name and primary colour (placeholders "Asset Tracker", teal since v0.2.7) — before M3 store testing (F-30).
 
 **Hardware / data for M2 acceptance**
@@ -887,7 +900,6 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
 - [ ] Design-partner recruitment, 5–10 partners before the M4 Cloud beta (F-10).
 - [ ] Data protection under the India DPDP Act with the lawyer: our role, privacy notice, breach steps, grievance contact (F-31), before the Cloud beta.
 - [ ] Cloud account in an India region (AWS ap-south-1 or another provider with managed Postgres, F-16), email provider (F-19), final domain (F-03) and monitoring/paging accounts (F-22), all before the Cloud beta.
-- [ ] Choose the payment provider: Stripe, Razorpay (India) or both (F-17), during M4, before M6 billing.
 
 The full founder task list with timing is in [05_backlog.md](05_backlog.md) (F-01 … F-30).
 

@@ -12,7 +12,12 @@ export type OperatorAction =
   | 'operator.organisation.create'
   | 'operator.organisation.resend_invitation'
   | 'operator.organisation.suspend'
-  | 'operator.organisation.reactivate';
+  | 'operator.organisation.reactivate'
+  // M6 (ED-77, ED-78): the Plan action, a second Free organisation, and the scheduler's contract job
+  | 'operator.organisation.plan_set'
+  | 'operator.signup.free_approved'
+  | 'operator.organisation.contract_reminder'
+  | 'operator.organisation.plan_lapsed';
 
 export interface OperatorAuditEntry {
   action: OperatorAction;

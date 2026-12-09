@@ -16,6 +16,11 @@ export type OperatorOrganisation = components['schemas']['OperatorOrganisation']
 export type OperatorOrganisationCreate = components['schemas']['OperatorOrganisationCreate'];
 export type OperatorAuditEvent = components['schemas']['OperatorAuditEvent'];
 export type OperatorAuditEventList = components['schemas']['OperatorAuditEventList'];
+export type OperatorPlanDetail = components['schemas']['OperatorPlanDetail'];
+export type OperatorPlanUpdate = components['schemas']['OperatorPlanUpdate'];
+export type OperatorSignupWaiting = components['schemas']['OperatorSignupWaiting'];
+export type OperatorFreeApproval = components['schemas']['OperatorFreeApproval'];
+export type OperatorFunnel = components['schemas']['OperatorFunnel'];
 
 let operatorCsrf: string | undefined;
 
@@ -105,6 +110,44 @@ export const operatorApi = {
       body: reason ? { reason } : {},
     });
     return data as OperatorOrganisation;
+  },
+
+  /** The Plan action (M6-BILL-05, ED-77): the organisation's plan settings. */
+  async plan(id: string, signal?: AbortSignal): Promise<OperatorPlanDetail> {
+    const { data } = await http().GET('/v1/operator/organisations/{id}/plan', {
+      params: { path: { id } },
+      signal,
+    });
+    return data as OperatorPlanDetail;
+  },
+
+  async setPlan(id: string, body: OperatorPlanUpdate): Promise<OperatorPlanDetail> {
+    const { data } = await http().PUT('/v1/operator/organisations/{id}/plan', {
+      params: { path: { id } },
+      body,
+    });
+    return data as OperatorPlanDetail;
+  },
+
+  /** Sign-ups waiting for a second Free organisation (decision 30, ED-78). */
+  async signupApprovals(signal?: AbortSignal): Promise<OperatorSignupWaiting[]> {
+    const { data } = await http().GET('/v1/operator/signup-approvals', { signal });
+    return (data as { data: OperatorSignupWaiting[] }).data;
+  },
+
+  async approveSecondFree(email: string, note?: string): Promise<OperatorFreeApproval> {
+    const { data } = await http().POST('/v1/operator/signup-approvals', {
+      body: note ? { email, note } : { email },
+    });
+    return data as OperatorFreeApproval;
+  },
+
+  async funnel(days = 30, signal?: AbortSignal): Promise<OperatorFunnel> {
+    const { data } = await http().GET('/v1/operator/funnel', {
+      params: { query: { days } },
+      signal,
+    });
+    return data as OperatorFunnel;
   },
 
   async auditEvents(

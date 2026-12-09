@@ -55,6 +55,15 @@ export const PROBLEM_CATALOG = {
   'mfa-enrolment-required': { status: 403, title: 'MFA enrolment required' },
   'mfa-required-by-policy': { status: 403, title: 'MFA is required by policy' },
   'reauth-failed': { status: 403, title: 'Re-authentication failed' },
+  // Plans and self-service sign-up (M6-BILL-02, M6-TOPS-01; ED-77, ED-78)
+  'plan-limit-reached': { status: 403, title: 'Plan limit reached' },
+  'plan-feature': { status: 403, title: 'Not included in the plan' },
+  'checkout-unavailable': { status: 403, title: 'Checkout not available' },
+  'signup-disabled': { status: 403, title: 'Sign-up is closed' },
+  'second-free-organisation': {
+    status: 403,
+    title: 'A second Free organisation needs a paid plan or approval',
+  },
   // The organisation is suspended or being deleted (M1-TEN-07, ED-58): every sign-in and request of it.
   'tenant-inactive': { status: 403, title: 'Workspace not active' },
   'not-found': { status: 404, title: 'Not found' },

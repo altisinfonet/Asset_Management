@@ -10,6 +10,7 @@ import {
   type JobQueue,
   type OutboxPublisher,
 } from '../../ports/index.js';
+import { PlanEnforcement } from '../../control-plane/index.js';
 import { RegistryBase } from '../../registry/index.js';
 import { TenancyService, type Tx } from '../../tenancy/index.js';
 import { ConnectionsService } from '../connections.service.js';
@@ -127,6 +128,7 @@ export class SnipeItRunsService extends RegistryBase {
     @Inject(JOB_QUEUE) private readonly jobs: JobQueue,
     private readonly connections: ConnectionsService,
     private readonly runner: SnipeItRunner,
+    private readonly plans: PlanEnforcement,
   ) {
     super(tenancy, audit, outbox);
   }
@@ -330,6 +332,16 @@ export class SnipeItRunsService extends RegistryBase {
           extensions: { current_digest: run.dry_run_digest },
         });
       if (run.include_files && !run.connection_id) throw this.missing();
+      // M6-BILL-02 (ED-77): the assets and licences the dry run would create must fit the plan, or nothing is
+      // imported (each created asset is checked again by the registry when it runs)
+      const planned = (run.counts ?? {}) as Record<
+        string,
+        { plan?: { create?: number } } | undefined
+      >;
+      await this.plans.assertAssetCapacity(trx, auth.tenantId, planned.assets?.plan?.create ?? 0);
+      if ((planned.licenses?.plan?.create ?? 0) > 0) {
+        await this.plans.assertLicenseCapacity(trx, auth.tenantId, planned.licenses!.plan!.create!);
+      }
       const cp = { ...((run.checkpoint ?? {}) as Record<string, unknown>) };
       delete cp.commit;
       cp.retries = 0;

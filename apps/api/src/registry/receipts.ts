@@ -160,6 +160,8 @@ export class AssetReceiptsService extends RegistryBase {
       };
       // every reference, the scope rule and the category's required custom fields, before any write
       await this.assets.createInTx(trx, auth, base, undefined, '', { dryRun: true });
+      // M6-BILL-02 (ED-77): every unit must fit the plan, or none is received
+      await this.assets.assertAssetCapacity(trx, auth, body.serials.length);
 
       const id = uuidv7();
       const receipt = await trx.asset_receipt.create({

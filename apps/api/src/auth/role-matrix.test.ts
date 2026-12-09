@@ -43,7 +43,10 @@ describe('contract coverage', () => {
       (o) => !o.public && !o.permission && !o.selfService && !o.operator,
     );
     // Exactly these two: `GET /v1/auth/me` and `POST /v1/auth/logout`. A new one must be a conscious decision.
-    expect(anySignedIn.map((o) => o.operationId).sort()).toEqual(['getMe', 'logout']);
+    // M6 (ED-77): the organisation's plan, read by everyone signed in (the 90 % banner, the locked menu items)
+    expect(anySignedIn.map((o) => o.operationId).sort()).toEqual(
+      ['getMe', 'getOrganisationPlan', 'logout'].sort(),
+    );
   });
 
   it('the public operations are exactly the unauthenticated auth endpoints and the health/version probes', () => {
@@ -71,6 +74,13 @@ describe('contract coverage', () => {
         'resetPassword',
         'uploadLocalFile',
         'verifyMfa',
+        // M6-TOPS-01 (ED-78): public self-service sign-up
+        'getSignupStatus',
+        'signUp',
+        'resendSignupVerification',
+        'verifySignup',
+        'requestSignupApproval',
+        'checkoutSignup',
       ].sort(),
     );
   });
@@ -119,6 +129,12 @@ describe('role x operation matrix', () => {
         'reactivateOperatorOrganisation',
         'resendOperatorOwnerInvitation',
         'suspendOperatorOrganisation',
+        // M6 (ED-77, ED-78): the Plan action, second Free organisations, the funnel
+        'getOperatorOrganisationPlan',
+        'setOperatorOrganisationPlan',
+        'listOperatorSignupApprovals',
+        'approveOperatorSecondFreeOrganisation',
+        'getOperatorFunnel',
       ].sort(),
     );
     for (const op of operatorOps) {

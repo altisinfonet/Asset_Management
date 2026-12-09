@@ -1,7 +1,7 @@
 import { userInfo } from 'node:os';
 import { parseArgs } from 'node:util';
 import { bootstrapTenant } from '../bootstrap/bootstrap-tenant.js';
-import { loadConfig } from '../config/env.js';
+import { loadConfig, planReminderDays } from '../config/env.js';
 import { createStandaloneSecretBox } from '../crypto/index.js';
 import { auditRoles, ensurePartitions, schemaLint, withOwnerClient } from '../db/maintenance.js';
 import { parseApiLimitSetting, PasswordService, setTenantApiLimit } from '../auth/index.js';
@@ -27,6 +27,8 @@ import {
 import { seedDemoData } from '../seed/seed.js';
 import { createStorageAdapter } from '../storage/index.js';
 import { TenancyService } from '../tenancy/index.js';
+import { runContractCheck } from '../billing/index.js';
+import { renderTemplate, SmtpMailTransport } from '../mail/index.js';
 
 const USAGE = `usage: cli <command> [options]
 
@@ -68,6 +70,11 @@ const USAGE = `usage: cli <command> [options]
       Run the daily licence expiry and asset warranty alerts of one organisation now (M5-LIC-03; the scheduler does it
       once a day). Each alert is raised once per lead time and date, so running it again raises nothing new. The
       notifications follow through the worker (outbox relay). --today moves the clock (testing). Uses DATABASE_URL.
+  plans:contract-check
+      Run the daily contract job of operator-managed plans now (M6-BILL-05, ED-77; the scheduler does it once a day):
+      reminders to every operator before a contract ends (PLAN_REMINDER_DAYS, 30 and 7) and the record of a lapsed
+      one. Each reminder is sent once per end date, so running it again sends nothing new. Mails go through SMTP_URL.
+      Uses OPERATOR_DATABASE_URL (the operator role).
   retention:run
       Drop the months of audit_log, asset_history and webhook_delivery past AUDIT_LOG_RETENTION_MONTHS (36) /
       ASSET_HISTORY_RETENTION_MONTHS (84) / WEBHOOK_DELIVERY_RETENTION_MONTHS (3) now, then remove each organisation's audit entries older than its own
@@ -490,6 +497,41 @@ ${USAGE}`);
       }
     }
 
+    case 'plans:contract-check': {
+      const config = loadConfig({ ...process.env, APP_ROLE: 'scheduler' });
+      const db = new TenancyService({
+        connectionString: need('OPERATOR_DATABASE_URL'),
+        poolMax: 1,
+        applicationName: 'assettracker-cli',
+      });
+      const transport = config.SMTP_URL ? new SmtpMailTransport(config.SMTP_URL) : null;
+      try {
+        const result = await runContractCheck({
+          db,
+          mail: async (to, mail) => {
+            if (!transport) return false;
+            const rendered = renderTemplate('notification.message', undefined, { ...mail });
+            await transport.deliver({
+              from: config.MAIL_FROM,
+              to,
+              subject: rendered.subject,
+              text: rendered.text,
+              html: rendered.html,
+            });
+            return true;
+          },
+          reminderDays: planReminderDays(config),
+          defaultGraceDays: config.PLAN_GRACE_DAYS,
+          consoleUrl: `${config.WEB_BASE_URL.replace(/\/+$/, '')}/operator`,
+        });
+        console.log(`contract check: ${result.reminded} reminded, ${result.lapsed} lapsed`);
+        if (!transport) console.log('(no SMTP_URL: no mail was sent)');
+        return 0;
+      } finally {
+        transport?.close();
+        await db.onModuleDestroy();
+      }
+    }
     case 'retention:run': {
       const config = retentionConfig();
       const result = await withOwnerClient(

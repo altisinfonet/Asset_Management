@@ -176,6 +176,12 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   'identity.operator_session': ['SELECT', 'INSERT', 'UPDATE'],
   'identity.operator_audit': ['SELECT', 'INSERT'],
   'identity.tenant_overview': ['SELECT', 'INSERT', 'UPDATE'],
+  // M6-BILL-05 (ED-77, migration 0510): the Plan action and the contract reminders; approvals of a second Free
+  // organisation (decision 30); M6-TOPS-01 (ED-78, 0520): the sign-ups waiting for approval and the funnel (read)
+  'identity.tenant_plan': ['SELECT', 'INSERT', 'UPDATE'],
+  'identity.free_org_approval': ['SELECT', 'INSERT'],
+  'identity.signup_request': ['SELECT'],
+  'identity.signup_funnel': ['SELECT'],
 };
 const OPERATOR_PRIVILEGES: RolePrivileges = {
   tables: OPERATOR_ROLE_PRIVILEGES,
@@ -215,6 +221,12 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     // our staff set it with the CLI as the owner)
     'identity.api_request_window': SIUD,
     'identity.tenant_api_limit': ['SELECT'],
+    // M6-BILL-02 / M6-TOPS-01 (ED-77, ED-78, migrations 0510, 0520): self-service sign-up creates the organisation's
+    // plan row and the checkout changes it; the sign-up requests, the funnel (append-only) and the approvals it uses up
+    'identity.tenant_plan': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.free_org_approval': ['SELECT', 'UPDATE'],
+    'identity.signup_request': SIUD,
+    'identity.signup_funnel': ['INSERT'],
   },
   columns: { 'identity.tenant_directory': { UPDATE: ['status'] } },
 };
@@ -227,6 +239,23 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
  */
 export const RUNTIME_IDENTITY_PRIVILEGES: RolePrivileges = {
   tables: { 'identity.tenant_directory': ['SELECT', 'INSERT'] },
+  // M6-BILL-02 (ED-77, migration 0510): every role reads its organisation's plan (entitlements), like the status;
+  // only the plan columns, never the note, the sign-up email or the payment provider's reference
+  columns: {
+    'identity.tenant_plan': {
+      SELECT: [
+        'tenant_id',
+        'plan_key',
+        'payment',
+        'asset_limit',
+        'user_limit',
+        'addons',
+        'contract_start',
+        'contract_end',
+        'grace_days',
+      ],
+    },
+  },
 };
 
 const TABLE_PRIVILEGES = [
@@ -394,6 +423,10 @@ export const RETENTION_IDENTITY_TABLES = [
   // M5-API-02 (ED-75): the organisation's rate limit counters and override
   'api_request_window',
   'tenant_api_limit',
+  // M6 (ED-77, ED-78): the organisation's plan, its completed sign-up and the sign-up funnel events
+  'tenant_plan',
+  'signup_request',
+  'signup_funnel',
 ] as const;
 
 /** Columns the retention role may update (DSAR anonymisation in place, and the directory's status). */

@@ -29,11 +29,13 @@ import {
   type StocktakeListQuery,
 } from './schemas.js';
 import { StocktakesService } from './stocktakes.service.js';
+import { PlanModule } from '../control-plane/index.js';
 
 const idParam = () => new ZodValidationPipe(uuidParam, 'params');
 
 /** `/v1/stocktakes` (tag Stocktakes, M3-STK-01, ED-51). Contract: docs/engineering/openapi.yaml. */
 @Controller('stocktakes')
+@PlanModule('stocktake')
 export class StocktakesController {
   constructor(private readonly stocktakes: StocktakesService) {}
 

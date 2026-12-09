@@ -51,6 +51,15 @@ import { UsersService } from './users.service.js';
     OrganisationSwitchService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [PolicyService, AuthService, ThrottleService, MobileTokenService],
+  exports: [
+    PolicyService,
+    AuthService,
+    ThrottleService,
+    MobileTokenService,
+    RateLimitService,
+    PasswordService,
+    SecurityLogService,
+    SessionService,
+  ],
 })
 export class AuthModule {}

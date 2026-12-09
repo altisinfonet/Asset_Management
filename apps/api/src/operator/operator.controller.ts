@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  Res,
+} from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { Client, type ClientInfo, OperatorOnly, Public } from '../auth/index.js';
 import { ZodValidationPipe } from '../platform/index.js';
@@ -6,10 +17,16 @@ import { OperatorAuditService } from './operator-audit.service.js';
 import { OperatorAuthService } from './operator-auth.service.js';
 import { CurrentOperator, type OperatorContext, operatorSessionDto } from './operator-context.js';
 import { OperatorOrganisationsService } from './operator-organisations.service.js';
+import { OperatorPlansService } from './operator-plans.service.js';
 import {
   type AuditListQuery,
   auditListQuery,
   type CreateOrganisationBody,
+  type FreeApprovalBody,
+  freeApprovalSchema,
+  funnelQuery,
+  type PlanUpdateBody,
+  planUpdateSchema,
   createOrganisationSchema,
   type OperatorLoginBody,
   operatorLoginSchema,
@@ -31,6 +48,7 @@ export class OperatorController {
     private readonly auth: OperatorAuthService,
     private readonly organisations: OperatorOrganisationsService,
     private readonly audit: OperatorAuditService,
+    private readonly plans: OperatorPlansService,
   ) {}
 
   @Post('auth/login')
@@ -123,5 +141,51 @@ export class OperatorController {
   @NoStore()
   auditEvents(@Query(new ZodValidationPipe(auditListQuery, 'query')) query: AuditListQuery) {
     return this.audit.list(query);
+  }
+
+  // ---- M6 (ED-77, ED-78): the Plan action, second Free organisations, the sign-up funnel
+
+  @Get('organisations/:id/plan')
+  @OperatorOnly()
+  @NoStore()
+  getPlan(@Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string }) {
+    return this.plans.get(params.id);
+  }
+
+  @Put('organisations/:id/plan')
+  @OperatorOnly()
+  @HttpCode(200)
+  setPlan(
+    @Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string },
+    @Body(new ZodValidationPipe(planUpdateSchema)) body: PlanUpdateBody,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.plans.set(params.id, body, operator, client);
+  }
+
+  @Get('signup-approvals')
+  @OperatorOnly()
+  @NoStore()
+  waitingSignups() {
+    return this.plans.waiting();
+  }
+
+  @Post('signup-approvals')
+  @OperatorOnly()
+  @HttpCode(201)
+  approveSecondFree(
+    @Body(new ZodValidationPipe(freeApprovalSchema)) body: FreeApprovalBody,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.plans.approve(body, operator, client);
+  }
+
+  @Get('funnel')
+  @OperatorOnly()
+  @NoStore()
+  funnel(@Query(new ZodValidationPipe(funnelQuery, 'query')) query: { days?: number }) {
+    return this.plans.funnel(query.days ?? 30);
   }
 }

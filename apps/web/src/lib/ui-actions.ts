@@ -51,6 +51,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/imports/api.ts'],
   },
   {
+    operationId: 'approveOperatorSecondFreeOrganisation',
+    method: 'POST',
+    path: '/v1/operator/signup-approvals',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
     operationId: 'archiveAccessory',
     method: 'DELETE',
     path: '/v1/accessories/{id}',
@@ -229,6 +235,18 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/loaner-pools/{id}/checkout',
     usedIn: ['lib/loaners/api.ts'],
+  },
+  {
+    operationId: 'checkoutOrganisationPlan',
+    method: 'POST',
+    path: '/v1/plan/checkout',
+    usedIn: ['lib/plan/api.ts'],
+  },
+  {
+    operationId: 'checkoutSignup',
+    method: 'POST',
+    path: '/v1/signup/checkout',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'commitImport',
@@ -759,10 +777,28 @@ export const UI_ACTIONS = [
     usedIn: ['lib/onboarding/api.ts'],
   },
   {
+    operationId: 'getOperatorFunnel',
+    method: 'GET',
+    path: '/v1/operator/funnel',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
     operationId: 'getOperatorMe',
     method: 'GET',
     path: '/v1/operator/auth/me',
     usedIn: ['lib/operator/api.ts'],
+  },
+  {
+    operationId: 'getOperatorOrganisationPlan',
+    method: 'GET',
+    path: '/v1/operator/organisations/{id}/plan',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
+    operationId: 'getOrganisationPlan',
+    method: 'GET',
+    path: '/v1/plan',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'getOrganisationSettings',
@@ -793,6 +829,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/saved-views/{id}',
     usedIn: ['lib/views/api.ts'],
+  },
+  {
+    operationId: 'getSignupStatus',
+    method: 'GET',
+    path: '/v1/signup',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'getSnipeItRun',
@@ -1071,6 +1113,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/api.ts'],
   },
   {
+    operationId: 'listOperatorSignupApprovals',
+    method: 'GET',
+    path: '/v1/operator/signup-approvals',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
     operationId: 'listPeople',
     method: 'GET',
     path: '/v1/people',
@@ -1323,10 +1371,22 @@ export const UI_ACTIONS = [
     usedIn: ['lib/webhooks/api.ts'],
   },
   {
+    operationId: 'requestSignupApproval',
+    method: 'POST',
+    path: '/v1/signup/approval-request',
+    usedIn: ['lib/plan/api.ts'],
+  },
+  {
     operationId: 'resendOperatorOwnerInvitation',
     method: 'POST',
     path: '/v1/operator/organisations/{id}/resend-invitation',
     usedIn: ['lib/operator/api.ts'],
+  },
+  {
+    operationId: 'resendSignupVerification',
+    method: 'POST',
+    path: '/v1/signup/resend',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'resendUserInvitation',
@@ -1455,10 +1515,22 @@ export const UI_ACTIONS = [
     usedIn: ['lib/onboarding/api.ts'],
   },
   {
+    operationId: 'setOperatorOrganisationPlan',
+    method: 'PUT',
+    path: '/v1/operator/organisations/{id}/plan',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
     operationId: 'shareSavedView',
     method: 'PUT',
     path: '/v1/saved-views/{id}/sharing',
     usedIn: ['lib/views/api.ts'],
+  },
+  {
+    operationId: 'signUp',
+    method: 'POST',
+    path: '/v1/signup',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'startImportDryRun',
@@ -1669,5 +1741,11 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/auth/mfa/verify',
     usedIn: ['lib/auth/auth-api.ts'],
+  },
+  {
+    operationId: 'verifySignup',
+    method: 'POST',
+    path: '/v1/signup/verify',
+    usedIn: ['lib/plan/api.ts'],
   },
 ] as const satisfies readonly UiAction[];

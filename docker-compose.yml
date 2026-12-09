@@ -58,6 +58,19 @@ x-api-env: &api-env
   # `docker compose run --rm --entrypoint node migrate dist/cli/main.js tenant:api-limit --slug <slug> --per-minute 600`.
   RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
   RATE_LIMIT_SESSIONS: ${RATE_LIMIT_SESSIONS:-false}
+  # ED-77: plans. PAYMENT_PROVIDER=fake activates a paid plan without any payment (dev and tests only; refused when
+  # NODE_ENV=production; `none` = no online checkout). A contract's grace after its end, and the reminder days the
+  # operators are mailed before it ends (the scheduler's daily job, on OPERATOR_DATABASE_URL).
+  PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
+  PLAN_GRACE_DAYS: ${PLAN_GRACE_DAYS:-14}
+  PLAN_REMINDER_DAYS: ${PLAN_REMINDER_DAYS:-30,7}
+  # ED-78: public self-service sign-up (/signup on the web). On in this dev stack; off by default in production until
+  # the launch. Daily limits per address and per email (refusals in the security log).
+  SIGNUP_ENABLED: ${SIGNUP_ENABLED:-true}
+  SIGNUP_MAX_PER_IP_PER_DAY: ${SIGNUP_MAX_PER_IP_PER_DAY:-20}
+  SIGNUP_MAX_PER_EMAIL_PER_DAY: ${SIGNUP_MAX_PER_EMAIL_PER_DAY:-5}
+  SIGNUP_ORGS_PER_EMAIL_PER_DAY: ${SIGNUP_ORGS_PER_EMAIL_PER_DAY:-3}
+  SIGNUP_ORGS_PER_IP_PER_DAY: ${SIGNUP_ORGS_PER_IP_PER_DAY:-5}
 
 services:
   postgres:

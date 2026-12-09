@@ -1,0 +1,137 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OperatorShell } from '@/components/operator/operator-shell';
+import { setOperatorCsrfToken } from '@/lib/operator/api';
+import { OperatorSessionProvider } from '@/lib/operator/session';
+import { MOCK_ORGANISATIONS, mutateOperator, operatorState } from '@/mocks/operator-state';
+import { expectNoA11yViolations } from '@/test/axe';
+import { resetRouter } from '@/test/navigation';
+import { renderApp } from '@/test/render';
+import { OrganisationsScreen } from './organisations-screen';
+import { SignupsScreen } from './signups/signups-screen';
+
+vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
+
+function seedOperatorSession() {
+  mutateOperator((state) => {
+    state.session = {
+      id: 'op-sess-test',
+      csrf: 'op-csrf-test',
+      createdAt: new Date().toISOString(),
+    };
+  });
+  setOperatorCsrfToken(undefined);
+}
+
+function renderConsole(screenElement: React.ReactElement) {
+  return renderApp(
+    <OperatorSessionProvider>
+      <OperatorShell>{screenElement}</OperatorShell>
+    </OperatorSessionProvider>,
+  );
+}
+
+describe('operator console: the Plan action (ED-77)', () => {
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.clear();
+    window.history.pushState({}, '', '/operator/');
+  });
+
+  it('sets an invoiced Pro plan with an override, SAML and a contract; audited', async () => {
+    seedOperatorSession();
+    renderConsole(<OrganisationsScreen />);
+    await screen.findByText('Initech Labs');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan of Initech Labs' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan of Initech Labs' });
+    expect(await within(dialog).findByTestId('plan-effective')).toHaveTextContent(
+      'Now in force: Beta, no asset limit',
+    );
+    await expectNoA11yViolations(dialog);
+    const user = userEvent.setup();
+    await user.click(within(dialog).getByRole('combobox', { name: /^Plan/ }));
+    await user.click(await screen.findByRole('option', { name: 'Pro' }));
+    await user.click(within(dialog).getByRole('combobox', { name: /^How it is paid/ }));
+    await user.click(await screen.findByRole('option', { name: 'Invoiced by us' }));
+    await user.type(within(dialog).getByLabelText(/^Active-asset limit/), '4000');
+    await user.click(within(dialog).getByRole('checkbox', { name: /SAML/ }));
+    await user.type(within(dialog).getByLabelText(/^Contract end/), '2027-12-31');
+    await user.type(within(dialog).getByLabelText(/^Note/), 'PO 2026-118');
+    await user.click(within(dialog).getByRole('button', { name: 'Save plan' }));
+    expect(await screen.findByText('Plan of Initech Labs saved.')).toBeVisible();
+    expect(within(dialog).getByTestId('plan-effective')).toHaveTextContent(
+      'Now in force: Pro, up to 4,000 active assets',
+    );
+    const saved = operatorState().plans?.[MOCK_ORGANISATIONS.initech];
+    expect(saved).toMatchObject({
+      plan_key: 'pro',
+      payment: 'invoiced',
+      asset_limit: 4000,
+      addons: ['saml'],
+      contract_end: '2027-12-31',
+      note: 'PO 2026-118',
+    });
+    expect(operatorState().audit[0]?.action).toBe('operator.organisation.plan_set');
+    await waitFor(() =>
+      expect(screen.getByTestId('plan-initech-labs')).toHaveTextContent(/Pro.*Invoiced by us/),
+    );
+  });
+
+  it('a bad number is refused at the field', async () => {
+    seedOperatorSession();
+    renderConsole(<OrganisationsScreen />);
+    await screen.findByText('Initech Labs');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan of Initech Labs' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByTestId('plan-effective');
+    await userEvent.type(within(dialog).getByLabelText(/^User limit/), 'ten');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save plan' }));
+    expect(
+      await within(dialog).findByText('Enter a whole number, or leave it blank.'),
+    ).toBeVisible();
+  });
+});
+
+describe('operator console: waiting sign-ups and the funnel (ED-78)', () => {
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.clear();
+    window.history.pushState({}, '', '/operator/signups/');
+  });
+
+  it('lists who waits, approves a second Free organisation, and shows the funnel', async () => {
+    seedOperatorSession();
+    const { container } = renderConsole(<SignupsScreen />);
+    expect(await screen.findByText('ana.silva@example.org')).toBeVisible();
+    expect(screen.getByText('Hillside Primary')).toBeVisible();
+    expect(within(screen.getByTestId('signup-funnel')).getByText('Sign-ups started')).toBeVisible();
+    await expectNoA11yViolations(container);
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Approve second Free organisation for ana.silva@example.org',
+      }),
+    );
+    expect(
+      await screen.findByText(
+        'Approved for ana.silva@example.org. They got a link to finish by email.',
+      ),
+    ).toBeVisible();
+    expect(await screen.findByText('Nobody is waiting')).toBeVisible();
+    expect(operatorState().audit[0]?.action).toBe('operator.signup.free_approved');
+  });
+
+  it('approves an email in advance, after checking it', async () => {
+    seedOperatorSession();
+    renderConsole(<SignupsScreen />);
+    await screen.findByText('ana.silva@example.org');
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/^Email/), 'not-an-email');
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText('Enter a valid email address.')).toBeVisible();
+    await user.clear(screen.getByLabelText(/^Email/));
+    await user.type(screen.getByLabelText(/^Email/), 'it-contractor@example.org');
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText('Approved for it-contractor@example.org.')).toBeVisible();
+  });
+});

@@ -21,6 +21,7 @@ import {
   setEtag,
   ZodValidationPipe,
 } from '../platform/index.js';
+import { PlanModule } from '../control-plane/index.js';
 import { NoIdempotencyKey, RequirePermission } from './access.js';
 import { API_KEY_FILTERS, type ApiKeyFilter, ApiKeysService } from './api-keys.service.js';
 import { type AuthContext, CurrentAuth } from './auth-context.js';
@@ -210,6 +211,7 @@ export class AccessController {
   // ----------------------------------------------------------------------------------- API keys
 
   @Get('api-keys')
+  @PlanModule('api_access')
   @RequirePermission('apikey:manage')
   listApiKeys(
     @CurrentAuth() auth: AuthContext,
@@ -220,12 +222,14 @@ export class AccessController {
   }
 
   @Get('api-keys/:id')
+  @PlanModule('api_access')
   @RequirePermission('apikey:manage')
   getApiKey(@CurrentAuth() auth: AuthContext, @Param('id', idParam()) id: string) {
     return this.keys.get(auth, id);
   }
 
   @Post('api-keys')
+  @PlanModule('api_access')
   @RequirePermission('apikey:manage')
   // the answer carries the secret: an Idempotency-Key would keep it for a replay (ED-75)
   @NoIdempotencyKey()
@@ -243,6 +247,7 @@ export class AccessController {
   }
 
   @Delete('api-keys/:id')
+  @PlanModule('api_access')
   @RequirePermission('apikey:manage')
   @HttpCode(204)
   async revokeApiKey(

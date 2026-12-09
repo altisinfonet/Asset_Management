@@ -20,6 +20,8 @@ export interface ContractOperation {
   selfService: boolean;
   /** `x-operator: true`: needs an operator-console session (ED-58), never a tenant credential. */
   operator: boolean;
+  /** `x-plan-module`: the plan module the operation belongs to (ED-77), or null. */
+  planModule: string | null;
   /** HTTP status codes the operation documents. */
   statuses: number[];
   /** `$ref` target (schema name) of the JSON body of each documented status, when there is one. */
@@ -44,6 +46,7 @@ interface RawOperation {
   'x-permission'?: string;
   'x-self-service'?: boolean;
   'x-operator'?: boolean;
+  'x-plan-module'?: string;
   responses?: Record<
     string,
     { content?: Record<string, { schema?: { $ref?: string } }>; $ref?: string }
@@ -92,6 +95,7 @@ export function loadContract(): { operations: ContractOperation[]; permissions: 
         permission: op['x-permission'] ?? null,
         selfService: op['x-self-service'] === true,
         operator: op['x-operator'] === true,
+        planModule: op['x-plan-module'] ?? null,
         statuses: Object.keys(op.responses ?? {}).map(Number),
         responseSchemas,
       });

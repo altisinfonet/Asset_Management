@@ -77,6 +77,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-74 | Outgoing webhooks (0.5.4, M5-HOOK-01..03, AUDIT B.72): endpoints with an event filter and an envelope-encrypted secret shown once (create, rotate; no Idempotency-Key), fan-out from the outbox relay in its transaction, `v1=` HMAC-SHA256 over `timestamp.body`, one job per attempt with 1 min x 5^n backoff (8 attempts, about 24 h), auto-pause with a notification, SSRF guard of ED-71 at save and on every connection (no redirects), `webhook_delivery` partitioned monthly (3 months), replay, rotation with an overlap (`v1=new,v1=old`); permission `webhook:manage` (org-only); six founder questions | M5 | migration 0420; contract tag Webhooks (13 operations), API.md, api-client, web mock; guide 18 |
 | ED-75 | API keys and rate limits (0.5.5, M5-API-01/02/06, AUDIT B.73): a key acts for its owner (the creator), its explicit permissions (no wildcards, never `apikey:manage`) cut down to the owner's at every request (lost permission `403`, inactive owner `401` = `disabled`), status and `missing_scopes` on read, last use written once a minute, create refuses an Idempotency-Key, at most 50 in use; per-organisation fixed one-minute window counted in an UNLOGGED PostgreSQL table on the sign-in pool (no Redis), `RATE_LIMIT_PER_MINUTE` (120; 0 = unlimited) or a per-organisation override set with the CLI, keys only (`RATE_LIMIT_SESSIONS` off), `RateLimit-*` and `429` + `Retry-After`; founder questions | M5 | migration 0440; contract `[M5-API-KEYS]`, API.md, api-client, web mock; guide 19 |
 | ED-76 | The complete API (0.5.5, M5-API-03..05, AUDIT B.74): the UI-API parity gate derives the web's actions from its typed-client calls (manifest `apps/web/src/lib/ui-actions.ts`, `scripts/ci/ui-api-parity.mjs` in the CI `check` job); every operation gets a generated example request and answer, a curl sample and every problem code a fix (`[M5-API-DOCS]` in gen.mjs); developer docs in `docs/developers/` (one home) with guide 20 as the entry for administrators; generated error catalogue, Postman collection (v2.1) and a self-contained HTML reference (Redocly, not published); the api-client publish-ready with an `apiKey` option (not published); a 12-month deprecation policy from 0.5.5; the conformance suite walks every operation from the contract's metadata with an explicit exemption list; six founder questions | M5 | no migration; contract: examples, `x-codeSamples`, `x-problem-codes.*.fix`, `info`, `listImportRows` limit 1-500; API.md, api-client; guide 20 |
+| ED-77 | Plans and entitlements (unreleased, in 0.6.1; M6-BILL-02/04/05, AUDIT B.77): one plan table in code (Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000 by agreement, Beta unlimited; every module on every plan; site limits from Starter; SAML Enterprise or the Pro add-on; API 60/120/600), a plan row per organisation in `identity.tenant_plan` (no row = Beta), the Free limits after a contract's end and grace, the active-asset meter (retired, disposed, archived never count) enforced in the transaction of every write that adds (never reads, export, check-in, retiring, archiving), `403 plan-limit-reached` / `plan-feature`, module flags (`@PlanModule`, `x-plan-module`), the operator's Plan action and daily contract job, the fake payment provider (dev and tests only) | M6 | migration 0510; contract `[M6-PLANS]`; settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`, `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS` |
+| ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan or the operator's approval), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport | M6 | migration 0520; contract tag Sign-up; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -3279,3 +3281,188 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Founder decision 2026-12-09:** questions 1, 2 and 3 accepted as recommended: the docs site and the npm package
   are published at the Cloud launch (M6; the domain and the `@assettracker` npm organisation are the founder's to
   register, MIT licence for the client), and the 12-month deprecation promise holds from 0.5.5 (security excepted).
+
+## ED-77. Plans and entitlements: one plan table in code, a plan row per organisation, the active-asset meter, operator-set plans, a fake payment provider
+
+- **Context** (M6-BILL-02, M6-BILL-04, M6-BILL-05, decisions 8, 29, 31; unreleased, in 0.6.1, AUDIT B.77). Until now
+  every organisation was on the placeholder plan `beta` of the entitlements stub (M1-TEN-07): every module on, no limit.
+  The Cloud launch needs plans (Free 250, Starter 500, Pro 2,500, Enterprise by agreement, plan 8.2), the active-asset
+  meter with its enforcement (M4-LIC-02 rules: a warning at 90 %, retired and disposed assets never count, never lock
+  anybody out of their data), operator-set plans for invoiced customers (decision 31) and a seam for the payment
+  provider, which is still a founder decision (F-17: Stripe, Razorpay or both).
+- **Decision.**
+  - **One plan table, in code** (`apps/api/src/control-plane/plans.ts`): per plan its limits (active assets, users,
+    licence records), modules, features, the add-ons it takes, its API rate and the "what it includes" lines of the
+    billing page. From the plan docs: Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000
+    (by agreement, an operator override), unlimited users on every plan, every module on every plan (no add-ons for core
+    asset tracking; API and webhooks on every tier), API 60 / 120 / 600 requests a minute, limiting a person to a site
+    (location scoping) from Starter, SAML on Enterprise or as the `saml` add-on on Pro. `beta` = everything, no limit.
+  - **A plan row per organisation** in the control plane (`identity.tenant_plan`, migration 0510): the plan key, how it
+    is paid (`card` self-service, `invoiced` by us, `none`), limit overrides (active assets, users), add-ons, contract
+    start and end (inclusive) and its grace days, a note (invoice or PO number), the sign-up email (decision 30, ED-78),
+    the payment provider's reference, the reminders sent. **No row = Beta**: the Cloud beta organisations and every
+    organisation created before plans (CLI, seed, operator console) stay unlimited until an operator gives them a plan,
+    so the demo data and every existing test run as before.
+  - **One rule** turns a row into entitlements (`resolveEntitlements`, pure): the plan's definition, its limits replaced
+    by the overrides, its features widened by the add-ons it takes; after the contract end and its grace
+    (`PLAN_GRACE_DAYS`, 14, or the organisation's own) the **Free limits and features** apply (overrides and add-ons
+    dropped). Worked out on every read, against the clock, so a lapse never depends on a job having run. The same rule
+    serves every source of a plan (the parity tests).
+  - **The entitlement source** (`DbEntitlementSource`) reads the row through the runtime role (`app_user` holds SELECT
+    of the plan columns only, never the note, the sign-up email or the provider reference), inside the caller's tenant
+    transaction when there is one, and keeps it per api instance for `ENTITLEMENTS_CACHE_SECONDS` (30): a change made on
+    another instance shows within that time, one made on the same instance at once.
+  - **Active assets** (decision 8): not archived, not disposed, not in a status of type `archived` (Retired).
+    Consumables and accessory quantities are other tables and never count. The operator console's "active assets" is
+    now the same count.
+  - **Enforcement** (`PlanEnforcement`), inside the transaction of the write it guards, only where something is ADDED:
+    every asset creation (`createInTx`: the form, the phone's quick-create, clone (all copies or none), receipts (all
+    units or none), CSV import, the Snipe-IT importer), restoring an archived asset, moving an asset out of a Retired
+    status; the import and Snipe-IT commits check the dry run's planned creates first (all or nothing), and a row that
+    still does not fit when it runs fails on its own. Licence records (Free: 25). Login accounts (only when an operator
+    set a user limit). Near the asset limit (25 places) the additions of one organisation take a transaction advisory
+    lock, so two writers cannot both take the last place. **Never blocked:** reads, exports, check-out and check-in,
+    retiring, disposing of and archiving.
+  - **Problems:** `403 plan-limit-reached` ("Your plan allows 250 active assets. Retire assets or upgrade.", extension
+    members `limit_type`, `limit`, `current`, `plan`, `upgrade_url` = `/settings/plan`) and `403 plan-feature` (a
+    module or feature the plan does not include, `feature`, `plan`), both with a `fix` text in the error catalogue.
+  - **Module flags:** `@PlanModule(module)` on the controllers of a module (`x-plan-module` in the contract; a unit test
+    checks that both agree), checked by a global interceptor after the guards: a module the plan leaves out answers
+    `403 plan-feature` on every route of it. Every plan includes every module today, so this is the mechanism, tested
+    with a source that switches modules off. The dashboard (the home page) never belongs to a module. **Features:** a NEW
+    location-scoped role assignment needs `location_scoping` (Starter and higher); assignments that exist are kept on
+    every plan (a downgrade never widens anybody's access).
+  - **The API rate** of an organisation (ED-75): its own limit (`cli tenant:api-limit`), else its plan's (Free 60,
+    Starter 120, Pro and Enterprise 600), else `RATE_LIMIT_PER_MINUTE` (Beta).
+  - **`GET /v1/plan`** for every signed-in principal (the 90 % banner and the locked menu items): the plan in force, the
+    payment way, the limits, the warnings (`*_near_limit` from 90 %, `*_at_limit`, `contract_ending` within 30 days,
+    `in_grace`, `lapsed`), modules, features, add-ons, the API rate, the plans on offer. The usage counts and the
+    contract only for organisation-wide Administrators (`null` for everybody else).
+  - **The payment provider seam** (`PaymentProvider`, `PAYMENT_PROVIDER`): `fake` takes no payment and activates Starter
+    or Pro at once (development and tests only; refused at start-up when `NODE_ENV=production`); `none` (the production
+    default) refuses every checkout with `403 checkout-unavailable`. A card plan is a plan row like any other (`payment =
+    card`, the provider and its reference): the entitlement source never asks the provider anything.
+    `POST /v1/plan/checkout` (Administrators) and `POST /v1/signup/checkout` (ED-78) are the two checkouts; an invoiced
+    plan has none ("Your plan is managed by your account manager"); moving to a plan smaller than the assets in use is
+    `409`. Audited (`plan.changed`) and counted in the sign-up funnel.
+  - **Operator console** (decision 31): `GET`/`PUT /v1/operator/organisations/{id}/plan` (the Plan action: plan,
+    payment way, overrides, add-ons, contract dates, grace, note; validated combinations; audited
+    `operator.organisation.plan_set` with the settings before and after, failures too); the organisation list shows the
+    plan, the payment way, the contract end and a lapse. **The daily contract job** (`billing.contract-check`, a system
+    job of the scheduler on the operator role's own pool, `OPERATOR_DATABASE_URL`) mails every active operator and writes
+    `operator.organisation.contract_reminder` 30 and 7 days before a contract ends (`PLAN_REMINDER_DAYS`; once per day
+    and end date; a new end date starts them again) and `operator.organisation.plan_lapsed` once when the grace passed.
+    Invoices are never made by the product.
+  - **Roles** (migration 0510; the role audit checks the exact sets): `app_user` SELECT of the plan columns;
+    `app_identity` SELECT, INSERT, UPDATE (sign-up and checkout); `app_operator` SELECT, INSERT, UPDATE (the Plan
+    action, the contract job) and SELECT, INSERT on `identity.free_org_approval`; `app_retention` SELECT, DELETE (the
+    plan row goes with the organisation's purge).
+- **Rationale.** The plan definitions are product decisions that change with the pricing; data would let them drift
+  between environments and need a migration per change. A row per organisation holds only what really differs. Working
+  out the lapse on every read is simpler and safer than a job that must run. Checking inside the write's own transaction
+  makes a refused write leave nothing behind and keeps the check next to the code that adds.
+- **Consequences.** Migrations 0510 (and 0520 of ED-78). New settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`,
+  `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS` (`.env.example`, docker-compose). Contract block `[M6-PLANS]`: five
+  problem codes, `x-plan-module` on 75 operations, `403` codes on the writes that add. Settings > Plan and billing in
+  the web (Administrators), the banner, the limit sentence on every screen that adds, locked menu items; the operator's
+  Plan dialog. Tests: unit (the plan table, the rule, the parity matrix of the three sources, warnings, the contract
+  job's decisions, the settings), e2e `test/billing/plans.e2e.test.ts` (direct and through PgBouncer), the isolation
+  harnesses (route replay, scope replay, m5-isolation: the runtime role reads only the plan columns and writes none).
+- **Founder questions** (each with a recommendation; built as recommended):
+  1. **Which features are in which plan.** The plan docs give every v1 module to every plan and differ only in active
+     assets, licences (Free 25), location scoping ("site limits", Starter and higher), SAML (Pro add-on, Enterprise),
+     API rate and audit retention. Recommendation: keep exactly that (built): Free 250 assets / 25 licences / no site
+     limits / API 60; Starter 500 / site limits / API 120; Pro 2,500 / site limits / SAML add-on / API 600; Enterprise
+     10,000 by default (set the agreed number as an override) / SAML included / API 600 (raise per contract with
+     `tenant:api-limit`). Modules stay on everywhere; the module switch is ready if a later module (SAM Pro, FAM, CMMS,
+     plan 13) is sold separately.
+  2. **The beta organisations.** Recommendation: keep them on `beta` (unlimited) until the launch, then the operator
+     gives each design partner a plan with the Plan action (suggested: Pro, `none` or `invoiced` at a partner price, a
+     contract end 6-12 months out so the reminders work).
+  3. **Hard or soft limit on paid plans.** The product doc promises "a soft limit with 30 days' grace and a notice
+     before any price step" for paid tiers. Built: a hard limit on every plan (adding is refused at the limit; nothing
+     else). Recommendation: hard on Free; on Starter and Pro switch to the soft limit with the payment provider
+     (M6-BILL-03), when an over-limit can be billed.
+  4. **Audit-log retention per plan** (30 days / 1 year / 3 years) is not tied to the plan yet (each organisation's own
+     setting, ED-73). Recommendation: default the retention from the plan in M6-BILL-03; never shorten what an
+     organisation already keeps without notice.
+  5. **Grace and reminders:** 14 days of grace after a contract ends, reminders 30 and 7 days before. Recommendation:
+     keep; both are settings.
+  6. **The 14-day Pro trial for Free sign-ups** (plan 8.2) is not built. Recommendation: with the payment provider
+     (a trial is a card plan with an end date).
+  7. **Usage counts only for Administrators.** Recommendation: keep (a site-limited technician has no need for the
+     organisation's totals).
+- **Milestone.** M6 (unreleased, in 0.6.1).
+
+## ED-78. Self-service sign-up: verify first, then create on Free; one Free organisation per person; abuse controls without a CAPTCHA
+
+- **Context** (M6-TOPS-01, the organisation limits of M6-TOPS-03, decisions 29, 30, 31; unreleased, in 0.6.1, AUDIT
+  B.78). Until now only our staff created organisations (CLI, operator console). The launch opens public sign-up.
+- **Decision.**
+  - **Nothing before verification.** `POST /v1/signup` (name, email, password under the sign-in's password policy,
+    organisation name) records a request (`identity.signup_request`, migration 0520: the password hashed with argon2id,
+    the SHA-256 of a single-use link) and mails the link (48 hours, `SIGNUP_LINK_HOURS`). The answer is always `202` with
+    the same body: it never says whether the address has an account. A newer sign-up of the same email replaces one
+    still waiting; `POST /v1/signup/resend` sends a new link (the old one stops working).
+  - **Creation in seconds.** `POST /v1/signup/verify` claims the request (one organisation per link, even for a double
+    click), creates the organisation through the tenant bootstrap (the one code path of the CLI and the console: default
+    company, roles, statuses, categories, label templates, the set-up guide open), writes its plan row (Free, `none`,
+    the sign-up email), accepts the owner's invitation at once with the password chosen and signs them in (cookie and
+    `csrf_token`, like an accepted invitation). The first-run set-up guide (M4-TOPS-03) then runs. A failure before the
+    organisation exists gives the link back.
+  - **One Free organisation per person** (decision 30): a verified email that already created a Free organisation by
+    sign-up gets `403 second-free-organisation` (with `email`, `organisation_name`, `approval_requested`,
+    `checkout_available`); the request waits. Two ways on: a paid plan (`POST /v1/signup/checkout`, the fake provider in
+    development, ED-77) or our approval: `POST /v1/signup/approval-request` puts it in the operator console
+    (`GET /v1/operator/signup-approvals`, with the Free organisations the email already has), and
+    `POST /v1/operator/signup-approvals` (audited `operator.signup.free_approved`) approves one more Free organisation for
+    the email and mails a fresh link when a sign-up is waiting. Only organisations the email created through sign-up and
+    that are still on Free count; operator-created ones and invitations never do; moving the first to a paid plan frees
+    the place. Invitations into other organisations and Switch organisation are never limited.
+  - **Abuse controls without a third-party CAPTCHA:** a honeypot field (`website`), a signed timing token
+    (`GET /v1/signup` gives a `form_token`, the time the form was shown, encrypted with the server's secret box so any
+    api instance reads it; a form sent back within `SIGNUP_MIN_FORM_SECONDS` (3) or with a token that is not ours is a
+    robot's; older than a day is a field error), the password policy, and daily limits counted from the requests
+    themselves: sign-ups and mails per address (`SIGNUP_MAX_PER_IP_PER_DAY`, 20) and per email
+    (`SIGNUP_MAX_PER_EMAIL_PER_DAY`, 5), organisations created per email (`SIGNUP_ORGS_PER_EMAIL_PER_DAY`, 3) and per
+    address (`SIGNUP_ORGS_PER_IP_PER_DAY`, 5). Robots get the normal answer and nothing is sent; robots and refusals
+    (`429` with `Retry-After`) go to the control-plane security log (`identity.security_event`, `other` / `throttled`
+    with the reason). Link lookups are throttled per address like invitation links.
+  - **Switch:** `SIGNUP_ENABLED` (unset: on in development and tests, OFF in production until the founder opens it at
+    the launch); off, every step answers `403 signup-disabled` and the web hides "Create an organisation".
+  - **Mail:** sign-up mails belong to no organisation, so they cannot go through `MailSender` (a queued `mail.send` per
+    organisation, ADR 0004); `ControlPlaneMailer` renders the generic `notification.message` template and hands it to the
+    mail transport after the request committed. A failure is logged; the person sends the link again. The operators'
+    contract reminders use the same path (ED-77).
+  - **Funnel** (M6-TOPS-01): `identity.signup_funnel` (no email, no address): `signup_started`, `email_verified`,
+    `organisation_created`, `checkout_completed`; the later steps (first asset, 100 assets, first label) are the
+    activation timestamps the console already copies (ED-60). `GET /v1/operator/funnel?days=30` counts them; no
+    third-party analytics.
+  - **Data protection:** a request keeps the password hash and the link hash only while it waits; both are cleared when
+    it completes or expires, and ended requests are deleted after 30 days; a completed one goes with the organisation's
+    purge (ED-62). The sign-up email stays on the plan row (needed for decision 30).
+  - **Roles** (migration 0520): `app_identity` reads and writes the requests and appends to the funnel (INSERT only, no
+    SELECT); `app_operator` reads both; no tenant role has any grant; `app_retention` deletes an organisation's.
+  - **Mobile:** no sign-up in the app (store rules and scope); the app does not know the web address, so no link either.
+- **Rationale.** Verifying first keeps unverified addresses from creating organisations and from blocking the slug of
+  a real customer. One code path (the bootstrap and the invitation acceptance) means a signed-up organisation is exactly
+  like one the console creates. A honeypot, a signed timing token and daily limits stop the cheap bots without sending
+  visitors' data to a CAPTCHA vendor (DPDP); the limits are settings.
+- **Consequences.** Migration 0520. Settings `SIGNUP_ENABLED`, `SIGNUP_LINK_HOURS`, `SIGNUP_MIN_FORM_SECONDS`, the four
+  daily limits (`.env.example`, docker-compose). Contract tag Sign-up (6 public operations) and 3 operator operations.
+  Web: /signup, /signup/verify, "Create an organisation" on the sign-in page, the operator console's Sign-ups page.
+  Tests: e2e `test/signup/signup.e2e.test.ts` (direct and through PgBouncer), isolation exemptions with reasons.
+- **Founder questions** (each with a recommendation; built as recommended):
+  1. **A CAPTCHA?** Recommendation: not now (honeypot, timing, daily limits, verification first). If bot sign-ups
+     appear, add Cloudflare Turnstile (free, no puzzle for most people, privacy-friendlier than reCAPTCHA) on the sign-up
+     form only.
+  2. **The daily limits** (20 sign-ups and mails per address, 5 mails per email, 3 organisations per email, 5 per
+     address). Recommendation: keep for the launch; a school's shared address (NAT) is why the per-address numbers are
+     higher.
+  3. **Disposable email domains** are not refused. Recommendation: add a block list only if they show up in the funnel.
+  4. **Operators are not mailed about an approval request** (the console's Sign-ups page lists them). Recommendation: a
+     daily mail to the operators when something waits, once the launch shows the volume.
+  5. **`SIGNUP_ENABLED` stays off in production** until you switch it on at the launch. Recommendation: keep.
+  6. **Who is "a person" for decision 30:** the verified email that created the organisation by sign-up; moving the
+     first organisation to a paid plan frees the Free place. Recommendation: keep.
+- **Milestone.** M6 (unreleased, in 0.6.1).

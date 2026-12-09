@@ -336,7 +336,9 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
 
       const ent = await controlPlane.entitlementsFor(t.tenantId);
       expect(Object.values(ent.modules).every(Boolean)).toBe(true);
-      expect(ent.limits).toEqual({ assets: null, users: null });
+      // no plan row: Beta (ED-77), every module, no limit
+      expect(ent.plan.key).toBe('beta');
+      expect(ent.limits).toEqual({ assets: null, users: null, licenses: null });
     });
 
     it('rejects requests and jobs for suspended, pending-deletion and unknown tenants', async () => {

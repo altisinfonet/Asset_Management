@@ -3,7 +3,13 @@ import type { ClientInfo } from '../auth/index.js';
 import { bootstrapTenant, slugify } from '../bootstrap/bootstrap-tenant.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
-import { ControlPlaneService, type TenantStatus } from '../control-plane/index.js';
+import {
+  ControlPlaneService,
+  countActiveAssets,
+  countUsers,
+  type Entitlements,
+  type TenantStatus,
+} from '../control-plane/index.js';
 import { generateToken, hashToken, IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { ApiProblem, problem } from '../platform/index.js';
@@ -12,6 +18,7 @@ import { MAIL_SENDER, type MailSender } from '../ports/index.js';
 import { afterTenantCommit, asBytes, TenancyService, type Tx } from '../tenancy/index.js';
 import { type OperatorAction, OperatorAuditService } from './operator-audit.service.js';
 import type { OperatorContext } from './operator-context.js';
+import { operatorPlanDto, OperatorPlansService } from './operator-plans.service.js';
 import { OPERATOR_DB, type OperatorDb, operatorTx } from './operator-db.js';
 
 /** Counts older than this are taken again before the list is shown. */
@@ -107,6 +114,7 @@ export class OperatorOrganisationsService {
     private readonly audit: OperatorAuditService,
     @Inject(MAIL_SENDER) private readonly mail: MailSender,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly plans: OperatorPlansService,
   ) {}
 
   // ------------------------------------------------------------------------------------- reads
@@ -144,7 +152,9 @@ export class OperatorOrganisationsService {
       }
       rows = await read();
     }
-    return { data: await Promise.all(rows.map((r) => this.dto(r))) };
+    // M6 (ED-77): the plans of every organisation shown, in one read
+    const plans = await this.plans.plansOf(rows.map((r) => r.tenant_id));
+    return { data: rows.map((r) => this.dto(r, plans.get(r.tenant_id)!)) };
   }
 
   /** One organisation (404 when unknown), refreshing its overview first when it has none yet. */
@@ -154,7 +164,8 @@ export class OperatorOrganisationsService {
       await this.refresh(tenantId, null);
       row = await this.directoryRow(tenantId);
     }
-    return this.dto(row);
+    const plans = await this.plans.plansOf([tenantId]);
+    return this.dto(row, plans.get(tenantId)!);
   }
 
   private async directoryRow(tenantId: string): Promise<DirectoryRow> {
@@ -165,15 +176,14 @@ export class OperatorOrganisationsService {
     return row;
   }
 
-  private async dto(row: DirectoryRow) {
-    const { plan } = await this.controlPlane.entitlementsFor(row.tenant_id);
+  private dto(row: DirectoryRow, plan: Entitlements) {
     const v = row.tenant_overview;
     return {
       id: row.tenant_id,
       name: v?.name ?? row.slug,
       slug: row.slug,
       status: row.status as TenantStatus,
-      plan: { key: plan.key, name: plan.name },
+      plan: operatorPlanDto(plan),
       active_assets: v?.active_assets ?? 0,
       users: v?.users ?? 0,
       owner_email: v?.owner_email ?? null,
@@ -236,9 +246,8 @@ export class OperatorOrganisationsService {
         where: { id: tenantId },
         select: { name: true },
       });
-      const [counts] = await trx.$queryRaw<Array<{ assets: number; users: number }>>`
-        select (select count(*)::int from app.asset where archived_at is null) as assets,
-               (select count(*)::int from app.user_account where archived_at is null) as users`;
+      // M6 (ED-77): active assets as the plans count them (retired, disposed and archived ones never count)
+      const counts = { assets: await countActiveAssets(trx), users: await countUsers(trx) };
       const onboarding = await trx.tenant_onboarding.findUnique({
         where: { tenant_id: tenantId },
         select: ACTIVATION_SELECT,
@@ -246,8 +255,8 @@ export class OperatorOrganisationsService {
       return {
         tenantId,
         name: tenant?.name ?? '(unnamed)',
-        activeAssets: counts?.assets ?? 0,
-        users: counts?.users ?? 0,
+        activeAssets: counts.assets,
+        users: counts.users,
         owner: await findOwner(trx, ownerUserId),
         activation: onboarding ?? NO_ACTIVATION,
       };

@@ -11042,6 +11042,61 @@
           "response": []
         },
         {
+          "id": "eff53ab8-c8ba-44d4-a7a7-591412e45e01",
+          "name": "The organisation's plan, usage and limits",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/plan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "plan"
+              ]
+            },
+            "description": "The plan in force, how it is paid, its limits and what is used of them (active assets: retired, disposed and archived assets never count), the warnings (90 % of a limit, a contract ending, grace, lapsed), the modules and features it includes, and the plans on offer. Any signed-in person or API key of the organisation may read it (the web shows the 90 % banner and the locked menu items from it); Settings > Plan and billing shows it to administrators."
+          },
+          "response": []
+        },
+        {
+          "id": "0790d592-5129-44eb-a5aa-8cabe2c9cd68",
+          "name": "Move to a paid plan by card (placeholder checkout)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/plan/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "plan",
+                "checkout"
+              ]
+            },
+            "description": "**Placeholder until the payment provider is chosen (founder decision F-17, ED-77).** With the built-in fake provider (development and tests only; refused when `NODE_ENV=production`) the plan changes at once to Starter or Pro, paid by `card`, with no payment. With no provider (`PAYMENT_PROVIDER=none`, the production default) it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`, as the person who did it) and counted in the sign-up funnel (`checkout_completed`).\n\nRequires permission `organisation:manage`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan\": \"starter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "id": "1f32770b-0bc2-4772-a55b-2a5e57e7cac7",
           "name": "Get the organisation's name and currency",
           "request": {
@@ -11254,6 +11309,38 @@
           "response": []
         },
         {
+          "id": "36ea86ce-e7b0-4cf7-aebf-5cd88587b7d2",
+          "name": "The sign-up activation funnel",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/funnel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "funnel"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "30",
+                  "description": "The period, in days up to now.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Counts of the self-service funnel over the last `days` (default 30): sign-ups started, emails verified, organisations created, checkouts, and of those organisations how many reached the first asset, 100 assets and the first label sheet (the activation timestamps the console last counted).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "id": "fe0d15b1-fbb8-46e7-a6bf-ac8bb256bc52",
           "name": "List organisations (aggregate counts only)",
           "request": {
@@ -11316,6 +11403,91 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Acme Schools\",\n  \"owner_email\": \"it-lead@acme-schools.example\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "6671d88c-4c13-4c69-aa05-d5d3a852b6a9",
+          "name": "An organisation's plan settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/organisations/:id/plan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "organisations",
+                ":id",
+                "plan"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "The plan as set by an operator, sign-up or checkout (an organisation with none is on `beta`), and what it gives now.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "4025cae6-7d7b-4c5e-a7be-1883b91a4c2b",
+          "name": "Set an organisation's plan (Plan action)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/organisations/:id/plan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "organisations",
+                ":id",
+                "plan"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Sets the plan by hand (plan decision 31, M6-BILL-05): the plan, how it is paid (`card` / `invoiced` / `none`), limit overrides, add-ons, the contract dates and a note (invoice or PO number). The organisation sees the change within 30 seconds; an invoiced plan's billing page says \"Your plan is managed by your account manager\". Audited (`operator.organisation.plan_set`, with the settings before and after).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan_key\": \"pro\",\n  \"payment\": \"invoiced\",\n  \"asset_limit\": 4000,\n  \"addons\": [\n    \"saml\"\n  ],\n  \"contract_start\": \"2027-01-01\",\n  \"contract_end\": \"2027-12-31\",\n  \"note\": \"PO 2026-118\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -11459,6 +11631,73 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Screen cracked.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "89b4eb80-25e0-472e-afbc-4f4b96412faf",
+          "name": "Sign-ups waiting for a second Free organisation",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/signup-approvals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "signup-approvals"
+              ]
+            },
+            "description": "Verified sign-ups whose email already created a Free organisation (plan decision 30), newest first, with the Free organisations that email created.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "7882edff-2c0a-4f06-a519-924d768ce74e",
+          "name": "Approve a second Free organisation for an email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/signup-approvals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "signup-approvals"
+              ]
+            },
+            "description": "Lets the email create one more Free organisation (for example an IT contractor who looks after several schools). When a sign-up of that email is waiting, it gets a fresh link by mail to finish; otherwise the approval is used by its next sign-up. Audited (`operator.signup.free_approved`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"it-contractor@example.org\",\n  \"note\": \"Looks after three schools.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -12989,6 +13228,224 @@
               ]
             },
             "description": "Every event type an endpoint can subscribe to, with what `data` holds; and `ping`, the test event (never subscribed to: sent by `POST /v1/webhooks/{id}/test`).\n\nRequires permission `webhook:manage`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Sign-up",
+      "description": "Public self-service sign-up (M6-TOPS-01, ED-78): an organisation on the Free plan after the email is verified; one Free organisation per person.",
+      "item": [
+        {
+          "id": "b491aaa0-576d-404c-a635-9058636f0b14",
+          "name": "Whether sign-up is open, and a form token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "signup"
+              ]
+            },
+            "description": "Public. Whether this server takes self-service sign-ups (`SIGNUP_ENABLED`: on in development and tests, off in production until the launch) and a fresh form token for the timing check.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "844c62b1-fbf4-4742-a6af-ab7e8af47a02",
+          "name": "Sign up: create an organisation (after email verification)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "signup"
+              ]
+            },
+            "description": "Public (M6-TOPS-01, ED-78). Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address. The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"display_name\": \"Ana Silva\",\n  \"email\": \"ana.silva@example.org\",\n  \"password\": \"correct horse battery staple\",\n  \"organisation_name\": \"Oak Valley School\",\n  \"form_token\": \"ft_example_only_1733736600000_0f3c2a\",\n  \"website\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "78d7464e-02ae-4bcb-ab29-6c29ab76d896",
+          "name": "Ask us to approve a second Free organisation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/signup/approval-request",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "signup",
+                "approval-request"
+              ]
+            },
+            "description": "Public. For a verified sign-up refused with `second-free-organisation`: it appears in the operator console for approval. Approved, a fresh link comes by mail.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "41290151-aa62-4647-ad37-071a74394095",
+          "name": "Create the organisation on a paid plan (placeholder checkout)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/signup/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "signup",
+                "checkout"
+              ]
+            },
+            "description": "Public. **Placeholder until the payment provider is chosen (F-17, ED-77):** with the built-in fake provider (development and tests only) it verifies the email, creates the organisation on Starter or Pro paid by `card` without any payment, and signs the person in. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\",\n  \"plan\": \"starter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "b0919db6-8f0e-4679-aa07-ec29c6adc26a",
+          "name": "Send the verification link again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/signup/resend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "signup",
+                "resend"
+              ]
+            },
+            "description": "Public. A new link for the newest sign-up of the email that is not verified yet (the old link stops working). Always `202`; limited per email and per address per day.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana.silva@example.org\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "4cbc457e-1e24-4d48-ad73-dbc9e181726b",
+          "name": "Verify the email and create the organisation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/signup/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "signup",
+                "verify"
+              ]
+            },
+            "description": "Public. Verifies the email of the link and creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. **One Free organisation per person** (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` and the sign-up waits for a paid plan (`POST /v1/signup/checkout`) or our approval (`POST /v1/signup/approval-request`); the same link works again after an approval. Limits per day of organisations created per email and per address (`429`, recorded in the security log).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
           },
           "response": []
         }

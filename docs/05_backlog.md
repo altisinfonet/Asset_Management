@@ -1493,13 +1493,14 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E6.2 Multi-tenant operations
 
 - **M6-TOPS-01** - Self-serve signup and onboarding. Size: L - Owner: Both - Deps: M1-TEN-09, M6-INF-05
-  - [ ] Signup with email verification, bot/abuse controls and rate limits; tenant bootstrapped in seconds; onboarding wizard (organisation type templates, import prompt, invite teammates, print first labels).
-  - [ ] One Free organisation per person (plan decision 30, 2026-12-03): a verified email that already created a Free organisation can create another only on a paid plan or after an operator approves it in the operator console; invitations into other organisations are never limited.
-  - [ ] Funnel events captured (signup, first asset, 100 assets, first label printed) for the activation metric.
+  - _Status 2026-12-09: built, unreleased (0.6.1; ED-78, AUDIT B.78, migration 0520). Founder's check: [m6-checklist.md](acceptance/m6-checklist.md) 0.6.1._
+  - [x] Signup with email verification, bot/abuse controls and rate limits; tenant bootstrapped in seconds; onboarding wizard (organisation type templates, import prompt, invite teammates, print first labels). Done in 0.6.1: `/v1/signup` (nothing before the email is verified; the bootstrap on Free, the person signed in as Administrator, the M4-TOPS-03 set-up guide); a honeypot, a signed timing token and daily limits instead of a CAPTCHA (founder question, ED-78); `SIGNUP_ENABLED` off in production. Organisation-type templates are not built (the set-up guide covers the rest).
+  - [x] One Free organisation per person (plan decision 30, 2026-12-03): a verified email that already created a Free organisation can create another only on a paid plan or after an operator approves it in the operator console; invitations into other organisations are never limited. Done in 0.6.1: `403 second-free-organisation`, `/v1/signup/checkout` (fake provider) or `/v1/signup/approval-request`, the console's Sign-ups page and `POST /v1/operator/signup-approvals` (audited; a fresh link by mail).
+  - [x] Funnel events captured (signup, first asset, 100 assets, first label printed) for the activation metric. Done in 0.6.1: `identity.signup_funnel` (sign-up started, email verified, organisation created, checkout) plus the activation timestamps of ED-60; `GET /v1/operator/funnel`.
   - _Re-plan 2026-12-02:_ the onboarding wizard pieces for invited organisations moved to the Cloud beta as M4-TOPS-03; this story keeps public self-serve sign-up (anyone creates an organisation) with email verification, bot/abuse controls and rate limits, and the sign-up funnel events.
 - **M6-TOPS-03** - Quotas and noisy-neighbour controls. Size: M - Owner: Claude - Deps: M5-API-02
   - [ ] Per-tenant concurrency limits for jobs, import/export quotas, storage quotas by tier; per-tenant usage and error views from logs/traces to find noisy tenants.
-  - [ ] A daily limit on organisations created per email and per IP address (plan decision 30), with the refusals in the security log.
+  - [x] A daily limit on organisations created per email and per IP address (plan decision 30), with the refusals in the security log. Done in 0.6.1 (ED-78): `SIGNUP_ORGS_PER_EMAIL_PER_DAY` (3) and `SIGNUP_ORGS_PER_IP_PER_DAY` (5), `429` with `Retry-After`, `throttled` events in `identity.security_event`.
 - **M6-TOPS-04** - Support console and impersonation. Size: M - Owner: Claude - Deps: M1-TEN-07
   - [ ] Time-boxed, tenant-approved, fully audited impersonation; staff access protected by SSO + MFA; no standing production access.
 
@@ -1509,15 +1510,17 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
   - [ ] Products/prices for Free (250), Starter (500), Pro (2,500), Enterprise (custom) in test then live mode; Checkout, customer portal, idempotent webhook handler (signature verified, replay safe).
   - _Re-plan 2026-12-02:_ payment provider is a founder decision (F-17): Stripe, Razorpay for India, or both; the story applies to the chosen provider behind the same `EntitlementSource`.
 - **M6-BILL-02** - Entitlements and active-asset meter. Size: L - Owner: Claude - Deps: M6-BILL-01, M4-LIC-02
-  - [ ] `EntitlementSource` backed by active Stripe subscription items; usage meter counts active assets (retired/disposed excluded) and enforces the Free limit with a clear UX; module flags checked identically to the Self-hosted licence path.
+  - _Status 2026-12-09: built, unreleased (0.6.1; ED-77, AUDIT B.77, migration 0510), except the payment provider (F-17)._
+  - [x] `EntitlementSource` backed by active Stripe subscription items; usage meter counts active assets (retired/disposed excluded) and enforces the Free limit with a clear UX; module flags checked identically to the Self-hosted licence path. Done in 0.6.1: `DbEntitlementSource` over `identity.tenant_plan` and the one plan table (`control-plane/plans.ts`); a card plan is a plan row written by the checkout (the fake provider until F-17); the meter excludes retired, disposed and archived assets; `403 plan-limit-reached` on every write that adds, the 90 % banner, Settings > Plan and billing; module flags (`@PlanModule`, `x-plan-module`).
 - **M6-BILL-03** - Plan changes, dunning and tax. Size: M - Owner: Both - Deps: M6-BILL-01
   - [ ] Upgrade/downgrade with proration, failed-payment dunning and grace, invoices, tax configuration; "no minimum band" and "retired assets don't count" verified by tests.
 - **M6-BILL-04** - Entitlement parity tests. Size: S - Owner: Claude - Deps: M6-BILL-02
-  - [ ] One test matrix runs the same feature-flag assertions against the Stripe source and the licence source; asset-limit and read-only behaviours match the specified rules.
+  - [x] One test matrix runs the same feature-flag assertions against the Stripe source and the licence source; asset-limit and read-only behaviours match the specified rules. Done in 0.6.1 (ED-77): the matrix runs against a card plan (fake checkout), an operator-invoiced plan and Free, unit (`entitlements.test.ts`) and e2e (`test/billing/plans.e2e.test.ts`, direct and pooled); the licence source joins when the Self-hosted edition is built.
 - **M6-BILL-05** - Operator-managed plans for invoiced customers (plan decision 31, 2026-12-07). Size: S - Owner: Claude - Deps: M6-BILL-02, M4-TOPS-01
-  - [ ] Operator console: a **Plan** action per organisation sets the plan (Free, Starter, Pro, Enterprise), how it is paid (card self-service / invoiced by us), limit overrides (e.g. active assets) and add-ons (e.g. SAML), contract start and end dates and a note (invoice / PO number); every change in the operator audit log.
-  - [ ] The entitlement source honours an operator-set plan exactly like a paid one; the organisation's billing page shows "Your plan is managed by your account manager" with no card form; a reminder to the operator before the contract end; after the end without renewal, the Free limits after a grace period.
-  - [ ] No invoices are generated by the product (the accounting tool or the payment provider's invoicing does that).
+  - _Status 2026-12-09: built, unreleased (0.6.1; ED-77, AUDIT B.77)._
+  - [x] Operator console: a **Plan** action per organisation sets the plan (Free, Starter, Pro, Enterprise), how it is paid (card self-service / invoiced by us), limit overrides (e.g. active assets) and add-ons (e.g. SAML), contract start and end dates and a note (invoice / PO number); every change in the operator audit log. Done in 0.6.1: `GET`/`PUT /v1/operator/organisations/{id}/plan`, the Plan dialog, `operator.organisation.plan_set` with before and after.
+  - [x] The entitlement source honours an operator-set plan exactly like a paid one; the organisation's billing page shows "Your plan is managed by your account manager" with no card form; a reminder to the operator before the contract end; after the end without renewal, the Free limits after a grace period. Done in 0.6.1: the parity matrix; the daily `billing.contract-check` job (30 and 7 days, the lapse recorded once; `cli plans:contract-check`); the Free limits worked out on every read after `PLAN_GRACE_DAYS`.
+  - [x] No invoices are generated by the product (the accounting tool or the payment provider's invoicing does that).
 
 ### E6.4 Capacity
 

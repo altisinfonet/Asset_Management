@@ -29,6 +29,7 @@ import { snipeitMessages } from './snipeit';
 import { auditMessages } from './audit';
 import { webhooksMessages } from './webhooks';
 import { apiKeysMessages } from './api-keys';
+import { planMessages } from './plan';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -328,6 +329,7 @@ export const en = {
       'audit-log': 'Audit log',
       webhooks: 'Webhooks',
       'api-keys': 'API keys',
+      plan: 'Plan and billing',
     },
     links: { imports: 'Imports', snipeit: 'Snipe-IT import', loanerPools: 'Loaner pools' },
   },
@@ -599,6 +601,7 @@ export const en = {
   ...auditMessages,
   ...webhooksMessages,
   ...apiKeysMessages,
+  ...planMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

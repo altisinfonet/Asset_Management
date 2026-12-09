@@ -250,6 +250,10 @@ describe.skipIf(!dbEnabled)(
         'put /v1/settings/organisation': [
           orgOnly('PUT', '/v1/settings/organisation', { name: 'Scoped', base_currency: 'EUR' }),
         ],
+        // M6 (ED-77): every signed-in principal reads the plan (no counts for a scoped one); the checkout is
+        // organisation-wide only
+        'get /v1/plan': [list('/v1/plan')],
+        'post /v1/plan/checkout': [orgOnly('POST', '/v1/plan/checkout', { plan: 'starter' })],
         'get /v1/onboarding': [orgOnly('GET', '/v1/onboarding')],
         'post /v1/onboarding/start': [orgOnly('POST', '/v1/onboarding/start')],
         'post /v1/onboarding/dismiss': [orgOnly('POST', '/v1/onboarding/dismiss')],
@@ -1114,6 +1118,29 @@ describe.skipIf(!dbEnabled)(
         'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
       'get /v1/operator/audit-events':
         'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      // M6 (ED-77, ED-78): the operator console's Plan action, second Free organisations and funnel (test/billing,
+      // test/signup); public self-service sign-up has no tenant credential and no tenant id (test/signup)
+      'get /v1/operator/organisations/:id/plan':
+        'operator console (ED-58, ED-77): no tenant credential is accepted, the operator role reads no tenant data (test/billing)',
+      'put /v1/operator/organisations/:id/plan':
+        'operator console (ED-58, ED-77): no tenant credential is accepted, the operator role reads no tenant data (test/billing)',
+      'get /v1/operator/signup-approvals':
+        'operator console (ED-58, ED-78): no tenant credential is accepted, control-plane rows only (test/signup)',
+      'post /v1/operator/signup-approvals':
+        'operator console (ED-58, ED-78): no tenant credential is accepted, control-plane rows only (test/signup)',
+      'get /v1/operator/funnel':
+        'operator console (ED-58, ED-78): no tenant credential is accepted, counts only (test/signup)',
+      'get /v1/signup': 'pre-tenant: public sign-up status, no tenant data (ED-78)',
+      'post /v1/signup':
+        'pre-tenant: public sign-up, no tenant credential or id (ED-78, test/signup)',
+      'post /v1/signup/resend':
+        'pre-tenant: public sign-up, always the same answer (ED-78, test/signup)',
+      'post /v1/signup/verify':
+        'pre-tenant: the single-use link is the credential; creates a new organisation (ED-78, test/signup)',
+      'post /v1/signup/approval-request':
+        'pre-tenant: the single-use link is the credential (ED-78, test/signup)',
+      'post /v1/signup/checkout':
+        'pre-tenant: the single-use link is the credential; creates a new organisation (ED-78, test/signup)',
       'get /healthz': 'probe: no tenant data',
       'get /readyz': 'probe: no tenant data',
       'get /v1/health': 'probe: no tenant data',

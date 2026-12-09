@@ -38,6 +38,7 @@ import { operatorApi, toOperatorError, type OperatorOrganisation } from '@/lib/o
 import { useOperatorSession } from '@/lib/operator/session';
 import { routes } from '@/lib/routes';
 import { useDebounced } from '@/lib/use-debounced';
+import { PlanDialog } from './plan-dialog';
 
 type Status = OperatorOrganisation['status'];
 
@@ -65,6 +66,8 @@ export function OrganisationsScreen() {
   const [creating, setCreating] = useState(false);
   const [changing, setChanging] = useState<OperatorOrganisation | null>(null);
   const [resending, setResending] = useState<string | null>(null);
+  // M6-BILL-05 (ED-77): the Plan action
+  const [planOf, setPlanOf] = useState<OperatorOrganisation | null>(null);
 
   /** A 401 means the operator session ended: back to the sign-in. Returns whether it was one. */
   const sessionEnded = useCallback(
@@ -144,7 +147,22 @@ export function OrganisationsScreen() {
       {
         id: 'plan',
         header: t('operator.organisations.columns.plan'),
-        cell: (row) => row.plan.name,
+        cell: (row) => (
+          <span className="flex flex-col" data-testid={`plan-${row.slug}`}>
+            <span className="flex items-center gap-1.5">
+              {row.plan.name}
+              {row.plan.lapsed ? (
+                <Badge tone="warning">{t('operatorPlan.lapsedBadge')}</Badge>
+              ) : null}
+            </span>
+            <span className="text-sm text-muted">{t(`plan.paidBy.${row.plan.payment}`)}</span>
+            {row.plan.contract_end ? (
+              <span className="text-sm text-muted">
+                {t('operatorPlan.contractEnds', { date: formatDate(row.plan.contract_end) })}
+              </span>
+            ) : null}
+          </span>
+        ),
       },
       {
         id: 'assets',
@@ -251,6 +269,13 @@ export function OrganisationsScreen() {
                 {t('operator.organisations.actions.reactivate')}
               </Button>
             ) : null}
+            <Button
+              size="sm"
+              onClick={() => setPlanOf(row)}
+              aria-label={t('operatorPlan.actionNamed', { name: row.name })}
+            >
+              {t('operatorPlan.action')}
+            </Button>
             <Button size="sm" variant="ghost" asChild>
               <Link
                 href={routes.operatorAudit(row.id)}
@@ -336,6 +361,19 @@ export function OrganisationsScreen() {
             title: t('operator.organisations.created', { name: org.name }),
           });
           setCreating(false);
+          setReload((n) => n + 1);
+        }}
+      />
+
+      <PlanDialog
+        organisation={planOf}
+        onClose={() => setPlanOf(null)}
+        onSessionEnded={sessionEnded}
+        onSaved={() => {
+          toast({
+            variant: 'success',
+            title: t('operatorPlan.saved', { name: planOf?.name ?? '' }),
+          });
           setReload((n) => n + 1);
         }}
       />

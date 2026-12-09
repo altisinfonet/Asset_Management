@@ -32,6 +32,8 @@ screens change: see [`tools/README.md`](tools/README.md).
 | 18  | [Webhooks](18-webhooks.md)                                                 | send events to another system, check the signature (Node, Python, PowerShell), the delivery log, replay, rotate the secret (0.5.4) |
 | 19  | [API keys](19-api-keys.md)                                                 | let a script or another system use the API: create a key with chosen permissions, use it with curl or PowerShell, revoke it, the rate limit (0.5.5) |
 | 20  | [Connect a script or another system (the API)](20-use-the-api.md)         | make an API key with only the scopes it needs, a first call in PowerShell, try every request in Postman, revoke a key; the developer docs are in [`../developers/`](../developers/README.md) (0.5.5) |
+| 21  | [Plans and billing](21-plans-and-billing.md)                               | see your plan and what you use of it, what happens at the limit (retired, disposed and archived assets never count), change plan, a plan managed by your account manager (0.6.1) |
+| 22  | [Sign up: create your organisation](22-sign-up.md)                         | create an organisation on the Free plan from the sign-in page, confirm the email, one Free organisation per person and the two ways to a second one (0.6.1) |
 
 A good order for a school that starts from nothing: 12 (the set-up guide of the first sign-in), 8 (decide what goes where), 1 and 2 (bring the data in), 3 (labels),
 4 (carts), then 5, 6, 7 and 9 as they come up (9 when the next delivery arrives), and 11 at the end of each term.

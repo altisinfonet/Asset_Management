@@ -1,0 +1,169 @@
+/**
+ * The plan definitions (M6-BILL-02, ED-77): the ONE place in the code that says what each plan includes. From the
+ * plan docs (docs/02_product_plan.md 8.2, docs/PRODUCT-V1-V2-V3.md "Plans"): flat tiers by ACTIVE assets, unlimited
+ * users, the full API and webhooks on every plan, no add-ons for core asset tracking. Where the docs do not say which
+ * feature is in which plan, the choice is a founder question in ED-77 (built as recommended).
+ *
+ * What an organisation gets is its plan's definition here, changed by what the operator set for it (limit overrides
+ * and add-ons in `identity.tenant_plan`), and the Free limits once its contract ended and the grace passed.
+ */
+export const MODULE_KEYS = [
+  'registry',
+  'custody',
+  'stocktake',
+  'maintenance',
+  'imports',
+  'reports',
+  'api_access',
+  'integrations',
+  'audit_log',
+] as const;
+export type ModuleKey = (typeof MODULE_KEYS)[number];
+
+/** Features that are not a whole module (a plan gives them or not). */
+export const FEATURE_KEYS = ['location_scoping', 'saml'] as const;
+export type FeatureKey = (typeof FEATURE_KEYS)[number];
+
+export const PLAN_KEYS = ['free', 'starter', 'pro', 'enterprise', 'beta'] as const;
+export type PlanKey = (typeof PLAN_KEYS)[number];
+
+/** Plans a person can buy with a card (self-service checkout). Enterprise is always set by an operator. */
+export const CARD_PLAN_KEYS = ['starter', 'pro'] as const;
+export type CardPlanKey = (typeof CARD_PLAN_KEYS)[number];
+
+export const PAYMENT_WAYS = ['card', 'invoiced', 'none'] as const;
+export type PaymentWay = (typeof PAYMENT_WAYS)[number];
+
+export const ADDON_KEYS = ['saml'] as const;
+export type AddonKey = (typeof ADDON_KEYS)[number];
+
+export interface PlanLimits {
+  /** Active assets (retired, disposed and archived ones never count); null = unlimited. */
+  assets: number | null;
+  /** Login accounts not archived; null = unlimited (every plan of the docs: "unlimited users"). */
+  users: number | null;
+  /** Software licence records not archived; null = unlimited. */
+  licenses: number | null;
+}
+
+export interface PlanDefinition {
+  key: PlanKey;
+  name: string;
+  /** Plain-English price hint for the screens (a list-price hypothesis, decision 8; not a price list). */
+  priceHint: string;
+  limits: PlanLimits;
+  modules: Record<ModuleKey, boolean>;
+  /** Features included in the plan itself. */
+  features: Record<FeatureKey, boolean>;
+  /** Add-ons the operator may switch on for this plan (`saml` on Pro; included on Enterprise). */
+  addonsAllowed: readonly AddonKey[];
+  /** API requests a minute (ED-75); null = the server default (RATE_LIMIT_PER_MINUTE). */
+  apiRequestsPerMinute: number | null;
+  /** What the plan includes, in plain words, for the billing page (one line each). */
+  includes: readonly string[];
+}
+
+const ALL_MODULES = Object.fromEntries(MODULE_KEYS.map((k) => [k, true])) as Record<
+  ModuleKey,
+  boolean
+>;
+
+const CORE = [
+  'Register, custom fields, locations, check-out, labels and the phone app',
+  'Stocktakes, loans and repairs',
+  'CSV import and the Snipe-IT importer',
+  'Reports and the audit log',
+  'REST API and webhooks',
+  'Unlimited users',
+] as const;
+
+/** The plan table. Change a plan here and only here. */
+export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
+  free: {
+    key: 'free',
+    name: 'Free',
+    priceHint: '$0',
+    limits: { assets: 250, users: null, licenses: 25 },
+    modules: ALL_MODULES,
+    features: { location_scoping: false, saml: false },
+    addonsAllowed: [],
+    apiRequestsPerMinute: 60,
+    includes: [
+      'Up to 250 active assets',
+      ...CORE,
+      'Up to 25 software licences',
+      'API: 60 requests a minute',
+    ],
+  },
+  starter: {
+    key: 'starter',
+    name: 'Starter',
+    priceHint: '$49 a month, billed yearly',
+    limits: { assets: 500, users: null, licenses: null },
+    modules: ALL_MODULES,
+    features: { location_scoping: true, saml: false },
+    addonsAllowed: [],
+    apiRequestsPerMinute: 120,
+    includes: [
+      'Up to 500 active assets',
+      ...CORE,
+      'Unlimited software licences',
+      'Limit a person to a site (location scoping)',
+      'API: 120 requests a minute',
+    ],
+  },
+  pro: {
+    key: 'pro',
+    name: 'Pro',
+    priceHint: '$149 a month, billed yearly',
+    limits: { assets: 2500, users: null, licenses: null },
+    modules: ALL_MODULES,
+    features: { location_scoping: true, saml: false },
+    addonsAllowed: ['saml'],
+    apiRequestsPerMinute: 600,
+    includes: [
+      'Up to 2,500 active assets',
+      ...CORE,
+      'Unlimited software licences',
+      'Limit a person to a site (location scoping)',
+      'SAML single sign-on as a paid add-on',
+      'API: 600 requests a minute',
+    ],
+  },
+  enterprise: {
+    key: 'enterprise',
+    name: 'Enterprise',
+    priceHint: 'Custom',
+    limits: { assets: 10000, users: null, licenses: null },
+    modules: ALL_MODULES,
+    features: { location_scoping: true, saml: true },
+    addonsAllowed: ['saml'],
+    apiRequestsPerMinute: 600,
+    includes: [
+      '10,000 active assets or more, by agreement',
+      ...CORE,
+      'Unlimited software licences',
+      'Limit a person to a site (location scoping)',
+      'SAML single sign-on included',
+      'Named contact and onboarding',
+    ],
+  },
+  beta: {
+    key: 'beta',
+    name: 'Beta',
+    priceHint: 'Free during the beta',
+    limits: { assets: null, users: null, licenses: null },
+    modules: ALL_MODULES,
+    features: { location_scoping: true, saml: true },
+    addonsAllowed: ['saml'],
+    apiRequestsPerMinute: null,
+    includes: ['Everything, without limits, until the Cloud launch', ...CORE],
+  },
+};
+
+export function isPlanKey(value: unknown): value is PlanKey {
+  return typeof value === 'string' && (PLAN_KEYS as readonly string[]).includes(value);
+}
+
+/** Share of a limit from which the screens warn (M4-LIC-02: a warning at 90 %). */
+export const WARNING_SHARE = 0.9;

@@ -8,6 +8,8 @@ import { OperatorAuditService } from './operator-audit.service.js';
 import { OperatorAuthService } from './operator-auth.service.js';
 import { OPERATOR_DB, type OperatorDb } from './operator-db.js';
 import { OperatorOrganisationsService } from './operator-organisations.service.js';
+import { OperatorPlansService } from './operator-plans.service.js';
+import { SignupModule } from '../signup/index.js';
 import { OperatorController } from './operator.controller.js';
 import { OperatorGuard } from './operator.guard.js';
 
@@ -18,6 +20,7 @@ import { OperatorGuard } from './operator.guard.js';
  * TenancyService, ControlPlaneService and the ports MAIL_SENDER and SECRET_BOX.
  */
 @Module({
+  imports: [SignupModule],
   controllers: [OperatorController],
   providers: [
     {
@@ -36,6 +39,7 @@ import { OperatorGuard } from './operator.guard.js';
     OperatorAuditService,
     OperatorAuthService,
     OperatorOrganisationsService,
+    OperatorPlansService,
     { provide: APP_GUARD, useClass: OperatorGuard },
   ],
 })

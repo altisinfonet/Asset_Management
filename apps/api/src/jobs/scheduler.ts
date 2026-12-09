@@ -52,6 +52,13 @@ export const PRODUCERS: readonly Producer[] = [
   { name: 'snipeit-sweep', queue: 'snipeit.sweep', everySeconds: 300, perTenant: true },
   // M5-HOOK-02 (ED-74): webhook deliveries whose job was lost are queued again.
   { name: 'webhook-sweep', queue: 'webhook.sweep', everySeconds: 300, perTenant: true },
+  // M6-BILL-05 (ED-77): contract reminders to the operators and the record of a lapsed contract, once a day.
+  {
+    name: 'contract-check',
+    queue: 'billing.contract-check',
+    everySeconds: 86_400,
+    perTenant: false,
+  },
 ];
 
 export interface SchedulerDeps {

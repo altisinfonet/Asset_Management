@@ -36,6 +36,9 @@ export function usageSummary(t: Translator['t'], usage: UiError['usage']): strin
  * sent them (409 `usage`; accessories still checked out to an asset get their own sentence), else the problem's own `detail`, else the catalogue message of the status.
  */
 export function uiErrorText(t: Translator['t'], error: UiError): string {
+  // ED-77: one sentence for every screen that adds assets, accounts or licences at the plan's limit
+  const plan = planLimitText(t, error);
+  if (plan) return plan;
   // Archiving or disposing of an asset that accessories are still checked out to (M2-LIFE-05):
   // `usage` is `{ accessory_assignments, units }`, which reads badly as a generic count list.
   const held = error.usage?.accessory_assignments;
@@ -45,4 +48,18 @@ export function uiErrorText(t: Translator['t'], error: UiError): string {
   const used = usageSummary(t, error.usage);
   if (used) return t('error.inUse', { usage: used });
   return error.detail ?? t(error.messageKey);
+}
+
+/**
+ * The sentence of a plan refusal (ED-77), or null for any other error: "Your plan allows 250 active
+ * assets. Retire assets or upgrade." (or the users / licences variant), and "This is not included in
+ * your plan." for a module or feature the plan leaves out.
+ */
+export function planLimitText(t: Translator['t'], error: UiError): string | null {
+  const plan = error.planLimit;
+  if (!plan) return null;
+  if (plan.code === 'plan-feature') return t('plan.refused.feature');
+  if (plan.limit === undefined) return error.detail ?? t('plan.refused.generic');
+  const type = plan.limitType ?? 'assets';
+  return t(`plan.refused.${type}`, { limit: plan.limit });
 }

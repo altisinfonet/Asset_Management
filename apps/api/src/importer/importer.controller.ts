@@ -53,12 +53,14 @@ import {
   type TemplateListQuery,
   type TemplateUpdate,
 } from './schemas.js';
+import { PlanModule } from '../control-plane/index.js';
 
 const idParam = () => new ZodValidationPipe(uuidParam, 'params');
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /** `/v1/imports` (tag Imports): the wizard's API. Contract: docs/engineering/openapi.yaml. */
 @Controller('imports')
+@PlanModule('imports')
 export class ImportsController {
   constructor(
     private readonly imports: ImportsService,
@@ -300,6 +302,7 @@ export class ImportsController {
 
 /** `/v1/import-templates` (tag Imports): saved column mappings. */
 @Controller('import-templates')
+@PlanModule('imports')
 export class ImportTemplatesController {
   constructor(private readonly templates: ImportTemplatesService) {}
 

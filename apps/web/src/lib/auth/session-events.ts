@@ -34,3 +34,9 @@ export const reportMfaEnrolmentRequired = enrolmentRequired.emit;
 /** The session's organisation is suspended (`403 tenant-inactive`, ED-58): the app shows that, not an outage. */
 export const onTenantInactive = tenantInactive.on;
 export const reportTenantInactive = tenantInactive.emit;
+
+const planLimit = channel();
+
+/** A call came back `403 plan-limit-reached` (ED-77): the plan banner reads the plan again. */
+export const onPlanLimit = planLimit.on;
+export const reportPlanLimit = planLimit.emit;

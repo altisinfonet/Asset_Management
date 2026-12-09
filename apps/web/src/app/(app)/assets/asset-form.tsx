@@ -10,6 +10,7 @@ import { LocationPicker } from '@/components/registry/location-picker';
 import { LifecycleStatusHint } from '@/components/lifecycle/status-hint';
 import { NoRepairNotice } from '@/components/repairs/no-repair-notice';
 import { PhotoField } from '@/components/registry/photo-field';
+import { PlanLimitLink } from '@/components/plan/plan-limit-link';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -17,7 +18,7 @@ import { Input, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
-import { getApi } from '@/lib/api';
+import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { scanProblemText, uploadErrorText } from '@/lib/files/messages';
 import { useUnsavedPictures } from '@/lib/files/unsaved-pictures';
@@ -93,6 +94,8 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  /** ED-77: the plan refused the asset; the banner links to the plans. */
+  const [planError, setPlanError] = useState<UiError | null>(null);
   const [saving, setSaving] = useState<'save' | 'another' | null>(null);
   const [stale, setStale] = useState(false);
   const [pendingCategory, setPendingCategory] = useState<{ id: string; dropped: string[] } | null>(
@@ -215,6 +218,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
     // a photo still uploading or being scanned: the Save buttons wait for it (Ctrl+Enter too)
     if (photoBusy) return;
     setFormError(null);
+    setPlanError(null);
     setStale(false);
     const problems = validateAssetForm(state, fields, { currency: costCurrency });
     // M2-LOC-03: a location-scoped user keeps every asset inside the scope (the API refuses none)
@@ -290,7 +294,10 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
         const map: Record<string, string> = {};
         for (const fe of ui.fieldErrors) map[pointerToKey(fe.pointer)] = fe.message;
         if (Object.keys(map).length > 0) reportErrors(map);
-        else setFormError(uiErrorText(t, ui));
+        else {
+          setFormError(uiErrorText(t, ui));
+          setPlanError(ui.planLimit ? ui : null);
+        }
         if (ui.kind === 'conflict' && map.asset_tag) void checkDuplicate('tag', state.asset_tag);
       }
     } finally {
@@ -404,7 +411,11 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
           {t('assetForm.stale.description')}
         </Banner>
       ) : null}
-      {formError ? <Banner tone="danger">{formError}</Banner> : null}
+      {formError ? (
+        <Banner tone="danger" action={<PlanLimitLink error={planError} />}>
+          {formError}
+        </Banner>
+      ) : null}
       {summary.length > 0 ? (
         <Banner tone="danger" title={t('assetForm.summary', { count: summary.length })}>
           <ul className="list-disc pl-5">

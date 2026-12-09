@@ -353,6 +353,21 @@ export const QUEUES = {
     expireInSeconds: 5 * MINUTE,
     dedupeSeconds: 4 * MINUTE,
   },
+  /**
+   * M6-BILL-05 (ED-77): once a day, reminders to the operators before an operator-managed contract ends (30 and 7
+   * days) and the record of a lapsed one. A system job of the scheduler role, on the operator role's own pool
+   * (`OPERATOR_DATABASE_URL`): it touches control-plane tables only.
+   */
+  'billing.contract-check': {
+    name: 'billing.contract-check',
+    tenantScoped: false,
+    priorityClass: 'scheduled',
+    runsIn: 'scheduler',
+    retryLimit: 3,
+    retryDelay: 300,
+    expireInSeconds: 5 * MINUTE,
+    dedupeSeconds: 6 * 60 * MINUTE,
+  },
 } as const satisfies Record<string, QueueDefinition>;
 
 export type QueueName = keyof typeof QUEUES;

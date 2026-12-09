@@ -7,6 +7,8 @@ import {
   mutateOperator,
   operatorState,
   type MockOperatorOrganisation,
+  type MockOperatorPlan,
+  type MockSignupWaiting,
   type OperatorAuditEvent,
 } from './operator-state';
 
@@ -62,13 +64,119 @@ function slugify(name: string): string {
   return slug.length >= 3 ? slug : `${slug}-org`.replace(/^-/, '');
 }
 
+// ---- M6-BILL-05, M6-TOPS-01 (ED-77, ED-78): the Plan action, waiting sign-ups, the funnel
+
+const PLAN_NAMES = {
+  free: 'Free',
+  starter: 'Starter',
+  pro: 'Pro',
+  enterprise: 'Enterprise',
+  beta: 'Beta',
+} as const;
+type PlanKey = keyof typeof PLAN_NAMES;
+const PLAN_ASSETS: Record<PlanKey, number | null> = {
+  free: 250,
+  starter: 500,
+  pro: 2500,
+  enterprise: 10000,
+  beta: null,
+};
+const BETA_PLAN: MockOperatorPlan = {
+  plan_key: 'beta',
+  payment: 'none',
+  asset_limit: null,
+  user_limit: null,
+  addons: [],
+  contract_start: null,
+  contract_end: null,
+  grace_days: null,
+  note: null,
+  signup_email: null,
+  updated_at: null,
+  updated_by: null,
+};
+
+function planOf(id: string): MockOperatorPlan {
+  return operatorState().plans?.[id] ?? BETA_PLAN;
+}
+
+/** The grace ends `grace_days` (default 14) after the contract end; past it the Free limits apply. */
+function effectiveOf(plan: MockOperatorPlan) {
+  let graceEndsOn: string | null = null;
+  let lapsed = false;
+  if (plan.contract_end) {
+    const end = new Date(`${plan.contract_end}T00:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + (plan.grace_days ?? 14));
+    graceEndsOn = end.toISOString().slice(0, 10);
+    lapsed = end.getTime() + 86_400_000 <= Date.now();
+  }
+  const key: PlanKey = lapsed ? 'free' : plan.plan_key;
+  return {
+    plan: { key, name: PLAN_NAMES[key] },
+    lapsed,
+    grace_ends_on: graceEndsOn,
+    limits: {
+      assets: lapsed ? 250 : (plan.asset_limit ?? PLAN_ASSETS[key]),
+      users: lapsed ? null : plan.user_limit,
+      licenses: key === 'free' ? 25 : null,
+    },
+    features: {
+      location_scoping: key !== 'free',
+      saml: key === 'enterprise' || key === 'beta' || plan.addons.includes('saml'),
+    },
+  };
+}
+
+function planDetail(id: string) {
+  const plan = planOf(id);
+  return { organisation_id: id, ...plan, effective: effectiveOf(plan) };
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function seedWaiting(): MockSignupWaiting[] {
+  const acme = operatorState().organisations.find((o) => o.slug === 'acme-schools');
+  return [
+    {
+      id: '0190a6b2-0000-7000-8000-0000000051a1',
+      email: 'ana.silva@example.org',
+      display_name: 'Ana Silva',
+      organisation_name: 'Hillside Primary',
+      status: 'approval_requested',
+      verified_at: new Date(Date.now() - 3_600_000).toISOString(),
+      approval_requested_at: new Date(Date.now() - 1_800_000).toISOString(),
+      free_organisations: acme ? [{ id: acme.id, name: acme.name, slug: acme.slug }] : [],
+    },
+  ];
+}
+
+function waiting(): MockSignupWaiting[] {
+  const state = operatorState();
+  if (!state.waiting) {
+    const seeded = seedWaiting();
+    mutateOperator((s) => {
+      s.waiting = seeded;
+    });
+    return seeded;
+  }
+  return state.waiting;
+}
+
 function view(org: MockOperatorOrganisation) {
+  const plan = planOf(org.id);
+  const effective = effectiveOf(plan);
   return {
     id: org.id,
     name: org.name,
     slug: org.slug,
     status: org.status,
-    plan: { key: 'beta', name: 'Beta' },
+    plan: {
+      key: plan.plan_key,
+      name: PLAN_NAMES[plan.plan_key],
+      payment: plan.payment,
+      contract_end: plan.contract_end,
+      lapsed: effective.lapsed,
+    },
     active_assets: org.active_assets,
     users: org.users,
     owner_email: org.owner_email,
@@ -395,6 +503,143 @@ export const operatorHandlers: HttpHandler[] = [
     return HttpResponse.json({
       data,
       page: { next_cursor: hasMore ? btoa(`o:${offset + limit}`) : null, has_more: hasMore },
+    });
+  }),
+  http.get('/v1/operator/organisations/:id/plan', ({ request, params }) => {
+    const denied = guard(request);
+    if (denied) return denied;
+    const id = String(params.id);
+    if (!findOrganisation(id)) return notFound();
+    return HttpResponse.json(planDetail(id));
+  }),
+
+  http.put('/v1/operator/organisations/:id/plan', async ({ request, params }) => {
+    const denied = guard(request, true);
+    if (denied) return denied;
+    const id = String(params.id);
+    const org = findOrganisation(id);
+    if (!org) return notFound();
+    const body = await readBody(request);
+    if (body === null) return problem(400, 'bad-request', 'Malformed JSON');
+    const errors: FieldError[] = [];
+    const planKey = body.plan_key as PlanKey;
+    if (!(planKey in PLAN_NAMES))
+      errors.push({ pointer: '/plan_key', message: 'Unknown plan', code: 'enum' });
+    const payment = body.payment as MockOperatorPlan['payment'];
+    if (!['card', 'invoiced', 'none'].includes(String(payment))) {
+      errors.push({ pointer: '/payment', message: 'Unknown payment way', code: 'enum' });
+    }
+    const addons = Array.isArray(body.addons) ? (body.addons as Array<'saml'>) : [];
+    if (addons.includes('saml') && planKey !== 'pro') {
+      errors.push({
+        pointer: '/addons',
+        message: 'SAML is an add-on of Pro only.',
+        code: 'not-allowed',
+      });
+    }
+    if (payment === 'card' && planKey === 'enterprise') {
+      errors.push({
+        pointer: '/payment',
+        message: 'Enterprise is invoiced, never paid by card.',
+        code: 'not-allowed',
+      });
+    }
+    const start = (body.contract_start as string | null | undefined) ?? null;
+    const end = (body.contract_end as string | null | undefined) ?? null;
+    if (start && !ISO_DAY.test(start))
+      errors.push({ pointer: '/contract_start', message: 'Not a date', code: 'format' });
+    if (end && !ISO_DAY.test(end))
+      errors.push({ pointer: '/contract_end', message: 'Not a date', code: 'format' });
+    if (start && end && end < start) {
+      errors.push({
+        pointer: '/contract_end',
+        message: 'The end is before the start.',
+        code: 'range',
+      });
+    }
+    if (errors.length > 0) {
+      audit('operator.organisation.plan_set', 'failed', org, { error: 'validation' });
+      return validation(errors);
+    }
+    const next: MockOperatorPlan = {
+      plan_key: planKey,
+      payment,
+      asset_limit: (body.asset_limit as number | null | undefined) ?? null,
+      user_limit: (body.user_limit as number | null | undefined) ?? null,
+      addons,
+      contract_start: start,
+      contract_end: end,
+      grace_days: (body.grace_days as number | null | undefined) ?? null,
+      note: (body.note as string | null | undefined) ?? null,
+      signup_email: planOf(id).signup_email,
+      updated_at: new Date().toISOString(),
+      updated_by: MOCK_OPERATOR.email,
+    };
+    const before = planOf(id);
+    mutateOperator((state) => {
+      state.plans = { ...(state.plans ?? {}), [id]: next };
+    });
+    audit('operator.organisation.plan_set', 'succeeded', org, {
+      before: { plan_key: before.plan_key, payment: before.payment },
+      after: { plan_key: next.plan_key, payment: next.payment },
+    });
+    return HttpResponse.json(planDetail(id));
+  }),
+
+  http.get('/v1/operator/signup-approvals', ({ request }) => {
+    const denied = guard(request);
+    if (denied) return denied;
+    return HttpResponse.json({ data: waiting() });
+  }),
+
+  http.post('/v1/operator/signup-approvals', async ({ request }) => {
+    const denied = guard(request, true);
+    if (denied) return denied;
+    const body = await readBody(request);
+    if (body === null) return problem(400, 'bad-request', 'Malformed JSON');
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (!EMAIL.test(email)) {
+      return validation([
+        { pointer: '/email', message: 'Enter a valid email address.', code: 'format' },
+      ]);
+    }
+    const notified = waiting().some((w) => w.email === email);
+    mutateOperator((state) => {
+      state.waiting = (state.waiting ?? []).filter((w) => w.email !== email);
+      state.approvals = [...(state.approvals ?? []), email];
+    });
+    audit('operator.signup.free_approved', 'succeeded', null, { email });
+    return HttpResponse.json(
+      {
+        id: newUuid(),
+        email,
+        approved_at: new Date().toISOString(),
+        note: typeof body.note === 'string' ? body.note : null,
+        notified,
+      },
+      { status: 201 },
+    );
+  }),
+
+  http.get('/v1/operator/funnel', ({ request }) => {
+    const denied = guard(request);
+    if (denied) return denied;
+    const days = Number(new URL(request.url).searchParams.get('days') ?? 30);
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
+      return problem(400, 'bad-request', 'days must be 1-365');
+    }
+    return HttpResponse.json({
+      days,
+      since: new Date(Date.now() - days * 86_400_000).toISOString(),
+      counts: {
+        signup_started: 42,
+        email_verified: 31,
+        organisation_created: 27,
+        checkout_completed: 3,
+        first_asset: 19,
+        hundred_assets: 6,
+        first_label_printed: 9,
+      },
     });
   }),
 ];

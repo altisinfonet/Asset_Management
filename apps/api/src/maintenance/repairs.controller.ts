@@ -25,11 +25,13 @@ import {
   type RepairListQuery,
   type RepairUpdate,
 } from './schemas.js';
+import { PlanModule } from '../control-plane/index.js';
 
 const idParam = () => new ZodValidationPipe(uuidParam, 'params');
 
 /** `/v1/repairs` (tag Repairs) and the repair totals of an asset. Contract: docs/engineering/openapi.yaml. */
 @Controller()
+@PlanModule('maintenance')
 export class RepairsController {
   constructor(private readonly repairs: RepairsService) {}
 

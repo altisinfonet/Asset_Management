@@ -569,6 +569,9 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           expect: [200],
         },
       ],
+      // ---- M6 (ED-77): B's own plan and counts; a checkout of an unknown plan is refused before anything happens
+      'get /v1/plan': [list('/v1/plan')],
+      'post /v1/plan/checkout': [refused('POST', '/v1/plan/checkout', { plan: 'enterprise' })],
       'get /v1/onboarding': [list('/v1/onboarding')],
       'post /v1/onboarding/start': [{ method: 'POST', url: '/v1/onboarding/start', expect: [200] }],
       'post /v1/onboarding/dismiss': [
@@ -1263,6 +1266,29 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
     'get /v1/operator/audit-events':
       'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+    // M6 (ED-77, ED-78): the operator console's Plan action, second Free organisations and funnel (test/billing,
+    // test/signup); public self-service sign-up has no tenant credential and no tenant id (test/signup)
+    'get /v1/operator/organisations/:id/plan':
+      'operator console (ED-58, ED-77): no tenant credential is accepted, the operator role reads no tenant data (test/billing)',
+    'put /v1/operator/organisations/:id/plan':
+      'operator console (ED-58, ED-77): no tenant credential is accepted, the operator role reads no tenant data (test/billing)',
+    'get /v1/operator/signup-approvals':
+      'operator console (ED-58, ED-78): no tenant credential is accepted, control-plane rows only (test/signup)',
+    'post /v1/operator/signup-approvals':
+      'operator console (ED-58, ED-78): no tenant credential is accepted, control-plane rows only (test/signup)',
+    'get /v1/operator/funnel':
+      'operator console (ED-58, ED-78): no tenant credential is accepted, counts only (test/signup)',
+    'get /v1/signup': 'pre-tenant: public sign-up status, no tenant data (ED-78)',
+    'post /v1/signup':
+      'pre-tenant: public sign-up, no tenant credential or id (ED-78, test/signup)',
+    'post /v1/signup/resend':
+      'pre-tenant: public sign-up, always the same answer (ED-78, test/signup)',
+    'post /v1/signup/verify':
+      'pre-tenant: the single-use link is the credential; creates a new organisation (ED-78, test/signup)',
+    'post /v1/signup/approval-request':
+      'pre-tenant: the single-use link is the credential (ED-78, test/signup)',
+    'post /v1/signup/checkout':
+      'pre-tenant: the single-use link is the credential; creates a new organisation (ED-78, test/signup)',
     'get /healthz': 'probe: no tenant data',
     'get /readyz': 'probe: no tenant data',
     'get /v1/health': 'probe: no tenant data',
@@ -1519,6 +1545,23 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     await ownerSql(
       `insert into identity.tenant_api_limit (tenant_id, requests_per_minute, updated_by) values ($1, 1000000, 'test')`,
       [A.tenantId],
+    );
+    // [M6-PLANS] (ED-77, ED-78): A's control-plane plan row (Beta, like no row: nothing of the replay changes) and a
+    // completed sign-up with its funnel events, as self-service sign-up leaves them
+    await ownerSql(
+      `insert into identity.tenant_plan (tenant_id, plan_key, payment, signup_email, updated_by)
+       values ($1, 'beta', 'none', $2, 'test')`,
+      [A.tenantId, `${marker}@replay.example`.toLowerCase()],
+    );
+    await ownerSql(
+      `with r as (
+         insert into identity.signup_request
+           (id, email, display_name, organisation_name, status, expires_at, completed_at, tenant_id)
+         values (gen_random_uuid(), $2, 'A owner', 'A organisation', 'completed', now(), now(), $1)
+         returning id)
+       insert into identity.signup_funnel (id, event, signup_id, tenant_id)
+       select gen_random_uuid(), 'organisation_created', r.id, $1 from r`,
+      [A.tenantId, `${marker}@replay.example`.toLowerCase()],
     );
     // [M2-W2 LABELS]
     const aTemplates = (await a.get('/v1/labels/templates')).body.data as Array<{ id: string }>;

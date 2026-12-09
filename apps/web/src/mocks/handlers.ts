@@ -36,6 +36,7 @@ import { m2Handlers } from './m2-handlers';
 import { modelStockHandlers } from './model-stock-handlers';
 import { orgSwitchHandlers, sessionOrganisation } from './org-switch-handlers';
 import { operatorHandlers } from './operator-handlers';
+import { planHandlers } from './plan-handlers';
 import {
   currentOrganisationKey,
   onboardingHandlers,
@@ -141,7 +142,11 @@ function buildMe(account: MockUser): Me {
 }
 
 /** Create the session for `user`; limited when the tenant requires MFA and the user has none. */
-function startSession(user: MockUser, mfaVerified: boolean, tenantSlug?: string): LoginResponse {
+export function startSession(
+  user: MockUser,
+  mfaVerified: boolean,
+  tenantSlug?: string,
+): LoginResponse {
   const csrf = newId('csrf');
   updateState((state) => {
     state.session = {
@@ -328,6 +333,8 @@ async function checkReauth(request: Request): Promise<ReauthCheck> {
 export const handlers: HttpHandler[] = [
   // first: the operations that refuse an Idempotency-Key answer 400 to one, like the API
   ...noIdempotencyKeyHandlers,
+  // ED-77, ED-78: the plan (its limit check falls through to the registry), and public sign-up
+  ...planHandlers,
   // ---- not auth, but the dashboard and the API-status tile call them --------------------
   ...registryHandlers,
   ...m2Handlers,

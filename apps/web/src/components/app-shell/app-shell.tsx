@@ -61,6 +61,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Kbd } from '@/components/ui/kbd';
 import { NotificationBell } from '@/components/notifications/notification-bell';
+import { PlanBanner } from '@/components/plan/plan-banner';
+import { usePlan } from '@/lib/plan/queries';
+import { moduleOpen } from '@/lib/plan/api';
 import { useScan } from '@/components/scan/scan-provider';
 import { NAV_ITEMS, normalizePathname, type NavItem } from './nav-config';
 import {
@@ -186,15 +189,18 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
     (liveQuery !== typed ||
       [live, liveAccessories, liveConsumables].some((q) => q.fetchStatus === 'fetching'));
 
-  // Role-aware navigation: hide what the signed-in user has no permission for.
+  // Role-aware navigation: hide what the signed-in user has no permission for, and the modules the
+  // organisation's plan leaves out (ED-77; every plan has every module today).
   const permissions = auth.me?.permissions;
+  const modules = usePlan().data?.modules;
   const visibleItems = useMemo(
     () =>
       navItems.filter(
         (item) =>
-          !item.permission || (permissions && hasAnyPermission(permissions, item.permission)),
+          (!item.permission || (permissions && hasAnyPermission(permissions, item.permission))) &&
+          moduleOpen(item.id, modules),
       ),
-    [navItems, permissions],
+    [navItems, permissions, modules],
   );
 
   useEffect(() => {
@@ -228,6 +234,12 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   useCommandPaletteHotkey(togglePalette);
 
   const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
+  // The shortcut handlers stay the same function while the menu changes (the plan arriving, ED-77): a new
+  // handler re-binds the shortcut listener, which drops a key sequence that is half-way.
+  const visibleRef = useRef(visibleItems);
+  useEffect(() => {
+    visibleRef.current = visibleItems;
+  }, [visibleItems]);
   const goTo = useCallback(
     (target: GoToTarget) => {
       const href =
@@ -237,11 +249,11 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
             ? routes.assets
             : routes.settings();
       // Only navigate to screens this user can see in the menu.
-      if (visibleItems.some((candidate) => candidate.available && candidate.href === href)) {
+      if (visibleRef.current.some((candidate) => candidate.available && candidate.href === href)) {
         router.push(href);
       }
     },
-    [router, visibleItems],
+    [router],
   );
   const newAsset = useCallback(() => router.push(routes.assetNew), [router]);
   useShortcuts({
@@ -742,6 +754,7 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
         <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none lg:px-6">
           <div className="mx-auto w-full max-w-(--size-content-max)">
             <BreadcrumbLabelContext.Provider value={setDetailLabel}>
+              <PlanBanner />
               {children}
             </BreadcrumbLabelContext.Provider>
           </div>

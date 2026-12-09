@@ -41,12 +41,14 @@ import {
   uuidParam,
 } from './schemas.js';
 import { SnipeItRunsService } from './snipeit/runs.service.js';
+import { PlanModule } from '../control-plane/index.js';
 
 const idParam = () => new ZodValidationPipe(uuidParam, 'params');
 const PERM = 'integration:manage';
 
 /** Saved connections to outside systems (M5-SNIPE-05, ED-71). The credential is never part of an answer. */
 @Controller('integrations/connections')
+@PlanModule('integrations')
 export class ConnectionsController {
   constructor(private readonly connections: ConnectionsService) {}
 
@@ -120,6 +122,7 @@ export class ConnectionsController {
 
 /** The Snipe-IT importer (M5-SNIPE-01..04, ED-71). */
 @Controller('integrations/snipeit')
+@PlanModule('integrations')
 export class SnipeItController {
   constructor(
     private readonly connections: ConnectionsService,

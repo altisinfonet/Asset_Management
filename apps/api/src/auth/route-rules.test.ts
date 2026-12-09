@@ -64,6 +64,21 @@ describe('route access rules', async () => {
     expect(missing).toEqual([]);
   });
 
+  it('every route of the contract belongs to exactly the plan module the contract names (x-plan-module, ED-77)', () => {
+    const wrong: string[] = [];
+    for (const r of routes) {
+      const op = byKey.get(`${r.method} ${toTemplate(r.path)}`);
+      if (!op) continue;
+      if ((r.planModule ?? null) !== op.planModule) {
+        wrong.push(
+          `${op.operationId}: declared ${r.planModule ?? 'none'}, contract says ${op.planModule ?? 'none'}`,
+        );
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(operations.filter((o) => o.planModule).length).toBeGreaterThan(50);
+  });
+
   it('every route that is part of the contract declares exactly the contract rule', () => {
     const wrong: string[] = [];
     for (const r of routes) {
@@ -196,7 +211,8 @@ describe('route access rules', async () => {
   it('implements every Operator operation of the contract, all under /v1/operator (M4-TOPS-01, ED-58)', () => {
     const implemented = new Set(routes.map((r) => `${r.method} ${toTemplate(r.path)}`));
     const operator = operations.filter((o) => o.tag === 'Operator');
-    expect(operator.length).toBe(9);
+    // 9 of M4-TOPS-01 and the 5 of M6 (ED-77, ED-78)
+    expect(operator.length).toBe(14);
     const missing = operator
       .filter((o) => !implemented.has(`${o.method} ${o.path}`))
       .map((o) => `${o.method.toUpperCase()} ${o.path} (${o.operationId})`);

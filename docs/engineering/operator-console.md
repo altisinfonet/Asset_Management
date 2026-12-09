@@ -105,15 +105,45 @@ again.
 
 ## 6. What the counts mean
 
-- **Active assets**: assets not archived. **Users**: login accounts not archived (invited, active or disabled).
+- **Active assets**: assets not archived, not disposed and not in a Retired status (the plans' count, ED-77; before
+  0.6.1 only archived assets were left out). **Users**: login accounts not archived (invited, active or disabled).
 - The counts are taken by the server inside each organisation and stored as numbers; they are refreshed when they are
   older than a minute (the list shows when they were counted). The console never reads the rows themselves.
-- **Plan**: "Beta" for every organisation until billing (M6).
+- **Plan** (ED-77, 0.6.1): the plan as set (Free, Starter, Pro, Enterprise, or Beta for an organisation without one),
+  how it is paid, the contract end, and **Lapsed** once a contract ended and its grace passed (the Free limits apply).
 
 - **Activation** (M4-TOPS-03, ED-60): the set-up guide's status (in progress, finished, hidden, not offered) and the
   dates the organisation reached its first asset, 100 active assets and its first label sheet. Recorded once inside the
   organisation and copied by the system with the counts: dates only. An organisation created before 0.4.0 shows "not
   offered" and records its dates from its next asset or label sheet on.
+
+## 6a. Plan (M6-BILL-05, ED-77)
+
+**Plan** on an organisation's row sets its plan by hand, for an invoiced customer or to correct one: the plan, how it is
+paid (**Card (self-service)**, **Invoiced by us**, **None**), an active-asset limit and a user limit (blank = the plan's
+own), the SAML add-on (Pro only; Enterprise includes it), the contract start and end (inclusive), grace days after the
+end (blank = `PLAN_GRACE_DAYS`, 14) and a note (invoice or PO number). The organisation sees the change within 30 seconds
+(at once on the same api instance). Every save, and every refused one, is in the audit log
+(`operator.organisation.plan_set`, with the settings before and after).
+
+- The organisation's billing page then says "Your plan is managed by your account manager" (invoiced) with no card form.
+- **Reminders:** the scheduler's daily job mails every active operator 30 and 7 days before a contract ends
+  (`PLAN_REMINDER_DAYS`) and writes `operator.organisation.contract_reminder` (by `scheduler`); once the end and the grace
+  have passed it mails again and writes `operator.organisation.plan_lapsed`. A new end date starts the reminders again.
+  `docker compose run --rm --entrypoint node scheduler dist/cli/main.js plans:contract-check` runs the job now. The
+  scheduler needs `OPERATOR_DATABASE_URL` for it (skipped and logged without).
+- After the grace the **Free limits** apply (adding beyond them is refused; nothing is deleted or locked). Set a new
+  contract end to restore the plan.
+
+## 6b. Sign-ups (ED-78)
+
+**Sign-ups** (in the console's menu) lists people who verified their email but already created a Free organisation (one
+Free organisation per person, plan decision 30), with the new organisation's name, whether they asked for approval, and
+the Free organisations they have. **Approve second Free organisation** lets that email create one more Free organisation
+and mails them a fresh link to finish (`operator.signup.free_approved` in the audit log). **Approve an email in advance**
+does the same before they sign up. The **funnel** card counts, for the last 30 days: sign-ups started, emails verified,
+organisations created, paid checkouts, and how many of those organisations reached the first asset, 100 assets and the
+first labels.
 
 ## 7. Audit log
 

@@ -317,4 +317,65 @@ describe.skipIf(!dbEnabled)(`M5 isolation: API keys, webhooks, reports, Snipe-IT
     const rows = await ownerSql(`select count(*)::int as n from identity.tenant_api_limit`);
     expect(rows.rows[0].n).toBeGreaterThanOrEqual(0);
   });
+
+  it('plans and sign-up (ED-77, ED-78): the runtime role reads only the plan columns and writes nothing; no sign-up row', async () => {
+    await ownerSql(
+      `insert into identity.tenant_plan (tenant_id, plan_key, payment, note, signup_email)
+       values ($1, 'free', 'none', 'PO secret', 'owner@m5iso.example') on conflict (tenant_id) do nothing`,
+      [B.tenantId],
+    );
+    await withClient(env.databaseUrl!, async (c) => {
+      // the plan columns of every organisation (like the directory's status) ...
+      const plan = await c.query(
+        'select plan_key, payment, asset_limit, addons from identity.tenant_plan where tenant_id = $1',
+        [B.tenantId],
+      );
+      expect(plan.rows[0]?.plan_key).toBe('free');
+      // ... never the note, the sign-up email or the provider reference
+      for (const col of ['note', 'signup_email', 'provider_ref', '*']) {
+        expect(
+          await sqlState(c.query(`select ${col} from identity.tenant_plan limit 1`)),
+          col,
+        ).toBe('42501');
+      }
+      // and no write: an organisation cannot raise its own plan through a tenant query
+      expect(
+        await sqlState(
+          c.query(`update identity.tenant_plan set plan_key = 'enterprise' where tenant_id = $1`, [
+            B.tenantId,
+          ]),
+        ),
+      ).toBe('42501');
+      expect(
+        await sqlState(
+          c.query(
+            `insert into identity.tenant_plan (tenant_id, plan_key) values ($1, 'enterprise')`,
+            [A.tenantId],
+          ),
+        ),
+      ).toBe('42501');
+      for (const t of [
+        'identity.signup_request',
+        'identity.signup_funnel',
+        'identity.free_org_approval',
+      ]) {
+        expect(await sqlState(c.query(`select 1 from ${t} limit 1`)), t).toBe('42501');
+      }
+    });
+    // the sign-in role appends to the funnel but cannot read it; it cannot approve a second Free organisation
+    if (env.identityUrl) {
+      await withClient(env.identityUrl, async (c) => {
+        expect(await sqlState(c.query('select 1 from identity.signup_funnel limit 1'))).toBe(
+          '42501',
+        );
+        expect(
+          await sqlState(
+            c.query(
+              `insert into identity.free_org_approval (id, email, approved_by) values (gen_random_uuid(), 'x@y.example', gen_random_uuid())`,
+            ),
+          ),
+        ).toBe('42501');
+      });
+    }
+  });
 });

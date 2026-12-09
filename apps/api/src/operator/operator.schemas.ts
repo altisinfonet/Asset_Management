@@ -46,3 +46,36 @@ export const auditListQuery = z.object({
   organisation_id: z.uuid().optional(),
 });
 export type AuditListQuery = z.infer<typeof auditListQuery>;
+
+// M6-BILL-05 (ED-77): the Plan action
+const isoDay = z.iso.date();
+export const planUpdateSchema = z
+  .object({
+    plan_key: z.enum(['free', 'starter', 'pro', 'enterprise', 'beta']),
+    payment: z.enum(['card', 'invoiced', 'none']),
+    asset_limit: z.number().int().min(0).max(10_000_000).nullable().optional(),
+    user_limit: z.number().int().min(1).max(1_000_000).nullable().optional(),
+    addons: z
+      .array(z.enum(['saml']))
+      .max(1)
+      .optional(),
+    contract_start: isoDay.nullable().optional(),
+    contract_end: isoDay.nullable().optional(),
+    grace_days: z.number().int().min(0).max(365).nullable().optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+  })
+  .strict();
+export type PlanUpdateBody = z.infer<typeof planUpdateSchema>;
+
+// ED-78: approving a second Free organisation, and the funnel
+export const freeApprovalSchema = z
+  .object({
+    email: z.string().trim().max(320).pipe(z.email()),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export type FreeApprovalBody = z.infer<typeof freeApprovalSchema>;
+
+export const funnelQuery = z.object({
+  days: z.coerce.number().int().min(1).max(365).optional(),
+});

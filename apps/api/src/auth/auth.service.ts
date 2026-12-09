@@ -849,6 +849,30 @@ export class AuthService {
     const violation = await this.passwords.validate(body.password);
     if (violation) throw problem.validation([this.fieldError(violation)]);
     const passwordHash = await this.passwords.hash(body.password);
+    return this.completeInvitation(d, passwordHash, body.display_name, client, 'invitation');
+  }
+
+  /**
+   * Self-service sign-up (M6-TOPS-01, ED-78): the new organisation's owner was bootstrapped as an invited
+   * administrator; this accepts that invitation at once with the password chosen (and already checked and hashed)
+   * when signing up, and signs the person in. The same path as an accepted invitation.
+   */
+  async acceptSignupInvitation(
+    input: { token: string; passwordHash: string; displayName: string },
+    client: ClientInfo,
+  ): Promise<AuthResult<LoginResponseDto>> {
+    const d = await this.resolveInvitation(input.token, client);
+    return this.completeInvitation(d, input.passwordHash, input.displayName, client, 'signup');
+  }
+
+  private async completeInvitation(
+    d: Awaited<ReturnType<AuthService['resolveInvitation']>>,
+    passwordHash: string,
+    displayName: string,
+    client: ClientInfo,
+    method: 'invitation' | 'signup',
+  ): Promise<AuthResult<LoginResponseDto>> {
+    const body = { display_name: displayName };
     const tenantId = d.found.tenantId;
 
     const outcome = await this.tenancy.withTenantTx(
@@ -875,7 +899,7 @@ export class AuthService {
           action: 'auth.login.succeeded',
           entityType: 'user',
           entityId: user.id,
-          meta: { method: 'invitation', session_id: sessionId },
+          meta: { method, session_id: sessionId },
         });
         // ED-61: the sign-in side last, in one transaction of the sign-in pool: the password, the email lookup,
         // the spent link and the first session commit together, after every tenant check and audit row.

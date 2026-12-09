@@ -33,12 +33,14 @@ import {
   uuidParam,
 } from './schemas.js';
 import { WebhooksService } from './webhooks.service.js';
+import { PlanModule } from '../control-plane/index.js';
 
 const idParam = () => new ZodValidationPipe(uuidParam, 'params');
 const PERM = 'webhook:manage';
 
 /** Outgoing webhooks (M5-HOOK-01..03, ED-74). The signing secret is part of the create and rotate answers only. */
 @Controller('webhooks')
+@PlanModule('integrations')
 export class WebhooksController {
   constructor(private readonly webhooks: WebhooksService) {}
 

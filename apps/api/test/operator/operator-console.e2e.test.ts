@@ -543,7 +543,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
           id: t.id,
           slug: t.slug,
           status: 'active',
-          plan: { key: 'beta', name: 'Beta' },
+          // M6 (ED-77): no plan row is Beta; the payment way, contract end and lapse come with it
+          plan: { key: 'beta', name: 'Beta', payment: 'none', contract_end: null, lapsed: false },
           active_assets: 5,
           users: 0,
           owner_email: null,

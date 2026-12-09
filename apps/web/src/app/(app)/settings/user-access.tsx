@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import type { FormFieldSpec, FormValues } from '@/components/registry/form-dialog';
 import { LocationPicker } from '@/components/registry/location-picker';
 import { useT } from '@/i18n';
+import { usePlan } from '@/lib/plan/queries';
 import { useLocations } from '@/lib/registry/queries';
 import type { RegistryUser, Role } from '@/lib/registry/types';
 
@@ -65,13 +66,21 @@ export function useAccessFields(
   base: (i: number) => string = (i) => `/role_assignments/${i}`,
 ): FormFieldSpec[] {
   const t = useT();
+  // ED-77: limiting a person to a site is a Starter feature; an assignment that has it keeps it
+  const scoping = usePlan().data?.features.location_scoping !== false;
   const numbered = (label: string, i: number) =>
     count > 1 ? t('locationScope.numbered', { label, n: i + 1 }) : label;
   return Array.from({ length: Math.max(count, 1) }, (_, i): FormFieldSpec[] => {
     const at = (field: string) => `${base(i)}/${field}`;
     const options = [
       { value: 'tenant', label: t('locationScope.wholeOrganisation') },
-      { value: 'location', label: t('locationScope.limited') },
+      scoping || original[i]?.scope_type === 'location'
+        ? { value: 'location', label: t('locationScope.limited') }
+        : {
+            value: 'location',
+            label: `${t('locationScope.limited')} (${t('plan.locked.starter')})`,
+            disabled: true,
+          },
       // a company grant (enforced like the whole organisation until company scoping ships) stays one
       ...(original[i]?.scope_type === 'company'
         ? [{ value: 'company', label: t('locationScope.company') }]

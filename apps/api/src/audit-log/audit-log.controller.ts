@@ -8,9 +8,11 @@ import {
   auditLogListSchema,
 } from './audit-log.service.js';
 import { type AuditLogSettingsUpdate, auditLogSettingsUpdateSchema } from './settings.js';
+import { PlanModule } from '../control-plane/index.js';
 
 /** `/v1/audit-log` (tag Audit, M5-AUD-01, ED-73). Contract: docs/engineering/openapi.yaml. */
 @Controller('audit-log')
+@PlanModule('audit_log')
 export class AuditLogController {
   constructor(private readonly auditLog: AuditLogService) {}
 
@@ -32,6 +34,7 @@ export class AuditLogController {
 
 /** `/v1/settings/audit-log` (tag Audit, M5-AUD-02): how long the organisation keeps its audit log. */
 @Controller('settings/audit-log')
+@PlanModule('audit_log')
 export class AuditLogSettingsController {
   constructor(private readonly auditLog: AuditLogService) {}
 

@@ -9,6 +9,7 @@ import type { TranslationKey } from '@/i18n/messages/en';
 import { getCsrfToken } from '@/lib/auth/http';
 import {
   reportMfaEnrolmentRequired,
+  reportPlanLimit,
   reportTenantInactive,
   reportUnauthorized,
 } from '@/lib/auth/session-events';
@@ -53,6 +54,12 @@ export interface ProblemDetails {
   errors?: Array<{ pointer: string; message: string; code?: string }>;
   /** On a `409` that refuses to delete or change something still in use: what references it. */
   usage?: Record<string, number>;
+  /** Extension members of `403 plan-limit-reached` / `plan-feature` (ED-77). */
+  limit_type?: string;
+  limit?: number;
+  current?: number;
+  plan?: string;
+  feature?: string;
 }
 
 export type ApiErrorKind =
@@ -87,7 +94,41 @@ export interface UiError {
   detail?: string;
   /** Counts of what still references the record, from a `409` (`usage` in the problem), e.g. `{ assets: 12 }`. */
   usage?: Record<string, number>;
+  /** What the plan refused (`403 plan-limit-reached` or `plan-feature`, ED-77). */
+  planLimit?: PlanLimitInfo;
   fieldErrors: FieldError[];
+}
+
+/** The plan's refusal: which limit and how much it allows, or which feature it lacks. */
+export interface PlanLimitInfo {
+  code: 'plan-limit-reached' | 'plan-feature';
+  limitType?: 'assets' | 'users' | 'licenses';
+  limit?: number;
+  current?: number;
+  plan?: string;
+  feature?: string;
+}
+
+/** Problem codes of the plan (ED-77): a limit reached, or a module or feature not in the plan. */
+export const PLAN_LIMIT_REACHED = 'plan-limit-reached';
+export const PLAN_FEATURE = 'plan-feature';
+
+function planLimitOf(problem: ProblemDetails | undefined): PlanLimitInfo | undefined {
+  if (problem?.code !== PLAN_LIMIT_REACHED && problem?.code !== PLAN_FEATURE) return undefined;
+  const limitType =
+    problem.limit_type === 'assets' ||
+    problem.limit_type === 'users' ||
+    problem.limit_type === 'licenses'
+      ? problem.limit_type
+      : undefined;
+  return {
+    code: problem.code,
+    ...(limitType ? { limitType } : {}),
+    ...(typeof problem.limit === 'number' ? { limit: problem.limit } : {}),
+    ...(typeof problem.current === 'number' ? { current: problem.current } : {}),
+    ...(typeof problem.plan === 'string' ? { plan: problem.plan } : {}),
+    ...(typeof problem.feature === 'string' ? { feature: problem.feature } : {}),
+  };
 }
 
 const KIND_BY_STATUS: Record<number, [ApiErrorKind, TranslationKey]> = {
@@ -141,6 +182,7 @@ export function toUiError(err: unknown, headerRequestId?: string): UiError {
       requestId: problem?.request_id ?? headerRequestId,
       detail: typeof problem?.detail === 'string' ? problem.detail : undefined,
       usage: usageOf(problem?.usage),
+      ...(planLimitOf(problem) ? { planLimit: planLimitOf(problem) } : {}),
       fieldErrors: Array.isArray(problem?.errors) ? problem.errors : [],
     };
   }
@@ -181,6 +223,8 @@ export function createWebApi(fetchImpl?: typeof fetch): WebApi {
         }
         // The organisation was suspended while the app was open (ED-58): the session is kept, but nothing works.
         if (response.status === 403 && problemCode === TENANT_INACTIVE) reportTenantInactive();
+        // ED-77: the plan allows no more; the banner reads the plan again and says what to do.
+        if (response.status === 403 && problemCode === PLAN_LIMIT_REACHED) reportPlanLimit();
       },
     }),
     etags,

@@ -18,6 +18,7 @@ import { DepartmentsScreen } from './departments-screen';
 import { FieldsScreen } from './fields-screen';
 import { NotificationRulesScreen } from './notification-rules-screen';
 import { OrganisationScreen } from './organisation-screen';
+import { PlanScreen } from './plan-screen';
 import { SetupScreen } from './setup-screen';
 import { UsersScreen } from './users-screen';
 import { WebhooksScreen } from './webhooks-screen';
@@ -56,6 +57,8 @@ export function SettingsSectionScreen({ section }: { section: SettingsSection })
         <WebhooksScreen />
       ) : section === 'api-keys' ? (
         <ApiKeysScreen />
+      ) : section === 'plan' ? (
+        <PlanScreen />
       ) : (
         <OrganisationScreen />
       )}

@@ -23,6 +23,11 @@ export {
 } from './access.js';
 export { AuthModule } from './auth.module.js';
 export { ThrottleService } from './throttle.service.js';
+// M6 (ED-77, ED-78): the plan page reads the organisation's API rate limit; self-service sign-up accepts the new
+// owner's invitation and logs to the security log.
+export { RateLimitService } from './rate-limit.service.js';
+export { AuthService } from './auth.service.js';
+export { SecurityLogService } from './security-log.service.js';
 // The operator console (src/operator, ED-58) verifies its own passwords and TOTP codes with the same code.
 export { PasswordService } from './password.service.js';
 export { base32Encode, generateTotpSecret, matchTotp, otpauthUri } from './totp.js';

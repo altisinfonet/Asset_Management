@@ -2056,6 +2056,22 @@ model external_identity {
   @@schema("identity")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model free_org_approval {
+  id               String           @id @db.Uuid
+  email            String
+  approved_by      String           @db.Uuid
+  approved_at      DateTime         @default(now()) @db.Timestamptz(6)
+  note             String?
+  used_at          DateTime?        @db.Timestamptz(6)
+  used_tenant_id   String?          @db.Uuid
+  operator_account operator_account @relation(fields: [approved_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([email], map: "free_org_approval_open_idx", where: raw("(used_at IS NULL)"))
+  @@schema("identity")
+}
+
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model invitation_token {
   token_hash    Bytes      @id
@@ -2183,16 +2199,17 @@ model mobile_token {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model operator_account {
-  id                    String             @id @db.Uuid
-  email                 String             @unique
+  id                    String              @id @db.Uuid
+  email                 String              @unique
   display_name          String
   password_hash         String
   totp_secret_encrypted Bytes
   totp_last_used_step   BigInt?
-  status                String             @default("active")
-  created_at            DateTime           @default(now()) @db.Timestamptz(6)
-  updated_at            DateTime           @default(now()) @db.Timestamptz(6)
-  last_login_at         DateTime?          @db.Timestamptz(6)
+  status                String              @default("active")
+  created_at            DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime            @default(now()) @db.Timestamptz(6)
+  last_login_at         DateTime?           @db.Timestamptz(6)
+  free_org_approval     free_org_approval[]
   operator_audit        operator_audit[]
   operator_session      operator_session[]
   tenant_overview       tenant_overview[]
@@ -2308,6 +2325,47 @@ model session {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model signup_funnel {
+  id        String   @id @db.Uuid
+  at        DateTime @default(now()) @db.Timestamptz(6)
+  event     String
+  signup_id String?  @db.Uuid
+  tenant_id String?  @db.Uuid
+
+  @@index([at(sort: Desc)])
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model signup_request {
+  id                    String    @id @db.Uuid
+  email                 String
+  display_name          String
+  organisation_name     String
+  password_hash         String?
+  token_hash            Bytes?    @unique
+  status                String    @default("pending")
+  plan_key              String?
+  ip                    String?   @db.Inet
+  user_agent            String?
+  send_count            Int       @default(1)
+  last_sent_at          DateTime? @db.Timestamptz(6)
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at            DateTime  @db.Timestamptz(6)
+  verified_at           DateTime? @db.Timestamptz(6)
+  approval_requested_at DateTime? @db.Timestamptz(6)
+  completed_at          DateTime? @db.Timestamptz(6)
+  tenant_id             String?   @db.Uuid
+
+  @@index([email, created_at(sort: Desc)], map: "signup_request_email_idx")
+  @@index([ip, created_at(sort: Desc)], map: "signup_request_ip_idx", where: raw("(ip IS NOT NULL)"))
+  @@index([approval_requested_at(sort: Desc)], map: "signup_request_waiting_idx", where: raw("(status = ANY (ARRAY['needs_approval'::text, 'approval_requested'::text]))"))
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model tenant_api_limit {
   tenant_id           String           @id @db.Uuid
   requests_per_minute Int?
@@ -2330,6 +2388,7 @@ model tenant_directory {
   tenant_api_limit tenant_api_limit?
   tenant           tenant            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   tenant_overview  tenant_overview?
+  tenant_plan      tenant_plan?
 
   @@schema("identity")
 }
@@ -2356,5 +2415,33 @@ model tenant_overview {
   operator_account       operator_account? @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   tenant_directory       tenant_directory  @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tenant_plan {
+  tenant_id         String           @id @db.Uuid
+  plan_key          String
+  payment           String           @default("none")
+  asset_limit       Int?
+  user_limit        Int?
+  addons            String[]         @default([])
+  contract_start    DateTime?        @db.Date
+  contract_end      DateTime?        @db.Date
+  grace_days        Int?
+  note              String?
+  signup_email      String?
+  provider          String?
+  provider_ref      String?
+  reminders_sent    Int[]            @default([])
+  lapse_recorded_at DateTime?        @db.Timestamptz(6)
+  created_at        DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime         @default(now()) @db.Timestamptz(6)
+  updated_by        String?
+  tenant_directory  tenant_directory @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([contract_end], where: raw("(contract_end IS NOT NULL)"))
+  @@index([signup_email], where: raw("(signup_email IS NOT NULL)"))
   @@schema("identity")
 }

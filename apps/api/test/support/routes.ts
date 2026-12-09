@@ -4,6 +4,7 @@ import { HTTP_CODE_METADATA } from '@nestjs/common/constants.js';
 import { ModulesContainer } from '@nestjs/core';
 import { UNVERSIONED_ROUTES } from '../../src/app.js';
 import { ACCESS_RULE_KEY, type AccessRule } from '../../src/auth/access.js';
+import { PLAN_MODULE_KEY } from '../../src/control-plane/plan-module.js';
 
 const METHODS = ['get', 'post', 'put', 'delete', 'patch', 'all', 'options', 'head'];
 
@@ -14,6 +15,8 @@ export interface DiscoveredRoute {
   controller: string;
   handler: string;
   rule: AccessRule | undefined;
+  /** The plan module of the route (`@PlanModule`, ED-77), if any. */
+  planModule: string | undefined;
   /** The status Nest answers with on success (`@HttpCode`, else 201 for POST and 200 otherwise). */
   successStatus: number;
 }
@@ -44,6 +47,9 @@ export function discoverRoutes(modules: ModulesContainer): DiscoveredRoute[] {
           rule:
             Reflect.getMetadata(ACCESS_RULE_KEY, handler) ??
             Reflect.getMetadata(ACCESS_RULE_KEY, cls),
+          planModule:
+            Reflect.getMetadata(PLAN_MODULE_KEY, handler) ??
+            Reflect.getMetadata(PLAN_MODULE_KEY, cls),
           successStatus:
             (Reflect.getMetadata(HTTP_CODE_METADATA, handler) as number | undefined) ??
             (verb === 'post' ? 201 : 200),

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
+import { ENTITLEMENT_SOURCE, type EntitlementSource } from '../control-plane/index.js';
 import { IdentityDb } from '../identity/index.js';
 import { ApiProblem } from '../platform/index.js';
 
@@ -56,8 +57,9 @@ export function rateLimitProblem(state: RateLimitState): ApiProblem {
  * is the only place that knows where the counters live.
  *
  * The limit is the organisation's override (`identity.tenant_api_limit`, set with `cli tenant:api-limit`; null =
- * unlimited) or RATE_LIMIT_PER_MINUTE (0 = unlimited), cached per instance for {@link LIMIT_CACHE_MS}. An
- * unlimited organisation costs no counter write at all. Plans (M6) will supply the default per tier.
+ * unlimited), else its plan's rate (M6, ED-77: Free 60, Starter 120, Pro and Enterprise 600; an organisation without a
+ * plan row, Beta, has none), else RATE_LIMIT_PER_MINUTE (0 = unlimited), cached per instance for
+ * {@link LIMIT_CACHE_MS}. An unlimited organisation costs no counter write at all.
  */
 @Injectable()
 export class RateLimitService {
@@ -66,7 +68,13 @@ export class RateLimitService {
   constructor(
     private readonly identity: IdentityDb,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(ENTITLEMENT_SOURCE) private readonly plans: EntitlementSource,
   ) {}
+
+  /** Forget the cached limit (the organisation's plan changed on this instance). */
+  forget(tenantId: string): void {
+    this.limits.delete(tenantId);
+  }
 
   /** Requests per minute for the organisation, null = not limited. */
   async limitFor(tenantId: string): Promise<number | null> {
@@ -78,9 +86,18 @@ export class RateLimitService {
         itx.$queryRaw<Array<{ requests_per_minute: number | null }>>`
           select requests_per_minute from identity.tenant_api_limit where tenant_id = ${tenantId}::uuid`,
     );
-    const fallback =
-      this.config.RATE_LIMIT_PER_MINUTE > 0 ? this.config.RATE_LIMIT_PER_MINUTE : null;
-    const limit = rows.length > 0 ? (rows[0]!.requests_per_minute ?? null) : fallback;
+    let limit: number | null;
+    if (rows.length > 0) {
+      limit = rows[0]!.requests_per_minute ?? null;
+    } else {
+      const plan = await this.plans.entitlementsFor(tenantId);
+      limit =
+        plan.hasPlanRow && plan.apiRequestsPerMinute !== null
+          ? plan.apiRequestsPerMinute
+          : this.config.RATE_LIMIT_PER_MINUTE > 0
+            ? this.config.RATE_LIMIT_PER_MINUTE
+            : null;
+    }
     // a handful of organisations per instance; dropped entries are simply read again
     if (this.limits.size > 10_000) this.limits.clear();
     this.limits.set(tenantId, { limit, until: now + LIMIT_CACHE_MS });

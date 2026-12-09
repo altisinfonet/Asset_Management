@@ -19,7 +19,7 @@ M4 Cloud beta, plan decision 29).
 
 Examples: `0.1.0` = M1; `0.2.1` = M2 wave 1; `0.2.2` = M2 wave 2; `0.2.3` = fixes after the founder review. Planned: `0.2.4` =
 M2 wave 3 (import, loaners, location scoping), `0.3.x` = M3 mobile app, `0.4.x` = M4 Cloud beta (first real users; plan decision 29, Cloud first since 2026-12-02; the self-hosted edition
-is postponed and gets its own version line when it is built).
+is postponed and gets its own version line when it is built), `0.5.x` = M5, `0.6.x` = M6 Cloud launch (0.6.1 = plans and self-service sign-up).
 A release is a merge to `main` that passed the verification in [`engineering/contributing.md`](engineering/contributing.md);
 its entry here names that commit, and the commit is tagged `v<version>` (annotated tag).
 
@@ -41,6 +41,62 @@ commit (`git tag -a v0.2.4 -m "0.2.4: …"`) and push the tag.
 **Tags:** `v0.1.0` (`6634c54`), `v0.2.1` (`916b15c`) and `v0.2.2` (`2f7c467`) were added afterwards on their release merges;
 their `package.json` files still say `0.0.0` because versions were only introduced with 0.2.3. `v0.2.3` points at the commit
 that set the versions (the release content itself is `2d9a14b` plus that commit).
+
+---
+
+## Unreleased (in 0.6.1) - Plans and self-service sign-up
+
+The first M6 (Cloud launch) pieces that need no founder accounts: plans and the active-asset meter (M6-BILL-02, M6-BILL-04),
+operator-managed plans (M6-BILL-05), public self-service sign-up (M6-TOPS-01) and its organisation limits (M6-TOPS-03).
+ED-77, ED-78; AUDIT B.77, B.78; migrations 0510 and 0520; founder checks in
+[m6-checklist.md](acceptance/m6-checklist.md); user guides [21](guides/21-plans-and-billing.md) and
+[22](guides/22-sign-up.md). The payment provider is still a founder decision (F-17): card plans run on a built-in fake
+provider in development and tests only.
+
+### Added
+
+- **Plans** (ED-77): Free (250 active assets, 25 licences, API 60 a minute), Starter (500, site limits, 120), Pro
+  (2,500, the SAML add-on, 600), Enterprise (by agreement), and Beta (no limit) for every organisation without a plan
+  (the Cloud beta, the demo data). The plan table lives in one place in the code; each organisation's plan, how it is
+  paid (card, invoiced, none), limit overrides, add-ons, contract dates and a note live in the control plane
+  (`identity.tenant_plan`). After a contract's end and its grace (14 days) the Free limits apply.
+- **The active-asset meter**: retired, disposed and archived assets never count. At the limit adding active assets is
+  refused with `403 plan-limit-reached` ("Your plan allows 250 active assets. Retire assets or upgrade."): a new asset,
+  clone, receipts, restore, a status out of Retired, imports and the Snipe-IT importer (an import that does not fit is
+  refused as a whole); reading, exporting, check-out and check-in, retiring and archiving always work. Free stops at 25
+  licence records; a new location-scoped role needs Starter or higher (`403 plan-feature`); module flags answer
+  `403 plan-feature` on a module's routes (every plan has every module today).
+- **Settings > Plan and billing** (Administrators): the plan, usage bars, what the plan includes, the contract; an
+  invoiced plan says "Your plan is managed by your account manager"; otherwise **Change plan** (the placeholder checkout
+  in development). A banner from 90 % of a limit on every page; the limit sentence on every screen that adds.
+  `GET /v1/plan`, `POST /v1/plan/checkout`.
+- **The operator console's Plan action** (decision 31): plan, payment way, overrides, the SAML add-on, contract dates,
+  grace, note; every change in the operator audit log; the list shows plan, payment and contract end. A daily scheduler
+  job mails every operator 30 and 7 days before a contract ends and records a lapse (`cli plans:contract-check` runs it
+  now).
+- **Public sign-up** (ED-78): **Create an organisation** on the sign-in page; name, email, password and organisation
+  name; a link by email (48 hours); the organisation is created in seconds on Free with the person as its Administrator,
+  signed in, the set-up guide open. **One Free organisation per person** (decision 30): a second needs a paid plan or
+  the operator's approval (the console's new **Sign-ups** page, with the funnel). A honeypot, a signed timing check and
+  daily limits per address and email (refusals in the security log) instead of a CAPTCHA. `SIGNUP_ENABLED` is off in
+  production until the launch.
+- Settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`, `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS`, `SIGNUP_ENABLED`,
+  `SIGNUP_LINK_HOURS`, `SIGNUP_MIN_FORM_SECONDS` and four `SIGNUP_*` daily limits (`.env.example`, docker-compose).
+
+### Changed
+
+- An organisation with a plan gets its plan's API rate (ED-75: its own limit first, then the plan's, then
+  `RATE_LIMIT_PER_MINUTE`).
+- The operator console counts active assets like the plans (retired and disposed ones no longer count).
+- `OperatorOrganisation.plan` carries the payment way, the contract end and a lapse; problem codes `plan-limit-reached`,
+  `plan-feature`, `checkout-unavailable`, `signup-disabled`, `second-free-organisation` (with fixes in the error
+  catalogue); `x-plan-module` on 75 operations.
+
+### Security
+
+- The runtime role reads only the plan columns of `identity.tenant_plan` (never the note, the sign-up email or the
+  provider reference) and writes none; the sign-in role appends to the funnel without reading it; the role audit checks
+  the exact grants (migrations 0510, 0520). The fake payment provider is refused at start-up when `NODE_ENV=production`.
 
 ---
 

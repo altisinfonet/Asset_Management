@@ -18,6 +18,9 @@ export const routes = {
   forgotPassword: '/forgot-password',
   resetPassword: (token: string) => `/reset-password?token=${encodeURIComponent(token)}`,
   invitation: (token: string) => `/invitation?token=${encodeURIComponent(token)}`,
+  /** M6-TOPS-01 (ED-78): public self-service sign-up and its email link. */
+  signup: '/signup',
+  signupVerify: (token: string) => `/signup/verify?token=${encodeURIComponent(token)}`,
   /** MFA enrolment (QR + recovery codes); `next` is where to go afterwards. */
   mfaEnrol: (next?: string) =>
     next && next !== '/' ? `/mfa/enroll?next=${encodeURIComponent(next)}` : '/mfa/enroll',
@@ -176,6 +179,8 @@ export const routes = {
    */
   operator: '/operator',
   operatorLogin: '/operator/login',
+  /** M6-TOPS-01 (ED-78): sign-ups waiting for a second Free organisation, and the funnel. */
+  operatorSignups: '/operator/signups',
   /** The operator audit log, optionally narrowed to one organisation (`?organisation=`). */
   operatorAudit: (organisation?: string) =>
     organisation
@@ -206,6 +211,8 @@ export const SETTINGS_SECTIONS = [
   'webhooks',
   // M5-API-01 (ED-75): API keys for scripts and integrations (apikey:manage)
   'api-keys',
+  // M6-BILL-02 (ED-77): the plan, its usage and the upgrade (organisation:manage)
+  'plan',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

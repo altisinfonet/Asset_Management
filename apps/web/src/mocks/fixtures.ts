@@ -159,3 +159,17 @@ export const MOCK_API_KEY_IDS = {
   disabled: '0190a6b2-00f1-7000-8000-000000000004',
   limited: '0190a6b2-00f1-7000-8000-000000000005',
 } as const;
+
+/**
+ * Self-service sign-up links of the mock (ED-78): `valid` creates the organisation and signs its owner in,
+ * `second` answers `403 second-free-organisation` (the email already has a Free organisation), `expired`
+ * `410`; anything else is `404`.
+ */
+export const MOCK_SIGNUP_TOKENS = {
+  valid: 'signup-valid',
+  second: 'signup-second',
+  expired: 'signup-expired',
+} as const;
+
+/** A sign-up of this email answers `429` (too many sign-ups today). */
+export const MOCK_SIGNUP_TOO_MANY = 'toomany@example.org';

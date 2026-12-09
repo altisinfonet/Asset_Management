@@ -1,0 +1,366 @@
+'use client';
+
+import { useEffect, useState, type FormEvent } from 'react';
+import { FormError } from '@/components/auth/form-error';
+import { Banner } from '@/components/ui/banner';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
+import { Input, Textarea } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useI18n } from '@/i18n';
+import type { UiError } from '@/lib/api';
+import { uiErrorText } from '@/lib/error-text';
+import {
+  operatorApi,
+  toOperatorError,
+  type OperatorOrganisation,
+  type OperatorPlanDetail,
+  type OperatorPlanUpdate,
+} from '@/lib/operator/api';
+
+type PlanKey = OperatorPlanUpdate['plan_key'];
+type Payment = OperatorPlanUpdate['payment'];
+const PLAN_KEYS: PlanKey[] = ['free', 'starter', 'pro', 'enterprise', 'beta'];
+const PAYMENTS: Payment[] = ['card', 'invoiced', 'none'];
+
+interface FormState {
+  plan_key: PlanKey;
+  payment: Payment;
+  asset_limit: string;
+  user_limit: string;
+  saml: boolean;
+  contract_start: string;
+  contract_end: string;
+  grace_days: string;
+  note: string;
+}
+
+type FieldKey =
+  | 'asset_limit'
+  | 'user_limit'
+  | 'grace_days'
+  | 'contract_start'
+  | 'contract_end'
+  | 'note'
+  | 'addons'
+  | 'payment'
+  | 'plan_key';
+
+function toForm(detail: OperatorPlanDetail): FormState {
+  return {
+    plan_key: detail.plan_key,
+    payment: detail.payment,
+    asset_limit: detail.asset_limit === null ? '' : String(detail.asset_limit),
+    user_limit: detail.user_limit === null ? '' : String(detail.user_limit),
+    saml: detail.addons.includes('saml'),
+    contract_start: detail.contract_start ?? '',
+    contract_end: detail.contract_end ?? '',
+    grace_days: detail.grace_days === null ? '' : String(detail.grace_days),
+    note: detail.note ?? '',
+  };
+}
+
+/** A blank field is null; otherwise a whole number, or undefined when it is not one. */
+function wholeNumber(value: string): number | null | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+}
+
+/**
+ * The Plan action of the operator console (M6-BILL-05, plan decision 31, ED-77): set an organisation's
+ * plan by hand, how it is paid, limit overrides, the SAML add-on (Pro), the contract dates with the
+ * grace after them, and a note (invoice or PO number). Shows what is in force after saving. Audited by
+ * the API (`operator.organisation.plan_set`).
+ */
+export function PlanDialog({
+  organisation,
+  onClose,
+  onSaved,
+  onSessionEnded,
+}: {
+  organisation: OperatorOrganisation | null;
+  onClose: () => void;
+  onSaved: (detail: OperatorPlanDetail) => void;
+  onSessionEnded: (ui: UiError) => boolean;
+}) {
+  const { t, formatNumber } = useI18n();
+  const [detail, setDetail] = useState<OperatorPlanDetail | null>(null);
+  const [form, setForm] = useState<FormState | null>(null);
+  const [loadError, setLoadError] = useState<UiError | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
+  const [formError, setFormError] = useState<UiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState(organisation);
+  if (organisation && organisation !== shown) {
+    // another organisation: start from an empty form while its plan loads
+    setShown(organisation);
+    setDetail(null);
+    setForm(null);
+    setLoadError(null);
+    setErrors({});
+    setFormError(null);
+  }
+  const id = organisation?.id;
+
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    operatorApi
+      .plan(id, controller.signal)
+      .then((d) => {
+        setDetail(d);
+        setForm(toForm(d));
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        const ui = toOperatorError(err);
+        if (!onSessionEnded(ui)) setLoadError(ui);
+      });
+    return () => controller.abort();
+  }, [id, onSessionEnded]);
+
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+    setForm((current) => (current ? { ...current, [key]: value } : current));
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!id || !form) return;
+    const found: Partial<Record<FieldKey, string>> = {};
+    const assetLimit = wholeNumber(form.asset_limit);
+    const userLimit = wholeNumber(form.user_limit);
+    const grace = wholeNumber(form.grace_days);
+    if (assetLimit === undefined) found.asset_limit = t('operatorPlan.numberInvalid');
+    if (userLimit === undefined) found.user_limit = t('operatorPlan.numberInvalid');
+    if (grace === undefined) found.grace_days = t('operatorPlan.numberInvalid');
+    setErrors(found);
+    setFormError(null);
+    if (Object.keys(found).length > 0) return;
+    const body: OperatorPlanUpdate = {
+      plan_key: form.plan_key,
+      payment: form.payment,
+      asset_limit: assetLimit ?? null,
+      user_limit: userLimit ?? null,
+      addons: form.saml && form.plan_key === 'pro' ? ['saml'] : [],
+      contract_start: form.contract_start || null,
+      contract_end: form.contract_end || null,
+      grace_days: grace ?? null,
+      note: form.note.trim() || null,
+    };
+    setBusy(true);
+    try {
+      const saved = await operatorApi.setPlan(id, body);
+      setDetail(saved);
+      setForm(toForm(saved));
+      onSaved(saved);
+    } catch (err) {
+      const ui = toOperatorError(err);
+      if (onSessionEnded(ui)) return;
+      const byField: Partial<Record<FieldKey, string>> = {};
+      for (const fe of ui.fieldErrors) {
+        const key = fe.pointer.replace(/^\//, '').split('/')[0] as FieldKey;
+        byField[key] ??= fe.message;
+      }
+      setErrors(byField);
+      setFormError(ui);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const name = shown?.name ?? '';
+  const effective = detail?.effective;
+  const effectiveText = effective
+    ? t('operatorPlan.effective', {
+        plan: effective.plan.name,
+        limit:
+          effective.limits.assets === null
+            ? t('operatorPlan.effectiveUnlimited')
+            : t('operatorPlan.effectiveLimit', { count: formatNumber(effective.limits.assets) }),
+      })
+    : '';
+
+  return (
+    <Dialog open={organisation !== null} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent size="lg">
+        <DialogHeader>
+          <DialogTitle>{t('operatorPlan.title', { name })}</DialogTitle>
+          <DialogDescription>{t('operatorPlan.description')}</DialogDescription>
+        </DialogHeader>
+        {loadError ? (
+          <FormError message={t('operatorPlan.loadFailed')} requestId={loadError.requestId} />
+        ) : !form ? (
+          <div role="status" className="flex flex-col gap-3">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <span className="sr-only">{t('common.loading')}</span>
+          </div>
+        ) : (
+          <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
+            {effective ? (
+              <Banner tone={effective.lapsed ? 'warning' : 'info'}>
+                <span data-testid="plan-effective">{effectiveText}</span>
+                {effective.lapsed ? (
+                  <span className="block">{t('operatorPlan.effectiveLapsed')}</span>
+                ) : null}
+              </Banner>
+            ) : null}
+            {detail?.signup_email ? (
+              <p className="text-sm text-muted">
+                {t('operatorPlan.signupEmail', { email: detail.signup_email })}
+              </p>
+            ) : null}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t('operatorPlan.plan')} required error={errors.plan_key}>
+                {(control) => (
+                  <Select
+                    {...control}
+                    name="plan_key"
+                    value={form.plan_key}
+                    onValueChange={(v) => set('plan_key', v as PlanKey)}
+                    options={PLAN_KEYS.map((k) => ({
+                      value: k,
+                      label: t(`operatorPlan.plans.${k}`),
+                    }))}
+                  />
+                )}
+              </Field>
+              <Field label={t('operatorPlan.payment')} required error={errors.payment}>
+                {(control) => (
+                  <Select
+                    {...control}
+                    name="payment"
+                    value={form.payment}
+                    onValueChange={(v) => set('payment', v as Payment)}
+                    options={PAYMENTS.map((p) => ({
+                      value: p,
+                      label: t(`operatorPlan.payments.${p}`),
+                    }))}
+                  />
+                )}
+              </Field>
+              <Field
+                label={t('operatorPlan.assetLimit')}
+                hint={t('operatorPlan.assetLimitHint')}
+                error={errors.asset_limit}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    name="asset_limit"
+                    inputMode="numeric"
+                    value={form.asset_limit}
+                    onChange={(e) => set('asset_limit', e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label={t('operatorPlan.userLimit')}
+                hint={t('operatorPlan.userLimitHint')}
+                error={errors.user_limit}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    name="user_limit"
+                    inputMode="numeric"
+                    value={form.user_limit}
+                    onChange={(e) => set('user_limit', e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label={t('operatorPlan.contractStart')} error={errors.contract_start}>
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="date"
+                    name="contract_start"
+                    value={form.contract_start}
+                    onChange={(e) => set('contract_start', e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label={t('operatorPlan.contractEnd')}
+                hint={t('operatorPlan.contractHint')}
+                error={errors.contract_end}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="date"
+                    name="contract_end"
+                    value={form.contract_end}
+                    onChange={(e) => set('contract_end', e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label={t('operatorPlan.graceDays')}
+                hint={t('operatorPlan.graceHint')}
+                error={errors.grace_days}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    name="grace_days"
+                    inputMode="numeric"
+                    value={form.grace_days}
+                    onChange={(e) => set('grace_days', e.target.value)}
+                  />
+                )}
+              </Field>
+              <div className="flex flex-col justify-center gap-1">
+                <Checkbox
+                  label={t('operatorPlan.saml')}
+                  checked={form.saml && form.plan_key === 'pro'}
+                  disabled={form.plan_key !== 'pro'}
+                  onCheckedChange={(v) => set('saml', v === true)}
+                />
+                <span className="text-sm text-muted">{t('operatorPlan.samlHint')}</span>
+                {errors.addons ? (
+                  <span className="text-sm text-danger-text">{errors.addons}</span>
+                ) : null}
+              </div>
+            </div>
+            <Field
+              label={t('operatorPlan.note')}
+              hint={t('operatorPlan.noteHint')}
+              error={errors.note}
+            >
+              {(control) => (
+                <Textarea
+                  {...control}
+                  name="note"
+                  maxLength={500}
+                  value={form.note}
+                  onChange={(e) => set('note', e.target.value)}
+                />
+              )}
+            </Field>
+            <FormError
+              message={formError ? uiErrorText(t, formError) : null}
+              requestId={formError?.requestId}
+            />
+            <DialogFooter>
+              <Button onClick={onClose}>{t('common.cancel')}</Button>
+              <Button type="submit" variant="primary" loading={busy}>
+                {t('operatorPlan.save')}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

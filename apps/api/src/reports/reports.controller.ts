@@ -4,6 +4,7 @@ import { CurrentAuth, RequirePermission, type AuthContext } from '../auth/index.
 import { ZodValidationPipe } from '../platform/index.js';
 import { type OverviewQuery, overviewQuerySchema } from './overview.js';
 import { ReportsService } from './reports.service.js';
+import { PlanModule } from '../control-plane/index.js';
 
 const keyParam = () =>
   new ZodValidationPipe(
@@ -18,6 +19,7 @@ const idParam = () => new ZodValidationPipe(z.uuid(), 'params');
 
 /** `/v1/reports` (tag Reports, M5-RPT-01/02). Contract: docs/engineering/openapi.yaml. */
 @Controller('reports')
+@PlanModule('reports')
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
 

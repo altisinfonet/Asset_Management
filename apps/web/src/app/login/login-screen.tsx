@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AuthCard, AuthLayout, authLinkClass } from '@/components/auth/auth-layout';
+import { AuthCard, AuthCardFooter, AuthLayout, authLinkClass } from '@/components/auth/auth-layout';
 import { FormError } from '@/components/auth/form-error';
 import { PasswordField } from '@/components/auth/password-field';
 import { Banner } from '@/components/ui/banner';
@@ -16,6 +16,7 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { describeLoginError, type DescribedError } from '@/lib/auth/messages';
 import { safeNext } from '@/lib/auth/next-url';
 import type { LoginResponse, MfaMethod, TenantChoice } from '@/lib/auth/types';
+import { useSignupOpen } from '@/lib/plan/signup';
 import { routes } from '@/lib/routes';
 import { MfaChallenge } from './mfa-challenge';
 import { TenantStep } from './tenant-step';
@@ -39,6 +40,8 @@ export function LoginScreen() {
   const auth = useAuth();
   const next = safeNext(params.get('next'));
   const reason = params.get('reason');
+  // M6-TOPS-01 (ED-78): "Create an organisation" only while the server takes sign-ups
+  const signupOpen = useSignupOpen();
 
   const [step, setStep] = useState<Step>({ kind: 'credentials' });
   const [email, setEmail] = useState('');
@@ -195,6 +198,13 @@ export function LoginScreen() {
               {t('login.submit')}
             </Button>
           </form>
+          {signupOpen ? (
+            <AuthCardFooter>
+              <Link href={routes.signup} className={authLinkClass}>
+                {t('signup.link')}
+              </Link>
+            </AuthCardFooter>
+          ) : null}
         </AuthCard>
       ) : null}
 

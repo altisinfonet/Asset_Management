@@ -35,9 +35,23 @@ export interface MockOperatorOrganisation {
   };
 }
 
+/** M6-BILL-05 (ED-77): the plan an operator set (absent: Beta). */
+export type MockOperatorPlan = Omit<
+  components['schemas']['OperatorPlanDetail'],
+  'effective' | 'organisation_id'
+>;
+
+export type MockSignupWaiting = components['schemas']['OperatorSignupWaiting'];
+
 export interface OperatorMockState {
   session?: { id: string; csrf: string; createdAt: string };
   organisations: MockOperatorOrganisation[];
+  /** Plans by organisation id (ED-77). */
+  plans?: Record<string, MockOperatorPlan>;
+  /** Sign-ups waiting for a second Free organisation (ED-78). */
+  waiting?: MockSignupWaiting[];
+  /** Emails approved for a second Free organisation. */
+  approvals?: string[];
   /** Newest first. */
   audit: OperatorAuditEvent[];
 }

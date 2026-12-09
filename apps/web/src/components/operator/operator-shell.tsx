@@ -60,6 +60,8 @@ export function OperatorShell({ children }: { children: ReactNode }) {
 
   const nav = [
     { href: routes.operator, label: t('operator.nav.organisations') },
+    // M6-TOPS-01 (ED-78): sign-ups waiting for a second Free organisation, and the funnel
+    { href: routes.operatorSignups, label: t('operatorPlan.signups.nav') },
     { href: routes.operatorAudit(), label: t('operator.nav.audit') },
   ];
 

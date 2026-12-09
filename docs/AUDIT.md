@@ -4008,6 +4008,98 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   database (6 at most here); organisations larger than 50,000 assets; the nightly itself on GitHub (this machine only,
   with a 4-CPU cap as the runner's stand-in).
 
+### B.77 Plans and entitlements (M6-BILL-02, M6-BILL-04, M6-BILL-05) - 2026-12-09 (unreleased, in 0.6.1)
+
+- **Scope:** ED-77. The plan table in code, `identity.tenant_plan` (migration 0510), the entitlement source, the
+  active-asset meter and its enforcement on every write that adds, the module flags, the plan's API rate,
+  Settings > Plan and billing and the banner, the operator's Plan action, the daily contract job, the fake payment
+  provider. Branch `worktree-agent-a3dd5c4da6b3bb9f9` on `main` `c3b32e5` (v0.5.6).
+- **Machine:** the shared Windows Server 2022 workstation, own compose project `atm6` (ports 62000-62099, `-p` and
+  `--env-file` every time, `down -v` at the end); PostgreSQL 18 and PgBouncer 1.26 of the compose file.
+- **How it was verified:**
+  - **Unit** (`src/control-plane/entitlements.test.ts`, `src/billing/billing.test.ts`): the plan table against the plan
+    docs (limits, unlimited users, every module on every plan, site limits from Starter, SAML), Beta without a row, the
+    **parity matrix** (Free, Starter, Pro, Enterprise each reached by a card plan, an invoiced plan and a plain row give
+    identical modules, features, limits and API rate), overrides and add-ons (an add-on the plan does not take is
+    ignored), the contract (in force through the end day, the grace, then Free with the overrides dropped; the
+    organisation's own grace), the problem texts, the 90 % and at-limit warnings, `contract_ending` / `in_grace` /
+    `lapsed`, the contract job's decisions (once per reminder day and end date; a late start sends one mail; the lapse
+    once), and the settings (sign-up and the fake provider on outside production, off in it; `PAYMENT_PROVIDER=fake`
+    refused when `NODE_ENV=production`). `route-rules.test.ts`: every route's `@PlanModule` equals the contract's
+    `x-plan-module` (75 operations). The role-matrix and route-rules expectations list the new public, signed-in and
+    operator operations.
+  - **E2E** `test/billing/plans.e2e.test.ts` (direct and through PgBouncer): Beta without a row (no limit, the
+    placeholder checkout, every module); the **parity matrix** on the live API: Starter by the fake card checkout and
+    Starter invoiced by the operator answer the same 17 checks at 500 active assets (create below and to the limit,
+    clone of two refused at one place left, the over-limit create refused with the exact sentence and extension
+    members, usage and `assets_at_limit`, reads, check-out and check-in, an export, retiring frees a place, out of
+    Retired refused at the limit, archiving frees a place, restoring refused at the limit) plus location scoping
+    allowed; Free set by the operator: the same table at 250, licences stopped at 25, location scoping refused
+    (`403 plan-feature`); the 90 % warning at 225 of 250; checkout to Pro, the same plan `409`, down to Starter with 501
+    assets `409`, the `plan.changed` audit entry; an invoiced plan has no checkout (`checkout-unavailable`) and its
+    override and SAML add-on apply; the Plan action's validation (an add-on Starter does not take, an end before the
+    start, `card` with Enterprise), the operator audit with before and after (failed attempts too), the list's plan
+    fields, 404 for an unknown organisation; a lapsed contract gives the Free limits at once (data untouched: 260
+    assets still listed) and a contract that ended yesterday is in its grace; the contract job reminds every active
+    operator once (twice-run the same day sends nothing new), records the lapse once, and a new end date resets the
+    reminders; a module switched off answers `403 plan-feature` on its routes (reports, stocktakes) while the dashboard
+    and assets work and other organisations are untouched; an API key of a Free organisation gets
+    `RateLimit-Limit: 60`.
+  - **Isolation:** the route replay registers `GET /v1/plan` (B's own plan, none of A's markers) and the checkout
+    (refused), gives A a plan row, a completed sign-up and its funnel event (the auto-discovered tenant-table probe now
+    covers `tenant_plan`, `signup_request`, `signup_funnel`), and exempts the five new operator routes with the reason;
+    the scope replay checks a site-limited principal reads the plan (no counts) and cannot check out (`403`);
+    `m5-isolation` proves the runtime role reads only the plan columns (`note`, `signup_email`, `provider_ref`, `*` are
+    `42501`), cannot update or insert a plan row, and has no access to the sign-up tables; the sign-in role cannot read
+    the funnel or approve a second Free organisation. The role audit (run by every `migrate`) checks the exact grants of
+    `app_user`, `app_identity`, `app_operator` and `app_retention` on the new tables.
+  - **Conformance suite** (M5-API-05): the new operations walked generically with no new exemption.
+  - **Web:** unit tests of the billing page, the banner (with and without the counts), the limit sentence of every
+    screen, the module flags and the operator's Plan dialog; the mock e2e `e2e/plans.spec.ts`; screenshots (light and
+    dark at 1280, light at 390) of the billing page, the limit message and the Plan dialog.
+- **Results:** API unit 1,007 of 1,007 (80 files); API e2e direct 1,158 of 1,158 (105 files), through PgBouncer 1,158 of 1,158, no skips
+  (`scripts/ci/assert-no-skips.mjs`); web unit 1,331 of 1,331 (127 files); mock e2e 1,132 passed, 0 failed, 0 skipped (`--workers=3`); `turbo lint typecheck test build`
+  24 of 24 tasks; `format:check`, the migration classifier (0510 and 0520: expand only), `openapi.yaml`, `API.md`, the
+  developer docs and the UI-API parity checks clean.
+- **Findings fixed during the work:** the sign-in role may only append to the funnel, so Prisma's `create` (which reads
+  the row back) failed with `42501`: the funnel is written with a plain `INSERT`. The contract job counted "6 days" for a
+  contract ending in 5 (it measured to the end of the end day): days are now counted to the end date. The dashboard is
+  never gated by the reports module (the home page must always open).
+- **Open:** the payment provider (F-17) and with it the soft limit on paid plans, proration, dunning and tax
+  (M6-BILL-01, M6-BILL-03); audit retention by plan (ED-77 question 4); the Pro trial.
+
+### B.78 Self-service sign-up (M6-TOPS-01, M6-TOPS-03 organisation limits) - 2026-12-09 (unreleased, in 0.6.1)
+
+- **Scope:** ED-78. Public `/v1/signup` (status and form token, sign up, resend, verify, approval request, checkout),
+  `identity.signup_request` and `identity.signup_funnel` (migration 0520), one Free organisation per person with the
+  operator's approvals (`identity.free_org_approval`), the daily limits, the control-plane mailer, the operator's
+  Sign-ups page and funnel; the web's `/signup` and `/signup/verify`. Same branch and machine as B.77.
+- **How it was verified:**
+  - **E2E** `test/signup/signup.e2e.test.ts` (direct and through PgBouncer; the mail transport captured): sign-up is
+    open in tests and gives an `ft.` form token; a sign-up answers `202` and creates only the request (the password an
+    argon2id hash, the link a hash), one mail with the link; verifying creates the organisation on Free with the person
+    signed in (`/v1/auth/me`), the plan `free`, the set-up guide `open`, the request completed with both hashes cleared,
+    and the same link a second time is `404`; robots (a filled honeypot, a fresh form sent back at once, a forged
+    token) get the same `202` and no mail, each in the security log with its reason, and a form older than a day is a
+    field error; the password policy (`422` at `/password`); a resend replaces the link (the old one `404`), a resend
+    for nobody sends nothing; an expired link `410`; **one Free organisation per person**: the second verify is
+    `403 second-free-organisation` with its extension members, the approval request shows on the console's list with the
+    first organisation, the operator's approval mails a fresh link (the old one stops), the second Free organisation is
+    created and the approval used up, audited; a third by the fake checkout on Starter (card); the fourth organisation
+    of the day refused (`429`, `Retry-After`, a `throttled` security event); an invitation of the same email into
+    another organisation works; the sixth mail of the day for one email refused and logged; the funnel counts; and with
+    `SIGNUP_ENABLED=false` and no payment provider every step answers `403 signup-disabled` and the plan page has no
+    checkout (`403 checkout-unavailable`).
+  - **Isolation:** the six public sign-up routes and the operator's approvals and funnel are exempt in the route and
+    scope replays with the reason (no tenant credential or id); `m5-isolation` covers the tables (see B.77).
+  - **Web:** unit tests of the sign-up form (fields, honeypot, the form token, errors, the "Check your email" state and
+    Send again), the verify page (success, second Free organisation with both ways, expired and invalid links) and the
+    operator's Sign-ups page; mock e2e of sign-up to "Check your email" and of the second-Free screen; screenshots of
+    the sign-up page, "Check your email" and "You already have a Free organisation".
+- **Results:** in the B.77 runs.
+- **Open:** a CAPTCHA (ED-78 question 1; not built), disposable-domain blocking, a mail to the operators when an
+  approval waits, organisation-type templates, a link to sign-up in the phone app.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

@@ -184,6 +184,12 @@ const PROBLEM_CODES = {
   'mfa-enrolment-required': [[403], 'The tenant requires MFA and the user has not enrolled; only enrolment endpoints and logout work until then.'],
   'mfa-required-by-policy': [[403], 'The action (disabling MFA) is not allowed because tenant policy enforces MFA for this user.'],
   'reauth-failed': [[403], 'The password or TOTP code sent to re-authenticate a sensitive action is wrong.'],
+  // [M6-PLANS] ED-77, ED-78: plans, entitlements and self-service sign-up
+  'plan-limit-reached': [[403], "The organisation's plan allows no more of this: active assets (retired, disposed and archived assets never count), login accounts or software licences. Nothing was created. Extension members: `limit_type` (`assets`, `users`, `licenses`), `limit`, `current`, `plan` and `upgrade_url`. Reading, exporting, checking in, retiring and archiving always work at the limit."],
+  'plan-feature': [[403], "The organisation's plan does not include this module or feature (extension members `feature` and `plan`); for example limiting a person to a site needs Starter or higher."],
+  'checkout-unavailable': [[403], "Online checkout is not available: the organisation's plan is managed by its account manager (invoiced), or this server has no payment provider yet."],
+  'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).'],
+  'second-free-organisation': [[403], 'This verified email already created a Free organisation (one Free organisation per person, plan decision 30): the new one needs a paid plan or our approval. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`.'],
   'tenant-inactive': [[403], 'The organisation is suspended or being deleted (ED-58): a sign-in whose password was right, and every request of a session, API key or phone token of it (the credential is kept; a reactivation lets it in again). Only sign-out (`POST /v1/auth/logout`) still works for a browser session or phone, and `GET /v1/auth/me` of a browser session adds the extension member `csrf_token` (the session\'s CSRF token, which sign-out needs). Detail: "This workspace is not active. Contact your administrator."'],
   'not-found': [[404], 'The resource does not exist, belongs to another tenant, or is outside the caller\'s scope.'],
   'token-invalid': [[404], 'The password-reset token is unknown or already used. Also: a local-storage file link (`/v1/files/{token}`) that is malformed, forged or of the wrong kind.'],
@@ -4003,7 +4009,7 @@ S_.Me.required.push('mfa_policy');
     slug: str(),
     status: orgStatus,
     plan: S('OperatorPlan'),
-    active_assets: int({ minimum: 0, description: 'Assets not archived. A count only.' }),
+    active_assets: int({ minimum: 0, description: 'Active assets as the plans count them (ED-77): not archived, not disposed, not in a Retired status. A count only.' }),
     users: int({ minimum: 0, description: 'Login accounts not archived (invited, active or disabled). A count only.' }),
     owner_email: nstr({ description: 'The first owner the organisation was created with (or its earliest administrator).' }),
     owner_status: { type: ['string', 'null'], enum: ['invited', 'active', 'disabled', null], description: '`invited`: the invitation has not been accepted yet (it can be resent).' },
@@ -4623,6 +4629,323 @@ S_.Me.required.push('mfa_policy');
   });
 }
 // [M5-API-KEYS] END
+// [M6-PLANS] BEGIN plans, entitlements and self-service sign-up (M6-BILL-02, M6-BILL-04, M6-BILL-05, M6-TOPS-01,
+// M6-TOPS-03; ED-77, ED-78): the organisation's plan and its usage, the placeholder checkout (fake payment provider,
+// development and tests only), the operator's Plan action, approvals of a second Free organisation, the sign-up
+// funnel, and public sign-up with email verification. The plan definitions live in apps/api/src/control-plane/plans.ts.
+{
+  const PLAN_KEYS = ['free', 'starter', 'pro', 'enterprise', 'beta'];
+  const MODULES = ['registry', 'custody', 'stocktake', 'maintenance', 'imports', 'reports', 'api_access', 'integrations', 'audit_log'];
+  const FEATURES = ['location_scoping', 'saml'];
+  const PAYMENT = en(['card', 'invoiced', 'none'], { description: '`card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, Beta).' });
+  const planKey = (o = {}) => en(PLAN_KEYS, { description: '`free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement), `beta` (the Cloud beta: everything, no limits, until the launch).', ...o });
+  const FORBIDDEN_CODES = ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive'];
+  const ACCESS_CODES = ['forbidden', 'mfa-enrolment-required', 'tenant-inactive'];
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[M6-PLANS] no operation ${id}`);
+  };
+  /** Adds problem codes to an operation's 403 (keeping the shared ones). */
+  const add403 = (id, codes, text) => {
+    const op = opById(id);
+    const current = op.responses['403'];
+    const existing = current?.$ref ? (C.responses[current.$ref.split('/').pop()]['x-problem-codes'] ?? []) : (current?.['x-problem-codes'] ?? FORBIDDEN_CODES);
+    op.responses['403'] = specificProblem('403', [...new Set([...existing, ...codes])], text);
+  };
+
+  // ---- the organisation's plan (Settings > Plan and billing)
+  S_.PlanLimits = obj({
+    assets: { type: ['integer', 'null'], minimum: 0, description: 'Active assets the plan allows (retired, disposed and archived assets never count); `null` = no limit.' },
+    users: { type: ['integer', 'null'], minimum: 1, description: 'Login accounts (not archived); `null` = no limit (every plan has unlimited users unless an operator set a limit).' },
+    licenses: { type: ['integer', 'null'], minimum: 0, description: 'Software licence records (not archived); `null` = no limit (Free: 25).' },
+  }, ['assets', 'users', 'licenses']);
+  S_.PlanUsage = obj({
+    active_assets: int({ minimum: 0, description: 'Assets that are not archived, not disposed and not in a retired (`archived`-type) status.' }),
+    users: int({ minimum: 0, description: 'Login accounts that are not archived (invited, active or disabled).' }),
+    licenses: int({ minimum: 0, description: 'Software licence records that are not archived.' }),
+  }, ['active_assets', 'users', 'licenses']);
+  S_.PlanModules = obj(Object.fromEntries(MODULES.map((m) => [m, bool()])), MODULES, { description: 'Modules the plan includes. Every plan includes every module today (plan 8.2); a module that is off answers `403 plan-feature` on its routes and its menu items show it locked.' });
+  S_.PlanFeatures = obj({
+    location_scoping: bool({ description: 'Limiting a person to a site (a location-scoped role assignment): Starter and higher. Assignments that already exist keep working on every plan (a downgrade never widens anybody\'s access).' }),
+    saml: bool({ description: 'SAML single sign-on: Enterprise, or the `saml` add-on on Pro. (SAML itself is not built yet.)' }),
+  }, FEATURES);
+  S_.PlanOffer = obj({
+    key: planKey(),
+    name: str({ examples: ['Starter'] }),
+    price_hint: str({ examples: ['$49 a month, billed yearly'], description: 'A list-price hypothesis for the screens (plan decision 8), not a price list.' }),
+    limits: S('PlanLimits'),
+    includes: arr(str(), { description: 'What the plan includes, one line each.' }),
+    checkout: bool({ description: 'Can be bought with a card through `POST /v1/plan/checkout` (Starter, Pro).' }),
+  }, ['key', 'name', 'price_hint', 'limits', 'includes', 'checkout']);
+  S_.PlanContract = obj({
+    start: ndate({ description: 'Contract start (operator-managed plans).' }),
+    end: ndate({ description: 'Contract end, inclusive. Operators get a reminder 30 and 7 days before it.' }),
+    grace_ends_on: ndate({ description: 'After `end` without renewal the plan keeps working until this day (inclusive; `PLAN_GRACE_DAYS`, 14 by default, or the organisation\'s own); after it the Free limits apply.' }),
+  }, ['start', 'end', 'grace_ends_on']);
+  S_.OrganisationPlan = obj({
+    plan: obj({ key: planKey(), name: str({ examples: ['Free'] }) }, ['key', 'name'], { description: 'The plan in force now (Free once a contract lapsed).' }),
+    payment: PAYMENT,
+    managed_by_account_manager: bool({ description: '`true` for an invoiced plan: the screen says "Your plan is managed by your account manager" and shows no card form.' }),
+    checkout_available: bool({ description: '`true` when `POST /v1/plan/checkout` can be used: a payment provider is set up and the plan is not invoiced.' }),
+    checkout_placeholder: bool({ description: '`true` while the payment provider is the built-in fake (development and tests only, ED-77): the checkout changes the plan without any payment.' }),
+    limits: S('PlanLimits'),
+    usage: { oneOf: [S('PlanUsage'), { type: 'null' }], description: 'What is in use. Only for the organisation\'s Administrators (`organisation:manage`, organisation-wide); `null` for everybody else.' },
+    warnings: arr(en(['assets_near_limit', 'assets_at_limit', 'users_near_limit', 'users_at_limit', 'licenses_near_limit', 'licenses_at_limit', 'contract_ending', 'in_grace', 'lapsed']), { description: '`*_near_limit`: 90 % or more of a limit in use; `*_at_limit`: nothing more can be added; `contract_ending`: the contract ends within 30 days; `in_grace`: it ended and the grace runs; `lapsed`: the grace passed and the Free limits apply.' }),
+    modules: S('PlanModules'),
+    features: S('PlanFeatures'),
+    addons: arr(en(['saml'])),
+    api_requests_per_minute: { type: ['integer', 'null'], description: 'The organisation\'s API rate limit (ED-75): its own limit, else the plan\'s, else the server default; `null` = not limited.' },
+    contract: { oneOf: [S('PlanContract'), { type: 'null' }], description: 'Only for an operator-managed plan with a contract, and only for Administrators (`null` for everybody else).' },
+    includes: arr(str(), { description: 'What the plan includes, one line each.' }),
+    offers: arr(S('PlanOffer'), { description: 'The plans for the "Upgrade" choice (Free, Starter, Pro, Enterprise).' }),
+  }, ['plan', 'payment', 'managed_by_account_manager', 'checkout_available', 'checkout_placeholder', 'limits', 'usage', 'warnings', 'modules', 'features', 'addons', 'api_requests_per_minute', 'contract', 'includes', 'offers']);
+  S_.PlanCheckout = obj({
+    plan: en(['starter', 'pro'], { description: 'The paid plan to move to. Enterprise is arranged with us (invoiced), never bought here.' }),
+  }, ['plan'], { additionalProperties: false });
+
+  addOp('/v1/plan', 'get', {
+    tag: 'Organisation', id: 'getOrganisationPlan', summary: 'The organisation\'s plan, usage and limits', hasId: false,
+    description: 'The plan in force, how it is paid, its limits and what is used of them (active assets: retired, disposed and archived assets never count), the warnings (90 % of a limit, a contract ending, grace, lapsed), the modules and features it includes, and the plans on offer. Any signed-in person or API key of the organisation may read it (the web shows the 90 % banner and the locked menu items from it); Settings > Plan and billing shows it to administrators.',
+    success: { 200: okResp(200, 'The plan.', S('OrganisationPlan'), { replay: false }) },
+  });
+  addOp('/v1/plan/checkout', 'post', {
+    tag: 'Organisation', id: 'checkoutOrganisationPlan', summary: 'Move to a paid plan by card (placeholder checkout)', perm: 'organisation:manage', hasId: false, idem: 'none',
+    description: '**Placeholder until the payment provider is chosen (founder decision F-17, ED-77).** With the built-in fake provider (development and tests only; refused when `NODE_ENV=production`) the plan changes at once to Starter or Pro, paid by `card`, with no payment. With no provider (`PAYMENT_PROVIDER=none`, the production default) it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`, as the person who did it) and counted in the sign-up funnel (`checkout_completed`).',
+    body: jsonBody(S('PlanCheckout'), true, { plan: 'starter' }),
+    problems: { 403: { codes: [...FORBIDDEN_CODES, 'checkout-unavailable'], text: 'No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, or no payment provider).' }, 409: { codes: ['conflict'], text: 'Already on this plan, or more active assets in use than the plan allows (retire some first).' } },
+    success: { 200: okResp(200, 'The organisation\'s plan, changed.', S('OrganisationPlan'), { replay: false }) },
+  });
+
+  // ---- where the limits and the module flags are enforced
+  const LIMIT_TEXT = 'No permission, or the plan allows no more active assets (`plan-limit-reached`: `Your plan allows N active assets. Retire assets or upgrade.`).';
+  for (const id of ['createAsset', 'cloneAsset', 'restoreAsset', 'bulkRestoreAssets', 'updateAsset', 'bulkUpdateAssets', 'createAssetReceipt', 'commitImport', 'commitSnipeItRun']) add403(id, ['plan-limit-reached'], LIMIT_TEXT);
+  add403('createLicense', ['plan-limit-reached'], 'No permission, or the plan allows no more software licences (Free: 25; `plan-limit-reached`).');
+  add403('createUser', ['plan-limit-reached', 'plan-feature'], 'No permission, the plan allows no more login accounts (`plan-limit-reached`, only when an operator set a user limit), or a location-scoped role on a plan without location scoping (`plan-feature`).');
+  add403('updateUser', ['plan-feature'], 'No permission, or a NEW location-scoped role assignment on a plan without location scoping (`plan-feature`; assignments that exist are kept).');
+  add403('addUserRoleAssignment', ['plan-feature'], 'No permission, or a location-scoped role assignment on a plan without location scoping (`plan-feature`).');
+  // Module flags: every operation of a module's tag (and the API keys) names its module; a module the plan leaves out
+  // answers `403 plan-feature` on all of them. The dashboard (the home page) never belongs to a module.
+  const MODULE_OF_TAG = { Stocktakes: 'stocktake', Repairs: 'maintenance', Imports: 'imports', Integrations: 'integrations', Webhooks: 'integrations', Reports: 'reports', Audit: 'audit_log' };
+  for (const [path, item] of Object.entries(doc.paths)) {
+    if (path.startsWith('/v1/dashboard')) continue;
+    for (const op of Object.values(item)) {
+      const module = MODULE_OF_TAG[op.tags?.[0]] ?? (/ApiKey/.test(op.operationId) ? 'api_access' : null);
+      if (!module) continue;
+      op['x-plan-module'] = module;
+      add403(op.operationId, ['plan-feature'], `No permission, or the organisation\'s plan does not include the \`${module}\` module (\`plan-feature\`).`);
+    }
+  }
+  S_.Problem.properties.limit_type = en(['assets', 'users', 'licenses'], { description: 'Extension member of `403 plan-limit-reached`: which limit.' });
+  S_.Problem.properties.limit = int({ description: 'Extension member of `403 plan-limit-reached`: what the plan allows.' });
+  S_.Problem.properties.current = int({ description: 'Extension member of `403 plan-limit-reached`: what is in use now.' });
+  S_.Problem.properties.plan = str({ description: 'Extension member of `403 plan-limit-reached` and `plan-feature`: the plan in force (`free`, `starter`...).' });
+  S_.Problem.properties.upgrade_url = str({ description: 'Extension member of `403 plan-limit-reached` and `plan-feature`: where the web app shows the plans (`/settings/plan`).' });
+  S_.Problem.properties.feature = str({ description: 'Extension member of `403 plan-feature`: the module or feature the plan lacks (`location_scoping`, `reports`...).' });
+  S_.Problem.properties.email = str({ description: 'Extension member of `403 second-free-organisation`: the verified email.' });
+  S_.Problem.properties.organisation_name = str({ description: 'Extension member of `403 second-free-organisation`: the organisation waiting to be created.' });
+  S_.Problem.properties.approval_requested = bool({ description: 'Extension member of `403 second-free-organisation`: we were already asked to approve it.' });
+  S_.Problem.properties.checkout_available = bool({ description: 'Extension member of `403 second-free-organisation`: a paid plan can be chosen now (`POST /v1/signup/checkout`).' });
+  doc.info.description = doc.info.description.replace(
+    /## Rate limits\nPer organisation \(ED-75\): all API keys of an organisation together may make a number of requests per minute \(a fixed one-minute window; the installation default `RATE_LIMIT_PER_MINUTE`, 120 in the Cloud beta;/,
+    '## Rate limits\nPer organisation (ED-75): all API keys of an organisation together may make a number of requests per minute (a fixed one-minute window; the plan\'s rate (Free 60, Starter 120, Pro and Enterprise 600; ED-77), else the installation default `RATE_LIMIT_PER_MINUTE` (Beta);',
+  );
+  doc.info.description += '\n\n## Plans and limits (ED-77)\nEvery organisation has a plan (`GET /v1/plan`): Free (250 active assets, 25 software licences), Starter (500), Pro (2,500), Enterprise (by agreement), or Beta (no limits, the Cloud beta until the launch). Only active assets count: retired, disposed and archived assets never do. At the limit, adding active assets (create, clone, receipts, restore, a status out of Retired, imports, the Snipe-IT importer) is refused with `403 plan-limit-reached`; reading, exporting, checking in, retiring and archiving always work. A module or feature the plan does not include answers `403 plan-feature` (`x-plan-module` names an operation\'s module).';
+
+  // ---- operator console: the Plan action, second Free organisations, the funnel
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or the operator console is not enabled on this server.' };
+  S_.OperatorPlan = obj({
+    key: planKey({ examples: ['beta'] }),
+    name: str({ examples: ['Beta'] }),
+    payment: PAYMENT,
+    contract_end: ndate({ description: 'End of the contract (operator-managed plans), inclusive.' }),
+    lapsed: bool({ description: 'The contract ended and its grace passed: the Free limits apply until the plan is renewed.' }),
+  }, ['key', 'name', 'payment', 'contract_end', 'lapsed'], { description: 'The organisation\'s plan as set (`key`); an organisation without one is on `beta` (created before plans, by the CLI, the seed or the console).' });
+  S_.OperatorPlanDetail = obj({
+    organisation_id: uuid(),
+    plan_key: planKey(),
+    payment: PAYMENT,
+    asset_limit: { type: ['integer', 'null'], minimum: 0, description: 'Override of the plan\'s active-asset limit; `null` = the plan\'s own.' },
+    user_limit: { type: ['integer', 'null'], minimum: 1, description: 'A limit of login accounts; `null` = the plan\'s own (unlimited).' },
+    addons: arr(en(['saml'])),
+    contract_start: ndate(),
+    contract_end: ndate({ description: 'Inclusive. Reminders to the operators 30 and 7 days before; after it, without renewal, the grace and then the Free limits.' }),
+    grace_days: { type: ['integer', 'null'], minimum: 0, maximum: 365, description: '`null` = the server default (`PLAN_GRACE_DAYS`, 14).' },
+    note: nstr({ maxLength: 500, description: 'Invoice or purchase order number, or anything the next operator should know.' }),
+    signup_email: nstr({ description: 'The verified email that created the organisation through self-service sign-up (decision 30).' }),
+    effective: S('OrganisationPlanSummary'),
+    updated_at: ndt(),
+    updated_by: nstr({ description: 'The operator (email) or `checkout` / `signup`.' }),
+  }, ['organisation_id', 'plan_key', 'payment', 'asset_limit', 'user_limit', 'addons', 'contract_start', 'contract_end', 'grace_days', 'note', 'signup_email', 'effective', 'updated_at', 'updated_by']);
+  S_.OrganisationPlanSummary = obj({
+    plan: obj({ key: planKey(), name: str() }, ['key', 'name']),
+    lapsed: bool(),
+    grace_ends_on: ndate(),
+    limits: S('PlanLimits'),
+    features: S('PlanFeatures'),
+  }, ['plan', 'lapsed', 'grace_ends_on', 'limits', 'features'], { description: 'What the organisation gets now, after overrides, add-ons and a lapsed contract.' });
+  S_.OperatorPlanUpdate = obj({
+    plan_key: planKey(),
+    payment: PAYMENT,
+    asset_limit: { type: ['integer', 'null'], minimum: 0, maximum: 10000000, description: '`null` or absent: the plan\'s own.' },
+    user_limit: { type: ['integer', 'null'], minimum: 1, maximum: 1000000 },
+    addons: arr(en(['saml']), { maxItems: 1, description: '`saml` only on Pro (Enterprise includes it).' }),
+    contract_start: ndate(),
+    contract_end: ndate({ description: 'On or after `contract_start`. Changing it starts the reminders again.' }),
+    grace_days: { type: ['integer', 'null'], minimum: 0, maximum: 365 },
+    note: nstr({ maxLength: 500 }),
+  }, ['plan_key', 'payment'], { additionalProperties: false, description: 'Replaces the organisation\'s plan settings (fields left out become `null` / empty).' });
+  S_.OperatorSignupWaiting = obj({
+    id: uuid(),
+    email: str({ format: 'email' }),
+    display_name: str(),
+    organisation_name: str(),
+    status: en(['needs_approval', 'approval_requested']),
+    verified_at: ndt(),
+    approval_requested_at: ndt(),
+    free_organisations: arr(obj({ id: uuid(), name: str(), slug: str() }, ['id', 'name', 'slug']), { description: 'The Free organisations this email already created.' }),
+  }, ['id', 'email', 'display_name', 'organisation_name', 'status', 'verified_at', 'approval_requested_at', 'free_organisations']);
+  S_.OperatorSignupWaitingList = obj({ data: arr(S('OperatorSignupWaiting')) }, ['data']);
+  S_.OperatorFreeApprovalCreate = obj({
+    email: str({ format: 'email', maxLength: 320 }),
+    note: str({ maxLength: 500, description: 'Why (recorded in the operator audit log).' }),
+  }, ['email'], { additionalProperties: false });
+  S_.OperatorFreeApproval = obj({
+    id: uuid(),
+    email: str({ format: 'email' }),
+    approved_at: dt(),
+    note: nstr(),
+    notified: bool({ description: '`true` when a sign-up of this email was waiting: it got a fresh link by mail to finish.' }),
+  }, ['id', 'email', 'approved_at', 'note', 'notified']);
+  S_.OperatorFunnel = obj({
+    days: int({ minimum: 1, maximum: 365 }),
+    since: dt(),
+    counts: obj({
+      signup_started: int({ minimum: 0 }),
+      email_verified: int({ minimum: 0 }),
+      organisation_created: int({ minimum: 0 }),
+      checkout_completed: int({ minimum: 0 }),
+      first_asset: int({ minimum: 0, description: 'Of the organisations created by sign-up in the period: how many have a first asset (as last counted by the console).' }),
+      hundred_assets: int({ minimum: 0 }),
+      first_label_printed: int({ minimum: 0 }),
+    }, ['signup_started', 'email_verified', 'organisation_created', 'checkout_completed', 'first_asset', 'hundred_assets', 'first_label_printed']),
+  }, ['days', 'since', 'counts'], { description: 'The self-service activation funnel (M6-TOPS-01): counts only.' });
+
+  addOp('/v1/operator/organisations/{id}/plan', 'get', {
+    tag: 'Operator', id: 'getOperatorOrganisationPlan', summary: 'An organisation\'s plan settings', params: [ID], extensions: OPERATOR,
+    description: 'The plan as set by an operator, sign-up or checkout (an organisation with none is on `beta`), and what it gives now.',
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'The plan settings.', S('OperatorPlanDetail'), { replay: false }) },
+  });
+  addOp('/v1/operator/organisations/{id}/plan', 'put', {
+    tag: 'Operator', id: 'setOperatorOrganisationPlan', summary: 'Set an organisation\'s plan (Plan action)', params: [ID], idem: 'none', extensions: OPERATOR,
+    description: 'Sets the plan by hand (plan decision 31, M6-BILL-05): the plan, how it is paid (`card` / `invoiced` / `none`), limit overrides, add-ons, the contract dates and a note (invoice or PO number). The organisation sees the change within 30 seconds; an invoiced plan\'s billing page says "Your plan is managed by your account manager". Audited (`operator.organisation.plan_set`, with the settings before and after).',
+    body: jsonBody(S('OperatorPlanUpdate'), true, { plan_key: 'pro', payment: 'invoiced', asset_limit: 4000, addons: ['saml'], contract_start: '2027-01-01', contract_end: '2027-12-31', note: 'PO 2026-118' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation'], text: 'An add-on the plan does not take, a contract end before its start, `card` with a plan other than Starter or Pro, or `invoiced` with Free or Beta.' } },
+    success: { 200: okResp(200, 'The new plan settings.', S('OperatorPlanDetail'), { replay: false }) },
+  });
+  addOp('/v1/operator/signup-approvals', 'get', {
+    tag: 'Operator', id: 'listOperatorSignupApprovals', summary: 'Sign-ups waiting for a second Free organisation', hasId: false, extensions: OPERATOR,
+    description: 'Verified sign-ups whose email already created a Free organisation (plan decision 30), newest first, with the Free organisations that email created.',
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'The waiting sign-ups.', S('OperatorSignupWaitingList'), { replay: false }) },
+  });
+  addOp('/v1/operator/signup-approvals', 'post', {
+    tag: 'Operator', id: 'approveOperatorSecondFreeOrganisation', summary: 'Approve a second Free organisation for an email', hasId: false, idem: 'none', conflict: false, extensions: OPERATOR,
+    description: 'Lets the email create one more Free organisation (for example an IT contractor who looks after several schools). When a sign-up of that email is waiting, it gets a fresh link by mail to finish; otherwise the approval is used by its next sign-up. Audited (`operator.signup.free_approved`).',
+    body: jsonBody(S('OperatorFreeApprovalCreate'), true, { email: 'it-contractor@example.org', note: 'Looks after three schools.' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404 },
+    success: { 201: okResp(201, 'Approved.', S('OperatorFreeApproval'), { replay: false }) },
+  });
+  addOp('/v1/operator/funnel', 'get', {
+    tag: 'Operator', id: 'getOperatorFunnel', summary: 'The sign-up activation funnel', hasId: false, extensions: OPERATOR,
+    description: 'Counts of the self-service funnel over the last `days` (default 30): sign-ups started, emails verified, organisations created, checkouts, and of those organisations how many reached the first asset, 100 assets and the first label sheet (the activation timestamps the console last counted).',
+    params: [qp('days', int({ minimum: 1, maximum: 365, default: 30 }), 'The period, in days up to now.')],
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'The funnel.', S('OperatorFunnel'), { replay: false }) },
+  });
+  const auditAction = S_.OperatorAuditEvent.properties.action;
+  auditAction.description = auditAction.description.replace('`operator.organisation.reactivate`;', '`operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78); recorded by the system: `operator.organisation.plan_checkout` (a card checkout), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler);');
+
+  // ---- self-service sign-up (public)
+  const SIGNUP_403 = { codes: ['signup-disabled'], text: 'Sign-up is switched off on this server.' };
+  const SIGNUP_429 = { codes: ['too-many-requests'], text: 'Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`.' };
+  S_.SignupStatus = obj({
+    enabled: bool({ description: '`false`: the server takes no sign-ups (`SIGNUP_ENABLED`); the web hides "Create an organisation".' }),
+    form_token: nstr({ description: 'Send back unchanged in `POST /v1/signup` (a signed timestamp: a form sent back within 3 seconds, or after a day, is not taken). `null` when sign-up is off.' }),
+  }, ['enabled', 'form_token']);
+  S_.SignupRequest = obj({
+    display_name: str({ minLength: 1, maxLength: 200, description: 'Your name.' }),
+    email: str({ format: 'email', maxLength: 320 }),
+    password: str({ format: 'password', minLength: 1, maxLength: 1024, description: 'The password policy of the sign-in applies (`GET /v1/auth/password-policy`).' }),
+    organisation_name: str({ minLength: 1, maxLength: 200 }),
+    form_token: str({ minLength: 10, maxLength: 1000, description: 'From `GET /v1/signup`.' }),
+    website: str({ maxLength: 200, description: 'Leave empty. A field people never see: a form that fills it is taken as a robot\'s (answered the same, nothing sent).' }),
+  }, ['display_name', 'email', 'password', 'organisation_name', 'form_token'], { additionalProperties: false });
+  S_.SignupAccepted = obj({
+    status: en(['verification_sent']),
+    email: str({ format: 'email' }),
+  }, ['status', 'email'], { description: 'Always the same answer, whatever happened (the address is never confirmed or denied to the sender): a mail with a link goes to the address when it may sign up.' });
+  S_.SignupResend = obj({ email: str({ format: 'email', maxLength: 320 }) }, ['email'], { additionalProperties: false });
+  S_.SignupToken = obj({ token: str({ minLength: 16, maxLength: 256, description: 'From the link in the mail.' }) }, ['token'], { additionalProperties: false });
+  S_.SignupCheckout = obj({
+    token: str({ minLength: 16, maxLength: 256 }),
+    plan: en(['starter', 'pro']),
+  }, ['token', 'plan'], { additionalProperties: false });
+  S_.SignupApprovalRequested = obj({ status: en(['approval_requested']), email: str({ format: 'email' }) }, ['status', 'email']);
+  const TOKEN_404 = { codes: ['token-invalid'], text: 'Unknown link, or the sign-up was already completed.' };
+  const TOKEN_410 = { codes: ['token-expired'], text: 'The link expired (48 hours): sign up again.' };
+
+  addOp('/v1/signup', 'get', {
+    tag: 'Sign-up', id: 'getSignupStatus', summary: 'Whether sign-up is open, and a form token', anon: true, noAuthError: true, hasId: false,
+    description: 'Public. Whether this server takes self-service sign-ups (`SIGNUP_ENABLED`: on in development and tests, off in production until the launch) and a fresh form token for the timing check.',
+    problems: { 429: SIGNUP_429 },
+    success: { 200: okResp(200, 'Sign-up status.', S('SignupStatus'), { replay: false }) },
+  });
+  addOp('/v1/signup', 'post', {
+    tag: 'Sign-up', id: 'signUp', summary: 'Sign up: create an organisation (after email verification)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public (M6-TOPS-01, ED-78). Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address. The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).',
+    body: jsonBody(S('SignupRequest'), true, { display_name: 'Ana Silva', email: 'ana.silva@example.org', password: 'correct horse battery staple', organisation_name: 'Oak Valley School', form_token: 'ft_example_only_1733736600000_0f3c2a', website: '' }),
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 422: { codes: ['validation'], text: 'A field is missing or wrong; a rejected password at `/password` (`too-short`, `too-long`, `repetitive`, `breached`).' }, 429: SIGNUP_429 },
+    success: { 202: okResp(202, 'A verification link was mailed (if the address may sign up).', S('SignupAccepted'), { replay: false }) },
+  });
+  addOp('/v1/signup/resend', 'post', {
+    tag: 'Sign-up', id: 'resendSignupVerification', summary: 'Send the verification link again', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public. A new link for the newest sign-up of the email that is not verified yet (the old link stops working). Always `202`; limited per email and per address per day.',
+    body: jsonBody(S('SignupResend'), true, { email: 'ana.silva@example.org' }),
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 422: { codes: ['validation'], text: 'Not an email address.' }, 429: SIGNUP_429 },
+    success: { 202: okResp(202, 'Sent again (if there was a sign-up to verify).', S('SignupAccepted'), { replay: false }) },
+  });
+  addOp('/v1/signup/verify', 'post', {
+    tag: 'Sign-up', id: 'verifySignup', summary: 'Verify the email and create the organisation', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public. Verifies the email of the link and creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. **One Free organisation per person** (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` and the sign-up waits for a paid plan (`POST /v1/signup/checkout`) or our approval (`POST /v1/signup/approval-request`); the same link works again after an approval. Limits per day of organisations created per email and per address (`429`, recorded in the security log).',
+    body: jsonBody(S('SignupToken'), true, { token: 'tok_from_the_email_link_example_only' }),
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'second-free-organisation'], text: 'Sign-up is off, or the email already created a Free organisation.' }, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token.' }, 429: SIGNUP_429 },
+    success: { 201: { description: 'The organisation exists and the person is signed in.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } },
+  });
+  addOp('/v1/signup/approval-request', 'post', {
+    tag: 'Sign-up', id: 'requestSignupApproval', summary: 'Ask us to approve a second Free organisation', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public. For a verified sign-up refused with `second-free-organisation`: it appears in the operator console for approval. Approved, a fresh link comes by mail.',
+    body: jsonBody(S('SignupToken'), true, { token: 'tok_from_the_email_link_example_only' }),
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token.' }, 429: SIGNUP_429 },
+    success: { 202: okResp(202, 'Asked.', S('SignupApprovalRequested'), { replay: false }) },
+  });
+  addOp('/v1/signup/checkout', 'post', {
+    tag: 'Sign-up', id: 'checkoutSignup', summary: 'Create the organisation on a paid plan (placeholder checkout)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public. **Placeholder until the payment provider is chosen (F-17, ED-77):** with the built-in fake provider (development and tests only) it verifies the email, creates the organisation on Starter or Pro paid by `card` without any payment, and signs the person in. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.',
+    body: jsonBody(S('SignupCheckout'), true, { token: 'tok_from_the_email_link_example_only', plan: 'starter' }),
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'checkout-unavailable'], text: 'Sign-up is off, or there is no payment provider.' }, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token or plan.' }, 429: SIGNUP_429 },
+    success: { 201: { description: 'The organisation exists and the person is signed in.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } },
+  });
+  for (const code of ['token-invalid', 'token-expired']) {
+    doc['x-problem-codes'][code].description += ' Also: a sign-up verification link (`/v1/signup/*`, ED-78).';
+  }
+  doc.tags.push({ name: 'Sign-up', description: 'Public self-service sign-up (M6-TOPS-01, ED-78): an organisation on the Free plan after the email is verified; one Free organisation per person.' });
+}
+// [M6-PLANS] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:
@@ -4865,6 +5188,12 @@ S_.Me.required.push('mfa_policy');
     'mfa-enrolment-required': 'Enrol an authenticator app (`POST /v1/auth/mfa/enrol`, then `/confirm`); the session is limited until then.',
     'mfa-required-by-policy': 'Your organisation requires two-step verification; an administrator can change the policy.',
     'reauth-failed': 'Send the current password or a current authenticator code in the body.',
+    // [M6-PLANS] ED-77, ED-78
+    'plan-limit-reached': 'Retire, dispose of or archive assets you no longer use (they never count), or move to a bigger plan in Settings > Plan and billing (`upgrade_url`). For an invoiced plan ask your account manager.',
+    'plan-feature': 'Move to a plan that includes the feature (Settings > Plan and billing), or leave the feature out of the request.',
+    'checkout-unavailable': 'Ask your account manager to change an invoiced plan; otherwise wait until online payment is available on this server.',
+    'signup-disabled': "Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.",
+    'second-free-organisation': 'Choose a paid plan for the new organisation, or ask us to approve a second Free one (`POST /v1/signup/approval-request`). Being invited into other organisations is never limited.',
     'tenant-inactive': 'The organisation is suspended or being deleted. Contact the organisation\'s administrator or support.',
     'not-found': 'Check the id. A record of another organisation, outside your location scope, or archived and not asked for, also answers 404.',
     'token-invalid': 'Ask for a new password-reset email (or a new file link); each link works once.',

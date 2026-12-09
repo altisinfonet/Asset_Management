@@ -37,6 +37,7 @@ import {
 } from './policy.service.js';
 import { MfaService } from './mfa.service.js';
 import { SessionService, sessionInfoDto } from './session.service.js';
+import { PlanEnforcement } from '../control-plane/index.js';
 
 export const userListSpec: ListSpec = {
   sortable: {
@@ -72,6 +73,7 @@ export class UsersService {
     private readonly mailer: AuthMailer,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly plans: PlanEnforcement,
   ) {}
 
   private tx<T>(auth: AuthContext, fn: (trx: Tx) => Promise<T>): Promise<T> {
@@ -220,6 +222,19 @@ export class UsersService {
     /** The user's grants before this request: an existing company grant may be kept (AT-010). */
     existing: readonly GrantedRole[] = [],
   ): Promise<Map<string, { id: string; name: string; permissions: string[] }>> {
+    // M6-BILL-02 (ED-77): a NEW location-scoped grant needs a plan with location scoping (Starter and higher); one
+    // the user already holds is kept on every plan (a downgrade never widens anybody's access)
+    const newLocationGrant = assignments.some(
+      (a) =>
+        a.scope_type === 'location' &&
+        !existing.some(
+          (g) =>
+            g.scopeType === 'location' &&
+            g.roleId === a.role_id &&
+            (g.scopeLocationId ?? null) === (a.location_id ?? null),
+        ),
+    );
+    if (newLocationGrant) await this.plans.assertFeature(auth.tenantId, 'location_scoping', trx);
     const errors: FieldError[] = [];
     const roleIds = [...new Set(assignments.map((a) => a.role_id))];
     const roles = await trx.role.findMany({ where: { id: { in: roleIds } } });
@@ -363,6 +378,8 @@ export class UsersService {
 
     try {
       const result = await this.tx(auth, async (trx) => {
+        // M6-BILL-02 (ED-77): a user limit exists only when an operator set one (every plan: unlimited users)
+        await this.plans.assertUserCapacity(trx, auth.tenantId, 1);
         const roles = await this.resolveRoles(trx, auth, body.role_assignments);
         const existing = await trx.user_account.count({
           where: { archived_at: null, email: { equals: email, mode: 'insensitive' } },

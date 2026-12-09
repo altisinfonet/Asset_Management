@@ -55,6 +55,7 @@ import type {
   SeatListQuery,
   SeatUnassignBody,
 } from './schemas.js';
+import { PlanEnforcement } from '../control-plane/index.js';
 
 type LicenseRow = NonNullable<Awaited<ReturnType<Tx['license']['findUnique']>>>;
 
@@ -111,6 +112,7 @@ export class LicensesService extends RegistryBase {
     @Inject(AUDIT_WRITER) audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) outbox: OutboxPublisher,
     @Inject(SECRET_BOX) private readonly secretBox: SecretBox,
+    private readonly plans: PlanEnforcement,
   ) {
     super(tenancy, audit, outbox);
   }
@@ -248,6 +250,8 @@ export class LicensesService extends RegistryBase {
       const companyId = body.company_id ?? (await defaultCompany(trx));
       if (!companyId) errors.push(invalidRef('/company_id', 'No company.'));
       if (errors.length > 0) throw problem.validation(errors);
+      // M6-BILL-02 (ED-77): the plan's number of licence records (Free: 25)
+      await this.plans.assertLicenseCapacity(trx, auth.tenantId, 1);
 
       const id = uuidv7();
       const row = await trx.license.create({

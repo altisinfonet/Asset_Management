@@ -1,0 +1,176 @@
+import { ApiError } from '@assettracker/api-client';
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppShell } from '@/components/app-shell/app-shell';
+import { createTranslator } from '@/i18n';
+import { toUiError } from '@/lib/api';
+import { planLimitText, uiErrorText } from '@/lib/error-text';
+import { moduleOpen, shareOf, type OrganisationPlan } from '@/lib/plan/api';
+import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
+import { planView } from '@/mocks/plan-handlers';
+import { server } from '@/mocks/server';
+import { resetRouter } from '@/test/navigation';
+import { renderApp, seedSession } from '@/test/render';
+import { planWarningLines } from './plan-banner';
+
+vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
+
+const { t, formatNumber, formatDate } = createTranslator({ locale: 'en' });
+
+function setMockPlan(plan: Record<string, unknown>) {
+  window.localStorage.setItem('at-mock-plan', JSON.stringify({ plan }));
+}
+
+function planLimitError(extra: Record<string, unknown>) {
+  return new ApiError('Plan limit reached', 403, {
+    type: 'x',
+    title: 'Plan limit reached',
+    status: 403,
+    code: 'plan-limit-reached',
+    detail: 'detail from the server',
+    ...extra,
+  });
+}
+
+describe('plan helpers (ED-77)', () => {
+  it('a plan-limit problem reads the same sentence on every screen, per limit', () => {
+    const assets = toUiError(planLimitError({ limit_type: 'assets', limit: 250, current: 250 }));
+    expect(assets.planLimit).toMatchObject({
+      code: 'plan-limit-reached',
+      limitType: 'assets',
+      limit: 250,
+    });
+    expect(uiErrorText(t, assets)).toBe(
+      'Your plan allows 250 active assets. Retire assets or upgrade.',
+    );
+    const licences = toUiError(planLimitError({ limit_type: 'licenses', limit: 25 }));
+    expect(planLimitText(t, licences)).toBe(
+      'Your plan allows 25 software licences. Archive licences or upgrade.',
+    );
+    const users = toUiError(planLimitError({ limit_type: 'users', limit: 10 }));
+    expect(planLimitText(t, users)).toBe('Your plan allows 10 users. Remove users or upgrade.');
+    const feature = toUiError(
+      new ApiError('Not in plan', 403, {
+        status: 403,
+        code: 'plan-feature',
+        feature: 'location_scoping',
+      }),
+    );
+    expect(uiErrorText(t, feature)).toBe('This is not included in your plan.');
+    // any other 403 is untouched
+    const forbidden = toUiError(new ApiError('Forbidden', 403, { status: 403, code: 'forbidden' }));
+    expect(forbidden.planLimit).toBeUndefined();
+    expect(planLimitText(t, forbidden)).toBeNull();
+  });
+
+  it('module flags: an item of a module the plan leaves out is not open; unknown ids and plans are', () => {
+    const modules = { ...planView().modules, stocktake: false, reports: false };
+    expect(moduleOpen('stocktake', modules)).toBe(false);
+    expect(moduleOpen('reports', modules)).toBe(false);
+    expect(moduleOpen('repairs', modules)).toBe(true);
+    expect(moduleOpen('assets', modules)).toBe(true);
+    expect(moduleOpen('stocktake', undefined)).toBe(true);
+    expect(shareOf(225, 250)).toBe(0.9);
+    expect(shareOf(10, null)).toBe(0);
+  });
+
+  it('warning lines: at the limit before near it, with the numbers and the plan', () => {
+    const plan: OrganisationPlan = {
+      ...planView(),
+      plan: { key: 'free', name: 'Free' },
+      limits: { assets: 250, users: null, licenses: 25 },
+      usage: { active_assets: 230, users: 4, licenses: 25 },
+      warnings: ['assets_near_limit', 'licenses_at_limit'],
+    };
+    const lines = planWarningLines(plan, t, formatNumber, formatDate);
+    expect(lines.map((l) => l.key)).toEqual(['licenses_at_limit', 'assets_near_limit']);
+    expect(lines[1]!.text).toBe('You are using 230 of 250 active assets on the Free plan.');
+  });
+
+  it('warning lines without the counts (people who are not administrators get usage null)', () => {
+    const plan: OrganisationPlan = {
+      ...planView(),
+      plan: { key: 'free', name: 'Free' },
+      limits: { assets: 250, users: null, licenses: 25 },
+      usage: null,
+      contract: null,
+      warnings: ['assets_near_limit', 'licenses_at_limit'],
+    };
+    const lines = planWarningLines(plan, t, formatNumber, formatDate);
+    expect(lines.map((l) => l.text)).toEqual([
+      'Your plan allows 25 software licences. Archive licences or upgrade.',
+      'Your organisation is close to the 250 active assets its Free plan allows.',
+    ]);
+  });
+});
+
+describe('plan in the app shell', () => {
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.clear();
+  });
+
+  it('Beta (the default): no banner', async () => {
+    seedSession();
+    renderApp(
+      <AppShell>
+        <p>page content</p>
+      </AppShell>,
+    );
+    await screen.findByTestId('tenant-name');
+    await waitFor(() => expect(screen.getByText('page content')).toBeVisible());
+    expect(screen.queryByTestId('plan-banner')).not.toBeInTheDocument();
+  });
+
+  it('a Free plan near its limit shows the 90 % banner with a link for an Administrator', async () => {
+    setMockPlan({ key: 'free', assetHeadroom: 5 });
+    seedSession();
+    renderApp(
+      <AppShell>
+        <p>page content</p>
+      </AppShell>,
+    );
+    const banner = await screen.findByTestId('plan-banner');
+    expect(banner).toHaveTextContent(/You are using \d+ of \d+ active assets on the Free plan\./);
+    expect(within(banner).getByRole('link', { name: 'See your plan' })).toHaveAttribute(
+      'href',
+      '/settings/plan',
+    );
+  });
+
+  it('a viewer sees the banner without the link', async () => {
+    setMockPlan({ key: 'free', assetHeadroom: 0 });
+    seedSession(MOCK_ACCOUNTS.viewer);
+    renderApp(
+      <AppShell>
+        <p>page content</p>
+      </AppShell>,
+    );
+    const banner = await screen.findByTestId('plan-banner');
+    expect(banner).toHaveTextContent(
+      /Your plan allows \d+ active assets\. Retire assets or upgrade\./,
+    );
+    expect(within(banner).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('a module the plan leaves out disappears from the navigation', async () => {
+    server.use(
+      http.get('/v1/plan', () =>
+        HttpResponse.json({ ...planView(), modules: { ...planView().modules, stocktake: false } }),
+      ),
+    );
+    seedSession();
+    renderApp(
+      <AppShell>
+        <p>page content</p>
+      </AppShell>,
+    );
+    await screen.findByTestId('tenant-name');
+    const nav = screen.getAllByRole('navigation', { name: 'Primary' })[0]!;
+    await waitFor(() =>
+      expect(within(nav).queryByRole('link', { name: 'Stocktakes' })).not.toBeInTheDocument(),
+    );
+    expect(within(nav).getByRole('link', { name: 'Repairs' })).toBeVisible();
+  });
+});

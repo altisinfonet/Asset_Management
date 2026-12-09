@@ -21,6 +21,7 @@ import {
   type JobQueue,
   type OutboxPublisher,
 } from '../ports/index.js';
+import { PlanEnforcement } from '../control-plane/index.js';
 import { CategoriesService, CustomFieldsService, RegistryBase } from '../registry/index.js';
 import {
   Prisma,
@@ -270,6 +271,7 @@ export class ImportsService extends RegistryBase {
     private readonly categories: CategoriesService,
     private readonly customFields: CustomFieldsService,
     @Inject(RefServicesToken) private readonly refServices: RefServices,
+    private readonly plans: PlanEnforcement,
   ) {
     super(tenancy, audit, outbox);
   }
@@ -885,6 +887,11 @@ export class ImportsService extends RegistryBase {
       }
       this.assertMayRun(auth, job);
       await this.assertCapacity(trx, id);
+      // M6-BILL-02 (ED-77): the assets the dry run would create must fit the plan, or nothing is imported (a row that
+      // still does not fit when it runs fails on its own: the registry checks every created asset)
+      if (job.entity_type === 'asset' && job.plan_create > 0) {
+        await this.plans.assertAssetCapacity(trx, auth.tenantId, job.plan_create);
+      }
       const row = await trx.import_job.update({
         where: { id },
         data: {

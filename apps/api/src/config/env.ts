@@ -319,6 +319,38 @@ const envSchema = z
     /** ...and, regardless of activity, after this long. */
     OPERATOR_SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(12).default(4),
 
+    // --- plans and self-service sign-up (M6, ED-77, ED-78) ------------------------------------
+    /**
+     * Public self-service sign-up (`/v1/signup`). Unset: on in development and tests, OFF when NODE_ENV=production
+     * (the founder switches it on at the Cloud launch). See {@link signupEnabled}.
+     */
+    SIGNUP_ENABLED: z.stringbool().optional(),
+    /**
+     * The payment provider behind card plans. `fake`: a built-in placeholder that activates a paid plan without any
+     * payment (development and tests only: refused when NODE_ENV=production); `none`: no online checkout. Unset:
+     * `fake` in development and tests, `none` in production. Stripe or Razorpay (F-17) come behind the same seam.
+     */
+    PAYMENT_PROVIDER: z.enum(['none', 'fake']).optional(),
+    /** Days after a contract's end (without renewal) before the Free limits apply; an organisation may have its own. */
+    PLAN_GRACE_DAYS: z.coerce.number().int().min(0).max(365).default(14),
+    /** Days before a contract's end on which the operators are reminded (comma list). */
+    PLAN_REMINDER_DAYS: z
+      .string()
+      .regex(/^\d{1,3}(,\d{1,3})*$/)
+      .default('30,7'),
+    /** How long an api instance keeps an organisation's plan before reading it again (0 = every time). */
+    ENTITLEMENTS_CACHE_SECONDS: z.coerce.number().int().min(0).max(3600).default(30),
+    /** Sign-ups (and verification mails) a day from one address, and for one email. */
+    SIGNUP_MAX_PER_IP_PER_DAY: z.coerce.number().int().min(1).max(100_000).default(20),
+    SIGNUP_MAX_PER_EMAIL_PER_DAY: z.coerce.number().int().min(1).max(1000).default(5),
+    /** Organisations created a day by one email, and from one address (plan decision 30, M6-TOPS-03). */
+    SIGNUP_ORGS_PER_EMAIL_PER_DAY: z.coerce.number().int().min(1).max(1000).default(3),
+    SIGNUP_ORGS_PER_IP_PER_DAY: z.coerce.number().int().min(1).max(100_000).default(5),
+    /** How long a verification link works. */
+    SIGNUP_LINK_HOURS: z.coerce.number().int().min(1).max(168).default(48),
+    /** A sign-up form sent back sooner than this after it was shown is taken as a robot's (0 = no timing check). */
+    SIGNUP_MIN_FORM_SECONDS: z.coerce.number().int().min(0).max(600).default(3),
+
     APP_VERSION: z.string().min(1).optional(),
     GIT_SHA: z.string().min(1).default('dev'),
   })
@@ -339,6 +371,14 @@ const envSchema = z
         path: ['SESSION_COOKIE_SECURE'],
         message:
           'false is for local development only and is refused when NODE_ENV=production (serve the app over HTTPS)',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_PROVIDER'],
+        message:
+          'fake activates paid plans without payment: development and tests only, refused when NODE_ENV=production',
       });
     }
     if (env.APP_ROLE === 'migrate') {
@@ -380,6 +420,25 @@ const envSchema = z
   });
 
 export type AppConfig = z.infer<typeof envSchema>;
+
+/** Self-service sign-up is open (ED-78): `SIGNUP_ENABLED`, else on outside production. */
+export function signupEnabled(config: Pick<AppConfig, 'SIGNUP_ENABLED' | 'NODE_ENV'>): boolean {
+  return config.SIGNUP_ENABLED ?? config.NODE_ENV !== 'production';
+}
+
+/** The payment provider in use (ED-77): `PAYMENT_PROVIDER`, else `fake` outside production and `none` in it. */
+export function paymentProviderName(
+  config: Pick<AppConfig, 'PAYMENT_PROVIDER' | 'NODE_ENV'>,
+): 'none' | 'fake' {
+  // `fake` is refused at start-up in production (envSchema); never assume it there.
+  if (config.NODE_ENV === 'production') return 'none';
+  return config.PAYMENT_PROVIDER ?? 'fake';
+}
+
+/** The reminder days of PLAN_REMINDER_DAYS, largest first, without duplicates. */
+export function planReminderDays(config: Pick<AppConfig, 'PLAN_REMINDER_DAYS'>): number[] {
+  return [...new Set(config.PLAN_REMINDER_DAYS.split(',').map(Number))].sort((a, b) => b - a);
+}
 
 export class ConfigError extends Error {
   constructor(readonly issues: string[]) {

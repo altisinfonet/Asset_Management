@@ -24,6 +24,10 @@ export const IDENTITY_TENANT_TABLES = [
   // M5-API-02 (ED-75): the rate limit's counters and the organisation's override (before the directory row)
   'api_request_window',
   'tenant_api_limit',
+  // M6 (ED-77, ED-78): the plan, the completed sign-up and its funnel events (before the directory row)
+  'tenant_plan',
+  'signup_request',
+  'signup_funnel',
   'tenant_overview',
   'tenant_directory',
 ] as const;

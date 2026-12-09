@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AuthContext } from '../auth/index.js';
 import { locationScopeFor, permits } from '../auth/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
+import { PlanEnforcement } from '../control-plane/index.js';
 import { recordAssetCreated } from '../onboarding/index.js';
 import {
   ApiProblem,
@@ -127,6 +128,7 @@ export class AssetsFacade extends RegistryBase {
     private readonly tags: AssetTagService,
     private readonly scanThrottle: ScanResolveThrottle,
     private readonly scanResolvers: ScanResolverRegistry,
+    private readonly plans: PlanEnforcement,
   ) {
     super(tenancy, audit, outbox);
   }
@@ -407,6 +409,11 @@ export class AssetsFacade extends RegistryBase {
     return this.tx(auth, (trx) => this.createInTx(trx, auth, body));
   }
 
+  /** M6-BILL-02 (ED-77): `count` more active assets must fit the plan (a batch checks itself first). */
+  assertAssetCapacity(trx: Tx, auth: AuthContext, count: number): Promise<void> {
+    return this.plans.assertAssetCapacity(trx, auth.tenantId, count);
+  }
+
   /** Create inside an open tenant transaction (also used by clone and, in M2, imports). */
   async createInTx(
     trx: Tx,
@@ -473,6 +480,11 @@ export class AssetsFacade extends RegistryBase {
     // M2-IMP-04: a dry run stops here, after every check and before the first write (an automatic tag is
     // only allocated on the real path: there is nothing to number).
     if (options.dryRun) return { asset: undefined as never, version: 0 };
+    // M6-BILL-02 (ED-77): every path that creates an asset (form, clone, receipt, import, Snipe-IT, phone) passes
+    // here; an asset created Retired does not count
+    if (status!.state_type !== 'archived') {
+      await this.plans.assertAssetCapacity(trx, auth.tenantId, 1);
+    }
     if (!manual) tag = await this.tags.allocate(trx, category!.tag_prefix);
 
     const id = uuidv7();
@@ -626,6 +638,15 @@ export class AssetsFacade extends RegistryBase {
       const status = await refs.status(body.status_id);
       if (!status || status.archived_at)
         errors.push(invalidRef('/status_id', 'No such status label.'));
+      // M6-BILL-02 (ED-77): out of a Retired status the asset counts again, so it must fit the plan
+      else if (
+        current.status_state_type === 'archived' &&
+        status.state_type !== 'archived' &&
+        !current.archived_at &&
+        !current.disposed_on
+      ) {
+        await this.plans.assertAssetCapacity(trx, auth.tenantId, 1);
+      }
     }
     if (body.image_attachment_id && body.image_attachment_id !== current.image_attachment_id) {
       const picture = await pictureProblem(
@@ -893,6 +914,10 @@ export class AssetsFacade extends RegistryBase {
     let statusId: string | undefined;
     if (wasDisposed && current.status_state_type === 'archived') {
       statusId = (await AssetRefs.for(trx).defaultStatus())?.id;
+    }
+    // M6-BILL-02 (ED-77): a restored asset that is not Retired counts again, so it must fit the plan
+    if (!archive && (statusId !== undefined || current.status_state_type !== 'archived')) {
+      await this.plans.assertAssetCapacity(trx, auth.tenantId, 1);
     }
     const result = await trx.asset.updateMany({
       where: { id: current.id, version: current.version },
@@ -1377,6 +1402,8 @@ export class AssetsFacade extends RegistryBase {
       }
       const copy = new Set<string>(body.copy_fields ?? CLONE_FIELDS);
       const base = this.cloneBase(source, copy);
+      // M6-BILL-02 (ED-77): all the copies must fit the plan, or none is made
+      await this.plans.assertAssetCapacity(trx, auth.tenantId, body.count);
       const created: AssetDto[] = [];
       for (let i = 0; i < body.count; i++) {
         const out = await this.createInTx(

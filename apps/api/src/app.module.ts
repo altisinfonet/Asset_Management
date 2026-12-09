@@ -1,6 +1,8 @@
 import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
 import { AuditLogModule } from './audit-log/index.js';
+import { BillingModule } from './billing/index.js';
+import { SignupModule } from './signup/index.js';
 import { AuthModule } from './auth/index.js';
 import { ConfigModule } from './config/config.module.js';
 import type { AppConfig } from './config/env.js';
@@ -95,6 +97,9 @@ export class AppModule {
               AuditLogModule,
               // M5: outgoing webhooks (ED-74)
               WebhooksModule,
+              // M6: plans and billing (ED-77), self-service sign-up (ED-78)
+              BillingModule,
+              SignupModule,
             ]
           : []),
         HealthModule,

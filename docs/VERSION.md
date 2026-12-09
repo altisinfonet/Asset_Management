@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.5.5** (API keys, rate limits and the complete API with developer docs). Tag `v0.5.5`; see the entry below for the commit.
+**Current version: 0.5.6** (the fixes of the M5 checklist run, the M5 performance pass, demo webhooks paused). Tag `v0.5.6`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.5.6) - M5 fixes and performance
+## 0.5.6 - 2026-12-09 - M5 fixes and performance
 
 The fixes of the M5 checklist run ([run file](acceptance/m5-checklist-run-2026-12-09.md), AUDIT B.75) and the M5 performance pass (M5-QA-01, AUDIT B.76).
 

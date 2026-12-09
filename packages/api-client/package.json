@@ -1,6 +1,6 @@
 {
   "name": "@assettracker/api-client",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "private": true,
   "description": "Typed fetch client for the Asset Tracker REST API; types are generated from docs/engineering/openapi.yaml",
   "keywords": [

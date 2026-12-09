@@ -1,7 +1,7 @@
 # What I need from you (founder to-do list)
 
-Everything only you can do: accounts, money, legal texts, pictures, decisions and phone tests. Updated 2026-12-03
-(main at 0.3.6, not yet released). Grouped by **when it is needed**. Tick a box when it is done and tell me; anything
+Everything only you can do: accounts, money, legal texts, pictures, decisions and phone tests. Updated 2026-12-09
+(released: v0.5.6, every M5 feature; M6 started). Grouped by **when it is needed**. Tick a box when it is done and tell me; anything
 that ends in "send me" is a link or a file I put into the app.
 
 The details behind each item are in [05_backlog.md](05_backlog.md) (the F-numbers), in
@@ -16,16 +16,28 @@ The details behind each item are in [05_backlog.md](05_backlog.md) (the F-number
 - [ ] **iPhone runs** of the 0.3.4, 0.3.5 and 0.3.6 checklists (Android is done).
 - [ ] **Delete two old pictures**: the two copies of `batman-profile.jpg` on that asset's **Attachments** tab (they are
       older than the automatic clean-up).
-- [ ] **Say yes to the push** of `main` and the **v0.3.6** release when I ask.
+- [ ] **M5 acceptance run** (M5-UX-01): the [M5 checklist](acceptance/m5-checklist.md) on your stack, sections 0.5.3
+      (reports, dashboard), 0.5.4 (audit log, webhooks) and 0.5.5 (API keys, developer docs). I ran every section
+      automatically on 2026-12-09 ([run](acceptance/m5-checklist-run-2026-12-09.md): 133 OK, the 4 bugs fixed in
+      v0.5.6); what is left for you is a look with your own eyes, and the phone steps.
+- [ ] **Snipe-IT against a real Snipe-IT** (checklist section 0.5.2): yours, a partner's, or the public demo. My runs
+      used our fake Snipe-IT. After it, I build the nightly Snipe-IT test (ED-71).
+- [ ] **Confirm the M5 defaults** (built as recommended; a "yes" is enough, or tell me what to change):
+  - audit log kept 36 months during the beta, per-plan limits in M6 (ED-73);
+  - webhooks: skipped while paused, auto-pause after 50 failures, https only, log kept 3 months, Administrators only
+    (ED-74);
+  - API keys and rate limits: counted in PostgreSQL (no Redis), people on the screens not limited, 120 a minute for
+    every organisation until the M6 plans, keys stop when their owner leaves (ED-75).
+- [ ] **Rebuild your stack** after each release (`docker compose up -d --build`): it migrates, tops up the demo data
+      and, for v0.5.6, gives the database more shared memory (the report fix) and pauses the demo webhooks once.
 - [ ] **GitHub**:
   - verify `milan@altisinfonet.in` on the GitHub account, so the commits are credited;
   - turn on branch protection and the required checks on `main` (see [engineering/ci.md](engineering/ci.md));
   - look at the open Dependabot pull requests.
-- [ ] **Four decisions from the external bug report** (security group,
-      [triage](acceptance/bug-report-2026-12-04-triage.md#founder-decisions-security-group)), each with options and my
-      recommendation: the sign-in lockout (AT-009: recommended a sliding count and a lock per account and address),
-      company-scoped roles (AT-010: recommended refusing new ones until company scoping ships), what a Technician may
-      edit (AT-028: recommended keep), a password repetition check (AT-015: optional). A letter per item is enough.
+- [x] **Four decisions from the external bug report** (2026-12-04): "go with your recommendations"; built and
+      released in v0.5.1.
+- [x] **Docs site, npm package, deprecation promise** (ED-76, 2026-12-09): docs site and the `@assettracker/api-client`
+      package published at launch (M6); the 12-month deprecation promise holds from 0.5.5.
 - [ ] **Approve the design records** still marked PROPOSED: ADR 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0011, 0012
       (in `docs/adr/`). A "yes, accepted" is enough.
 
@@ -102,8 +114,15 @@ The lawyer and the pictures take the longest.
       list of subprocessors, design-partner agreement, security disclosure policy.
 - [ ] **Data protection, India DPDP Act** with the lawyer (F-31): our role, the privacy notice, breach reporting,
       the grievance contact, how long data is kept.
-- [ ] **Cloud account** in an India region (F-16): AWS Mumbai (ap-south-1) or another provider with managed Postgres;
-      MFA, billing alarms, a budget; apply for startup credits.
+- [ ] **Choose the cloud set-up** (F-16), discussed 2026-12-09:
+  - beta: **Coolify** on one server in India (e.g. a Hostinger or DigitalOcean VPS) **plus a managed PostgreSQL**
+    (backups, restore to any minute), S3-style storage and an email-sending service: about $80-180 a month; or
+  - beta on **AWS Mumbai** fully managed: about $250-400 a month (my first choice if the budget allows).
+  - For the paid launch (M6): one proper cloud provider with a managed database with a standby (AWS, or DigitalOcean
+    to save money). The app code is the same either way.
+- [ ] **Cloud account** in an India region (F-16): MFA, billing alarms, a budget. On AWS: create it on the **Paid** plan
+      (new accounts get up to $200 in credits) and apply for **AWS Activate Founders** ($1,000, up to $5,000) with a
+      business email on your own domain and a company website.
 - [ ] **Email sending** (F-19): Amazon SES production access (or another provider) and the domain's email records.
 - [ ] **Final domain** (F-03): it is printed on every label, so it must not change after the beta.
 - [ ] **Monitoring accounts** (F-22): error tracking (Sentry), metrics, uptime checks, a status page, alerts to your
@@ -111,11 +130,16 @@ The lawyer and the pictures take the longest.
 - [ ] **Support routine** (F-27): response targets and incident message templates.
 - [ ] **Decide** whether to get a security review before partners put real data in (F-29). Decision only. The internal review (2026-12, M4-SHA-04) **recommends yes**: a 3-5 day external test of the staging Cloud stack before the first partner's data, see [security-review-2026-12.md](engineering/security-review-2026-12.md) section 6, which also lists three smaller founder items (SR-14, SR-15, SR-17).
 - [ ] **Business insurance** (cyber / tech E&O, F-28): before partner data is on the beta.
-- [ ] **Payment provider** (F-17): Stripe, Razorpay or both. Decide during M4; the account by the start of M5.
+- [ ] **Payment provider** (F-17): Stripe, Razorpay or both. M6 plans are being built now against a pretend provider;
+      the real one plugs in when you choose it and open the account.
 
 ## 5. Later (M5-M6, the Cloud launch)
 
+- [ ] **Which features are in which plan** (Free 250 / Starter 500 / Pro 2,500 / Enterprise): I bring you a proposal
+      with the M6 plans work (ED-77); confirm or change it.
 - [ ] **Pricing**: ask the beta partners what they would pay, then decide (F-23).
+- [ ] **npm organisation** `@assettracker` (free for public packages) and the docs-site hosting, at launch (ED-76).
+- [ ] **Turn on public sign-up** at launch (it stays off in production until you say so).
 - [ ] **SSO vendor** (WorkOS or another) for SAML / SCIM: evaluate in M5, sign in M6 (F-18).
 - [ ] **SOC 2**: a compliance platform and an auditor, from the start of M5 (F-20).
 - [ ] **Penetration test**: choose a vendor and book a slot at the start of M5; queues are often 4-8 weeks (F-21).
@@ -134,7 +158,9 @@ The lawyer and the pictures take the longest.
 | Apple Developer Program | $99 per year | Before the first iPhone build |
 | Google Play Console | $25 once | Before the first Android build |
 | Expo | Free (paid plans only for signed over-the-air updates, decided at M6) | Now |
+| npm organisation (public packages) | Free | At launch |
 | Domain and business email | Domain and mail provider prices | Before the store accounts |
 | Lawyer | Their fee | Start during M3 |
-| Cloud, email sending, monitoring, insurance | Usage-based / quotes | Before the Cloud beta (M4) |
+| Cloud (beta) | about $80-180 a month (Coolify + managed database) or $250-400 (AWS); AWS credits can cover months | Before the Cloud beta (M4) |
+| Email sending, monitoring, insurance | Usage-based / quotes | Before the Cloud beta (M4) |
 | Penetration test, SOC 2 auditor, SSO vendor | Quotes | M5-M6 |

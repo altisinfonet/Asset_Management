@@ -5,8 +5,9 @@ import { expect, gotoApp, settled, test } from './fixtures';
 
 /**
  * Plans and self-service sign-up (M6-BILL-02, M6-BILL-05, M6-TOPS-01; ED-77, ED-78) against the mock API:
- * Settings > Plan and billing, the limit message on the asset form, sign-up to "Check your email", the
- * "second Free organisation" choice, and the operator's Plan action.
+ * Settings > Plan and billing, the limit message on the asset form, sign-up in two steps (the person, then
+ * "Create your organisation" with the invitations first), the "second Free organisation" choice, Create an
+ * organisation in the user menu, and the operator's Plan action.
  */
 
 /** The mock organisation's plan (`at-mock-plan`), set before the app loads and kept across reloads. */
@@ -77,31 +78,54 @@ test.describe('Plan and billing', () => {
   });
 });
 
-test.describe('self-service sign-up', () => {
+test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
   test.use({ session: 'none' });
 
-  test('from the sign-in page to "Check your email"', async ({ page }) => {
+  test('from "Don\'t have an account? Sign up" to "Check your email"', async ({ page }) => {
     await page.goto('/login');
-    await page.getByRole('link', { name: 'Create an organisation' }).click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Create an organisation' }),
-    ).toBeVisible();
+    await expect(page.getByText("Don't have an account?")).toBeVisible();
+    await page.getByRole('link', { name: 'Sign up', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign up' })).toBeVisible();
+    await expect(page.getByLabel(/^Organisation name/)).toHaveCount(0);
     expect(await violations(page)).toEqual([]);
     await page.getByLabel(/^Your name/).fill('Ana Silva');
     await page.getByLabel(/^Work email/).fill('ana.silva@example.org');
     await page.getByLabel(/^Password/).fill('a long enough passphrase');
-    await page.getByLabel(/^Organisation name/).fill('Oak Valley School');
-    await page.getByRole('button', { name: 'Create organisation' }).click();
+    await page.getByRole('button', { name: 'Sign up' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
     await expect(page.getByText(/We sent a link to ana\.silva@example\.org/)).toBeVisible();
     await page.getByRole('button', { name: 'Send again' }).click();
     await expect(page.getByText('We sent the link again.')).toBeVisible();
   });
 
-  test('the link of a second Free organisation: a paid plan or our approval', async ({ page }) => {
-    await page.goto(`/signup/verify?token=${MOCK_SIGNUP_TOKENS.second}`);
+  test('the link opens "Create your organisation": an invitation first, Join signs in there', async ({
+    page,
+  }) => {
+    await page.goto(`/signup/verify?token=${MOCK_SIGNUP_TOKENS.invited}`);
     await expect(
-      page.getByRole('heading', { level: 1, name: 'You already have a Free organisation' }),
+      page.getByRole('heading', { level: 1, name: 'Create your organisation' }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'You have been invited' })).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Join Oak Valley School' }).click();
+    await expect(page.locator('main#main')).toBeVisible();
+    await expect(page).not.toHaveURL(/signup/);
+  });
+
+  test('creating the organisation signs the owner in', async ({ page }) => {
+    await page.goto(`/signup/verify?token=${MOCK_SIGNUP_TOKENS.valid}`);
+    await page.getByLabel(/^Organisation name/).fill('Pine Ridge Academy');
+    await page.getByRole('button', { name: 'Create organisation' }).click();
+    await expect(page.locator('main#main')).toBeVisible();
+    await expect(page.getByTestId('tenant-name')).toHaveText('Pine Ridge Academy');
+  });
+
+  test('a second Free organisation: a paid plan or our approval', async ({ page }) => {
+    await page.goto(`/signup/verify?token=${MOCK_SIGNUP_TOKENS.second}`);
+    await page.getByLabel(/^Organisation name/).fill('Hillside Primary');
+    await page.getByRole('button', { name: 'Create organisation' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'You already have a Free organisation' }),
     ).toBeVisible();
     expect(await violations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Ask for approval' }).click();
@@ -111,6 +135,28 @@ test.describe('self-service sign-up', () => {
     await page.getByRole('button', { name: 'Create on Starter' }).click();
     await expect(page.locator('main#main')).toBeVisible();
     await expect(page).not.toHaveURL(/signup/);
+  });
+
+  test('Finish creating your organisation sends a new link', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByRole('link', { name: 'Finish creating your organisation' }).click();
+    await page.getByLabel(/^Work email/).fill('ana.silva@example.org');
+    await page.getByRole('button', { name: 'Send the link' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+  });
+});
+
+test.describe('Create an organisation in the user menu (ED-78 2026-12-09)', () => {
+  test('creates one and switches to it', async ({ page }) => {
+    await gotoApp(page, '/');
+    await page.getByRole('button', { name: 'User menu' }).click();
+    await page.getByRole('menuitem', { name: 'Create an organisation' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create an organisation' });
+    await expect(dialog.getByText('Oak Valley School')).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    await dialog.getByLabel(/^Organisation name/).fill('Second Site School');
+    await dialog.getByRole('button', { name: 'Create organisation' }).click();
+    await expect(page.getByTestId('tenant-name')).toHaveText('Second Site School');
   });
 });
 

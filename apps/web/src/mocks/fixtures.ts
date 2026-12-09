@@ -168,6 +168,7 @@ export const MOCK_API_KEY_IDS = {
 export const MOCK_SIGNUP_TOKENS = {
   valid: 'signup-valid',
   second: 'signup-second',
+  invited: 'signup-invited',
   expired: 'signup-expired',
 } as const;
 

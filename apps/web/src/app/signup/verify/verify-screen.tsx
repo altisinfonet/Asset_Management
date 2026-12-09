@@ -1,18 +1,20 @@
 'use client';
 
-import { ApiError } from '@assettracker/api-client';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AuthCard, AuthLayout } from '@/components/auth/auth-layout';
 import { FormError } from '@/components/auth/form-error';
-import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useT } from '@/i18n';
+import {
+  CreateOrganisationStepView,
+  type CreateOrganisationActions,
+} from '@/components/signup/create-organisation-step';
+import { useI18n } from '@/i18n';
 import { toUiError } from '@/lib/api';
 import { errorCode, isStatus } from '@/lib/auth/messages';
-import { signupApi, type CardPlan } from '@/lib/plan/api';
+import { signupApi, type CreateOrganisationStep } from '@/lib/plan/api';
 import { routes } from '@/lib/routes';
 
 type State =
@@ -20,109 +22,71 @@ type State =
   | { kind: 'invalid' }
   | { kind: 'expired' }
   | { kind: 'error'; message: string; requestId?: string }
-  | {
-      kind: 'second';
-      organisation: string;
-      checkoutAvailable: boolean;
-      approvalRequested: boolean;
-    };
-
-const PAID: ReadonlyArray<{ key: CardPlan; name: string }> = [
-  { key: 'starter', name: 'Starter' },
-  { key: 'pro', name: 'Pro' },
-];
+  | { kind: 'step'; step: CreateOrganisationStep };
 
 /** Full page load of the dashboard, so the new session is read and the set-up guide shows. */
 export function openDashboard(): void {
   window.location.assign(routes.dashboard);
 }
 
-function secondOf(err: unknown): State | null {
-  if (!(err instanceof ApiError) || err.code !== 'second-free-organisation') return null;
-  const body = (typeof err.body === 'object' && err.body !== null ? err.body : {}) as Record<
-    string,
-    unknown
-  >;
-  return {
-    kind: 'second',
-    organisation: typeof body.organisation_name === 'string' ? body.organisation_name : '',
-    checkoutAvailable: body.checkout_available === true,
-    approvalRequested: body.approval_requested === true,
-  };
-}
-
 /**
- * The link of the sign-up mail (`/signup/verify?token=...`, ED-78): verifies the email and creates the
- * organisation on the Free plan, then opens the dashboard (signed in; the set-up guide runs). An email
- * that already created a Free organisation (one per person, decision 30) gets the choice of a paid plan
- * (the placeholder checkout while no payment provider is chosen) or asking us to approve a second Free one.
+ * The link of the sign-up mail (`/signup/verify?token=...`, ED-78 and its amendment of 2026-12-09):
+ * confirms the email and opens the second step, "Create your organisation": the organisations that
+ * invited the email first (Join), then the organisation's name. Creating or joining signs the person
+ * in and opens the dashboard (the set-up guide runs for a new organisation). The same link opens the
+ * step again for 7 days, so a reload or a later visit continues where the person left off.
  */
 export function VerifyScreen() {
-  const t = useT();
+  const { t, formatDateTime } = useI18n();
   const token = useSearchParams().get('token');
   const [state, setState] = useState<State>(token ? { kind: 'working' } : { kind: 'invalid' });
-  const [busy, setBusy] = useState<CardPlan | 'approval' | null>(null);
-  const [actionError, setActionError] = useState<{ message: string; requestId?: string } | null>(
-    null,
-  );
   const started = useRef(false);
 
-  const failed = (err: unknown): State => {
-    const second = secondOf(err);
-    if (second) return second;
+  /** A link that died (used, expired, unknown) ends the step; anything else is the step's to show. */
+  const linkGone = (err: unknown): State | null => {
     if (isStatus(err, 410) || errorCode(err) === 'token-expired') return { kind: 'expired' };
-    if (isStatus(err, 404)) return { kind: 'invalid' };
-    const ui = toUiError(err);
-    return {
-      kind: 'error',
-      message: isStatus(err, 429) ? t('signup.errors.tooMany') : t('signup.verify.failed'),
-      requestId: ui.requestId,
-    };
+    if (errorCode(err) === 'token-invalid') return { kind: 'invalid' };
+    return null;
   };
 
   useEffect(() => {
-    // the link is spent by its first use: verify exactly once, also under Strict Mode
     if (!token || started.current) return;
     started.current = true;
     signupApi
       .verify(token)
-      .then(() => openDashboard())
-      .catch((err: unknown) => setState(failed(err)));
+      .then((step) => setState({ kind: 'step', step }))
+      .catch((err: unknown) => {
+        const gone = linkGone(err);
+        if (gone) return setState(gone);
+        if (isStatus(err, 404)) return setState({ kind: 'invalid' });
+        setState({
+          kind: 'error',
+          message: isStatus(err, 429) ? t('signup.errors.tooMany') : t('signup.verify.failed'),
+          requestId: toUiError(err).requestId,
+        });
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per token
   }, [token]);
 
-  const checkout = async (plan: CardPlan) => {
-    if (!token) return;
-    setBusy(plan);
-    setActionError(null);
-    try {
-      await signupApi.checkout(token, plan);
-      openDashboard();
-    } catch (err) {
-      setBusy(null);
-      const next = failed(err);
-      if (next.kind === 'error') setActionError(next);
-      else if (next.kind !== 'second') setState(next);
-      else setActionError({ message: toUiError(err).detail ?? t('signup.verify.failed') });
-    }
-  };
-
-  const askApproval = async () => {
-    if (!token || state.kind !== 'second') return;
-    setBusy('approval');
-    setActionError(null);
-    try {
-      await signupApi.requestApproval(token);
-      setState({ ...state, approvalRequested: true });
-    } catch (err) {
-      const next = failed(err);
-      if (next.kind === 'error' || next.kind === 'second') {
-        setActionError(next.kind === 'error' ? next : { message: t('signup.verify.failed') });
-      } else setState(next);
-    } finally {
-      setBusy(null);
-    }
-  };
+  const actions: CreateOrganisationActions | null = token
+    ? {
+        create: async (name) => {
+          await signupApi.createOrganisation(token, name);
+          openDashboard();
+        },
+        checkout: async (name, plan) => {
+          await signupApi.checkout(token, plan, name);
+          openDashboard();
+        },
+        requestApproval: async (name) => {
+          await signupApi.requestApproval(token, name);
+        },
+        join: async (invitation) => {
+          await signupApi.join(token, invitation.id);
+          openDashboard();
+        },
+      }
+    : null;
 
   return (
     <AuthLayout>
@@ -147,9 +111,14 @@ export function VerifyScreen() {
           }
           focusHeading
         >
-          <Button asChild variant="secondary">
-            <Link href={routes.signup}>{t('signup.verify.again')}</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="secondary">
+              <Link href={routes.signup}>{t('signup.verify.again')}</Link>
+            </Button>
+            <Button asChild variant="ghost">
+              <Link href={routes.login}>{t('signup.signIn')}</Link>
+            </Button>
+          </div>
         </AuthCard>
       ) : null}
 
@@ -159,58 +128,29 @@ export function VerifyScreen() {
         </AuthCard>
       ) : null}
 
-      {state.kind === 'second' ? (
+      {state.kind === 'step' && actions ? (
         <AuthCard
-          title={
-            state.approvalRequested ? t('signup.second.requestedTitle') : t('signup.second.title')
+          title={t('signup.step.title')}
+          description={
+            <>
+              {t('signup.step.confirmed', { email: state.step.email })}
+              {state.step.finish_by ? (
+                <> {t('signup.step.finishBy', { date: formatDateTime(state.step.finish_by) })}</>
+              ) : null}
+            </>
           }
-          description={t('signup.second.description', { organisation: state.organisation })}
           wide
           focusHeading
         >
-          <p className="text-base text-muted">{t('signup.second.invitations')}</p>
-          {state.approvalRequested ? (
-            <Banner tone="success">{t('signup.second.requested')}</Banner>
-          ) : null}
-          {state.checkoutAvailable ? (
-            <section aria-labelledby="signup-paid" className="flex flex-col gap-2">
-              <h2 id="signup-paid" className="text-base font-semibold text-text">
-                {t('signup.second.paid')}
-              </h2>
-              <Banner tone="info">{t('plan.placeholder')}</Banner>
-              <div className="flex flex-wrap gap-2">
-                {PAID.map((p) => (
-                  <Button
-                    key={p.key}
-                    variant="primary"
-                    loading={busy === p.key}
-                    disabled={busy !== null}
-                    onClick={() => void checkout(p.key)}
-                  >
-                    {t('signup.second.choose', { name: p.name })}
-                  </Button>
-                ))}
-              </div>
-            </section>
-          ) : null}
-          {state.approvalRequested ? null : (
-            <section aria-labelledby="signup-approval" className="flex flex-col gap-2">
-              <h2 id="signup-approval" className="text-base font-semibold text-text">
-                {t('signup.second.approval')}
-              </h2>
-              <p className="text-sm text-muted">{t('signup.second.approvalHint')}</p>
-              <div>
-                <Button
-                  loading={busy === 'approval'}
-                  disabled={busy !== null}
-                  onClick={() => void askApproval()}
-                >
-                  {t('signup.second.ask')}
-                </Button>
-              </div>
-            </section>
-          )}
-          <FormError message={actionError?.message} requestId={actionError?.requestId} />
+          <CreateOrganisationStepView
+            step={state.step}
+            actions={actions}
+            onUnhandled={(err) => {
+              const gone = linkGone(err);
+              if (gone) setState(gone);
+              return gone !== null;
+            }}
+          />
         </AuthCard>
       ) : null}
     </AuthLayout>

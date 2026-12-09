@@ -142,6 +142,7 @@ function seedWaiting(): MockSignupWaiting[] {
       display_name: 'Ana Silva',
       organisation_name: 'Hillside Primary',
       status: 'approval_requested',
+      source: 'public',
       verified_at: new Date(Date.now() - 3_600_000).toISOString(),
       approval_requested_at: new Date(Date.now() - 1_800_000).toISOString(),
       free_organisations: acme ? [{ id: acme.id, name: acme.name, slug: acme.slug }] : [],

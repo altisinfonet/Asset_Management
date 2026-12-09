@@ -140,7 +140,7 @@ tags:
   - name: Webhooks
     description: "Outgoing webhooks (M5-HOOK, ED-74): endpoints that receive events (an asset was created, checked out, a licence is expiring...), each signed with HMAC-SHA256; retries with backoff, a delivery log with replay, secret rotation with an overlap. Administrators only (`webhook:manage`)."
   - name: Sign-up
-    description: "Public self-service sign-up (M6-TOPS-01, ED-78): an organisation on the Free plan after the email is verified; one Free organisation per person."
+    description: "Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, then after the email is verified create an organisation on the Free plan or join one that invited you; one Free organisation per person."
 paths:
   /v1/accessories:
     get:
@@ -7349,6 +7349,465 @@ paths:
             curl -X POST "$AT_BASE_URL/v1/auth/mobile/token" \
               -H "Content-Type: application/json" \
               -d '{"grant_type":"authorization_code","code":"R12","code_verifier":"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk","client_id":"assettracker-mobile","redirect_uri":"assettracker://auth/callback","device_id":"LAP-00042"}'
+  /v1/auth/new-organisation:
+    get:
+      tags:
+        - Auth
+      operationId: getNewOrganisationStep
+      summary: "Create an organisation: the step"
+      description: "The \"Create your organisation\" step for the signed-in person's email: the organisation waiting for a paid plan or our approval if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`)."
+      x-self-service: true
+      responses:
+        "200":
+          description: The step.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateOrganisationStep"
+              example:
+                email: maria.lopez@example.org
+                display_name: Maria Lopez
+                organisation_name: Oak Valley School
+                approval_requested: true
+                checkout_available: true
+                finish_by: "2026-12-08T09:30:00Z"
+                invitations:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    organisation_name: Oak Valley School
+                    role_name: Asset manager
+                    expires_at: "2026-12-08T09:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - signup-disabled
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/auth/new-organisation" \
+              -b "__Host-at_session=$AT_SESSION"
+    post:
+      tags:
+        - Auth
+      operationId: createNewOrganisation
+      summary: Create an organisation and switch to it
+      description: "Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan through the placeholder checkout. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan or `POST /v1/auth/new-organisation/approval-request`. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted."
+      x-self-service: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewOrganisationCreate"
+            example:
+              organisation_name: Pine Ridge School
+      responses:
+        "201":
+          description: "Done: the browser session is now the new organisation's (with the new session cookie)."
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SwitchOrganisationResponse"
+              example:
+                status: authenticated
+                csrf_token: csrf_example_only_9f2c4e
+                user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  created_at: "2026-12-08T09:30:00Z"
+                  updated_at: "2026-12-08T09:30:00Z"
+                  archived_at: null
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+                  status: invited
+                  locale: en-GB
+                  timezone: Europe/Amsterdam
+                  role_assignments:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
+                      scope_type: tenant
+                      company_id: 0193c1a0-caf6-7292-8996-c392e0b953e1
+                      location_id: 0193c1a0-2760-77f9-8d4a-c5da5e84c42c
+                  mfa_enabled: true
+                  last_login_at: "2026-12-08T09:30:00Z"
+                  person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                tenant:
+                  slug: oak-valley
+                  name: Oak Valley School
+                mfa:
+                  methods:
+                    - totp
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`, `second-free-organisation`, `checkout-unavailable`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - signup-disabled
+            - second-free-organisation
+            - checkout-unavailable
+        "422":
+          description: "No organisation name. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/new-organisation" \
+              -b "__Host-at_session=$AT_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"organisation_name":"Pine Ridge School"}'
+  /v1/auth/new-organisation/approval-request:
+    post:
+      tags:
+        - Auth
+      operationId: requestNewOrganisationApproval
+      summary: Ask us to approve a second Free organisation
+      description: "After `403 second-free-organisation`: the request appears in the operator console like a sign-up's. Approved, a mail asks the person to create it from the app again (no password is kept with the request). `409` when no approval is needed. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`)."
+      x-self-service: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewOrganisationApprovalRequest"
+            example:
+              organisation_name: Pine Ridge School
+      responses:
+        "202":
+          description: Asked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignupApprovalRequested"
+              example:
+                status: approval_requested
+                email: maria.lopez@example.org
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - signup-disabled
+        "409":
+          description: "A Free organisation can be created now: no approval is needed. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          description: "No organisation name. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/new-organisation/approval-request" \
+              -b "__Host-at_session=$AT_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"organisation_name":"Pine Ridge School"}'
+  /v1/auth/new-organisation/join:
+    post:
+      tags:
+        - Auth
+      operationId: joinNewOrganisationInvitation
+      summary: Join an organisation that invited you, and switch to it
+      description: "Accepts one of the step's open invitations for the signed-in person's email. The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted."
+      x-self-service: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewOrganisationJoin"
+            example:
+              invitation_id: 0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b
+      responses:
+        "200":
+          description: "Done: the browser session is now the new organisation's (with the new session cookie)."
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SwitchOrganisationResponse"
+              example:
+                status: authenticated
+                csrf_token: csrf_example_only_9f2c4e
+                user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  created_at: "2026-12-08T09:30:00Z"
+                  updated_at: "2026-12-08T09:30:00Z"
+                  archived_at: null
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+                  status: invited
+                  locale: en-GB
+                  timezone: Europe/Amsterdam
+                  role_assignments:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
+                      scope_type: tenant
+                      company_id: 0193c1a0-caf6-7292-8996-c392e0b953e1
+                      location_id: 0193c1a0-2760-77f9-8d4a-c5da5e84c42c
+                  mfa_enabled: true
+                  last_login_at: "2026-12-08T09:30:00Z"
+                  person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                tenant:
+                  slug: oak-valley
+                  name: Oak Valley School
+                mfa:
+                  methods:
+                    - totp
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - signup-disabled
+        "404":
+          description: "The invitation is not open any more. Codes: `not-found`, `invitation-not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+            - invitation-not-found
+        "410":
+          description: "The invitation expired. Codes: `invitation-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/invitation-expired
+                title: invitation expired
+                status: 410
+                code: invitation-expired
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - invitation-expired
+        "422":
+          description: "No invitation. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/new-organisation/join" \
+              -b "__Host-at_session=$AT_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"invitation_id":"0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"}'
   /v1/auth/organisations:
     get:
       tags:
@@ -22704,6 +23163,7 @@ paths:
                     display_name: Maria Lopez
                     organisation_name: Oak Valley School
                     status: needs_approval
+                    source: public
                     verified_at: "2026-12-08T09:30:00Z"
                     approval_requested_at: "2026-12-08T09:30:00Z"
                     free_organisations:
@@ -26706,8 +27166,8 @@ paths:
       tags:
         - Sign-up
       operationId: signUp
-      summary: "Sign up: create an organisation (after email verification)"
-      description: "Public (M6-TOPS-01, ED-78). Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address. The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`)."
+      summary: Sign up with your own details (the email is verified first)
+      description: "Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits resumes it (a new link; the details given now). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`)."
       security: []
       requestBody:
         required: true
@@ -26719,7 +27179,6 @@ paths:
               display_name: Ana Silva
               email: ana.silva@example.org
               password: correct horse battery staple
-              organisation_name: Oak Valley School
               form_token: ft_example_only_1733736600000_0f3c2a
               website: ""
       responses:
@@ -26825,7 +27284,7 @@ paths:
           source: |-
             curl -X POST "$AT_BASE_URL/v1/signup" \
               -H "Content-Type: application/json" \
-              -d '{"display_name":"Ana Silva","email":"ana.silva@example.org","password":"correct horse battery staple","organisation_name":"Oak Valley School","form_token":"ft_example_only_1733736600000_0f3c2a","website":""}'
+              -d '{"display_name":"Ana Silva","email":"ana.silva@example.org","password":"correct horse battery staple","form_token":"ft_example_only_1733736600000_0f3c2a","website":""}'
   /v1/signup/approval-request:
     post:
       tags:
@@ -26839,9 +27298,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SignupToken"
+              $ref: "#/components/schemas/SignupApprovalRequest"
             example:
               token: tok_from_the_email_link_example_only
+              organisation_name: Pine Ridge School
       responses:
         "202":
           description: Asked.
@@ -26896,7 +27356,7 @@ paths:
           x-problem-codes:
             - signup-disabled
         "404":
-          description: "Unknown link, or the sign-up was already completed. Codes: `token-invalid`."
+          description: "Unknown link, or the sign-up was already finished. Codes: `token-invalid`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -26913,7 +27373,7 @@ paths:
           x-problem-codes:
             - token-invalid
         "410":
-          description: "The link expired (48 hours): sign up again. Codes: `token-expired`."
+          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -26930,7 +27390,7 @@ paths:
           x-problem-codes:
             - token-expired
         "422":
-          description: "No token. Codes: `validation`."
+          description: "No token, or no organisation name (none given and none refused before). Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -26979,14 +27439,14 @@ paths:
           source: |-
             curl -X POST "$AT_BASE_URL/v1/signup/approval-request" \
               -H "Content-Type: application/json" \
-              -d '{"token":"tok_from_the_email_link_example_only"}'
+              -d '{"token":"tok_from_the_email_link_example_only","organisation_name":"Pine Ridge School"}'
   /v1/signup/checkout:
     post:
       tags:
         - Sign-up
       operationId: checkoutSignup
-      summary: Create the organisation on a paid plan (placeholder checkout)
-      description: "Public. **Placeholder until the payment provider is chosen (F-17, ED-77):** with the built-in fake provider (development and tests only) it verifies the email, creates the organisation on Starter or Pro paid by `card` without any payment, and signs the person in. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply."
+      summary: Create your organisation on a paid plan (placeholder checkout)
+      description: "Public. **Placeholder until the payment provider is chosen (F-17, ED-77):** with the built-in fake provider (development and tests only) it creates the organisation on Starter or Pro paid by `card` without any payment, and signs the person in. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply."
       security: []
       requestBody:
         required: true
@@ -26997,9 +27457,10 @@ paths:
             example:
               token: tok_from_the_email_link_example_only
               plan: starter
+              organisation_name: Pine Ridge School
       responses:
         "201":
-          description: The organisation exists and the person is signed in.
+          description: "Done: the person is signed in there."
           headers:
             Set-Cookie:
               $ref: "#/components/headers/SetCookie"
@@ -27074,7 +27535,7 @@ paths:
             - signup-disabled
             - checkout-unavailable
         "404":
-          description: "Unknown link, or the sign-up was already completed. Codes: `token-invalid`."
+          description: "Unknown link, or the sign-up was already finished. Codes: `token-invalid`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27091,7 +27552,7 @@ paths:
           x-problem-codes:
             - token-invalid
         "410":
-          description: "The link expired (48 hours): sign up again. Codes: `token-expired`."
+          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27108,7 +27569,7 @@ paths:
           x-problem-codes:
             - token-expired
         "422":
-          description: "No token or plan. Codes: `validation`."
+          description: "No token or plan, or no organisation name. Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27157,14 +27618,372 @@ paths:
           source: |-
             curl -X POST "$AT_BASE_URL/v1/signup/checkout" \
               -H "Content-Type: application/json" \
-              -d '{"token":"tok_from_the_email_link_example_only","plan":"starter"}'
+              -d '{"token":"tok_from_the_email_link_example_only","plan":"starter","organisation_name":"Pine Ridge School"}'
+  /v1/signup/join:
+    post:
+      tags:
+        - Sign-up
+      operationId: joinSignupInvitation
+      summary: Join an organisation that invited you
+      description: Public. Accepts one of the step's open invitations with the password chosen at sign-up (the verified link proves the mailbox the invitation went to) and signs the person in to that organisation. The sign-up is finished (the link stops working); other invitations stay open (their own mails, or Create an organisation in the app). Joining is never limited by the Free rule.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupJoin"
+            example:
+              token: tok_from_the_email_link_example_only
+              invitation_id: 0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b
+      responses:
+        "201":
+          description: "Done: the person is signed in there."
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+              example:
+                status: authenticated
+                csrf_token: csrf_example_only_9f2c4e
+                mfa:
+                  challenge_id: mfa_ch_example_only
+                  methods:
+                    - totp
+                tenants:
+                  - slug: oak-valley
+                    name: Oak Valley School
+                user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  created_at: "2026-12-08T09:30:00Z"
+                  updated_at: "2026-12-08T09:30:00Z"
+                  archived_at: null
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+                  status: invited
+                  locale: en-GB
+                  timezone: Europe/Amsterdam
+                  role_assignments:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
+                      scope_type: tenant
+                      company_id: 0193c1a0-caf6-7292-8996-c392e0b953e1
+                      location_id: 0193c1a0-2760-77f9-8d4a-c5da5e84c42c
+                  mfa_enabled: true
+                  last_login_at: "2026-12-08T09:30:00Z"
+                  person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+        "400":
+          description: "Malformed body. Codes: `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/bad-request
+                title: bad request
+                status: 400
+                code: bad-request
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - bad-request
+        "403":
+          description: "Sign-up is switched off on this server. Codes: `signup-disabled`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/signup-disabled
+                title: signup disabled
+                status: 403
+                code: signup-disabled
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - signup-disabled
+        "404":
+          description: "Unknown or finished link, or the invitation is not open any more. Codes: `token-invalid`, `not-found`, `invitation-not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-invalid
+                title: token invalid
+                status: 404
+                code: token-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-invalid
+            - not-found
+            - invitation-not-found
+        "410":
+          description: "The link or the invitation expired. Codes: `token-expired`, `invitation-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-expired
+                title: token expired
+                status: 410
+                code: token-expired
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-expired
+            - invitation-expired
+        "422":
+          description: "No token or invitation. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/signup/join" \
+              -H "Content-Type: application/json" \
+              -d '{"token":"tok_from_the_email_link_example_only","invitation_id":"0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"}'
+  /v1/signup/organisation:
+    post:
+      tags:
+        - Sign-up
+      operationId: createSignupOrganisation
+      summary: Create your organisation (Free)
+      description: "Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it waits for a paid plan (`POST /v1/signup/checkout`) or our approval (`POST /v1/signup/approval-request`); approved, a fresh link comes by mail. Limits per day of organisations created per email and per address (`429`, recorded in the security log)."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupOrganisationCreate"
+            example:
+              token: tok_from_the_email_link_example_only
+              organisation_name: Oak Valley School
+      responses:
+        "201":
+          description: "Done: the person is signed in there."
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+              example:
+                status: authenticated
+                csrf_token: csrf_example_only_9f2c4e
+                mfa:
+                  challenge_id: mfa_ch_example_only
+                  methods:
+                    - totp
+                tenants:
+                  - slug: oak-valley
+                    name: Oak Valley School
+                user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  created_at: "2026-12-08T09:30:00Z"
+                  updated_at: "2026-12-08T09:30:00Z"
+                  archived_at: null
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+                  status: invited
+                  locale: en-GB
+                  timezone: Europe/Amsterdam
+                  role_assignments:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
+                      scope_type: tenant
+                      company_id: 0193c1a0-caf6-7292-8996-c392e0b953e1
+                      location_id: 0193c1a0-2760-77f9-8d4a-c5da5e84c42c
+                  mfa_enabled: true
+                  last_login_at: "2026-12-08T09:30:00Z"
+                  person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+        "400":
+          description: "Malformed body. Codes: `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/bad-request
+                title: bad request
+                status: 400
+                code: bad-request
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - bad-request
+        "403":
+          description: "Sign-up is off, or the email already created a Free organisation. Codes: `signup-disabled`, `second-free-organisation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/signup-disabled
+                title: signup disabled
+                status: 403
+                code: signup-disabled
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - signup-disabled
+            - second-free-organisation
+        "404":
+          description: "Unknown link, or the sign-up was already finished. Codes: `token-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-invalid
+                title: token invalid
+                status: 404
+                code: token-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-invalid
+        "410":
+          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-expired
+                title: token expired
+                status: 410
+                code: token-expired
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-expired
+        "422":
+          description: "No token, or no organisation name. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/signup/organisation" \
+              -H "Content-Type: application/json" \
+              -d '{"token":"tok_from_the_email_link_example_only","organisation_name":"Oak Valley School"}'
   /v1/signup/resend:
     post:
       tags:
         - Sign-up
       operationId: resendSignupVerification
-      summary: Send the verification link again
-      description: Public. A new link for the newest sign-up of the email that is not verified yet (the old link stops working). Always `202`; limited per email and per address per day.
+      summary: Send the link again (finish creating your organisation)
+      description: Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or for our approval; the old link stops working). Also the sign-in page's "Finish creating your organisation". Always `202`; limited per email and per address per day.
       security: []
       requestBody:
         required: true
@@ -27176,7 +27995,7 @@ paths:
               email: ana.silva@example.org
       responses:
         "202":
-          description: Sent again (if there was a sign-up to verify).
+          description: Sent again (if there was a sign-up to finish).
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27283,8 +28102,8 @@ paths:
       tags:
         - Sign-up
       operationId: verifySignup
-      summary: Verify the email and create the organisation
-      description: "Public. Verifies the email of the link and creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. **One Free organisation per person** (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` and the sign-up waits for a paid plan (`POST /v1/signup/checkout`) or our approval (`POST /v1/signup/approval-request`); the same link works again after an approval. Limits per day of organisations created per email and per address (`429`, recorded in the security log)."
+      summary: "Verify the email: the second step"
+      description: "Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a plan or an approval if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Nothing is created here."
       security: []
       requestBody:
         required: true
@@ -27295,46 +28114,33 @@ paths:
             example:
               token: tok_from_the_email_link_example_only
       responses:
-        "201":
-          description: The organisation exists and the person is signed in.
+        "200":
+          description: The second step.
           headers:
-            Set-Cookie:
-              $ref: "#/components/headers/SetCookie"
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/LoginResponse"
+                $ref: "#/components/schemas/CreateOrganisationStep"
               example:
-                status: authenticated
-                csrf_token: csrf_example_only_9f2c4e
-                mfa:
-                  challenge_id: mfa_ch_example_only
-                  methods:
-                    - totp
-                tenants:
-                  - slug: oak-valley
-                    name: Oak Valley School
-                user:
-                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
-                  created_at: "2026-12-08T09:30:00Z"
-                  updated_at: "2026-12-08T09:30:00Z"
-                  archived_at: null
-                  email: maria.lopez@example.org
-                  display_name: Maria Lopez
-                  status: invited
-                  locale: en-GB
-                  timezone: Europe/Amsterdam
-                  role_assignments:
-                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
-                      role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
-                      scope_type: tenant
-                      company_id: 0193c1a0-caf6-7292-8996-c392e0b953e1
-                      location_id: 0193c1a0-2760-77f9-8d4a-c5da5e84c42c
-                  mfa_enabled: true
-                  last_login_at: "2026-12-08T09:30:00Z"
-                  person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                email: maria.lopez@example.org
+                display_name: Maria Lopez
+                organisation_name: Oak Valley School
+                approval_requested: true
+                checkout_available: true
+                finish_by: "2026-12-08T09:30:00Z"
+                invitations:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    organisation_name: Oak Valley School
+                    role_name: Asset manager
+                    expires_at: "2026-12-08T09:30:00Z"
         "400":
           description: "Malformed body. Codes: `bad-request`."
           headers:
@@ -27353,7 +28159,7 @@ paths:
           x-problem-codes:
             - bad-request
         "403":
-          description: "Sign-up is off, or the email already created a Free organisation. Codes: `signup-disabled`, `second-free-organisation`."
+          description: "Sign-up is switched off on this server. Codes: `signup-disabled`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27369,9 +28175,8 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - signup-disabled
-            - second-free-organisation
         "404":
-          description: "Unknown link, or the sign-up was already completed. Codes: `token-invalid`."
+          description: "Unknown link, or the sign-up was already finished. Codes: `token-invalid`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27388,7 +28193,7 @@ paths:
           x-problem-codes:
             - token-invalid
         "410":
-          description: "The link expired (48 hours): sign up again. Codes: `token-expired`."
+          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -32325,7 +33130,7 @@ components:
           description: "Extension member of `403 second-free-organisation`: we were already asked to approve it."
         checkout_available:
           type: boolean
-          description: "Extension member of `403 second-free-organisation`: a paid plan can be chosen now (`POST /v1/signup/checkout`)."
+          description: "Extension member of `403 second-free-organisation`: a paid plan can be chosen now (`POST /v1/signup/checkout`, or `plan` of `POST /v1/auth/new-organisation`)."
       required:
         - type
         - title
@@ -45512,6 +46317,12 @@ components:
           enum:
             - needs_approval
             - approval_requested
+        source:
+          type: string
+          enum:
+            - public
+            - in_app
+          description: "`public`: a sign-up (approved, a fresh link comes by mail); `in_app`: a signed-in person's Create an organisation (approved, a mail asks them to create it from the app again)."
         verified_at:
           type:
             - string
@@ -45545,6 +46356,7 @@ components:
         - display_name
         - organisation_name
         - status
+        - source
         - verified_at
         - approval_requested_at
         - free_organisations
@@ -45649,7 +46461,7 @@ components:
       properties:
         enabled:
           type: boolean
-          description: '`false`: the server takes no sign-ups (`SIGNUP_ENABLED`); the web hides "Create an organisation".'
+          description: '`false`: the server takes no sign-ups (`SIGNUP_ENABLED`); the web hides "Sign up" and "Create an organisation".'
         form_token:
           type:
             - string
@@ -45676,10 +46488,6 @@ components:
           minLength: 1
           maxLength: 1024
           description: The password policy of the sign-in applies (`GET /v1/auth/password-policy`).
-        organisation_name:
-          type: string
-          minLength: 1
-          maxLength: 200
         form_token:
           type: string
           minLength: 10
@@ -45693,9 +46501,9 @@ components:
         - display_name
         - email
         - password
-        - organisation_name
         - form_token
       additionalProperties: false
+      description: "Your own details only: the organisation comes in the second step, after the email is verified."
     SignupAccepted:
       type: object
       properties:
@@ -45731,6 +46539,55 @@ components:
       required:
         - token
       additionalProperties: false
+    SignupOrganisationCreate:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 256
+          description: From the link in the mail.
+        organisation_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The organisation's name (shown in the app, in mails and on labels; it can be changed later).
+      required:
+        - token
+        - organisation_name
+      additionalProperties: false
+    SignupJoin:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 256
+          description: From the link in the mail.
+        invitation_id:
+          type: string
+          format: uuid
+          description: "`id` of one of the step's `invitations`."
+      required:
+        - token
+        - invitation_id
+      additionalProperties: false
+    SignupApprovalRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 256
+          description: From the link in the mail.
+        organisation_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The organisation to approve; without it, the name of the refused creation.
+      required:
+        - token
+      additionalProperties: false
     SignupCheckout:
       type: object
       properties:
@@ -45738,11 +46595,17 @@ components:
           type: string
           minLength: 16
           maxLength: 256
+          description: From the link in the mail.
         plan:
           type: string
           enum:
             - starter
             - pro
+        organisation_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The organisation to create; without it, the name of the refused creation.
       required:
         - token
         - plan
@@ -45760,6 +46623,106 @@ components:
       required:
         - status
         - email
+    OpenInvitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Send as `invitation_id` to join.
+        organisation_name:
+          type: string
+        role_name:
+          type: string
+          description: The role the invitation gives.
+        expires_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - organisation_name
+        - role_name
+        - expires_at
+      description: An organisation that invited this email and is waiting for the person to join.
+    CreateOrganisationStep:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          description: The verified email (of the link, or of the sign-in).
+        display_name:
+          type: string
+        organisation_name:
+          type:
+            - string
+            - "null"
+          description: The organisation waiting for a paid plan or our approval (a refused creation, or an approval asked for); `null` otherwise.
+        approval_requested:
+          type: boolean
+          description: We were asked to approve a second Free organisation for this email and have not yet.
+        checkout_available:
+          type: boolean
+          description: A paid plan can be chosen now (the placeholder checkout while no payment provider is chosen).
+        finish_by:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "Sign-up: until when the link works for this step (`SIGNUP_FINISH_DAYS` after it was first opened). `null` in the app."
+        invitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenInvitation"
+          description: "Organisations that invited this email (open invitations, by name): shown first, so an invited person joins instead of creating a duplicate. In the app, the current organisation is left out."
+      required:
+        - email
+        - display_name
+        - organisation_name
+        - approval_requested
+        - checkout_available
+        - finish_by
+        - invitations
+      description: "The second step: create an organisation, or join one that invited the email."
+    NewOrganisationCreate:
+      type: object
+      properties:
+        organisation_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The organisation's name (shown in the app, in mails and on labels; it can be changed later).
+        plan:
+          type: string
+          enum:
+            - free
+            - starter
+            - pro
+          description: "Default `free`. `starter` / `pro`: the placeholder checkout (the fake provider in development and tests; `403 checkout-unavailable` without a provider)."
+      required:
+        - organisation_name
+      additionalProperties: false
+    NewOrganisationJoin:
+      type: object
+      properties:
+        invitation_id:
+          type: string
+          format: uuid
+          description: "`id` of one of the step's `invitations`."
+      required:
+        - invitation_id
+      additionalProperties: false
+    NewOrganisationApprovalRequest:
+      type: object
+      properties:
+        organisation_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The organisation's name (shown in the app, in mails and on labels; it can be changed later).
+      required:
+        - organisation_name
+      additionalProperties: false
 x-problem-codes:
   bad-request:
     status:
@@ -45880,8 +46843,8 @@ x-problem-codes:
   second-free-organisation:
     status:
       - 403
-    description: "This verified email already created a Free organisation (one Free organisation per person, plan decision 30): the new one needs a paid plan or our approval. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`."
-    fix: Choose a paid plan for the new organisation, or ask us to approve a second Free one (`POST /v1/signup/approval-request`). Being invited into other organisations is never limited.
+    description: "This verified email already created a Free organisation (one Free organisation per person, plan decision 30), by sign-up or by Create an organisation in the app: the new one needs a paid plan or our approval. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`."
+    fix: Choose a paid plan for the new organisation, or ask us to approve a second Free one (`POST /v1/signup/approval-request`, or `POST /v1/auth/new-organisation/approval-request` when signed in). Joining organisations that invited you is never limited.
   tenant-inactive:
     status:
       - 403

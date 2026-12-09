@@ -189,7 +189,7 @@ const PROBLEM_CODES = {
   'plan-feature': [[403], "The organisation's plan does not include this module or feature (extension members `feature` and `plan`); for example limiting a person to a site needs Starter or higher."],
   'checkout-unavailable': [[403], "Online checkout is not available: the organisation's plan is managed by its account manager (invoiced), or this server has no payment provider yet."],
   'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).'],
-  'second-free-organisation': [[403], 'This verified email already created a Free organisation (one Free organisation per person, plan decision 30): the new one needs a paid plan or our approval. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`.'],
+  'second-free-organisation': [[403], 'This verified email already created a Free organisation (one Free organisation per person, plan decision 30), by sign-up or by Create an organisation in the app: the new one needs a paid plan or our approval. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`.'],
   'tenant-inactive': [[403], 'The organisation is suspended or being deleted (ED-58): a sign-in whose password was right, and every request of a session, API key or phone token of it (the credential is kept; a reactivation lets it in again). Only sign-out (`POST /v1/auth/logout`) still works for a browser session or phone, and `GET /v1/auth/me` of a browser session adds the extension member `csrf_token` (the session\'s CSRF token, which sign-out needs). Detail: "This workspace is not active. Contact your administrator."'],
   'not-found': [[404], 'The resource does not exist, belongs to another tenant, or is outside the caller\'s scope.'],
   'token-invalid': [[404], 'The password-reset token is unknown or already used. Also: a local-storage file link (`/v1/files/{token}`) that is malformed, forged or of the wrong kind.'],
@@ -4744,7 +4744,7 @@ S_.Me.required.push('mfa_policy');
   S_.Problem.properties.email = str({ description: 'Extension member of `403 second-free-organisation`: the verified email.' });
   S_.Problem.properties.organisation_name = str({ description: 'Extension member of `403 second-free-organisation`: the organisation waiting to be created.' });
   S_.Problem.properties.approval_requested = bool({ description: 'Extension member of `403 second-free-organisation`: we were already asked to approve it.' });
-  S_.Problem.properties.checkout_available = bool({ description: 'Extension member of `403 second-free-organisation`: a paid plan can be chosen now (`POST /v1/signup/checkout`).' });
+  S_.Problem.properties.checkout_available = bool({ description: 'Extension member of `403 second-free-organisation`: a paid plan can be chosen now (`POST /v1/signup/checkout`, or `plan` of `POST /v1/auth/new-organisation`).' });
   doc.info.description = doc.info.description.replace(
     /## Rate limits\nPer organisation \(ED-75\): all API keys of an organisation together may make a number of requests per minute \(a fixed one-minute window; the installation default `RATE_LIMIT_PER_MINUTE`, 120 in the Cloud beta;/,
     '## Rate limits\nPer organisation (ED-75): all API keys of an organisation together may make a number of requests per minute (a fixed one-minute window; the plan\'s rate (Free 60, Starter 120, Pro 600; ED-77), else for Enterprise its own limit or the installation default `RATE_LIMIT_PER_MINUTE`;',
@@ -4803,10 +4803,11 @@ S_.Me.required.push('mfa_policy');
     display_name: str(),
     organisation_name: str(),
     status: en(['needs_approval', 'approval_requested']),
+    source: en(['public', 'in_app'], { description: '`public`: a sign-up (approved, a fresh link comes by mail); `in_app`: a signed-in person\'s Create an organisation (approved, a mail asks them to create it from the app again).' }),
     verified_at: ndt(),
     approval_requested_at: ndt(),
     free_organisations: arr(obj({ id: uuid(), name: str(), slug: str() }, ['id', 'name', 'slug']), { description: 'The Free organisations this email already created.' }),
-  }, ['id', 'email', 'display_name', 'organisation_name', 'status', 'verified_at', 'approval_requested_at', 'free_organisations']);
+  }, ['id', 'email', 'display_name', 'organisation_name', 'status', 'source', 'verified_at', 'approval_requested_at', 'free_organisations']);
   S_.OperatorSignupWaitingList = obj({ data: arr(S('OperatorSignupWaiting')) }, ['data']);
   S_.OperatorFreeApprovalCreate = obj({
     email: str({ format: 'email', maxLength: 320 }),
@@ -4869,34 +4870,62 @@ S_.Me.required.push('mfa_policy');
   const auditAction = S_.OperatorAuditEvent.properties.action;
   auditAction.description = auditAction.description.replace('`operator.organisation.reactivate`;', '`operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78); recorded by the system: `operator.organisation.plan_checkout` (a card checkout), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler);');
 
-  // ---- self-service sign-up (public)
+  // ---- self-service sign-up (public), in two steps (ED-78 and its amendment of 2026-12-09)
   const SIGNUP_403 = { codes: ['signup-disabled'], text: 'Sign-up is switched off on this server.' };
   const SIGNUP_429 = { codes: ['too-many-requests'], text: 'Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`.' };
   S_.SignupStatus = obj({
-    enabled: bool({ description: '`false`: the server takes no sign-ups (`SIGNUP_ENABLED`); the web hides "Create an organisation".' }),
+    enabled: bool({ description: '`false`: the server takes no sign-ups (`SIGNUP_ENABLED`); the web hides "Sign up" and "Create an organisation".' }),
     form_token: nstr({ description: 'Send back unchanged in `POST /v1/signup` (a signed timestamp: a form sent back within 3 seconds, or after a day, is not taken). `null` when sign-up is off.' }),
   }, ['enabled', 'form_token']);
   S_.SignupRequest = obj({
     display_name: str({ minLength: 1, maxLength: 200, description: 'Your name.' }),
     email: str({ format: 'email', maxLength: 320 }),
     password: str({ format: 'password', minLength: 1, maxLength: 1024, description: 'The password policy of the sign-in applies (`GET /v1/auth/password-policy`).' }),
-    organisation_name: str({ minLength: 1, maxLength: 200 }),
     form_token: str({ minLength: 10, maxLength: 1000, description: 'From `GET /v1/signup`.' }),
     website: str({ maxLength: 200, description: 'Leave empty. A field people never see: a form that fills it is taken as a robot\'s (answered the same, nothing sent).' }),
-  }, ['display_name', 'email', 'password', 'organisation_name', 'form_token'], { additionalProperties: false });
+  }, ['display_name', 'email', 'password', 'form_token'], { additionalProperties: false, description: 'Your own details only: the organisation comes in the second step, after the email is verified.' });
   S_.SignupAccepted = obj({
     status: en(['verification_sent']),
     email: str({ format: 'email' }),
   }, ['status', 'email'], { description: 'Always the same answer, whatever happened (the address is never confirmed or denied to the sender): a mail with a link goes to the address when it may sign up.' });
   S_.SignupResend = obj({ email: str({ format: 'email', maxLength: 320 }) }, ['email'], { additionalProperties: false });
-  S_.SignupToken = obj({ token: str({ minLength: 16, maxLength: 256, description: 'From the link in the mail.' }) }, ['token'], { additionalProperties: false });
+  const TOKEN = str({ minLength: 16, maxLength: 256, description: 'From the link in the mail.' });
+  const ORG_NAME = str({ minLength: 1, maxLength: 200, description: 'The organisation\'s name (shown in the app, in mails and on labels; it can be changed later).' });
+  S_.SignupToken = obj({ token: TOKEN }, ['token'], { additionalProperties: false });
+  S_.SignupOrganisationCreate = obj({ token: TOKEN, organisation_name: ORG_NAME }, ['token', 'organisation_name'], { additionalProperties: false });
+  S_.SignupJoin = obj({
+    token: TOKEN,
+    invitation_id: uuid('`id` of one of the step\'s `invitations`.'),
+  }, ['token', 'invitation_id'], { additionalProperties: false });
+  S_.SignupApprovalRequest = obj({
+    token: TOKEN,
+    organisation_name: { ...ORG_NAME, description: 'The organisation to approve; without it, the name of the refused creation.' },
+  }, ['token'], { additionalProperties: false });
   S_.SignupCheckout = obj({
-    token: str({ minLength: 16, maxLength: 256 }),
+    token: TOKEN,
     plan: en(['starter', 'pro']),
+    organisation_name: { ...ORG_NAME, description: 'The organisation to create; without it, the name of the refused creation.' },
   }, ['token', 'plan'], { additionalProperties: false });
   S_.SignupApprovalRequested = obj({ status: en(['approval_requested']), email: str({ format: 'email' }) }, ['status', 'email']);
-  const TOKEN_404 = { codes: ['token-invalid'], text: 'Unknown link, or the sign-up was already completed.' };
-  const TOKEN_410 = { codes: ['token-expired'], text: 'The link expired (48 hours): sign up again.' };
+  S_.OpenInvitation = obj({
+    id: uuid('Send as `invitation_id` to join.'),
+    organisation_name: str(),
+    role_name: str({ description: 'The role the invitation gives.' }),
+    expires_at: dt(),
+  }, ['id', 'organisation_name', 'role_name', 'expires_at'], { description: 'An organisation that invited this email and is waiting for the person to join.' });
+  S_.CreateOrganisationStep = obj({
+    email: str({ format: 'email', description: 'The verified email (of the link, or of the sign-in).' }),
+    display_name: str(),
+    organisation_name: nstr({ description: 'The organisation waiting for a paid plan or our approval (a refused creation, or an approval asked for); `null` otherwise.' }),
+    approval_requested: bool({ description: 'We were asked to approve a second Free organisation for this email and have not yet.' }),
+    checkout_available: bool({ description: 'A paid plan can be chosen now (the placeholder checkout while no payment provider is chosen).' }),
+    finish_by: ndt({ description: 'Sign-up: until when the link works for this step (`SIGNUP_FINISH_DAYS` after it was first opened). `null` in the app.' }),
+    invitations: arr(S('OpenInvitation'), { description: 'Organisations that invited this email (open invitations, by name): shown first, so an invited person joins instead of creating a duplicate. In the app, the current organisation is left out.' }),
+  }, ['email', 'display_name', 'organisation_name', 'approval_requested', 'checkout_available', 'finish_by', 'invitations'], { description: 'The second step: create an organisation, or join one that invited the email.' });
+  const TOKEN_404 = { codes: ['token-invalid'], text: 'Unknown link, or the sign-up was already finished.' };
+  const TOKEN_410 = { codes: ['token-expired'], text: 'The link expired (48 hours, or 7 days after it was first opened): sign up again.' };
+  const SIGNED_IN = { 201: { description: 'Done: the person is signed in there.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } };
+  const SECOND_FREE = 'One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it waits for a paid plan (`POST /v1/signup/checkout`) or our approval (`POST /v1/signup/approval-request`); approved, a fresh link comes by mail.';
 
   addOp('/v1/signup', 'get', {
     tag: 'Sign-up', id: 'getSignupStatus', summary: 'Whether sign-up is open, and a form token', anon: true, noAuthError: true, hasId: false,
@@ -4905,44 +4934,97 @@ S_.Me.required.push('mfa_policy');
     success: { 200: okResp(200, 'Sign-up status.', S('SignupStatus'), { replay: false }) },
   });
   addOp('/v1/signup', 'post', {
-    tag: 'Sign-up', id: 'signUp', summary: 'Sign up: create an organisation (after email verification)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public (M6-TOPS-01, ED-78). Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address. The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).',
-    body: jsonBody(S('SignupRequest'), true, { display_name: 'Ana Silva', email: 'ana.silva@example.org', password: 'correct horse battery staple', organisation_name: 'Oak Valley School', form_token: 'ft_example_only_1733736600000_0f3c2a', website: '' }),
+    tag: 'Sign-up', id: 'signUp', summary: 'Sign up with your own details (the email is verified first)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits resumes it (a new link; the details given now). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).',
+    body: jsonBody(S('SignupRequest'), true, { display_name: 'Ana Silva', email: 'ana.silva@example.org', password: 'correct horse battery staple', form_token: 'ft_example_only_1733736600000_0f3c2a', website: '' }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 422: { codes: ['validation'], text: 'A field is missing or wrong; a rejected password at `/password` (`too-short`, `too-long`, `repetitive`, `breached`).' }, 429: SIGNUP_429 },
     success: { 202: okResp(202, 'A verification link was mailed (if the address may sign up).', S('SignupAccepted'), { replay: false }) },
   });
   addOp('/v1/signup/resend', 'post', {
-    tag: 'Sign-up', id: 'resendSignupVerification', summary: 'Send the verification link again', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public. A new link for the newest sign-up of the email that is not verified yet (the old link stops working). Always `202`; limited per email and per address per day.',
+    tag: 'Sign-up', id: 'resendSignupVerification', summary: 'Send the link again (finish creating your organisation)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or for our approval; the old link stops working). Also the sign-in page\'s "Finish creating your organisation". Always `202`; limited per email and per address per day.',
     body: jsonBody(S('SignupResend'), true, { email: 'ana.silva@example.org' }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 422: { codes: ['validation'], text: 'Not an email address.' }, 429: SIGNUP_429 },
-    success: { 202: okResp(202, 'Sent again (if there was a sign-up to verify).', S('SignupAccepted'), { replay: false }) },
+    success: { 202: okResp(202, 'Sent again (if there was a sign-up to finish).', S('SignupAccepted'), { replay: false }) },
   });
   addOp('/v1/signup/verify', 'post', {
-    tag: 'Sign-up', id: 'verifySignup', summary: 'Verify the email and create the organisation', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public. Verifies the email of the link and creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. **One Free organisation per person** (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` and the sign-up waits for a paid plan (`POST /v1/signup/checkout`) or our approval (`POST /v1/signup/approval-request`); the same link works again after an approval. Limits per day of organisations created per email and per address (`429`, recorded in the security log).',
+    tag: 'Sign-up', id: 'verifySignup', summary: 'Verify the email: the second step', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a plan or an approval if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Nothing is created here.',
     body: jsonBody(S('SignupToken'), true, { token: 'tok_from_the_email_link_example_only' }),
-    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'second-free-organisation'], text: 'Sign-up is off, or the email already created a Free organisation.' }, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token.' }, 429: SIGNUP_429 },
-    success: { 201: { description: 'The organisation exists and the person is signed in.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } },
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token.' }, 429: SIGNUP_429 },
+    success: { 200: okResp(200, 'The second step.', S('CreateOrganisationStep'), { replay: false }) },
+  });
+  addOp('/v1/signup/organisation', 'post', {
+    tag: 'Sign-up', id: 'createSignupOrganisation', summary: 'Create your organisation (Free)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. ' + SECOND_FREE + ' Limits per day of organisations created per email and per address (`429`, recorded in the security log).',
+    body: jsonBody(S('SignupOrganisationCreate'), true, { token: 'tok_from_the_email_link_example_only', organisation_name: 'Oak Valley School' }),
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'second-free-organisation'], text: 'Sign-up is off, or the email already created a Free organisation.' }, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token, or no organisation name.' }, 429: SIGNUP_429 },
+    success: SIGNED_IN,
+  });
+  addOp('/v1/signup/join', 'post', {
+    tag: 'Sign-up', id: 'joinSignupInvitation', summary: 'Join an organisation that invited you', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public. Accepts one of the step\'s open invitations with the password chosen at sign-up (the verified link proves the mailbox the invitation went to) and signs the person in to that organisation. The sign-up is finished (the link stops working); other invitations stay open (their own mails, or Create an organisation in the app). Joining is never limited by the Free rule.',
+    body: jsonBody(S('SignupJoin'), true, { token: 'tok_from_the_email_link_example_only', invitation_id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' }),
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 404: { codes: ['token-invalid', 'not-found', 'invitation-not-found'], text: 'Unknown or finished link, or the invitation is not open any more.' }, 410: { codes: ['token-expired', 'invitation-expired'], text: 'The link or the invitation expired.' }, 422: { codes: ['validation'], text: 'No token or invitation.' }, 429: SIGNUP_429 },
+    success: SIGNED_IN,
   });
   addOp('/v1/signup/approval-request', 'post', {
     tag: 'Sign-up', id: 'requestSignupApproval', summary: 'Ask us to approve a second Free organisation', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
     description: 'Public. For a verified sign-up refused with `second-free-organisation`: it appears in the operator console for approval. Approved, a fresh link comes by mail.',
-    body: jsonBody(S('SignupToken'), true, { token: 'tok_from_the_email_link_example_only' }),
-    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token.' }, 429: SIGNUP_429 },
+    body: jsonBody(S('SignupApprovalRequest'), true, { token: 'tok_from_the_email_link_example_only', organisation_name: 'Pine Ridge School' }),
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token, or no organisation name (none given and none refused before).' }, 429: SIGNUP_429 },
     success: { 202: okResp(202, 'Asked.', S('SignupApprovalRequested'), { replay: false }) },
   });
   addOp('/v1/signup/checkout', 'post', {
-    tag: 'Sign-up', id: 'checkoutSignup', summary: 'Create the organisation on a paid plan (placeholder checkout)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public. **Placeholder until the payment provider is chosen (F-17, ED-77):** with the built-in fake provider (development and tests only) it verifies the email, creates the organisation on Starter or Pro paid by `card` without any payment, and signs the person in. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.',
-    body: jsonBody(S('SignupCheckout'), true, { token: 'tok_from_the_email_link_example_only', plan: 'starter' }),
-    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'checkout-unavailable'], text: 'Sign-up is off, or there is no payment provider.' }, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token or plan.' }, 429: SIGNUP_429 },
-    success: { 201: { description: 'The organisation exists and the person is signed in.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } },
+    tag: 'Sign-up', id: 'checkoutSignup', summary: 'Create your organisation on a paid plan (placeholder checkout)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public. **Placeholder until the payment provider is chosen (F-17, ED-77):** with the built-in fake provider (development and tests only) it creates the organisation on Starter or Pro paid by `card` without any payment, and signs the person in. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.',
+    body: jsonBody(S('SignupCheckout'), true, { token: 'tok_from_the_email_link_example_only', plan: 'starter', organisation_name: 'Pine Ridge School' }),
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'checkout-unavailable'], text: 'Sign-up is off, or there is no payment provider.' }, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token or plan, or no organisation name.' }, 429: SIGNUP_429 },
+    success: SIGNED_IN,
+  });
+
+  // ---- "Create an organisation" for a signed-in person (ED-78 amendment of 2026-12-09)
+  S_.NewOrganisationCreate = obj({
+    organisation_name: ORG_NAME,
+    plan: en(['free', 'starter', 'pro'], { description: 'Default `free`. `starter` / `pro`: the placeholder checkout (the fake provider in development and tests; `403 checkout-unavailable` without a provider).' }),
+  }, ['organisation_name'], { additionalProperties: false });
+  S_.NewOrganisationJoin = obj({ invitation_id: uuid('`id` of one of the step\'s `invitations`.') }, ['invitation_id'], { additionalProperties: false });
+  S_.NewOrganisationApprovalRequest = obj({ organisation_name: ORG_NAME }, ['organisation_name'], { additionalProperties: false });
+  const IN_APP = 'Browser sessions only (the web\'s user menu), not on an organisation\'s own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`).';
+  const SWITCHES = ' The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations).';
+  const SWITCHED = (code) => ({ [code]: { description: 'Done: the browser session is now the new organisation\'s (with the new session cookie).', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('SwitchOrganisationResponse') } } } });
+  const IN_APP_403 = { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'signup-disabled'], text: 'Not a browser session, a bad CSRF token, a limited session, an organisation\'s own hostname, or sign-up is off.' };
+  addOp('/v1/auth/new-organisation', 'get', {
+    tag: 'Auth', id: 'getNewOrganisationStep', summary: 'Create an organisation: the step', selfService: true, hasId: false,
+    description: 'The "Create your organisation" step for the signed-in person\'s email: the organisation waiting for a paid plan or our approval if any, and the other organisations that invited this email. ' + IN_APP,
+    problems: { 403: IN_APP_403 },
+    success: { 200: okResp(200, 'The step.', S('CreateOrganisationStep'), { replay: false }) },
+  });
+  addOp('/v1/auth/new-organisation', 'post', {
+    tag: 'Auth', id: 'createNewOrganisation', summary: 'Create an organisation and switch to it', selfService: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan through the placeholder checkout. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan or `POST /v1/auth/new-organisation/approval-request`. The daily limits of organisations created per email and per address apply (`429`, in the security log).' + SWITCHES + ' ' + IN_APP + SECRET_NOTE,
+    body: jsonBody(S('NewOrganisationCreate'), true, { organisation_name: 'Pine Ridge School' }),
+    problems: { 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'signup-disabled', 'second-free-organisation', 'checkout-unavailable'], text: 'Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan.' }, 422: { codes: ['validation'], text: 'No organisation name.' }, 429: SIGNUP_429 },
+    success: SWITCHED(201),
+  });
+  addOp('/v1/auth/new-organisation/join', 'post', {
+    tag: 'Auth', id: 'joinNewOrganisationInvitation', summary: 'Join an organisation that invited you, and switch to it', selfService: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Accepts one of the step\'s open invitations for the signed-in person\'s email.' + SWITCHES + ' ' + IN_APP + SECRET_NOTE,
+    body: jsonBody(S('NewOrganisationJoin'), true, { invitation_id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' }),
+    problems: { 403: IN_APP_403, 404: { codes: ['not-found', 'invitation-not-found'], text: 'The invitation is not open any more.' }, 410: { codes: ['invitation-expired'], text: 'The invitation expired.' }, 422: { codes: ['validation'], text: 'No invitation.' } },
+    success: SWITCHED(200),
+  });
+  addOp('/v1/auth/new-organisation/approval-request', 'post', {
+    tag: 'Auth', id: 'requestNewOrganisationApproval', summary: 'Ask us to approve a second Free organisation', selfService: true, idem: 'none', conflict: true, hasId: false,
+    description: 'After `403 second-free-organisation`: the request appears in the operator console like a sign-up\'s. Approved, a mail asks the person to create it from the app again (no password is kept with the request). `409` when no approval is needed. ' + IN_APP,
+    body: jsonBody(S('NewOrganisationApprovalRequest'), true, { organisation_name: 'Pine Ridge School' }),
+    problems: { 403: IN_APP_403, 409: { codes: ['conflict'], text: 'A Free organisation can be created now: no approval is needed.' }, 422: { codes: ['validation'], text: 'No organisation name.' } },
+    success: { 202: okResp(202, 'Asked.', S('SignupApprovalRequested'), { replay: false }) },
   });
   for (const code of ['token-invalid', 'token-expired']) {
     doc['x-problem-codes'][code].description += ' Also: a sign-up verification link (`/v1/signup/*`, ED-78).';
   }
-  doc.tags.push({ name: 'Sign-up', description: 'Public self-service sign-up (M6-TOPS-01, ED-78): an organisation on the Free plan after the email is verified; one Free organisation per person.' });
+  doc.tags.push({ name: 'Sign-up', description: 'Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, then after the email is verified create an organisation on the Free plan or join one that invited you; one Free organisation per person.' });
 }
 // [M6-PLANS] END
 
@@ -5193,7 +5275,7 @@ S_.Me.required.push('mfa_policy');
     'plan-feature': 'Move to a plan that includes the feature (Settings > Plan and billing), or leave the feature out of the request.',
     'checkout-unavailable': 'Ask your account manager to change an invoiced plan; otherwise wait until online payment is available on this server.',
     'signup-disabled': "Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.",
-    'second-free-organisation': 'Choose a paid plan for the new organisation, or ask us to approve a second Free one (`POST /v1/signup/approval-request`). Being invited into other organisations is never limited.',
+    'second-free-organisation': 'Choose a paid plan for the new organisation, or ask us to approve a second Free one (`POST /v1/signup/approval-request`, or `POST /v1/auth/new-organisation/approval-request` when signed in). Joining organisations that invited you is never limited.',
     'tenant-inactive': 'The organisation is suspended or being deleted. Contact the organisation\'s administrator or support.',
     'not-found': 'Check the id. A record of another organisation, outside your location scope, or archived and not asked for, also answers 404.',
     'token-invalid': 'Ask for a new password-reset email (or a new file link); each link works once.',

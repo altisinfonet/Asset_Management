@@ -1284,7 +1284,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     'post /v1/signup/resend':
       'pre-tenant: public sign-up, always the same answer (ED-78, test/signup)',
     'post /v1/signup/verify':
-      'pre-tenant: the single-use link is the credential; creates a new organisation (ED-78, test/signup)',
+      "pre-tenant: the sign-up's link is the credential; verifies the email and answers the second step: that email's own invitations (ED-78, test/signup)",
+    'post /v1/signup/organisation':
+      'pre-tenant: the link of a verified sign-up is the credential; creates a new organisation (ED-78, test/signup)',
+    'post /v1/signup/join':
+      'pre-tenant: the link of a verified sign-up is the credential; joins only an invitation of that email (ED-78, test/signup)',
     'post /v1/signup/approval-request':
       'pre-tenant: the single-use link is the credential (ED-78, test/signup)',
     'post /v1/signup/checkout':
@@ -1328,6 +1332,14 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       "principal-scoped: only to a login of the caller's own email (test/auth/organisation-switch, ED-59)",
     'post /v1/auth/mobile/switch':
       "principal-scoped: only to a login of the caller's own email (test/auth/organisation-switch, ED-59)",
+    'get /v1/auth/new-organisation':
+      "principal-scoped: the caller's own email and its open invitations into OTHER organisations (test/signup, ED-78)",
+    'post /v1/auth/new-organisation':
+      'principal-scoped: creates a NEW organisation for the caller, then a switch of their own email (test/signup, ED-78, ED-59)',
+    'post /v1/auth/new-organisation/join':
+      "principal-scoped: joins only an invitation of the caller's own email, then a switch (test/signup, ED-78, ED-59)",
+    'post /v1/auth/new-organisation/approval-request':
+      "principal-scoped: a control-plane request for the caller's own email (test/signup, ED-78)",
   };
 
   const b = () => B.admin;

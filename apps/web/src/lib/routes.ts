@@ -21,6 +21,8 @@ export const routes = {
   /** M6-TOPS-01 (ED-78): public self-service sign-up and its email link. */
   signup: '/signup',
   signupVerify: (token: string) => `/signup/verify?token=${encodeURIComponent(token)}`,
+  /** ED-78 (2026-12-09): Finish creating your organisation (a new link to the unfinished step). */
+  signupResume: '/signup/resume',
   /** MFA enrolment (QR + recovery codes); `next` is where to go afterwards. */
   mfaEnrol: (next?: string) =>
     next && next !== '/' ? `/mfa/enroll?next=${encodeURIComponent(next)}` : '/mfa/enroll',

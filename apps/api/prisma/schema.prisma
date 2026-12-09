@@ -2342,7 +2342,7 @@ model signup_request {
   id                    String    @id @db.Uuid
   email                 String
   display_name          String
-  organisation_name     String
+  organisation_name     String?
   password_hash         String?
   token_hash            Bytes?    @unique
   status                String    @default("pending")
@@ -2357,6 +2357,8 @@ model signup_request {
   approval_requested_at DateTime? @db.Timestamptz(6)
   completed_at          DateTime? @db.Timestamptz(6)
   tenant_id             String?   @db.Uuid
+  link_opened_at        DateTime? @db.Timestamptz(6)
+  source                String    @default("public")
 
   @@index([email, created_at(sort: Desc)], map: "signup_request_email_idx")
   @@index([ip, created_at(sort: Desc)], map: "signup_request_ip_idx", where: raw("(ip IS NOT NULL)"))

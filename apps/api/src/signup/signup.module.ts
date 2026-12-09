@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/index.js';
 import { BillingModule } from '../billing/index.js';
-import { SignupController } from './signup.controller.js';
+import { NewOrganisationController, SignupController } from './signup.controller.js';
 import { SignupService } from './signup.service.js';
 
 /**
@@ -11,7 +11,7 @@ import { SignupService } from './signup.service.js';
  */
 @Module({
   imports: [AuthModule, BillingModule],
-  controllers: [SignupController],
+  controllers: [SignupController, NewOrganisationController],
   providers: [SignupService],
   exports: [SignupService],
 })

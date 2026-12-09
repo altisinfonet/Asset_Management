@@ -4111,6 +4111,40 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
 - **Results:** in the B.77 runs.
 - **Open:** a CAPTCHA (ED-78 question 1; not built), disposable-domain blocking, a mail to the operators when an
   approval waits, organisation-type templates, a link to sign-up in the phone app.
+- **Amendment of 2026-12-09 (founder; ED-78 amendment, migration 0540): sign-up in two steps and Create an
+  organisation for signed-in people.** The sign-up takes only the person; the link answers the second step (`200`,
+  nothing created) and keeps opening it for 7 days; `POST /v1/signup/organisation` creates, `POST /v1/signup/join`
+  joins an invitation of the email; signed in, `/v1/auth/new-organisation` (step, create, join, approval request)
+  copies the current login's password hash and switches the session (ED-59). Verified by:
+  - **E2E** `test/signup/signup.e2e.test.ts` (13 tests, direct and through PgBouncer): the first step stores no
+    organisation name and refuses one (`422`); the link answers the step (finish-by about 7 days; opened again, the
+    same step and one `email_verified`); a blank name is `422`; creating signs the owner in on Free with the set-up
+    guide, the request completed with both hashes cleared and the name kept, the link then `404`; Send again after
+    verification and signing up again resume ONE request (old links `404`), the new name shown; an expired link `410`;
+    **invitations**: an unrelated email's step lists none, the invited email's step lists the organisation and role, an
+    unknown id is `404`, Join signs in to that organisation (the user active, no plan row, no organisation created,
+    the request completed without a plan); decision 30 with the name kept on the refusal, the approval request without
+    a name, the console's `source: public`, the approval's fresh link opening the step with the name, the paid
+    checkout with a name, the fourth organisation of the day `429` and logged; **in the app**: the step (email, no
+    invitations, `finish_by` null), create switches the session (new cookie, the old session `401`, the same password
+    signs in to both: `tenant_selection_required` with two), the `in_app` request recorded with no hash and the plan
+    row's sign-up email, `switched_out` / `invitation.accepted` / `switched_in` and no `auth.login.succeeded` in the
+    new organisation; a second Free one `403`, the approval request, the console's `source: in_app`, the approval's mail
+    without a link, the creation using the approval (the request settled), a Pro one by the fake checkout; join an
+    invitation into another organisation and switch there (it leaves the step; a second join `404`); no CSRF `403`, an
+    API key `403`; `SIGNUP_ENABLED=false` refuses the app's step and create with `403 signup-disabled`.
+  - **Isolation and conformance:** the new public routes and the four `/v1/auth/new-organisation` routes are exempt
+    in the route and scope replays with their reasons (the link's or the caller's own email; a new organisation); the
+    conformance suite's generic create skips `createNewOrganisation` (it ends the suite's session; test/signup covers
+    it). The role matrix lists the two new public operations.
+  - **Migration 0540** passes the classifier (expand-only; the wider password check marked `compatible`); `db pull`
+    reproduces the committed `schema.prisma`.
+  - **Web:** unit tests of the two-step form (no organisation field; Finish creating your organisation), the sign-in
+    footer ("Don't have an account? Sign up", hidden when closed), the step (create, an invitation first and Join, the
+    second Free organisation with both ways, expired and invalid links) and the user menu's dialog (shown only while
+    sign-up is open; create switches; the second refused and approval asked; join switches); mock e2e of each; axe on
+    each screen. Screenshots: the sign-in page, the sign-up form, Check your email, Create your organisation with an
+    invitation, the user menu item and its dialog (light and dark at 1280, light at 390).
 
 ## C. Open items
 

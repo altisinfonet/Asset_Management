@@ -28,6 +28,7 @@ export { ThrottleService } from './throttle.service.js';
 export { RateLimitService } from './rate-limit.service.js';
 export { AuthService } from './auth.service.js';
 export { SecurityLogService } from './security-log.service.js';
+export { OrganisationSwitchService } from './organisation-switch.service.js';
 // The operator console (src/operator, ED-58) verifies its own passwords and TOTP codes with the same code.
 export { PasswordService } from './password.service.js';
 export { base32Encode, generateTotpSecret, matchTotp, otpauthUri } from './totp.js';

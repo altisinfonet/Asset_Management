@@ -90,6 +90,15 @@ function recordOf(org: { key: string; name: string }): OrgRecord {
   return records[org.key]!;
 }
 
+/**
+ * ED-78: an organisation the mock's sign-up (or Create an organisation) just made: its Administrator gets the set-up
+ * guide, like the real bootstrap's.
+ */
+export function markNewOrganisation(name: string): void {
+  all()[name] = { name, base_currency: 'USD', version: 1, guide: freshGuide('open') };
+  save();
+}
+
 /** The name and currency `GET /v1/auth/me` shows (after a change through Settings or the guide). */
 export function organisationOverride(
   key: string,

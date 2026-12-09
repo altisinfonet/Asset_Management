@@ -141,7 +141,9 @@ end (blank = `PLAN_GRACE_DAYS`, 14) and a note (invoice or PO number). The organ
 **Sign-ups** (in the console's menu) lists people who verified their email but already created a Free organisation (one
 Free organisation per person, plan decision 30), with the new organisation's name, whether they asked for approval, and
 the Free organisations they have. **Approve second Free organisation** lets that email create one more Free organisation
-and mails them a fresh link to finish (`operator.signup.free_approved` in the audit log). **Approve an email in advance**
+and mails them a fresh link to finish (`operator.signup.free_approved` in the audit log); a request made by a signed-in
+person's **Create an organisation** (shown "Asked in the app") gets a mail asking them to create it from the app again
+(ED-78 amendment of 2026-12-09). **Approve an email in advance**
 does the same before they sign up. The **funnel** card counts, for the last 30 days: sign-ups started, emails verified,
 organisations created, paid checkouts, and how many of those organisations reached the first asset, 100 assets and the
 first labels.

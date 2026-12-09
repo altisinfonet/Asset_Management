@@ -15,12 +15,12 @@ Mark every step **OK** or **Not OK** with a note.
 
 Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plans (M6-BILL-05), public sign-up
 (M6-TOPS-01) and its organisation limits (M6-TOPS-03); ED-77, ED-78; user guides
-[21](../guides/21-plans-and-billing.md) and [22](../guides/22-sign-up.md). About 45 minutes.
+[21](../guides/21-plans-and-billing.md) and [22](../guides/22-sign-up.md). About 55 minutes.
 
 - Written for **version 0.6.1** (unreleased). Before release (AUDIT B.77, B.78) the whole API suite ran directly and
   through PgBouncer, with the parity matrix (a card plan and an invoiced plan give the same answers at the limit) and
   the sign-up suite.
-- Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migrations 0510 and 0520 run by
+- Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migrations 0510, 0520 and 0540 run by
   themselves). The compose stack has sign-up **on** and the placeholder checkout (`PAYMENT_PROVIDER=fake`).
 - **Every organisation starts on the Free plan; an operator sets another plan** (there is no exemption). The demo seed
   gives the demo organisations **Pro** through the normal plan table (their data shows limiting a person to a site, which
@@ -52,23 +52,29 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 | 16  | Free licences: operator **Plan** on Globex: **Free**; as a Globex Administrator create licences until the 26th | The 26th is refused: "Your plan allows 25 software licences. ..." | |
 | 17  | Globex on Free: **Settings > Users**, invite a user with a role **for one location** | The location choice is locked: **Available on Starter and higher** | |
 
-### Sign-up (http://localhost:3001/signup)
+### Sign-up in two steps (http://localhost:3001/signup; founder 2026-12-09)
 
 | #   | Do this | Expected | OK / Not OK |
 | --- | ------- | -------- | ----------- |
-| 18  | Sign out. On the sign-in page | **Create an organisation** link | |
-| 19  | **Create an organisation**: your name, an email of your own (e.g. `you+1@example.com`), a password, Organisation name `Test School`, **Create organisation** | **Check your email** with your address | |
-| 20  | Mailpit: open "Confirm your email to create "Test School"", press the button | The organisation is created in seconds; you are signed in; the set-up guide opens | |
-| 21  | **Settings > Plan and billing** | **Free plan**, 0 of 250 active assets | |
-| 22  | Sign out; sign up again with the SAME email, Organisation name `Second School`; open the new mail's link | **You already have a Free organisation** with **Create on Starter**, **Create on Pro** and **Ask for approval** | |
-| 23  | **Ask for approval** | "We have asked. You will get an email when it is approved." | |
-| 24  | Operator console, **Sign-ups** | Your email, **Second School**, **Asked for approval**, the Free organisation **Test School** | |
-| 25  | **Approve second Free organisation** | "Approved ... They got a link to finish by email."; Mailpit has "Your organisation "Second School" was approved" | |
-| 26  | Open that link | **Second School** is created on Free; you are signed in; **Switch organisation** lists both | |
-| 27  | Sign up a third time with the same email, `Third School`, open the link, **Create on Starter** | Created on **Starter**, **Paid by card** (the placeholder, no payment) | |
-| 28  | Send the sign-up form again for a fresh email 6 times within a day | The 6th says too many sign-ups today | |
-| 29  | Operator console, **Sign-ups**: the funnel card | Counts for sign-ups started, emails verified, organisations created, paid checkouts | |
-| 30  | Optional: in `.env` set `SIGNUP_ENABLED=false`, `docker compose up -d api`, open `/signup` | "Sign-up is closed. Ask us to create your organisation."; no **Create an organisation** on the sign-in page. Set it back | |
+| 18  | Sign out. On the sign-in page | "Don't have an account? **Sign up**" and **Finish creating your organisation** under the form; no **Create an organisation** link | |
+| 19  | **Sign up**: your name, an email of your own (e.g. `you+1@example.com`), a password, **Sign up** | Only name, email and password are asked; **Check your email** with your address | |
+| 20  | Mailpit: open "Confirm your email for Asset Tracker", press **Confirm your email** | **Create your organisation**: "Your email ... is confirmed", the date the link works until, **Organisation name** | |
+| 21  | Close the tab; open the same link again | The same step (the link works 7 days once opened) | |
+| 22  | **Organisation name** `Test School`, **Create organisation** | The organisation is created in seconds; you are signed in; the set-up guide opens | |
+| 23  | **Settings > Plan and billing** | **Free plan**, 0 of 250 active assets | |
+| 24  | As the Test School Administrator, **Settings > Users**: invite `you+2@example.com` as Viewer. Sign out; **Sign up** with `you+2@example.com`; open the new "Confirm your email" mail's link | **You have been invited**: **Test School**, "Invited as Viewer", **Join**; below it **Or create your own organisation** | |
+| 25  | **Join** | You are signed in to **Test School** as a Viewer; no new organisation | |
+| 26  | Sign out; **Sign up** with `you+3@example.com`, open the link, then close it. On the sign-in page **Finish creating your organisation**, type `you+3@example.com`, **Send the link** | **Check your email**; Mailpit has a new mail whose link opens the step; the first link now says **This link is not valid** | |
+| 27  | Sign in as `you+1@example.com` (Test School). User menu | **Create an organisation** next to **Switch organisation** (or alone) | |
+| 28  | **Create an organisation**, name `Second School`, **Create organisation** | **You already have a Free organisation** with **Create on Starter**, **Create on Pro**, **Ask for approval** and **Change the name** | |
+| 29  | **Ask for approval** | "We have asked. You will get an email when it is approved." | |
+| 30  | Operator console, **Sign-ups** | Your email, **Second School** "Asked in the app ...", **Asked for approval**, the Free organisation **Test School** | |
+| 31  | **Approve second Free organisation** | Approved; Mailpit has "Your organisation "Second School" was approved" asking you to create it from the app | |
+| 32  | Back in the app: user menu, **Create an organisation**, `Second School`, **Create organisation** | "Switching to Second School..."; the app reloads in **Second School** (set-up guide open); **Switch organisation** lists both; sign out and in: the same password opens both (choose the organisation) | |
+| 33  | Sign out; **Sign up** again with `you+1@example.com`, open the link, name `Third School`, **Create organisation**, then **Create on Starter** | Created on **Starter**, **Paid by card** (the placeholder, no payment) | |
+| 34  | Send the sign-up form for a fresh email 6 times within a day | The 6th says too many sign-ups today | |
+| 35  | Operator console, **Sign-ups**: the funnel card | Counts for sign-ups started, emails verified, organisations created (the app's too), paid checkouts | |
+| 36  | Optional: in `.env` set `SIGNUP_ENABLED=false`, `docker compose up -d api`, open `/signup`, then the user menu | "Sign-up is closed. Ask us to create your organisation."; no **Sign up** or **Finish creating your organisation** on the sign-in page and no **Create an organisation** in the user menu. Set it back | |
 
 ### Founder decisions to take (ED-77, ED-78)
 

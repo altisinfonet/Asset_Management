@@ -200,8 +200,15 @@ export function LoginScreen() {
           </form>
           {signupOpen ? (
             <AuthCardFooter>
-              <Link href={routes.signup} className={authLinkClass}>
-                {t('signup.link')}
+              {/* ED-78 (2026-12-09): a person signs up first; the organisation comes after the email */}
+              <span className="inline-flex flex-wrap items-center gap-x-1.5">
+                <span className="text-sm text-muted">{t('signup.noAccount')}</span>
+                <Link href={routes.signup} className={authLinkClass}>
+                  {t('signup.link')}
+                </Link>
+              </span>
+              <Link href={routes.signupResume} className={authLinkClass}>
+                {t('signup.finish')}
               </Link>
             </AuthCardFooter>
           ) : null}

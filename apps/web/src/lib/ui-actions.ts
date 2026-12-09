@@ -405,6 +405,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/registry/api.ts'],
   },
   {
+    operationId: 'createNewOrganisation',
+    method: 'POST',
+    path: '/v1/auth/new-organisation',
+    usedIn: ['lib/plan/api.ts'],
+  },
+  {
     operationId: 'createOperatorOrganisation',
     method: 'POST',
     path: '/v1/operator/organisations',
@@ -427,6 +433,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/saved-views',
     usedIn: ['lib/views/api.ts'],
+  },
+  {
+    operationId: 'createSignupOrganisation',
+    method: 'POST',
+    path: '/v1/signup/organisation',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'createSnipeItRun',
@@ -765,6 +777,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/stock/model-stock.ts'],
   },
   {
+    operationId: 'getNewOrganisationStep',
+    method: 'GET',
+    path: '/v1/auth/new-organisation',
+    usedIn: ['lib/plan/api.ts'],
+  },
+  {
     operationId: 'getNotificationUnreadCount',
     method: 'GET',
     path: '/v1/notifications/unread-count',
@@ -883,6 +901,18 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/webhooks/{id}',
     usedIn: ['lib/webhooks/api.ts'],
+  },
+  {
+    operationId: 'joinNewOrganisationInvitation',
+    method: 'POST',
+    path: '/v1/auth/new-organisation/join',
+    usedIn: ['lib/plan/api.ts'],
+  },
+  {
+    operationId: 'joinSignupInvitation',
+    method: 'POST',
+    path: '/v1/signup/join',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'linkPersonToUser',
@@ -1369,6 +1399,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/webhooks/{id}/deliveries/{deliveryId}/replay',
     usedIn: ['lib/webhooks/api.ts'],
+  },
+  {
+    operationId: 'requestNewOrganisationApproval',
+    method: 'POST',
+    path: '/v1/auth/new-organisation/approval-request',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'requestSignupApproval',

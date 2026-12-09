@@ -25,7 +25,10 @@ export const EXEMPT: Record<Check, Record<string, string>> = {
   notFound: {},
   validation: {},
   malformedJson: {},
-  create: {},
+  create: {
+    createNewOrganisation:
+      "Creates a NEW organisation and switches the caller's browser session there (the session the suite runs on ends); test/signup covers it (ED-78).",
+  },
   idempotencyRequired: {},
   pagination: {},
   etag: {

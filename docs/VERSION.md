@@ -48,7 +48,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 The first M6 (Cloud launch) pieces that need no founder accounts: plans and the active-asset meter (M6-BILL-02, M6-BILL-04),
 operator-managed plans (M6-BILL-05), public self-service sign-up (M6-TOPS-01) and its organisation limits (M6-TOPS-03).
-ED-77, ED-78; AUDIT B.77, B.78; migrations 0510 and 0520; founder checks in
+ED-77, ED-78; AUDIT B.77, B.78; migrations 0510, 0520 and 0540; founder checks in
 [m6-checklist.md](acceptance/m6-checklist.md); user guides [21](guides/21-plans-and-billing.md) and
 [22](guides/22-sign-up.md). The payment provider is still a founder decision (F-17): card plans run on a built-in fake
 provider in development and tests only.
@@ -75,19 +75,36 @@ provider in development and tests only.
   grace, note; every change in the operator audit log; the list shows plan, payment and contract end. A daily scheduler
   job mails every operator 30 and 7 days before a contract ends and records a lapse (`cli plans:contract-check` runs it
   now).
-- **Public sign-up** (ED-78): **Create an organisation** on the sign-in page; name, email, password and organisation
-  name; a link by email (48 hours); the organisation is created in seconds on Free with the person as its Administrator,
-  signed in, the set-up guide open. **One Free organisation per person** (decision 30): a second needs a paid plan or
+- **Public sign-up** (ED-78): a link by email (48 hours); the organisation is created in seconds on Free with the
+  person as its Administrator, signed in, the set-up guide open (two steps since 2026-12-09: see Changed). **One Free organisation per person** (decision 30): a second needs a paid plan or
   the operator's approval (the console's new **Sign-ups** page, with the funnel). A honeypot, a signed timing check and
   daily limits per address and email (refusals in the security log) instead of a CAPTCHA. `SIGNUP_ENABLED` is off in
   production until the launch.
 - Settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`, `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS`, `SIGNUP_ENABLED`,
-  `SIGNUP_LINK_HOURS`, `SIGNUP_MIN_FORM_SECONDS` and four `SIGNUP_*` daily limits (`.env.example`, docker-compose).
+  `SIGNUP_LINK_HOURS`, `SIGNUP_FINISH_DAYS`, `SIGNUP_MIN_FORM_SECONDS` and four `SIGNUP_*` daily limits
+  (`.env.example`, docker-compose).
 
 ### Changed
 
 - **Phone app, Me:** the note under Help and support now says what to do: "Lost this phone? Sign it out from the web
   app: open the menu under your name and choose Security." (founder 2026-12-09).
+- **Sign-up in two steps** (founder 2026-12-09, ED-78 amendment): the sign-in page says "Don't have an account?
+  **Sign up**". Sign up asks only for your name, work email and password; then **Check your email**. The link confirms
+  the email and opens **Create your organisation**: the organisations that invited your email come first, each with
+  **Join** (so an invited person joins instead of creating a duplicate), then the organisation's name. Creating works as
+  before (Free, you its Administrator, signed in, the set-up guide); joining signs you in to that organisation. The link
+  keeps opening the step for 7 days once opened (`SIGNUP_FINISH_DAYS`); **Finish creating your organisation** on the
+  sign-in page, or signing up again with the same email, sends a new link to the same step.
+- **Create an organisation** in the user menu (web, next to Switch organisation) for signed-in people: the same step
+  for your email, with your invitations into other organisations; the new organisation's login keeps your current
+  password, and you switch to it at once (like Switch organisation). One Free organisation per person and the daily
+  limits apply here too; a second Free one needs a paid plan or our approval. Hidden, like Sign up, when
+  `SIGNUP_ENABLED` is off.
+- API: `POST /v1/signup` no longer takes `organisation_name`; `POST /v1/signup/verify` answers the step
+  (`CreateOrganisationStep`, `200`) and creates nothing; new `POST /v1/signup/organisation`, `POST /v1/signup/join`,
+  `GET` / `POST /v1/auth/new-organisation`, `POST /v1/auth/new-organisation/join` and
+  `/approval-request`; `approval-request` and `checkout` take an optional `organisation_name`; the operator's waiting
+  sign-ups carry `source` (`public` / `in_app`). Migration 0540 (expand-only), setting `SIGNUP_FINISH_DAYS`.
 - **A tidier permission picker** in Create API key (founder 2026-12-09): one compact row per area (a tri-state "All of
   ..." checkbox, the area name, a "2 of 6" or "None" summary and a chevron that opens the area's permissions), instead
   of one long two-column list. Permissions show plain labels only; the code is the tooltip, and "Show permission

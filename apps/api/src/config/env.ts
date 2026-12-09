@@ -348,6 +348,11 @@ const envSchema = z
     SIGNUP_ORGS_PER_IP_PER_DAY: z.coerce.number().int().min(1).max(100_000).default(5),
     /** How long a verification link works. */
     SIGNUP_LINK_HOURS: z.coerce.number().int().min(1).max(168).default(48),
+    /**
+     * Days a verified sign-up waits for its second step (create an organisation or join one), counted from the first
+     * opening of its link (ED-78, 2026-12-09); also how long a request for an operator's approval waits.
+     */
+    SIGNUP_FINISH_DAYS: z.coerce.number().int().min(1).max(30).default(7),
     /** A sign-up form sent back sooner than this after it was shown is taken as a robot's (0 = no timing check). */
     SIGNUP_MIN_FORM_SECONDS: z.coerce.number().int().min(0).max(600).default(3),
 

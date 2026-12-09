@@ -266,6 +266,7 @@ export class OperatorPlansService {
           display_name: true,
           organisation_name: true,
           status: true,
+          source: true,
           verified_at: true,
           approval_requested_at: true,
         },
@@ -290,8 +291,10 @@ export class OperatorPlansService {
         id: r.id,
         email: r.email,
         display_name: r.display_name,
-        organisation_name: r.organisation_name,
+        // ED-78 (2026-12-09): a waiting request always names its organisation (the second step sets it)
+        organisation_name: r.organisation_name ?? '',
         status: r.status as 'needs_approval' | 'approval_requested',
+        source: r.source as 'public' | 'in_app',
         verified_at: r.verified_at?.toISOString() ?? null,
         approval_requested_at: r.approval_requested_at?.toISOString() ?? null,
         free_organisations: rows.free

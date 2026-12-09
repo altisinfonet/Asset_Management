@@ -60,6 +60,8 @@ import { UsersService } from './users.service.js';
     PasswordService,
     SecurityLogService,
     SessionService,
+    // ED-78 (2026-12-09): a signed-in person's new organisation, or an invitation joined in the app, ends in a switch
+    OrganisationSwitchService,
   ],
 })
 export class AuthModule {}

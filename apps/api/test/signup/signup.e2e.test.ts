@@ -14,22 +14,29 @@ import {
   env,
   newTenancy,
   ownerSql,
+  ownerTenantSql,
   startApp,
+  type TenantFixture,
+  testPorts,
   uniq,
 } from '../auth/support.js';
 import { type OperatorClient, signedInOperator } from '../billing/support.js';
 
 /**
- * M6-TOPS-01 and the organisation limits of M6-TOPS-03 (ED-78): public self-service sign-up. Proves, against the real
- * database (direct and through PgBouncer):
- *  - nothing exists until the email is verified; the answer never reveals an account; robots (honeypot, a form sent
- *    back too fast) get the same answer and nothing is sent;
- *  - verifying creates the organisation on the Free plan with the person as its signed-in Administrator and the set-up
- *    guide open;
+ * M6-TOPS-01 and the organisation limits of M6-TOPS-03 (ED-78 and its amendment of 2026-12-09): self-service sign-up in
+ * two steps, and Create an organisation for signed-in people. Proves, against the real database (direct and through
+ * PgBouncer):
+ *  - the first step takes only the person's own details; nothing exists until the email is verified; the answer never
+ *    reveals an account; robots (honeypot, a form sent back too fast) get the same answer and nothing is sent;
+ *  - the link opens the second step (7 days to finish; the same link opens it again; signing up again or Send again
+ *    resumes the request): creating makes the organisation on Free with the person as its signed-in Administrator and
+ *    the set-up guide open; an invited person sees the invitations first and joins instead;
  *  - one Free organisation per person (decision 30): the second needs an operator's approval or a paid plan (the fake
- *    checkout); invitations into other organisations are never limited;
+ *    checkout); invitations are never limited;
+ *  - a signed-in person creates an organisation (the same password, the session switches there) or joins an invitation
+ *    from the app, with decision 30 and the approval;
  *  - the daily limits (mails per email, organisations per email), recorded in the security log;
- *  - sign-up can be switched off; the funnel counts.
+ *  - sign-up can be switched off (both the public steps and the app's); the funnel counts.
  */
 describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${mode})`, () => {
   let app: NestFastifyApplication;
@@ -62,6 +69,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     if (!m) throw new Error(`no link in ${mail.text}`);
     return decodeURIComponent(m[1]!);
   };
+  const lastLink = (email: string) => linkIn(mailsTo(email).at(-1)!);
   /** A form token shown 10 seconds ago (the timing check passes). */
   const oldForm = () => signups.formToken(Date.now() - 10_000);
   const newEmail = (label: string) => `${label}-${uniq()}@signup.example`;
@@ -75,26 +83,41 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       display_name: 'Ana Silva',
       email,
       password: `Sign-up ${uniq()} passphrase`,
-      organisation_name: `Oak Valley ${uniq()}`,
       form_token: await oldForm(),
       website: '',
       ...extra,
     });
   }
 
-  /** Signs up and verifies: the person's browser, signed in to the new organisation. */
-  async function signUpAndVerify(email: string, orgName = `Org ${uniq()}`) {
-    const res = await signUp(email, { organisation_name: orgName });
+  /** Signs up, opens the link and creates the organisation: the person's browser, signed in to it. */
+  async function signUpAndCreate(email: string, orgName = `Org ${uniq()}`) {
+    const res = await signUp(email);
     expect(res.status).toBe(202);
+    const token = lastLink(email);
+    const step = await new Client(app).post('/v1/signup/verify', { token });
+    expect(step.status).toBe(200);
     const browser = new Client(app);
-    const verified = await browser.post('/v1/signup/verify', {
-      token: linkIn(mailsTo(email).at(-1)!),
+    const created = await browser.post('/v1/signup/organisation', {
+      token,
+      organisation_name: orgName,
     });
-    if (verified.body?.csrf_token) browser.csrf = verified.body.csrf_token;
-    return { verified, browser };
+    if (created.body?.csrf_token) browser.csrf = created.body.csrf_token;
+    return { created, browser };
   }
 
-  it('is open in tests: GET gives a form token; nothing exists before the email is verified', async () => {
+  /** `tenant` invites `email` (a pending invitation, mailed through the tenant's own mail queue). */
+  async function invite(tenant: TenantFixture, email: string) {
+    const res = await tenant.admin.post('/v1/users', {
+      email,
+      display_name: 'Invited person',
+      send_invite: true,
+      role_assignments: [{ role_id: tenant.roles.viewer, scope_type: 'tenant' }],
+    });
+    expect(res.status).toBe(201);
+    return res.body.id as string;
+  }
+
+  it('is open in tests: GET gives a form token; the first step takes only the person and creates nothing', async () => {
     const status = await new Client(app).get('/v1/signup');
     expect(status.status).toBe(200);
     expect(status.body.enabled).toBe(true);
@@ -105,22 +128,73 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     expect(res.status).toBe(202);
     expect(res.body).toEqual({ status: 'verification_sent', email });
     expect(mailsTo(email)).toHaveLength(1);
-    expect(mailsTo(email)[0]!.subject).toMatch(/^Confirm your email to create "Oak Valley/);
+    expect(mailsTo(email)[0]!.subject).toBe('Confirm your email for Asset Tracker');
     expect(mailsTo(email)[0]!.text).toContain('http://web.test/signup/verify?token=');
-    // only the request exists: hashed password, hashed link
+    // only the request exists: hashed password, hashed link, no organisation name yet
     const rows = await ownerSql(
-      `select status, password_hash like '$argon2id$%' as hashed, token_hash is not null as linked, tenant_id
+      `select status, password_hash like '$argon2id$%' as hashed, token_hash is not null as linked, tenant_id,
+              organisation_name, verified_at, source
          from identity.signup_request where email = $1`,
       [email],
     );
-    expect(rows.rows).toEqual([{ status: 'pending', hashed: true, linked: true, tenant_id: null }]);
+    expect(rows.rows).toEqual([
+      {
+        status: 'pending',
+        hashed: true,
+        linked: true,
+        tenant_id: null,
+        organisation_name: null,
+        verified_at: null,
+        source: 'public',
+      },
+    ]);
+    // the organisation's name is no longer part of the first step
+    const old = await signUp(newEmail('oldform'), { organisation_name: 'Oak Valley' });
+    expect([old.status, old.body.code]).toEqual([422, 'validation']);
   });
 
-  it('verifying creates the organisation on Free, signs the person in as its Administrator, opens the set-up guide', async () => {
+  it('the link opens the second step (7 days to finish, the same link again); creating signs the owner in on Free with the set-up guide', async () => {
     const email = newEmail('owner');
-    const { verified, browser } = await signUpAndVerify(email, 'Pine Ridge Academy');
-    expect(verified.status).toBe(201);
-    expect(verified.body.status).toBe('authenticated');
+    await signUp(email);
+    const token = lastLink(email);
+    const step = await new Client(app).post('/v1/signup/verify', { token });
+    expect(step.status).toBe(200);
+    expect(step.body).toMatchObject({
+      email,
+      display_name: 'Ana Silva',
+      organisation_name: null,
+      approval_requested: false,
+      checkout_available: true,
+      invitations: [],
+    });
+    const finishBy = new Date(step.body.finish_by).getTime();
+    expect(finishBy).toBeGreaterThan(Date.now() + 6.9 * 86_400_000);
+    expect(finishBy).toBeLessThan(Date.now() + 7.1 * 86_400_000);
+    // opened again (a reload): the same step, still verified once
+    const again = await new Client(app).post('/v1/signup/verify', { token });
+    expect([again.status, again.body.finish_by]).toEqual([200, step.body.finish_by]);
+    const funnel = await ownerSql(
+      `select count(*)::int as n from identity.signup_funnel f
+         join identity.signup_request r on r.id = f.signup_id
+        where r.email = $1 and f.event = 'email_verified'`,
+      [email],
+    );
+    expect(funnel.rows[0].n).toBe(1);
+
+    // no name: a field error
+    const unnamed = await new Client(app).post('/v1/signup/organisation', {
+      token,
+      organisation_name: '  ',
+    });
+    expect(unnamed.status).toBe(422);
+
+    const browser = new Client(app);
+    const created = await browser.post('/v1/signup/organisation', {
+      token,
+      organisation_name: 'Pine Ridge Academy',
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.status).toBe('authenticated');
     expect(browser.cookie).toBeTruthy();
     const me = await browser.get('/v1/auth/me');
     expect(me.status).toBe(200);
@@ -135,7 +209,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     const guide = await browser.get('/v1/onboarding');
     expect(guide.body.status).toBe('open');
     const row = await ownerSql(
-      `select p.plan_key, p.signup_email, r.status, r.password_hash, r.token_hash
+      `select p.plan_key, p.signup_email, r.status, r.password_hash, r.token_hash, r.organisation_name
          from identity.signup_request r join identity.tenant_plan p on p.tenant_id = r.tenant_id
         where r.email = $1`,
       [email],
@@ -147,13 +221,12 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
         status: 'completed',
         password_hash: null,
         token_hash: null,
+        organisation_name: 'Pine Ridge Academy',
       },
     ]);
-    // the person can sign in again with the password chosen at sign-up; the link works once only
-    const again = await new Client(app).post('/v1/signup/verify', {
-      token: linkIn(mailsTo(email).at(-1)!),
-    });
-    expect([again.status, again.body.code]).toEqual([404, 'token-invalid']);
+    // the link works once for creating
+    const used = await new Client(app).post('/v1/signup/verify', { token });
+    expect([used.status, used.body.code]).toEqual([404, 'token-invalid']);
   });
 
   it('robots: a filled honeypot or a form sent back at once is answered the same and nothing is sent', async () => {
@@ -184,20 +257,36 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     expect([stale.status, stale.body.errors?.[0]?.pointer]).toEqual([422, '/form_token']);
   });
 
-  it('the password policy applies; a resend replaces the link; an expired link is 410', async () => {
+  it('the password policy applies; Send again and signing up again resume the same request; an expired link is 410', async () => {
     const weak = await signUp(newEmail('weak'), { password: 'short' });
     expect(weak.status).toBe(422);
     expect(weak.body.errors[0].pointer).toBe('/password');
 
     const email = newEmail('resend');
     await signUp(email);
-    const first = linkIn(mailsTo(email)[0]!);
+    const first = lastLink(email);
     const resent = await new Client(app).post('/v1/signup/resend', { email });
     expect([resent.status, resent.body]).toEqual([202, { status: 'verification_sent', email }]);
     expect(mailsTo(email)).toHaveLength(2);
-    const second = linkIn(mailsTo(email)[1]!);
+    const second = lastLink(email);
     expect(second).not.toBe(first);
     expect((await new Client(app).post('/v1/signup/verify', { token: first })).status).toBe(404);
+    // verified, then abandoned: "Finish creating your organisation" (Send again) gives a fresh link to the same step
+    expect((await new Client(app).post('/v1/signup/verify', { token: second })).status).toBe(200);
+    expect((await new Client(app).post('/v1/signup/resend', { email })).status).toBe(202);
+    const third = lastLink(email);
+    expect((await new Client(app).post('/v1/signup/verify', { token: second })).status).toBe(404);
+    expect((await new Client(app).post('/v1/signup/verify', { token: third })).status).toBe(200);
+    // signing up again with the same email resumes it too: still one request
+    await signUp(email, { display_name: 'Ana S.' });
+    const fourth = lastLink(email);
+    const resumed = await new Client(app).post('/v1/signup/verify', { token: fourth });
+    expect([resumed.status, resumed.body.display_name]).toEqual([200, 'Ana S.']);
+    const count = await ownerSql(
+      `select count(*)::int as n from identity.signup_request where email = $1`,
+      [email],
+    );
+    expect(count.rows[0].n).toBe(1);
     // nobody waiting: the same answer, no mail
     const nobody = newEmail('nobody');
     expect((await new Client(app).post('/v1/signup/resend', { email: nobody })).status).toBe(202);
@@ -207,18 +296,87 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       `update identity.signup_request set expires_at = now() - interval '1 minute' where email = $1`,
       [email],
     );
-    const expired = await new Client(app).post('/v1/signup/verify', { token: second });
+    const expired = await new Client(app).post('/v1/signup/verify', { token: fourth });
     expect([expired.status, expired.body.code]).toEqual([410, 'token-expired']);
+  });
+
+  it('an invited person sees the invitations first and joins instead of creating a duplicate', async () => {
+    const school = await createTenant(app, tenancy, 'SignupJoin');
+    const email = newEmail('teacher');
+    await invite(school, email);
+    // an unrelated email sees no invitation of anybody else
+    const stranger = newEmail('stranger');
+    await signUp(stranger);
+    expect(
+      (await new Client(app).post('/v1/signup/verify', { token: lastLink(stranger) })).body
+        .invitations,
+    ).toEqual([]);
+
+    await signUp(email);
+    const token = lastLink(email);
+    const step = await new Client(app).post('/v1/signup/verify', { token });
+    expect(step.status).toBe(200);
+    expect(step.body.invitations).toHaveLength(1);
+    expect(step.body.invitations[0]).toMatchObject({
+      organisation_name: school.name,
+      role_name: expect.any(String),
+    });
+    const wrong = await new Client(app).post('/v1/signup/join', {
+      token,
+      invitation_id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+    });
+    expect(wrong.status).toBe(404);
+
+    const browser = new Client(app);
+    const joined = await browser.post('/v1/signup/join', {
+      token,
+      invitation_id: step.body.invitations[0].id,
+    });
+    expect(joined.status).toBe(201);
+    browser.csrf = joined.body.csrf_token;
+    const me = await browser.get('/v1/auth/me');
+    expect([me.body.user.email, me.body.tenant.id]).toEqual([email, school.tenantId]);
+    // nothing was created; the request is finished without an organisation of its own
+    const row = await ownerSql(
+      `select status, plan_key, tenant_id, password_hash, token_hash from identity.signup_request where email = $1`,
+      [email],
+    );
+    expect(row.rows).toEqual([
+      {
+        status: 'completed',
+        plan_key: null,
+        tenant_id: null,
+        password_hash: null,
+        token_hash: null,
+      },
+    ]);
+    const plans = await ownerSql(
+      `select count(*)::int as n from identity.tenant_plan where signup_email = $1`,
+      [email],
+    );
+    expect(plans.rows[0].n).toBe(0);
+    // the invitation is accepted: the administrator sees an active user
+    const user = await ownerTenantSql(
+      school.tenantId,
+      `select status from app.user_account where lower(email) = $1`,
+      [email],
+    );
+    expect(user.rows).toEqual([{ status: 'active' }]);
+    expect((await new Client(app).post('/v1/signup/verify', { token })).status).toBe(404);
   });
 
   it('one Free organisation per person: the second waits for an approval, which mails a fresh link (decision 30)', async () => {
     const email = newEmail('contractor');
-    const { verified } = await signUpAndVerify(email, 'School One');
-    expect(verified.status).toBe(201);
+    const { created } = await signUpAndCreate(email, 'School One');
+    expect(created.status).toBe(201);
 
-    await signUp(email, { organisation_name: 'School Two' });
-    const token = linkIn(mailsTo(email).at(-1)!);
-    const refused = await new Client(app).post('/v1/signup/verify', { token });
+    await signUp(email);
+    const token = lastLink(email);
+    expect((await new Client(app).post('/v1/signup/verify', { token })).status).toBe(200);
+    const refused = await new Client(app).post('/v1/signup/organisation', {
+      token,
+      organisation_name: 'School Two',
+    });
     expect(refused.status).toBe(403);
     expect(refused.body).toMatchObject({
       code: 'second-free-organisation',
@@ -227,15 +385,29 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       approval_requested: false,
       checkout_available: true,
     });
+    // the step now names the organisation waiting
+    expect((await new Client(app).post('/v1/signup/verify', { token })).body).toMatchObject({
+      organisation_name: 'School Two',
+      approval_requested: false,
+    });
     const asked = await new Client(app).post('/v1/signup/approval-request', { token });
     expect([asked.status, asked.body]).toEqual([202, { status: 'approval_requested', email }]);
     expect(
-      (await new Client(app).post('/v1/signup/verify', { token })).body.approval_requested,
+      (
+        await new Client(app).post('/v1/signup/organisation', {
+          token,
+          organisation_name: 'School Two',
+        })
+      ).body.approval_requested,
     ).toBe(true);
 
     const waiting = await op.get('/v1/operator/signup-approvals');
     const mine = waiting.body.data.find((w: { email: string }) => w.email === email);
-    expect(mine).toMatchObject({ organisation_name: 'School Two', status: 'approval_requested' });
+    expect(mine).toMatchObject({
+      organisation_name: 'School Two',
+      status: 'approval_requested',
+      source: 'public',
+    });
     expect(mine.free_organisations).toHaveLength(1);
 
     const before = mailsTo(email).length;
@@ -251,11 +423,16 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     });
     expect(mailsTo(email)).toHaveLength(before + 1);
     expect(mailsTo(email).at(-1)!.subject).toBe('Your organisation "School Two" was approved');
-    // the old link stopped working; the new one creates the second Free organisation
+    // the old link stopped working; the new one opens the step with the name, and creates the second Free one
     expect((await new Client(app).post('/v1/signup/verify', { token })).status).toBe(404);
+    const fresh = lastLink(email);
+    expect(
+      (await new Client(app).post('/v1/signup/verify', { token: fresh })).body.organisation_name,
+    ).toBe('School Two');
     const browser = new Client(app);
-    const second = await browser.post('/v1/signup/verify', {
-      token: linkIn(mailsTo(email).at(-1)!),
+    const second = await browser.post('/v1/signup/organisation', {
+      token: fresh,
+      organisation_name: 'School Two',
     });
     expect(second.status).toBe(201);
     expect((await browser.get('/v1/plan')).body.plan.key).toBe('free');
@@ -273,11 +450,12 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     ).toBe(true);
 
     // a third: a paid plan through the (fake) checkout needs no approval
-    await signUp(email, { organisation_name: 'School Three' });
+    await signUp(email);
     const third = new Client(app);
     const paid = await third.post('/v1/signup/checkout', {
-      token: linkIn(mailsTo(email).at(-1)!),
+      token: lastLink(email),
       plan: 'starter',
+      organisation_name: 'School Three',
     });
     expect(paid.status).toBe(201);
     expect((await third.get('/v1/plan')).body).toMatchObject({
@@ -286,10 +464,11 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     });
 
     // three organisations today: the fourth is refused (SIGNUP_ORGS_PER_EMAIL_PER_DAY = 3), in the security log
-    await signUp(email, { organisation_name: 'School Four' });
+    await signUp(email);
     const fourth = await new Client(app).post('/v1/signup/checkout', {
-      token: linkIn(mailsTo(email).at(-1)!),
+      token: lastLink(email),
       plan: 'pro',
+      organisation_name: 'School Four',
     });
     expect([fourth.status, fourth.body.code]).toEqual([429, 'too-many-requests']);
     expect(fourth.headers['retry-after']).toBeTruthy();
@@ -303,15 +482,158 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
 
   it('invitations into other organisations are never limited by the Free rule', async () => {
     const email = newEmail('invited');
-    expect((await signUpAndVerify(email)).verified.status).toBe(201);
+    expect((await signUpAndCreate(email)).created.status).toBe(201);
     const other = await createTenant(app, tenancy, 'SignupInvite');
-    const invited = await other.admin.post('/v1/users', {
-      email,
-      display_name: 'Invited person',
-      send_invite: true,
-      role_assignments: [{ role_id: other.roles.viewer, scope_type: 'tenant' }],
+    await invite(other, email);
+  });
+
+  describe('signed in: Create an organisation', () => {
+    it('creates an organisation with the same password and switches the session there; the old session ends', async () => {
+      const home = await createTenant(app, tenancy, 'InAppHome');
+      const step = await home.admin.get('/v1/auth/new-organisation');
+      expect(step.status).toBe(200);
+      expect(step.body).toMatchObject({
+        email: home.adminEmail.toLowerCase(),
+        organisation_name: null,
+        approval_requested: false,
+        finish_by: null,
+        invitations: [],
+      });
+      const oldCookie = home.admin.cookie;
+      const created = await home.admin.post('/v1/auth/new-organisation', {
+        organisation_name: 'Second Site School',
+      });
+      expect(created.status).toBe(201);
+      expect(created.body).toMatchObject({
+        status: 'authenticated',
+        tenant: { name: 'Second Site School' },
+      });
+      home.admin.csrf = created.body.csrf_token;
+      expect(home.admin.cookie).not.toBe(oldCookie);
+      const me = await home.admin.get('/v1/auth/me');
+      expect(me.body.tenant.name).toBe('Second Site School');
+      expect((await home.admin.get('/v1/plan')).body.plan.key).toBe('free');
+      expect((await home.admin.get('/v1/onboarding')).body.status).toBe('open');
+      // the previous session ended (like a switch)
+      expect((await new Client(app).get('/v1/auth/me', { cookie: oldCookie })).status).toBe(401);
+      // the same password signs in to both
+      const login = await new Client(app).login(home.adminEmail, home.adminPassword);
+      expect(login.body.status).toBe('tenant_selection_required');
+      expect(login.body.tenants).toHaveLength(2);
+      // recorded like a sign-up's organisation (the daily limits and the funnel count it)
+      const row = await ownerSql(
+        `select r.source, r.status, r.plan_key, r.password_hash, p.signup_email
+           from identity.signup_request r join identity.tenant_plan p on p.tenant_id = r.tenant_id
+          where r.email = $1`,
+        [home.adminEmail.toLowerCase()],
+      );
+      expect(row.rows).toEqual([
+        {
+          source: 'in_app',
+          status: 'completed',
+          plan_key: 'free',
+          password_hash: null,
+          signup_email: home.adminEmail.toLowerCase(),
+        },
+      ]);
+      // audited on both sides like a switch; the new login's invitation is accepted without a sign-in of its own
+      expect(testPorts.audit.actions(home.tenantId)).toContain('auth.organisation.switched_out');
+      const newTenant = me.body.tenant.id as string;
+      expect(testPorts.audit.actions(newTenant)).toEqual(
+        expect.arrayContaining(['invitation.accepted', 'auth.organisation.switched_in']),
+      );
+      expect(testPorts.audit.actions(newTenant)).not.toContain('auth.login.succeeded');
+
+      // a second Free one: refused; asked; approved (a mail to create it from the app); then created
+      const refused = await home.admin.post('/v1/auth/new-organisation', {
+        organisation_name: 'Third Site School',
+      });
+      expect([refused.status, refused.body.code]).toEqual([403, 'second-free-organisation']);
+      expect(refused.body.approval_requested).toBe(false);
+      const asked = await home.admin.post('/v1/auth/new-organisation/approval-request', {
+        organisation_name: 'Third Site School',
+      });
+      expect(asked.status).toBe(202);
+      expect((await home.admin.get('/v1/auth/new-organisation')).body).toMatchObject({
+        organisation_name: 'Third Site School',
+        approval_requested: true,
+      });
+      const waiting = (await op.get('/v1/operator/signup-approvals')).body.data.find(
+        (w: { email: string }) => w.email === home.adminEmail.toLowerCase(),
+      );
+      expect(waiting).toMatchObject({ source: 'in_app', organisation_name: 'Third Site School' });
+      const approved = await op.post('/v1/operator/signup-approvals', {
+        email: home.adminEmail.toLowerCase(),
+      });
+      expect(approved.body.notified).toBe(true);
+      const mail = mailsTo(home.adminEmail.toLowerCase()).at(-1)!;
+      expect(mail.text).toContain('Create an organisation');
+      expect(mail.text).not.toContain('/signup/verify');
+      const third = await home.admin.post('/v1/auth/new-organisation', {
+        organisation_name: 'Third Site School',
+      });
+      expect(third.status).toBe(201);
+      home.admin.csrf = third.body.csrf_token;
+      const settled = await ownerSql(
+        `select status from identity.signup_request where email = $1 and organisation_name = 'Third Site School' order by created_at`,
+        [home.adminEmail.toLowerCase()],
+      );
+      expect(settled.rows.map((r) => r.status)).toEqual(['expired', 'completed']);
+      // a paid one needs no approval
+      const paid = await home.admin.post('/v1/auth/new-organisation', {
+        organisation_name: 'Paid Site School',
+        plan: 'pro',
+      });
+      expect(paid.status).toBe(201);
+      home.admin.csrf = paid.body.csrf_token;
+      expect((await home.admin.get('/v1/plan')).body).toMatchObject({
+        plan: { key: 'pro' },
+        payment: 'card',
+      });
     });
-    expect(invited.status).toBe(201);
+
+    it('lists the invitations of the email into other organisations and joins one, switching there', async () => {
+      const home = await createTenant(app, tenancy, 'InAppJoinHome');
+      const other = await createTenant(app, tenancy, 'InAppJoinOther');
+      await invite(other, home.adminEmail.toLowerCase());
+      const step = await home.admin.get('/v1/auth/new-organisation');
+      expect(step.body.invitations).toHaveLength(1);
+      expect(step.body.invitations[0].organisation_name).toBe(other.name);
+      const joined = await home.admin.post('/v1/auth/new-organisation/join', {
+        invitation_id: step.body.invitations[0].id,
+      });
+      expect(joined.status).toBe(200);
+      expect(joined.body).toMatchObject({ status: 'authenticated', tenant: { slug: other.slug } });
+      home.admin.csrf = joined.body.csrf_token;
+      expect((await home.admin.get('/v1/auth/me')).body.tenant.id).toBe(other.tenantId);
+      // joining is never limited and creates no organisation
+      const plans = await ownerSql(
+        `select count(*)::int as n from identity.tenant_plan where signup_email = $1`,
+        [home.adminEmail.toLowerCase()],
+      );
+      expect(plans.rows[0].n).toBe(0);
+      // the invitation is gone from the step; an unknown id is 404
+      expect((await home.admin.get('/v1/auth/new-organisation')).body.invitations).toEqual([]);
+      const gone = await home.admin.post('/v1/auth/new-organisation/join', {
+        invitation_id: step.body.invitations[0].id,
+      });
+      expect(gone.status).toBe(404);
+    });
+
+    it('refuses an API key and a request without the CSRF token', async () => {
+      const home = await createTenant(app, tenancy, 'InAppGuard');
+      const noCsrf = await home.admin.post(
+        '/v1/auth/new-organisation',
+        { organisation_name: 'No CSRF' },
+        { csrf: false },
+      );
+      expect(noCsrf.status).toBe(403);
+      const key = await home.admin.post('/v1/api-keys', { name: 'k', scopes: ['asset:read'] });
+      expect(key.status).toBe(201);
+      const keyed = new Client(app);
+      keyed.bearer = key.body.secret;
+      expect((await keyed.get('/v1/auth/new-organisation')).status).toBe(403);
+    });
   });
 
   it('mails per email per day are limited (SIGNUP_MAX_PER_EMAIL_PER_DAY = 5), in the security log', async () => {
@@ -336,7 +658,6 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     expect(c.signup_started).toBeGreaterThanOrEqual(c.email_verified > 0 ? 1 : 0);
     expect(c.organisation_created).toBeGreaterThanOrEqual(4);
     expect(c.checkout_completed).toBeGreaterThanOrEqual(1);
-    expect(c.email_verified).toBeGreaterThanOrEqual(c.organisation_created);
   });
 
   describe('switched off', () => {
@@ -348,14 +669,13 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       await closed?.close();
     });
 
-    it('answers enabled: false and refuses every step with 403 signup-disabled; no checkout without a provider', async () => {
+    it('answers enabled: false and refuses every step with 403 signup-disabled, in the app too; no checkout without a provider', async () => {
       const c = new Client(closed);
       expect((await c.get('/v1/signup')).body).toEqual({ enabled: false, form_token: null });
       const res = await c.post('/v1/signup', {
         display_name: 'X',
         email: newEmail('closed'),
         password: 'whatever whatever',
-        organisation_name: 'Closed',
         form_token: 'ft.whatever-token',
       });
       expect([res.status, res.body.code]).toEqual([403, 'signup-disabled']);
@@ -371,6 +691,13 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       ]);
       const checkout = await t.admin.post('/v1/plan/checkout', { plan: 'starter' });
       expect([checkout.status, checkout.body.code]).toEqual([403, 'checkout-unavailable']);
+      // Create an organisation in the app is governed by the same switch
+      const step = await t.admin.get('/v1/auth/new-organisation');
+      expect([step.status, step.body.code]).toEqual([403, 'signup-disabled']);
+      const create = await t.admin.post('/v1/auth/new-organisation', {
+        organisation_name: 'Closed',
+      });
+      expect([create.status, create.body.code]).toEqual([403, 'signup-disabled']);
     });
   });
 });

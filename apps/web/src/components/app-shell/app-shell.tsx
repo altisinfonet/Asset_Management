@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowLeftRight,
+  Building2,
   Bell,
   Boxes,
   History,
@@ -71,6 +72,8 @@ import {
   useOrganisations,
   useReloadOnSwitchElsewhere,
 } from './organisation-switcher';
+import { CreateOrganisationDialog } from './create-organisation-dialog';
+import { useSignupOpen } from '@/lib/plan/signup';
 import { BreadcrumbLabelContext, type DetailCrumb } from './breadcrumb-label';
 import { ScopeIndicator } from './scope-indicator';
 import { ShortcutsDialog } from './shortcuts-dialog';
@@ -142,6 +145,9 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   const organisations = useOrganisations();
   const canSwitch = (organisations.data?.length ?? 0) > 1;
   useReloadOnSwitchElsewhere();
+  // ED-78 (2026-12-09): Create an organisation, while this server takes sign-ups (`SIGNUP_ENABLED`)
+  const signupOpen = useSignupOpen();
+  const [createOrgOpen, setCreateOrgOpen] = useState(false);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
   const [detailLabel, setDetailLabel] = useState<DetailCrumb | null>(null);
   const scanRef = useRef<HTMLInputElement>(null);
@@ -713,14 +719,18 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               {canSwitch ? (
-                <>
-                  <DropdownMenuItem onSelect={() => setSwitchOpen(true)}>
-                    <ArrowLeftRight aria-hidden className="size-4" />
-                    {t('orgSwitch.menuItem')}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                </>
+                <DropdownMenuItem onSelect={() => setSwitchOpen(true)}>
+                  <ArrowLeftRight aria-hidden className="size-4" />
+                  {t('orgSwitch.menuItem')}
+                </DropdownMenuItem>
               ) : null}
+              {signupOpen ? (
+                <DropdownMenuItem onSelect={() => setCreateOrgOpen(true)}>
+                  <Building2 aria-hidden className="size-4" />
+                  {t('signup.menu.item')}
+                </DropdownMenuItem>
+              ) : null}
+              {canSwitch || signupOpen ? <DropdownMenuSeparator /> : null}
               <DropdownMenuItem asChild>
                 <Link href={routes.security}>
                   <ShieldCheck aria-hidden className="size-4" />
@@ -776,6 +786,9 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
           onOpenChange={setSwitchOpen}
           organisations={organisations.data ?? []}
         />
+      ) : null}
+      {signupOpen ? (
+        <CreateOrganisationDialog open={createOrgOpen} onOpenChange={setCreateOrgOpen} />
       ) : null}
     </div>
   );

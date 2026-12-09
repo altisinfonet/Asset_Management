@@ -78,7 +78,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-75 | API keys and rate limits (0.5.5, M5-API-01/02/06, AUDIT B.73): a key acts for its owner (the creator), its explicit permissions (no wildcards, never `apikey:manage`) cut down to the owner's at every request (lost permission `403`, inactive owner `401` = `disabled`), status and `missing_scopes` on read, last use written once a minute, create refuses an Idempotency-Key, at most 50 in use; per-organisation fixed one-minute window counted in an UNLOGGED PostgreSQL table on the sign-in pool (no Redis), `RATE_LIMIT_PER_MINUTE` (120; 0 = unlimited) or a per-organisation override set with the CLI, keys only (`RATE_LIMIT_SESSIONS` off), `RateLimit-*` and `429` + `Retry-After`; founder questions | M5 | migration 0440; contract `[M5-API-KEYS]`, API.md, api-client, web mock; guide 19 |
 | ED-76 | The complete API (0.5.5, M5-API-03..05, AUDIT B.74): the UI-API parity gate derives the web's actions from its typed-client calls (manifest `apps/web/src/lib/ui-actions.ts`, `scripts/ci/ui-api-parity.mjs` in the CI `check` job); every operation gets a generated example request and answer, a curl sample and every problem code a fix (`[M5-API-DOCS]` in gen.mjs); developer docs in `docs/developers/` (one home) with guide 20 as the entry for administrators; generated error catalogue, Postman collection (v2.1) and a self-contained HTML reference (Redocly, not published); the api-client publish-ready with an `apiKey` option (not published); a 12-month deprecation policy from 0.5.5; the conformance suite walks every operation from the contract's metadata with an explicit exemption list; six founder questions | M5 | no migration; contract: examples, `x-codeSamples`, `x-problem-codes.*.fix`, `info`, `listImportRows` limit 1-500; API.md, api-client; guide 20 |
 | ED-77 | Plans and entitlements (unreleased, in 0.6.1; M6-BILL-02/04/05, AUDIT B.77): one plan table in code (Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000 by agreement; no row = Free, no unlimited plan; every module on every plan; site limits from Starter; SAML Enterprise or the Pro add-on; API 60/120/600), a plan row per organisation in `identity.tenant_plan` (no row = Free), the Free limits after a contract's end and grace, the active-asset meter (retired, disposed, archived never count) enforced in the transaction of every write that adds (never reads, export, check-in, retiring, archiving), `403 plan-limit-reached` / `plan-feature`, module flags (`@PlanModule`, `x-plan-module`), the operator's Plan action and daily contract job, the fake payment provider (dev and tests only) | M6 | migration 0510; contract `[M6-PLANS]`; settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`, `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS` |
-| ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan or the operator's approval), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport | M6 | migration 0520; contract tag Sign-up; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
+| ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan or the operator's approval), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport. **Amended 2026-12-09 (founder):** two steps (the person, then after the link "Create your organisation" with the invitations of the email first), 7 days to finish, "Create an organisation" in the user menu (the current login's password hash copied, then a switch, ED-59) | M6 | migrations 0520, 0540; contract tag Sign-up, `/v1/auth/new-organisation`; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -3477,4 +3477,72 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   5. **`SIGNUP_ENABLED` stays off in production** until you switch it on at the launch. Recommendation: keep.
   6. **Who is "a person" for decision 30:** the verified email that created the organisation by sign-up; moving the
      first organisation to a paid plan frees the Free place. Recommendation: keep.
+- **Amendment of 2026-12-09 (founder): sign-up in two steps, and "Create an organisation" for signed-in people.**
+  Founder: "normally on other platforms a new user signs up with their own details, then gets the option to create an
+  organisation".
+  - **The flow.** The sign-in page says "Don't have an account? **Sign up**" (and **Finish creating your
+    organisation**). `POST /v1/signup` takes only the person: name, work email, password (the password policy, the
+    honeypot, the timing token and the daily limits unchanged); the answer is still always "Check your email". The
+    mail's link (`/signup/verify`) confirms the email (`POST /v1/signup/verify` answers the step and creates nothing)
+    and opens **Create your organisation**: first the organisations that invited the email (open invitations, by name,
+    each with **Join**), so an invited person joins instead of creating a duplicate; then the organisation's name.
+    `POST /v1/signup/organisation` creates it exactly as before (the bootstrap on Free, the person its Administrator,
+    signed in, the set-up guide); `POST /v1/signup/join` accepts the chosen invitation with the password chosen at
+    sign-up and signs the person in there. Decision 30, the approval and the paid checkout apply at the creation
+    (`403 second-free-organisation` keeps the name with the request; `approval-request` and `checkout` take the name or
+    use the refused one); the daily organisation limits count organisations created, never joins.
+  - **Identity model kept: a login per organisation.** An account is still a login (`user_account` +
+    `credential` + `login_identity`) per organisation, reached across organisations by Switch organisation (ED-59). The
+    pending sign-up (`identity.signup_request`) holds the verified name, email and password hash until the person
+    creates an organisation or joins one; then the request completes, both hashes are cleared, and the new login's
+    credential is that hash. No cross-organisation "user" table was added: that would be a second identity model next
+    to the per-organisation logins, the sign-in, MFA, the erasure and the tenant purge, for no gain in this flow.
+  - **Waiting and resuming.** The first opening of a link verifies the email (counted once in the funnel) and gives
+    the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again (a reload, a later
+    visit). A new link (Send again, **Finish creating your organisation** on the sign-in page, which is the same
+    `POST /v1/signup/resend`, or signing up again with the same email) resumes the same request: the old link stops,
+    the new one works 48 hours until opened, and a verified request keeps the time it had left if longer. A request
+    whose time ran out expires (the hashes cleared; deleted 30 days later, as before). Migration 0540 (expand-only):
+    `organisation_name` may be NULL until the second step, `link_opened_at`, `source` (`public` / `in_app`), and the
+    password check replaced by a wider one (an `in_app` request carries no password).
+  - **Signed in: "Create an organisation"** in the user menu (web only, next to Switch organisation; shown only while
+    `SIGNUP_ENABLED` is on): the same step for the email of the sign-in (`GET /v1/auth/new-organisation`: the waiting
+    organisation if any, the open invitations into OTHER organisations). `POST /v1/auth/new-organisation` creates one
+    (Free, or `plan` starter / pro through the placeholder checkout) with decision 30 and the daily limits applied, and
+    `POST /v1/auth/new-organisation/join` joins an invitation; then the browser session **switches** there through
+    the Switch organisation code (ED-59: a new session that keeps the absolute end of the current one, the current
+    session revoked, `auth.organisation.switched_out` / `switched_in` in the two audit logs, the control-plane security
+    event). Each creation in the app records a completed `in_app` request, so the daily limits and the funnel count it
+    like a sign-up's; `POST /v1/auth/new-organisation/approval-request` puts a second Free one in the console like a
+    sign-up's (approved, a mail asks the person to create it from the app again: no link, no password kept). Browser
+    sessions only (not an API key, not the phone, not a session limited by MFA enrolment), never on an organisation's
+    own hostname (checked before anything is created).
+  - **The new login's password (signed in).** Choices: (a) copy the current login's password hash, (b) ask for a
+    new password, (c) no password (the person resets it from the mailbox). Built: **(a)**, server side (the hash never
+    leaves the sign-in tables). It is the safest consistent with ED-59 and ED-61: the live sign-in of the same email is
+    the proof (as for a switch), the same password the person already proved opens the new organisation too (the
+    sign-in's choose-organisation step then lists both), nothing secret is typed or sent again, and ED-59's rule that a
+    switch target needs a credential holds. (b) would add a password the person must remember per organisation; (c)
+    would leave a login no switch can reach until a reset. Passwords stay per login afterwards: changing one never
+    changes the other (as today). The new login has no second factor; an organisation that requires MFA asks for
+    enrolment at once (the session is limited, as after a sign-in). Joining an invitation in the app copies the hash
+    the same way (the invitation went to the same mailbox). The hash is never copied into the request table (an
+    `in_app` request for an approval carries none).
+  - **Security.** No enumeration: the first step and Send again answer the same whatever the address; the step's
+    invitations are shown only to the holder of the link (the mailbox) or the signed-in owner of the email. Every step
+    stays rate-limited (the daily limits per address and email, the per-address throttle on link lookups); robots,
+    refusals and dead links go to the control-plane security log as before; joins are audited in the organisation
+    (`invitation.accepted`, and `auth.login.succeeded` for a sign-up's join). `SIGNUP_ENABLED` off: every public step
+    and every `/v1/auth/new-organisation` route answers `403 signup-disabled`, and the web hides Sign up, Finish
+    creating your organisation and the menu item.
+  - **Funnel:** unchanged events: `signup_started` (the first step), `email_verified` (the first opening of the
+    link), `organisation_created` (sign-up or app), `checkout_completed`; the first asset, 100 assets and the first
+    label are the activation timestamps as before. A join records no `organisation_created`.
+  - **Consequences.** Migration 0540; setting `SIGNUP_FINISH_DAYS` (7); contract: `POST /v1/signup/organisation`,
+    `POST /v1/signup/join`, `/v1/auth/new-organisation` (GET, POST, `/join`, `/approval-request`), schemas
+    `CreateOrganisationStep`, `OpenInvitation`; `POST /v1/signup/verify` answers `200` with the step (no longer `201`
+    signed in); `SignupRequest` without `organisation_name`; `OperatorSignupWaiting.source`. Web: `/signup` (the
+    person), `/signup/resume`, `/signup/verify` (the step), the user menu's dialog; one shared step component. Tests:
+    `test/signup/signup.e2e.test.ts` (direct and through PgBouncer), the isolation exemptions, web unit and mock e2e.
+    AUDIT B.78.
 - **Milestone.** M6 (unreleased, in 0.6.1).

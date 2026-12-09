@@ -129,7 +129,14 @@ export function SignupsScreen() {
       {
         id: 'organisation',
         header: t('operatorPlan.signups.columns.organisation'),
-        cell: (row) => row.organisation_name,
+        cell: (row) => (
+          <span className="flex flex-col">
+            <span>{row.organisation_name}</span>
+            {row.source === 'in_app' ? (
+              <span className="text-sm text-muted">{t('operatorPlan.signups.fromApp')}</span>
+            ) : null}
+          </span>
+        ),
       },
       {
         id: 'status',

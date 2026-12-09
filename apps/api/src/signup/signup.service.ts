@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  type AuthContext,
   AuthService,
   type ClientInfo,
+  OrganisationSwitchService,
   PasswordService,
   SecurityLogService,
   ThrottleService,
@@ -36,12 +38,13 @@ const FORM_CONTEXT = 'signup:form';
 const TOKEN_ENDPOINT_MAX_PER_IP = 60;
 /** Ended sign-ups are deleted this long after they ended. */
 const KEEP_ENDED_DAYS = 30;
+/** A request still waiting for its second step (or for a paid plan or an approval). */
+const WAITING = ['pending', 'needs_approval', 'approval_requested'] as const;
 
 export interface SignupInput {
   display_name: string;
   email: string;
   password: string;
-  organisation_name: string;
   form_token: string;
   website?: string;
 }
@@ -50,12 +53,13 @@ interface SignupRow {
   id: string;
   email: string;
   display_name: string;
-  organisation_name: string;
+  organisation_name: string | null;
   password_hash: string | null;
   status: string;
   expires_at: Date;
   verified_at: Date | null;
-  ip: string | null;
+  link_opened_at: Date | null;
+  source: string;
 }
 
 const ROW_SELECT = {
@@ -67,25 +71,61 @@ const ROW_SELECT = {
   status: true,
   expires_at: true,
   verified_at: true,
-  ip: true,
+  link_opened_at: true,
+  source: true,
 } as const;
 
+/** An open invitation of a proven email (the internal ids stay here; the person sees `id` and names). */
+interface OpenInvitation {
+  id: string;
+  tenantId: string;
+  slug: string;
+  organisation_name: string;
+  role_name: string;
+  expires_at: Date;
+}
+
+/** `CreateOrganisationStep` of the contract: what the second step shows. */
+export interface CreateOrganisationStepDto {
+  email: string;
+  display_name: string;
+  organisation_name: string | null;
+  approval_requested: boolean;
+  checkout_available: boolean;
+  finish_by: string | null;
+  invitations: Array<{
+    id: string;
+    organisation_name: string;
+    role_name: string;
+    expires_at: string;
+  }>;
+}
+
+type PlanChoice =
+  { plan: 'free'; approvalId: string | null } | { plan: CardPlanKey; reference: string };
+
 const accepted = (email: string) => ({ status: 'verification_sent' as const, email });
+const lower = (email: string) => email.trim().toLowerCase();
 
 /**
- * Public self-service sign-up (M6-TOPS-01, the organisation limits of M6-TOPS-03; ED-78).
+ * Self-service sign-up in two steps (M6-TOPS-01, the organisation limits of M6-TOPS-03; ED-78 and its amendment of
+ * 2026-12-09), and "Create an organisation" for signed-in people.
  *
- *  - `POST /v1/signup` records a request (`identity.signup_request`: the password hashed, the link's SHA-256) and mails
- *    a link; nothing else exists until the email is verified. The answer never says whether the address has an
- *    account. Robots (a filled honeypot, a form sent back within seconds of being shown) get the same answer and
- *    nothing is sent; their attempts go to the security log.
- *  - Limits per day, counted from the requests themselves: sign-ups and mails per address and per email; organisations
- *    created per email and per address. Refusals are `429` and go to the security log.
- *  - `POST /v1/signup/verify` creates the organisation through the tenant bootstrap (the one code path of the CLI and
- *    the operator console) on the Free plan, the person its active Administrator (their invitation accepted at once
- *    with the password chosen), and signs them in; the set-up guide opens. ONE Free organisation per person
- *    (decision 30): an email that already created a Free organisation needs a paid plan (`/checkout`, the fake
- *    provider in development) or an operator's approval (`/approval-request`, then the console).
+ *  - `POST /v1/signup` records a request (`identity.signup_request`: name, email, the password hashed, the link's
+ *    SHA-256) and mails a link; nothing else exists until the email is verified. The answer never says whether the
+ *    address has an account. Robots (a filled honeypot, a form sent back within seconds of being shown) get the same
+ *    answer and nothing is sent; their attempts go to the security log.
+ *  - The link (`POST /v1/signup/verify`) proves the mailbox and opens the second step: the person has
+ *    `SIGNUP_FINISH_DAYS` to create an organisation (`/organisation`, `/checkout`) or to join one that invited the
+ *    email (`/join`). Signing up again with the same email, or Send the link again, resumes a waiting request.
+ *  - Creating goes through the tenant bootstrap (the one code path of the CLI and the operator console) on the Free
+ *    plan, the person its active Administrator (their invitation accepted at once with the password chosen), and signs
+ *    them in; the set-up guide opens. ONE Free organisation per person (decision 30): an email that already created a
+ *    Free organisation needs a paid plan (`/checkout`, the fake provider in development) or an operator's approval.
+ *  - A signed-in person (`/v1/auth/new-organisation`): the same step for the email of their sign-in; the new login
+ *    gets the password of the current one (hash copied server side), then the browser session switches there (ED-59).
+ *  - Limits per day, counted from the requests themselves: sign-ups and mails per address and per email;
+ *    organisations created per email and per address (in-app ones too). Refusals are `429` and go to the security log.
  *  - Mails go straight to the mail transport, after the request committed: there is no organisation yet to queue them
  *    under (`mail.send` is per organisation). A failure is logged; the person can send the link again.
  *
@@ -100,6 +140,7 @@ export class SignupService {
     private readonly identity: IdentityDb,
     private readonly passwords: PasswordService,
     private readonly auth: AuthService,
+    private readonly switcher: OrganisationSwitchService,
     private readonly throttle: ThrottleService,
     private readonly securityLog: SecurityLogService,
     private readonly mailer: ControlPlaneMailer,
@@ -190,18 +231,21 @@ export class SignupService {
     }
   }
 
-  /** Organisations created a day per email and per address (decision 30, M6-TOPS-03). */
-  private async assertCreateLimits(row: SignupRow, client: ClientInfo): Promise<void> {
+  /**
+   * Organisations created a day per email and per address (decision 30, M6-TOPS-03): the completed requests that
+   * created one (`plan_key` set; joining an invitation creates none), from the sign-up and from the app alike.
+   */
+  private async assertCreateLimits(email: string, client: ClientInfo): Promise<void> {
     const since = new Date(Date.now() - DAY_MS);
     const ip = client.ip;
     const [counts] = await this.identity.tx(
       (itx) =>
         itx.$queryRaw<Array<{ by_email: number; by_ip: number }>>`
-          select count(*) filter (where email = ${row.email})::int as by_email,
+          select count(*) filter (where email = ${email})::int as by_email,
                  count(*) filter (where ${ip}::inet is not null and ip = ${ip}::inet)::int as by_ip
             from identity.signup_request
-           where status = 'completed' and completed_at > ${since}
-             and (email = ${row.email} or (${ip}::inet is not null and ip = ${ip}::inet))`,
+           where status = 'completed' and plan_key is not null and completed_at > ${since}
+             and (email = ${email} or (${ip}::inet is not null and ip = ${ip}::inet))`,
     );
     const reason =
       (counts?.by_email ?? 0) >= this.config.SIGNUP_ORGS_PER_EMAIL_PER_DAY
@@ -212,7 +256,7 @@ export class SignupService {
     if (reason) {
       await this.securityLog.record({
         eventType: 'throttled',
-        subject: row.email,
+        subject: email,
         client,
         detail: { reason },
       });
@@ -235,7 +279,7 @@ export class SignupService {
 
   async signUp(input: SignupInput, client: ClientInfo) {
     this.assertEnabled();
-    const email = input.email.trim().toLowerCase();
+    const email = lower(input.email);
     // Robots get the same answer and nothing is sent.
     if (input.website && input.website.trim() !== '') {
       await this.robot(email, client, 'signup_honeypot');
@@ -269,21 +313,21 @@ export class SignupService {
 
     const passwordHash = await this.passwords.hash(input.password);
     const token = generateToken();
-    const expiresAt = new Date(Date.now() + this.config.SIGNUP_LINK_HOURS * 3_600_000);
     const now = new Date();
+    const linkEnds = new Date(Date.now() + this.config.SIGNUP_LINK_HOURS * 3_600_000);
     await this.identity.tx(async (itx) => {
-      // A newer sign-up of the same email replaces one that is still waiting for its link.
+      // Signing up again resumes the request still waiting for its link or its second step (a new link, the details
+      // given now; a verified one keeps the time it has left to finish, if longer than the new link's).
       const waiting = await itx.signup_request.findFirst({
         where: { email, status: 'pending', expires_at: { gt: now } },
         orderBy: { created_at: 'desc' },
-        select: { id: true, send_count: true },
+        select: { id: true, send_count: true, expires_at: true },
       });
       const data = {
         display_name: input.display_name.trim(),
-        organisation_name: input.organisation_name.trim(),
         password_hash: passwordHash,
         token_hash: asBytes(hashToken(token)),
-        expires_at: expiresAt,
+        link_opened_at: null,
         last_sent_at: now,
         ip: client.ip,
         user_agent: client.userAgent?.slice(0, 500) ?? null,
@@ -291,23 +335,25 @@ export class SignupService {
       if (waiting) {
         await itx.signup_request.update({
           where: { id: waiting.id },
-          data: { ...data, send_count: waiting.send_count + 1 },
+          data: {
+            ...data,
+            expires_at: waiting.expires_at > linkEnds ? waiting.expires_at : linkEnds,
+            send_count: waiting.send_count + 1,
+          },
           select: { id: true },
         });
       } else {
         const id = uuidv7();
-        await itx.signup_request.create({ data: { id, email, ...data }, select: { id: true } });
+        await itx.signup_request.create({
+          data: { id, email, ...data, expires_at: linkEnds },
+          select: { id: true },
+        });
         await recordFunnel(itx, 'signup_started', { signupId: id });
       }
       // Ended sign-ups do not stay (about 1 in 100 sign-ups clears the old ones).
       if (Math.random() < 0.01) await this.sweep(itx);
     });
-    await this.mailVerification(
-      email,
-      input.display_name.trim(),
-      input.organisation_name.trim(),
-      token,
-    );
+    await this.mailVerification(email, input.display_name.trim(), token);
     return accepted(email);
   }
 
@@ -321,24 +367,36 @@ export class SignupService {
          and coalesce(completed_at, expires_at) < now() - make_interval(days => ${KEEP_ENDED_DAYS})`;
   }
 
+  /**
+   * Send the link again (also "Finish creating your organisation" on the sign-in page): a new link for the newest
+   * request of the email that is still waiting (for its link, its second step, a paid plan or an approval). Always
+   * the same answer.
+   */
   async resend(emailInput: string, client: ClientInfo) {
     this.assertEnabled();
-    const email = emailInput.trim().toLowerCase();
+    const email = lower(emailInput);
     await this.assertSendLimits(email, client);
     const token = generateToken();
     const now = new Date();
+    const linkEnds = new Date(Date.now() + this.config.SIGNUP_LINK_HOURS * 3_600_000);
     const row = await this.identity.tx(async (itx) => {
       const waiting = await itx.signup_request.findFirst({
-        where: { email, status: 'pending', expires_at: { gt: now } },
+        where: {
+          email,
+          status: { in: [...WAITING] },
+          source: 'public',
+          expires_at: { gt: now },
+        },
         orderBy: { created_at: 'desc' },
-        select: { id: true, send_count: true, display_name: true, organisation_name: true },
+        select: { id: true, send_count: true, display_name: true, expires_at: true },
       });
       if (!waiting) return null;
       await itx.signup_request.update({
         where: { id: waiting.id },
         data: {
           token_hash: asBytes(hashToken(token)),
-          expires_at: new Date(Date.now() + this.config.SIGNUP_LINK_HOURS * 3_600_000),
+          link_opened_at: null,
+          expires_at: waiting.expires_at > linkEnds ? waiting.expires_at : linkEnds,
           last_sent_at: now,
           send_count: waiting.send_count + 1,
         },
@@ -346,13 +404,16 @@ export class SignupService {
       });
       return waiting;
     });
-    if (row) await this.mailVerification(email, row.display_name, row.organisation_name, token);
+    if (row) await this.mailVerification(email, row.display_name, token);
     return accepted(email);
   }
 
   // ---------------------------------------------------------------------------- the link's steps
 
-  /** The sign-up of a link (throttled per address like invitation links); 404 / 410 otherwise. */
+  /**
+   * The sign-up of a link (throttled per address like invitation links); 404 / 410 otherwise. The first opening of
+   * a link verifies the email and gives the person `SIGNUP_FINISH_DAYS` to finish the second step.
+   */
   private async byToken(token: string, client: ClientInfo): Promise<SignupRow> {
     const bucket = `signup-token:ip:${client.ip ?? 'unknown'}`;
     const wait = await this.throttle.blockedFor(bucket, TOKEN_ENDPOINT_MAX_PER_IP);
@@ -384,8 +445,7 @@ export class SignupService {
       }
       throw new ApiProblem({
         code: 'token-invalid',
-        detail:
-          'This link is not valid, or the organisation was already created. Sign in, or sign up again.',
+        detail: 'This link is not valid, or it was already used. Sign in, or sign up again.',
       });
     }
     if (row.expires_at.getTime() <= Date.now()) {
@@ -394,18 +454,45 @@ export class SignupService {
         detail: 'This link has expired. Sign up again.',
       });
     }
-    if (!row.verified_at) {
+    if (!row.link_opened_at) {
+      const now = new Date();
+      const finishBy = new Date(Date.now() + this.config.SIGNUP_FINISH_DAYS * DAY_MS);
       await this.identity.tx(async (itx) => {
         const marked = await itx.signup_request.updateMany({
-          where: { id: row.id, verified_at: null },
-          data: { verified_at: new Date() },
+          where: { id: row.id, link_opened_at: null },
+          data: {
+            link_opened_at: now,
+            verified_at: row.verified_at ?? now,
+            expires_at: finishBy > row.expires_at ? finishBy : row.expires_at,
+          },
         });
-        if (marked.count > 0) {
+        if (marked.count > 0 && !row.verified_at) {
           await recordFunnel(itx, 'email_verified', { signupId: row.id });
         }
       });
+      return {
+        ...row,
+        link_opened_at: now,
+        verified_at: row.verified_at ?? now,
+        expires_at: finishBy > row.expires_at ? finishBy : row.expires_at,
+      };
     }
-    return row as SignupRow;
+    return row;
+  }
+
+  /** The verified link's second step: who, the organisation's name when one waits, the open invitations. */
+  async verify(token: string, client: ClientInfo): Promise<CreateOrganisationStepDto> {
+    this.assertEnabled();
+    const row = await this.byToken(token, client);
+    return {
+      email: row.email,
+      display_name: row.display_name,
+      organisation_name: row.organisation_name,
+      approval_requested: row.status === 'approval_requested',
+      checkout_available: this.provider.available,
+      finish_by: row.expires_at.toISOString(),
+      invitations: (await this.openInvitations(row.email)).map(invitationDto),
+    };
   }
 
   /** Whether the email may create one more Free organisation: none yet, or an operator's approval not used. */
@@ -426,72 +513,163 @@ export class SignupService {
     });
   }
 
-  async verify(token: string, client: ClientInfo) {
+  private secondFree(email: string, organisationName: string, asked: boolean): ApiProblem {
+    return new ApiProblem({
+      code: 'second-free-organisation',
+      detail:
+        'You already have a Free organisation. A second one needs a paid plan, or we can approve it for you.',
+      extensions: {
+        email,
+        organisation_name: organisationName,
+        approval_requested: asked,
+        checkout_available: this.provider.available,
+      },
+    });
+  }
+
+  private nameOf(given: string | undefined, row: { organisation_name: string | null }): string {
+    const name = given?.trim() || row.organisation_name;
+    if (!name) {
+      throw problem.validation(
+        [
+          {
+            pointer: '/organisation_name',
+            message: 'Name the organisation.',
+            code: 'required',
+          },
+        ],
+        'The organisation needs a name.',
+      );
+    }
+    return name;
+  }
+
+  /** The second step: the organisation on the Free plan (decision 30 and the daily limits apply). */
+  async createOrganisation(token: string, organisationName: string, client: ClientInfo) {
     this.assertEnabled();
     const row = await this.byToken(token, client);
+    const name = this.nameOf(organisationName, row);
     const allowance = await this.freeAllowance(row.email);
     if (!allowance.allowed) {
       const asked = row.status === 'approval_requested';
-      if (!asked) {
-        await this.identity.tx((itx) =>
-          itx.signup_request.updateMany({
-            where: { id: row.id, status: 'pending' },
-            data: { status: 'needs_approval' },
-          }),
-        );
-      }
-      throw new ApiProblem({
-        code: 'second-free-organisation',
-        detail:
-          'You already have a Free organisation. A second one needs a paid plan, or we can approve it for you.',
-        extensions: {
-          email: row.email,
-          organisation_name: row.organisation_name,
-          approval_requested: asked,
-          checkout_available: this.provider.available,
-        },
-      });
+      await this.identity.tx((itx) =>
+        itx.signup_request.updateMany({
+          where: { id: row.id, status: { in: [...WAITING] } },
+          data: {
+            status: asked ? 'approval_requested' : 'needs_approval',
+            organisation_name: name,
+          },
+        }),
+      );
+      throw this.secondFree(row.email, name, asked);
     }
-    await this.assertCreateLimits(row, client);
-    return this.createOrganisation(row, client, { plan: 'free', approvalId: allowance.approvalId });
+    await this.assertCreateLimits(row.email, client);
+    return this.createFromRequest(row, name, client, {
+      plan: 'free',
+      approvalId: allowance.approvalId,
+    });
   }
 
-  async requestApproval(token: string, client: ClientInfo) {
+  async requestApproval(token: string, organisationName: string | undefined, client: ClientInfo) {
     this.assertEnabled();
     const row = await this.byToken(token, client);
+    const name = this.nameOf(organisationName, row);
     await this.identity.tx((itx) =>
       itx.signup_request.updateMany({
-        where: { id: row.id, status: { in: ['pending', 'needs_approval', 'approval_requested'] } },
-        data: { status: 'approval_requested', approval_requested_at: new Date() },
+        where: { id: row.id, status: { in: [...WAITING] } },
+        data: {
+          status: 'approval_requested',
+          approval_requested_at: new Date(),
+          organisation_name: name,
+          // the request waits for us at least SIGNUP_FINISH_DAYS from now
+          expires_at: new Date(
+            Math.max(
+              row.expires_at.getTime(),
+              Date.now() + this.config.SIGNUP_FINISH_DAYS * DAY_MS,
+            ),
+          ),
+        },
       }),
     );
     return { status: 'approval_requested' as const, email: row.email };
   }
 
-  async checkout(token: string, plan: CardPlanKey, client: ClientInfo) {
+  async checkout(
+    token: string,
+    plan: CardPlanKey,
+    organisationName: string | undefined,
+    client: ClientInfo,
+  ) {
     this.assertEnabled();
     if (!this.provider.available) throw checkoutUnavailable();
     const row = await this.byToken(token, client);
-    await this.assertCreateLimits(row, client);
+    const name = this.nameOf(organisationName, row);
+    await this.assertCreateLimits(row.email, client);
     const paid = await this.provider.checkout({ plan, email: row.email });
-    return this.createOrganisation(row, client, { plan, reference: paid.reference });
+    return this.createFromRequest(row, name, client, { plan, reference: paid.reference });
   }
 
-  /** After an operator approved a second Free organisation: a waiting sign-up of the email gets a fresh link. */
+  /** The second step: join an organisation that invited the verified email; signed in there. */
+  async join(token: string, invitationId: string, client: ClientInfo) {
+    this.assertEnabled();
+    const row = await this.byToken(token, client);
+    const invitation = (await this.openInvitations(row.email)).find((i) => i.id === invitationId);
+    if (!invitation) throw problem.notFound('That invitation is not open any more.');
+    const claimed = await this.claim(row.id, {
+      organisationName: row.organisation_name,
+      plan: null,
+    });
+    if (!claimed) throw this.alreadyUsed();
+    try {
+      const signedIn = await this.auth.acceptProvenInvitation(
+        {
+          tenantId: invitation.tenantId,
+          invitationId: invitation.id,
+          passwordHash: claimed,
+          displayName: row.display_name,
+        },
+        client,
+        true,
+      );
+      await this.forgetSecrets(row.id);
+      return signedIn!;
+    } catch (err) {
+      await this.release(row);
+      this.logger.error(`sign-up ${row.id} could not join: ${String(err)}`);
+      throw err;
+    }
+  }
+
+  /** After an operator approved a second Free organisation: a waiting request of the email is told. */
   async resumeAfterApproval(email: string): Promise<boolean> {
     const token = generateToken();
     const row = await this.identity.tx(async (itx) => {
       const waiting = await itx.signup_request.findFirst({
         where: { email, status: { in: ['needs_approval', 'approval_requested'] } },
         orderBy: { created_at: 'desc' },
-        select: { id: true, display_name: true, organisation_name: true, send_count: true },
+        select: {
+          id: true,
+          display_name: true,
+          organisation_name: true,
+          send_count: true,
+          source: true,
+        },
       });
       if (!waiting) return null;
       await itx.signup_request.update({
         where: { id: waiting.id },
         data: {
-          token_hash: asBytes(hashToken(token)),
-          expires_at: new Date(Date.now() + this.config.SIGNUP_LINK_HOURS * 3_600_000),
+          // Approved: a sign-up waits for its second step again (a fresh link, the name kept); a signed-in person's
+          // request has no link and nothing more to wait for (they create the organisation from the app again).
+          status: waiting.source === 'public' ? 'pending' : 'expired',
+          token_hash: waiting.source === 'public' ? asBytes(hashToken(token)) : null,
+          link_opened_at: null,
+          expires_at: new Date(
+            Date.now() +
+              (waiting.source === 'public'
+                ? this.config.SIGNUP_LINK_HOURS * 3_600_000
+                : this.config.SIGNUP_FINISH_DAYS * DAY_MS),
+          ),
           last_sent_at: new Date(),
           send_count: waiting.send_count + 1,
         },
@@ -500,13 +678,207 @@ export class SignupService {
       return waiting;
     });
     if (!row) return false;
-    await this.mailer.send(email, {
-      title: `Your organisation "${row.organisation_name}" was approved`,
-      body: `Hello ${row.display_name}, we approved a second Free organisation for you. Use the button to create "${row.organisation_name}". The link works for ${this.config.SIGNUP_LINK_HOURS} hours.`,
-      url: this.link(token),
-      ctaLabel: 'Create the organisation',
-    });
+    const organisation = row.organisation_name ?? 'your organisation';
+    if (row.source === 'public') {
+      await this.mailer.send(email, {
+        title: `Your organisation "${organisation}" was approved`,
+        body: `Hello ${row.display_name}, we approved a second Free organisation for you. Use the button to create "${organisation}". The link works for ${this.config.SIGNUP_LINK_HOURS} hours.`,
+        url: this.link(token),
+        ctaLabel: 'Create the organisation',
+      });
+    } else {
+      await this.mailer.send(email, {
+        title: `Your organisation "${organisation}" was approved`,
+        body: `Hello ${row.display_name}, we approved a second Free organisation for you. Sign in and choose Create an organisation in your user menu to create "${organisation}".`,
+        url: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/login`,
+        ctaLabel: 'Sign in',
+      });
+    }
     return true;
+  }
+
+  // ------------------------------------------------------------------- signed in: the same step
+
+  /** The step for a signed-in person: the email of their sign-in, invitations into OTHER organisations. */
+  async inAppStep(auth: AuthContext, client: ClientInfo): Promise<CreateOrganisationStepDto> {
+    this.assertEnabled();
+    this.switcher.assertBrowserSwitchPossible(auth, client);
+    const email = lower(auth.user.email);
+    const waiting = await this.waitingApproval(email);
+    return {
+      email,
+      display_name: auth.user.displayName,
+      organisation_name: waiting?.organisation_name ?? null,
+      approval_requested: waiting?.status === 'approval_requested',
+      checkout_available: this.provider.available,
+      finish_by: null,
+      invitations: (await this.openInvitations(email, auth.tenantId)).map(invitationDto),
+    };
+  }
+
+  /**
+   * A signed-in person creates an organisation (Free, or a paid plan through the checkout): decision 30 and the daily
+   * limits apply as for a sign-up. The new login gets the password of the current one (the hash is copied server
+   * side; nothing is typed again: the live sign-in proves the mailbox owner, as for Switch organisation, ED-59), then
+   * the browser session switches there (a new session that keeps the current one's absolute end; the current one
+   * ends; audited on both sides).
+   */
+  async createInApp(
+    auth: AuthContext,
+    input: { organisation_name: string; plan?: 'free' | CardPlanKey },
+    client: ClientInfo,
+  ) {
+    this.assertEnabled();
+    this.switcher.assertBrowserSwitchPossible(auth, client);
+    const email = lower(auth.user.email);
+    const name = input.organisation_name.trim();
+    const wanted = input.plan ?? 'free';
+    let allowance: { allowed: boolean; approvalId: string | null } | null = null;
+    if (wanted === 'free') {
+      allowance = await this.freeAllowance(email);
+      if (!allowance.allowed) {
+        const waiting = await this.waitingApproval(email);
+        throw this.secondFree(email, name, waiting?.status === 'approval_requested');
+      }
+    } else if (!this.provider.available) {
+      throw checkoutUnavailable();
+    }
+    await this.assertCreateLimits(email, client);
+    const passwordHash = await this.currentPasswordHash(auth);
+    const plan: PlanChoice =
+      wanted === 'free'
+        ? { plan: 'free', approvalId: allowance?.approvalId ?? null }
+        : {
+            plan: wanted,
+            reference: (await this.provider.checkout({ plan: wanted, email })).reference,
+          };
+
+    // The record of the creation: the daily limits and the funnel count it like a sign-up's.
+    const id = uuidv7();
+    const now = new Date();
+    await this.identity.tx((itx) =>
+      itx.signup_request.create({
+        data: {
+          id,
+          email,
+          display_name: auth.user.displayName,
+          organisation_name: name,
+          status: 'completed',
+          source: 'in_app',
+          plan_key: plan.plan,
+          ip: client.ip,
+          user_agent: client.userAgent?.slice(0, 500) ?? null,
+          send_count: 0,
+          expires_at: now,
+          verified_at: now,
+          completed_at: now,
+        },
+        select: { id: true },
+      }),
+    );
+    const holder: { tenantId: string | null } = { tenantId: null };
+    let created: { tenantId: string; slug: string; invitationToken: string };
+    try {
+      created = await this.bootstrapFor(
+        { email, displayName: auth.user.displayName, organisationName: name, signupId: id, plan },
+        holder,
+      );
+      await this.auth.acceptProvenInvitation(
+        {
+          invitationToken: created.invitationToken,
+          passwordHash,
+          displayName: auth.user.displayName,
+        },
+        client,
+        false,
+      );
+    } catch (err) {
+      if (!holder.tenantId) {
+        await this.identity
+          .tx((itx) => itx.signup_request.deleteMany({ where: { id } }))
+          .catch(() => undefined);
+      }
+      this.logger.error(`organisation of ${id} (in the app) failed: ${String(err)}`);
+      throw err;
+    }
+    if (plan.plan === 'free' && plan.approvalId) await this.settleWaiting(email);
+    return this.switcher.switchBrowser(auth, { tenant_slug: created.slug }, client);
+  }
+
+  /** A signed-in person joins an organisation that invited their email; the session switches there. */
+  async joinInApp(auth: AuthContext, invitationId: string, client: ClientInfo) {
+    this.assertEnabled();
+    this.switcher.assertBrowserSwitchPossible(auth, client);
+    const email = lower(auth.user.email);
+    const invitation = (await this.openInvitations(email, auth.tenantId)).find(
+      (i) => i.id === invitationId,
+    );
+    if (!invitation) throw problem.notFound('That invitation is not open any more.');
+    await this.auth.acceptProvenInvitation(
+      {
+        tenantId: invitation.tenantId,
+        invitationId: invitation.id,
+        passwordHash: await this.currentPasswordHash(auth),
+        displayName: auth.user.displayName,
+      },
+      client,
+      false,
+    );
+    return this.switcher.switchBrowser(auth, { tenant_slug: invitation.slug }, client);
+  }
+
+  /**
+   * A signed-in person asks us to approve a second Free organisation: it appears in the operator console like a
+   * sign-up's (no password is kept: approved, they create it from the app). `409` when they may create it now.
+   */
+  async requestApprovalInApp(auth: AuthContext, organisationName: string, client: ClientInfo) {
+    this.assertEnabled();
+    this.switcher.assertBrowserSwitchPossible(auth, client);
+    const email = lower(auth.user.email);
+    if ((await this.freeAllowance(email)).allowed) {
+      throw problem.conflict('You can create a Free organisation now: no approval is needed.');
+    }
+    const name = organisationName.trim();
+    const now = new Date();
+    const until = new Date(Date.now() + this.config.SIGNUP_FINISH_DAYS * DAY_MS);
+    await this.identity.tx(async (itx) => {
+      const waiting = await itx.signup_request.findFirst({
+        where: { email, status: { in: ['needs_approval', 'approval_requested'] } },
+        orderBy: { created_at: 'desc' },
+        select: { id: true },
+      });
+      if (waiting) {
+        await itx.signup_request.update({
+          where: { id: waiting.id },
+          data: {
+            status: 'approval_requested',
+            approval_requested_at: now,
+            organisation_name: name,
+            expires_at: until,
+          },
+          select: { id: true },
+        });
+      } else {
+        await itx.signup_request.create({
+          data: {
+            id: uuidv7(),
+            email,
+            display_name: auth.user.displayName,
+            organisation_name: name,
+            status: 'approval_requested',
+            source: 'in_app',
+            ip: client.ip,
+            user_agent: client.userAgent?.slice(0, 500) ?? null,
+            send_count: 0,
+            expires_at: until,
+            verified_at: now,
+            approval_requested_at: now,
+          },
+          select: { id: true },
+        });
+      }
+    });
+    return { status: 'approval_requested' as const, email };
   }
 
   // ------------------------------------------------------------------------------- the creation
@@ -516,18 +888,123 @@ export class SignupService {
     return `${base}/signup/verify?token=${encodeURIComponent(token)}`;
   }
 
-  private async mailVerification(
-    email: string,
-    name: string,
-    organisation: string,
-    token: string,
-  ): Promise<void> {
+  private async mailVerification(email: string, name: string, token: string): Promise<void> {
     await this.mailer.send(email, {
-      title: `Confirm your email to create "${organisation}"`,
-      body: `Hello ${name}, you asked to create the organisation "${organisation}" in Asset Tracker. Confirm your email address and it is ready in seconds. The link works for ${this.config.SIGNUP_LINK_HOURS} hours. If you did not sign up, ignore this email.`,
+      title: 'Confirm your email for Asset Tracker',
+      body: `Hello ${name}, confirm your email address to finish signing up to Asset Tracker. Then create your organisation, or join one that invited you. The link works for ${this.config.SIGNUP_LINK_HOURS} hours. If you did not sign up, ignore this email.`,
       url: this.link(token),
-      ctaLabel: 'Confirm and create the organisation',
+      ctaLabel: 'Confirm your email',
     });
+  }
+
+  private alreadyUsed(): ApiProblem {
+    return new ApiProblem({
+      code: 'token-invalid',
+      detail: 'This sign-up was already finished. Sign in.',
+    });
+  }
+
+  /** The newest request of the email waiting for a paid plan or an approval. */
+  private waitingApproval(email: string) {
+    return this.identity.tx((itx) =>
+      itx.signup_request.findFirst({
+        where: {
+          email,
+          status: { in: ['needs_approval', 'approval_requested'] },
+          expires_at: { gt: new Date() },
+        },
+        orderBy: { created_at: 'desc' },
+        select: { organisation_name: true, status: true },
+      }),
+    );
+  }
+
+  /** A waiting request of the email ends once an approval was used by an organisation created in the app. */
+  private async settleWaiting(email: string): Promise<void> {
+    await this.identity.tx((itx) =>
+      itx.signup_request.updateMany({
+        where: { email, status: { in: ['needs_approval', 'approval_requested'] } },
+        data: { status: 'expired', password_hash: null, token_hash: null },
+      }),
+    );
+  }
+
+  /** The password hash of the caller's current login (a session always has one: invitation or reset). */
+  private async currentPasswordHash(auth: AuthContext): Promise<string> {
+    const credential = await this.identity.tx((itx) =>
+      itx.credential.findUnique({
+        where: { tenant_id_user_id: { tenant_id: auth.tenantId, user_id: auth.userId } },
+        select: { password_hash: true },
+      }),
+    );
+    if (!credential) {
+      throw problem.forbidden('Your sign-in has no password to carry over. Set a password first.');
+    }
+    return credential.password_hash;
+  }
+
+  /**
+   * The open invitations of an email: a login of the email (`login_identity`) in an active organisation whose user
+   * is still invited, with a pending invitation that has not expired and a live link. Read on the sign-in pool, then
+   * in each organisation's own transaction (RLS); the caller's own organisation is left out.
+   */
+  private async openInvitations(email: string, exceptTenantId?: string): Promise<OpenInvitation[]> {
+    const logins = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<Array<{ tenant_id: string; user_id: string; slug: string }>>`
+        select li.tenant_id::text as tenant_id, li.user_id::text as user_id, td.slug
+          from identity.login_identity li
+          join identity.tenant_directory td on td.tenant_id = li.tenant_id
+         where li.email_lower = ${email} and li.status = 'active' and td.status = 'active'
+           and not exists (select 1 from identity.credential c
+                            where c.tenant_id = li.tenant_id and c.user_id = li.user_id)
+         order by td.created_at`,
+    );
+    const found: OpenInvitation[] = [];
+    for (const login of logins) {
+      if (login.tenant_id === exceptTenantId) continue;
+      const open = await this.tenancy.withTenantTx(
+        { tenantId: login.tenant_id, locationScope: null },
+        async (trx) => {
+          const user = await trx.user_account.findUnique({
+            where: { id: login.user_id },
+            select: { status: true, archived_at: true },
+          });
+          if (!user || user.archived_at || user.status !== 'invited') return null;
+          const invitation = await trx.invitation.findFirst({
+            where: { user_id: login.user_id, status: 'pending', expires_at: { gt: new Date() } },
+            orderBy: { created_at: 'desc' },
+            select: { id: true, expires_at: true, role: { select: { name: true } } },
+          });
+          if (!invitation) return null;
+          const tenant = await trx.tenant.findUnique({
+            where: { id: login.tenant_id },
+            select: { name: true },
+          });
+          return { invitation, name: tenant?.name ?? login.slug };
+        },
+      );
+      if (!open) continue;
+      const live = await this.identity.tx((itx) =>
+        itx.invitation_token.count({
+          where: {
+            tenant_id: login.tenant_id,
+            invitation_id: open.invitation.id,
+            expires_at: { gt: new Date() },
+          },
+        }),
+      );
+      if (live === 0) continue;
+      found.push({
+        id: open.invitation.id,
+        tenantId: login.tenant_id,
+        slug: login.slug,
+        organisation_name: open.name,
+        role_name: open.invitation.role.name,
+        expires_at: open.invitation.expires_at,
+      });
+    }
+    return found.sort((a, b) => a.organisation_name.localeCompare(b.organisation_name));
   }
 
   /** A slug nobody has: the name's, else the name's with a short random tail. */
@@ -552,108 +1029,155 @@ export class SignupService {
   }
 
   /**
-   * Creates the organisation of a verified sign-up: claims the request (one organisation per link, even for a double
-   * click), bootstraps the tenant, writes its plan row, accepts the owner's invitation with the password chosen and
-   * signs them in.
+   * Claims a waiting request (one organisation or one join per link, even for a double click): completed, with the
+   * organisation's name and plan when it creates one. The password hash it holds, or null when it was taken.
    */
-  private async createOrganisation(
-    row: SignupRow,
-    client: ClientInfo,
-    plan: { plan: 'free'; approvalId: string | null } | { plan: CardPlanKey; reference: string },
-  ) {
-    const claimed = await this.identity.tx(async (itx) => {
-      const rows = await itx.$queryRaw<Array<{ password_hash: string | null }>>`
-        update identity.signup_request set status = 'completed', completed_at = now()
-         where id = ${row.id}::uuid and status in ('pending','needs_approval','approval_requested')
-        returning password_hash`;
-      return rows[0] ?? null;
-    });
-    if (!claimed?.password_hash) {
-      throw new ApiProblem({
-        code: 'token-invalid',
-        detail: 'This organisation was already created. Sign in.',
-      });
-    }
-    let tenantId: string | null = null;
-    try {
-      let result: Awaited<ReturnType<typeof bootstrapTenant>> | null = null;
-      for (let attempt = 0; attempt < 3 && !result?.created; attempt++) {
-        result = await bootstrapTenant(
-          { tenancy: this.tenancy, identity: this.identity },
-          {
-            name: row.organisation_name,
-            adminEmail: row.email,
-            adminName: row.display_name,
-            slug: await this.freeSlug(row.organisation_name),
-          },
-        );
-      }
-      if (!result?.created || !result.invitationToken) {
-        throw new Error('could not create the organisation (no free slug)');
-      }
-      tenantId = result.tenantId;
-      const createdId = result.tenantId;
-      await this.identity.tx(async (itx) => {
-        if (plan.plan === 'free') {
-          await itx.tenant_plan.create({
-            data: {
-              tenant_id: createdId,
-              plan_key: 'free',
-              payment: 'none',
-              signup_email: row.email,
-              updated_by: 'signup',
-            },
-            select: { tenant_id: true },
-          });
-          if (plan.approvalId) {
-            await itx.free_org_approval.updateMany({
-              where: { id: plan.approvalId, used_at: null },
-              data: { used_at: new Date(), used_tenant_id: createdId },
-            });
-          }
-        } else {
-          await writeCardPlan(itx, createdId, plan.plan, plan.reference, 'signup', row.email);
-          await recordFunnel(itx, 'checkout_completed', { signupId: row.id, tenantId: createdId });
-        }
-        await itx.signup_request.update({
-          where: { id: row.id },
-          data: { tenant_id: createdId, plan_key: plan.plan },
-          select: { id: true },
-        });
-        await recordFunnel(itx, 'organisation_created', { signupId: row.id, tenantId: createdId });
-      });
-      this.entitlements.invalidate(createdId);
-      const signedIn = await this.auth.acceptSignupInvitation(
-        {
-          token: result.invitationToken,
-          passwordHash: claimed.password_hash,
-          displayName: row.display_name,
-        },
-        client,
-      );
-      await this.identity.tx((itx) =>
+  private async claim(
+    id: string,
+    what: { organisationName: string | null; plan: string | null },
+  ): Promise<string | null> {
+    const rows = await this.identity.tx(
+      (itx) => itx.$queryRaw<Array<{ password_hash: string | null }>>`
+        update identity.signup_request
+           set status = 'completed', completed_at = now(),
+               organisation_name = ${what.organisationName}, plan_key = ${what.plan}
+         where id = ${id}::uuid and status in ('pending','needs_approval','approval_requested')
+        returning password_hash`,
+    );
+    return rows[0]?.password_hash ?? null;
+  }
+
+  /** Nothing was created: the link works again. */
+  private async release(row: SignupRow): Promise<void> {
+    await this.identity
+      .tx((itx) =>
         itx.signup_request.update({
           where: { id: row.id },
-          data: { password_hash: null, token_hash: null },
+          data: { status: row.status, completed_at: null, plan_key: null, tenant_id: null },
           select: { id: true },
         }),
+      )
+      .catch(() => undefined);
+  }
+
+  private async forgetSecrets(id: string): Promise<void> {
+    await this.identity.tx((itx) =>
+      itx.signup_request.update({
+        where: { id },
+        data: { password_hash: null, token_hash: null },
+        select: { id: true },
+      }),
+    );
+  }
+
+  /**
+   * The organisation itself: the tenant bootstrap (the one code path of the CLI and the console), its plan row (Free
+   * with the email for decision 30, or the card plan of a checkout), the request pointed at it, the funnel. The new
+   * tenant's id goes into `holder` as soon as it exists.
+   */
+  private async bootstrapFor(
+    input: {
+      email: string;
+      displayName: string;
+      organisationName: string;
+      signupId: string;
+      plan: PlanChoice;
+    },
+    holder: { tenantId: string | null },
+  ): Promise<{ tenantId: string; slug: string; invitationToken: string }> {
+    let result: Awaited<ReturnType<typeof bootstrapTenant>> | null = null;
+    for (let attempt = 0; attempt < 3 && !result?.created; attempt++) {
+      result = await bootstrapTenant(
+        { tenancy: this.tenancy, identity: this.identity },
+        {
+          name: input.organisationName,
+          adminEmail: input.email,
+          adminName: input.displayName,
+          slug: await this.freeSlug(input.organisationName),
+        },
       );
-      return signedIn;
+    }
+    if (!result?.created || !result.invitationToken) {
+      throw new Error('could not create the organisation (no free slug)');
+    }
+    holder.tenantId = result.tenantId;
+    const tenantId = result.tenantId;
+    const plan = input.plan;
+    await this.identity.tx(async (itx) => {
+      if (plan.plan === 'free') {
+        await itx.tenant_plan.create({
+          data: {
+            tenant_id: tenantId,
+            plan_key: 'free',
+            payment: 'none',
+            signup_email: input.email,
+            updated_by: 'signup',
+          },
+          select: { tenant_id: true },
+        });
+        if (plan.approvalId) {
+          await itx.free_org_approval.updateMany({
+            where: { id: plan.approvalId, used_at: null },
+            data: { used_at: new Date(), used_tenant_id: tenantId },
+          });
+        }
+      } else {
+        await writeCardPlan(itx, tenantId, plan.plan, plan.reference, 'signup', input.email);
+        await recordFunnel(itx, 'checkout_completed', { signupId: input.signupId, tenantId });
+      }
+      await itx.signup_request.update({
+        where: { id: input.signupId },
+        data: { tenant_id: tenantId, plan_key: plan.plan },
+        select: { id: true },
+      });
+      await recordFunnel(itx, 'organisation_created', { signupId: input.signupId, tenantId });
+    });
+    this.entitlements.invalidate(tenantId);
+    return { tenantId, slug: result.slug, invitationToken: result.invitationToken };
+  }
+
+  /** A verified request's organisation: created, the owner's invitation accepted with the password chosen, signed in. */
+  private async createFromRequest(
+    row: SignupRow,
+    organisationName: string,
+    client: ClientInfo,
+    plan: PlanChoice,
+  ) {
+    const passwordHash = await this.claim(row.id, { organisationName, plan: plan.plan });
+    if (!passwordHash) throw this.alreadyUsed();
+    const holder: { tenantId: string | null } = { tenantId: null };
+    try {
+      const created = await this.bootstrapFor(
+        {
+          email: row.email,
+          displayName: row.display_name,
+          organisationName,
+          signupId: row.id,
+          plan,
+        },
+        holder,
+      );
+      const signedIn = await this.auth.acceptProvenInvitation(
+        { invitationToken: created.invitationToken, passwordHash, displayName: row.display_name },
+        client,
+        true,
+      );
+      await this.forgetSecrets(row.id);
+      return signedIn!;
     } catch (err) {
       // Nothing was created (or the plan row could not be written): the link works again.
-      if (!tenantId) {
-        await this.identity
-          .tx((itx) =>
-            itx.signup_request.update({
-              where: { id: row.id },
-              data: { status: row.status, completed_at: null },
-              select: { id: true },
-            }),
-          )
-          .catch(() => undefined);
-      }
+      if (!holder.tenantId) await this.release(row);
       this.logger.error(`sign-up ${row.id} failed: ${String(err)}`);
       throw err;
     }
   }
+}
+
+function invitationDto(i: OpenInvitation) {
+  return {
+    id: i.id,
+    organisation_name: i.organisation_name,
+    role_name: i.role_name,
+    expires_at: i.expires_at.toISOString(),
+  };
 }

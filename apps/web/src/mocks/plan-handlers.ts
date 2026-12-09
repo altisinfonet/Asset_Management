@@ -1,22 +1,21 @@
 import type { components } from '@assettracker/api-client';
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import {
-  MOCK_BREACHED_PASSWORD,
-  MOCK_FRESH_TENANT,
-  MOCK_SIGNUP_TOKENS,
-  MOCK_SIGNUP_TOO_MANY,
-} from './fixtures';
+import { MOCK_BREACHED_PASSWORD, MOCK_SIGNUP_TOKENS, MOCK_SIGNUP_TOO_MANY } from './fixtures';
 import { problem, requireSession } from './http';
+import type { SwitchOrganisationResponse } from '@/lib/auth/types';
 import { licenseData } from './license-handlers';
+import { markNewOrganisation } from './onboarding-handlers';
 import { registry } from './registry-state';
-import { onMockReset, updateState, type MockUser } from './state';
+import { findUser, loadState, onMockReset, updateState, type MockUser } from './state';
 import { newId } from './state';
 import { startSession } from './handlers';
 
 /**
- * Mock of plans and self-service sign-up (ED-77, ED-78; openapi `getOrganisationPlan`,
- * `checkoutOrganisationPlan`, `getSignupStatus`, `signUp`, `resendSignupVerification`, `verifySignup`,
- * `requestSignupApproval`, `checkoutSignup`). The mock organisation is on Pro, like the demo organisations of
+ * Mock of plans and self-service sign-up (ED-77, ED-78 and its amendment of 2026-12-09; openapi
+ * `getOrganisationPlan`, `checkoutOrganisationPlan`, `getSignupStatus`, `signUp`,
+ * `resendSignupVerification`, `verifySignup`, `createSignupOrganisation`, `joinSignupInvitation`,
+ * `requestSignupApproval`, `checkoutSignup`, and a signed-in person's `getNewOrganisationStep`,
+ * `createNewOrganisation`, `joinNewOrganisationInvitation`, `requestNewOrganisationApproval`). The mock organisation is on Pro, like the demo organisations of
  * the seed (ED-77: there is no exemption; Free has no site limits, which the demo data uses), unless
  * a test or the developer sets a plan in `localStorage['at-mock-plan']`:
  *
@@ -27,9 +26,12 @@ import { startSession } from './handlers';
  *
  * `assetsInUse` stands for the active assets in use (the seeded registry has about 200), so the screens show a
  * Free plan near or at its own limit (250) whatever the registry holds; the limit is always the plan's. Sign-up
- * links: `signup-valid` creates the organisation (signs in as its owner), `signup-second` answers
- * `403 second-free-organisation`, `signup-expired` `410`, anything else `404`. The email
- * `toomany@example.org` answers `429`. Mock-only.
+ * links open the step: `signup-valid` (creating signs in as the new organisation's owner),
+ * `signup-invited` (an invitation into Oak Valley School first; Join signs in there), `signup-second`
+ * (creating answers `403 second-free-organisation`), `signup-expired` `410`, anything else `404`. The
+ * email `toomany@example.org` answers `429`. Signed in, the step lists the same invitation; the first
+ * Free organisation created there succeeds and switches to it, a second answers `403
+ * second-free-organisation`. Mock-only.
  */
 type OrganisationPlan = components['schemas']['OrganisationPlan'];
 type PlanKey = OrganisationPlan['plan']['key'];
@@ -55,10 +57,26 @@ interface MockPlanState {
   /** Sign-up links already used to create an organisation. */
   usedSignupTokens?: string[];
   approvalRequested?: boolean;
+  /** The organisation a `signup-second` link was refused for. */
+  secondName?: string;
+  /** Signed in: a Free organisation was created from the app; the next one is refused. */
+  inAppFreeUsed?: boolean;
+  /** Signed in: the organisation we were asked to approve. */
+  inAppWaiting?: string;
+  /** Signed in: the invitation was joined. */
+  inAppJoined?: boolean;
 }
 
 const KEY = 'at-mock-plan';
 const SECOND_ORGANISATION = 'Hillside Primary';
+const SIGNUP_EMAIL = 'ana.silva@example.org';
+/** The open invitation of the mock: Oak Valley School invited the email. */
+const OAK_INVITATION = {
+  id: '0190a6b2-0000-7000-8000-00000000a0a1',
+  organisation_name: 'Oak Valley School',
+  role_name: 'Viewer',
+  expires_at: '2026-12-16T09:00:00.000Z',
+} as const;
 
 function load(): MockPlanState {
   try {
@@ -256,9 +274,10 @@ function closed(): Response | null {
     : null;
 }
 
-/** The organisation of a sign-up link exists: its owner is signed in (the set-up guide opens). */
-function createOrganisation(token: string) {
+/** The organisation of a sign-up link exists (or was joined): its owner is signed in (the set-up guide opens). */
+function createOrganisation(token: string, organisationName: string, joined = false) {
   const state = load();
+  if (!joined) markNewOrganisation(organisationName);
   save({ ...state, usedSignupTokens: [...(state.usedSignupTokens ?? []), token] });
   const user: MockUser = {
     id: newId('user'),
@@ -267,7 +286,7 @@ function createOrganisation(token: string) {
     role: 'tenant_admin',
     permissions: ['*'],
     mfa: false,
-    tenantName: MOCK_FRESH_TENANT,
+    tenantName: organisationName,
   };
   updateState((s) => {
     s.users[user.email] = user;
@@ -283,11 +302,78 @@ function tokenProblem(token: unknown): Response | null {
   if (
     typeof token !== 'string' ||
     used.includes(token) ||
-    (token !== MOCK_SIGNUP_TOKENS.valid && token !== MOCK_SIGNUP_TOKENS.second)
+    (token !== MOCK_SIGNUP_TOKENS.valid &&
+      token !== MOCK_SIGNUP_TOKENS.second &&
+      token !== MOCK_SIGNUP_TOKENS.invited)
   ) {
     return problem(404, 'token-invalid', 'Token invalid', { detail: 'The link is not valid.' });
   }
   return null;
+}
+
+function nameOf(body: Body | null, fallback?: string): string | Response {
+  const name = typeof body?.organisation_name === 'string' ? body.organisation_name.trim() : '';
+  if (name) return name;
+  if (fallback) return fallback;
+  return problem(422, 'validation', 'Validation failed', {
+    errors: [
+      {
+        pointer: '/organisation_name',
+        message: 'Enter the name of your organisation.',
+        code: 'required',
+      },
+    ],
+  });
+}
+
+function secondFree(organisation: string, asked: boolean): Response {
+  return problem(403, 'second-free-organisation', 'A second Free organisation', {
+    detail: 'This email already created a Free organisation.',
+    extensions: {
+      email: SIGNUP_EMAIL,
+      organisation_name: organisation,
+      approval_requested: asked,
+      checkout_available: !currentPlan().noCheckout,
+    },
+  });
+}
+
+/** Signed in: the session moves to the new (or joined) organisation, like a switch. */
+function switchTo(email: string, organisationName: string, status = 200): Response {
+  const csrf = newId('csrf');
+  const current = findUser(email);
+  updateState((state) => {
+    if (current) state.users[email] = { ...current, tenantName: organisationName };
+    state.session = {
+      id: newId('sess'),
+      email,
+      csrf,
+      mfaVerified: false,
+      limited: false,
+      createdAt: new Date().toISOString(),
+    };
+  });
+  const user = findUser(email)!;
+  const slug = organisationName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return HttpResponse.json<SwitchOrganisationResponse>(
+    {
+      status: 'authenticated',
+      csrf_token: csrf,
+      user: {
+        id: user.id,
+        email: user.email,
+        display_name: user.display_name,
+        status: 'active',
+        role_assignments: [],
+        mfa_enabled: false,
+      },
+      tenant: { slug, name: organisationName },
+    },
+    { status },
+  );
 }
 
 export const planHandlers: HttpHandler[] = [
@@ -339,12 +425,6 @@ export const planHandlers: HttpHandler[] = [
       errors.push({ pointer: '/display_name', message: 'Enter your name.', code: 'required' });
     if (!EMAIL.test(email))
       errors.push({ pointer: '/email', message: 'Enter a valid email address.', code: 'format' });
-    if (!String(body.organisation_name ?? '').trim())
-      errors.push({
-        pointer: '/organisation_name',
-        message: 'Enter the name of your organisation.',
-        code: 'required',
-      });
     const password = typeof body.password === 'string' ? body.password : '';
     if (password.length < 12)
       errors.push({
@@ -387,18 +467,46 @@ export const planHandlers: HttpHandler[] = [
     const body = await readBody(request);
     const bad = tokenProblem(body?.token);
     if (bad) return bad;
+    const state = load();
+    const second = body?.token === MOCK_SIGNUP_TOKENS.second;
+    return HttpResponse.json({
+      email: SIGNUP_EMAIL,
+      display_name: 'Ana Silva',
+      organisation_name: second ? (state.secondName ?? null) : null,
+      approval_requested: second && (state.approvalRequested ?? false),
+      checkout_available: !currentPlan().noCheckout,
+      finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+      invitations: body?.token === MOCK_SIGNUP_TOKENS.invited ? [OAK_INVITATION] : [],
+    });
+  }),
+
+  http.post('/v1/signup/organisation', async ({ request }) => {
+    const refused = closed();
+    if (refused) return refused;
+    const body = await readBody(request);
+    const bad = tokenProblem(body?.token);
+    if (bad) return bad;
+    const name = nameOf(body);
+    if (typeof name !== 'string') return name;
     if (body?.token === MOCK_SIGNUP_TOKENS.second) {
-      return problem(403, 'second-free-organisation', 'A second Free organisation', {
-        detail: 'This email already created a Free organisation.',
-        extensions: {
-          email: 'ana.silva@example.org',
-          organisation_name: SECOND_ORGANISATION,
-          approval_requested: load().approvalRequested ?? false,
-          checkout_available: !currentPlan().noCheckout,
-        },
+      save({ ...load(), secondName: name });
+      return secondFree(name, load().approvalRequested ?? false);
+    }
+    return createOrganisation(String(body?.token), name);
+  }),
+
+  http.post('/v1/signup/join', async ({ request }) => {
+    const refused = closed();
+    if (refused) return refused;
+    const body = await readBody(request);
+    const bad = tokenProblem(body?.token);
+    if (bad) return bad;
+    if (body?.token !== MOCK_SIGNUP_TOKENS.invited || body.invitation_id !== OAK_INVITATION.id) {
+      return problem(404, 'not-found', 'Not found', {
+        detail: 'That invitation is not open any more.',
       });
     }
-    return createOrganisation(String(body?.token));
+    return createOrganisation(String(body.token), OAK_INVITATION.organisation_name, true);
   }),
 
   http.post('/v1/signup/approval-request', async ({ request }) => {
@@ -407,9 +515,11 @@ export const planHandlers: HttpHandler[] = [
     const body = await readBody(request);
     const bad = tokenProblem(body?.token);
     if (bad) return bad;
-    save({ ...load(), approvalRequested: true });
+    const name = nameOf(body, load().secondName ?? SECOND_ORGANISATION);
+    if (typeof name !== 'string') return name;
+    save({ ...load(), approvalRequested: true, secondName: name });
     return HttpResponse.json(
-      { status: 'approval_requested', email: 'ana.silva@example.org' },
+      { status: 'approval_requested', email: SIGNUP_EMAIL },
       { status: 202 },
     );
   }),
@@ -428,6 +538,78 @@ export const planHandlers: HttpHandler[] = [
         errors: [{ pointer: '/plan', message: 'Choose starter or pro.', code: 'enum' }],
       });
     }
-    return createOrganisation(String(body.token));
+    const name = nameOf(body, load().secondName ?? SECOND_ORGANISATION);
+    if (typeof name !== 'string') return name;
+    return createOrganisation(String(body.token), name);
+  }),
+
+  // ---- a signed-in person's Create an organisation (ED-78, 2026-12-09)
+  http.get('/v1/auth/new-organisation', ({ request }) => {
+    const guard = requireSession(request);
+    if (!guard.ok) return guard.response;
+    const refused = closed();
+    if (refused) return refused;
+    const state = load();
+    const session = loadState().session!;
+    const user = findUser(session.email);
+    return HttpResponse.json({
+      email: session.email,
+      display_name: user?.display_name ?? session.email,
+      organisation_name: state.inAppWaiting ?? null,
+      approval_requested: state.inAppWaiting !== undefined,
+      checkout_available: !currentPlan().noCheckout,
+      finish_by: null,
+      invitations: state.inAppJoined ? [] : [OAK_INVITATION],
+    });
+  }),
+
+  http.post('/v1/auth/new-organisation', async ({ request }) => {
+    const guard = requireSession(request, { mutation: true });
+    if (!guard.ok) return guard.response;
+    const refused = closed();
+    if (refused) return refused;
+    const body = await readBody(request);
+    const name = nameOf(body);
+    if (typeof name !== 'string') return name;
+    const plan = body?.plan ?? 'free';
+    const state = load();
+    if (plan === 'free') {
+      if (state.inAppFreeUsed) return secondFree(name, state.inAppWaiting === name);
+      save({ ...state, inAppFreeUsed: true });
+    } else if (currentPlan().noCheckout) {
+      return problem(403, 'checkout-unavailable', 'Checkout unavailable');
+    }
+    markNewOrganisation(name);
+    return switchTo(loadState().session!.email, name, 201);
+  }),
+
+  http.post('/v1/auth/new-organisation/join', async ({ request }) => {
+    const guard = requireSession(request, { mutation: true });
+    if (!guard.ok) return guard.response;
+    const refused = closed();
+    if (refused) return refused;
+    const body = await readBody(request);
+    if (load().inAppJoined || body?.invitation_id !== OAK_INVITATION.id) {
+      return problem(404, 'not-found', 'Not found', {
+        detail: 'That invitation is not open any more.',
+      });
+    }
+    save({ ...load(), inAppJoined: true });
+    return switchTo(loadState().session!.email, OAK_INVITATION.organisation_name);
+  }),
+
+  http.post('/v1/auth/new-organisation/approval-request', async ({ request }) => {
+    const guard = requireSession(request, { mutation: true });
+    if (!guard.ok) return guard.response;
+    const refused = closed();
+    if (refused) return refused;
+    const body = await readBody(request);
+    const name = nameOf(body);
+    if (typeof name !== 'string') return name;
+    save({ ...load(), inAppWaiting: name });
+    return HttpResponse.json(
+      { status: 'approval_requested', email: loadState().session!.email },
+      { status: 202 },
+    );
   }),
 ];

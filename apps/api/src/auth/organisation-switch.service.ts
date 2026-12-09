@@ -208,6 +208,21 @@ export class OrganisationSwitchService {
     };
   }
 
+  /**
+   * ED-78 (2026-12-09): checked BEFORE a signed-in person's new organisation is created or an invitation is joined
+   * from the app (both end in `switchBrowser`): a browser session, and not an organisation's own hostname.
+   */
+  assertBrowserSwitchPossible(auth: AuthContext, client: ClientInfo): void {
+    if (auth.method !== 'session' || !auth.sessionId || !auth.session) {
+      throw problem.forbidden('Creating or joining an organisation here needs a browser session.');
+    }
+    if (this.hostSlug(client)) {
+      throw problem.forbidden(
+        "Creating or joining another organisation is not available on an organisation's own web address. Use the main address.",
+      );
+    }
+  }
+
   // ------------------------------------------------------------------------------- internals
 
   /**

@@ -2,7 +2,13 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import { ControlPlaneService } from '../control-plane/index.js';
 import type { AppConfig } from '../config/env.js';
-import { IdentityDb, IdentityLookupService, generateToken, hashToken } from '../identity/index.js';
+import {
+  IdentityDb,
+  IdentityLookupService,
+  type InvitationTokenLookupResult,
+  generateToken,
+  hashToken,
+} from '../identity/index.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
 import { asBytes, TenancyService, type Tx } from '../tenancy/index.js';
@@ -805,6 +811,14 @@ export class AuthService {
       await this.failToken(ipBucket, 'invitation_token_invalid', client);
       throw authProblem.invitationNotFound();
     }
+    return this.loadInvitation(found, ipBucket, client);
+  }
+
+  private async loadInvitation(
+    found: InvitationTokenLookupResult,
+    ipBucket: string,
+    client: ClientInfo,
+  ) {
     const detail = await this.tenancy.withTenantTx({ tenantId: found.tenantId }, async (trx) => {
       const invitation = await trx.invitation.findUnique({
         where: { id: found.invitationId },
@@ -849,7 +863,13 @@ export class AuthService {
     const violation = await this.passwords.validate(body.password);
     if (violation) throw problem.validation([this.fieldError(violation)]);
     const passwordHash = await this.passwords.hash(body.password);
-    return this.completeInvitation(d, passwordHash, body.display_name, client, 'invitation');
+    return (await this.completeInvitation(
+      d,
+      passwordHash,
+      body.display_name,
+      client,
+      'invitation',
+    ))!;
   }
 
   /**
@@ -862,7 +882,57 @@ export class AuthService {
     client: ClientInfo,
   ): Promise<AuthResult<LoginResponseDto>> {
     const d = await this.resolveInvitation(input.token, client);
-    return this.completeInvitation(d, input.passwordHash, input.displayName, client, 'signup');
+    return (await this.completeInvitation(
+      d,
+      input.passwordHash,
+      input.displayName,
+      client,
+      'signup',
+      true,
+    ))!;
+  }
+
+  /**
+   * ED-78 (2026-12-09): an invitation accepted for a person whose email is already proven, without its link: a
+   * verified sign-up joining an organisation that invited them, a signed-in person's new organisation (its owner
+   * invitation) or an invitation they join from the app. By the owner invitation's token of a bootstrap, or by
+   * `tenantId` + `invitationId` (an invitation found for the proven email). The password hash is the one chosen at
+   * sign-up or the one of the person's current login. `signIn` false: the login is ready but no session is opened
+   * (the caller switches to it, ED-59).
+   */
+  async acceptProvenInvitation(
+    input:
+      | { invitationToken: string; passwordHash: string; displayName: string }
+      | { tenantId: string; invitationId: string; passwordHash: string; displayName: string },
+    client: ClientInfo,
+    signIn: boolean,
+  ): Promise<AuthResult<LoginResponseDto> | null> {
+    let d: Awaited<ReturnType<AuthService['resolveInvitation']>>;
+    if ('invitationToken' in input) {
+      d = await this.resolveInvitation(input.invitationToken, client);
+    } else {
+      const row = await this.identityDb.tx((itx) =>
+        itx.invitation_token.findFirst({
+          where: { tenant_id: input.tenantId, invitation_id: input.invitationId },
+          orderBy: { expires_at: 'desc' },
+          select: { tenant_id: true, invitation_id: true, expires_at: true },
+        }),
+      );
+      if (!row) throw authProblem.invitationNotFound();
+      d = await this.loadInvitation(
+        { tenantId: row.tenant_id, invitationId: row.invitation_id, expiresAt: row.expires_at },
+        `invite:ip:${client.ip ?? 'unknown'}`,
+        client,
+      );
+    }
+    return this.completeInvitation(
+      d,
+      input.passwordHash,
+      input.displayName,
+      client,
+      'signup',
+      signIn,
+    );
   }
 
   private async completeInvitation(
@@ -871,7 +941,8 @@ export class AuthService {
     displayName: string,
     client: ClientInfo,
     method: 'invitation' | 'signup',
-  ): Promise<AuthResult<LoginResponseDto>> {
+    signIn = true,
+  ): Promise<AuthResult<LoginResponseDto> | null> {
     const body = { display_name: displayName };
     const tenantId = d.found.tenantId;
 
@@ -895,12 +966,14 @@ export class AuthService {
           entityId: user.id,
           meta: { invitation_id: d.invitation.id },
         });
-        await this.audit.write(trx, {
-          action: 'auth.login.succeeded',
-          entityType: 'user',
-          entityId: user.id,
-          meta: { method, session_id: sessionId },
-        });
+        if (signIn) {
+          await this.audit.write(trx, {
+            action: 'auth.login.succeeded',
+            entityType: 'user',
+            entityId: user.id,
+            meta: { method, session_id: sessionId },
+          });
+        }
         // ED-61: the sign-in side last, in one transaction of the sign-in pool: the password, the email lookup,
         // the spent link and the first session commit together, after every tenant check and audit row.
         const session = await this.identityDb.tx(async (itx) => {
@@ -919,6 +992,7 @@ export class AuthService {
             update: { status: 'active' },
           });
           await itx.invitation_token.deleteMany({ where: { invitation_id: d.invitation.id } });
+          if (!signIn) return null;
           return this.sessions.create(itx, {
             id: sessionId,
             tenantId,
@@ -931,6 +1005,7 @@ export class AuthService {
         return { session, user, grants };
       },
     );
+    if (!outcome.session) return null;
     return {
       body: {
         status: 'authenticated',

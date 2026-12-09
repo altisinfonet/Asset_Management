@@ -177,7 +177,7 @@ Generated from the root `x-problem-codes` of the contract: **67 codes**. Branch 
 | 403       | `plan-feature`                   | The organisation's plan does not include this module or feature (extension members `feature` and `plan`); for example limiting a person to a site needs Starter or higher.                                                                                                                                                                                                                                                                                                                                     |
 | 403       | `plan-limit-reached`             | The organisation's plan allows no more of this: active assets (retired, disposed and archived assets never count), login accounts or software licences. Nothing was created. Extension members: `limit_type` (`assets`, `users`, `licenses`), `limit`, `current`, `plan` and `upgrade_url`. Reading, exporting, checking in, retiring and archiving always work at the limit.                                                                                                                                  |
 | 403       | `reauth-failed`                  | The password or TOTP code sent to re-authenticate a sensitive action is wrong.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| 403       | `second-free-organisation`       | This verified email already created a Free organisation (one Free organisation per person, plan decision 30): the new one needs a paid plan or our approval. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`.                                                                                                                                                                                                                                                      |
+| 403       | `second-free-organisation`       | This verified email already created a Free organisation (one Free organisation per person, plan decision 30), by sign-up or by Create an organisation in the app: the new one needs a paid plan or our approval. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`.                                                                                                                                                                                                  |
 | 403       | `signup-disabled`                | Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 403       | `tenant-inactive`                | The organisation is suspended or being deleted (ED-58): a sign-in whose password was right, and every request of a session, API key or phone token of it (the credential is kept; a reactivation lets it in again). Only sign-out (`POST /v1/auth/logout`) still works for a browser session or phone, and `GET /v1/auth/me` of a browser session adds the extension member `csrf_token` (the session's CSRF token, which sign-out needs). Detail: "This workspace is not active. Contact your administrator." |
 | 404       | `invitation-not-found`           | The invitation token is unknown, already accepted or revoked.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -400,7 +400,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **315 operations on 227 paths in 34 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **321 operations on 232 paths in 34 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -408,31 +408,35 @@ Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **
 
 Login, MFA enrolment and verification, password reset, invitation acceptance, browser sessions, password policy and the current principal.
 
-| Method | Path                                     | Permission                  | Requires | Purpose                                 |
-| ------ | ---------------------------------------- | --------------------------- | -------- | --------------------------------------- |
-| GET    | `/v1/auth/invitations/{token}`           | public                      | -        | Look up an invitation                   |
-| POST   | `/v1/auth/invitations/accept`            | public                      | -        | Accept an invitation and set a password |
-| POST   | `/v1/auth/login`                         | public                      | -        | Sign in with email and password         |
-| POST   | `/v1/auth/logout`                        | signed in                   | -        | Sign out                                |
-| GET    | `/v1/auth/me`                            | signed in                   | -        | Current principal                       |
-| DELETE | `/v1/auth/mfa`                           | signed in (browser session) | -        | Disable MFA                             |
-| POST   | `/v1/auth/mfa/enrol`                     | signed in (browser session) | -        | Start TOTP enrolment                    |
-| POST   | `/v1/auth/mfa/enrol/confirm`             | signed in (browser session) | -        | Confirm TOTP enrolment                  |
-| POST   | `/v1/auth/mfa/recovery-codes/regenerate` | signed in (browser session) | -        | Regenerate recovery codes               |
-| POST   | `/v1/auth/mfa/verify`                    | public                      | -        | Complete an MFA challenge               |
-| POST   | `/v1/auth/mobile/authorize`              | public                      | -        | Mobile sign-in: email and password      |
-| POST   | `/v1/auth/mobile/authorize/mfa`          | public                      | -        | Mobile sign-in: second factor           |
-| POST   | `/v1/auth/mobile/revoke`                 | public                      | -        | Mobile sign-out with a token            |
-| POST   | `/v1/auth/mobile/switch`                 | signed in (browser session) | -        | Switch organisation (mobile app)        |
-| POST   | `/v1/auth/mobile/token`                  | public                      | -        | Mobile tokens: redeem a code or refresh |
-| GET    | `/v1/auth/organisations`                 | signed in (browser session) | -        | List my organisations                   |
-| GET    | `/v1/auth/password-policy`               | public                      | -        | Password policy                         |
-| POST   | `/v1/auth/password/forgot`               | public                      | -        | Request a password-reset email          |
-| POST   | `/v1/auth/password/reset`                | public                      | -        | Set a new password with a reset token   |
-| GET    | `/v1/auth/sessions`                      | signed in (browser session) | -        | List my active sessions                 |
-| DELETE | `/v1/auth/sessions`                      | signed in (browser session) | -        | Sign out everywhere else                |
-| DELETE | `/v1/auth/sessions/{id}`                 | signed in (browser session) | -        | Revoke one of my sessions               |
-| POST   | `/v1/auth/switch`                        | signed in (browser session) | -        | Switch organisation (browser)           |
+| Method | Path                                         | Permission                  | Requires | Purpose                                                 |
+| ------ | -------------------------------------------- | --------------------------- | -------- | ------------------------------------------------------- |
+| GET    | `/v1/auth/invitations/{token}`               | public                      | -        | Look up an invitation                                   |
+| POST   | `/v1/auth/invitations/accept`                | public                      | -        | Accept an invitation and set a password                 |
+| POST   | `/v1/auth/login`                             | public                      | -        | Sign in with email and password                         |
+| POST   | `/v1/auth/logout`                            | signed in                   | -        | Sign out                                                |
+| GET    | `/v1/auth/me`                                | signed in                   | -        | Current principal                                       |
+| DELETE | `/v1/auth/mfa`                               | signed in (browser session) | -        | Disable MFA                                             |
+| POST   | `/v1/auth/mfa/enrol`                         | signed in (browser session) | -        | Start TOTP enrolment                                    |
+| POST   | `/v1/auth/mfa/enrol/confirm`                 | signed in (browser session) | -        | Confirm TOTP enrolment                                  |
+| POST   | `/v1/auth/mfa/recovery-codes/regenerate`     | signed in (browser session) | -        | Regenerate recovery codes                               |
+| POST   | `/v1/auth/mfa/verify`                        | public                      | -        | Complete an MFA challenge                               |
+| POST   | `/v1/auth/mobile/authorize`                  | public                      | -        | Mobile sign-in: email and password                      |
+| POST   | `/v1/auth/mobile/authorize/mfa`              | public                      | -        | Mobile sign-in: second factor                           |
+| POST   | `/v1/auth/mobile/revoke`                     | public                      | -        | Mobile sign-out with a token                            |
+| POST   | `/v1/auth/mobile/switch`                     | signed in (browser session) | -        | Switch organisation (mobile app)                        |
+| POST   | `/v1/auth/mobile/token`                      | public                      | -        | Mobile tokens: redeem a code or refresh                 |
+| GET    | `/v1/auth/new-organisation`                  | signed in (browser session) | -        | Create an organisation: the step                        |
+| POST   | `/v1/auth/new-organisation`                  | signed in (browser session) | -        | Create an organisation and switch to it                 |
+| POST   | `/v1/auth/new-organisation/approval-request` | signed in (browser session) | -        | Ask us to approve a second Free organisation            |
+| POST   | `/v1/auth/new-organisation/join`             | signed in (browser session) | -        | Join an organisation that invited you, and switch to it |
+| GET    | `/v1/auth/organisations`                     | signed in (browser session) | -        | List my organisations                                   |
+| GET    | `/v1/auth/password-policy`                   | public                      | -        | Password policy                                         |
+| POST   | `/v1/auth/password/forgot`                   | public                      | -        | Request a password-reset email                          |
+| POST   | `/v1/auth/password/reset`                    | public                      | -        | Set a new password with a reset token                   |
+| GET    | `/v1/auth/sessions`                          | signed in (browser session) | -        | List my active sessions                                 |
+| DELETE | `/v1/auth/sessions`                          | signed in (browser session) | -        | Sign out everywhere else                                |
+| DELETE | `/v1/auth/sessions/{id}`                     | signed in (browser session) | -        | Revoke one of my sessions                               |
+| POST   | `/v1/auth/switch`                            | signed in (browser session) | -        | Switch organisation (browser)                           |
 
 ### System
 
@@ -950,16 +954,18 @@ Outgoing webhooks (M5-HOOK, ED-74): endpoints that receive events (an asset was 
 
 ### Sign-up
 
-Public self-service sign-up (M6-TOPS-01, ED-78): an organisation on the Free plan after the email is verified; one Free organisation per person.
+Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, then after the email is verified create an organisation on the Free plan or join one that invited you; one Free organisation per person.
 
-| Method | Path                          | Permission | Requires | Purpose                                                       |
-| ------ | ----------------------------- | ---------- | -------- | ------------------------------------------------------------- |
-| GET    | `/v1/signup`                  | public     | -        | Whether sign-up is open, and a form token                     |
-| POST   | `/v1/signup`                  | public     | -        | Sign up: create an organisation (after email verification)    |
-| POST   | `/v1/signup/approval-request` | public     | -        | Ask us to approve a second Free organisation                  |
-| POST   | `/v1/signup/checkout`         | public     | -        | Create the organisation on a paid plan (placeholder checkout) |
-| POST   | `/v1/signup/resend`           | public     | -        | Send the verification link again                              |
-| POST   | `/v1/signup/verify`           | public     | -        | Verify the email and create the organisation                  |
+| Method | Path                          | Permission | Requires | Purpose                                                        |
+| ------ | ----------------------------- | ---------- | -------- | -------------------------------------------------------------- |
+| GET    | `/v1/signup`                  | public     | -        | Whether sign-up is open, and a form token                      |
+| POST   | `/v1/signup`                  | public     | -        | Sign up with your own details (the email is verified first)    |
+| POST   | `/v1/signup/approval-request` | public     | -        | Ask us to approve a second Free organisation                   |
+| POST   | `/v1/signup/checkout`         | public     | -        | Create your organisation on a paid plan (placeholder checkout) |
+| POST   | `/v1/signup/join`             | public     | -        | Join an organisation that invited you                          |
+| POST   | `/v1/signup/organisation`     | public     | -        | Create your organisation (Free)                                |
+| POST   | `/v1/signup/resend`           | public     | -        | Send the link again (finish creating your organisation)        |
+| POST   | `/v1/signup/verify`           | public     | -        | Verify the email: the second step                              |
 
 <!-- api-catalogue:end -->
 

@@ -26,6 +26,16 @@ async function openCreate(page: Page): Promise<void> {
   await expect(dialog.getByText('6 chosen')).toBeVisible();
 }
 
+/** The create dialog with the Assets and Locations areas open and the permission codes shown. */
+async function openCreateExpanded(page: Page): Promise<void> {
+  await openCreate(page);
+  const dialog = page.getByRole('dialog', { name: 'Create API key' });
+  await dialog.getByRole('button', { name: /^Assets/ }).click();
+  await dialog.getByRole('button', { name: /^Locations/ }).click();
+  await dialog.getByRole('checkbox', { name: 'Show permission codes' }).click();
+  await expect(dialog.getByText('location:manage')).toBeVisible();
+}
+
 async function createKey(page: Page): Promise<void> {
   await openCreate(page);
   const dialog = page.getByRole('dialog', { name: 'Create API key' });
@@ -81,6 +91,76 @@ test.describe('API keys', () => {
     await expect(kiosk.getByRole('button', { name: /Revoke/ })).toHaveCount(0);
   });
 
+  test('the permission picker: collapsed areas, tri-state, presets, codes toggle, keyboard', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openList(page);
+    await page.getByRole('button', { name: 'Create API key' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create API key' });
+    const areas = dialog.locator('[data-testid^="api-key-area-"]');
+    await expect(areas).toHaveCount(12);
+    // collapsed: one row each, a summary, no checkboxes of single permissions, no codes
+    const assets = dialog.getByTestId('api-key-area-assets');
+    const assetsButton = assets.getByRole('button', { name: /^Assets/ });
+    await expect(assetsButton).toHaveAttribute('aria-expanded', 'false');
+    await expect(assetsButton).toContainText('None');
+    await expect(dialog.getByRole('checkbox', { name: 'See assets' })).toBeHidden();
+    await expect(dialog.getByText('asset:read')).toBeHidden();
+
+    // a preset: the summaries follow, the areas stay collapsed, the area box is "mixed"
+    await dialog.getByRole('button', { name: 'Read only' }).click();
+    await expect(assetsButton).toContainText('3 of 11');
+    await expect(assets.getByRole('checkbox', { name: 'All of Assets' })).toHaveAttribute(
+      'aria-checked',
+      'mixed',
+    );
+    await expect(assetsButton).toHaveAttribute('aria-expanded', 'false');
+
+    // open with the keyboard, choose one permission, then the whole area
+    await assetsButton.focus();
+    await page.keyboard.press('Enter');
+    await expect(assetsButton).toHaveAttribute('aria-expanded', 'true');
+    const controlled = await assetsButton.getAttribute('aria-controls');
+    await expect(page.locator(`[id="${controlled}"]`)).toBeVisible();
+    await dialog.getByRole('checkbox', { name: 'Check out' }).check();
+    await expect(assetsButton).toContainText('4 of 11');
+    await assets.getByRole('checkbox', { name: 'All of Assets' }).check();
+    await expect(assetsButton).toContainText('11 of 11');
+    await expect(assets.getByRole('checkbox', { name: 'All of Assets' })).toBeChecked();
+    await assets.getByRole('checkbox', { name: 'All of Assets' }).uncheck();
+    await expect(assetsButton).toContainText('None');
+    await dialog.getByRole('button', { name: 'Custodian: check out / check in' }).click();
+    await expect(dialog.getByText('6 chosen')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Clear' }).click();
+    await expect(dialog.getByText('0 chosen')).toBeVisible();
+
+    // codes: off by default, a tooltip on the label, on with the toggle and remembered
+    await expect(dialog.getByText('asset:read')).toBeHidden();
+    await expect(dialog.getByTitle('asset:read')).toBeVisible();
+    await dialog.getByRole('checkbox', { name: 'Show permission codes' }).check();
+    await expect(dialog.getByText('asset:read', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('at.apiKeys.showCodes'))).toBe('1');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Create API key' }).click();
+    await expect(
+      page
+        .getByRole('dialog', { name: 'Create API key' })
+        .getByRole('checkbox', { name: 'Show permission codes' }),
+    ).toBeChecked();
+  });
+
+  test('the area list fits the dialog without a sideways scroll at 390 px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openList(page);
+    await page.getByRole('button', { name: 'Create API key' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create API key' });
+    const row = dialog.getByTestId('api-key-area-stock');
+    const box = await row.boundingBox();
+    const dialogBox = await dialog.boundingBox();
+    expect(box!.width).toBeGreaterThan(dialogBox!.width - 60);
+  });
+
   test('keys are cards on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openList(page);
@@ -107,6 +187,10 @@ interface Scenario {
 const SCENARIOS: Scenario[] = [
   { name: 'api keys: list', open: openList },
   { name: 'api keys: create dialog with the permission picker', open: openCreate },
+  {
+    name: 'api keys: create dialog with areas open and codes shown',
+    open: openCreateExpanded,
+  },
   { name: 'api keys: key shown once', open: createKey },
 ];
 

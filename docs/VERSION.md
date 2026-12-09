@@ -44,6 +44,15 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.5.7) - Small fixes
+
+### Changed
+
+- **A tidier permission picker** in Create API key (founder 2026-12-09): one compact row per area (a tri-state "All of
+  ..." checkbox, the area name, a "2 of 6" or "None" summary and a chevron that opens the area's permissions), instead
+  of one long two-column list. Permissions show plain labels only; the code is the tooltip, and "Show permission
+  codes" (off by default, remembered in the browser) prints it under each label for developers. Web only.
+
 ## 0.5.6 - 2026-12-09 - M5 fixes and performance
 
 The fixes of the M5 checklist run ([run file](acceptance/m5-checklist-run-2026-12-09.md), AUDIT B.75) and the M5 performance pass (M5-QA-01, AUDIT B.76).

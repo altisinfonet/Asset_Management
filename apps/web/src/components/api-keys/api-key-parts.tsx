@@ -1,10 +1,11 @@
 'use client';
 
-import { Ban, Check, CircleCheck, Clock, Copy, PowerOff } from 'lucide-react';
-import { useState } from 'react';
+import { Ban, Check, ChevronRight, CircleCheck, Clock, Copy, PowerOff } from 'lucide-react';
+import { useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/components/ui/toast';
 import { type TranslationKey, useI18n, useT } from '@/i18n';
 import type { ApiKey, ApiKeyCreated } from '@/lib/api-keys/api';
@@ -13,6 +14,7 @@ import {
   permissionLabelKey,
   type PermissionArea,
 } from '@/lib/api-keys/permissions';
+import { cn } from '@/lib/cn';
 import { copyText } from '@/lib/clipboard';
 
 /** A permission's plain label (`asset:checkout` -> "Check out"), or the permission itself. */
@@ -167,5 +169,90 @@ export function KeySecretOnce({ created }: { created: ApiKeyCreated }) {
         </code>
       </div>
     </div>
+  );
+}
+
+/**
+ * One area of the permission picker: a tri-state checkbox for the whole area ("All of Locations"), the
+ * area name, a muted "2 of 6" / "None" summary and a chevron. The name button opens and closes the list
+ * of the area's permissions (a disclosure: `aria-expanded`, `aria-controls`); the checkbox sits beside
+ * it, not inside it. A permission's code is its tooltip, and shows under the label when `showCodes`.
+ */
+export function PermissionAreaRow({
+  area,
+  permissions,
+  chosen,
+  expanded,
+  showCodes,
+  onExpandedChange,
+  onToggle,
+}: {
+  area: PermissionArea;
+  permissions: readonly string[];
+  chosen: ReadonlySet<string>;
+  expanded: boolean;
+  showCodes: boolean;
+  onExpandedChange: (expanded: boolean) => void;
+  onToggle: (permissions: readonly string[], on: boolean) => void;
+}) {
+  const t = useT();
+  const label = usePermissionLabel();
+  const panelId = useId();
+  const areaName = t(`apiKeys.areas.${area}`);
+  const count = permissions.filter((p) => chosen.has(p)).length;
+  const state = count === 0 ? false : count === permissions.length ? true : 'indeterminate';
+  return (
+    <li data-testid={`api-key-area-${area}`} className="min-w-0">
+      <div className="flex min-h-9 items-center gap-1 pr-2 pl-3">
+        <Checkbox
+          checked={state}
+          onCheckedChange={(v) => onToggle(permissions, v === true)}
+          aria-label={t('apiKeys.form.selectArea', { area: areaName })}
+        />
+        <h3 className="min-w-0 flex-1 text-base font-medium text-text">
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            onClick={() => onExpandedChange(!expanded)}
+            className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-sm py-1 pl-1 text-left"
+          >
+            <span className="min-w-0 flex-1 wrap-anywhere">{areaName}</span>
+            <span className={cn('shrink-0 text-sm', count === 0 ? 'text-muted' : 'text-text')}>
+              {count === 0
+                ? t('apiKeys.form.areaNone')
+                : t('apiKeys.form.areaCount', { chosen: count, total: permissions.length })}
+            </span>
+            <ChevronRight
+              aria-hidden
+              className={cn(
+                'size-4 shrink-0 text-muted motion-safe:transition-transform',
+                expanded && 'rotate-90',
+              )}
+            />
+          </button>
+        </h3>
+      </div>
+      <ul id={panelId} hidden={!expanded} className="flex flex-col gap-1.5 pt-0.5 pr-3 pb-3 pl-11">
+        {permissions.map((p) => (
+          <li key={p}>
+            <Checkbox
+              checked={chosen.has(p)}
+              onCheckedChange={(v) => onToggle([p], v === true)}
+              labelClassName="items-start"
+              className="mt-1"
+              label={
+                <span title={p} className="flex min-w-0 flex-col">
+                  <span>{label(p)}</span>
+                  {showCodes ? (
+                    <span className="font-tag text-xs break-all text-muted">{p}</span>
+                  ) : null}
+                </span>
+              }
+            />
+          </li>
+        ))}
+      </ul>
+    </li>
   );
 }

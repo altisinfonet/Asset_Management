@@ -18,15 +18,37 @@ import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { apiKeyKeys, apiKeysApi, type ApiKeyCreated } from '@/lib/api-keys/api';
-import { PERMISSION_AREAS, presetPermissions, type PresetId } from '@/lib/api-keys/permissions';
+import {
+  PERMISSION_AREAS,
+  presetPermissions,
+  type PermissionArea,
+  type PresetId,
+} from '@/lib/api-keys/permissions';
 import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
-import { KeySecretOnce, usePermissionLabel } from './api-key-parts';
+import { KeySecretOnce, PermissionAreaRow } from './api-key-parts';
 
 /** The expiry choices, in days (`null` = never). 90 days is the default. */
 const EXPIRY_CHOICES: ReadonlyArray<number | null> = [30, 90, 365, null];
 const DEFAULT_EXPIRY = 90;
 const DAY_MS = 24 * 60 * 60_000;
+const SHOW_CODES_KEY = 'at.apiKeys.showCodes';
+
+/** The "Show permission codes" choice, remembered in this browser (storage may be blocked). */
+const readShowCodes = (): boolean => {
+  try {
+    return window.localStorage.getItem(SHOW_CODES_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const writeShowCodes = (on: boolean): void => {
+  try {
+    window.localStorage.setItem(SHOW_CODES_KEY, on ? '1' : '0');
+  } catch {
+    // storage unavailable: the choice lasts for this visit
+  }
+};
 
 interface FieldErrors {
   name?: string;
@@ -50,7 +72,6 @@ export function CreateKeyDialog({
   const { t } = useI18n();
   const { can } = useAuth();
   const client = useQueryClient();
-  const label = usePermissionLabel();
 
   const areas = useMemo(
     () =>
@@ -65,6 +86,8 @@ export function CreateKeyDialog({
   const [name, setName] = useState('');
   const [expiry, setExpiry] = useState<number | null>(DEFAULT_EXPIRY);
   const [scopes, setScopes] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<ReadonlySet<PermissionArea>>(new Set());
+  const [showCodes, setShowCodes] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<UiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,6 +99,8 @@ export function CreateKeyDialog({
     setName('');
     setExpiry(DEFAULT_EXPIRY);
     setScopes(new Set());
+    setExpanded(new Set());
+    setShowCodes(readShowCodes());
     setErrors({});
     setFormError(null);
     setBusy(false);
@@ -208,9 +233,21 @@ export function CreateKeyDialog({
                   {t('apiKeys.form.permissions')}
                   <span className="ml-1 font-normal text-muted">{t('common.required')}</span>
                 </legend>
-                <p id="api-key-scopes-hint" className="text-sm text-muted">
-                  {t('apiKeys.form.permissionsHint')}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                  <p id="api-key-scopes-hint" className="text-sm text-muted">
+                    {t('apiKeys.form.permissionsHint')}
+                  </p>
+                  <Checkbox
+                    checked={showCodes}
+                    onCheckedChange={(v) => {
+                      setShowCodes(v === true);
+                      writeShowCodes(v === true);
+                    }}
+                    label={
+                      <span className="text-sm text-muted">{t('apiKeys.form.showCodes')}</span>
+                    }
+                  />
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm text-muted">{t('apiKeys.form.presets')}</span>
                   <Button size="sm" onClick={() => preset('readOnly')}>
@@ -226,56 +263,27 @@ export function CreateKeyDialog({
                     {t('apiKeys.form.selected', { count: scopes.size })}
                   </span>
                 </div>
-                <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-                  {areas.map((area) => {
-                    const chosen = area.permissions.filter((p) => scopes.has(p)).length;
-                    const areaName = t(`apiKeys.areas.${area.area}`);
-                    return (
-                      <div
-                        key={area.area}
-                        className="flex min-w-0 flex-col gap-1.5"
-                        data-testid={`api-key-area-${area.area}`}
-                      >
-                        <h3 className="text-sm font-semibold text-text">{areaName}</h3>
-                        <Checkbox
-                          checked={
-                            chosen === 0
-                              ? false
-                              : chosen === area.permissions.length
-                                ? true
-                                : 'indeterminate'
-                          }
-                          onCheckedChange={(v) => toggle(area.permissions, v === true)}
-                          label={
-                            <span className="text-sm text-muted">
-                              {t('apiKeys.form.selectArea', { area: areaName })}
-                            </span>
-                          }
-                        />
-                        <ul className="flex flex-col gap-1.5 pl-6">
-                          {area.permissions.map((p) => (
-                            <li key={p}>
-                              <Checkbox
-                                checked={scopes.has(p)}
-                                onCheckedChange={(v) => toggle([p], v === true)}
-                                labelClassName="items-start"
-                                className="mt-1"
-                                label={
-                                  <span className="flex min-w-0 flex-col">
-                                    <span>{label(p)}</span>
-                                    <span className="font-tag text-xs break-all text-muted">
-                                      {p}
-                                    </span>
-                                  </span>
-                                }
-                              />
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    );
-                  })}
-                </div>
+                <ul className="min-w-0 divide-y divide-border overflow-hidden rounded-lg border border-border">
+                  {areas.map((area) => (
+                    <PermissionAreaRow
+                      key={area.area}
+                      area={area.area}
+                      permissions={area.permissions}
+                      chosen={scopes}
+                      expanded={expanded.has(area.area)}
+                      showCodes={showCodes}
+                      onExpandedChange={(on) =>
+                        setExpanded((old) => {
+                          const next = new Set(old);
+                          if (on) next.add(area.area);
+                          else next.delete(area.area);
+                          return next;
+                        })
+                      }
+                      onToggle={toggle}
+                    />
+                  ))}
+                </ul>
                 {errors.scopes ? (
                   <p id="api-key-scopes-error" role="alert" className="text-sm text-danger-text">
                     {errors.scopes}

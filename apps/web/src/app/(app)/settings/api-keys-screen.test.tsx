@@ -80,9 +80,14 @@ describe('Settings > API keys (M5-API-01)', () => {
     renderApp(<SettingsSectionScreen section="api-keys" />);
     await user.click(await screen.findByRole('button', { name: 'Create API key' }));
     const dialog = await screen.findByRole('dialog', { name: 'Create API key' });
+    // one compact row per area, collapsed, with a summary; no raw codes
     for (const area of ['Assets', 'People and users', 'Licences', 'Reports and audit']) {
-      expect(within(dialog).getByRole('heading', { name: area })).toBeVisible();
+      const row = within(dialog).getByRole('button', { name: new RegExp(`^${area}`) });
+      expect(row).toBeVisible();
+      expect(row).toHaveAttribute('aria-expanded', 'false');
+      expect(row).toHaveTextContent('None');
     }
+    expect(within(dialog).queryByRole('checkbox', { name: 'See assets' })).not.toBeInTheDocument();
     // a key never holds apikey:manage: it is not offered
     expect(within(dialog).queryByText('apikey:manage')).not.toBeInTheDocument();
 
@@ -91,15 +96,39 @@ describe('Settings > API keys (M5-API-01)', () => {
     expect(within(dialog).getByText('Choose at least one permission.')).toBeVisible();
     expect(create).not.toHaveBeenCalled();
 
+    const assets = within(dialog).getByTestId('api-key-area-assets');
+    const assetsRow = within(assets).getByRole('button', { name: /^Assets/ });
     await user.click(within(dialog).getByRole('button', { name: 'Read only' }));
-    expect(within(dialog).getByRole('checkbox', { name: /asset:read/ })).toBeChecked();
-    expect(within(dialog).getByRole('checkbox', { name: /asset:checkout/ })).not.toBeChecked();
+    // the summaries follow the preset; the areas stay collapsed
+    expect(assetsRow).toHaveTextContent('3 of 11');
+    expect(assetsRow).toHaveAttribute('aria-expanded', 'false');
+    expect(within(assets).getByRole('checkbox', { name: 'All of Assets' })).toHaveAttribute(
+      'aria-checked',
+      'mixed',
+    );
+    await user.click(assetsRow);
+    expect(assetsRow).toHaveAttribute('aria-expanded', 'true');
+    expect(within(dialog).getByRole('checkbox', { name: 'See assets' })).toBeChecked();
+    expect(within(dialog).getByRole('checkbox', { name: 'Check out' })).not.toBeChecked();
     await user.click(
       within(dialog).getByRole('button', { name: 'Custodian: check out / check in' }),
     );
-    expect(within(dialog).getByRole('checkbox', { name: /asset:checkout/ })).toBeChecked();
-    expect(within(dialog).getByRole('checkbox', { name: /license:read/ })).not.toBeChecked();
+    expect(within(dialog).getByRole('checkbox', { name: 'Check out' })).toBeChecked();
     expect(within(dialog).getByText('6 chosen')).toBeVisible();
+    // the area checkbox is tri-state: partial -> all -> none
+    await user.click(within(assets).getByRole('checkbox', { name: 'All of Assets' }));
+    expect(within(assets).getByRole('checkbox', { name: 'All of Assets' })).toBeChecked();
+    expect(assetsRow).toHaveTextContent('11 of 11');
+    await user.click(within(assets).getByRole('checkbox', { name: 'All of Assets' }));
+    expect(within(assets).getByRole('checkbox', { name: 'All of Assets' })).not.toBeChecked();
+    expect(assetsRow).toHaveTextContent('None');
+    expect(within(dialog).getByText('2 chosen')).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Custodian: check out / check in' }),
+    );
+    expect(within(dialog).getByText('6 chosen')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: /^Licences/ }));
+    expect(within(dialog).getByRole('checkbox', { name: 'See licences' })).not.toBeChecked();
 
     await user.type(within(dialog).getByLabelText(/^Name/), 'Helpdesk scanner');
     await user.click(within(dialog).getByRole('radio', { name: 'Never' }));
@@ -140,6 +169,33 @@ describe('Settings > API keys (M5-API-01)', () => {
     expect(await within(table).findByText('Helpdesk scanner')).toBeVisible();
   });
 
+  it('hides the permission codes until "Show permission codes" is on, and remembers the choice', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('at.apiKeys.showCodes');
+    const view = renderApp(<SettingsSectionScreen section="api-keys" />);
+    await user.click(await screen.findByRole('button', { name: 'Create API key' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Create API key' });
+    await user.click(within(dialog).getByRole('button', { name: /^Locations/ }));
+    const area = within(dialog).getByTestId('api-key-area-locations');
+    // the code is the tooltip, not text
+    expect(within(area).getByTitle('location:read')).toHaveTextContent('See locations');
+    expect(within(area).queryByText('location:read')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Show permission codes' }));
+    expect(within(area).getByText('location:read')).toBeVisible();
+    expect(within(area).getByText('location:manage')).toBeVisible();
+    await expectNoA11yViolations(dialog);
+    expect(window.localStorage.getItem('at.apiKeys.showCodes')).toBe('1');
+
+    // closed and opened again: still on
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Create API key' }));
+    dialog = await screen.findByRole('dialog', { name: 'Create API key' });
+    expect(within(dialog).getByRole('checkbox', { name: 'Show permission codes' })).toBeChecked();
+    view.unmount();
+    window.localStorage.removeItem('at.apiKeys.showCodes');
+  });
+
   it('sends an expiry 90 days ahead by default', async () => {
     const user = userEvent.setup();
     const create = vi.spyOn(apiKeysApi, 'create');
@@ -148,7 +204,8 @@ describe('Settings > API keys (M5-API-01)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Create API key' });
     expect(within(dialog).getByRole('radio', { name: 'In 90 days' })).toBeChecked();
     await user.type(within(dialog).getByLabelText(/^Name/), 'Short lived');
-    await user.click(within(dialog).getByRole('checkbox', { name: /asset:read/ }));
+    await user.click(within(dialog).getByRole('button', { name: /^Assets/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'See assets' }));
     await user.click(within(dialog).getByRole('button', { name: 'Create key' }));
     await screen.findByRole('dialog', { name: 'Your new API key' });
     const sent = create.mock.calls[0]![0];

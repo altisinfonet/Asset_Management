@@ -25,7 +25,7 @@ number it is said below.
 S5 (bug 1) and S13 (bug 2), reports step 9 (bug 3). Not runnable: the nine phone steps P1-P9 (the behaviour of P1-P8
 checked through the API, all as expected), Snipe-IT S1 (needs a real Snipe-IT), webhooks 16 (optional, takes a day),
 developer docs 12 (the founder's decision). **The bug of the 0.5.1 run (step 19, the licence key on Match columns) is
-fixed**: Match columns shows `[hidden]`. 18 checklist lines corrected.
+fixed**: Match columns shows `[hidden]`. 14 checklist lines corrected.
 
 | Section                     | OK  | Not OK | Not runnable here |
 | --------------------------- | --- | ------ | ----------------- |

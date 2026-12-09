@@ -170,6 +170,19 @@ export const MOCK_SIGNUP_TOKENS = {
   second: 'signup-second',
   invited: 'signup-invited',
   expired: 'signup-expired',
+  /** The token of a sign-in that resumed a confirmed sign-up (`MOCK_PENDING_SIGNUP.confirmed`). */
+  resume: 'rs.mock-resume-token',
+} as const;
+
+/**
+ * Sign-ups not finished yet (ED-78, 2026-12-09): signing in with one of these emails and
+ * {@link MOCK_PENDING_SIGNUP.password} answers "confirm your email" (`unconfirmed`) or the "Create
+ * your organisation" step with the token {@link MOCK_SIGNUP_TOKENS.resume} (`confirmed`).
+ */
+export const MOCK_PENDING_SIGNUP = {
+  unconfirmed: 'unconfirmed@example.org',
+  confirmed: 'unfinished@example.org',
+  password: 'Unfinished sign-up passphrase',
 } as const;
 
 /** A sign-up of this email answers `429` (too many sign-ups today). */

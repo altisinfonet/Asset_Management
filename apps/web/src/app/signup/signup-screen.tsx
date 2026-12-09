@@ -33,12 +33,10 @@ const ORDER: FieldKey[] = ['display_name', 'email', 'password'];
  * link opens "Create your organisation"). Nothing is created until then: the answer is always "Check
  * your email" (it never says whether the address has an account), with Send again. A field people
  * never see (`website`) and the form token of `GET /v1/signup` (a signed time: a form sent back within
- * seconds is a robot's) are the abuse checks; no third-party CAPTCHA.
- *
- * `resume` (`/signup/resume`, "Finish creating your organisation" on the sign-in page): only the email;
- * a new link to the step left unfinished (the same answer whether or not one waits).
+ * seconds is a robot's) are the abuse checks; no third-party CAPTCHA. A person who left the sign-up
+ * unfinished simply signs in: the sign-in page takes them on from where they left off (2026-12-09).
  */
-export function SignupScreen({ mode = 'signup' }: { mode?: 'signup' | 'resume' }) {
+export function SignupScreen() {
   const t = useT();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [values, setValues] = useState({
@@ -85,12 +83,12 @@ export function SignupScreen({ mode = 'signup' }: { mode?: 'signup' | 'resume' }
     if (load.kind !== 'open') return;
     const found: Partial<Record<FieldKey, string>> = {};
     const email = values.email.trim();
-    if (mode === 'signup' && !values.display_name.trim()) {
+    if (!values.display_name.trim()) {
       found.display_name = t('signup.errors.nameRequired');
     }
     if (!email) found.email = t('signup.errors.emailRequired');
     else if (!EMAIL_SHAPE.test(email)) found.email = t('signup.errors.emailInvalid');
-    if (mode === 'signup' && values.password.length < MIN_PASSWORD_LENGTH) {
+    if (values.password.length < MIN_PASSWORD_LENGTH) {
       found.password = t('password.tooShort', { min: MIN_PASSWORD_LENGTH });
     }
     setErrors(found);
@@ -99,16 +97,13 @@ export function SignupScreen({ mode = 'signup' }: { mode?: 'signup' | 'resume' }
 
     setSubmitting(true);
     try {
-      const accepted =
-        mode === 'resume'
-          ? await signupApi.resend(email)
-          : await signupApi.signUp({
-              display_name: values.display_name.trim(),
-              email,
-              password: values.password,
-              form_token: load.formToken,
-              website: values.website,
-            });
+      const accepted = await signupApi.signUp({
+        display_name: values.display_name.trim(),
+        email,
+        password: values.password,
+        form_token: load.formToken,
+        website: values.website,
+      });
       setLoad({ kind: 'sent', email: accepted.email || email });
     } catch (err) {
       if (errorCode(err) === 'signup-disabled') setLoad({ kind: 'closed' });
@@ -198,35 +193,7 @@ export function SignupScreen({ mode = 'signup' }: { mode?: 'signup' | 'resume' }
         </AuthCard>
       ) : null}
 
-      {load.kind === 'open' && mode === 'resume' ? (
-        <AuthCard title={t('signup.resume.title')} description={t('signup.resume.description')}>
-          <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col gap-4">
-            <Field label={t('signup.email')} required error={errors.email}>
-              {(control) => (
-                <Input
-                  type="email"
-                  name="email"
-                  autoComplete="email"
-                  value={values.email}
-                  onChange={(e) => set('email', e.target.value)}
-                  {...control}
-                />
-              )}
-            </Field>
-            <FormError message={formError?.message} requestId={formError?.requestId} />
-            <Button type="submit" variant="primary" loading={submitting}>
-              {t('signup.resume.submit')}
-            </Button>
-          </form>
-          <AuthCardFooter>
-            <Link href={routes.login} className={authLinkClass}>
-              {t('signup.signIn')}
-            </Link>
-          </AuthCardFooter>
-        </AuthCard>
-      ) : null}
-
-      {load.kind === 'open' && mode === 'signup' ? (
+      {load.kind === 'open' ? (
         <AuthCard title={t('signup.title')} description={t('signup.description')}>
           <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col gap-4">
             <Field label={t('signup.name')} required error={errors.display_name}>

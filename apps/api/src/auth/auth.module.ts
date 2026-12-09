@@ -18,6 +18,7 @@ import { PolicyService } from './policy.service.js';
 import { RateLimitService } from './rate-limit.service.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
+import { SignupResumeHook } from './signup-resume.js';
 import { ThrottleService } from './throttle.service.js';
 import { UsersService } from './users.service.js';
 
@@ -49,6 +50,7 @@ import { UsersService } from './users.service.js';
     ApiKeysService,
     AuthenticationService,
     OrganisationSwitchService,
+    SignupResumeHook,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
   exports: [
@@ -62,6 +64,8 @@ import { UsersService } from './users.service.js';
     SessionService,
     // ED-78 (2026-12-09): a signed-in person's new organisation, or an invitation joined in the app, ends in a switch
     OrganisationSwitchService,
+    // ED-78 (2026-12-09): signing in with a pending sign-up's email and password resumes it
+    SignupResumeHook,
   ],
 })
 export class AuthModule {}

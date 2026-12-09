@@ -36,7 +36,7 @@ import { m2Handlers } from './m2-handlers';
 import { modelStockHandlers } from './model-stock-handlers';
 import { orgSwitchHandlers, sessionOrganisation } from './org-switch-handlers';
 import { operatorHandlers } from './operator-handlers';
-import { planHandlers } from './plan-handlers';
+import { pendingSignupLogin, planHandlers } from './plan-handlers';
 import {
   currentOrganisationKey,
   onboardingHandlers,
@@ -421,7 +421,11 @@ export const handlers: HttpHandler[] = [
     }
     const user = findUser(email);
     if (!user || passwordFor(email) !== body.password) {
-      return problem(401, 'invalid-credentials', 'Email or password is incorrect');
+      // ED-78 (2026-12-09): no login matched; maybe a sign-up not finished yet
+      return (
+        pendingSignupLogin(email, body.password) ??
+        problem(401, 'invalid-credentials', 'Email or password is incorrect')
+      );
     }
     // ED-58: the right password, a suspended organisation
     if (loadState().suspended) return tenantInactive();

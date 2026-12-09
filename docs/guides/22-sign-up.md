@@ -4,8 +4,8 @@ Anyone can sign up from the sign-in page, then create an organisation on the **F
 unlimited users) or join an organisation that invited them. This guide shows the two steps, the email you confirm,
 what happens when you already have a Free organisation, and how a signed-in person creates another organisation.
 
-- Written for **version 0.6.1** (unreleased; ED-78 and its amendment of 2026-12-09). On the real service sign-up opens
-  at the Cloud launch; on a test stack it is open.
+- Written for **version 0.6.2** (unreleased; ED-78 and its amendments of 2026-12-09). On the real service sign-up
+  opens at the Cloud launch; on a test stack it is open.
 - There is no sign-up in the phone app: sign up on the web, then sign in on the phone.
 
 ## Before you start
@@ -34,11 +34,27 @@ what happens when you already have a Free organisation, and how a signed-in pers
 
 Next time, sign in on the sign-in page with your email and the password you chose.
 
-### Left before the second step?
+### Left before you finished? Just sign in
 
-The same link opens **Create your organisation** again for 7 days. If you lost it, press **Finish creating your
-organisation** on the sign-in page, type your email and press **Send the link**: a new link comes and the old one stops
-working. Signing up again with the same email does the same.
+You do not need the email again. On the sign-in page type the **email and password you signed up with** and press
+**Sign in**; you are taken where you left off:
+
+- **You have not confirmed your email yet:** the page says **Confirm your email** with your address. Open the link in
+  the email. Nothing arrived, or the link is too old? Press **Send again**: a new link comes and the old one stops
+  working. Signing in alone never confirms the email; only the link does. **Use a different email** goes back to the
+  sign-in form.
+- **You confirmed your email but did not create your organisation:** the page shows **Create your organisation**
+  straight away (the organisations that invited you first, then the name), exactly as after the link. Create or join
+  it and you are signed in. If you leave the page open for more than 30 minutes, it asks you to sign in again.
+
+The link itself also opens **Create your organisation** again for 7 days. Signing up again with the same email starts
+over with a new link (and the new password).
+
+If the sign-in page says the email or password is incorrect, check the password. If your sign-up is older than 48 hours
+without the link opened, or 7 days after you opened it, it has expired and the sign-in says the same: sign up again.
+
+There is no sign-up in the phone app: if you sign in on the phone before you finish, it says **Your sign-up is not
+finished. Sign in on the web ...**. Finish on the web, then sign in on the phone.
 
 ### No email?
 
@@ -79,6 +95,8 @@ new organisations. The menu item is there only while sign-up is open.
 | "Too many organisations were created today ..." | There is a daily limit of new organisations: try again tomorrow. |
 | The password is refused | Use at least 12 characters and avoid common passwords and repeated patterns. |
 | "This link is not valid" | The link was already used (your organisation exists: sign in) or a newer link replaced it. |
+| **Confirm your email** after signing in | Your sign-up is waiting for the link in the email: open it, or press **Send again**. |
+| "Signing in to finish your sign-up timed out. Sign in again." | The page was open for more than 30 minutes: sign in again to continue. |
 | "That invitation is not open any more." | The organisation withdrew the invitation or it expired: ask its administrator to send it again. |
 
 Related: [Set up your organisation](12-set-up-your-organisation.md) · [Plans and billing](21-plans-and-billing.md).

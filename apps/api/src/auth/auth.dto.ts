@@ -1,4 +1,5 @@
 import type { GrantedRole } from './policy.service.js';
+import type { CreateOrganisationStepDto } from './signup-resume.js';
 
 /** Response shapes of docs/engineering/openapi.yaml (`User`, `RoleAssignment`, `Me`, `SessionInfo`, `LoginResponse`). */
 
@@ -73,4 +74,19 @@ export type LoginResponseDto =
   | { status: 'mfa_required'; mfa: { challenge_id: string; methods: string[] } }
   | { status: 'tenant_selection_required'; tenants: Array<{ slug: string; name: string }> }
   /** Mobile sign-in only (M3-AUTH-01): redeem at `POST /v1/auth/mobile/token` with the PKCE verifier. */
-  | { status: 'authorization_code'; code: string; expires_in: number };
+  | { status: 'authorization_code'; code: string; expires_in: number }
+  /**
+   * ED-78 amendment of 2026-12-09: the email and password of a sign-up not finished yet (no login matched). The web
+   * shows "Confirm your email" (with Send again), or the "Create your organisation" step authorised by `signup.token`.
+   */
+  | { status: 'signup_verification_required'; signup: { email: string; email_verified: false } }
+  | {
+      status: 'signup_organisation_required';
+      signup: {
+        email: string;
+        email_verified: true;
+        token: string;
+        token_expires_at: string;
+        step: CreateOrganisationStepDto;
+      };
+    };

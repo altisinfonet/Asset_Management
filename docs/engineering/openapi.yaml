@@ -5667,6 +5667,23 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                signup:
+                  email: maria.lopez@example.org
+                  email_verified: true
+                  token: tok_from_the_email_link_example_only
+                  token_expires_at: "2026-12-08T09:30:00Z"
+                  step:
+                    email: maria.lopez@example.org
+                    display_name: Maria Lopez
+                    organisation_name: Oak Valley School
+                    approval_requested: true
+                    checkout_available: true
+                    finish_by: "2026-12-08T09:30:00Z"
+                    invitations:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        organisation_name: Oak Valley School
+                        role_name: Asset manager
+                        expires_at: "2026-12-08T09:30:00Z"
         "400":
           description: "Malformed request. Codes: `bad-request`."
           headers:
@@ -5776,7 +5793,7 @@ paths:
         - Auth
       operationId: login
       summary: Sign in with email and password
-      description: Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP.
+      description: 'Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password.'
       security: []
       requestBody:
         required: true
@@ -5828,10 +5845,27 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                signup:
+                  email: maria.lopez@example.org
+                  email_verified: true
+                  token: tok_from_the_email_link_example_only
+                  token_expires_at: "2026-12-08T09:30:00Z"
+                  step:
+                    email: maria.lopez@example.org
+                    display_name: Maria Lopez
+                    organisation_name: Oak Valley School
+                    approval_requested: true
+                    checkout_available: true
+                    finish_by: "2026-12-08T09:30:00Z"
+                    invitations:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        organisation_name: Oak Valley School
+                        role_name: Asset manager
+                        expires_at: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
-          description: "Wrong email or password (same answer for an unknown account). Codes: `invalid-credentials`."
+          description: "Wrong email or password (same answer for an unknown account, and for a sign-up with a wrong password or one that expired). Codes: `invalid-credentials`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -6620,6 +6654,23 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                signup:
+                  email: maria.lopez@example.org
+                  email_verified: true
+                  token: tok_from_the_email_link_example_only
+                  token_expires_at: "2026-12-08T09:30:00Z"
+                  step:
+                    email: maria.lopez@example.org
+                    display_name: Maria Lopez
+                    organisation_name: Oak Valley School
+                    approval_requested: true
+                    checkout_available: true
+                    finish_by: "2026-12-08T09:30:00Z"
+                    invitations:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        organisation_name: Oak Valley School
+                        role_name: Asset manager
+                        expires_at: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -6766,7 +6817,7 @@ paths:
           x-problem-codes:
             - invalid-credentials
         "403":
-          description: "The password was right, but the organisation is suspended (ED-58). Codes: `tenant-inactive`."
+          description: "The password was right, but the organisation is suspended (ED-58), or it is the password of a sign-up not finished yet (no login matched): finish it on the web (ED-78, 2026-12-09). Codes: `tenant-inactive`, `signup-unfinished`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -6782,6 +6833,7 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - tenant-inactive
+            - signup-unfinished
         "422":
           description: "A field is missing or malformed, including a missing PKCE challenge or a method other than `S256`. Codes: `validation`."
           headers:
@@ -27387,7 +27439,7 @@ paths:
           x-problem-codes:
             - token-invalid
         "410":
-          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`."
+          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27513,6 +27565,23 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                signup:
+                  email: maria.lopez@example.org
+                  email_verified: true
+                  token: tok_from_the_email_link_example_only
+                  token_expires_at: "2026-12-08T09:30:00Z"
+                  step:
+                    email: maria.lopez@example.org
+                    display_name: Maria Lopez
+                    organisation_name: Oak Valley School
+                    approval_requested: true
+                    checkout_available: true
+                    finish_by: "2026-12-08T09:30:00Z"
+                    invitations:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        organisation_name: Oak Valley School
+                        role_name: Asset manager
+                        expires_at: "2026-12-08T09:30:00Z"
         "400":
           description: "Malformed body. Codes: `bad-request`."
           headers:
@@ -27566,7 +27635,7 @@ paths:
           x-problem-codes:
             - token-invalid
         "410":
-          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`."
+          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27691,6 +27760,23 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                signup:
+                  email: maria.lopez@example.org
+                  email_verified: true
+                  token: tok_from_the_email_link_example_only
+                  token_expires_at: "2026-12-08T09:30:00Z"
+                  step:
+                    email: maria.lopez@example.org
+                    display_name: Maria Lopez
+                    organisation_name: Oak Valley School
+                    approval_requested: true
+                    checkout_available: true
+                    finish_by: "2026-12-08T09:30:00Z"
+                    invitations:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        organisation_name: Oak Valley School
+                        role_name: Asset manager
+                        expires_at: "2026-12-08T09:30:00Z"
         "400":
           description: "Malformed body. Codes: `bad-request`."
           headers:
@@ -27871,6 +27957,23 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                signup:
+                  email: maria.lopez@example.org
+                  email_verified: true
+                  token: tok_from_the_email_link_example_only
+                  token_expires_at: "2026-12-08T09:30:00Z"
+                  step:
+                    email: maria.lopez@example.org
+                    display_name: Maria Lopez
+                    organisation_name: Oak Valley School
+                    approval_requested: true
+                    checkout_available: true
+                    finish_by: "2026-12-08T09:30:00Z"
+                    invitations:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        organisation_name: Oak Valley School
+                        role_name: Asset manager
+                        expires_at: "2026-12-08T09:30:00Z"
         "400":
           description: "Malformed body. Codes: `bad-request`."
           headers:
@@ -27924,7 +28027,7 @@ paths:
           x-problem-codes:
             - token-invalid
         "410":
-          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`."
+          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27996,8 +28099,8 @@ paths:
       tags:
         - Sign-up
       operationId: resendSignupVerification
-      summary: Send the link again (finish creating your organisation)
-      description: Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or for our approval; the old link stops working). Also the sign-in page's "Finish creating your organisation". Always `202`; limited per email and per address per day.
+      summary: Send the link again
+      description: Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or for our approval; the old link stops working). Also "Send again" after signing in with the email and password of a sign-up whose email is not confirmed (`signup_verification_required`). Always `202`; limited per email and per address per day.
       security: []
       requestBody:
         required: true
@@ -28117,7 +28220,7 @@ paths:
         - Sign-up
       operationId: verifySignup
       summary: "Verify the email: the second step"
-      description: "Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a plan or an approval if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Nothing is created here."
+      description: "Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a plan or an approval if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link's (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here."
       security: []
       requestBody:
         required: true
@@ -28207,7 +28310,7 @@ paths:
           x-problem-codes:
             - token-invalid
         "410":
-          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`."
+          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -33182,6 +33285,7 @@ components:
         - plan-feature
         - checkout-unavailable
         - signup-disabled
+        - signup-unfinished
         - second-free-organisation
         - tenant-inactive
         - not-found
@@ -38462,6 +38566,31 @@ components:
       required:
         - slug
         - name
+    LoginSignup:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          description: The email of the sign-up (lower case).
+        email_verified:
+          type: boolean
+          description: "`false` (`signup_verification_required`): the link of the mail was not opened yet; confirm the email first (`POST /v1/signup/resend` sends a new link; the old one stops working). Signing in never confirms the email. `true` (`signup_organisation_required`): the step follows."
+        token:
+          type: string
+          minLength: 16
+          maxLength: 1000
+          description: "For `signup_organisation_required`: authorises the second step for this sign-up only. Send it as `token` to `POST /v1/signup/organisation`, `/join`, `/checkout`, `/approval-request` (or `/verify` to read the step again) exactly like the token of the link. It works for 30 minutes (never past the time to finish), and stops working once the sign-up is finished, signed up again or sent a new link. It is not a session: nothing is signed in until an organisation is created or joined."
+        token_expires_at:
+          type: string
+          format: date-time
+          description: "For `signup_organisation_required`: when `token` stops working; sign in again for a new one."
+        step:
+          $ref: "#/components/schemas/CreateOrganisationStep"
+      required:
+        - email
+        - email_verified
+      description: "For `signup_verification_required` and `signup_organisation_required` (ED-78, 2026-12-09): the email and password of a sign-up that is not finished (no login matched them)."
     LoginResponse:
       type: object
       properties:
@@ -38471,6 +38600,9 @@ components:
             - authenticated
             - mfa_required
             - tenant_selection_required
+            - signup_verification_required
+            - signup_organisation_required
+          description: "`signup_verification_required` / `signup_organisation_required` (ED-78, 2026-12-09): the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created."
         csrf_token:
           type: string
           description: "For `authenticated`: send as `X-CSRF-Token` on cookie-authenticated mutations."
@@ -38498,6 +38630,8 @@ components:
           description: For `tenant_selection_required`.
         user:
           $ref: "#/components/schemas/User"
+        signup:
+          $ref: "#/components/schemas/LoginSignup"
       required:
         - status
     MfaVerifyRequest:
@@ -46571,8 +46705,8 @@ components:
         token:
           type: string
           minLength: 16
-          maxLength: 256
-          description: From the link in the mail.
+          maxLength: 1000
+          description: From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09).
       required:
         - token
       additionalProperties: false
@@ -46582,8 +46716,8 @@ components:
         token:
           type: string
           minLength: 16
-          maxLength: 256
-          description: From the link in the mail.
+          maxLength: 1000
+          description: From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09).
         organisation_name:
           type: string
           minLength: 1
@@ -46599,8 +46733,8 @@ components:
         token:
           type: string
           minLength: 16
-          maxLength: 256
-          description: From the link in the mail.
+          maxLength: 1000
+          description: From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09).
         invitation_id:
           type: string
           format: uuid
@@ -46615,8 +46749,8 @@ components:
         token:
           type: string
           minLength: 16
-          maxLength: 256
-          description: From the link in the mail.
+          maxLength: 1000
+          description: From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09).
         organisation_name:
           type: string
           minLength: 1
@@ -46631,8 +46765,8 @@ components:
         token:
           type: string
           minLength: 16
-          maxLength: 256
-          description: From the link in the mail.
+          maxLength: 1000
+          description: From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09).
         plan:
           type: string
           enum:
@@ -46877,6 +47011,11 @@ x-problem-codes:
       - 403
     description: Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).
     fix: Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.
+  signup-unfinished:
+    status:
+      - 403
+    description: "The mobile sign-in got the email and password of a sign-up that is not finished yet (no login matched them; ED-78, 2026-12-09): the email is not confirmed or no organisation was created or joined. The phone cannot finish a sign-up."
+    fix: "Sign in on the web with the same email and password: confirm the email, then create your organisation or join one that invited you. Then sign in on the phone."
   second-free-organisation:
     status:
       - 403

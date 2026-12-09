@@ -832,6 +832,15 @@ founder.
 - **Not done here:** the payment provider and its checkout, portal, proration, dunning and tax (M6-BILL-01, M6-BILL-03,
   👤 F-17); organisation-type templates in the sign-up; a "Create an organisation" link in the phone app; audit retention by plan (founder question).
 
+### Unreleased (in 0.6.2) — sign in finishes a sign-up (2026-12-09)
+
+- **Founder decision 2026-12-09** (ED-78 amendment, AUDIT B.78, no migration): a person who signed up but did not
+  finish signs in with the sign-up's email and password: **Confirm your email** (Send again) when the link was not
+  opened, otherwise **Create your organisation** in place on the sign-in page (a 30-minute token for the step; no
+  session until an organisation is created or joined). **Finish creating your organisation** and `/signup/resume` are
+  gone. A wrong password, an unknown email and an expired sign-up still answer the same 401 at the same cost and count
+  toward the same lockout; the phone says to finish on the web (`403 signup-unfinished`).
+
 ## 4. Waiting on the founder 👤
 
 Everything in one list, in plain words and grouped by when it is needed: [FOUNDER-TODO.md](FOUNDER-TODO.md).

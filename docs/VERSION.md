@@ -44,6 +44,39 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.6.2) - Sign in finishes a sign-up
+
+Founder decision of 2026-12-09: a person who signed up but did not finish simply signs in and is taken where they left
+off. ED-78 amendment "signing in finishes a sign-up"; AUDIT B.78; no migration; user guide
+[22](guides/22-sign-up.md); founder checks in [m6-checklist.md](acceptance/m6-checklist.md).
+
+### Changed
+
+- **Sign in finishes a sign-up.** Signing in with the email and password of a sign-up that is not finished (no
+  account matches them) no longer says "wrong email or password": when the email is not confirmed yet the sign-in page
+  shows **Confirm your email** (the address, **Send again** for a new link, **Use a different email**); when it is
+  confirmed it shows **Create your organisation** in place, the same step as the mail's link (the organisations that
+  invited the email first, then create; one Free organisation per person as before). Creating or joining signs the
+  person in and opens the dashboard; until then nobody is signed in. Signing in never confirms the email: only the
+  link does.
+- **The sign-in page no longer has "Finish creating your organisation"**, and the `/signup/resume` page is gone:
+  signing in does it. "Don't have an account? Sign up" stays.
+- **API:** `POST /v1/auth/login` answers `signup_verification_required` or `signup_organisation_required` (with the
+  step and a 30-minute `signup.token` that the step's routes take in place of the link's token; their `token` field now
+  takes up to 1000 characters) only when no login matches and a waiting sign-up's password does. A wrong password, an
+  unknown email, an expired sign-up, sign-up switched off or an organisation named still answer the same
+  `401 invalid-credentials`, at the same cost and counted by the same lockout. The phone's sign-in answers
+  `403 signup-unfinished` ("finish it on the web"). No operation was removed or deprecated: `/signup/resume` was a web
+  page over `POST /v1/signup/resend`, which stays.
+
+### Security
+
+- Every failed sign-in now does one more password verification (the sign-up's hash or a dummy), so an unknown email, a
+  wrong password and a pending sign-up cost the same; failures against a sign-up count toward the same per-account and
+  per-address lockout. The sign-in's token is encrypted with the server's secret box, bound to its sign-up and the
+  sign-up's current password, and stops working when the sign-up is finished, signed up again, sent a new link or after
+  30 minutes; it is not a session.
+
 ## 0.6.1 - 2026-12-09 - Plans and self-service sign-up
 
 The first M6 (Cloud launch) pieces that need no founder accounts: plans and the active-asset meter (M6-BILL-02, M6-BILL-04),

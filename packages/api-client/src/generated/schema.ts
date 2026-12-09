@@ -924,7 +924,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with email and password
-         * @description Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP.
+         * @description Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password.
          */
         post: operations["login"];
         delete?: never;
@@ -4651,8 +4651,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send the link again (finish creating your organisation)
-         * @description Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or for our approval; the old link stops working). Also the sign-in page's "Finish creating your organisation". Always `202`; limited per email and per address per day.
+         * Send the link again
+         * @description Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or for our approval; the old link stops working). Also "Send again" after signing in with the email and password of a sign-up whose email is not confirmed (`signup_verification_required`). Always `202`; limited per email and per address per day.
          */
         post: operations["resendSignupVerification"];
         delete?: never;
@@ -4672,7 +4672,7 @@ export interface paths {
         put?: never;
         /**
          * Verify the email: the second step
-         * @description Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a plan or an approval if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Nothing is created here.
+         * @description Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a plan or an approval if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link's (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.
          */
         post: operations["verifySignup"];
         delete?: never;
@@ -7929,9 +7929,30 @@ export interface components {
             slug: string;
             name: string;
         };
+        /** @description For `signup_verification_required` and `signup_organisation_required` (ED-78, 2026-12-09): the email and password of a sign-up that is not finished (no login matched them). */
+        LoginSignup: {
+            /**
+             * Format: email
+             * @description The email of the sign-up (lower case).
+             */
+            email: string;
+            /** @description `false` (`signup_verification_required`): the link of the mail was not opened yet; confirm the email first (`POST /v1/signup/resend` sends a new link; the old one stops working). Signing in never confirms the email. `true` (`signup_organisation_required`): the step follows. */
+            email_verified: boolean;
+            /** @description For `signup_organisation_required`: authorises the second step for this sign-up only. Send it as `token` to `POST /v1/signup/organisation`, `/join`, `/checkout`, `/approval-request` (or `/verify` to read the step again) exactly like the token of the link. It works for 30 minutes (never past the time to finish), and stops working once the sign-up is finished, signed up again or sent a new link. It is not a session: nothing is signed in until an organisation is created or joined. */
+            token?: string;
+            /**
+             * Format: date-time
+             * @description For `signup_organisation_required`: when `token` stops working; sign in again for a new one.
+             */
+            token_expires_at?: string;
+            step?: components["schemas"]["CreateOrganisationStep"];
+        };
         LoginResponse: {
-            /** @enum {string} */
-            status: "authenticated" | "mfa_required" | "tenant_selection_required";
+            /**
+             * @description `signup_verification_required` / `signup_organisation_required` (ED-78, 2026-12-09): the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created.
+             * @enum {string}
+             */
+            status: "authenticated" | "mfa_required" | "tenant_selection_required" | "signup_verification_required" | "signup_organisation_required";
             /** @description For `authenticated`: send as `X-CSRF-Token` on cookie-authenticated mutations. */
             csrf_token?: string;
             /** @description For `mfa_required`. */
@@ -7942,6 +7963,7 @@ export interface components {
             /** @description For `tenant_selection_required`. */
             tenants?: components["schemas"]["TenantChoice"][];
             user?: components["schemas"]["User"];
+            signup?: components["schemas"]["LoginSignup"];
         };
         MfaVerifyRequest: {
             challenge_id: string;
@@ -11351,17 +11373,17 @@ export interface components {
             email: string;
         };
         SignupToken: {
-            /** @description From the link in the mail. */
+            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
             token: string;
         };
         SignupOrganisationCreate: {
-            /** @description From the link in the mail. */
+            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
             token: string;
             /** @description The organisation's name (shown in the app, in mails and on labels; it can be changed later). */
             organisation_name: string;
         };
         SignupJoin: {
-            /** @description From the link in the mail. */
+            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
             token: string;
             /**
              * Format: uuid
@@ -11370,13 +11392,13 @@ export interface components {
             invitation_id: string;
         };
         SignupApprovalRequest: {
-            /** @description From the link in the mail. */
+            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
             token: string;
             /** @description The organisation to approve; without it, the name of the refused creation. */
             organisation_name?: string;
         };
         SignupCheckout: {
-            /** @description From the link in the mail. */
+            /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
             token: string;
             /** @enum {string} */
             plan: "starter" | "pro";
@@ -16665,6 +16687,28 @@ export interface operations {
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
                      *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       },
+                     *       "signup": {
+                     *         "email": "maria.lopez@example.org",
+                     *         "email_verified": true,
+                     *         "token": "tok_from_the_email_link_example_only",
+                     *         "token_expires_at": "2026-12-08T09:30:00Z",
+                     *         "step": {
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "approval_requested": true,
+                     *           "checkout_available": true,
+                     *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "invitations": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "organisation_name": "Oak Valley School",
+                     *               "role_name": "Asset manager",
+                     *               "expires_at": "2026-12-08T09:30:00Z"
+                     *             }
+                     *           ]
+                     *         }
                      *       }
                      *     }
                      */
@@ -16838,6 +16882,28 @@ export interface operations {
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
                      *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       },
+                     *       "signup": {
+                     *         "email": "maria.lopez@example.org",
+                     *         "email_verified": true,
+                     *         "token": "tok_from_the_email_link_example_only",
+                     *         "token_expires_at": "2026-12-08T09:30:00Z",
+                     *         "step": {
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "approval_requested": true,
+                     *           "checkout_available": true,
+                     *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "invitations": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "organisation_name": "Oak Valley School",
+                     *               "role_name": "Asset manager",
+                     *               "expires_at": "2026-12-08T09:30:00Z"
+                     *             }
+                     *           ]
+                     *         }
                      *       }
                      *     }
                      */
@@ -16845,7 +16911,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            /** @description Wrong email or password (same answer for an unknown account). Codes: `invalid-credentials`. */
+            /** @description Wrong email or password (same answer for an unknown account, and for a sign-up with a wrong password or one that expired). Codes: `invalid-credentials`. */
             401: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -17619,6 +17685,28 @@ export interface operations {
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
                      *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       },
+                     *       "signup": {
+                     *         "email": "maria.lopez@example.org",
+                     *         "email_verified": true,
+                     *         "token": "tok_from_the_email_link_example_only",
+                     *         "token_expires_at": "2026-12-08T09:30:00Z",
+                     *         "step": {
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "approval_requested": true,
+                     *           "checkout_available": true,
+                     *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "invitations": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "organisation_name": "Oak Valley School",
+                     *               "role_name": "Asset manager",
+                     *               "expires_at": "2026-12-08T09:30:00Z"
+                     *             }
+                     *           ]
+                     *         }
                      *       }
                      *     }
                      */
@@ -17770,7 +17858,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The password was right, but the organisation is suspended (ED-58). Codes: `tenant-inactive`. */
+            /** @description The password was right, but the organisation is suspended (ED-58), or it is the password of a sign-up not finished yet (no login matched): finish it on the web (ED-78, 2026-12-09). Codes: `tenant-inactive`, `signup-unfinished`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -36595,7 +36683,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`. */
+            /** @description The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`. */
             410: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -36725,6 +36813,28 @@ export interface operations {
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
                      *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       },
+                     *       "signup": {
+                     *         "email": "maria.lopez@example.org",
+                     *         "email_verified": true,
+                     *         "token": "tok_from_the_email_link_example_only",
+                     *         "token_expires_at": "2026-12-08T09:30:00Z",
+                     *         "step": {
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "approval_requested": true,
+                     *           "checkout_available": true,
+                     *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "invitations": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "organisation_name": "Oak Valley School",
+                     *               "role_name": "Asset manager",
+                     *               "expires_at": "2026-12-08T09:30:00Z"
+                     *             }
+                     *           ]
+                     *         }
                      *       }
                      *     }
                      */
@@ -36788,7 +36898,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`. */
+            /** @description The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`. */
             410: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -36917,6 +37027,28 @@ export interface operations {
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
                      *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       },
+                     *       "signup": {
+                     *         "email": "maria.lopez@example.org",
+                     *         "email_verified": true,
+                     *         "token": "tok_from_the_email_link_example_only",
+                     *         "token_expires_at": "2026-12-08T09:30:00Z",
+                     *         "step": {
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "approval_requested": true,
+                     *           "checkout_available": true,
+                     *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "invitations": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "organisation_name": "Oak Valley School",
+                     *               "role_name": "Asset manager",
+                     *               "expires_at": "2026-12-08T09:30:00Z"
+                     *             }
+                     *           ]
+                     *         }
                      *       }
                      *     }
                      */
@@ -37109,6 +37241,28 @@ export interface operations {
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
                      *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       },
+                     *       "signup": {
+                     *         "email": "maria.lopez@example.org",
+                     *         "email_verified": true,
+                     *         "token": "tok_from_the_email_link_example_only",
+                     *         "token_expires_at": "2026-12-08T09:30:00Z",
+                     *         "step": {
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "approval_requested": true,
+                     *           "checkout_available": true,
+                     *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "invitations": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "organisation_name": "Oak Valley School",
+                     *               "role_name": "Asset manager",
+                     *               "expires_at": "2026-12-08T09:30:00Z"
+                     *             }
+                     *           ]
+                     *         }
                      *       }
                      *     }
                      */
@@ -37172,7 +37326,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`. */
+            /** @description The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`. */
             410: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -37462,7 +37616,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The link expired (48 hours, or 7 days after it was first opened): sign up again. Codes: `token-expired`. */
+            /** @description The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`. */
             410: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

@@ -5,8 +5,8 @@ import { signupApi } from './api';
 
 /**
  * Whether this server takes self-service sign-ups (`GET /v1/signup`, ED-78): the sign-in page shows
- * "Sign up" and "Finish creating your organisation", and the user menu "Create an organisation", only
- * then. False while unknown or when the call fails.
+ * "Sign up", and the user menu "Create an organisation", only then. False while unknown or when the
+ * call fails.
  */
 export function useSignupOpen(): boolean {
   const [open, setOpen] = useState(false);

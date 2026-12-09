@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import { ControlPlaneService } from '../control-plane/index.js';
-import type { AppConfig } from '../config/env.js';
+import { type AppConfig, signupEnabled } from '../config/env.js';
 import {
   IdentityDb,
   IdentityLookupService,
@@ -31,6 +31,7 @@ import { locationScopeFor } from './policy.service.js';
 import { authProblem } from './problems.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
+import { SignupResumeHook } from './signup-resume.js';
 import { LoginThrottle } from './login-throttle.service.js';
 import { bucketKey, ThrottleService } from './throttle.service.js';
 
@@ -63,7 +64,9 @@ export interface AuthResult<T> {
  *  - a session is created only after the password (and, when enrolled, the second factor) checked out,
  *    with a freshly generated id: nothing a client sent before login can become the session;
  *  - tokens (reset, invitation, challenge, session) are random, stored hashed, single use;
- *  - password reset requests always answer 202 and never reveal whether an account exists.
+ *  - password reset requests always answer 202 and never reveal whether an account exists;
+ *  - when no login matches, the email and password of a sign-up not finished yet resume it (ED-78, 2026-12-09)
+ *    at the same cost as a failure (one more verification, real or dummy, on every failed sign-in).
  */
 @Injectable()
 export class AuthService {
@@ -83,6 +86,7 @@ export class AuthService {
     private readonly mailer: AuthMailer,
     private readonly mobileTokens: MobileTokenService,
     private readonly controlPlane: ControlPlaneService,
+    private readonly signupResume: SignupResumeHook,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -172,6 +176,10 @@ export class AuthService {
     if (candidates.length === 0) await this.passwords.verifyDummy(body.password);
 
     if (matched.length === 0) {
+      // ED-78 amendment of 2026-12-09: no login matched, so maybe a sign-up not finished yet. Not with a workspace
+      // named (a tenant hostname or the organisation choice): a sign-up belongs to no organisation.
+      const pending = await this.matchPendingSignup(email, body.password, !slug);
+      if (pending) return this.resumeSignup(email, pending, client, mobile);
       await this.loginThrottle.recordFailure(email, client);
       throw authProblem.invalidCredentials();
     }
@@ -303,6 +311,83 @@ export class AuthService {
         user: userDto(outcome.user, outcome.grants),
       },
       cookie: this.sessions.cookieFor(outcome.session.token, outcome.session.absoluteExpiresAt),
+    };
+  }
+
+  /**
+   * ED-78 amendment of 2026-12-09 ("sign in finishes a sign-up"): after no login matched, the newest sign-up of the
+   * email that still waits (not expired, not finished; the public form's, which holds a password) whose password
+   * matches. Exactly ONE more password verification on every failed sign-in, against the sign-up's hash or the
+   * dummy, so a wrong password, an unknown email and a pending sign-up cost the same. `verified`: the link of the
+   * CURRENT password was opened (signing up again or Send again clears it): the password alone never proves the
+   * mailbox.
+   */
+  private async matchPendingSignup(
+    email: string,
+    password: string,
+    eligible: boolean,
+  ): Promise<{ id: string; verified: boolean } | null> {
+    const row =
+      eligible && signupEnabled(this.config)
+        ? await this.identityDb.tx((itx) =>
+            itx.signup_request.findFirst({
+              where: {
+                email,
+                source: 'public',
+                status: { in: ['pending', 'needs_approval', 'approval_requested'] },
+                expires_at: { gt: new Date() },
+                password_hash: { not: null },
+              },
+              orderBy: { created_at: 'desc' },
+              select: { id: true, password_hash: true, link_opened_at: true },
+            }),
+          )
+        : null;
+    if (!row?.password_hash) {
+      await this.passwords.verifyDummy(password);
+      return null;
+    }
+    if (!(await this.passwords.verify(row.password_hash, password))) return null;
+    return { id: row.id, verified: row.link_opened_at !== null };
+  }
+
+  /**
+   * The email and password of a sign-up not finished yet. The web gets "Confirm your email" (the link was not
+   * opened: Send again) or the "Create your organisation" step with a short-lived token for it; no session exists
+   * until an organisation is created or joined. The phone is told to finish in a web browser. The password was right,
+   * so this address's lockout counter of the email is cleared as for a sign-in.
+   */
+  private async resumeSignup(
+    email: string,
+    pending: { id: string; verified: boolean },
+    client: ClientInfo,
+    mobile: MobileAuthRequest | undefined,
+  ): Promise<AuthResult<LoginResponseDto>> {
+    const resumer = this.signupResume.get();
+    const resumed = pending.verified && !mobile ? await resumer?.stepForSignIn(pending.id) : null;
+    if (!resumer || (pending.verified && !mobile && !resumed)) {
+      // the sign-up ended between the two reads (or sign-up is not part of this api): as a wrong password
+      await this.loginThrottle.recordFailure(email, client);
+      throw authProblem.invalidCredentials();
+    }
+    await this.loginThrottle.recordSuccess(email, client);
+    if (mobile) {
+      throw new ApiProblem({
+        code: 'signup-unfinished',
+        detail:
+          'Your sign-up is not finished. Sign in on the web with this email and password to finish it, then sign in here.',
+      });
+    }
+    if (!resumed) {
+      return {
+        body: { status: 'signup_verification_required', signup: { email, email_verified: false } },
+      };
+    }
+    return {
+      body: {
+        status: 'signup_organisation_required',
+        signup: { email, email_verified: true, ...resumed },
+      },
     };
   }
 

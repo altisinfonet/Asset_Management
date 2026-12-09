@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { MOCK_OPERATOR, MOCK_SIGNUP_TOKENS } from '../src/mocks/fixtures';
+import { MOCK_OPERATOR, MOCK_PENDING_SIGNUP, MOCK_SIGNUP_TOKENS } from '../src/mocks/fixtures';
 import { violations } from './axe';
 import { expect, gotoApp, settled, test } from './fixtures';
 
@@ -242,12 +242,41 @@ test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
     await expect(page).not.toHaveURL(/signup/);
   });
 
-  test('Finish creating your organisation sends a new link', async ({ page }) => {
+  test('an unfinished sign-up signs in: "Confirm your email" first, with Send again', async ({
+    page,
+  }) => {
     await page.goto('/login');
-    await page.getByRole('link', { name: 'Finish creating your organisation' }).click();
-    await page.getByLabel(/^Work email/).fill('ana.silva@example.org');
-    await page.getByRole('button', { name: 'Send the link' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Finish creating your organisation' })).toHaveCount(
+      0,
+    );
+    await page.getByLabel(/^Email/).fill(MOCK_PENDING_SIGNUP.unconfirmed);
+    await page.getByLabel(/^Password/).fill(MOCK_PENDING_SIGNUP.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Confirm your email' })).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Send again' }).click();
+    await expect(
+      page.getByText('We sent a new link. The earlier link no longer works.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Use a different email' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  });
+
+  test('an unfinished sign-up signs in: "Create your organisation", then the dashboard', async ({
+    page,
+  }) => {
+    await page.goto('/login');
+    await page.getByLabel(/^Email/).fill(MOCK_PENDING_SIGNUP.confirmed);
+    await page.getByLabel(/^Password/).fill(MOCK_PENDING_SIGNUP.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Create your organisation' }),
+    ).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    await page.getByLabel(/^Organisation name/).fill('Pine Ridge Academy');
+    await page.getByRole('button', { name: 'Create organisation' }).click();
+    await expect(page.locator('main#main')).toBeVisible();
+    await expect(page.getByTestId('tenant-name')).toHaveText('Pine Ridge Academy');
   });
 });
 

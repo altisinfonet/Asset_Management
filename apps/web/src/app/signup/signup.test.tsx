@@ -72,26 +72,14 @@ describe('SignupScreen (ED-78, two steps)', () => {
     ).toBeVisible();
   });
 
-  it('Finish creating your organisation: only the email, then "Check your email"', async () => {
-    const { container } = renderApp(<SignupScreen mode="resume" />);
-    expect(
-      await screen.findByRole('heading', { name: 'Finish creating your organisation' }),
-    ).toBeVisible();
-    expect(screen.queryByLabelText(/^Your name/)).not.toBeInTheDocument();
-    await expectNoA11yViolations(container);
-    await userEvent.type(screen.getByLabelText(/^Work email/), 'ana.silva@example.org');
-    await userEvent.click(screen.getByRole('button', { name: 'Send the link' }));
-    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeVisible();
-  });
-
   it('the sign-in page says "Don\'t have an account? Sign up" only while sign-up is open', async () => {
     const { unmount } = renderApp(<LoginScreen />);
     expect(await screen.findByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/signup');
     expect(screen.getByText("Don't have an account?")).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Finish creating your organisation' })).toHaveAttribute(
-      'href',
-      '/signup/resume',
-    );
+    // 2026-12-09: an unfinished sign-up simply signs in; no separate link
+    expect(
+      screen.queryByRole('link', { name: 'Finish creating your organisation' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Create an organisation' })).not.toBeInTheDocument();
     unmount();
     window.localStorage.setItem('at-mock-plan', JSON.stringify({ signupClosed: true }));

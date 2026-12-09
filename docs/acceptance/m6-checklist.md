@@ -56,7 +56,7 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 
 | #   | Do this | Expected | OK / Not OK |
 | --- | ------- | -------- | ----------- |
-| 18  | Sign out. On the sign-in page | "Don't have an account? **Sign up**" and **Finish creating your organisation** under the form; no **Create an organisation** link | |
+| 18  | Sign out. On the sign-in page | "Don't have an account? **Sign up**" under the form; no **Finish creating your organisation** and no **Create an organisation** link | |
 | 19  | **Sign up**: your name, an email of your own (e.g. `you+1@example.com`), a password, **Sign up** | Only name, email and password are asked; **Check your email** with your address | |
 | 20  | Mailpit: open "Confirm your email for Asset Tracker", press **Confirm your email** | **Create your organisation**: "Your email ... is confirmed", the date the link works until, **Organisation name** | |
 | 21  | Close the tab; open the same link again | The same step (the link works 7 days once opened) | |
@@ -64,7 +64,10 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 | 23  | **Settings > Plan and billing** | **Free plan**, 0 of 250 active assets | |
 | 24  | As the Test School Administrator, **Settings > Users**: invite `you+2@example.com` as Viewer. Sign out; **Sign up** with `you+2@example.com`; open the new "Confirm your email" mail's link | **You have been invited**: **Test School**, "Invited as Viewer", **Join**; below it **Or create your own organisation** | |
 | 25  | **Join** | You are signed in to **Test School** as a Viewer; no new organisation | |
-| 26  | Sign out; **Sign up** with `you+3@example.com`, open the link, then close it. On the sign-in page **Finish creating your organisation**, type `you+3@example.com`, **Send the link** | **Check your email**; Mailpit has a new mail whose link opens the step; the first link now says **This link is not valid** | |
+| 26  | Sign out; **Sign up** with `you+3@example.com` and a password, do NOT open the link. On the sign-in page sign in with `you+3@example.com` and that password | **Confirm your email** with your address, **Send again** and **Use a different email**; nothing is signed in | |
+| 26a | **Send again** | "We sent a new link. The earlier link no longer works."; Mailpit has a second mail; the first link now says **This link is not valid** | |
+| 26b | Open the newest link, then close the tab without creating. On the sign-in page sign in again with `you+3@example.com` and the password | **Create your organisation** straight away ("Your email ... is confirmed", until when you can finish); create `Third Test School`: you are signed in, the set-up guide opens | |
+| 26c | Sign out; sign in with `you+3@example.com` and a WRONG password, then with an email nobody used | Both say the same "Email or password is incorrect." | |
 | 27  | Sign in as `you+1@example.com` (Test School). User menu | **Create an organisation** next to **Switch organisation** (or alone) | |
 | 28  | **Create an organisation**, name `Second School`, **Create organisation** | **You already have a Free organisation** with **Create on Starter**, **Create on Pro**, **Ask for approval** and **Change the name** | |
 | 29  | **Ask for approval** | "We have asked. You will get an email when it is approved." | |
@@ -74,7 +77,7 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 | 33  | Sign out; **Sign up** again with `you+1@example.com`, open the link, name `Third School`, **Create organisation**, then **Create on Starter** | Created on **Starter**, **Paid by card** (the placeholder, no payment) | |
 | 34  | Send the sign-up form for a fresh email 6 times within a day | The 6th says too many sign-ups today | |
 | 35  | Operator console, **Sign-ups**: the funnel card | Counts for sign-ups started, emails verified, organisations created (the app's too), paid checkouts | |
-| 36  | Optional: in `.env` set `SIGNUP_ENABLED=false`, `docker compose up -d api`, open `/signup`, then the user menu | "Sign-up is closed. Ask us to create your organisation."; no **Sign up** or **Finish creating your organisation** on the sign-in page and no **Create an organisation** in the user menu. Set it back | |
+| 36  | Optional: in `.env` set `SIGNUP_ENABLED=false`, `docker compose up -d api`, open `/signup`, then the user menu | "Sign-up is closed. Ask us to create your organisation."; no **Sign up** on the sign-in page and no **Create an organisation** in the user menu; signing in with an unfinished sign-up's email and password says "Email or password is incorrect.". Set it back | |
 
 ### Founder decisions to take (ED-77, ED-78)
 

@@ -78,7 +78,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-75 | API keys and rate limits (0.5.5, M5-API-01/02/06, AUDIT B.73): a key acts for its owner (the creator), its explicit permissions (no wildcards, never `apikey:manage`) cut down to the owner's at every request (lost permission `403`, inactive owner `401` = `disabled`), status and `missing_scopes` on read, last use written once a minute, create refuses an Idempotency-Key, at most 50 in use; per-organisation fixed one-minute window counted in an UNLOGGED PostgreSQL table on the sign-in pool (no Redis), `RATE_LIMIT_PER_MINUTE` (120; 0 = unlimited) or a per-organisation override set with the CLI, keys only (`RATE_LIMIT_SESSIONS` off), `RateLimit-*` and `429` + `Retry-After`; founder questions | M5 | migration 0440; contract `[M5-API-KEYS]`, API.md, api-client, web mock; guide 19 |
 | ED-76 | The complete API (0.5.5, M5-API-03..05, AUDIT B.74): the UI-API parity gate derives the web's actions from its typed-client calls (manifest `apps/web/src/lib/ui-actions.ts`, `scripts/ci/ui-api-parity.mjs` in the CI `check` job); every operation gets a generated example request and answer, a curl sample and every problem code a fix (`[M5-API-DOCS]` in gen.mjs); developer docs in `docs/developers/` (one home) with guide 20 as the entry for administrators; generated error catalogue, Postman collection (v2.1) and a self-contained HTML reference (Redocly, not published); the api-client publish-ready with an `apiKey` option (not published); a 12-month deprecation policy from 0.5.5; the conformance suite walks every operation from the contract's metadata with an explicit exemption list; six founder questions | M5 | no migration; contract: examples, `x-codeSamples`, `x-problem-codes.*.fix`, `info`, `listImportRows` limit 1-500; API.md, api-client; guide 20 |
 | ED-77 | Plans and entitlements (unreleased, in 0.6.1; M6-BILL-02/04/05, AUDIT B.77): one plan table in code (Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000 by agreement; no row = Free, no unlimited plan; every module on every plan; site limits from Starter; SAML Enterprise or the Pro add-on; API 60/120/600), a plan row per organisation in `identity.tenant_plan` (no row = Free), the Free limits after a contract's end and grace, the active-asset meter (retired, disposed, archived never count) enforced in the transaction of every write that adds (never reads, export, check-in, retiring, archiving), `403 plan-limit-reached` / `plan-feature`, module flags (`@PlanModule`, `x-plan-module`), the operator's Plan action and daily contract job, the fake payment provider (dev and tests only) | M6 | migration 0510; contract `[M6-PLANS]`; settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`, `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS` |
-| ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan or the operator's approval), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport. **Amended 2026-12-09 (founder):** two steps (the person, then after the link "Create your organisation" with the invitations of the email first), 7 days to finish, "Create an organisation" in the user menu (the current login's password hash copied, then a switch, ED-59) | M6 | migrations 0520, 0540; contract tag Sign-up, `/v1/auth/new-organisation`; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
+| ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan or the operator's approval), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport. **Amended 2026-12-09 (founder):** two steps (the person, then after the link "Create your organisation" with the invitations of the email first), 7 days to finish, "Create an organisation" in the user menu (the current login's password hash copied, then a switch, ED-59). **Amended 2026-12-09 (founder), in 0.6.2:** signing in with a pending sign-up's email and password (no login matched) asks to confirm the email first, then shows Create your organisation with a 30-minute token; the same 401, cost and lockout otherwise; `/signup/resume` removed | M6 | migrations 0520, 0540; contract tag Sign-up, `/v1/auth/new-organisation`; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -3545,4 +3545,58 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     person), `/signup/resume`, `/signup/verify` (the step), the user menu's dialog; one shared step component. Tests:
     `test/signup/signup.e2e.test.ts` (direct and through PgBouncer), the isolation exemptions, web unit and mock e2e.
     AUDIT B.78.
-- **Milestone.** M6 (unreleased, in 0.6.1).
+- **Amendment of 2026-12-09 (founder): signing in finishes a sign-up** (unreleased, in 0.6.2). Founder: "if the
+  person doesn't complete it, when they try to log in the first thing is: verify email if they didn't, then create the
+  organisation; without it they can't do anything." Until now a pending sign-up was not a login (no `user_account`
+  until an organisation is created or joined), so signing in with its email and password answered "wrong email or
+  password", and the sign-in page had a side door, **Finish creating your organisation** (`/signup/resume`).
+  - **The flow.** `POST /v1/auth/login` checks the logins exactly as before. Only when NO login matches the email and
+    password, it looks for the newest sign-up of the email that still waits (`source = public`, status `pending`,
+    `needs_approval` or `approval_requested`, not expired) and checks the password against its hash. A match answers
+    `200` with `signup_verification_required` (the link of the CURRENT password was never opened: the web shows
+    **Confirm your email** with the address, **Send again** = `POST /v1/signup/resend`, unchanged and rate-limited, the
+    old link stopping as before, and **Use a different email**) or `signup_organisation_required` with
+    `signup.step` (the same `CreateOrganisationStep` as `POST /v1/signup/verify`: invitations first, then create) and
+    `signup.token`. The web shows the step in place on the sign-in page with the same component as the link's page.
+    **The password never verifies the email:** "verified" means the link of the current password was opened
+    (`link_opened_at`); signing up again (a new password) or Send again clears it, so a stranger who signs up again
+    with someone's verified email and a password of their own is asked to confirm the email, never handed the step.
+  - **The resume token.** `rs.` + the secret box's ciphertext (context `signup:resume`, AES-256-GCM under the
+    envelope keys of M1-PLAT-08) of the request's id, its end and a 16-byte fingerprint of the request's password hash. It
+    works for 30 minutes (never past the request's own end) with every route that takes the link's token (`/verify`,
+    `/organisation`, `/join`, `/checkout`, `/approval-request`), with the same per-address throttle and security-log
+    entry for a bad one. It is bound to its sign-up (the id is inside, authenticated; no route takes an email), and stops
+    working when the sign-up completes (`404 token-invalid`, like a used link), when the person signs up again (another
+    hash: the fingerprint differs), when a new link is sent (the email must be confirmed again), after its 30 minutes
+    (`410 token-expired`, "sign in again") and when sign-up is switched off. Stateless (no migration); a body token, not
+    a cookie, so there is no ambient credential for CSRF to abuse, and it is not a session: `GET /v1/auth/me` and every
+    other route stay `401` with it, nothing is signed in until an organisation is created or joined (as with the link).
+    The `token` field of the step's routes widens from 256 to 1000 characters (a compatible change).
+  - **No enumeration, same cost, same lockout.** A wrong password, an unknown email, a sign-up with a wrong password, an
+    expired sign-up or finish window, sign-up switched off and an organisation named (`tenant_slug` or a tenant
+    hostname: a sign-up belongs to none) all answer the same `401 invalid-credentials`. Every failed sign-in now runs
+    exactly one more argon2 verification (the sign-up's hash, or the dummy hash when there is none), so the three cases
+    cost the same: an unknown email two verifications, a pending sign-up two, a login's wrong password N + 1. Failures
+    against a sign-up are counted by the same per-account+address, per-account and per-address counters (ED-68 and
+    its amendment, AT-009) and logged as `login_failed`; a locked account is refused before any check. A right password clears
+    this address's counter of the email, as for a sign-in.
+  - **Expired: as a wrong password** (decided). An expired sign-up keeps its hash only for a day before the sweep, so
+    "Your sign-up has expired" could be said for one day and then not; the same 401 is consistent and reveals nothing.
+    The guide says to sign up again when the password is refused and no account was ever finished.
+  - **The phone** (the PKCE sign-in, `POST /v1/auth/mobile/authorize`): the same check and cost; a match answers
+    `403 signup-unfinished` ("Your sign-up is not finished. Sign in on the web ...", shown by the app as the server's
+    words). The phone cannot finish a sign-up (ED-78: no sign-up in the app). API keys are never involved.
+  - **`/signup/resume`** (the page) and the link are removed. No API operation was resume-only: the page called
+    `POST /v1/signup/resend`, which stays (Send again uses it) with an updated description, so nothing is deprecated
+    under ED-76. Decision 30, the daily limits, the funnel events, `SIGNUP_ENABLED` (off: the sign-in does not resume
+    either), the mail's link and Create an organisation in the app are unchanged.
+  - **Implementation.** The auth module cannot import the sign-up module (the dependency runs the other way), so a
+    `SignupResumeHook` in the auth module is registered by `SignupService` at start-up; the sign-in reads the request on
+    the sign-in pool (`app_identity`, ED-61, which already reads and writes it).
+  - **Consequences.** Contract: `LoginResponse.status` gains `signup_verification_required` and
+    `signup_organisation_required`, `LoginResponse.signup` (`LoginSignup`); problem code `signup-unfinished` (403, mobile
+    sign-in); the step routes' `token` up to 1000 characters. No migration. Web: the sign-in page's two new states, no
+    **Finish creating your organisation**, no `/signup/resume`. Tests: `test/signup/signup.e2e.test.ts` (enumeration,
+    lockout, the token's binding, no session before create or join, the phone, switched off; direct and through
+    PgBouncer), web unit and mock e2e. AUDIT B.78.
+- **Milestone.** M6 (unreleased, in 0.6.1; the sign-in amendment in 0.6.2).

@@ -5,11 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MOCK_ACCOUNTS,
   MOCK_PASSWORD,
+  MOCK_PENDING_SIGNUP,
   MOCK_RECOVERY_CODES,
   MOCK_TOTP_CODE,
 } from '@/mocks/fixtures';
 import { server } from '@/mocks/server';
-import { updateState } from '@/mocks/state';
+import { findUser, loadState, updateState } from '@/mocks/state';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
 import { renderApp } from '@/test/render';
@@ -296,5 +297,79 @@ describe('LoginScreen', () => {
     await fillCredentials(MOCK_ACCOUNTS.owner);
     expect(await screen.findByRole('alert')).toHaveTextContent('The server could not be reached');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  });
+
+  describe('a sign-up not finished yet (ED-78, 2026-12-09)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    it('email not confirmed: "Confirm your email" with Send again and Use a different email', async () => {
+      const { container } = renderApp(<LoginScreen />);
+      const user = await fillCredentials(
+        MOCK_PENDING_SIGNUP.unconfirmed,
+        MOCK_PENDING_SIGNUP.password,
+      );
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Confirm your email' }),
+      ).toHaveFocus();
+      expect(screen.getByText(/Open the link we sent to unconfirmed@example\.org/)).toBeVisible();
+      await expectNoA11yViolations(container);
+      await user.click(screen.getByRole('button', { name: 'Send again' }));
+      expect(
+        await screen.findByText('We sent a new link. The earlier link no longer works.'),
+      ).toBeVisible();
+      expect(router.replace).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Use a different email' }));
+      expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+      await waitFor(() => expect(screen.getByLabelText(/^Email/)).toHaveFocus());
+      expect(screen.getByLabelText(/^Password/)).toHaveValue('');
+    });
+
+    it('email confirmed: "Create your organisation" in place; creating signs the owner in', async () => {
+      const { container } = renderApp(<LoginScreen />);
+      const user = await fillCredentials(
+        MOCK_PENDING_SIGNUP.confirmed,
+        MOCK_PENDING_SIGNUP.password,
+      );
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Create your organisation' }),
+      ).toBeVisible();
+      expect(screen.getByText(/Your email unfinished@example\.org is confirmed/)).toBeVisible();
+      expect(screen.getByText(/You can finish it until/)).toBeVisible();
+      await expectNoA11yViolations(container);
+      await user.type(screen.getByLabelText(/^Organisation name/), 'Pine Ridge Academy');
+      await user.click(screen.getByRole('button', { name: 'Create organisation' }));
+      await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
+      expect(findUser('new.owner@example.org')?.tenantName).toBe('Pine Ridge Academy');
+    });
+
+    it('a token that timed out sends the person back to sign in again', async () => {
+      server.use(
+        http.post('/v1/signup/organisation', () =>
+          HttpResponse.json(
+            { type: 'about:blank', title: 'Token expired', status: 410, code: 'token-expired' },
+            { status: 410, headers: { 'content-type': 'application/problem+json' } },
+          ),
+        ),
+      );
+      renderApp(<LoginScreen />);
+      const user = await fillCredentials(
+        MOCK_PENDING_SIGNUP.confirmed,
+        MOCK_PENDING_SIGNUP.password,
+      );
+      await user.type(await screen.findByLabelText(/^Organisation name/), 'Late School');
+      await user.click(screen.getByRole('button', { name: 'Create organisation' }));
+      expect(
+        await screen.findByText('Signing in to finish your sign-up timed out. Sign in again.'),
+      ).toBeVisible();
+      expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    });
+
+    it('a wrong password of a sign-up is the same "incorrect" message', async () => {
+      renderApp(<LoginScreen />);
+      await fillCredentials(MOCK_PENDING_SIGNUP.confirmed, 'wrong password');
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Email or password is incorrect.',
+      );
+    });
   });
 });

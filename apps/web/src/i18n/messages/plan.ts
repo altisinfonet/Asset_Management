@@ -111,7 +111,6 @@ export const planMessages = {
       'Create your account. After you confirm your email, you create your organisation or join one that invited you.',
     noAccount: "Don't have an account?",
     link: 'Sign up',
-    finish: 'Finish creating your organisation',
     haveAccount: 'Already have an account?',
     signIn: 'Sign in',
     name: 'Your name',
@@ -123,11 +122,17 @@ export const planMessages = {
     closedTitle: 'Sign-up is closed',
     closed: 'Sign-up is closed. Ask us to create your organisation.',
     loadFailed: 'We could not load the sign-up form. Try again in a moment.',
-    resume: {
-      title: 'Finish creating your organisation',
-      description:
-        'Enter the email you signed up with. We send you a new link to continue where you left off.',
-      submit: 'Send the link',
+    /** Signing in with the email and password of a sign-up not finished yet (ED-78, 2026-12-09). */
+    signedIn: {
+      confirmTitle: 'Confirm your email',
+      confirm:
+        'Your sign-up is not finished. Open the link we sent to {email} to confirm your email, then create your organisation.',
+      notArrived: 'Nothing arrived? Check your spam folder, or send a new link.',
+      resend: 'Send again',
+      resent: 'We sent a new link. The earlier link no longer works.',
+      otherEmail: 'Use a different email',
+      finishBy: 'You can finish it until {date}.',
+      timedOut: 'Signing in to finish your sign-up timed out. Sign in again.',
     },
     errors: {
       nameRequired: 'Enter your name.',

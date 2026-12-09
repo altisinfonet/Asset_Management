@@ -19,12 +19,18 @@ import type { LoginResponse, MfaMethod, TenantChoice } from '@/lib/auth/types';
 import { useSignupOpen } from '@/lib/plan/signup';
 import { routes } from '@/lib/routes';
 import { MfaChallenge } from './mfa-challenge';
+import { SignupConfirmEmail, SignupCreateOrganisation } from './signup-steps';
 import { TenantStep } from './tenant-step';
+
+type SignupResume = NonNullable<LoginResponse['signup']>;
 
 type Step =
   | { kind: 'credentials' }
   | { kind: 'tenant'; tenants: TenantChoice[] }
-  | { kind: 'mfa'; challengeId: string; methods: MfaMethod[] };
+  | { kind: 'mfa'; challengeId: string; methods: MfaMethod[] }
+  /** ED-78 (2026-12-09): the email and password of a sign-up not finished yet. */
+  | { kind: 'signup-confirm'; email: string }
+  | { kind: 'signup-create'; signup: SignupResume };
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -32,6 +38,10 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Sign in (wireframe WEB-01): email + password, then optionally a tenant choice (the email
  * exists in several organisations) and the MFA challenge (TOTP or recovery code). The server
  * answers every wrong-credentials case with the same 401, and so does this screen.
+ *
+ * A person who signed up but did not finish signs in here too (ED-78, 2026-12-09): with the
+ * sign-up's email and password the server answers "confirm your email" (the link was not opened:
+ * Send again) or the "Create your organisation" step, which this screen shows in place.
  */
 export function LoginScreen() {
   const t = useT();
@@ -111,6 +121,14 @@ export function LoginScreen() {
       setSubmitting(false);
     } else if (response.status === 'tenant_selection_required') {
       setStep({ kind: 'tenant', tenants: response.tenants ?? [] });
+      setSubmitting(false);
+    } else if (response.status === 'signup_verification_required' && response.signup) {
+      setPassword('');
+      setStep({ kind: 'signup-confirm', email: response.signup.email });
+      setSubmitting(false);
+    } else if (response.status === 'signup_organisation_required' && response.signup?.step) {
+      setPassword('');
+      setStep({ kind: 'signup-create', signup: response.signup });
       setSubmitting(false);
     } else {
       // Authenticated: load the principal; the effect above then leaves this screen.
@@ -207,9 +225,6 @@ export function LoginScreen() {
                   {t('signup.link')}
                 </Link>
               </span>
-              <Link href={routes.signupResume} className={authLinkClass}>
-                {t('signup.finish')}
-              </Link>
             </AuthCardFooter>
           ) : null}
         </AuthCard>
@@ -233,6 +248,21 @@ export function LoginScreen() {
           onVerified={completeSignIn}
           onExpired={() => backToCredentials(t('login.mfa.challengeExpired'))}
           onBack={() => backToCredentials(undefined, 'email')}
+        />
+      ) : null}
+
+      {step.kind === 'signup-confirm' ? (
+        <SignupConfirmEmail
+          email={step.email}
+          onOtherEmail={() => backToCredentials(undefined, 'email')}
+        />
+      ) : null}
+
+      {step.kind === 'signup-create' ? (
+        <SignupCreateOrganisation
+          signup={step.signup}
+          onTimedOut={() => backToCredentials(t('signup.signedIn.timedOut'))}
+          onOtherEmail={() => backToCredentials(undefined, 'email')}
         />
       ) : null}
     </AuthLayout>

@@ -16,7 +16,8 @@ import { SignupService } from './signup.service.js';
 const NoStore = () => Header('Cache-Control', 'no-store');
 
 const email = z.string().trim().max(320).pipe(z.email());
-const token = z.string().min(16).max(256);
+/** The link's token, or the token of a sign-in that resumed the sign-up (`rs.`, longer: ED-78, 2026-12-09). */
+const token = z.string().min(16).max(1000);
 const organisationName = z.string().trim().min(1).max(200);
 const invitationId = z.uuid();
 

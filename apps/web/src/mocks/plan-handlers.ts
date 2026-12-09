@@ -1,6 +1,11 @@
 import type { components } from '@assettracker/api-client';
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { MOCK_BREACHED_PASSWORD, MOCK_SIGNUP_TOKENS, MOCK_SIGNUP_TOO_MANY } from './fixtures';
+import {
+  MOCK_BREACHED_PASSWORD,
+  MOCK_PENDING_SIGNUP,
+  MOCK_SIGNUP_TOKENS,
+  MOCK_SIGNUP_TOO_MANY,
+} from './fixtures';
 import { problem, requireSession } from './http';
 import type { SwitchOrganisationResponse } from '@/lib/auth/types';
 import { licenseData } from './license-handlers';
@@ -80,6 +85,40 @@ const OAK_INVITATION = {
   role_name: 'Viewer',
   expires_at: '2026-12-16T09:00:00.000Z',
 } as const;
+
+/**
+ * `POST /v1/auth/login` with the email and password of a sign-up not finished yet (ED-78, 2026-12-09):
+ * "confirm your email", or the "Create your organisation" step and its token. Null for anything else
+ * (the login handler then answers as usual: a wrong password stays the same 401).
+ */
+export function pendingSignupLogin(email: string, password: string): Response | null {
+  if (load().signupClosed || password !== MOCK_PENDING_SIGNUP.password) return null;
+  if (email === MOCK_PENDING_SIGNUP.unconfirmed) {
+    return HttpResponse.json({
+      status: 'signup_verification_required',
+      signup: { email, email_verified: false },
+    });
+  }
+  if (email !== MOCK_PENDING_SIGNUP.confirmed) return null;
+  return HttpResponse.json({
+    status: 'signup_organisation_required',
+    signup: {
+      email,
+      email_verified: true,
+      token: MOCK_SIGNUP_TOKENS.resume,
+      token_expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+      step: {
+        email,
+        display_name: 'Ana Silva',
+        organisation_name: null,
+        approval_requested: false,
+        checkout_available: !currentPlan().noCheckout,
+        finish_by: new Date(Date.now() + 6 * 86_400_000).toISOString(),
+        invitations: [],
+      },
+    },
+  });
+}
 
 function load(): MockPlanState {
   try {
@@ -339,7 +378,8 @@ function tokenProblem(token: unknown): Response | null {
     used.includes(token) ||
     (token !== MOCK_SIGNUP_TOKENS.valid &&
       token !== MOCK_SIGNUP_TOKENS.second &&
-      token !== MOCK_SIGNUP_TOKENS.invited)
+      token !== MOCK_SIGNUP_TOKENS.invited &&
+      token !== MOCK_SIGNUP_TOKENS.resume)
   ) {
     return problem(404, 'token-invalid', 'Token invalid', { detail: 'The link is not valid.' });
   }

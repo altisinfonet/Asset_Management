@@ -4145,6 +4145,42 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
     sign-up is open; create switches; the second refused and approval asked; join switches); mock e2e of each; axe on
     each screen. Screenshots: the sign-in page, the sign-up form, Check your email, Create your organisation with an
     invitation, the user menu item and its dialog (light and dark at 1280, light at 390).
+- **Amendment of 2026-12-09 (founder; ED-78 amendment "signing in finishes a sign-up", unreleased, in 0.6.2; no
+  migration).** `POST /v1/auth/login` resumes a waiting sign-up only when no login matches: `signup_verification_required`
+  (the link of the current password not opened) or `signup_organisation_required` with the step and a 30-minute,
+  secret-box-encrypted `rs.` token taken by every route of the step; the phone's sign-in answers
+  `403 signup-unfinished`; the sign-in page shows **Confirm your email** or **Create your organisation** in place;
+  **Finish creating your organisation** and `/signup/resume` removed (no API operation was resume-only, nothing
+  deprecated). Verified by:
+  - **E2E** `test/signup/signup.e2e.test.ts`, describe "signing in finishes a sign-up (2026-12-09)" (7 tests, direct
+    and through PgBouncer) and the switched-off test: an unconfirmed sign-up answers `signup_verification_required`
+    with no cookie, `/v1/auth/me` `401`, `verified_at` and `link_opened_at` still empty (signing in never verifies),
+    Send again replaces the link; a confirmed one answers the step (no invitations, name null) and a token ending in
+    about 30 minutes, no cookie, `/v1/auth/me` `401` with and without the token as a bearer, `/verify` with the token
+    gives the same step, creating with it signs in, the token then `404 token-invalid`, and the same email and password
+    are now `authenticated`; an invited person joins with the token; **no enumeration**: an unknown email, a login's
+    wrong password, a sign-up's wrong password, a sign-up with another account's password, a workspace named
+    (`tenant_slug`) and an expired sign-up give the same status, code, title, detail, body keys and `WWW-Authenticate`;
+    **lockout**: five wrong passwords against a sign-up from one address lock it there (`429 account-locked` even with
+    the right password; five `login_failed` events) while another address still gets the step; **the token's binding**:
+    two sign-ups get different tokens and each step shows only its own email, a tampered or forged token is
+    `404 token-invalid`, Send again ends the token (and the sign-in asks to confirm the email again), signing up again
+    ends it and the old password, a token past its 30 minutes is `410 token-expired`; **the phone**: unconfirmed and
+    confirmed both `403 signup-unfinished`, a wrong password `401`; with `SIGNUP_ENABLED=false` the sign-in answers
+    `401 invalid-credentials` for a sign-up's right password.
+  - **Web:** unit tests of the sign-in page (Confirm your email with Send again and Use a different email, focus and
+    axe; Create your organisation in place, creating signs the owner in; a timed-out token sends back to sign in; a
+    sign-up's wrong password is the same message; no Finish creating your organisation link); mock e2e of both states
+    (axe); screenshots of the sign-in page, Confirm your email and Create your organisation (light and dark at 1280,
+    light at 390).
+  - **Contract:** `LoginResponse` (two statuses, `signup`), schema `LoginSignup`, problem code `signup-unfinished`
+    with its fix, the step routes' `token` up to 1000 characters; the generated docs, the client and the UI-API parity
+    manifest regenerated and checked.
+  - **Results** (own compose project, Postgres 18 and PgBouncer): API unit 1,007 passed; API e2e 1,169 passed direct
+    and 1,169 through PgBouncer (105 files each, no skips: `assert-no-skips`), including the isolation harnesses and
+    the conformance suite; web unit 1,346 passed; mock e2e 1,157 passed (3 workers); the real-stack smoke (sign in with
+    password and TOTP) 12 passed; `turbo run lint typecheck test build` 24 of 24; Prettier, the contract, API.md, the
+    developer docs, the client and the UI-API parity checks clean; the API reference lint and build pass.
 
 ## C. Open items
 

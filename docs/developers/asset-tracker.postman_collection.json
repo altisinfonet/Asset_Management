@@ -135,7 +135,7 @@
                 "login"
               ]
             },
-            "description": "Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP.",
+            "description": "Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the \"Create your organisation\" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"alice@example.org\",\n  \"password\": \"correct horse battery staple\"\n}",
@@ -13606,7 +13606,7 @@
         },
         {
           "id": "b0919db6-8f0e-4679-aa07-ec29c6adc26a",
-          "name": "Send the link again (finish creating your organisation)",
+          "name": "Send the link again",
           "request": {
             "method": "POST",
             "header": [
@@ -13626,7 +13626,7 @@
                 "resend"
               ]
             },
-            "description": "Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or for our approval; the old link stops working). Also the sign-in page's \"Finish creating your organisation\". Always `202`; limited per email and per address per day.",
+            "description": "Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or for our approval; the old link stops working). Also \"Send again\" after signing in with the email and password of a sign-up whose email is not confirmed (`signup_verification_required`). Always `202`; limited per email and per address per day.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"ana.silva@example.org\"\n}",
@@ -13664,7 +13664,7 @@
                 "verify"
               ]
             },
-            "description": "Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a plan or an approval if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Nothing is created here.",
+            "description": "Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a plan or an approval if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link's (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\"\n}",

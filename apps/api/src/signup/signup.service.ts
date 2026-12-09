@@ -1,11 +1,16 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   type AuthContext,
   AuthService,
   type ClientInfo,
+  type CreateOrganisationStepDto,
   OrganisationSwitchService,
   PasswordService,
   SecurityLogService,
+  SignupResumeHook,
+  type SignupResumer,
+  type SignupResumeStep,
   ThrottleService,
 } from '../auth/index.js';
 import {
@@ -40,6 +45,16 @@ const TOKEN_ENDPOINT_MAX_PER_IP = 60;
 const KEEP_ENDED_DAYS = 30;
 /** A request still waiting for its second step (or for a paid plan or an approval). */
 const WAITING = ['pending', 'needs_approval', 'approval_requested'] as const;
+/**
+ * The token a sign-in hands out for the second step of a verified sign-up (ED-78, 2026-12-09): `rs.` and the secret
+ * box's ciphertext of the request's id, the token's end and a fingerprint of the request's password hash. Every route
+ * that takes the link's token takes it, for this long (never past the time to finish).
+ */
+const RESUME_PREFIX = 'rs.';
+const RESUME_CONTEXT = 'signup:resume';
+const RESUME_TOKEN_MS = 30 * 60_000;
+const RESUME_FORMAT = 1;
+const RESUME_BYTES = 1 + 16 + 4 + 16;
 
 export interface SignupInput {
   display_name: string;
@@ -85,21 +100,7 @@ interface OpenInvitation {
   expires_at: Date;
 }
 
-/** `CreateOrganisationStep` of the contract: what the second step shows. */
-export interface CreateOrganisationStepDto {
-  email: string;
-  display_name: string;
-  organisation_name: string | null;
-  approval_requested: boolean;
-  checkout_available: boolean;
-  finish_by: string | null;
-  invitations: Array<{
-    id: string;
-    organisation_name: string;
-    role_name: string;
-    expires_at: string;
-  }>;
-}
+export type { CreateOrganisationStepDto };
 
 type PlanChoice =
   { plan: 'free'; approvalId: string | null } | { plan: CardPlanKey; reference: string };
@@ -128,11 +129,14 @@ const lower = (email: string) => email.trim().toLowerCase();
  *    organisations created per email and per address (in-app ones too). Refusals are `429` and go to the security log.
  *  - Mails go straight to the mail transport, after the request committed: there is no organisation yet to queue them
  *    under (`mail.send` is per organisation). A failure is logged; the person can send the link again.
+ *  - Signing in with the email and password of a waiting sign-up resumes it (`AuthService.login`, 2026-12-09): a
+ *    verified one gets the second step and a short-lived token (`rs.`) that every route of the step takes in place of
+ *    the link's token ({@link SignupService.stepForSignIn}).
  *
  * Every table here is a control-plane table of the sign-in role (`app_identity`); the tenant side is the bootstrap.
  */
 @Injectable()
-export class SignupService {
+export class SignupService implements SignupResumer {
   private readonly logger = new Logger(SignupService.name);
 
   constructor(
@@ -148,7 +152,11 @@ export class SignupService {
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
     @Inject(SECRET_BOX) private readonly secrets: SecretBox,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {}
+    resumeHook: SignupResumeHook,
+  ) {
+    // the sign-in resumes a waiting sign-up through this service (the auth module cannot import this one)
+    resumeHook.register(this);
+  }
 
   private assertEnabled(): void {
     if (!signupEnabled(this.config)) {
@@ -368,7 +376,7 @@ export class SignupService {
   }
 
   /**
-   * Send the link again (also "Finish creating your organisation" on the sign-in page): a new link for the newest
+   * Send the link again (also "Confirm your email" after signing in, 2026-12-09): a new link for the newest
    * request of the email that is still waiting (for its link, its second step, a paid plan or an approval). Always
    * the same answer.
    */
@@ -424,12 +432,24 @@ export class SignupService {
         headers: { 'Retry-After': String(wait) },
       });
     }
-    const row = await this.identity.tx((itx) =>
-      itx.signup_request.findUnique({
-        where: { token_hash: asBytes(hashToken(token)) },
-        select: ROW_SELECT,
-      }),
-    );
+    let row: SignupRow | null;
+    if (token.startsWith(RESUME_PREFIX)) {
+      const resumed = await this.byResumeToken(token);
+      if (resumed === 'timed_out') {
+        throw new ApiProblem({
+          code: 'token-expired',
+          detail: 'Signing in to finish your sign-up timed out. Sign in again.',
+        });
+      }
+      row = resumed;
+    } else {
+      row = await this.identity.tx((itx) =>
+        itx.signup_request.findUnique({
+          where: { token_hash: asBytes(hashToken(token)) },
+          select: ROW_SELECT,
+        }),
+      );
+    }
     if (!row || row.status === 'completed' || row.status === 'expired') {
       await this.throttle.hit(bucket);
       await this.securityLog.record({
@@ -480,10 +500,88 @@ export class SignupService {
     return row;
   }
 
+  // ------------------------------------------------------------------ resumed by signing in
+
+  /** The fingerprint of a request's password hash: signing up again (a new hash, a new salt) ends older tokens. */
+  private static fingerprint(passwordHash: string): Buffer {
+    return createHash('sha256').update(passwordHash).digest().subarray(0, 16);
+  }
+
+  /** The token of a sign-in that resumed the request (see `RESUME_PREFIX`). */
+  private async resumeToken(id: string, passwordHash: string, until: Date): Promise<string> {
+    const payload = Buffer.alloc(RESUME_BYTES);
+    payload.writeUInt8(RESUME_FORMAT, 0);
+    Buffer.from(id.replace(/-/g, ''), 'hex').copy(payload, 1);
+    payload.writeUInt32BE(Math.floor(until.getTime() / 1000), 17);
+    SignupService.fingerprint(passwordHash).copy(payload, 21);
+    const box = await this.secrets.encrypt(new Uint8Array(payload), RESUME_CONTEXT);
+    return `${RESUME_PREFIX}${Buffer.from(box).toString('base64url')}`;
+  }
+
+  /**
+   * The request of a sign-in's token, or null: not ours or tampered with, signed up again since (another password
+   * hash), or a new link since (Send again: the email must be confirmed again). `timed_out` after its 30 minutes. A
+   * finished or expired request is returned as it is: {@link byToken} answers for it like for a used link.
+   */
+  private async byResumeToken(token: string): Promise<SignupRow | null | 'timed_out'> {
+    let payload: Buffer;
+    try {
+      payload = Buffer.from(
+        await this.secrets.decrypt(
+          new Uint8Array(Buffer.from(token.slice(RESUME_PREFIX.length), 'base64url')),
+          RESUME_CONTEXT,
+        ),
+      );
+    } catch {
+      return null;
+    }
+    if (payload.length !== RESUME_BYTES || payload.readUInt8(0) !== RESUME_FORMAT) return null;
+    const hex = payload.subarray(1, 17).toString('hex');
+    const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    if (payload.readUInt32BE(17) * 1000 <= Date.now()) return 'timed_out';
+    const row = await this.identity.tx((itx) =>
+      itx.signup_request.findUnique({ where: { id }, select: ROW_SELECT }),
+    );
+    if (!row || row.source !== 'public') return null;
+    if (row.status === 'completed' || row.status === 'expired') return row;
+    if (!row.password_hash || !row.link_opened_at) return null;
+    const expected = SignupService.fingerprint(row.password_hash);
+    return timingSafeEqual(expected, payload.subarray(21, RESUME_BYTES)) ? row : null;
+  }
+
+  /**
+   * A sign-in matched this waiting, verified request ({@link SignupResumer}): its second step, and a token for it that
+   * works for 30 minutes (never past the time to finish). Null when it ended meanwhile, or sign-up is off.
+   */
+  async stepForSignIn(signupId: string): Promise<SignupResumeStep | null> {
+    if (!signupEnabled(this.config)) return null;
+    const row = await this.identity.tx((itx) =>
+      itx.signup_request.findUnique({ where: { id: signupId }, select: ROW_SELECT }),
+    );
+    if (
+      !row?.password_hash ||
+      !row.link_opened_at ||
+      row.source !== 'public' ||
+      !(WAITING as readonly string[]).includes(row.status) ||
+      row.expires_at.getTime() <= Date.now()
+    ) {
+      return null;
+    }
+    const until = new Date(Math.min(Date.now() + RESUME_TOKEN_MS, row.expires_at.getTime()));
+    return {
+      token: await this.resumeToken(row.id, row.password_hash, until),
+      token_expires_at: until.toISOString(),
+      step: await this.stepOf(row),
+    };
+  }
+
   /** The verified link's second step: who, the organisation's name when one waits, the open invitations. */
   async verify(token: string, client: ClientInfo): Promise<CreateOrganisationStepDto> {
     this.assertEnabled();
-    const row = await this.byToken(token, client);
+    return this.stepOf(await this.byToken(token, client));
+  }
+
+  private async stepOf(row: SignupRow): Promise<CreateOrganisationStepDto> {
     return {
       email: row.email,
       display_name: row.display_name,

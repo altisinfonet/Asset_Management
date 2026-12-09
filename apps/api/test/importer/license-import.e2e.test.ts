@@ -255,6 +255,16 @@ describe.skipIf(!dbEnabled)(`licence and licence seat imports (${mode})`, () => 
       return parts.join('\n');
     }
 
+    /** A signed file link without its expiry and signature: the file, type and name it serves. */
+    function linkTarget(url: string | null): unknown {
+      if (url === null) return null;
+      const token = url.slice(url.lastIndexOf('/') + 1).split('.')[0]!;
+      const { exp: _exp, ...target } = JSON.parse(
+        Buffer.from(token, 'base64url').toString('utf8'),
+      ) as Json;
+      return { path: url.slice(0, url.lastIndexOf('/')), ...target };
+    }
+
     /** The download URL of the uploaded file, as this caller gets it (null: none, undefined: not visible). */
     async function fileUrl(c: Client, job: Json): Promise<string | null | undefined> {
       const one = await c.get(`/v1/attachments/${job.file_attachment_id}`);
@@ -264,7 +274,11 @@ describe.skipIf(!dbEnabled)(`licence and licence seat imports (${mode})`, () => 
         return undefined;
       }
       expect(list.status, list.raw).toBe(200);
-      expect(list.body.data[0]?.download_url ?? null).toBe(one.body.download_url ?? null);
+      // the two answers sign their links a moment apart, so a second boundary between them changes `exp` (and the
+      // signature): compare what the links point to, not when they expire
+      expect(linkTarget(list.body.data[0]?.download_url ?? null)).toEqual(
+        linkTarget(one.body.download_url ?? null),
+      );
       return one.body.download_url ?? null;
     }
 

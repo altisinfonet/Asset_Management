@@ -10151,6 +10151,10 @@ export interface components {
             sortable: boolean;
             /** @description Shown until the user hides it; the others are offered by the column chooser. */
             default_visible: boolean;
+            /** @description A text column that holds a code (`checkout`, `person`, `3_to_5`): the words of each code, for people. The rows keep the code (the filters take it); the web shows the words and the CSV and XLSX exports write them. `null` for every other column. */
+            labels: {
+                [key: string]: string;
+            } | null;
         };
         ReportFilter: {
             /** @description The query parameter (and the export filter name). */
@@ -31701,7 +31705,10 @@ export interface operations {
                      *               "label": "Warranty tier",
                      *               "type": "text",
                      *               "sortable": true,
-                     *               "default_visible": true
+                     *               "default_visible": true,
+                     *               "labels": {
+                     *                 "example": "Inventory labels"
+                     *               }
                      *             }
                      *           ],
                      *           "filters": [

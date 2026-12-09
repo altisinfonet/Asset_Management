@@ -3777,6 +3777,22 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   API keys 4, 8.
 - **Not verifiable here:** Expo Go on a phone 👤, a real Snipe-IT 👤, the look in light and dark by eye 👤, the
   founder's ED-76 decisions 👤.
+- **Fixes, 2026-12-09 (unreleased, in 0.5.6), commit `COMMIT`:** the four bugs, each with a test that fails
+  without the fix. (1) Snipe-IT Test connection: `snipeApi.test` goes without the `Idempotency-Key` (one shared
+  `withoutIdempotencyKey`, also for API key create and webhook create and rotate, the only other no-key operations
+  outside `/v1/auth/`); the web mock refuses the key on these routes like the API's guard
+  (`mocks/no-idempotency-key.ts`), which the old mock did not (why the web tests missed it); a web test compares that
+  list with the `@NoIdempotencyKey()` routes of the API's controllers and checks each web call goes without the
+  header. (2) Snipe-IT custom field of another category: the field is added to the assets' category with the same
+  definition (ED-71, amendment 2026-12-09); API e2e with the fake Snipe-IT and the demo's situation (`mac_address`
+  of Network equipment): dry run reasons, nothing written, then every laptop keeps its MAC address and the field of
+  Network equipment is unchanged; the build reasons (`custom-value-dropped` and the others) are kept in the run
+  report (they were cleared). (3) Report codes: report columns carry `labels` (contract `ReportColumn.labels`), the
+  web shows them, the CSV and XLSX exports write them; API unit (every code column has words for every code) and
+  e2e (catalogue, CSV and XLSX), web unit and mock e2e. (4) Plurals: `audit.retention.*` and six other count texts
+  use `_one`/`_other`. Verified on compose project `atfix`: API unit, full API e2e direct and through PgBouncer with
+  no skips, web unit, the full mock Playwright suite, `turbo lint typecheck test build`, `format:check`, the contract
+  checks (RESULTS).
 
 ### B.76 M5 performance pass (M5-QA-01) - 2026-12-09 (unreleased, in 0.5.6)
 

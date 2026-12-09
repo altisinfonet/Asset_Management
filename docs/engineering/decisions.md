@@ -2793,6 +2793,19 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      id seen in both would match the same asset; the case is rare and the importer does not try to tell them apart.
   3. google2snipe's org unit path names the department (above), not a location.
   4. Kept: only Administrators connect and run, one run at a time per organisation.
+- **Amendment 2026-12-09 (custom field keys used by other categories; M5 run 2026-12-09, bug 2).** A Snipe-IT field
+  becomes an organisation-wide field, but a key can be only one of: organisation-wide, or a field of some categories
+  (one key per asset, the custom field rules). When the key is already a field of OTHER categories only (the demo's
+  `mac_address` of Network equipment, a Snipe-IT laptop's MAC Address), the importer now adds the field to each
+  category of the imported assets that has a value for it, with the same key, name, type, options, checks and help
+  text as the field that exists; that field is left as it is. The value keeps its key, so it reads the same in every
+  category (lists, reports, exports, the API). Other choices were rejected: making the field organisation-wide would
+  change a field the organisation set up; a second key (`mac_address_2`) would split one value over two fields.
+  The fields are added at the start of the assets stage of the import (the categories exist then) and the report
+  counts them (`custom-field-added`); the dry run says it for each asset (`custom-field-added`) and plans the Snipe-IT
+  field as `exists-in-categories`. A value is never dropped without a reason: one whose field could not be added is
+  `custom-value-not-imported`, one that does not fit its type `custom-value-dropped` (these build reasons were lost
+  from the report before: the step that read a child import's counts cleared them).
 - **Milestone.** M5 (0.5.2).
 
 ## ED-72. Reports and dashboard: report framework, export formats, permissions and straight-line depreciation

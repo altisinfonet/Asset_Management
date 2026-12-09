@@ -51,6 +51,7 @@ import { w2Handlers } from './w2-handlers';
 import { w3Handlers } from './w3-handlers';
 import { webhookHandlers } from './webhook-handlers';
 import { apiKeyHandlers } from './api-key-handlers';
+import { noIdempotencyKeyHandlers } from './no-idempotency-key';
 import {
   availableRecoveryCodes,
   findUser,
@@ -325,6 +326,8 @@ async function checkReauth(request: Request): Promise<ReauthCheck> {
 }
 
 export const handlers: HttpHandler[] = [
+  // first: the operations that refuse an Idempotency-Key answer 400 to one, like the API
+  ...noIdempotencyKeyHandlers,
   // ---- not auth, but the dashboard and the API-status tile call them --------------------
   ...registryHandlers,
   ...m2Handlers,

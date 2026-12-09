@@ -4178,7 +4178,8 @@ S_.Me.required.push('mfa_policy');
     type: en(['text', 'integer', 'number', 'money', 'date', 'datetime', 'boolean'], { description: '`money` values are `Money` objects in the row\'s own currency (the `currency` column); a report never adds amounts of different currencies.' }),
     sortable: bool(),
     default_visible: bool({ description: 'Shown until the user hides it; the others are offered by the column chooser.' }),
-  }, ['key', 'label', 'type', 'sortable', 'default_visible']);
+    labels: { type: ['object', 'null'], additionalProperties: str(), description: 'A text column that holds a code (`checkout`, `person`, `3_to_5`): the words of each code, for people. The rows keep the code (the filters take it); the web shows the words and the CSV and XLSX exports write them. `null` for every other column.' },
+  }, ['key', 'label', 'type', 'sortable', 'default_visible', 'labels']);
   S_.ReportFilter = obj({
     key: str({ description: 'The query parameter (and the export filter name).' }),
     label: str(),

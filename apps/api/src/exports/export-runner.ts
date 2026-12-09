@@ -604,7 +604,10 @@ export function reportColumns(
   return picked;
 }
 
-/** One cell of a report row: dates as real dates in XLSX and ISO text in CSV, money as a decimal number. */
+/**
+ * One cell of a report row: dates as real dates in XLSX and ISO text in CSV, money as a decimal number, the words of
+ * a code column.
+ */
 export function exportCell(col: ReportColumn, row: Row, xlsx: boolean): XlsxCell {
   const v = row[col.key];
   if (v === null || v === undefined) return null;
@@ -629,7 +632,8 @@ export function exportCell(col: ReportColumn, row: Row, xlsx: boolean): XlsxCell
     case 'boolean':
       return v ? 'yes' : 'no';
     case 'text':
-      return String(v);
+      // a code column writes its words (`Check-out`, not `checkout`)
+      return col.labels?.[String(v)] ?? String(v);
   }
 }
 

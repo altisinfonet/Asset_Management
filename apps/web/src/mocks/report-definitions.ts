@@ -22,6 +22,8 @@ export interface MockReportColumn {
   nullable?: boolean;
   /** Not shown until the user picks it (`default_visible: false`). */
   optional?: boolean;
+  /** A column that holds a code: the words of each code (`labels`). */
+  labels?: Readonly<Record<string, string>>;
 }
 
 export interface MockReportFilter {
@@ -103,6 +105,46 @@ export const STOCKTAKE_STATUSES = ['open', 'completed', 'cancelled'] as const;
 export const GROUPS = ['category', 'location', 'department', 'model', 'vendor', 'status'] as const;
 export const KINDS = ['loan', 'checkout'] as const;
 export const SOURCES = ['asset', 'model'] as const;
+const RESOLUTIONS = ['mark_lost', 'move', 'check_in', 'ignore'] as const;
+
+/** The words of a code column, as in apps/api/src/reports/definitions.ts. */
+const labelsOf = <T extends readonly string[]>(
+  _codes: T,
+  labels: Record<T[number], string>,
+): Readonly<Record<string, string>> => labels;
+const HOLDER_TYPE_LABELS = labelsOf(HOLDER_TYPES, {
+  person: 'Person',
+  location: 'Location',
+  asset: 'Asset',
+});
+const AGE_BAND_LABELS = labelsOf(AGE_BANDS, {
+  under_1: 'Under 1 year',
+  '1_to_2': '1 to 2 years',
+  '2_to_3': '2 to 3 years',
+  '3_to_5': '3 to 5 years',
+  over_5: 'Over 5 years',
+  unknown: 'Unknown',
+});
+const RESULT_LABELS = labelsOf(ITEM_RESULTS, {
+  pending: 'Not counted',
+  found: 'Found',
+  missing: 'Missing',
+  unexpected: 'Unexpected',
+  unknown: 'Unknown',
+});
+const STOCKTAKE_STATUS_LABELS = labelsOf(STOCKTAKE_STATUSES, {
+  open: 'Open',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+});
+const RESOLUTION_LABELS = labelsOf(RESOLUTIONS, {
+  mark_lost: 'Marked lost',
+  move: 'Moved here',
+  check_in: 'Checked in here',
+  ignore: 'Ignored',
+});
+const KIND_LABELS = labelsOf(KINDS, { loan: 'Loan', checkout: 'Check-out' });
+const SOURCE_LABELS = labelsOf(SOURCES, { asset: 'This asset', model: 'Its model' });
 
 // ------------------------------------------------------------------------------------------------ the reports
 
@@ -160,7 +202,7 @@ const assetsByAssignee: MockReportDefinition = {
   requires: ['asset:read'],
   columns: [
     text('holder', 'Held by', { nullable: false }),
-    text('holder_type', 'Holder type', { nullable: false }),
+    text('holder_type', 'Holder type', { nullable: false, labels: HOLDER_TYPE_LABELS }),
     text('holder_email', 'Email', { optional: true }),
     text('holder_department', 'Holder department', { optional: true }),
     text('asset_tag', 'Asset tag', { nullable: false }),
@@ -201,7 +243,7 @@ const assetAging: MockReportDefinition = {
     text('location', 'Location'),
     col('purchase_date', 'Purchase date', 'date', { sortable: true, nullable: true }),
     col('age_months', 'Age (months)', 'integer', { sortable: true, nullable: true }),
-    text('age_band', 'Age band', { nullable: false }),
+    text('age_band', 'Age band', { nullable: false, labels: AGE_BAND_LABELS }),
     col('eol_date', 'Model end of life', 'date', {
       sortable: true,
       nullable: true,
@@ -308,7 +350,11 @@ const checkoutHistory: MockReportDefinition = {
     text('asset_name', 'Asset name'),
     text('category', 'Category', { optional: true }),
     text('holder', 'Checked out to'),
-    text('holder_type', 'Holder type', { nullable: false, optional: true }),
+    text('holder_type', 'Holder type', {
+      nullable: false,
+      optional: true,
+      labels: HOLDER_TYPE_LABELS,
+    }),
     col('checked_out_at', 'Checked out', 'datetime', { sortable: true }),
     text('checked_out_by', 'By', { optional: true }),
     col('expected_return', 'Due back', 'date', { sortable: true, nullable: true }),
@@ -339,19 +385,23 @@ const stocktakeVariance: MockReportDefinition = {
   requires: ['stocktake:read'],
   columns: [
     text('stocktake', 'Stocktake', { nullable: false }),
-    text('stocktake_status', 'Stocktake status', { nullable: false, optional: true }),
+    text('stocktake_status', 'Stocktake status', {
+      nullable: false,
+      optional: true,
+      labels: STOCKTAKE_STATUS_LABELS,
+    }),
     col('started_at', 'Started', 'datetime', { sortable: true }),
     text('asset_tag', 'Asset tag or code'),
     text('asset_name', 'Asset name'),
     col('expected', 'Expected', 'boolean', { optional: true }),
-    text('result', 'Result'),
+    text('result', 'Result', { labels: RESULT_LABELS }),
     text('expected_location', 'Expected at'),
     text('counted_location', 'Counted at'),
     col('misplaced', 'Elsewhere', 'boolean'),
     col('flagged', 'Flagged', 'boolean', { optional: true }),
     col('counted_at', 'Counted', 'datetime', { sortable: true, nullable: true, optional: true }),
     text('counted_by', 'Counted by', { optional: true }),
-    text('resolution', 'Resolution', { optional: true }),
+    text('resolution', 'Resolution', { optional: true, labels: RESOLUTION_LABELS }),
   ],
   filters: [
     { key: 'stocktake_id', label: 'Stocktake', type: 'uuid', ref: 'stocktake' },
@@ -406,10 +456,14 @@ const loanersOverdue: MockReportDefinition = {
   columns: [
     text('asset_tag', 'Asset tag', { nullable: false }),
     text('asset_name', 'Asset name'),
-    text('kind', 'Kind', { nullable: false }),
+    text('kind', 'Kind', { nullable: false, labels: KIND_LABELS }),
     text('pool', 'Loaner pool'),
     text('holder', 'Held by'),
-    text('holder_type', 'Holder type', { nullable: false, optional: true }),
+    text('holder_type', 'Holder type', {
+      nullable: false,
+      optional: true,
+      labels: HOLDER_TYPE_LABELS,
+    }),
     col('checked_out_at', 'Checked out', 'datetime', { sortable: true }),
     col('expected_return', 'Due back', 'date', { sortable: true, nullable: true }),
     col('overdue', 'Overdue', 'boolean', { sortable: true }),
@@ -439,7 +493,7 @@ const depreciation: MockReportDefinition = {
     col('purchase_cost', 'Cost', 'money', { sortable: true }),
     CURRENCY,
     col('months', 'Months', 'integer', { sortable: true }),
-    text('months_source', 'Period from', { optional: true }),
+    text('months_source', 'Period from', { optional: true, labels: SOURCE_LABELS }),
     col('residual_value', 'Residual value', 'money', { optional: true }),
     col('elapsed_months', 'Months elapsed', 'integer', { optional: true }),
     col('depreciated', 'Depreciated', 'money', { sortable: true }),
@@ -496,6 +550,7 @@ export function definitionDto(def: MockReportDefinition): S['ReportDefinition'] 
       type: c.type,
       sortable: Boolean(c.sortable),
       default_visible: !c.optional,
+      labels: c.labels ? { ...c.labels } : null,
     })),
     filters: def.filters.map((f) => ({
       key: f.key,

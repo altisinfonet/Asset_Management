@@ -67,7 +67,8 @@ export const stocktakesMessages = {
       needOne: 'Choose a place, a saved filter or a category.',
       tooMany: 'This selects more than 10,000 assets. Count a smaller place or a narrower filter.',
       notFound: 'It is not there any more. Choose another.',
-      started: 'Stocktake started: {count} assets expected.',
+      started_one: 'Stocktake started: {count} asset expected.',
+      started_other: 'Stocktake started: {count} assets expected.',
     },
     view: {
       back: 'Stocktakes',
@@ -132,7 +133,8 @@ export const stocktakesMessages = {
       search: 'Search items',
       searchPlaceholder: 'Tag, name, serial or code',
       loadMore: 'Show more',
-      shown: 'Showing {count} items',
+      shown_one: 'Showing {count} item',
+      shown_other: 'Showing {count} items',
       columns: {
         tag: 'Tag',
         name: 'Name',

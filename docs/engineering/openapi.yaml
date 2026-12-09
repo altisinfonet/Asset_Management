@@ -22856,6 +22856,8 @@ paths:
                         type: text
                         sortable: true
                         default_visible: true
+                        labels:
+                          example: Inventory labels
                     filters:
                       - key: warranty_tier
                         label: Warranty tier
@@ -40218,12 +40220,20 @@ components:
         default_visible:
           type: boolean
           description: Shown until the user hides it; the others are offered by the column chooser.
+        labels:
+          type:
+            - object
+            - "null"
+          additionalProperties:
+            type: string
+          description: "A text column that holds a code (`checkout`, `person`, `3_to_5`): the words of each code, for people. The rows keep the code (the filters take it); the web shows the words and the CSV and XLSX exports write them. `null` for every other column."
       required:
         - key
         - label
         - type
         - sortable
         - default_visible
+        - labels
     ReportFilter:
       type: object
       properties:

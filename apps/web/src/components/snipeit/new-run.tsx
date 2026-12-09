@@ -73,7 +73,10 @@ export function TestOutcome({ state }: { state: TestState }) {
         <span>
           {result.assets_total === null
             ? t('snipeit.test.okNoCount')
-            : t('snipeit.test.ok', { count: formatNumber(result.assets_total) })}
+            : t('snipeit.test.ok', {
+                count: result.assets_total,
+                assets: formatNumber(result.assets_total),
+              })}
         </span>
         {result.estimate ? (
           <span>

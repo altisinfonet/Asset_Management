@@ -624,7 +624,8 @@ export function StepMapping({
         <p className="mt-1 text-sm text-muted" data-testid="import-file-summary">
           {t('importMapping.file', {
             name: job.filename ?? '',
-            count: formatNumber(job.rows_total),
+            count: job.rows_total,
+            rows: formatNumber(job.rows_total),
           })}
         </p>
       </div>

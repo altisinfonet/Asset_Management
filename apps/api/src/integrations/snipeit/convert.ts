@@ -33,6 +33,10 @@ export interface Source {
   customDefs: Map<string, { key: string; data_type: string; options: string[] }>;
   /** Snipe-IT field db column -> our custom field key (crosswalk or the key the catalogue stage uses). */
   customKeyOf(dbColumn: string): string | undefined;
+  /** Where a custom field key has a definition: organisation-wide, or the categories (our ids) that have one. */
+  customScope(key: string): { global: boolean; categories: ReadonlySet<string> } | undefined;
+  /** Our asset category of a Snipe-IT category: the crosswalk, else one of the same name; undefined: not there yet. */
+  categoryOf(snipeId: string | undefined, name: string | undefined): string | undefined;
 }
 
 export interface ChildSpec {
@@ -330,6 +334,46 @@ export function customValue(
   }
 }
 
+/** The Snipe-IT category of an asset: its own, else its model's. */
+function assetCategory(s: Source, o: Obj): { id: string; name: string | undefined } | undefined {
+  const model = ref(o, 'model');
+  const modelRec = model ? records(s, 'models').get(model.id) : undefined;
+  return ref(o, 'category') ?? ref(modelRec, 'category');
+}
+
+/** Does a definition of the custom field `key` apply to an asset of our category `categoryId`? */
+function fieldApplies(s: Source, key: string, categoryId: string | undefined): boolean {
+  const scope = s.customScope(key);
+  if (!scope || scope.global) return true;
+  return categoryId !== undefined && scope.categories.has(categoryId);
+}
+
+/**
+ * The custom fields the import must add to a category (ED-71, amendment 2026-12-09): a Snipe-IT field whose key is
+ * already a field of OTHER categories (the organisation-wide field cannot be made then: one key per asset) and an
+ * asset of a category without it has a value. By key: our category ids. Only categories that exist are named, so
+ * the commit calls it after the categories stage.
+ */
+export function categoryFieldsToAdd(s: Source): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const o of records(s, 'assets').values()) {
+    const cf = isObj(o.custom_fields) ? o.custom_fields : {};
+    const cat = assetCategory(s, o);
+    const target = s.categoryOf(cat?.id, cat?.name);
+    if (!target) continue;
+    for (const v of Object.values(cf)) {
+      const col = text(v, 'field');
+      if (!col || !text(v, 'value')) continue;
+      const key = s.customKeyOf(col);
+      if (!key || !s.customDefs.has(key) || fieldApplies(s, key, target)) continue;
+      let set = out.get(key);
+      if (!set) out.set(key, (set = new Set()));
+      set.add(target);
+    }
+  }
+  return out;
+}
+
 /**
  * Assets: matched on later runs by `external_source = snipeit` + `external_id` = the Snipe-IT id; updated, never
  * created twice. Checked out to a user = checked out to that person; to a location = at that location; to another
@@ -338,6 +382,8 @@ export function customValue(
  * custom fields (org unit path, MAC address, OS version...), which arrive as custom fields here too. The org unit
  * path also names the asset's department, as in the Google Admin import (ED-29, ED-71: founder 2026-12-08):
  * `/Students/Grade 5` -> "Students / Grade 5", created when missing; the root unit `/` names none.
+ * A value is never dropped without a reason: a field that exists only in other categories is added to the asset's
+ * category before the commit (`categoryFieldsToAdd`); the dry run says so for each asset instead of a warning.
  */
 export function buildAssets(s: Source): ChildSpec {
   // the custom field columns: every Snipe-IT field that has a definition of ours
@@ -423,10 +469,29 @@ export function buildAssets(s: Source): ChildSpec {
       warranty = d.toISOString().slice(0, 10);
     }
     const cf = isObj(o.custom_fields) ? o.custom_fields : {};
+    const target = s.categoryOf(category?.id, category?.name);
     const cfCells = [...fieldCols.entries()].map(([col, key]) => {
       const entry = Object.values(cf).find((v) => text(v, 'field') === col);
       const raw = text(entry, 'value');
       if (!raw) return '';
+      if (!fieldApplies(s, key, target)) {
+        // the field exists only in other categories (ED-71, amendment 2026-12-09)
+        spec.reasons.push(
+          s.mode === 'preview'
+            ? {
+                ext: id,
+                code: 'custom-field-added',
+                message:
+                  "A custom field of this asset exists only in other categories here: the import adds it to the asset's category (same key, name and type) and keeps the value.",
+              }
+            : {
+                ext: id,
+                code: 'custom-value-not-imported',
+                message: `The custom field ${key} could not be added to the category of this asset; the value "${raw.slice(0, 40)}" is not imported.`,
+              },
+        );
+        return '';
+      }
       const def = s.customDefs.get(key)!;
       const ok = customValue(def, raw);
       if (ok === undefined) {

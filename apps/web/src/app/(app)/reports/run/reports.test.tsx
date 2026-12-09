@@ -119,6 +119,35 @@ describe('ReportsScreen', () => {
     await waitFor(() => expect(lastAddress().get('sort')).not.toBe(firstSort));
   });
 
+  it('shows words, not codes, in the columns that hold a code (age band, holder type)', async () => {
+    open('report=asset_aging');
+    const first = renderApp(<ReportsScreen />);
+    await screen.findByTestId('report-range');
+    const bands = await waitFor(() => {
+      const cells = within(table())
+        .getAllByRole('cell')
+        .map((c) => c.textContent ?? '');
+      expect(cells.some((c) => /year|Unknown/.test(c))).toBe(true);
+      return cells;
+    });
+    for (const code of ['under_1', '1_to_2', '2_to_3', '3_to_5', 'over_5', 'unknown']) {
+      expect(bands).not.toContain(code);
+    }
+    first.unmount();
+
+    open('report=assets_by_assignee');
+    renderApp(<ReportsScreen />);
+    await screen.findByTestId('report-range');
+    const holders = await waitFor(() => {
+      const cells = within(table())
+        .getAllByRole('cell')
+        .map((c) => c.textContent ?? '');
+      expect(cells).toContain('Person');
+      return cells;
+    });
+    for (const code of ['person', 'location', 'asset']) expect(holders).not.toContain(code);
+  });
+
   it('filters by a list of values from a menu of checkboxes', async () => {
     const user = userEvent.setup();
     renderApp(<ReportsScreen />);

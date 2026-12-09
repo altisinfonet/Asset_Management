@@ -29,6 +29,7 @@ import {
   buildLocations,
   buildPeople,
   buildSeats,
+  categoryFieldsToAdd,
   seatCounts,
 } from './convert.js';
 import {
@@ -743,8 +744,21 @@ export class SnipeItRunner {
     });
     const defs = await tx.custom_field_def.findMany({
       where: { archived_at: null },
-      select: { id: true, key: true, data_type: true, options: true },
+      select: { id: true, key: true, data_type: true, options: true, category_id: true },
     });
+    // where each key applies: organisation-wide, or the categories that have it (one key per asset)
+    const scopes = new Map<string, { global: boolean; categories: Set<string> }>();
+    for (const d of defs) {
+      let sc = scopes.get(d.key);
+      if (!sc) scopes.set(d.key, (sc = { global: false, categories: new Set() }));
+      if (d.category_id === null) sc.global = true;
+      else sc.categories.add(d.category_id);
+    }
+    const categories = await tx.category.findMany({
+      where: { archived_at: null, kind: 'asset' },
+      select: { id: true, name: true },
+    });
+    const categoryByName = new Map(categories.map((c) => [c.name.trim().toLowerCase(), c.id]));
     const customDefs = new Map(
       defs.map((d) => [
         d.key,
@@ -772,6 +786,10 @@ export class SnipeItRunner {
         const key = customKeyFrom(col, text(f, 'name'));
         return customDefs.has(key) ? key : undefined;
       },
+      customScope: (key) => scopes.get(key),
+      categoryOf: (id, name) =>
+        (id ? xw.get(`categories:${id}`) : undefined) ??
+        (name ? categoryByName.get(name.trim().toLowerCase()) : undefined),
       keyOf: async (id) => {
         const k = await tx.$queryRaw<Array<{ key_secret: Uint8Array | null }>>`
           select key_secret from app.snipeit_record
@@ -904,7 +922,6 @@ export class SnipeItRunner {
         skip: job.plan_skip,
         error: job.plan_error,
       };
-      c.reasons = c.reasons.filter((r) => r.phase !== 'dry_run');
     } else {
       c.result = {
         created: job.done_create,
@@ -912,8 +929,10 @@ export class SnipeItRunner {
         skipped: job.done_skip,
         error: job.done_error,
       };
-      c.reasons = c.reasons.filter((r) => r.phase !== 'commit');
     }
+    // The reasons of this phase were reset when the stage started; the ones written since (the build's: a value
+    // that does not fit its type, a custom field added to a category ...) stay. They were dropped here before
+    // (M5 run 2026-12-09: the report showed no reason for a value left out).
     const col = phase === 'dry_run' ? 'errors' : 'result_errors';
     const errors = await tx.$queryRaw<Array<{ code: string; message: string; n: number }>>`
       select coalesce(e->>'code', 'error') as code, min(e->>'message') as message, count(*)::int as n
@@ -1109,6 +1128,7 @@ export class SnipeItRunner {
     if (stage in CHILD_STAGE) {
       if (!cm.sub) {
         c.reasons = c.reasons.filter((r) => r.phase !== 'commit');
+        if (stage === 'assets') await this.addCategoryFields(tx, run, c);
         const spec = await this.buildSpec(tx, run, stage, 'commit');
         this.addBuildReasons(c, spec, 'commit');
         if (spec.rows.length === 0) return advance();
@@ -1180,6 +1200,53 @@ export class SnipeItRunner {
     return this.next(tx, run.tenant_id, run, cp.seq!);
   }
 
+  /**
+   * ED-71, amendment 2026-12-09: a Snipe-IT custom field whose key is already a field of other categories only (so it
+   * could not become an organisation-wide field) is added to each category of the imported assets that has a value
+   * for it: same key, name, type, options and checks as the field that exists, so the value is kept and reads the
+   * same everywhere. The field that exists is left as it is. Runs before the assets are built (the categories exist).
+   */
+  private async addCategoryFields(tx: Tx, run: RunRow, c: Counts): Promise<void> {
+    const s = await this.source(tx, run, 'commit');
+    const auth = this.auth(run);
+    for (const [key, categoryIds] of categoryFieldsToAdd(s)) {
+      const like = await tx.custom_field_def.findFirst({
+        where: { key, archived_at: null },
+        orderBy: { created_at: 'asc' },
+      });
+      if (!like) continue;
+      for (const categoryId of categoryIds) {
+        const out = await this.inRow(tx, () =>
+          this.d.customFields.create(auth, {
+            category_id: categoryId,
+            key,
+            label: like.label,
+            data_type: like.data_type,
+            ...(like.options !== null ? { options: like.options } : {}),
+            ...(like.validation !== null ? { validation: like.validation } : {}),
+            ...(like.help_text ? { help_text: like.help_text } : {}),
+            show_in_list: like.show_in_list,
+          } as never),
+        );
+        if (out.ok)
+          bump(
+            c,
+            'commit',
+            'custom-field-added',
+            'A custom field that existed only in other categories was added to the category of the assets with a value (same key, name and type).',
+          );
+        else if (out.error instanceof ApiProblem)
+          bump(
+            c,
+            'commit',
+            'custom-field-not-added',
+            `The custom field ${key} could not be added to a category: ${out.error.detail ?? out.error.message}`,
+          );
+        else throw out.error;
+      }
+    }
+  }
+
   /** What each row of a committed child import became, into the crosswalk. */
   private async harvest(tx: Tx, run: RunRow, stage: string, jobId: string): Promise<void> {
     const entity = CHILD_STAGE[stage]!;
@@ -1248,7 +1315,8 @@ export class SnipeItRunner {
         )
           return { plan: 'skip', reason: ENCRYPTED_REASON };
         const key = customKeyFrom(id, name);
-        return s.customDefs.has(key)
+        if (!s.customDefs.has(key)) return { plan: 'create' };
+        return s.customScope(key)?.global
           ? {
               plan: 'skip',
               reason: {
@@ -1256,7 +1324,14 @@ export class SnipeItRunner {
                 message: 'A custom field with this key exists; its values go there.',
               },
             }
-          : { plan: 'create' };
+          : {
+              plan: 'skip',
+              reason: {
+                code: 'exists-in-categories',
+                message:
+                  'A custom field with this key exists in some categories; the import adds it to the categories of the assets that have a value.',
+              },
+            };
       }
       case 'status_labels':
         return s.statuses.some((x) => normKey(x.name) === normKey(name))

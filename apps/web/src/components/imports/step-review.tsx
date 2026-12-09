@@ -270,7 +270,8 @@ export function StepReview({ job, canRun }: { job: ImportJob; canRun: boolean })
         <p className="text-sm text-muted">
           {t('importMapping.file', {
             name: job.filename ?? '',
-            count: formatNumber(job.rows_total),
+            count: job.rows_total,
+            rows: formatNumber(job.rows_total),
           })}
         </p>
       </div>

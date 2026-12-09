@@ -161,7 +161,8 @@ export const importsMessages = {
     heading: 'Match your columns',
     description:
       'Say which field each column goes to. We suggest a match for the ones we recognise; check them and change what is wrong.',
-    file: '{name}: {count} rows',
+    file_one: '{name}: {rows} row',
+    file_other: '{name}: {rows} rows',
     fileNoCount: '{name}',
     analysing: 'Reading your file...',
     analysingLabel: 'Reading your file',

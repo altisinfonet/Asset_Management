@@ -156,6 +156,40 @@ describe('report catalogue', () => {
     expect(exportCell(day, { purchase_date: d }, true)).toEqual({ date: d, dateOnly: true });
     const flag = def.columns.find((c) => c.key === 'fully_depreciated')!;
     expect(exportCell(flag, { fully_depreciated: true }, false)).toBe('yes');
+    // a code column writes its words; a code it does not know stays as it is
+    const source = def.columns.find((c) => c.key === 'months_source')!;
+    expect(exportCell(source, { months_source: 'model' }, false)).toBe('Its model');
+    expect(exportCell(source, { months_source: 'model' }, true)).toBe('Its model');
+    expect(exportCell(source, { months_source: 'other' }, false)).toBe('other');
+  });
+
+  it('every column that holds a code has words for each code (M5 run 2026-12-09, bug 3)', () => {
+    const coded: Record<string, Record<string, readonly string[]>> = {
+      assets_by_assignee: { holder_type: ['person', 'location', 'asset'] },
+      asset_aging: { age_band: ['under_1', '1_to_2', '2_to_3', '3_to_5', 'over_5', 'unknown'] },
+      checkout_history: { holder_type: ['person', 'location', 'asset'] },
+      stocktake_variance: {
+        stocktake_status: ['open', 'completed', 'cancelled'],
+        result: ['pending', 'found', 'missing', 'unexpected', 'unknown'],
+        resolution: ['mark_lost', 'move', 'check_in', 'ignore'],
+      },
+      loaners_overdue: { kind: ['loan', 'checkout'], holder_type: ['person', 'location', 'asset'] },
+      depreciation: { months_source: ['asset', 'model'] },
+    };
+    for (const def of REPORTS) {
+      for (const c of def.columns) {
+        const codes = coded[def.key]?.[c.key];
+        if (!codes) {
+          expect(c.labels, `${def.key}.${c.key}`).toBeUndefined();
+          continue;
+        }
+        expect(c.type).toBe('text');
+        expect(Object.keys(c.labels ?? {}).sort(), `${def.key}.${c.key}`).toEqual(
+          [...codes].sort(),
+        );
+        for (const words of Object.values(c.labels ?? {})) expect(words).not.toMatch(/_/);
+      }
+    }
   });
 });
 

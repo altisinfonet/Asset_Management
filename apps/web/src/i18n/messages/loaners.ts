@@ -120,7 +120,8 @@ export const loanersMessages = {
     },
     due: {
       label: 'Due date',
-      poolDefault: 'The pool lends for {days} days.',
+      poolDefault_one: 'The pool lends for {count} day.',
+      poolDefault_other: 'The pool lends for {count} days.',
       latest: 'The latest date the pool allows is {date}.',
       required: 'Choose a due date.',
       tooLate: 'The pool allows loans until {date} at most.',

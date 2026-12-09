@@ -1,5 +1,5 @@
-import type { components, TypedClient } from '@assettracker/api-client';
-import { getApi } from '@/lib/api';
+import type { components } from '@assettracker/api-client';
+import { getApi, withoutIdempotencyKey } from '@/lib/api';
 
 /**
  * API keys (M5-API-01, ED-75) over the generated client: the organisation's keys with their owner,
@@ -26,15 +26,6 @@ export const API_KEY_PERMISSION = 'apikey:manage';
 export const apiKeyKeys = {
   all: ['api-keys'] as const,
   list: (status: ApiKeyFilter | null) => ['api-keys', 'list', status ?? 'all'] as const,
-};
-
-/** The per-request middleware type of the generated client (openapi-fetch's `Middleware`). */
-type Middleware = Parameters<TypedClient['use']>[0];
-
-const withoutIdempotencyKey: Middleware = {
-  onRequest({ request }) {
-    request.headers.delete('idempotency-key');
-  },
 };
 
 const http = () => getApi().http;

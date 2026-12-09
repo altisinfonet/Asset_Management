@@ -840,7 +840,7 @@ export function DeskScreen() {
                   ))}
               </div>
               <p id="desk-due-hint" className="text-sm text-muted">
-                {pool ? t('loanerDesk.due.poolDefault', { days: effectiveLoanDays(pool) }) : null}
+                {pool ? t('loanerDesk.due.poolDefault', { count: effectiveLoanDays(pool) }) : null}
                 {latest
                   ? ` ${t('loanerDesk.due.latest', {
                       date: formatDate(`${latest}T00:00:00Z`, { timeZone: 'UTC' }),

@@ -10,6 +10,16 @@ When one is, it is listed here with its dates, as the [deprecation policy](depre
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.5.6) - M5 fixes
+
+- **Added:** every report column has `labels` (`GET /v1/reports`): for a text column that holds a code (`kind`,
+  `holder_type`, `age_band`, `result`, `stocktake_status`, `resolution`, `months_source`) the words of each code,
+  `null` for the others. The rows keep the code and the filters take it; the CSV and XLSX exports of a report now
+  write the words (`Check-out`, not `checkout`).
+- **Changed:** the Snipe-IT import adds a custom field to a category when its key is already a field of other
+  categories only, instead of leaving the value out (ED-71, amendment 2026-12-09). New run reasons:
+  `exists-in-categories`, `custom-field-added`, `custom-field-not-added`, `custom-value-not-imported`.
+
 ## Unreleased (0.5.5) - API keys and the complete API
 
 - **Added:** an example request and answer for every operation, and a curl sample (`x-codeSamples`).

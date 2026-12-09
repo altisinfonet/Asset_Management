@@ -243,6 +243,25 @@ describe.skipIf(!dbEnabled)(`reports and dashboard (${mode})`, () => {
       type: 'text',
       sortable: true,
       default_visible: true,
+      labels: null,
+    });
+    // a column that holds a code gives the words of each code; the rows keep the code
+    const byKey = Object.fromEntries(
+      ((await a().get('/v1/reports')).body.data as Json[]).map((d) => [d.key, d]),
+    );
+    const labelsOf = (report: string, column: string) =>
+      byKey[report].columns.find((c: Json) => c.key === column).labels;
+    expect(labelsOf('loaners_overdue', 'kind')).toEqual({ loan: 'Loan', checkout: 'Check-out' });
+    expect(labelsOf('assets_by_assignee', 'holder_type')).toEqual({
+      person: 'Person',
+      location: 'Location',
+      asset: 'Asset',
+    });
+    expect(labelsOf('asset_aging', 'age_band')).toMatchObject({ '3_to_5': '3 to 5 years' });
+    expect(labelsOf('stocktake_variance', 'result')).toMatchObject({ pending: 'Not counted' });
+    expect(labelsOf('depreciation', 'months_source')).toEqual({
+      asset: 'This asset',
+      model: 'Its model',
     });
     for (const client of [viewer, technician]) {
       expect((await client.get('/v1/reports')).status).toBe(403);
@@ -645,6 +664,35 @@ describe.skipIf(!dbEnabled)(`reports and dashboard (${mode})`, () => {
     expect(byCurrency.USD![1]).toBe('1000.00');
     expect(byCurrency.EUR![1]).toBe('500.00');
     expect(byCurrency['']![1]).toBe('');
+  });
+
+  it('exports the words of a code column, not the code (M5 run 2026-12-09, bug 3)', async () => {
+    const aging = await exported(a(), {
+      format: 'csv',
+      filters: { report: 'asset_aging' },
+      columns: ['asset_tag', 'age_band'],
+    });
+    const rows = parseCsv(aging.object.body.toString('utf8'));
+    expect(rows[0]).toEqual(['Asset tag', 'Age band']);
+    const band = (tag: string) => rows.find((r) => r[0] === tag)![1];
+    expect(band(fx.a1.asset_tag)).toBe('2 to 3 years');
+    expect(band(fx.a2.asset_tag)).toBe('Under 1 year');
+    expect(band(fx.a3.asset_tag)).toBe('Unknown');
+
+    const loaners = await exported(a(), {
+      format: 'xlsx',
+      filters: { report: 'loaners_overdue' },
+      columns: ['asset_tag', 'kind', 'holder_type'],
+    });
+    const book = await XlsxWorkbook.open(Readable.from([loaners.object.body]));
+    try {
+      const sheet: string[][] = [];
+      for await (const r of book.rows(book.pick())) sheet.push(r.cells);
+      expect(sheet[0]).toEqual(['Asset tag', 'Kind', 'Holder type']);
+      expect(sheet[1]).toEqual([fx.a1.asset_tag, 'Check-out', 'Person']);
+    } finally {
+      await book.close();
+    }
   });
 
   it('exports a report to XLSX: a real workbook with numbers, dates and the labels', async () => {

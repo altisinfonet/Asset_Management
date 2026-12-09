@@ -43,8 +43,10 @@ describe.skipIf(!dbEnabled)(`Snipe-IT importer (${mode})`, { timeout: 300_000 },
   let runner: SnipeItRunner;
   let fake: FakeSnipeIt;
   let other: FakeSnipeIt; // a second instance (unlisted port: refused)
+  let mixed: FakeSnipeIt; // a small instance for the organisation that has `mac_address` in another category
   let t: TenantFixture;
   let b: TenantFixture;
+  let m: TenantFixture;
   const admin = () => t.admin;
   const sfx = unique('S')
     .replace(/[^A-Za-z0-9]/g, '')
@@ -53,19 +55,22 @@ describe.skipIf(!dbEnabled)(`Snipe-IT importer (${mode})`, { timeout: 300_000 },
   beforeAll(async () => {
     fake = await startFakeSnipeIt(seedDataset({ assets: ASSETS, suffix: sfx }));
     other = await startFakeSnipeIt(seedDataset({ assets: 3, suffix: `${sfx}o` }));
+    mixed = await startFakeSnipeIt(seedDataset({ assets: 12, suffix: `${sfx}m` }));
     ih = await startImportApp({
-      OUTBOUND_PRIVATE_ALLOWLIST: `127.0.0.1:${fake.port}`,
+      OUTBOUND_PRIVATE_ALLOWLIST: `127.0.0.1:${fake.port},127.0.0.1:${mixed.port}`,
       IMPORT_BATCH_ROWS: '200',
     });
     runner = ih.h.app.get(SnipeItRunner, { strict: false });
     t = await createTenant(ih.h.app, tenancy, 'snipe');
     b = await createTenant(ih.h.app, tenancy, 'snipeb');
+    m = await createTenant(ih.h.app, tenancy, 'snipem');
   });
   afterAll(async () => {
     await ih.h.close();
     await tenancy.onModuleDestroy();
     await fake.close();
     await other.close();
+    await mixed.close();
     expect(contractViolations()).toEqual([]);
   });
 
@@ -413,6 +418,118 @@ describe.skipIf(!dbEnabled)(`Snipe-IT importer (${mode})`, { timeout: 300_000 },
     expect(((await b.admin.get('/v1/integrations/snipeit/runs')).body.data as Json[]).length).toBe(
       0,
     );
+  });
+
+  it('a field key that exists in another category only: the field is added to the category and every value kept (M5 run 2026-12-09, bug 2)', async () => {
+    // as in the demo seed: `mac_address` is a field of Network equipment (a default category); the Snipe-IT laptops
+    // have a MAC Address
+    const net = (await m.admin.get('/v1/categories?q=Network%20equipment')).body.data[0] as Json;
+    expect(net.name).toBe('Network equipment');
+    const netField = await m.admin.post('/v1/custom-fields', {
+      key: 'mac_address',
+      label: 'MAC address',
+      data_type: 'text',
+      category_id: net.id,
+      help_text: 'The MAC of the main interface',
+    });
+    expect(netField.status, netField.raw).toBe(201);
+    const laptops = mixed.dataset.hardware.filter(
+      (a) => (a.custom_fields as Json | undefined)?.['MAC Address'],
+    );
+    expect(laptops.length).toBe(10);
+
+    const run = await start(m.admin, {
+      connection: { base_url: mixed.url, token: FAKE_TOKEN, rate_per_minute: 6000 },
+    });
+    expect((await drive(m.admin, m.tenantId, run.id)).state).toBe('fetched');
+    expect((await m.admin.post(`/v1/integrations/snipeit/runs/${run.id}/dry-run`, {})).status).toBe(
+      202,
+    );
+    const dry = await drive(m.admin, m.tenantId, run.id);
+    expect(dry.state, dry.error ?? '').toBe('dry_run_done');
+    const dc = dry.counts as Record<string, Json>;
+    expect(dc.custom_fields!.reasons).toContainEqual(
+      expect.objectContaining({ phase: 'dry_run', code: 'exists-in-categories', n: 1 }),
+    );
+    // the dry run says what happens to each laptop's value; no row says it is ignored
+    expect(dc.assets!.reasons).toContainEqual(
+      expect.objectContaining({ phase: 'dry_run', code: 'custom-field-added', n: laptops.length }),
+    );
+    const ignored = await ownerTenantSql(
+      m.tenantId,
+      `select count(*)::int as n from app.import_row where job_id = $1 and warnings::text like '%mac_address%'`,
+      [dry.child_imports.asset],
+    );
+    expect(ignored.rows[0].n).toBe(0);
+    // nothing written by the dry run
+    const before = await ownerTenantSql(
+      m.tenantId,
+      `select count(*)::int as n from app.custom_field_def where key = 'mac_address'`,
+    );
+    expect(before.rows[0].n).toBe(1);
+
+    const go = await m.admin.post(
+      `/v1/integrations/snipeit/runs/${run.id}/commit`,
+      { dry_run_digest: dry.dry_run_digest },
+      { headers: { 'idempotency-key': `c-${run.id}` } },
+    );
+    expect(go.status, go.raw).toBe(202);
+    const done = await drive(m.admin, m.tenantId, run.id);
+    expect(done.state, done.error ?? JSON.stringify(done.counts)).toBe('completed');
+    const r = done.counts as Record<string, Json>;
+    expect(r.assets!.result.created).toBe(12);
+    expect(r.assets!.reasons).toContainEqual(
+      expect.objectContaining({ phase: 'commit', code: 'custom-field-added', n: 1 }),
+    );
+    // a value that does not fit its type is reported too ("sixteen" for RAM (GB), a field the import creates)
+    expect(r.assets!.reasons).toContainEqual(
+      expect.objectContaining({ phase: 'commit', code: 'custom-value-dropped', n: 1 }),
+    );
+    const codes = (r.assets!.reasons as Json[]).map((x) => x.code);
+    expect(codes).not.toContain('custom-value-not-imported');
+    expect(codes).not.toContain('custom-field-not-added');
+
+    // the field now exists for the laptops' category too, like the one of Network equipment (left as it was)
+    const defs = await ownerTenantSql(
+      m.tenantId,
+      `select c.name as category, d.label, d.data_type, d.help_text, d.version from app.custom_field_def d join app.category c on c.id = d.category_id where d.key = 'mac_address' and d.archived_at is null order by c.name`,
+    );
+    expect(defs.rows).toEqual([
+      {
+        category: `Laptops${sfx}m`,
+        label: 'MAC address',
+        data_type: 'text',
+        help_text: 'The MAC of the main interface',
+        version: 1,
+      },
+      {
+        category: 'Network equipment',
+        label: 'MAC address',
+        data_type: 'text',
+        help_text: 'The MAC of the main interface',
+        version: 1,
+      },
+    ]);
+    // every laptop keeps its MAC address
+    const values = await ownerTenantSql(
+      m.tenantId,
+      `select external_id, custom_data->>'mac_address' as mac from app.asset where external_source = 'snipeit' and custom_data ? 'mac_address' order by external_id::int`,
+    );
+    expect(values.rows).toHaveLength(laptops.length);
+    for (const row of values.rows as Array<{ external_id: string; mac: string }>) {
+      const src = laptops.find((a) => String(a.id) === row.external_id)!;
+      expect(row.mac).toBe((src.custom_fields as Json)['MAC Address'].value);
+    }
+    const one = values.rows[0] as { external_id: string };
+    const asset = await ownerTenantSql(
+      m.tenantId,
+      `select id from app.asset where external_source = 'snipeit' and external_id = $1`,
+      [one.external_id],
+    );
+    const read = await m.admin.get(`/v1/assets/${asset.rows[0].id}`);
+    expect(read.body.custom_data).toMatchObject({
+      mac_address: expect.stringMatching(/^00:11:22:33:44:/),
+    });
   });
 
   it('a re-run updates and never duplicates; 429 answers are waited out', async () => {

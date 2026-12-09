@@ -66,15 +66,15 @@ export function AuditRetention() {
   const options = [
     ...RETENTION_CHOICES.filter((m) => m < value.max_months).map((m) => ({
       value: String(m),
-      label: m === 1 ? t('audit.retention.oneMonth') : t('audit.retention.months', { months: m }),
+      label: t('audit.retention.months', { count: m }),
     })),
     // a value set earlier that is not one of the choices stays selectable
     ...(value.retention_months !== null &&
     !(RETENTION_CHOICES as readonly number[]).includes(value.retention_months) &&
     value.retention_months < value.max_months
-      ? [{ value: current, label: t('audit.retention.months', { months: current }) }]
+      ? [{ value: current, label: t('audit.retention.months', { count: value.retention_months }) }]
       : []),
-    { value: MAX, label: t('audit.retention.max', { months: value.max_months }) },
+    { value: MAX, label: t('audit.retention.max', { count: value.max_months }) },
   ];
   const keepsFrom = formatDate(`${value.keeps_from}T00:00:00Z`, { timeZone: 'UTC' });
   const submit = () => {
@@ -94,8 +94,8 @@ export function AuditRetention() {
       </h3>
       <p className="text-base" data-testid="audit-retention-text">
         {value.retention_months === null
-          ? t('audit.retention.keptMax', { months: value.max_months, date: keepsFrom })
-          : t('audit.retention.kept', { months: value.effective_months, date: keepsFrom })}
+          ? t('audit.retention.keptMax', { count: value.max_months, date: keepsFrom })
+          : t('audit.retention.kept', { count: value.effective_months, date: keepsFrom })}
       </p>
       {editable ? (
         <div className="flex flex-wrap items-end gap-2">
@@ -132,7 +132,7 @@ export function AuditRetention() {
           <DialogHeader>
             <DialogTitle>{t('audit.retention.confirmTitle')}</DialogTitle>
             <DialogDescription>
-              {t('audit.retention.confirmBody', { months: effective(selected) })}
+              {t('audit.retention.confirmBody', { count: effective(selected) })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

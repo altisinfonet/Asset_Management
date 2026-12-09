@@ -15,6 +15,23 @@ import {
 
 export { ETagStore, ifMatch };
 
+/** The per-request middleware type of the generated client (openapi-fetch's `Middleware`). */
+type Middleware = Parameters<TypedClient['use']>[0];
+
+/**
+ * Takes the `Idempotency-Key` off one request. The client adds a key to every write outside
+ * `/v1/auth/`, but the operations whose answer holds a secret or a connection result (marked
+ * `@NoIdempotencyKey()` in the API: API key create, webhook create and rotate-secret, the Snipe-IT
+ * connection test) refuse one with `400 idempotency-key-invalid`. Every call to them passes this.
+ * The mock API refuses the key on the same operations (src/mocks/no-idempotency-key.ts), and a test
+ * checks that list against the API's controllers.
+ */
+export const withoutIdempotencyKey: Middleware = {
+  onRequest({ request }) {
+    request.headers.delete('idempotency-key');
+  },
+};
+
 /**
  * Thin web wrapper around `@assettracker/api-client`.
  *

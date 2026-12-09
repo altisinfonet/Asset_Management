@@ -929,6 +929,7 @@ export function exportCell(col: MockReportColumn, row: RawRow, xlsx: boolean): E
     case 'boolean':
       return v ? 'yes' : 'no';
     case 'text':
-      return String(v);
+      // a code column writes its words (`Check-out`, not `checkout`)
+      return col.labels?.[String(v)] ?? String(v);
   }
 }

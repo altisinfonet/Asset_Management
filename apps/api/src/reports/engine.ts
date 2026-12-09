@@ -32,6 +32,11 @@ export interface ReportColumn {
   nullable?: boolean;
   /** Not shown until the user picks it (the web's column chooser). */
   optional?: boolean;
+  /**
+   * A text column that holds a code: the words of each code. The rows keep the code; the web shows the words and
+   * the CSV and XLSX exports write them.
+   */
+  labels?: Readonly<Record<string, string>>;
 }
 
 export type FilterType =

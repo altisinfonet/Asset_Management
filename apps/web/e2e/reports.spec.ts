@@ -47,6 +47,22 @@ test.describe('reports', () => {
     await expect(page.getByRole('checkbox', { name: 'Include ended warranties' })).toBeChecked();
   });
 
+  test('shows words, not codes, in the columns that hold a code', async ({ page }) => {
+    await openReports(page, 'report=asset_aging');
+    const words = /^(Under 1 year|\d to \d years|Over 5 years|Unknown)$/;
+    await expect(table(page).getByRole('cell', { name: words }).first()).toBeVisible();
+    const codes = /^(under_1|1_to_2|2_to_3|3_to_5|over_5|unknown)$/;
+    await expect(table(page).getByRole('cell', { name: codes })).toHaveCount(0);
+
+    await openReports(page, 'report=assets_by_assignee');
+    await expect(
+      table(page).getByRole('cell', { name: 'Person', exact: true }).first(),
+    ).toBeVisible();
+    await expect(table(page).getByRole('cell', { name: /^(person|location|asset)$/ })).toHaveCount(
+      0,
+    );
+  });
+
   test('filters by a list of values, chooses columns and sorts by a heading', async ({ page }) => {
     await openReports(page);
     const all = await range(page).textContent();

@@ -58,6 +58,9 @@ Not fixed by this run (no app code changed); the line numbers are those of `main
    (S19) works, and **Next** goes on without a test, so an import can still be run. The web's mock API does not enforce
    the rule, so the web tests did not catch it. Suggested fix: `withoutIdempotencyKey` in `snipeApi.test`, and a
    real-stack test of the button.
+
+   **Fixed on 2026-12-09 in `COMMIT`:** the test goes without the key; the web mock now refuses the key on every
+   no-key operation, checked against the API's controllers (AUDIT B.75).
 2. **Snipe-IT S13: a Snipe-IT custom field is lost when Asset Tracker has a field with the same key in another
    category (here every laptop's MAC Address).** The demo organisation has `mac_address` as a field of Network
    equipment; the fake's Laptops fieldset has "MAC Address". The dry run says "A custom field with this key exists;
@@ -69,6 +72,9 @@ Not fixed by this run (no app code changed); the line numbers are those of `main
    (`apps/api/src/integrations/snipeit/runner.ts` lines 744-747 for the dry run, 1472-1476 for the import), while the
    asset handler takes only a field of the asset's category or an organisation-wide one
    (`apps/api/src/importer/handlers/asset.ts` lines 344-356). "RAM (GB)" matched the Laptops field and was kept.
+
+   **Fixed on 2026-12-09 in `COMMIT`:** the import adds the field to the laptops' category (same key, name and type)
+   and keeps every value; the dry run says so (ED-71, amendment 2026-12-09).
 3. **Reports step 9: some report cells show raw codes instead of words.** **Loaners and overdue**, **Assets by
    assignee**, **Asset age**: **Kind** shows `checkout` / `loan`, **Holder type** `person`, **Age band** `3_to_5`
    ([screenshot](m5-checklist-run-2026-12-09/rpt-09-raw-codes.png)); the filters of the same reports show words
@@ -76,9 +82,14 @@ Not fixed by this run (no app code changed); the line numbers are those of `main
    `apps/api/src/reports/definitions.ts` (lines 245, 330, 532, 786, 789) and the web maps `reports.options.*` only in
    the filters (`apps/web/src/components/reports/report-filters.tsx` line 40). The exports were not checked for the
    same codes. Small.
+
+   **Fixed on 2026-12-09 in `COMMIT`:** each code column gives its words (`labels`); the screen and the CSV and XLSX
+   exports show them (the exports had the codes too).
 4. **Minor (no step failed): "Entries are kept for 1 months."** The audit log's retention panel after choosing **1
    month** (audit step 15). The message has no singular form: `audit.retention.kept` in
    `apps/web/src/i18n/messages/audit.ts` line 85.
+
+   **Fixed on 2026-12-09 in `COMMIT`:** "Entries are kept for 1 month." (and six other count texts).
 
 The bug of the 0.5.1 run (step 19, the licence key on **Match columns**) is fixed: Examples reads `[hidden]` for
 Product Key, the key is in no page of the import (Match columns, First rows, dry run, result), `GET /v1/imports/{id}`

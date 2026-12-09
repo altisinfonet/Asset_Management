@@ -89,6 +89,7 @@ function definitionDto(def: ReportDefinition<unknown>) {
       type: c.type,
       sortable: Boolean(c.sortable),
       default_visible: !c.optional,
+      labels: c.labels ? { ...c.labels } : null,
     })),
     filters: def.filters.map((f) => ({
       key: f.key,

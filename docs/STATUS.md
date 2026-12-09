@@ -610,9 +610,10 @@ Then 0.5.5 API keys and the complete API: **the complete API** (M5-API-03..05) a
 
 **2026-12-09, M5 checklist automated run** ([run file](acceptance/m5-checklist-run-2026-12-09.md), AUDIT B.75): every
 section run without the founder on a production-like stack: 133 OK, 5 Not OK, 12 not runnable here (the phone, a real
-Snipe-IT, the optional day-long auto-pause, the founder's ED-76 decision). Bugs reported, not fixed: Snipe-IT **Test
+Snipe-IT, the optional day-long auto-pause, the founder's ED-76 decision). Bugs found: Snipe-IT **Test
 connection** always fails on the web (S3-S5), a Snipe-IT custom field dropped when its key exists in another category
-(S13), raw codes in three reports (step 9), "kept for 1 months". The 0.5.1 run's key-on-Match-columns bug is fixed.
+(S13), raw codes in three reports (step 9), "kept for 1 months"; **all four fixed the same day** (unreleased, in
+0.5.6; VERSION, AUDIT B.75, ED-71 amendment 2026-12-09). The 0.5.1 run's key-on-Match-columns bug is fixed.
 The Snipe-IT section used the repository's fake Snipe-IT: the founder's run against a real one is still open.
 
 ### Unreleased (in 0.5.6) — M5 performance pass ✅ (2026-12-09)

@@ -141,7 +141,8 @@ export const snipeitMessages = {
     },
     test: {
       testing: 'Testing the connection...',
-      ok: 'Connected. Snipe-IT has {count} assets this token can read.',
+      ok_one: 'Connected. Snipe-IT has {assets} asset this token can read.',
+      ok_other: 'Connected. Snipe-IT has {assets} assets this token can read.',
       okNoCount: 'Connected.',
       estimate: 'Reading everything takes {duration}.',
       failedTitle: 'The connection did not work',

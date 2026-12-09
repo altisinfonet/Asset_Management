@@ -1,5 +1,5 @@
 import type { components, operations } from '@assettracker/api-client';
-import { getApi } from '@/lib/api';
+import { getApi, withoutIdempotencyKey } from '@/lib/api';
 import type { Page, Versioned } from '@/lib/registry/types';
 
 /**
@@ -92,9 +92,15 @@ export const snipeApi = {
     });
     return data as SnipeItTestResult;
   },
-  /** Tests an address and token without saving anything (`200` whether or not it passed). */
+  /**
+   * Tests an address and token without saving anything (`200` whether or not it passed). The API
+   * refuses an `Idempotency-Key` here (a replay would keep the answer to a token), so it goes without.
+   */
   async test(body: SnipeItTestRequest): Promise<SnipeItTestResult> {
-    const { data } = await http().POST('/v1/integrations/snipeit/test', { body });
+    const { data } = await http().POST('/v1/integrations/snipeit/test', {
+      body,
+      middleware: [withoutIdempotencyKey],
+    });
     return data as SnipeItTestResult;
   },
 

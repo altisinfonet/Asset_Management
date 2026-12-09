@@ -55,10 +55,16 @@ const PAGE_SIZE = 50;
 const isMoney = (value: unknown): value is Money =>
   typeof value === 'object' && value !== null && 'amount_minor' in value && 'currency' in value;
 
-/** Formats one report value by its column type (money in its own currency, dates as UTC days). */
+/**
+ * Formats one report value by its column type (money in its own currency, dates as UTC days); a column that holds a
+ * code (`checkout`, `person`, `3_to_5`) shows the words the API gives for it in `labels`.
+ */
 export function useReportFormat() {
   const { t, formatCurrency, formatNumber, formatDate, formatDateTime } = useI18n();
-  return (column: Pick<ReportColumn, 'type'>, value: ReportValue | undefined): string => {
+  return (
+    column: Pick<ReportColumn, 'type'> & { labels?: ReportColumn['labels'] },
+    value: ReportValue | undefined,
+  ): string => {
     if (value === null || value === undefined || value === '') return '';
     if (isMoney(value)) return formatCurrency(moneyMajor(value), value.currency);
     switch (column.type) {
@@ -74,7 +80,7 @@ export function useReportFormat() {
       case 'datetime':
         return typeof value === 'string' ? formatDateTime(value) : String(value);
       default:
-        return String(value);
+        return column.labels?.[String(value)] ?? String(value);
     }
   };
 }

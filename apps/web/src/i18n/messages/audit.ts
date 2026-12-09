@@ -82,20 +82,26 @@ export const auditMessages = {
     },
     retention: {
       heading: 'How long entries are kept',
-      kept: 'Entries are kept for {months} months. The oldest entries shown are from {date}.',
-      keptMax:
-        'Entries are kept as long as the service keeps them ({months} months). The oldest entries shown are from {date}.',
+      kept_one: 'Entries are kept for {count} month. The oldest entries shown are from {date}.',
+      kept_other: 'Entries are kept for {count} months. The oldest entries shown are from {date}.',
+      keptMax_one:
+        'Entries are kept as long as the service keeps them ({count} month). The oldest entries shown are from {date}.',
+      keptMax_other:
+        'Entries are kept as long as the service keeps them ({count} months). The oldest entries shown are from {date}.',
       change: 'Keep entries for',
-      months: '{months} months',
-      oneMonth: '1 month',
-      max: '{months} months (the longest)',
+      months_one: '{count} month',
+      months_other: '{count} months',
+      max_one: '{count} month (the longest)',
+      max_other: '{count} months (the longest)',
       save: 'Save',
       saved: 'Retention saved.',
       saveFailed: 'We could not save the retention.',
       readOnly: 'Only an Administrator can change this.',
       confirmTitle: 'Keep entries for a shorter time?',
-      confirmBody:
-        'Entries older than {months} months will be removed for good at the next daily clean-up. This cannot be undone. The removal is recorded in the audit log.',
+      confirmBody_one:
+        'Entries older than {count} month will be removed for good at the next daily clean-up. This cannot be undone. The removal is recorded in the audit log.',
+      confirmBody_other:
+        'Entries older than {count} months will be removed for good at the next daily clean-up. This cannot be undone. The removal is recorded in the audit log.',
       confirm: 'Remove older entries',
       loadFailed: 'We could not load the retention.',
     },

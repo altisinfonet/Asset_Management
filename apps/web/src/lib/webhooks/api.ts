@@ -1,5 +1,5 @@
-import type { components, operations, TypedClient } from '@assettracker/api-client';
-import { getApi } from '@/lib/api';
+import type { components, operations } from '@assettracker/api-client';
+import { getApi, withoutIdempotencyKey } from '@/lib/api';
 import type { Versioned } from '@/lib/registry/types';
 
 /**
@@ -87,16 +87,6 @@ export const webhookKeys = {
     ['webhooks', 'deliveries', id, filters] as const,
   allDeliveries: (id: string) => ['webhooks', 'deliveries', id] as const,
   delivery: (id: string, deliveryId: string) => ['webhooks', 'delivery', id, deliveryId] as const,
-};
-
-/** Takes the `Idempotency-Key` off a request (create and rotate refuse one, see above). */
-/** The per-request middleware type of the generated client (openapi-fetch's `Middleware`). */
-type Middleware = Parameters<TypedClient['use']>[0];
-
-const withoutIdempotencyKey: Middleware = {
-  onRequest({ request }) {
-    request.headers.delete('idempotency-key');
-  },
 };
 
 const http = () => getApi().http;

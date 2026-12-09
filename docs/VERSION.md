@@ -46,7 +46,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.5.6) - M5 fixes and performance
 
-The fixes of the M5 checklist run (AUDIT B.75) and the M5 performance pass (M5-QA-01, AUDIT B.76).
+The fixes of the M5 checklist run ([run file](acceptance/m5-checklist-run-2026-12-09.md), AUDIT B.75) and the M5 performance pass (M5-QA-01, AUDIT B.76).
 
 ### Changed
 
@@ -75,6 +75,24 @@ The fixes of the M5 checklist run (AUDIT B.75) and the M5 performance pass (M5-Q
   service now has `shm_size: 512mb` (at ten concurrent report requests: up to 95 % errors before, none after).
 - A failed report statement was logged and answered as "current transaction is aborted" (`25P02`) instead of its own
   error: the planner setting of the reports is now put back only after success.
+- **Snipe-IT: Test connection works for a new address** (checklist S3-S5). The web sent an `Idempotency-Key` with the
+  test, which the API refuses for it (the answer is about a token), so every test said "We could not test the
+  connection". The test now goes without the key, like API key create and webhook create and rotate; the three share
+  one helper (`withoutIdempotencyKey` in `apps/web/src/lib/api.ts`). The web's mock API now refuses the key on these
+  operations as the API does, and a test checks that list against the API's controllers, so a new one cannot be
+  missed again.
+- **Snipe-IT: a custom field value is no longer dropped when the field's key belongs to another category** (S13, every
+  laptop's MAC Address in the demo). The import adds the field to the assets' category (same key, name and type) and
+  keeps every value (ED-71, amendment 2026-12-09); the dry run says so for each asset. The run report also keeps the
+  reasons for values left out (a value that does not fit its type, an asset checked out to an asset): they were
+  cleared from the report before.
+- **Reports show words, not codes** (reports step 9): Kind ("Check-out", "Loan"), Holder type ("Person"), Age band
+  ("3 to 5 years"), and the stocktake result, stocktake status, resolution and depreciation "Period from" columns, on
+  screen and in the CSV and XLSX exports. The API gives the words with each report column (`labels`); the rows keep
+  the codes, which the filters use.
+- **"Entries are kept for 1 months."**: the audit log retention texts use the singular for 1 (also "1 month" in the
+  choice and the confirmation). The same fix for the loaner pool's default ("lends for 1 day"), an import file of 1
+  row, a Snipe-IT source with 1 asset, a stocktake of 1 asset and "Showing 1 item".
 
 ## 0.5.5 - 2026-12-08 - API keys and the complete API
 

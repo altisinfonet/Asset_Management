@@ -208,6 +208,13 @@ describe('mock report catalogue', () => {
       type: 'money',
       sortable: false,
       default_visible: false,
+      labels: null,
+    });
+    // a column that holds a code gives the words of each code
+    const aging = reports.find((r) => r.key === 'asset_aging')!;
+    expect(aging.columns.find((c) => c.key === 'age_band')?.labels).toMatchObject({
+      '3_to_5': '3 to 5 years',
+      unknown: 'Unknown',
     });
     expect(cost.filters[0]).toEqual({
       key: 'group_by',
@@ -719,6 +726,32 @@ describe('mock report exports', () => {
     expect(lines[1]).toBe(
       `${first.asset_tag},${Math.floor(cost / 100)}.${String(cost % 100).padStart(2, '0')},USD,no`,
     );
+  });
+
+  it('writes the words of a code column, not the code', async () => {
+    const job = await exportsApi.create({
+      resource: 'report',
+      format: 'csv',
+      filters: { report: 'asset_aging' },
+      columns: ['asset_tag', 'age_band'],
+    });
+    const done = await exportsApi.get(job.id);
+    expect(done.status).toBe('succeeded');
+    const { bytes } = await download(done);
+    const lines = new TextDecoder().decode(bytes).trim().split('\r\n');
+    expect(lines[0]).toBe('Asset tag,Age band');
+    const bands = new Set(lines.slice(1).map((l) => l.split(',').at(-1)));
+    expect(bands.size).toBeGreaterThan(0);
+    for (const band of bands) {
+      expect([
+        'Under 1 year',
+        '1 to 2 years',
+        '2 to 3 years',
+        '3 to 5 years',
+        'Over 5 years',
+        'Unknown',
+      ]).toContain(band);
+    }
   });
 
   it('writes a report as XLSX, headed by the labels in the order asked for', async () => {

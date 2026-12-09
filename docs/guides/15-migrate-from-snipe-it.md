@@ -93,6 +93,11 @@ and files that were imported are not imported again. Something deleted in Snipe-
 Chromebooks that **google2snipe** put into Snipe-IT come across like any asset: serial number, model, asset tag, and
 the Google values (org unit path, OS version, auto update expiration...) as custom fields of the same names.
 
+A Snipe-IT custom field becomes a field for all your assets. When you already have a field with the same key in
+other categories only (for example **MAC address** of Network equipment), the import adds that field to the
+categories of the imported assets that have a value, with the same name and type, and keeps every value. The dry run
+tells you before anything is written.
+
 Costs are taken in your organisation's currency (Snipe-IT does not send one).
 
 ## Saved connections

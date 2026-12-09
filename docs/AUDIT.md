@@ -3747,6 +3747,37 @@ Root causes found and fixed after the wave 2 runs showed flaky behaviour under l
   **1104/1104 direct and 1104/1104 through PgBouncer, no skipped test** (`assert-no-skips`); web unit **1296**;
   api-client 16; turbo `lint typecheck test build` 24/24; `pnpm format:check` clean; mock web e2e **1106/1106**.
 
+### B.75 M5 checklist automated run - 2026-12-09 (no version)
+
+- **Scope:** `main` `fb610b6` (0.5.5); every section of the [M5 checklist](acceptance/m5-checklist.md) (0.5.1
+  licences with the phone section, 0.5.2 Snipe-IT, 0.5.3 reports, 0.5.4 audit log and webhooks, 0.5.5 developer docs
+  and API keys), by the method of B.60 and B.64; [run file](acceptance/m5-checklist-run-2026-12-09.md). No API, web or
+  app code changed.
+- **Method:** compose project `atm5full` (ports 61700-61791, own env file, ClamAV on, a new demo stack); the production
+  web export behind `serve-static.mjs --proxy`, Playwright with Chrome, the owner's TOTP from the setup key; CLI steps
+  as written with `-p` and `--env-file`; Mailpit's API. Snipe-IT: **the repository's fake** (`fake-snipeit.ts`, 1,200
+  assets) as a standalone server, allow-listed; no real Snipe-IT. Webhooks: a local Node receiver, signatures checked
+  with guide 18's Node sample. Developer docs: the reference built and opened offline, the Postman collection parsed
+  and run with `newman@6.2.1`. The phone steps through the API the phone uses (mobile sign-in with PKCE, bearer
+  tokens). Snipe-IT and reports ran in parallel on the same stack. Removed afterwards (`down -v --rmi local`).
+- **Results:** **133 OK, 5 Not OK, 12 not runnable here** (the nine phone steps, their API behaviour OK; Snipe-IT S1;
+  webhooks 16, optional; developer docs 12, the founder's decision). The 0.5.1 run's bug (the licence key on Match
+  columns, B.64) is fixed.
+- **Found (reported, not fixed):** (1) Snipe-IT **Test connection** never works for a new address ("This operation
+  returns secrets and does not accept an Idempotency-Key."): the typed client adds an `Idempotency-Key` to every POST,
+  `POST /v1/integrations/snipeit/test` is `@NoIdempotencyKey()`, and `apps/web/src/lib/snipeit/api.ts` `test()` does
+  not use `withoutIdempotencyKey` (S3-S5); (2) a Snipe-IT custom field whose key already exists in another category
+  is dropped (every laptop's MAC Address; `runner.ts` matches by key only, the asset handler takes only the category's
+  or organisation-wide fields) (S13); (3) report cells with raw codes (`checkout`, `person`, `3_to_5`) in Loaners and
+  overdue, Assets by assignee, Asset age (reports 9); (4) minor: "Entries are kept for 1 months." Observations: the
+  demo webhook endpoints (addresses that do not exist) get every event, so the Snipe-IT import paused two and mailed
+  the owners; the Snipe-IT dry run and import disagree on seat problems and updates; screen-reader names like
+  "Overdue check-outs5"; machine-like audit action names.
+- **Checklist text corrected:** Snipe-IT S6; reports 16, 22, 23; audit 1, 7, 15; webhooks 1, 4, 7; developer docs 4, 7;
+  API keys 4, 8.
+- **Not verifiable here:** Expo Go on a phone 👤, a real Snipe-IT 👤, the look in light and dark by eye 👤, the
+  founder's ED-76 decisions 👤.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

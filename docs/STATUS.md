@@ -608,6 +608,13 @@ client, every object type staged with a dry run and a reconciliation report, opt
 fixed-widget dashboard). **Released as v0.5.4** (2026-12-08): webhooks (M5-HOOK-01..03) and the audit log screen (M5-AUD-01/02).
 Then 0.5.5 API keys and the complete API: **the complete API** (M5-API-03..05) and **API keys and rate limits** (M5-API-01, 02, 06), released as **v0.5.5** (2026-12-08).
 
+**2026-12-09, M5 checklist automated run** ([run file](acceptance/m5-checklist-run-2026-12-09.md), AUDIT B.75): every
+section run without the founder on a production-like stack: 133 OK, 5 Not OK, 12 not runnable here (the phone, a real
+Snipe-IT, the optional day-long auto-pause, the founder's ED-76 decision). Bugs reported, not fixed: Snipe-IT **Test
+connection** always fails on the web (S3-S5), a Snipe-IT custom field dropped when its key exists in another category
+(S13), raw codes in three reports (step 9), "kept for 1 months". The 0.5.1 run's key-on-Match-columns bug is fixed.
+The Snipe-IT section used the repository's fake Snipe-IT: the founder's run against a real one is still open.
+
 ### v0.5.5 — The complete API ✅ (2026-12-08)
 
 - **Stories:** M5-API-03, M5-API-04, M5-API-05. Decision ED-76; verification [AUDIT.md](AUDIT.md) B.74; no

@@ -49,8 +49,11 @@ export interface PlanLimits {
 export interface PlanDefinition {
   key: PlanKey;
   name: string;
-  /** Plain-English price hint for the screens (a list-price hypothesis, decision 8; not a price list). */
-  priceHint: string;
+  /**
+   * The list price shown on the screens, once the founder has set prices (F-23). `null` until then: no price is
+   * ever shown or invented (the plan docs hold only a hypothesis to validate with design partners).
+   */
+  price: string | null;
   limits: PlanLimits;
   modules: Record<ModuleKey, boolean>;
   /** Features included in the plan itself. */
@@ -82,7 +85,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
   free: {
     key: 'free',
     name: 'Free',
-    priceHint: '$0',
+    price: null,
     limits: { assets: 250, users: null, licenses: 25 },
     modules: ALL_MODULES,
     features: { location_scoping: false, saml: false },
@@ -98,7 +101,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
   starter: {
     key: 'starter',
     name: 'Starter',
-    priceHint: '$49 a month, billed yearly',
+    price: null,
     limits: { assets: 500, users: null, licenses: null },
     modules: ALL_MODULES,
     features: { location_scoping: true, saml: false },
@@ -115,7 +118,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
   pro: {
     key: 'pro',
     name: 'Pro',
-    priceHint: '$149 a month, billed yearly',
+    price: null,
     limits: { assets: 2500, users: null, licenses: null },
     modules: ALL_MODULES,
     features: { location_scoping: true, saml: false },
@@ -133,7 +136,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
   enterprise: {
     key: 'enterprise',
     name: 'Enterprise',
-    priceHint: 'Custom',
+    price: null,
     limits: { assets: 10000, users: null, licenses: null },
     modules: ALL_MODULES,
     features: { location_scoping: true, saml: true },
@@ -151,7 +154,7 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
   beta: {
     key: 'beta',
     name: 'Beta',
-    priceHint: 'Free during the beta',
+    price: null,
     limits: { assets: null, users: null, licenses: null },
     modules: ALL_MODULES,
     features: { location_scoping: true, saml: true },

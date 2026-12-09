@@ -14,6 +14,7 @@ import {
   type PlanWarning,
 } from '@/lib/plan/api';
 import { usePlan } from '@/lib/plan/queries';
+import { usePlanRefusalOnScreen } from '@/lib/plan/refusal';
 
 export interface PlanWarningLine {
   key: PlanWarning;
@@ -133,7 +134,9 @@ export function PlanBanner() {
   const { can } = useAuth();
   const pathname = usePathname();
   const plan = usePlan();
-  if (!plan.data) return null;
+  // a plan refusal on the page already says it, with its own link: one message, not two
+  const refusalShown = usePlanRefusalOnScreen();
+  if (!plan.data || refusalShown) return null;
   const [first] = planWarningLines(plan.data, t, formatNumber, formatDate);
   if (!first) return null;
   // the plan page shows every warning itself

@@ -73,5 +73,5 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 
 The recommendations are built; say yes or change them: which features are in which plan (ED-77 question 1), the beta
 organisations' plans at the launch (2), hard or soft limit on paid plans (3), audit retention per plan (4), grace and
-reminders (5), the Pro trial (6); a CAPTCHA (ED-78 question 1), the daily limits (2), disposable domains (3), mail to
+reminders (5), the Pro trial (6), no prices shown until you decide them, F-23 (8); a CAPTCHA (ED-78 question 1), the daily limits (2), disposable domains (3), mail to
 the operators about approvals (4), `SIGNUP_ENABLED` at the launch (5).

@@ -10993,11 +10993,8 @@ export interface components {
             key: "free" | "starter" | "pro" | "enterprise" | "beta";
             /** @example Starter */
             name: string;
-            /**
-             * @description A list-price hypothesis for the screens (plan decision 8), not a price list.
-             * @example $49 a month, billed yearly
-             */
-            price_hint: string;
+            /** @description The list price as the screens show it, once prices are decided (founder decision F-23); `null` until then, and the screens show no price. */
+            price: string | null;
             limits: components["schemas"]["PlanLimits"];
             /** @description What the plan includes, one line each. */
             includes: string[];
@@ -33313,7 +33310,7 @@ export interface operations {
                      *         {
                      *           "key": "free",
                      *           "name": "Starter",
-                     *           "price_hint": "$49 a month, billed yearly",
+                     *           "price": "Example price",
                      *           "limits": {
                      *             "assets": 1,
                      *             "users": 1,
@@ -33421,7 +33418,7 @@ export interface operations {
                      *         {
                      *           "key": "free",
                      *           "name": "Starter",
-                     *           "price_hint": "$49 a month, billed yearly",
+                     *           "price": "Example price",
                      *           "limits": {
                      *             "assets": 1,
                      *             "users": 1,

@@ -3293,7 +3293,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Decision.**
   - **One plan table, in code** (`apps/api/src/control-plane/plans.ts`): per plan its limits (active assets, users,
     licence records), modules, features, the add-ons it takes, its API rate and the "what it includes" lines of the
-    billing page. From the plan docs: Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000
+    billing page, and the price (`null` for every plan until the founder decides prices, F-23: no price is shown).
+    From the plan docs: Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000
     (by agreement, an operator override), unlimited users on every plan, every module on every plan (no add-ons for core
     asset tracking; API and webhooks on every tier), API 60 / 120 / 600 requests a minute, limiting a person to a site
     (location scoping) from Starter, SAML on Enterprise or as the `saml` add-on on Pro. `beta` = everything, no limit.
@@ -3377,7 +3378,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      `tenant:api-limit`). Modules stay on everywhere; the module switch is ready if a later module (SAM Pro, FAM, CMMS,
      plan 13) is sold separately.
   2. **The beta organisations.** Recommendation: keep them on `beta` (unlimited) until the launch, then the operator
-     gives each design partner a plan with the Plan action (suggested: Pro, `none` or `invoiced` at a partner price, a
+     gives each design partner a plan with the Plan action (suggested: Pro, `none` or `invoiced` at a price you agree with them, a
      contract end 6-12 months out so the reminders work).
   3. **Hard or soft limit on paid plans.** The product doc promises "a soft limit with 30 days' grace and a notice
      before any price step" for paid tiers. Built: a hard limit on every plan (adding is refused at the limit; nothing
@@ -3392,6 +3393,10 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      (a trial is a card plan with an end date).
   7. **Usage counts only for Administrators.** Recommendation: keep (a site-limited technician has no need for the
      organisation's totals).
+  8. **Prices are not shown.** The prices of the plan docs are a hypothesis to validate (F-23), so the plan table
+     carries `price: null` for every plan and the screens show no price (only what each plan includes and its asset
+     limit). Recommendation: set the prices in `plans.ts` (or the payment provider's catalogue, M6-BILL-01) once F-23 is
+     decided; until then nothing on any screen, mock or guide names a price.
 - **Milestone.** M6 (unreleased, in 0.6.1).
 
 ## ED-78. Self-service sign-up: verify first, then create on Free; one Free organisation per person; abuse controls without a CAPTCHA

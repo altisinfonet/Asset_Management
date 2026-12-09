@@ -124,7 +124,7 @@ describe('plan in the app shell', () => {
   });
 
   it('a Free plan near its limit shows the 90 % banner with a link for an Administrator', async () => {
-    setMockPlan({ key: 'free', assetHeadroom: 5 });
+    setMockPlan({ key: 'free', assetsInUse: 232 });
     seedSession();
     renderApp(
       <AppShell>
@@ -140,7 +140,7 @@ describe('plan in the app shell', () => {
   });
 
   it('a viewer sees the banner without the link', async () => {
-    setMockPlan({ key: 'free', assetHeadroom: 0 });
+    setMockPlan({ key: 'free', assetsInUse: 250 });
     seedSession(MOCK_ACCOUNTS.viewer);
     renderApp(
       <AppShell>

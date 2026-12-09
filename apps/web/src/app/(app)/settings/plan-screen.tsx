@@ -215,7 +215,7 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
                 <h4 className="text-base font-semibold text-text">{offer.name}</h4>
                 {current ? <Badge tone="primary">{t('plan.yourPlan')}</Badge> : null}
               </div>
-              <p className="text-base text-text">{offer.price_hint}</p>
+              {offer.price ? <p className="text-base text-text">{offer.price}</p> : null}
               <p className="text-sm text-muted">
                 {offer.limits.assets === null
                   ? t('plan.offerUnlimited')

@@ -69,7 +69,7 @@ function offers() {
     return {
       key: p.key,
       name: p.name,
-      price_hint: p.priceHint,
+      price: p.price,
       limits: { ...p.limits },
       includes: [...p.includes],
       checkout: key === 'starter' || key === 'pro',

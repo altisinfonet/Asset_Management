@@ -19,13 +19,13 @@ import { startSession } from './handlers';
  * `requestSignupApproval`, `checkoutSignup`). Every organisation is on Beta (no limit, no warning) unless
  * a test or the developer sets a plan in `localStorage['at-mock-plan']`:
  *
- *   { "plan": { "key": "free", "payment": "none", "assetHeadroom": 5 } }   Free, 5 assets below the limit
- *   { "plan": { "key": "free", "assetHeadroom": 0 } }                       Free, at the limit: creates are refused
+ *   { "plan": { "key": "free", "payment": "none", "assetsInUse": 232 } }   Free, 232 of 250 (the 90 % warning)
+ *   { "plan": { "key": "free", "assetsInUse": 250 } }                       Free, at the limit: creates are refused
  *   { "plan": { "key": "pro", "payment": "invoiced", "contractEnd": "2027-12-31" } }
  *   { "signupClosed": true }                                                sign-up switched off
  *
- * `assetHeadroom` sets the asset limit to the active assets in use plus that many (the seeded registry has
- * about 200), so the screens show a Free plan near or at its limit whatever the registry holds. Sign-up
+ * `assetsInUse` stands for the active assets in use (the seeded registry has about 200), so the screens show a
+ * Free plan near or at its own limit (250) whatever the registry holds; the limit is always the plan's. Sign-up
  * links: `signup-valid` creates the organisation (signs in as its owner), `signup-second` answers
  * `403 second-free-organisation`, `signup-expired` `410`, anything else `404`. The email
  * `toomany@example.org` answers `429`. Mock-only.
@@ -39,8 +39,8 @@ export interface MockPlan {
   payment?: Payment;
   /** Absolute asset limit override. */
   assetLimit?: number | null;
-  /** Asset limit = active assets in use + this. */
-  assetHeadroom?: number;
+  /** The active assets in use the mock reports (instead of counting the registry). */
+  assetsInUse?: number;
   contractStart?: string;
   contractEnd?: string;
   graceEndsOn?: string;
@@ -88,29 +88,16 @@ const DEFINITIONS: Record<
   PlanKey,
   {
     name: string;
-    price: string;
     assets: number | null;
     licenses: number | null;
     api: number | null;
   }
 > = {
-  free: { name: 'Free', price: '$0', assets: 250, licenses: 25, api: 60 },
-  starter: {
-    name: 'Starter',
-    price: '$49 a month, billed yearly',
-    assets: 500,
-    licenses: null,
-    api: 120,
-  },
-  pro: {
-    name: 'Pro',
-    price: '$149 a month, billed yearly',
-    assets: 2500,
-    licenses: null,
-    api: 600,
-  },
-  enterprise: { name: 'Enterprise', price: 'Custom', assets: 10000, licenses: null, api: 600 },
-  beta: { name: 'Beta', price: 'Free during the beta', assets: null, licenses: null, api: null },
+  free: { name: 'Free', assets: 250, licenses: 25, api: 60 },
+  starter: { name: 'Starter', assets: 500, licenses: null, api: 120 },
+  pro: { name: 'Pro', assets: 2500, licenses: null, api: 600 },
+  enterprise: { name: 'Enterprise', assets: 10000, licenses: null, api: 600 },
+  beta: { name: 'Beta', assets: null, licenses: null, api: null },
 };
 
 const CORE = [
@@ -154,21 +141,25 @@ function currentPlan(): MockPlan {
   return load().plan ?? { key: 'beta', payment: 'none' };
 }
 
-function assetLimit(plan: MockPlan, active: number): number | null {
-  if (plan.assetHeadroom !== undefined) return active + plan.assetHeadroom;
+function assetLimit(plan: MockPlan): number | null {
   if (plan.assetLimit !== undefined) return plan.assetLimit;
   return DEFINITIONS[plan.key].assets;
+}
+
+/** The active assets in use: `assetsInUse` when set, else the registry's count. */
+function inUse(plan: MockPlan): number {
+  return plan.assetsInUse ?? activeAssets();
 }
 
 export function planView(): OrganisationPlan {
   const plan = currentPlan();
   const def = DEFINITIONS[plan.key];
-  const active = activeAssets();
+  const active = inUse(plan);
   const users = registry().users.filter(
     (u) => !(u as { archived_at?: string | null }).archived_at,
   ).length;
   const licenses = licenseData().licenses.filter((l) => !l.archived_at).length;
-  const limit = assetLimit(plan, active);
+  const limit = assetLimit(plan);
   const payment = plan.payment ?? (plan.key === 'free' || plan.key === 'beta' ? 'none' : 'card');
   const warnings: OrganisationPlan['warnings'] = [];
   if (limit !== null) {
@@ -216,7 +207,8 @@ export function planView(): OrganisationPlan {
     offers: (['free', 'starter', 'pro', 'enterprise'] as const).map((key) => ({
       key,
       name: DEFINITIONS[key].name,
-      price_hint: DEFINITIONS[key].price,
+      // prices are not decided (F-23): none is shown
+      price: null,
       limits: { assets: DEFINITIONS[key].assets, users: null, licenses: DEFINITIONS[key].licenses },
       includes: includes(key),
       checkout: key === 'starter' || key === 'pro',
@@ -227,8 +219,8 @@ export function planView(): OrganisationPlan {
 /** `403 plan-limit-reached` when the plan allows no more active assets, else null. */
 function assetRefusal(adding: number): Response | null {
   const plan = currentPlan();
-  const active = activeAssets();
-  const limit = assetLimit(plan, active);
+  const active = inUse(plan);
+  const limit = assetLimit(plan);
   if (limit === null || active + adding <= limit) return null;
   return problem(403, 'plan-limit-reached', 'Plan limit reached', {
     detail: `Your plan allows ${limit} active assets. Retire assets or upgrade.`,

@@ -23898,7 +23898,7 @@ paths:
                 offers:
                   - key: free
                     name: Starter
-                    price_hint: $49 a month, billed yearly
+                    price: Example price
                     limits:
                       assets: 1
                       users: 1
@@ -24000,7 +24000,7 @@ paths:
                 offers:
                   - key: free
                     name: Starter
-                    price_hint: $49 a month, billed yearly
+                    price: Example price
                     limits:
                       assets: 1
                       users: 1
@@ -45133,11 +45133,11 @@ components:
           type: string
           examples:
             - Starter
-        price_hint:
-          type: string
-          examples:
-            - $49 a month, billed yearly
-          description: A list-price hypothesis for the screens (plan decision 8), not a price list.
+        price:
+          type:
+            - string
+            - "null"
+          description: The list price as the screens show it, once prices are decided (founder decision F-23); `null` until then, and the screens show no price.
         limits:
           $ref: "#/components/schemas/PlanLimits"
         includes:
@@ -45151,7 +45151,7 @@ components:
       required:
         - key
         - name
-        - price_hint
+        - price
         - limits
         - includes
         - checkout

@@ -19,7 +19,7 @@ describe('Settings > Plan and billing (ED-77)', () => {
   });
 
   it('a Free plan near its limit: usage bars, the warning, what it includes, the placeholder checkout', async () => {
-    setMockPlan({ key: 'free', assetHeadroom: 5 });
+    setMockPlan({ key: 'free', assetsInUse: 232 });
     seedSession();
     const { container } = renderApp(<PlanScreen />);
     expect(await screen.findByRole('heading', { name: 'Free plan' })).toBeVisible();
@@ -35,6 +35,8 @@ describe('Settings > Plan and billing (ED-77)', () => {
       within(screen.getByTestId('plan-includes')).getByText('Up to 250 active assets'),
     ).toBeVisible();
     expect(screen.getByText(/Placeholder checkout: no payment is taken/)).toBeVisible();
+    // prices are not decided (F-23): no price on any card
+    expect(screen.queryByText(/[$€£₹]\s?\d/)).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
     await userEvent.click(screen.getByRole('button', { name: 'Choose Starter' }));
     expect(await screen.findByRole('heading', { name: 'Starter plan' })).toBeVisible();

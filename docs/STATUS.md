@@ -812,9 +812,9 @@ founder.
   honeypot, timing check and daily limits (refusals in the security log); the funnel; `SIGNUP_ENABLED` off in production.
 - **Placeholder:** card plans use a fake payment provider in development and tests only (refused in production) until
   F-17 is decided.
-- **Founder questions** (recommendations built): ED-77 1-7 (which features in which plan, the beta organisations at
+- **Founder questions** (recommendations built): ED-77 1-8 (which features in which plan, the beta organisations at
   the launch, hard or soft limit on paid plans, audit retention per plan, grace and reminders, the Pro trial, usage for
-  administrators only) and ED-78 1-6 (no CAPTCHA, the daily limits, disposable domains, mail about approvals,
+  administrators only, no prices until F-23) and ED-78 1-6 (no CAPTCHA, the daily limits, disposable domains, mail about approvals,
   `SIGNUP_ENABLED` at the launch, who counts as a person).
 - **Not done here:** the payment provider and its checkout, portal, proration, dunning and tax (M6-BILL-01, M6-BILL-03,
   👤 F-17); organisation-type templates in the sign-up; a "Create an organisation" link in the phone app (the app does

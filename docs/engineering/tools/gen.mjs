@@ -4672,11 +4672,11 @@ S_.Me.required.push('mfa_policy');
   S_.PlanOffer = obj({
     key: planKey(),
     name: str({ examples: ['Starter'] }),
-    price_hint: str({ examples: ['$49 a month, billed yearly'], description: 'A list-price hypothesis for the screens (plan decision 8), not a price list.' }),
+    price: nstr({ description: 'The list price as the screens show it, once prices are decided (founder decision F-23); `null` until then, and the screens show no price.' }),
     limits: S('PlanLimits'),
     includes: arr(str(), { description: 'What the plan includes, one line each.' }),
     checkout: bool({ description: 'Can be bought with a card through `POST /v1/plan/checkout` (Starter, Pro).' }),
-  }, ['key', 'name', 'price_hint', 'limits', 'includes', 'checkout']);
+  }, ['key', 'name', 'price', 'limits', 'includes', 'checkout']);
   S_.PlanContract = obj({
     start: ndate({ description: 'Contract start (operator-managed plans).' }),
     end: ndate({ description: 'Contract end, inclusive. Operators get a reminder 30 and 7 days before it.' }),

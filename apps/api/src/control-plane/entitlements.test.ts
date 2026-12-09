@@ -45,6 +45,8 @@ describe('plans and entitlements (ED-77)', () => {
     expect(PLANS.pro.features.saml).toBe(false);
     expect(PLANS.pro.addonsAllowed).toEqual(['saml']);
     expect(PLANS.enterprise.features.saml).toBe(true);
+    // prices are the founder's decision (F-23): none is set, none is shown
+    for (const key of PLAN_KEYS) expect(PLANS[key].price, key).toBeNull();
   });
 
   it('an organisation without a plan row is on Beta: every module, no limit (the Cloud beta, the demo data)', () => {

@@ -31,10 +31,10 @@ test.describe('Plan and billing', () => {
   test('a Free plan near its limit: the banner, the usage, and the placeholder checkout to Starter', async ({
     page,
   }) => {
-    await mockPlan(page, { plan: { key: 'free', assetHeadroom: 5 } });
+    await mockPlan(page, { plan: { key: 'free', assetsInUse: 232 } });
     await gotoApp(page, '/assets');
     const banner = page.getByTestId('plan-banner');
-    await expect(banner).toContainText(/You are using \d+ of \d+ active assets on the Free plan\./);
+    await expect(banner).toContainText('You are using 232 of 250 active assets on the Free plan.');
     await banner.getByRole('link', { name: 'See your plan' }).click();
     await expect(page).toHaveURL(/\/settings\/plan\/?$/);
     await expect(page.getByRole('heading', { name: 'Free plan' })).toBeVisible();
@@ -50,21 +50,23 @@ test.describe('Plan and billing', () => {
   test('at the limit, a new asset is refused with the plan message and a link to the plans', async ({
     page,
   }) => {
-    await mockPlan(page, { plan: { key: 'free', assetHeadroom: 0 } });
+    await mockPlan(page, { plan: { key: 'free', assetsInUse: 250 } });
     await gotoApp(page, '/assets/new');
     await choose(page, /^Category/, 'Laptop');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     const refused = page
       .getByRole('alert')
-      .filter({ hasText: /Your plan allows \d+ active assets\. Retire assets or upgrade\./ });
+      .filter({ hasText: 'Your plan allows 250 active assets. Retire assets or upgrade.' });
     await expect(refused).toBeVisible();
     await expect(page.getByTestId('plan-limit-link')).toHaveAttribute(
       'href',
       /\/settings\/plan\/?$/,
     );
-    await expect(page.getByTestId('plan-banner')).toContainText(
-      /Your plan allows \d+ active assets\. Retire assets or upgrade\./,
-    );
+    // one message about the limit: the banner steps aside while the refusal is shown
+    await expect(page.getByTestId('plan-banner')).toHaveCount(0);
+    await expect(
+      page.getByText('Your plan allows 250 active assets. Retire assets or upgrade.'),
+    ).toHaveCount(1);
   });
 
   test('an invoiced plan is managed by the account manager', async ({ page }) => {

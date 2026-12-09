@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.5.6** (the fixes of the M5 checklist run, the M5 performance pass, demo webhooks paused). Tag `v0.5.6`; see the entry below for the commit.
+**Current version: 0.6.1** (the first M6 release: plans and limits, operator-set plans, self-service sign-up in two steps, no server setup in the app). Tag `v0.6.1`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.6.1) - Plans and self-service sign-up
+## 0.6.1 - 2026-12-09 - Plans and self-service sign-up
 
 The first M6 (Cloud launch) pieces that need no founder accounts: plans and the active-asset meter (M6-BILL-02, M6-BILL-04),
 operator-managed plans (M6-BILL-05), public self-service sign-up (M6-TOPS-01) and its organisation limits (M6-TOPS-03).

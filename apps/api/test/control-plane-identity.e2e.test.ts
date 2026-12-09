@@ -679,7 +679,8 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
           Array<{ id: string; url: string; status: string; secret: Uint8Array }>
         >`select id, url, status, secret from app.webhook_endpoint order by url`;
         expect(endpoints.map((e) => e.url).sort()).toEqual(DEMO_WEBHOOKS.map((w) => w.url).sort());
-        expect(endpoints.filter((e) => e.status === 'paused')).toHaveLength(1);
+        // every demo endpoint starts paused: their .example addresses never resolve (founder 2026-12-09)
+        expect(endpoints.every((e) => e.status === 'paused')).toBe(true);
         const deliveries = await trx.$queryRaw<
           Array<{
             endpoint_id: string;
@@ -720,6 +721,18 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
         });
       });
 
+      // a demo endpoint the first seed (2026-12-08) left active is paused once; one the founder resumed is left alone
+      const helpdesk = DEMO_WEBHOOKS[0]!;
+      const alerts = DEMO_WEBHOOKS[1]!;
+      await tenancy.withTenantTx({ tenantId }, async (trx) => {
+        await trx.$executeRaw`
+          update app.webhook_endpoint set status = 'active', paused_reason = null, paused_at = null,
+                 description = ${helpdesk.formerDescription!} where url = ${helpdesk.url}`;
+        await trx.$executeRaw`
+          update app.webhook_endpoint set status = 'active', paused_reason = null, paused_at = null
+           where url = ${alerts.url}`;
+      });
+
       lines.length = 0;
       const second = await seedDemoData(dbs, {
         nodeEnv: 'test',
@@ -728,6 +741,18 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
         logger,
       });
       expect(second.tenants[0]).toMatchObject({ tenantId, seeded: false });
+      await tenancy.withTenantTx({ tenantId }, async (trx) => {
+        const rows = await trx.$queryRaw<
+          Array<{ url: string; status: string; description: string }>
+        >`
+          select url, status, description from app.webhook_endpoint where url in (${helpdesk.url}, ${alerts.url})`;
+        const byUrl = new Map(rows.map((r) => [r.url, r]));
+        expect(byUrl.get(helpdesk.url)).toMatchObject({
+          status: 'paused',
+          description: helpdesk.description,
+        });
+        expect(byUrl.get(alerts.url)!.status).toBe('active');
+      });
       expect(lines.some((l) => l.includes('demo licences: 0 added (0 seats assigned)'))).toBe(true);
       expect(await snapshot()).toEqual(before);
       await tenancy.withTenantTx({ tenantId }, async (trx) => {

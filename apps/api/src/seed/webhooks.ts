@@ -25,24 +25,30 @@ interface DemoEndpointSeed {
   url: string;
   description: string;
   events: WebhookEventType[];
-  paused?: boolean;
+  /** paused by an administrator (`manual`) or by the system after repeated failure (`failures`) */
+  paused: 'manual' | 'failures';
+  /** the description of the first demo seed (2026-12-08), when these endpoints were seeded active */
+  formerDescription?: string;
   /** failures in a row at the end of the log (the health card) */
   failures: number;
   deliveries: DemoDelivery[];
 }
 
 /**
- * The demo webhooks (M5-HOOK, ED-74), the same in every demo organisation: a helpdesk that works but failed its last
+ * The demo webhooks (M5-HOOK, ED-74), the same in every demo organisation: a helpdesk that worked but failed its last
  * two tries, a Slack-style alerts channel that always answers, and an old CRM that the system paused after failures.
- * The addresses use the reserved `.example` names, which never resolve: a real event fanned out to the active demo
- * endpoints fails on the name lookup (no traffic leaves the machine) and is retried, as the delivery log then shows.
+ * The addresses use the reserved `.example` names, which never resolve, so every demo endpoint starts PAUSED (founder
+ * 2026-12-09): active, a big import fanned hundreds of events out to them, they failed on the name lookup, paused
+ * themselves and mailed every Administrator. Resuming one shows retries and the auto-pause on purpose.
  * Seeded deliveries are finished (delivered or failed for good), so the delivery job never picks them up.
  */
 export const DEMO_WEBHOOKS: DemoEndpointSeed[] = [
   {
     url: 'https://helpdesk.acme.example/hooks/asset-tracker',
-    description: 'Helpdesk sync',
+    description: 'Helpdesk sync (demo, resume to try)',
+    formerDescription: 'Helpdesk sync',
     events: ['asset.checked_out', 'asset.checked_in', 'asset.status_changed', 'loan.overdue'],
+    paused: 'manual',
     failures: 2,
     deliveries: [
       { hoursAgo: 330, event: 'ping', answers: [200], outcome: 'succeeded' },
@@ -71,8 +77,10 @@ export const DEMO_WEBHOOKS: DemoEndpointSeed[] = [
   },
   {
     url: 'https://hooks.chat.example/services/T000/B000/asset-alerts',
-    description: 'IT alerts channel',
+    description: 'IT alerts channel (demo, resume to try)',
+    formerDescription: 'IT alerts channel',
     events: ['asset.created', 'license.expiring', 'stocktake.completed'],
+    paused: 'manual',
     failures: 0,
     deliveries: [
       { hoursAgo: 240, event: 'ping', answers: [200], outcome: 'succeeded' },
@@ -86,7 +94,7 @@ export const DEMO_WEBHOOKS: DemoEndpointSeed[] = [
     url: 'https://crm-old.acme.example/webhooks/assets',
     description: 'Old CRM (retired)',
     events: ['asset.created', 'asset.updated'],
-    paused: true,
+    paused: 'failures',
     failures: 50,
     deliveries: [
       { hoursAgo: 400, event: 'asset.updated', answers: [200], outcome: 'succeeded' },
@@ -111,7 +119,8 @@ const ATTEMPT_GAP_MINUTES = [0, 1, 5, 25, 125, 420, 420, 420];
 
 /**
  * Adds the demo webhook endpoints (with an encrypted signing secret, like the API makes them) and their delivery
- * logs, once: an organisation that already has any of the demo addresses is left alone. The bodies are real
+ * logs, once: an organisation that already has any of the demo addresses is left alone, except that a demo endpoint
+ * the first seed left active, untouched (its first description), is paused once and renamed. The bodies are real
  * envelopes of the organisation's own assets and licences, signed with the endpoint's secret. Without a SecretBox
  * (tests that do not pass one) nothing is added: an endpoint cannot exist without its encrypted secret.
  */
@@ -122,6 +131,15 @@ export async function ensureDemoWebhooks(
   now: Date = new Date(),
 ): Promise<{ endpoints: number; deliveries: number }> {
   if (!secretBox) return { endpoints: 0, deliveries: 0 };
+  // the first demo seed (2026-12-08) left two endpoints active: pause them once, if nobody has edited them since
+  for (const spec of DEMO_WEBHOOKS) {
+    if (!spec.formerDescription) continue;
+    await trx.$executeRaw`
+      update app.webhook_endpoint
+         set status = 'paused', paused_reason = 'manual', paused_at = ${now}::timestamptz,
+             description = ${spec.description}, updated_at = ${now}::timestamptz
+       where url = ${spec.url} and description = ${spec.formerDescription} and status = 'active'`;
+  }
   const existing = await trx.$queryRaw<Array<{ url: string }>>`
     select url from app.webhook_endpoint`;
   const have = new Set(existing.map((e) => e.url));
@@ -172,8 +190,8 @@ export async function ensureDemoWebhooks(
          created_at, updated_at)
       values
         (${id}::uuid, ${tenantId}::uuid, ${spec.url}, ${spec.description}, ${spec.events}::text[],
-         ${spec.paused ? 'paused' : 'active'}, ${spec.paused ? 'failures' : null}::text,
-         ${spec.paused ? lastAt : null}::timestamptz, ${asBytes(ct)}, ${keyId},
+         'paused', ${spec.paused}::text,
+         ${spec.paused === 'failures' ? lastAt : now}::timestamptz, ${asBytes(ct)}, ${keyId},
          ${spec.failures}::int,
          ${spec.failures > 0 && firstFailing ? new Date(now.getTime() - firstFailing.hoursAgo * 3600_000) : null}::timestamptz,
          ${lastAt}::timestamptz, ${last.outcome === 'succeeded' ? 'succeeded' : 'failed'}::text,

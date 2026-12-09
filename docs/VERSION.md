@@ -44,6 +44,17 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.5.6) - M5 fixes and performance
+
+### Changed
+
+- **The demo webhooks start paused** (founder 2026-12-09, after the M5 checklist run): their `.example` addresses
+  never resolve, so active ones failed on every event of a big import, paused themselves and mailed every
+  Administrator. **Helpdesk sync** and **IT alerts channel** now start paused by an administrator, named "(demo,
+  resume to try)"; **Old CRM (retired)** stays paused after failures. Their delivery logs are unchanged. A demo
+  organisation seeded on 2026-12-08 gets its two active demo endpoints paused once by the next
+  `docker compose run --rm migrate`; an endpoint already resumed or edited is left alone.
+
 ## 0.5.5 - 2026-12-08 - API keys and the complete API
 
 Milestone M5, tagged `v0.5.5`. The complete API: M5-API-03..05, decision ED-76, verification [AUDIT.md](AUDIT.md)

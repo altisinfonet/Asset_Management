@@ -3263,3 +3263,6 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      scripting; generate one from the contract if a partner asks.
   6. **Contract size** (1.5 MB with the examples; `GET /v1/openapi.json` serves it, cached). Recommendation: keep; the
      examples are what newcomers read first.
+- **Founder decision 2026-12-09:** questions 1, 2 and 3 accepted as recommended: the docs site and the npm package
+  are published at the Cloud launch (M6; the domain and the `@assettracker` npm organisation are the founder's to
+  register, MIT licence for the client), and the 12-month deprecation promise holds from 0.5.5 (security excepted).

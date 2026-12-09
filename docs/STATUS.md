@@ -778,8 +778,8 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
 - [ ] API keys and rate limits (ED-75), built as recommended: the limit is counted in PostgreSQL (no Redis); people on
       the web and phone are not limited; 120 requests a minute for every organisation until M6 plans; keys belong to a
       person and stop when that person is deactivated.
-- [ ] Developer docs and client (ED-76): publish the docs site and the npm package at launch (M6, after the domain and
-      an `@assettracker` npm organisation); keep the 12-month deprecation promise from 0.5.5.
+- [x] Developer docs and client (ED-76), decided 2026-12-09: the docs site and the npm package are published at launch
+      (M6; register the domain and an `@assettracker` npm organisation then); the 12-month deprecation promise holds from 0.5.5.
 - [ ] Product name and primary colour (placeholders "Asset Tracker", teal since v0.2.7) — before M3 store testing (F-30).
 
 **Hardware / data for M2 acceptance**

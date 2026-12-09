@@ -180,7 +180,8 @@ test.describe('route guard', () => {
       .then(() => page.getByRole('menuitem', { name: /Security/ }).click({ timeout: 5_000 }))
       .catch(() => undefined);
 
-    await expect(page).toHaveURL(/\/login\/?\?reason=expired&next=%2F/);
+    // `next` is the page to return to; the dashboard itself (`/`) needs none
+    await expect(page).toHaveURL(/\/login\/?\?reason=expired(&next=%2F|$)/);
     await expect(page.getByRole('status')).toContainText(
       'Your session ended. Sign in again to continue.',
     );

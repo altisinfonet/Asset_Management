@@ -324,9 +324,11 @@ jobs:
         run: pnpm --filter @assettracker/mobile check:react
       - name: Every dependency runs in Expo Go of this SDK
         run: pnpm --filter @assettracker/mobile check:expo-go
+      # Fails only when a version Expo expects has been on npm for more than 7 days: a brand-new patch release is a
+      # warning, since the install policy (pnpm minimumReleaseAge) waits before taking it (v0.5.5, 2026-12-09).
       - name: expo install --check (versions match the SDK)
         working-directory: apps/mobile
-        run: npx expo install --check
+        run: node ../../scripts/ci/expo-versions.mjs
       - name: Export the Android and iOS bundles
         working-directory: apps/mobile
         run: npx expo export --platform android --platform ios --output-dir dist-export

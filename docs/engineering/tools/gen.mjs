@@ -3444,7 +3444,7 @@ S_.Me.required.push('mfa_policy');
   S_.SessionInfo.properties.device_platform = { type: ['string', 'null'], enum: ['ios', 'android', 'other', null], description: '[ED-44] The phone\'s platform; null for browsers.' };
   S_.SessionInfo.required.push('client', 'device_name', 'device_platform');
   S_.Me.properties.auth.properties.method = en(['session', 'mobile', 'api_key'], { description: '`session`: browser cookie; `mobile`: the mobile app\'s access token (ED-44); `api_key`.' });
-  S_.Me.properties.tenant.properties.slug = str({ description: '[ED-44] The organisation\'s short name (as in `tenant_slug` of the sign-in): the setup QR of Settings > Organisation carries it so the mobile app preselects the organisation.' });
+  S_.Me.properties.tenant.properties.slug = str({ description: '[ED-44] The organisation\'s short name (as in `tenant_slug` of the sign-in and of Switch organisation).' });
   S_.Me.properties.tenant.required.push('slug');
   S_.Me.properties.session.description ='Lifetime of the current browser session or phone sign-in (for a phone `idle_expires_at` is when the refresh token lapses unused); null when authenticated with an API key.';
   S_.MfaEnrolmentConfirmed.properties.csrf_token.description += ' Absent when the enrolment was confirmed with a mobile access token (a phone has no cookie and no CSRF token; its sign-in is marked MFA-verified in place).';

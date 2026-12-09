@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildSetupLink,
-  capabilitiesResponseSchema,
-  normalizeServerUrl,
-  parseSetupLink,
-  versionAtLeast,
-} from './mobile.js';
+import { capabilitiesResponseSchema, normalizeServerUrl, versionAtLeast } from './mobile.js';
 
 describe('normalizeServerUrl', () => {
   it('adds https and drops the path, query and trailing slash', () => {
@@ -44,29 +38,6 @@ describe('normalizeServerUrl', () => {
       reason: 'has-credentials',
     });
     expect(normalizeServerUrl('https://', { allowHttp: true }).ok).toBe(false);
-  });
-});
-
-describe('setup link', () => {
-  it('round-trips the server and the organisation', () => {
-    const text = buildSetupLink({ server: 'http://192.168.1.101:3000', tenant: 'acme' });
-    expect(text).toBe('assettracker://setup?server=http%3A%2F%2F192.168.1.101%3A3000&tenant=acme');
-    expect(parseSetupLink(text)).toEqual({ server: 'http://192.168.1.101:3000', tenant: 'acme' });
-  });
-
-  it('works without an organisation', () => {
-    expect(parseSetupLink(buildSetupLink({ server: 'https://a.example' }))).toEqual({
-      server: 'https://a.example',
-    });
-  });
-
-  it('ignores other codes and a bad organisation slug', () => {
-    expect(parseSetupLink('https://assets.example.org/a/XYZ')).toBeNull();
-    expect(parseSetupLink('AT-00123')).toBeNull();
-    expect(parseSetupLink('assettracker://setup?tenant=acme')).toBeNull();
-    expect(
-      parseSetupLink('assettracker://setup?server=https://a.example&tenant=Bad_Slug'),
-    ).toBeNull();
   });
 });
 

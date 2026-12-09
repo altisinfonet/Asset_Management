@@ -7865,7 +7865,7 @@ export interface components {
                     /** @description Accent colour as `#rrggbb`. Always null until tenant branding ships (M4+). */
                     accent_color: string | null;
                 };
-                /** @description [ED-44] The organisation's short name (as in `tenant_slug` of the sign-in): the setup QR of Settings > Organisation carries it so the mobile app preselects the organisation. */
+                /** @description [ED-44] The organisation's short name (as in `tenant_slug` of the sign-in and of Switch organisation). */
                 slug: string;
             };
             /** Format: uuid */

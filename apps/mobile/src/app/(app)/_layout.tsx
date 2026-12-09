@@ -18,7 +18,6 @@ export default function SignedInLayout() {
   const { phase, workspaceInactive, signOut } = useSession();
   const t = useTheme();
   if (phase === 'sign-in') return <Redirect href="/sign-in" />;
-  if (phase === 'connect') return <Redirect href="/connect" />;
   // ED-58 (B.60): the organisation is suspended; its screens give way to the plain reason and Sign out.
   if (workspaceInactive && phase === 'signed-in')
     return <WorkspaceInactiveScreen onSignOut={signOut} />;

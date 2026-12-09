@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 /**
  * Mobile app contract pieces shared by the API, the web app and the Expo app (M3-MOB-03, M3-AUTH-01,
- * ED-44): the server's capability document, the setup QR link and server URL normalisation.
+ * ED-44): the server's capability document and server URL normalisation. (The setup QR and its
+ * `assettracker://setup` link are gone since 0.6.1: the app has the Cloud address built in.)
  */
 
 /** `GET /v1/capabilities` response body: what the app checks before it stores a server URL. */
@@ -39,24 +40,12 @@ export const APP_MIN_VERSION_HEADER = 'x-app-min-version';
 export const APP_LATEST_VERSION_HEADER = 'x-app-latest-version';
 export const APP_UPDATE_REQUIRED = 'app-update-required';
 
-/** The scheme the setup QR uses. Scanned inside the app, never opened by the phone's camera app. */
-export const SETUP_LINK_PREFIX = 'assettracker://setup';
-
-export interface SetupLink {
-  /** Base URL of the server, as the phone reaches it (`https://assets.example.org`, `http://192.168.1.101:3000`). */
-  server: string;
-  /** Optional organisation slug: preselects the organisation at sign-in. */
-  tenant?: string;
-}
-
-const slugSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/);
-
 export type ServerUrlResult =
   | { ok: true; url: string }
   | { ok: false; reason: 'empty' | 'invalid' | 'https-required' | 'has-credentials' };
 
 /**
- * Normalises what a person typed or a QR carried into a server base URL: scheme added when missing
+ * Normalises a configured server address (the app's `EXPO_PUBLIC_API_URL`) into a server base URL: scheme added when missing
  * (https), path, query and fragment dropped (the API lives at `<base>/v1`), no trailing slash.
  * Plain `http://` is accepted only when `allowHttp` (development builds and Expo Go, for a LAN stack).
  */
@@ -76,25 +65,6 @@ export function normalizeServerUrl(input: string, opts: { allowHttp: boolean }):
   if (url.username || url.password) return { ok: false, reason: 'has-credentials' };
   if (url.protocol === 'http:' && !opts.allowHttp) return { ok: false, reason: 'https-required' };
   return { ok: true, url: `${url.protocol}//${url.host}` };
-}
-
-/** The text a setup QR encodes. Holds no secret: a server address and, optionally, an organisation slug. */
-export function buildSetupLink(link: SetupLink): string {
-  const params = new URLSearchParams({ server: link.server });
-  if (link.tenant) params.set('tenant', link.tenant);
-  return `${SETUP_LINK_PREFIX}?${params.toString()}`;
-}
-
-/** Reads a scanned setup QR; `null` for anything that is not one (another QR, a label, garbage). */
-export function parseSetupLink(text: string): SetupLink | null {
-  const value = text.trim();
-  if (!value.toLowerCase().startsWith(`${SETUP_LINK_PREFIX}?`)) return null;
-  const params = new URLSearchParams(value.slice(SETUP_LINK_PREFIX.length + 1));
-  const server = params.get('server');
-  if (!server) return null;
-  const tenant = params.get('tenant');
-  if (tenant !== null && !slugSchema.safeParse(tenant).success) return null;
-  return { server, ...(tenant ? { tenant } : {}) };
 }
 
 /** `a.b.c` >= `x.y.z`, numerically. */

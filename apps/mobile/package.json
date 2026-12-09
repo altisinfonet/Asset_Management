@@ -2,7 +2,7 @@
   "name": "@assettracker/mobile",
   "version": "0.5.6",
   "private": true,
-  "description": "Expo (React Native) technician app: server connect, sign-in, home (M3). Runs in Expo Go.",
+  "description": "Expo (React Native) technician app: sign-in (the Cloud address built in), home, scan (M3). Runs in Expo Go.",
   "main": "expo-router/entry",
   "engines": {
     "node": ">=22.13"

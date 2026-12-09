@@ -25,7 +25,6 @@ import { FETCH_VARIANTS, fetchFor } from './live-helpers';
 import { ChaosProxy, queueFor, signIn } from './live-kit';
 import {
   closeApp,
-  connectAndSignIn,
   handoff,
   note,
   openApp,
@@ -236,8 +235,8 @@ async function walk(
   const N = 12; // ten printed, two never scanned; the checked-out one is not expected (ED-54)
   const tags = r.printed.map((a) => a.asset_tag);
 
-  await openApp();
-  await connectAndSignIn(proxy.url, 'technician@acme.example');
+  await openApp(proxy.url);
+  await signInHere('technician@acme.example');
 
   // ---- 1. Home: Stocktake "Audit a room by scanning", active; the stocktakes list.
   const entry = screen.getByTestId('action-stocktake');

@@ -4,7 +4,6 @@ import type { ReactElement } from 'react';
 import { AuthClient } from '@/lib/auth-client';
 import type { Me } from '@/lib/session';
 import { HomeScreen } from './HomeScreen';
-import { ConnectScreen } from './ConnectScreen';
 import { SignInScreen } from './SignInScreen';
 
 const metrics = {
@@ -13,94 +12,6 @@ const metrics = {
 };
 const wrap = (ui: ReactElement) =>
   render(<SafeAreaProvider initialMetrics={metrics}>{ui}</SafeAreaProvider>);
-
-const CAPS = {
-  product: 'assettracker',
-  api_version: 'v1',
-  server_version: '0.3.1',
-  mobile: {
-    min_app_version: '0.3.1',
-    client_id: 'assettracker-mobile',
-    redirect_uris: ['assettracker://auth/callback'],
-    pkce_methods: ['S256'],
-    grant_types: ['authorization_code', 'refresh_token'],
-    sign_in_methods: ['password'],
-    mfa_methods: ['totp', 'recovery_code'],
-    access_token_ttl_seconds: 900,
-  },
-};
-
-describe('ConnectScreen', () => {
-  it('checks the server and hands back what to store', async () => {
-    const fetchFn = jest.fn(
-      async (url: string) =>
-        new Response(
-          JSON.stringify(
-            url.endsWith('/v1/health')
-              ? { status: 'ok', checks: { db: { status: 'ok' } }, uptimeSeconds: 1 }
-              : CAPS,
-          ),
-        ),
-    ) as unknown as typeof fetch;
-    const onConnected = jest.fn();
-    await wrap(<ConnectScreen onConnected={onConnected} onScanQr={jest.fn()} fetchFn={fetchFn} />);
-    await fireEvent.changeText(screen.getByTestId('server-url'), 'http://192.168.1.101:3000/');
-    await fireEvent.press(screen.getByTestId('connect'));
-    await waitFor(() => expect(onConnected).toHaveBeenCalled());
-    expect(onConnected).toHaveBeenCalledWith({
-      url: 'http://192.168.1.101:3000',
-      serverVersion: '0.3.1',
-      clientId: 'assettracker-mobile',
-      redirectUri: 'assettracker://auth/callback',
-    });
-  });
-
-  it('says why a server cannot be used', async () => {
-    const fetchFn = jest.fn(async () => {
-      throw new TypeError('Network request failed');
-    }) as unknown as typeof fetch;
-    await wrap(<ConnectScreen onConnected={jest.fn()} onScanQr={jest.fn()} fetchFn={fetchFn} />);
-    await fireEvent.changeText(screen.getByTestId('server-url'), 'https://nowhere.example');
-    await fireEvent.press(screen.getByTestId('connect'));
-    expect(await screen.findByText(/Could not reach the server/)).toBeTruthy();
-  });
-
-  it('a link or setup QR only fills in the address: nothing is contacted until the person taps Continue (SR-10)', async () => {
-    const fetchFn = jest.fn(
-      async (url: string) =>
-        new Response(
-          JSON.stringify(
-            url.endsWith('/v1/health')
-              ? { status: 'ok', checks: { db: { status: 'ok' } }, uptimeSeconds: 1 }
-              : CAPS,
-          ),
-        ),
-    ) as unknown as typeof fetch;
-    const onConnected = jest.fn();
-    await wrap(
-      <ConnectScreen
-        initialUrl="https://assets.example.org"
-        initialTenant="acme"
-        currentServerUrl="https://assets.mine.example"
-        onConnected={onConnected}
-        onScanQr={jest.fn()}
-        fetchFn={fetchFn}
-      />,
-    );
-    // the address is shown, with what continuing would do to the current sign-in
-    expect(screen.getByTestId('server-url').props.value).toBe('https://assets.example.org');
-    expect(screen.getByText(/signs you out of https:\/\/assets\.mine\.example/)).toBeTruthy();
-    await new Promise((r) => setTimeout(r, 50));
-    expect(fetchFn).not.toHaveBeenCalled();
-    expect(onConnected).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('connect'));
-    await waitFor(() =>
-      expect(onConnected).toHaveBeenCalledWith(
-        expect.objectContaining({ url: 'https://assets.example.org', tenant: 'acme' }),
-      ),
-    );
-  });
-});
 
 describe('SignInScreen', () => {
   function fakeAuth(overrides: Partial<AuthClient>): AuthClient {
@@ -115,12 +26,7 @@ describe('SignInScreen', () => {
     });
     const onSignedIn = jest.fn();
     await wrap(
-      <SignInScreen
-        auth={auth}
-        serverUrl="https://assets.example.org"
-        onSignedIn={onSignedIn}
-        onChangeServer={jest.fn()}
-      />,
+      <SignInScreen auth={auth} serverUrl="https://assets.example.org" onSignedIn={onSignedIn} />,
     );
     await fireEvent.changeText(screen.getByTestId('email'), 'owner@acme.example');
     await fireEvent.changeText(screen.getByTestId('password'), 'secret');
@@ -143,14 +49,7 @@ describe('SignInScreen', () => {
       signIn: jest.fn(async () => ({ status: 'mfa' as const, challengeId: 'ch1' })),
       verifySecondFactor: verify,
     });
-    await wrap(
-      <SignInScreen
-        auth={auth}
-        serverUrl="https://a.example"
-        onSignedIn={jest.fn()}
-        onChangeServer={jest.fn()}
-      />,
-    );
+    await wrap(<SignInScreen auth={auth} serverUrl="https://a.example" onSignedIn={jest.fn()} />);
     await fireEvent.changeText(screen.getByTestId('email'), 'a@b.example');
     await fireEvent.changeText(screen.getByTestId('password'), 'x');
     await fireEvent.press(screen.getByTestId('sign-in'));
@@ -178,7 +77,6 @@ describe('SignInScreen', () => {
         auth={fakeAuth({ signIn })}
         serverUrl="https://a.example"
         onSignedIn={onSignedIn}
-        onChangeServer={jest.fn()}
       />,
     );
     await fireEvent.changeText(screen.getByTestId('email'), 'both@x.example');
@@ -196,7 +94,6 @@ describe('SignInScreen', () => {
         serverUrl="https://a.example"
         notice="You were signed out on this phone."
         onSignedIn={jest.fn()}
-        onChangeServer={jest.fn()}
       />,
     );
     expect(screen.getByText('You were signed out on this phone.')).toBeTruthy();

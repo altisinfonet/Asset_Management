@@ -96,6 +96,18 @@ provider in development and tests only.
   events at a glance). Events show their sentence; "Show event codes" (off by default, remembered in the browser)
   prints `asset.created` and the like under it for developers writing the receiver. Select all, Clear all, the
   "N chosen" count and "Choose at least one." stay. Web only.
+- **No "which server" setup any more** (founder 2026-12-09, plan decision 32: every Cloud customer uses the same
+  `app.<domain>`): the **Connect the mobile app** card (setup QR, server address field, "Preselect this organisation",
+  the http warning) is gone from Settings > Organisation. It had no API operation of its own (the link was made in the
+  browser), so the contract keeps every operation; only the `Me.tenant.slug` description no longer mentions the QR.
+- **The phone app opens straight on Sign in** with the server address built in: `CLOUD_API_URL` in
+  `apps/mobile/src/lib/config.ts` (the placeholder `https://app.assettracker.example` until the domain is registered),
+  or `EXPO_PUBLIC_API_URL` from `apps/mobile/.env` for Expo Go on a LAN stack (`.env.example` added). The connect
+  screen, **Scan setup QR**, the `assettracker://setup?...` link, **Change server** on Sign in and **Use another
+  server** on Me are removed; Me shows the server only in development runs. The organisation is chosen at sign-in and
+  with Switch organisation. An install that stored a server address before: the stored address is removed at start; a
+  sign-in kept for that same address stays, one for another address is forgotten (sign in again). The camera purpose
+  string no longer mentions a setup QR.
 - An organisation with a plan gets its plan's API rate (ED-75: its own limit first, then the plan's, then
   `RATE_LIMIT_PER_MINUTE`).
 - The operator console counts active assets like the plans (retired and disposed ones no longer count).

@@ -77,7 +77,7 @@ export function StocktakeMemoryProvider({
   useEffect(() => {
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
-    if (phase === 'sign-in' || phase === 'connect') {
+    if (phase === 'sign-in') {
       const previous = ref.current;
       ref.current = null;
       setMemory(null);

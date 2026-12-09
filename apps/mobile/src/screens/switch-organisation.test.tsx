@@ -44,9 +44,7 @@ function renderMe(
   return wrap(
     <MeScreen
       me={me}
-      server={null}
       onSignOut={jest.fn()}
-      onChangeServer={jest.fn()}
       links={{ storeIos: null, storeAndroid: null, privacy: null, support: null }}
       {...props}
     />,

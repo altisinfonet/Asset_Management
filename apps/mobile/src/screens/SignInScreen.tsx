@@ -1,17 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text as RNText, View } from 'react-native';
 import { type AuthClient, signInMessage } from '@/lib/auth-client';
-import {
-  BackLink,
-  Banner,
-  Button,
-  Card,
-  IconTile,
-  ListItem,
-  Screen,
-  Text,
-  TextField,
-} from '@/ui/kit';
+import { Banner, Button, Card, IconTile, ListItem, Screen, Text, TextField } from '@/ui/kit';
 import { useTheme } from '@/ui/theme';
 
 type Step =
@@ -20,24 +10,22 @@ type Step =
   | { kind: 'code'; challengeId: string; recovery: boolean };
 
 /**
- * MOB-01 (second half), M3-MOB-04: email and password, the organisation when the email belongs to
- * several, then the 6-digit code (sent by itself once six digits are in, as on the web since 0.2.15)
- * or a recovery code. Google/Microsoft sign-in is not offered in 0.3.1 (the server has no OIDC yet).
+ * MOB-01 (second half), M3-MOB-04: the app's first screen (the server address is built in, plan
+ * decision 32): email and password, the organisation when the email belongs to several, then the
+ * 6-digit code (sent by itself once six digits are in, as on the web since 0.2.15) or a recovery code.
+ * Google/Microsoft sign-in is not offered (the server has no OIDC yet). `serverUrl` is shown only in
+ * development runs, to tell which stack Expo Go talks to.
  */
 export function SignInScreen({
   auth,
   serverUrl,
-  organisation,
   notice,
   onSignedIn,
-  onChangeServer,
 }: {
   auth: AuthClient;
-  serverUrl: string;
-  organisation?: string;
+  serverUrl?: string;
   notice?: string | null;
   onSignedIn: () => Promise<void> | void;
-  onChangeServer: () => void;
 }) {
   const t = useTheme();
   const [step, setStep] = useState<Step>({ kind: 'credentials' });
@@ -75,8 +63,7 @@ export function SignInScreen({
     }
   }
 
-  const submitCredentials = (slug?: string) =>
-    run(() => auth.signIn(email.trim(), password, slug ?? organisation));
+  const submitCredentials = (slug?: string) => run(() => auth.signIn(email.trim(), password, slug));
 
   function onCodeChange(value: string, challengeId: string) {
     const digits = value.replace(/\D/g, '').slice(0, 6);
@@ -89,23 +76,19 @@ export function SignInScreen({
 
   return (
     <Screen testID="sign-in-screen">
-      {step.kind === 'credentials' ? (
-        <BackLink label="Change server" onPress={onChangeServer} testID="change-server" />
-      ) : null}
-      <View
-        style={{
-          gap: t.space[1],
-          marginTop: step.kind === 'credentials' ? 0 : t.space[6],
-          alignItems: 'center',
-        }}
-      >
+      <View style={{ gap: t.space[1], marginTop: t.space[6], alignItems: 'center' }}>
         <Text variant="heading" style={{ textAlign: 'center' }}>
           Sign in
         </Text>
-        <RNText style={[t.text.caption, t.font.regular, { color: t.colors.muted, fontSize: 14 }]}>
-          {'to '}
-          <RNText style={[t.font.mono, { color: t.colors.text }]}>{serverUrl}</RNText>
-        </RNText>
+        {serverUrl ? (
+          <RNText
+            style={[t.text.caption, t.font.regular, { color: t.colors.muted, fontSize: 14 }]}
+            testID="sign-in-server"
+          >
+            {'to '}
+            <RNText style={[t.font.mono, { color: t.colors.text }]}>{serverUrl}</RNText>
+          </RNText>
+        ) : null}
       </View>
       {notice ? <Banner tone="warning">{notice}</Banner> : null}
       {error ? (

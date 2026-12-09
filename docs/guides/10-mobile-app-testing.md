@@ -1,7 +1,8 @@
 # 10. Try the mobile app on your phone (Expo Go)
 
 For: the founder and anybody testing the mobile app before it is in the App Store or Google Play. Version **0.3.6**
-(connect to a server, sign in, the home screen since 0.3.1; **scan a label and see the asset** since 0.3.2; **check out,
+(sign in and the home screen since 0.3.1, **the app opens straight on Sign in with the server address built in**
+since 0.6.1; **scan a label and see the asset** since 0.3.2; **check out,
 check in and transfer with photos**, and actions kept and sent later when there is no connection, since 0.3.3; **loans and
 returns by scanning, the repair log and creating an asset from an unknown label** since 0.3.4; stocktake since 0.3.5;
 **the new look, five tabs with an Assets list, Home counts, and Light / Dark / System with an accent colour** since
@@ -30,6 +31,12 @@ emulator is needed.
   that have one. Restart the stack after changing `.env` (`docker compose up -d`). **The same setting is needed for
   photos taken on the phone (0.3.3)**: the phone uploads them straight to MinIO.
 - **The repository** on this PC with its dependencies installed (`pnpm install` in the repository folder).
+- **Tell the app where your server is** (once; since 0.6.1). The app has no "which server" screen any more: every Cloud
+  customer uses the same address, built into the app (`CLOUD_API_URL` in `apps/mobile/src/lib/config.ts`). For Expo Go
+  on this PC, copy `apps/mobile/.env.example` to `apps/mobile/.env` (never committed) and keep the line
+  `EXPO_PUBLIC_API_URL=http://192.168.1.101:3001` (the web app with its `/v1` proxy; `http://192.168.1.101:3000`, the
+  API itself, works too). Metro reads `.env` when it starts: after changing it, stop Metro and start it again with
+  `pnpm --filter mobile start --clear`. Without `.env` the app talks to the Cloud address.
 
 ## Steps
 
@@ -50,14 +57,12 @@ emulator is needed.
    The first load builds the app's code and takes up to a minute (a progress bar shows "Bundling"). Later opens are fast.
    If the QR code does not work, type the `exp://192.168.1.101:8081` address in Expo Go (**Enter URL manually**).
 
-3. **Connect to the server.** The app opens on **Connect to your organisation's server**.
-   - Either type `http://192.168.1.101:3000` in **Server address** and tap **Continue**,
-   - or, in the web app on the PC, sign in as `owner@acme.example`, open **Settings**, **Organisation**, find **Connect the
-     mobile app**, change **Server address the phones use** to `http://192.168.1.101:3000` (the page starts with its own
-     address, the web app's `:3001`; on this PC the API is `:3000`), and on the phone tap **Scan setup QR** and point the camera at that code. The
-     app fills in the address and remembers the organisation (Acme); check the address and tap **Continue** (since 0.4.0 a code or a link never connects by itself).
-
-   Plain `http://` works here because Expo Go runs the app in development mode; the store app will need `https://`.
+3. **The app opens on Sign in** (since 0.6.1; there is no server screen and no setup QR). Under **Sign in** a
+   development run shows the address it talks to, for example **to http://192.168.1.101:3001**: if it is not your PC's
+   address, fix `apps/mobile/.env` (see "Before you start") and restart Metro with `--clear`. Plain `http://` works
+   here because Expo Go runs the app in development mode; the store app uses the Cloud address over `https://`. The
+   organisation is chosen at sign-in (an email in several organisations is asked which one) and changed later with
+   **Me**, **Organisation**, **Switch**.
 
 4. **Sign in as the technician**: `technician@acme.example`, password `Demo-Passw0rd-2026`, **Sign in**. The home screen
    says **Hello, …**, **Acme … · Technician**, shows **Assets in your scope** on a coloured card with a line of the last
@@ -67,8 +72,8 @@ emulator is needed.
 
 5. **Look around.** The tabs at the bottom are **Home**, **Assets** (search and filter the assets you may see; tap one
    to open its card), the raised **Scan** button in the middle (the label scanner, below), **Loaners** (the loaner pools;
-   only for roles that lend) and **Me** (who you are, the organisation, the server, **Scan timings**, **Appearance**,
-   **Sign out**, **Use another server**). Under **Appearance**, **Theme** is **System** (follows the phone), **Light**
+   only for roles that lend) and **Me** (who you are, the organisation, **Server (development)** in Expo Go only,
+   **Scan timings**, **Appearance**, **Sign out**). Under **Appearance**, **Theme** is **System** (follows the phone), **Light**
    or **Dark**, and **Accent colour** is **Violet-pink**, **Teal**, **Blue**, **Orange** or **Green**: the app changes at
    once and remembers it on this phone; status colours (Ready, Checked out, On loan, In repair, Overdue) stay the same.
 
@@ -189,16 +194,14 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
   - **Windows firewall**: allow Node.js on private networks when Windows asks the first time; or open the ports once in an
     administrator PowerShell:
     `New-NetFirewallRule -DisplayName "Expo Metro 8081" -Direction Inbound -Protocol TCP -LocalPort 8081 -Action Allow -Profile Private`
-    and the same for port `3000` (the API). The Wi-Fi network must be set to **Private** in Windows settings;
+    and the same for ports `3001` (the web app with `/v1`) and `3000` (the API). The Wi-Fi network must be set to **Private** in Windows settings;
   - last resort, a tunnel through the internet: `pnpm --filter mobile start:tunnel` (slower; the first run installs a
     helper).
-- **"Could not reach the server"** on the connect screen: open `http://192.168.1.101:3000/v1/health` in the phone's
-  browser. If that fails too, the API is not running or port 3000 is blocked (firewall, above). If it works, check the
-  address you typed (`http://`, the `:3000`).
-- **"This address answers, but it is not an Asset Tracker server"**: you typed the address of something else (for
-  example a router page or the web app on `:3001`). On this PC the server address is `http://192.168.1.101:3000`.
-- **"This server needs a newer version of the app"**: the server is newer than the app's code: pull the latest code and
-  restart Metro.
+- **Sign in says it cannot reach the server**, or Sign in names `https://app.assettracker.example` instead of your PC:
+  `apps/mobile/.env` is missing or Metro was not restarted after it changed (`pnpm --filter mobile start --clear`).
+  Then open the address it names plus `/v1/health` (for example `http://192.168.1.101:3001/v1/health`) in the phone's
+  browser. If that fails too, the stack is not running or the port is blocked (firewall, above: open `3001` and `3000`).
+- **"Update required"**: the server is newer than the app's code: pull the latest code and restart Metro.
 - **"The email or password is incorrect"** for the demo users: the stack was started without the demo data; see
   [getting started](../getting-started.md) (`SEED_DEMO_DATA`).
 - **The 6-digit code is refused**: the phone's clock or the PC's clock is off by more than a minute, or the code was
@@ -254,6 +257,7 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
 - The theme and accent colour are kept on the phone only (not in your account): another phone, or the app after it is
   deleted and installed again, starts with System and Violet-pink.
 - Not in 0.3.4: extending a loan (web only), a forced check-in to open a repair (web only too), a beep on a scan (the phone vibrates instead), unlocking with Face ID or a fingerprint (later,
-  optional), store builds and MDM pre-set server addresses (with the first store build).
+  optional) and store builds. There is no server choice on the phone at all since 0.6.1 (plan decision 32: one Cloud
+  address for everyone).
 
 Related: [the phone checklist](../acceptance/m3-checklist.md) · [Print and apply labels](03-print-and-apply-labels.md) · [Getting started](../getting-started.md)

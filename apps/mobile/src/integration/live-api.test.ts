@@ -1,5 +1,5 @@
 /**
- * The app's own JavaScript (server check, setup link, PKCE, AuthClient, the generated API client, the
+ * The app's own JavaScript (server check, PKCE, AuthClient, the generated API client, the
  * home's role logic) against a real running API:
  * `MOBILE_IT_SERVER=http://localhost:35000 pnpm --filter @assettracker/mobile test:live`
  * (jest.integration.config.js) with the demo data seeded (SEED_DEMO_DATA). Skipped without
@@ -11,12 +11,11 @@
  * phone failure). The step numbers are those of docs/acceptance/m3-checklist.md.
  */
 import { createTypedClient } from '@assettracker/api-client';
-import { buildSetupLink, parseSetupLink } from '@assettracker/schemas';
 import { AuthClient, AuthError, signInMessage, type SignOutReason } from '../lib/auth-client';
 import { homeActions, roleLabel } from '../lib/home';
 import { createPkcePair } from '../lib/pkce';
-import { checkServer, SERVER_MESSAGES } from '../lib/server';
-import { ServerStore, TokenStore } from '../lib/storage';
+import { checkServer } from '../lib/server';
+import { TokenStore } from '../lib/storage';
 import {
   FETCH_VARIANTS,
   fetchFor,
@@ -105,9 +104,6 @@ live.each(FETCH_VARIANTS)(
         fetch: fetchFn,
       });
       expect(bare).toEqual({ ok: false, reason: 'unreachable', url: `https://${host}` });
-      expect(SERVER_MESSAGES.unreachable).toMatch(
-        /^Could not reach the server\. Check the address/,
-      );
 
       const ok = await checkServer(SERVER!, {
         allowHttp: true,
@@ -126,30 +122,6 @@ live.each(FETCH_VARIANTS)(
         ok: false,
         reason: 'https-required',
       });
-    });
-
-    it('steps 5/6/7: the setup link of the web connects with the organisation; a label or other text is not a setup code', async () => {
-      const text =
-        process.env.MOBILE_IT_SETUP_LINK ?? buildSetupLink({ server: SERVER!, tenant: 'acme' });
-      expect(text).toMatch(/^assettracker:\/\/setup\?server=.+&tenant=acme$/);
-      const link = parseSetupLink(text);
-      expect(link).toEqual({ server: expect.any(String), tenant: 'acme' });
-      const check = await checkServer(link!.server, {
-        allowHttp: true,
-        appVersion: '0.3.1',
-        fetch: fetchFor(variant),
-      });
-      expect(check.ok).toBe(true);
-
-      for (const other of [
-        `${SERVER}/s/AB12CD34`,
-        'AT-00001',
-        'https://example.org/',
-        'random text',
-        'assettracker://setup?tenant=acme',
-      ]) {
-        expect(parseSetupLink(other)).toBeNull();
-      }
     });
 
     it('step 8: a wrong password says so', async () => {
@@ -325,25 +297,16 @@ live.each(FETCH_VARIANTS)(
       20 * 60_000,
     );
 
-    it('step 20: "Use another server" signs out on the server and wipes the phone', async () => {
+    it('step 20: Sign out signs out on the server and wipes the phone', async () => {
       const name = `M3 forget ${variant}`;
-      const store = memoryStore();
-      const servers = new ServerStore(store);
-      await servers.save({
-        url: SERVER!,
-        clientId: 'assettracker-mobile',
-        redirectUri: 'assettracker://auth/callback',
-      });
       const { auth, tokens } = await client(`it-forget-${runId}`, { name });
       await auth.signIn('technician@acme.example', PASSWORD);
       const web = await webSignIn(SERVER!, 'technician@acme.example');
       expect((await web.sessions()).some((s) => s.device_name === name)).toBe(true);
 
-      // SessionProvider.forgetServer: auth.signOut() then the stored server is cleared.
+      // Sign out on Me (the app has its address built in since 0.6.1; nothing else to forget).
       await auth.signOut();
-      await servers.clear();
       expect(await tokens.load()).toBeNull();
-      expect(await servers.load()).toBeNull();
       expect((await web.sessions()).some((s) => s.device_name === name)).toBe(false);
       await web.signOut();
     });

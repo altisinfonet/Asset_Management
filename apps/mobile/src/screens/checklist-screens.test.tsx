@@ -1,28 +1,21 @@
 /**
  * What the phone checklist (docs/acceptance/m3-checklist.md) looks at on the screens, as far as it can be
- * checked without a phone: the texts (steps 1, 7, 10), the dark scheme (11), font scaling (12) and the
+ * checked without a phone: the texts (steps 1, 10; step 7, the setup QR, is gone since 0.6.1), the dark scheme (11), font scaling (12) and the
  * screen-reader labels (13), for the screens of 0.3.1 and of 0.3.2 (the scanner and the asset card).
  * The look on a real phone stays with the checklist.
  */
 import { tokens } from '@assettracker/ui-tokens';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import * as ReactNative from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthClient } from '@/lib/auth-client';
 import type { Me } from '@/lib/session';
-import { ConnectScreen } from './ConnectScreen';
 import { HomeScreen } from './HomeScreen';
 import { AssetCardScreen } from './AssetCardScreen';
 import { MeScreen } from './MeScreen';
 import { ScanScreen } from './ScanScreen';
-import { SetupQrScreen } from './SetupQrScreen';
 import { SignInScreen } from './SignInScreen';
-
-// The camera of Expo Go: the stand-in of jest.setup.js lets the test "show" a code to the scanner.
-const scan = (event: { data: string }) => {
-  camera.scan(event.data);
-};
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -48,12 +41,7 @@ const me = {
   session: null,
   location_scope: null,
 } as unknown as Me;
-const server = {
-  url: 'http://192.168.1.101:3000',
-  serverVersion: '0.3.1',
-  clientId: 'assettracker-mobile',
-  redirectUri: 'assettracker://auth/callback',
-};
+const server = { url: 'http://192.168.1.101:3000' };
 const api = { GET: jest.fn(async () => ({ data: { data: [] } })) };
 const camera = (
   jest.requireMock('expo-camera') as {
@@ -110,7 +98,6 @@ const handoff = { result: resolved as never, startedAt: 0, source: 'camera' as c
 
 /** Every screen of 0.3.1, for the checks that apply to all of them. */
 const SCREENS: Array<[string, () => ReactElement]> = [
-  ['connect', () => <ConnectScreen onConnected={jest.fn()} onScanQr={jest.fn()} />],
   [
     'sign-in',
     () => (
@@ -119,7 +106,6 @@ const SCREENS: Array<[string, () => ReactElement]> = [
         serverUrl={server.url}
         notice="You were signed out on this phone (the sign-in was ended, for example from the Security page). Sign in again."
         onSignedIn={jest.fn()}
-        onChangeServer={jest.fn()}
       />
     ),
   ],
@@ -148,11 +134,7 @@ const SCREENS: Array<[string, () => ReactElement]> = [
       />
     ),
   ],
-  [
-    'me',
-    () => <MeScreen me={me} server={server} onSignOut={jest.fn()} onChangeServer={jest.fn()} />,
-  ],
-  ['setup-qr', () => <SetupQrScreen onScanned={jest.fn()} onCancel={jest.fn()} />],
+  ['me', () => <MeScreen me={me} onSignOut={jest.fn()} />],
 ];
 
 type Node = { type: string; props: Record<string, unknown>; children: Array<Node | string> | null };
@@ -170,33 +152,19 @@ function nodes(tree: unknown): Node[] {
 const flat = (style: unknown) => ReactNative.StyleSheet.flatten(style as never) ?? {};
 
 describe('step 1: the first screen', () => {
-  it('says Asset Tracker and Connect to your organisation’s server', async () => {
-    await wrap(<ConnectScreen onConnected={jest.fn()} onScanQr={jest.fn()} />);
-    expect(screen.getByText('Asset Tracker')).toBeTruthy();
-    expect(screen.getByText("Connect to your organisation's server.")).toBeTruthy();
-    expect(screen.getByLabelText('Server address')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Scan setup QR' })).toBeTruthy();
+  it('is Sign in: the address is built in (plan decision 32), no server to choose, no setup QR', async () => {
+    await wrap(<SignInScreen auth={fakeAuth()} onSignedIn={jest.fn()} />);
+    expect(screen.getByRole('header', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.getByLabelText('Email')).toBeTruthy();
+    expect(screen.getByLabelText('Password')).toBeTruthy();
+    expect(screen.queryByTestId('sign-in-server')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change server' })).toBeNull();
+    expect(screen.queryByText(/setup QR/i)).toBeNull();
   });
-});
 
-describe('step 7: the setup QR scanner', () => {
-  it('an asset label or any other code says it is not a setup code and keeps scanning; Cancel goes back', async () => {
-    const onScanned = jest.fn();
-    const onCancel = jest.fn();
-    await wrap(<SetupQrScreen onScanned={onScanned} onCancel={onCancel} />);
-    expect(screen.getByText('Point the camera at the setup QR in the web app.')).toBeTruthy();
-    await act(async () => scan({ data: 'http://192.168.1.101:3000/s/AB12CD34' }));
-    expect(screen.getByText(/^That is not a setup code\./)).toBeTruthy();
-    await act(async () => scan({ data: 'random text' }));
-    expect(onScanned).not.toHaveBeenCalled();
-    // Still scanning: the next, right code is taken.
-    await act(async () =>
-      scan({ data: 'assettracker://setup?server=http%3A%2F%2F192.168.1.101%3A3000&tenant=acme' }),
-    );
-    expect(onScanned).toHaveBeenCalledWith({ server: 'http://192.168.1.101:3000', tenant: 'acme' });
-    await fireEvent.press(screen.getByTestId('qr-cancel'));
-    expect(onCancel).toHaveBeenCalled();
+  it('a development run names the server it talks to', async () => {
+    await wrap(<SignInScreen auth={fakeAuth()} serverUrl={server.url} onSignedIn={jest.fn()} />);
+    expect(screen.getByTestId('sign-in-server')).toHaveTextContent(`to ${server.url}`);
   });
 });
 
@@ -210,17 +178,21 @@ describe('step 10: Scan and Me', () => {
     expect(screen.getByRole('button', { name: 'Enter tag manually' })).toBeTruthy();
   });
 
-  it('Me shows the name, email, organisation, server with its version and two-step sign-in off', async () => {
-    await wrap(
-      <MeScreen me={me} server={server} onSignOut={jest.fn()} onChangeServer={jest.fn()} />,
-    );
+  it('Me shows the name, email, organisation and two-step sign-in off; no server row or server choice', async () => {
+    await wrap(<MeScreen me={me} onSignOut={jest.fn()} />);
     expect(screen.getByText('Sam Tech')).toBeTruthy();
     expect(screen.getByText('sam@acme.example')).toBeTruthy();
     expect(screen.getByText('Acme School')).toBeTruthy();
-    expect(screen.getByText('http://192.168.1.101:3000 (v0.3.1)')).toBeTruthy();
     expect(screen.getByText('Off (turn it on in the web app)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Use another server' })).toBeTruthy();
+    expect(screen.queryByTestId('me-dev-server')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use another server' })).toBeNull();
+  });
+
+  it('Me in a development run shows the server, read-only', async () => {
+    await wrap(<MeScreen me={me} devServerUrl={server.url} onSignOut={jest.fn()} />);
+    expect(screen.getByText('Server (development)')).toBeTruthy();
+    expect(screen.getByText(server.url)).toBeTruthy();
   });
 });
 
@@ -233,7 +205,7 @@ describe('step 11: dark mode', () => {
       jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme);
       const c = tokens.mobile.color[scheme];
       // The camera views are black with white text in both schemes (like the phone's camera app).
-      for (const [, ui] of SCREENS.filter(([name]) => name !== 'setup-qr' && name !== 'scan')) {
+      for (const [, ui] of SCREENS.filter(([name]) => name !== 'scan')) {
         const { unmount, toJSON } = await wrap(ui());
         const all = nodes(toJSON());
         const backgrounds = all.map((n) => flat(n.props.style).backgroundColor).filter(Boolean);
@@ -248,7 +220,9 @@ describe('step 11: dark mode', () => {
       }
       // The primary button is the brand gradient (its own background is the gradient's first stop).
       const { toJSON, unmount } = await wrap(SCREENS[0]![1]());
-      const button = nodes(toJSON()).find((n) => n.props.accessibilityLabel === 'Continue')!;
+      const button = nodes(toJSON()).find(
+        (n) => n.props.accessibilityLabel === 'Sign in' && n.props.accessibilityRole === 'button',
+      )!;
       expect(flat(button.props.style).backgroundColor).toBe(c.brand.start);
       await unmount();
     },
@@ -311,19 +285,11 @@ describe('step 13: the screen reader on the sign-in screen', () => {
     const auth = fakeAuth({
       signIn: jest.fn(async () => ({ status: 'mfa' as const, challengeId: 'ch1' })),
     });
-    await wrap(
-      <SignInScreen
-        auth={auth}
-        serverUrl={server.url}
-        onSignedIn={jest.fn()}
-        onChangeServer={jest.fn()}
-      />,
-    );
+    await wrap(<SignInScreen auth={auth} serverUrl={server.url} onSignedIn={jest.fn()} />);
     expect(screen.getByRole('header', { name: 'Sign in' })).toBeTruthy();
     expect(screen.getByLabelText('Email')).toBe(screen.getByTestId('email'));
     expect(screen.getByLabelText('Password')).toBe(screen.getByTestId('password'));
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Change server' })).toBeTruthy();
 
     await fireEvent.changeText(screen.getByTestId('email'), 'owner@acme.example');
     await fireEvent.changeText(screen.getByTestId('password'), 'pw');
@@ -343,14 +309,7 @@ describe('step 13: the screen reader on the sign-in screen', () => {
         throw new AuthError(401, 'invalid-credentials', 'x');
       }),
     });
-    await wrap(
-      <SignInScreen
-        auth={auth}
-        serverUrl={server.url}
-        onSignedIn={jest.fn()}
-        onChangeServer={jest.fn()}
-      />,
-    );
+    await wrap(<SignInScreen auth={auth} serverUrl={server.url} onSignedIn={jest.fn()} />);
     await fireEvent.changeText(screen.getByTestId('email'), 'a@b.example');
     await fireEvent.changeText(screen.getByTestId('password'), 'pw');
     await fireEvent.press(screen.getByTestId('sign-in'));

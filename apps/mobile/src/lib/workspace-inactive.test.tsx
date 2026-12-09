@@ -43,19 +43,12 @@ function Probe() {
 async function signedInApp(server: FakeServer) {
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <SessionProvider store={memoryStore()} fetchFn={server.fetch}>
+      <SessionProvider store={memoryStore()} fetchFn={server.fetch} serverUrl={server.base}>
         <Probe />
       </SessionProvider>
     </SafeAreaProvider>,
   );
-  await waitFor(() => expect(session.phase).toBe('connect'));
-  await act(() =>
-    session.connect({
-      url: server.base,
-      clientId: 'assettracker-mobile',
-      redirectUri: 'assettracker://auth/callback',
-    }),
-  );
+  await waitFor(() => expect(session.phase).toBe('sign-in'));
   await act(async () => {
     await session.auth!.signIn('tech@example.org', server.password);
     await session.signedIn();

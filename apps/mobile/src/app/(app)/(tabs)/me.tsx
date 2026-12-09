@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AuthError, type Organisation } from '@/lib/auth-client';
+import { IS_DEV } from '@/lib/config';
 import { useOutbox } from '@/lib/outbox-context';
 import { useScanTimings } from '@/lib/scan-timings';
 import { useSession } from '@/lib/session';
@@ -27,7 +28,7 @@ export default function MeTab() {
   return (
     <MeScreen
       me={session.me}
-      server={session.server}
+      {...(IS_DEV ? { devServerUrl: session.server.url } : {})}
       scanTimings={timings}
       organisations={organisations}
       queued={outbox.snapshot.entries.length}
@@ -45,10 +46,6 @@ export default function MeTab() {
       onSignOut={async () => {
         await session.signOut();
         router.replace('/sign-in');
-      }}
-      onChangeServer={async () => {
-        await session.forgetServer();
-        router.replace('/connect');
       }}
     />
   );

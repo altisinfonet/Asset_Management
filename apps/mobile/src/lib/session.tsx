@@ -21,16 +21,16 @@ import {
   type SignOutReason,
   type SwitchResult,
 } from './auth-client';
+import { type AppServer, appServer, configuredServerUrl } from './config';
 import { forgetSummaries } from './home-summary';
 import { forgetLabels } from './label-names';
 import { scanTimings } from './scan-timings';
 import { createPkcePair } from './pkce';
 import {
   deviceId as loadDeviceId,
+  KEYS,
   type KeyValueStore,
   secureStore,
-  ServerStore,
-  type StoredServer,
   TokenStore,
 } from './storage';
 
@@ -41,7 +41,7 @@ export type Me = components['schemas']['Me'];
  * it; the signed-in area shows nothing of the previous one meanwhile, and the retry queue and the
  * stocktake memory close (they reopen bound to the new sign-in).
  */
-export type Phase = 'loading' | 'connect' | 'sign-in' | 'signed-in' | 'switching';
+export type Phase = 'loading' | 'sign-in' | 'signed-in' | 'switching';
 
 /**
  * Everything the app keeps in memory about the people, assets and scans of a sign-in: the asset card
@@ -56,7 +56,8 @@ function forgetSignInMemory(): void {
 
 interface SessionValue {
   phase: Phase;
-  server: StoredServer | null;
+  /** The server of this build (`configuredServerUrl`): never chosen on the phone. */
+  server: AppServer;
   me: Me | null;
   /** Why the phone was signed out, shown once on the sign-in screen. */
   notice: string | null;
@@ -73,8 +74,6 @@ interface SessionValue {
    * stocktake memory) reopens for the new one even when the phase never visibly left `signed-in`.
    */
   generation: number;
-  connect(server: StoredServer): Promise<void>;
-  forgetServer(): Promise<void>;
   signedIn(): Promise<void>;
   signOut(): Promise<void>;
   reloadMe(): Promise<void>;
@@ -113,24 +112,27 @@ function platform(): 'ios' | 'android' | 'other' {
 }
 
 /**
- * The app-wide session (M3-MOB-04): which server, whether signed in, who the user is. Holds the only
- * AuthClient. Signing out (by the user or because the server ended the sign-in) wipes the tokens and
- * every in-memory cache (the user, the API client and its ETags, a scan waiting for its card, the scan
- * timings); the server address stays.
+ * The app-wide session (M3-MOB-04): whether signed in, who the user is. The server is the one this
+ * build is configured for (plan decision 32: one Cloud address for everyone; `EXPO_PUBLIC_API_URL` in
+ * development), so the app opens on Sign in. Holds the only AuthClient. Signing out (by the user or
+ * because the server ended the sign-in) wipes the tokens and every in-memory cache (the user, the API
+ * client and its ETags, a scan waiting for its card, the scan timings).
  */
 export function SessionProvider({
   children,
   store = secureStore,
   fetchFn,
+  serverUrl,
 }: {
   children: ReactNode;
   store?: KeyValueStore;
   fetchFn?: typeof fetch;
+  /** Tests only: the server address; the app uses `configuredServerUrl()`. */
+  serverUrl?: string;
 }) {
-  const servers = useMemo(() => new ServerStore(store), [store]);
   const tokens = useMemo(() => new TokenStore(store), [store]);
+  const server = useMemo(() => appServer(serverUrl ?? configuredServerUrl()), [serverUrl]);
   const [phase, setPhase] = useState<Phase>('loading');
-  const [server, setServer] = useState<StoredServer | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [workspaceInactive, setWorkspaceInactive] = useState(false);
@@ -140,7 +142,7 @@ export function SessionProvider({
   const unsubscribe = useRef<(() => void) | null>(null);
 
   const build = useCallback(
-    async (s: StoredServer) => {
+    async (s: AppServer) => {
       const id = await loadDeviceId(store, () => Crypto.randomUUID());
       const client = new AuthClient({
         server: { url: s.url, clientId: s.clientId, redirectUri: s.redirectUri },
@@ -174,7 +176,7 @@ export function SessionProvider({
     [store, tokens, fetchFn],
   );
 
-  const loadMe = useCallback(async (client: AuthClient, s: StoredServer) => {
+  const loadMe = useCallback(async (client: AuthClient, s: AppServer) => {
     const typed = createTypedClient({ baseUrl: s.url, fetch: client.authorizedFetch });
     const { data } = await typed.GET('/v1/auth/me');
     setApi(() => typed);
@@ -184,7 +186,7 @@ export function SessionProvider({
   }, []);
 
   const check = useCallback(async () => {
-    if (phase !== 'signed-in' || !auth || !server) return;
+    if (phase !== 'signed-in' || !auth) return;
     try {
       const typed = api ?? createTypedClient({ baseUrl: server.url, fetch: auth.authorizedFetch });
       const { data } = await typed.GET('/v1/auth/me');
@@ -208,17 +210,26 @@ export function SessionProvider({
     return () => subscription.remove();
   }, []);
 
-  // Start: stored server and tokens decide the first screen.
+  // Start: the stored tokens decide the first screen.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const s = await servers.load();
-      if (cancelled) return;
-      if (!s) {
-        setPhase('connect');
-        return;
+      const s = server;
+      // An install from before 0.6.1 kept the address chosen on its connect screen. It is no longer
+      // used (the address is built in) and is removed; a sign-in made on another server than this one
+      // is forgotten with it (its tokens mean nothing here), one on this same server is kept.
+      const legacy = await store.get(KEYS.legacyServer).catch(() => null);
+      if (legacy !== null) {
+        let legacyUrl: unknown = null;
+        try {
+          legacyUrl = (JSON.parse(legacy) as { url?: unknown }).url;
+        } catch {
+          legacyUrl = null;
+        }
+        if (legacyUrl !== s.url) await tokens.clear();
+        await store.remove(KEYS.legacyServer);
       }
-      setServer(s);
+      if (cancelled) return;
       const client = await build(s);
       if (!(await client.isSignedIn())) {
         setPhase('sign-in');
@@ -237,7 +248,7 @@ export function SessionProvider({
     return () => {
       cancelled = true;
     };
-  }, [servers, build, loadMe]);
+  }, [server, store, tokens, build, loadMe]);
 
   const value: SessionValue = {
     phase,
@@ -248,27 +259,8 @@ export function SessionProvider({
     auth,
     api,
     generation,
-    async connect(s) {
-      appVersionGate.reset();
-      // SR-10: a sign-in on the previous server is revoked there, not only forgotten here.
-      await auth?.signOut();
-      await servers.save(s);
-      await tokens.clear();
-      setServer(s);
-      setNotice(null);
-      await build(s);
-      setPhase('sign-in');
-    },
-    async forgetServer() {
-      await auth?.signOut();
-      await servers.clear();
-      appVersionGate.reset();
-      setServer(null);
-      setAuth(null);
-      setPhase('connect');
-    },
     async signedIn() {
-      if (!auth || !server) return;
+      if (!auth) return;
       setNotice(null);
       await loadMe(auth, server);
     },
@@ -276,11 +268,11 @@ export function SessionProvider({
       await auth?.signOut();
     },
     async reloadMe() {
-      if (auth && server) await loadMe(auth, server);
+      if (auth) await loadMe(auth, server);
     },
     check,
     async organisations() {
-      if (phase !== 'signed-in' || !auth || !server) return null;
+      if (phase !== 'signed-in' || !auth) return null;
       try {
         const typed =
           api ?? createTypedClient({ baseUrl: server.url, fetch: auth.authorizedFetch });
@@ -291,7 +283,7 @@ export function SessionProvider({
       }
     },
     async switchOrganisation(slug, mfa) {
-      if (!auth || !server) throw new AuthError(401, 'signed-out', 'Not signed in.');
+      if (!auth) throw new AuthError(401, 'signed-out', 'Not signed in.');
       const result = await auth.switchOrganisation(slug, mfa);
       if (result.status !== 'switched') return result;
       // The phone now holds the other organisation's sign-in: drop everything shown or kept of the

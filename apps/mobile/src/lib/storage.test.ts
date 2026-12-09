@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { deviceId, KEYS, secureStore, ServerStore, TokenStore } from './storage';
+import { deviceId, KEYS, secureStore, TokenStore } from './storage';
 
 describe('secure storage', () => {
   it('keeps tokens in expo-secure-store, readable only on this device while unlocked', async () => {
@@ -16,9 +16,9 @@ describe('secure storage', () => {
   });
 
   it('drops a corrupted entry instead of crashing', async () => {
-    await secureStore.set(KEYS.server, '{not json');
-    expect(await new ServerStore().load()).toBeNull();
-    expect(await secureStore.get(KEYS.server)).toBeNull();
+    await secureStore.set(KEYS.tokens, '{not json');
+    expect(await new TokenStore().load()).toBeNull();
+    expect(await secureStore.get(KEYS.tokens)).toBeNull();
   });
 
   it('makes the device id once and keeps it', async () => {

@@ -228,6 +228,8 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   (placeholder for 0.3.2) and Me. Guide: [10. Try the mobile app on your phone](guides/10-mobile-app-testing.md).
 - **Connect**: a server address (HTTPS, or `http://` in Expo Go for the LAN stack) or the **setup QR** of Settings >
   Organisation > **Connect the mobile app**; the app checks `/v1/health` and the new `/v1/capabilities` first.
+  **Replaced in 0.6.1** (unreleased, plan decision 32): the app has the Cloud address built in and opens on Sign in
+  (`EXPO_PUBLIC_API_URL` in `apps/mobile/.env` for Expo Go); the web card and the setup QR are gone.
 - **Sign in on the phone**: email and password, the organisation when there are several, the 6-digit code (sent by
   itself) or a recovery code; tokens only in the phone's secure storage; automatic refresh; sign-out and a sign-out from
   the web wipe the phone's sign-in.
@@ -235,7 +237,7 @@ spreadsheet and Google Admin export, F-09) and the founder acceptance walk-throu
   reuse signs the phone out, phones in the **Signed-in devices** lists (user and administrator), every route works with
   the bearer token exactly as with the cookie (route replay and scoped replay run with both); migration 0210.
 - **CI**: new job **Mobile app (Expo)** in the CI gate (typecheck, lint, unit tests, one React, Expo Go check, export).
-- Deferred: MDM pre-set server address and biometric unlock (need a development build), EAS store builds (M3-MOB-02,
+- Deferred: biometric unlock (MDM pre-set server address dropped in 0.6.1: the address is built in) (need a development build), EAS store builds (M3-MOB-02,
   founder accounts F-06 to F-08).
 - 👤 Founder: run the [0.3.1 phone checklist](acceptance/m3-checklist.md) on an iPhone and an Android phone with Expo Go
   (Android done 2026-12-01).

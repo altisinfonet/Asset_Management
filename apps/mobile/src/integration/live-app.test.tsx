@@ -139,30 +139,15 @@ async function signOutFromSecurityPage(email: string) {
 
 async function walk() {
   const server = SERVER!.replace(/\/$/, '');
-  const host = new URL(server).hostname;
 
-  // Step 1: the first screen.
+  // Steps 1-4 (since 0.6.1): the address is built in (EXPO_PUBLIC_API_URL in development), so the
+  // first screen is Sign in, naming the development server; no connect screen, no setup QR.
+  process.env.EXPO_PUBLIC_API_URL = server;
   await openApp();
-  expect(await screen.findByText('Asset Tracker')).toBeTruthy();
-  expect(screen.getByText("Connect to your organisation's server.")).toBeTruthy();
-
-  // Step 2: no scheme: tried as https://<host>, which answers nothing; the app gives up after 8 s.
-  await type('server-url', host);
-  await fireEvent.press(screen.getByTestId('connect'));
-  expect(
-    await screen.findByText(/^Could not reach the server\./, {}, { timeout: 12_000 }),
-  ).toBeTruthy();
-
-  // Step 3: http://host:port.
-  await type('server-url', server);
-  await fireEvent.press(screen.getByTestId('connect'));
-  expect(await screen.findByText(`to ${server}`, {}, { timeout: 10_000 })).toBeTruthy();
+  expect(await screen.findByTestId('sign-in-screen', {}, { timeout: 10_000 })).toBeTruthy();
   expect(screen.getByRole('header', { name: 'Sign in' })).toBeTruthy();
-
-  // Step 4: closed and opened again: straight to Sign in.
-  await openApp();
-  expect(await screen.findByTestId('sign-in-screen')).toBeTruthy();
-  expect(screen.queryByTestId('connect-screen')).toBeNull();
+  expect(screen.getByText(`to ${server}`)).toBeTruthy();
+  expect(screen.queryByTestId('change-server')).toBeNull();
 
   // Step 8: wrong password.
   await signIn('technician@acme.example', 'Not-the-password-1');
@@ -420,13 +405,14 @@ async function walk() {
   await fireEvent.press(screen.getByTestId('card-back'));
   expect(await screen.findByTestId('scan-screen', {}, { timeout: 5000 })).toBeTruthy();
 
-  // Step 20: Me, Use another server: the connect screen; the web no longer lists the phone.
+  // Step 20: Me, Sign out: the sign-in screen; the web no longer lists the phone. (No "Use another
+  // server" since 0.6.1: the address is built in.)
   const ours = [...(await phoneIds())].filter((id) => !earlier.has(id));
   expect(ours).toHaveLength(1);
   await tab('Me');
-  await fireEvent.press(screen.getByTestId('change-server'));
-  expect(await screen.findByTestId('connect-screen', {}, { timeout: 5000 })).toBeTruthy();
-  expect(secureStore.has('at.server.v1')).toBe(false);
+  expect(screen.queryByTestId('change-server')).toBeNull();
+  await fireEvent.press(screen.getByTestId('sign-out'));
+  expect(await screen.findByTestId('sign-in-screen', {}, { timeout: 5000 })).toBeTruthy();
   expect(secureStore.has('at.tokens.v1')).toBe(false);
   expect((await phoneIds()).has(ours[0]!)).toBe(false);
   await web.signOut();

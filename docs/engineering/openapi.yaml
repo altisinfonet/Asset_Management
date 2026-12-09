@@ -37740,7 +37740,7 @@ components:
               description: Tenant branding for the web shell. Always present; both fields are null in M1-M3 (clients use the default theme).
             slug:
               type: string
-              description: "[ED-44] The organisation's short name (as in `tenant_slug` of the sign-in): the setup QR of Settings > Organisation carries it so the mobile app preselects the organisation."
+              description: "[ED-44] The organisation's short name (as in `tenant_slug` of the sign-in and of Switch organisation)."
           required:
             - id
             - name

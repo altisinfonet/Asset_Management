@@ -29,12 +29,12 @@ import { FETCH_VARIANTS, fetchFor, totp, webSignIn } from './live-helpers';
 import { ChaosProxy, signIn } from './live-kit';
 import {
   closeApp,
-  connectAndSignIn,
   handoff,
   note,
   openApp,
   qr,
   showToCamera,
+  signInHere,
   sleep,
   tab,
   tap,
@@ -204,8 +204,8 @@ live('0.4.0 phone steps against a live API', () => {
       const vi = variant === 'node' ? 0 : 1;
       try {
         // ---- 14. Sign in as the technician (demo password), scan one label: Acme's Home, a scan time.
-        await openApp();
-        await connectAndSignIn(proxy.url, TECH);
+        await openApp(proxy.url);
+        await signInHere(TECH);
         const label = fx.acme[10 + vi]!;
         await tab('Scan');
         await screen.findByTestId('scan-screen', {}, { timeout: 8000 });
@@ -396,8 +396,8 @@ live('0.4.0 phone steps against a live API', () => {
     const seen: Record<string, unknown> = { oldPhonesSignedOut: await forgetOldPhones() };
     try {
       // ---- 8. Sign in as the technician: Home.
-      await openApp();
-      await connectAndSignIn(proxy.url, TECH);
+      await openApp(proxy.url);
+      await signInHere(TECH);
       seen.s8 = 'Home';
       // ---- 9. Switch to Globex, then back.
       const there = await switchTo('globex', await globexCode());

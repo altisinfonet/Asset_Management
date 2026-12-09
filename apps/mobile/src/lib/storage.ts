@@ -10,7 +10,11 @@ const OPTIONS: SecureStore.SecureStoreOptions = {
 };
 
 export const KEYS = {
-  server: 'at.server.v1',
+  /**
+   * Before 0.6.1 the server address chosen on the connect screen (or from a setup QR). The app now has
+   * its address built in (`configuredServerUrl`); a stored one is read once at start and removed.
+   */
+  legacyServer: 'at.server.v1',
   tokens: 'at.tokens.v1',
   deviceId: 'at.device-id.v1',
   /** Appearance: `light` or `dark`; absent = follow the phone (ED-55). */
@@ -20,16 +24,6 @@ export const KEYS = {
   /** The newest app release whose "A newer version is available" banner was dismissed (ED-56). */
   updateDismissed: 'at.update-dismissed.v1',
 } as const;
-
-export interface StoredServer {
-  /** Base URL, as validated (`https://assets.example.org`, `http://192.168.1.101:3000` in development). */
-  url: string;
-  /** Organisation slug from the setup QR: preselects the organisation at sign-in. */
-  tenant?: string;
-  serverVersion?: string;
-  clientId: string;
-  redirectUri: string;
-}
 
 export interface StoredTokens {
   access: string;
@@ -76,22 +70,6 @@ export class TokenStore {
 
   clear(): Promise<void> {
     return this.store.remove(KEYS.tokens);
-  }
-}
-
-export class ServerStore {
-  constructor(private readonly store: KeyValueStore = secureStore) {}
-
-  load(): Promise<StoredServer | null> {
-    return readJson<StoredServer>(this.store, KEYS.server);
-  }
-
-  save(server: StoredServer): Promise<void> {
-    return this.store.set(KEYS.server, JSON.stringify(server));
-  }
-
-  clear(): Promise<void> {
-    return this.store.remove(KEYS.server);
   }
 }
 

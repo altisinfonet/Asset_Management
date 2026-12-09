@@ -74,20 +74,13 @@ async function app(server: FakeServer, storage: ReturnType<typeof queueStorage>)
     return server.fetch(input, init);
   }) as typeof fetch;
   await render(
-    <SessionProvider store={memoryStore()} fetchFn={fetchFn}>
+    <SessionProvider store={memoryStore()} fetchFn={fetchFn} serverUrl={server.base}>
       <OutboxProvider storage={storage} removeAll={removeAll} uploader={jest.fn()}>
         <Probe />
       </OutboxProvider>
     </SessionProvider>,
   );
-  await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent(/^connect/));
-  await act(() =>
-    session.connect({
-      url: server.base,
-      clientId: 'assettracker-mobile',
-      redirectUri: 'assettracker://auth/callback',
-    }),
-  );
+  await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent(/^sign-in/));
   await act(async () => {
     await session.auth!.signIn('tech@example.org', server.password);
     await session.signedIn();

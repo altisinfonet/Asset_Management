@@ -138,12 +138,7 @@ describe('Me: Appearance (System / Light / Dark and the accent colour)', () => {
         accent={accent}
         setAccent={setAccent}
       >
-        <MeScreen
-          me={me(['asset:read'])}
-          server={null}
-          onSignOut={jest.fn()}
-          onChangeServer={jest.fn()}
-        />
+        <MeScreen me={me(['asset:read'])} onSignOut={jest.fn()} />
       </ThemeProvider>
     );
   }
@@ -238,12 +233,7 @@ describe('Me: Appearance (System / Light / Dark and the accent colour)', () => {
       const state = useThemePreferenceState(kv);
       return (
         <ThemeProvider {...state}>
-          <MeScreen
-            me={me(['asset:read'])}
-            server={null}
-            onSignOut={jest.fn()}
-            onChangeServer={jest.fn()}
-          />
+          <MeScreen me={me(['asset:read'])} onSignOut={jest.fn()} />
         </ThemeProvider>
       );
     }
@@ -260,14 +250,7 @@ describe('Me: Appearance (System / Light / Dark and the accent colour)', () => {
   });
 
   it('outside a provider (no stored choice to change) the Appearance card is not shown', async () => {
-    await wrap(
-      <MeScreen
-        me={me(['asset:read'])}
-        server={null}
-        onSignOut={jest.fn()}
-        onChangeServer={jest.fn()}
-      />,
-    );
+    await wrap(<MeScreen me={me(['asset:read'])} onSignOut={jest.fn()} />);
     expect(screen.queryByText('Appearance')).toBeNull();
   });
 });

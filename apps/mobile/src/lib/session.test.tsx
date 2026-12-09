@@ -33,18 +33,11 @@ async function signedInApp(server: FakeServer) {
       ? Promise.reject(new TypeError('Network request failed'))
       : server.fetch(input, init)) as typeof fetch;
   await render(
-    <SessionProvider store={memoryStore()} fetchFn={fetchFn}>
+    <SessionProvider store={memoryStore()} fetchFn={fetchFn} serverUrl={server.base}>
       <Probe />
     </SessionProvider>,
   );
-  await waitFor(() => expect(screen.getByTestId('phase')).toHaveTextContent('connect|'));
-  await act(() =>
-    session.connect({
-      url: server.base,
-      clientId: 'assettracker-mobile',
-      redirectUri: 'assettracker://auth/callback',
-    }),
-  );
+  await waitFor(() => expect(screen.getByTestId('phase')).toHaveTextContent('sign-in|'));
   await act(async () => {
     await session.auth!.signIn('tech@example.org', server.password);
     await session.signedIn();
@@ -124,5 +117,60 @@ describe('SessionProvider: an open app notices a sign-in ended elsewhere (checkl
     offline = true;
     await act(() => session.check());
     expect(screen.getByTestId('phase')).toHaveTextContent('signed-in|');
+  });
+});
+
+describe('SessionProvider: the server address is built in (plan decision 32)', () => {
+  const tokens = JSON.stringify({
+    access: 'atm_x',
+    accessExpiresAt: Date.now() + 60_000,
+    refresh: 'atr_x',
+    sessionId: 's',
+  });
+
+  it('opens on Sign in with the configured address; nothing to connect first', async () => {
+    const server = new FakeServer();
+    await render(
+      <SessionProvider store={memoryStore()} fetchFn={server.fetch} serverUrl={server.base}>
+        <Probe />
+      </SessionProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('phase')).toHaveTextContent('sign-in|'));
+    expect(session.server).toEqual({
+      url: server.base,
+      clientId: 'assettracker-mobile',
+      redirectUri: 'assettracker://auth/callback',
+    });
+    expect(server.calls).toEqual([]);
+  });
+
+  it('an install from before 0.6.1: the stored address is removed, and a sign-in on another server with it', async () => {
+    const server = new FakeServer();
+    const store = memoryStore();
+    await store.set('at.server.v1', JSON.stringify({ url: 'http://192.168.1.101:3000' }));
+    await store.set('at.tokens.v1', tokens);
+    await render(
+      <SessionProvider store={store} fetchFn={server.fetch} serverUrl={server.base}>
+        <Probe />
+      </SessionProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('phase')).toHaveTextContent('sign-in|'));
+    expect(await store.get('at.server.v1')).toBeNull();
+    expect(await store.get('at.tokens.v1')).toBeNull();
+  });
+
+  it('an install from before 0.6.1 on this same server keeps its sign-in', async () => {
+    const server = new FakeServer();
+    const store = memoryStore();
+    await store.set('at.server.v1', JSON.stringify({ url: server.base, tenant: 'acme' }));
+    await store.set('at.tokens.v1', tokens);
+    await render(
+      <SessionProvider store={store} fetchFn={server.fetch} serverUrl={server.base}>
+        <Probe />
+      </SessionProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('phase')).not.toHaveTextContent('loading'));
+    expect(await store.get('at.server.v1')).toBeNull();
+    expect(await store.get('at.tokens.v1')).not.toBeNull();
   });
 });

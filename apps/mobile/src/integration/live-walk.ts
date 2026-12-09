@@ -13,8 +13,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 let current: { unmount(): Promise<void> } | null = null;
 
-/** The app as Expo Go starts it (or as it starts again after being swiped away): src/app from `/`. */
-export async function openApp(): Promise<void> {
+/**
+ * The app as Expo Go starts it (or as it starts again after being swiped away): src/app from `/`.
+ * `server`: the address the app is built for (`EXPO_PUBLIC_API_URL`, as in `apps/mobile/.env`); the
+ * app has no connect screen since 0.6.1, it opens on Sign in.
+ */
+export async function openApp(server?: string): Promise<void> {
+  if (server) process.env.EXPO_PUBLIC_API_URL = server;
   await current?.unmount();
   current = await renderRouter('./src/app', { initialUrl: '/' });
   // renderRouter switches to fake timers; a phone has real ones (the server check's timeout, waits).
@@ -40,14 +45,6 @@ export async function type(testId: string, text: string): Promise<void> {
 /** Taps what has this test id once it is on screen. */
 export async function tap(testId: string, timeout = 8000): Promise<void> {
   await fireEvent.press(await screen.findByTestId(testId, {}, { timeout }));
-}
-
-/** The connect screen and the sign-in screen, as on a phone that was never set up. */
-export async function connectAndSignIn(server: string, email: string, password = PASSWORD) {
-  await screen.findByTestId('connect-screen', {}, { timeout: 8000 });
-  await type('server-url', server);
-  await fireEvent.press(screen.getByTestId('connect'));
-  await signInHere(email, password);
 }
 
 export async function signInHere(email: string, password = PASSWORD) {

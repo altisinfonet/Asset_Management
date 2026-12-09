@@ -34,7 +34,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Asset Tracker uses the camera to scan asset labels and the setup QR code, and to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
+          "cameraPermission": "Asset Tracker uses the camera to scan asset labels and to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

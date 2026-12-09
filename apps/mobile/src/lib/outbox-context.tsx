@@ -88,7 +88,7 @@ export function OutboxProvider({
   useEffect(() => {
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
-    if (phase === 'sign-in' || phase === 'connect') {
+    if (phase === 'sign-in') {
       const previous = boxRef.current;
       boxRef.current = null;
       setBox(null);

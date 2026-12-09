@@ -39,21 +39,6 @@ export async function fetchCapabilities(
   }
 }
 
-/** What the connect screen says for each failure (plain language, no jargon beyond the URL). */
-export const SERVER_MESSAGES: Record<Exclude<ServerCheck, { ok: true }>['reason'], string> = {
-  empty: 'Enter the address of your Asset Tracker server.',
-  invalid: 'That does not look like a web address. Example: https://assets.example.org',
-  'https-required':
-    'The address must start with https:// (plain http:// works only in development).',
-  'has-credentials': 'Leave the user name and password out of the address.',
-  unreachable:
-    'Could not reach the server. Check the address, that the phone is on the right network, and that the server is running.',
-  'not-assettracker': 'This address answers, but it is not an Asset Tracker server.',
-  unhealthy:
-    'The server answers but is not healthy right now (its database is down). Try again later.',
-  'app-too-old': 'This server needs a newer version of the app. Update the app and try again.',
-};
-
 const TIMEOUT_MS = 8000;
 
 async function getJson(
@@ -82,9 +67,10 @@ async function getJson(
 }
 
 /**
- * Validates a server before the app stores it (M3-MOB-03): the address is normalised (HTTPS required
- * unless `allowHttp`), `/v1/health` must answer healthy, and `/v1/capabilities` must describe an Asset
- * Tracker API v1 that still serves this app version.
+ * Checks a server address (M3-MOB-03): normalised (HTTPS required unless `allowHttp`), `/v1/health`
+ * must answer healthy, and `/v1/capabilities` must describe an Asset Tracker API v1 that still serves
+ * this app version. Since 0.6.1 the app has its address built in and no connect screen; the live tests
+ * use this to check the stack they point the app at.
  */
 export async function checkServer(
   input: string,

@@ -24,7 +24,6 @@ import { FETCH_VARIANTS, fetchFor } from './live-helpers';
 import { ChaosProxy, signIn } from './live-kit';
 import {
   closeApp,
-  connectAndSignIn,
   galleryHasPicture,
   handoff,
   note,
@@ -283,8 +282,8 @@ async function walk(variant: string, proxy: ChaosProxy, seen: Record<string, unk
   const before = await pool();
   seen.before = before;
 
-  await openApp();
-  await connectAndSignIn(proxy.url, 'technician@acme.example');
+  await openApp(proxy.url);
+  await signInHere('technician@acme.example');
 
   // ---- 1. Home > Loaner pool: the pools with their counts.
   await tap('action-loaners');

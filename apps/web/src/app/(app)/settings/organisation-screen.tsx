@@ -8,7 +8,6 @@ import { SectionHeader } from '@/components/registry/section-header';
 import { OrganisationForm } from '@/components/onboarding/organisation-form';
 import { ExpiryAlertSettings } from '@/components/licenses/expiry-alert-settings';
 import { CustodyDefaults } from '@/components/settings/custody-defaults';
-import { MobileAppConnect } from '@/components/settings/mobile-app-connect';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -80,7 +79,6 @@ export function OrganisationScreen() {
           <ReadOnlyAbout />
         )}
       </section>
-      <MobileAppConnect slug={tenant?.slug} />
       {can('catalog:read') ? (
         <>
           <CustodyDefaults

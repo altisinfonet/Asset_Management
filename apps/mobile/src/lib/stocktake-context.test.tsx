@@ -55,20 +55,13 @@ describe('StocktakeMemoryProvider', () => {
     const server = new FakeServer();
     const storage = fileStorage();
     await render(
-      <SessionProvider store={memoryStore()} fetchFn={server.fetch}>
+      <SessionProvider store={memoryStore()} fetchFn={server.fetch} serverUrl={server.base}>
         <StocktakeMemoryProvider storage={storage}>
           <Probe />
         </StocktakeMemoryProvider>
       </SessionProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent(/^connect/));
-    await act(() =>
-      session.connect({
-        url: server.base,
-        clientId: 'assettracker-mobile',
-        redirectUri: 'assettracker://auth/callback',
-      }),
-    );
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent(/^sign-in/));
     await act(async () => {
       await session.auth!.signIn('tech@example.org', server.password);
       await session.signedIn();

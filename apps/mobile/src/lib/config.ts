@@ -1,3 +1,4 @@
+import { normalizeServerUrl } from '@assettracker/schemas';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 
 /**
@@ -10,14 +11,52 @@ export const APP_VERSION: string = Constants.expoConfig?.version ?? '0.3.4';
 export const APP_NAME: string = Constants.expoConfig?.name ?? 'Asset Tracker';
 
 /**
- * Plain `http://` servers are accepted only in development: Expo Go and development builds run with
- * `__DEV__` true; a release build (TestFlight, Play, store) requires HTTPS (M3-MOB-03).
+ * A development run (Expo Go, development builds): `__DEV__` true. Plain `http://` server addresses are
+ * accepted only then; a release build (TestFlight, Play, store) requires HTTPS (M3-MOB-03).
  */
-export const ALLOW_HTTP: boolean = typeof __DEV__ !== 'undefined' && __DEV__;
+export const IS_DEV: boolean = typeof __DEV__ !== 'undefined' && __DEV__;
+export const ALLOW_HTTP: boolean = IS_DEV;
 
-/** Defaults until the server's `GET /v1/capabilities` says otherwise. */
+/** The app's OAuth client and redirect (the server's `GET /v1/capabilities` lists the same). */
 export const DEFAULT_CLIENT_ID = 'assettracker-mobile';
 export const DEFAULT_REDIRECT_URI = 'assettracker://auth/callback';
+
+/**
+ * THE address of Asset Tracker Cloud (plan decision 32: one shared `app.<domain>` for every customer).
+ * The app has it built in; there is no server to choose and no setup QR. A placeholder until the
+ * founder registers the domain: change it here, in this one place, before a store build.
+ */
+export const CLOUD_API_URL = 'https://app.assettracker.example';
+
+/**
+ * The server this build talks to: `EXPO_PUBLIC_API_URL` when set (development: `apps/mobile/.env`
+ * with the PC's network address for Expo Go, e.g. `http://192.168.1.101:3001`; Expo inlines it when
+ * the bundle is built), otherwise the Cloud address. An address that is not valid for this build (plain
+ * `http://` in a release build, a typo) is ignored in favour of the Cloud address.
+ */
+export function configuredServerUrl(
+  fromEnv: string | undefined = process.env.EXPO_PUBLIC_API_URL,
+  allowHttp: boolean = ALLOW_HTTP,
+): string {
+  if (fromEnv && fromEnv.trim()) {
+    const normalized = normalizeServerUrl(fromEnv, { allowHttp });
+    if (normalized.ok) return normalized.url;
+    console.warn(`EXPO_PUBLIC_API_URL "${fromEnv}" is not usable here; using ${CLOUD_API_URL}.`);
+  }
+  return CLOUD_API_URL;
+}
+
+/** The server of the app: the configured address and the app's OAuth client. */
+export interface AppServer {
+  /** Base URL (`https://app.assettracker.example`; `http://192.168.1.101:3001` in development). */
+  url: string;
+  clientId: string;
+  redirectUri: string;
+}
+
+export function appServer(url: string = configuredServerUrl()): AppServer {
+  return { url, clientId: DEFAULT_CLIENT_ID, redirectUri: DEFAULT_REDIRECT_URI };
+}
 
 /**
  * Links of the app (ED-56, M3-QA-02), from app config `expo.extra.links` so a release changes them in

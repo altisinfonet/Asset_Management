@@ -218,9 +218,7 @@ describe('Me: About', () => {
     await wrap(
       <MeScreen
         me={null}
-        server={null}
         onSignOut={jest.fn()}
-        onChangeServer={jest.fn()}
         links={{
           storeIos: null,
           storeAndroid: null,
@@ -251,9 +249,7 @@ describe('Me: About', () => {
     await wrap(
       <MeScreen
         me={null}
-        server={null}
         onSignOut={jest.fn()}
-        onChangeServer={jest.fn()}
         links={{ storeIos: null, storeAndroid: null, privacy: null, support: null }}
       />,
     );

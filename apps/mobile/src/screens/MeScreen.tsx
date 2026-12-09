@@ -15,7 +15,6 @@ import { APP_LINKS, type AppLinks } from '@/lib/config';
 import { roleLabel } from '@/lib/home';
 import { type ScanTiming, summarizeTimings } from '@/lib/scan-timings';
 import type { Me } from '@/lib/session';
-import type { StoredServer } from '@/lib/storage';
 import { ACCENTS, accentColumns, THEME_PREFERENCES } from '@/lib/theme-preference';
 import { Segmented } from '@/ui/controls';
 import { Avatar, Badge, Banner, Button, Card, Icon, ListItem, Screen, Text } from '@/ui/kit';
@@ -23,19 +22,18 @@ import { useTheme, useThemePreference } from '@/ui/theme';
 import { SwitchOrganisationSheet } from './SwitchOrganisationSheet';
 
 /**
- * "Me" (navigation map, redesigned in 0.3.6): who, which organisation and server, the scan-to-result
+ * "Me" (navigation map, redesigned in 0.3.6): who, which organisation, the scan-to-result
  * times of this sign-in (M3-SCAN-01), the Appearance of the app on this phone (System / Light / Dark
  * and the accent colour, ED-55; applied at once, kept on the phone), About (the app version and whether
- * a newer one is out, the privacy policy and support pages from app config; ED-56, M3-QA-02), sign out
- * and change server. Switch organisation (M4-TOPS-02, ED-59) on the Organisation row, only for an email
+ * a newer one is out, the privacy policy and support pages from app config; ED-56, M3-QA-02) and sign
+ * out. No server choice: the address is built in (plan decision 32); a development run shows it. Switch organisation (M4-TOPS-02, ED-59) on the Organisation row, only for an email
  * with sign-ins in several organisations; it opens a bottom sheet over Me (2026-12-04).
  */
 export function MeScreen({
   me,
-  server,
+  devServerUrl,
   scanTimings = [],
   onSignOut,
-  onChangeServer,
   links = APP_LINKS,
   openLink = (url: string) => void Linking.openURL(url).catch(() => undefined),
   organisations = null,
@@ -45,10 +43,10 @@ export function MeScreen({
   onRefreshOrganisations = () => undefined,
 }: {
   me: Me | null;
-  server: StoredServer | null;
+  /** Development runs only (Expo Go, development builds): the server address, read-only. */
+  devServerUrl?: string | null;
   scanTimings?: readonly ScanTiming[];
   onSignOut: () => Promise<void>;
-  onChangeServer: () => Promise<void>;
   links?: AppLinks;
   openLink?: (url: string) => void;
   /** M4-TOPS-02 (ED-59): the organisations of this email (current first); Switch only with two or more. */
@@ -114,17 +112,16 @@ export function MeScreen({
             : {})}
           testID="me-organisation"
         />
-        <ListItem
-          title="Server"
-          subtitle={
-            server
-              ? `${server.url}${server.serverVersion ? ` (v${server.serverVersion})` : ''}`
-              : null
-          }
-          mono
-          icon="server"
-          iconColor={t.colors.info.text}
-        />
+        {devServerUrl ? (
+          <ListItem
+            title="Server (development)"
+            subtitle={devServerUrl}
+            mono
+            icon="server"
+            iconColor={t.colors.info.text}
+            testID="me-dev-server"
+          />
+        ) : null}
         <ListItem
           title="Two-step sign-in"
           subtitle={me?.user.mfa_enabled ? 'On' : 'Off (turn it on in the web app)'}
@@ -304,30 +301,17 @@ export function MeScreen({
       <Banner tone="info">
         This phone is listed under Security in the web app, where it can also be signed out.
       </Banner>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[3] }}>
-        <View style={{ flexGrow: 1, flexBasis: 140 }}>
-          <Button
-            label="Sign out"
-            variant="secondary"
-            icon="log-out"
-            loading={busy}
-            onPress={() => {
-              setBusy(true);
-              void onSignOut().finally(() => setBusy(false));
-            }}
-            testID="sign-out"
-          />
-        </View>
-        <View style={{ flexGrow: 1, flexBasis: 140 }}>
-          <Button
-            label="Use another server"
-            variant="ghost"
-            onPress={() => void onChangeServer()}
-            accessibilityHint="Signs out and goes back to the server address"
-            testID="change-server"
-          />
-        </View>
-      </View>
+      <Button
+        label="Sign out"
+        variant="secondary"
+        icon="log-out"
+        loading={busy}
+        onPress={() => {
+          setBusy(true);
+          void onSignOut().finally(() => setBusy(false));
+        }}
+        testID="sign-out"
+      />
     </Screen>
   );
 }

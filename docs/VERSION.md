@@ -86,6 +86,10 @@ provider in development and tests only.
 
 ### Changed
 
+- **A tidier permission picker** in Create API key (founder 2026-12-09): one compact row per area (a tri-state "All of
+  ..." checkbox, the area name, a "2 of 6" or "None" summary and a chevron that opens the area's permissions), instead
+  of one long two-column list. Permissions show plain labels only; the code is the tooltip, and "Show permission
+  codes" (off by default, remembered in the browser) prints it under each label for developers. Web only.
 - An organisation with a plan gets its plan's API rate (ED-75: its own limit first, then the plan's, then
   `RATE_LIMIT_PER_MINUTE`).
 - The operator console counts active assets like the plans (retired and disposed ones no longer count).
@@ -100,15 +104,6 @@ provider in development and tests only.
   the exact grants (migrations 0510, 0520). The fake payment provider is refused at start-up when `NODE_ENV=production`.
 
 ---
-
-## Unreleased (in 0.5.7) - Small fixes
-
-### Changed
-
-- **A tidier permission picker** in Create API key (founder 2026-12-09): one compact row per area (a tri-state "All of
-  ..." checkbox, the area name, a "2 of 6" or "None" summary and a chevron that opens the area's permissions), instead
-  of one long two-column list. Permissions show plain labels only; the code is the tooltip, and "Show permission
-  codes" (off by default, remembered in the browser) prints it under each label for developers. Web only.
 
 ## 0.5.6 - 2026-12-09 - M5 fixes and performance
 

@@ -34,6 +34,8 @@ describe('plans and entitlements (ED-77)', () => {
     expect(
       [PLANS.free, PLANS.starter, PLANS.pro, PLANS.enterprise].map((p) => p.apiRequestsPerMinute),
     ).toEqual([60, 120, 600, null]);
+    // only Enterprise is agreed with us (the billing page says Contact us)
+    expect(PLAN_KEYS.filter((k) => PLANS[k].byAgreement)).toEqual(['enterprise']);
     // every module on every plan (no add-ons for core asset tracking; API and webhooks on every tier)
     for (const key of PLAN_KEYS) {
       expect(Object.values(PLANS[key].modules).every(Boolean), key).toBe(true);

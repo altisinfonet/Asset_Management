@@ -229,6 +229,32 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
       'pro',
       'enterprise',
     ]);
+    // what each card of the billing page lists comes from the plan table (M6-BILL-02, founder 2026-12-09)
+    const offer = Object.fromEntries(res.body.offers.map((o: { key: string }) => [o.key, o]));
+    expect(offer.free).toMatchObject({
+      price: null,
+      features: { location_scoping: false, saml: false },
+      addons_allowed: [],
+      api_requests_per_minute: 60,
+      by_agreement: false,
+      checkout: false,
+    });
+    expect(offer.starter).toMatchObject({
+      features: { location_scoping: true, saml: false },
+      api_requests_per_minute: 120,
+      checkout: true,
+    });
+    expect(offer.pro).toMatchObject({
+      features: { location_scoping: true, saml: false },
+      addons_allowed: ['saml'],
+      api_requests_per_minute: 600,
+    });
+    expect(offer.enterprise).toMatchObject({
+      features: { location_scoping: true, saml: true },
+      api_requests_per_minute: null,
+      by_agreement: true,
+      checkout: false,
+    });
     // a viewer reads it too (the banner); checkout needs organisation:manage
     const viewer = await t.admin.post('/v1/users', {
       email: `viewer-${Date.now()}@example.org`,

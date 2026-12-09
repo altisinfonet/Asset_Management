@@ -55,10 +55,16 @@ before plans: after the update they are on Free until we set their plan. There i
 
 ### Change plan
 
-1. In **Settings > Plan and billing**, **Change plan** lists the plans.
-2. Press **Choose Starter** or **Choose Pro**. On a test stack the plan changes at once (the placeholder notice says no
-   payment is taken). On the real service you will go to the payment page once it exists.
-3. **Enterprise**: **Contact us**. Enterprise is arranged with us with a quote and an invoice.
+1. In **Settings > Plan and billing**, **Change plan** shows one card for each plan: Free, Starter, Pro and Enterprise.
+   Each card lists what the plan includes with a check mark: the active assets, software licences, users, limiting a
+   person to a site, SAML single sign-on (included, or as an add-on) and the API requests a minute. Under the name is the
+   price; until prices are decided it says **Price coming soon**.
+2. Your plan has the **Your plan** badge and no button. A bigger plan has **Upgrade to Starter** (or **Upgrade to Pro**).
+   On a test stack the plan changes at once (the placeholder notice says no payment is taken). On the real service you
+   will go to the payment page once it exists.
+3. A smaller plan has **Move to Starter**. If you use more than that plan allows, the card says so (for example "You have
+   1,200 active assets; Starter allows 500.") and the button is off: retire or archive assets first.
+4. **Enterprise**: **Contact us**. Enterprise has custom limits, is invoiced and has contract terms, arranged with us.
 
 You cannot move to a plan that allows fewer active assets than you use: retire or archive assets first.
 

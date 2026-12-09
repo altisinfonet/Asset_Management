@@ -42,8 +42,8 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 | 6   | **Assets > New asset**, fill in, save | Refused: "Your plan allows 250 active assets. Retire assets or upgrade." with a link to the plans; nothing created | |
 | 7   | Open any asset: **Check out** to a person, then **Check in**; **Export** the asset list (CSV); archive one asset | All work at the limit | |
 | 8   | **Imports > New import** of a CSV with 3 new assets, dry run, **Import** | Refused before anything is imported, with the same sentence | |
-| 9   | **Settings > Plan and billing**: **Choose Pro** | "You are now on the Pro plan."; **Paid by card**; the banner goes once Acme is under 90 % of 2,500 | |
-| 10  | **Choose Starter** | Refused if Acme has more than 500 active assets ("Retire assets first or choose a bigger plan") | |
+| 9   | **Settings > Plan and billing**: **Upgrade to Pro** | "You are now on the Pro plan."; **Paid by card**; the banner goes once Acme is under 90 % of 2,500 | |
+| 10  | **Move to Starter** | If Acme has more than 500 active assets the Starter card warns ("You have N active assets; Starter allows 500.") and the button is off | |
 | 11  | Operator console, **Plan** on Acme: Plan **Pro**, **Invoiced by us**, Active-asset limit `4000`, tick **SAML single sign-on add-on**, Contract start today, Contract end in 5 days, Note `PO 4711`, **Save plan** | **Now in force: Pro, up to 4,000 active assets** | |
 | 12  | As `owner@acme.example`: **Settings > Plan and billing** | **Your plan is managed by your account manager.**, no **Change plan** buttons; **Contract** with the dates; a banner "Your contract ends on ..." | |
 | 13  | Run the daily contract job now: `docker compose run --rm --entrypoint node scheduler dist/cli/main.js plans:contract-check` (the scheduler does it once a day), then open Mailpit | One mail per operator "Contract of Acme ... ends in 5 days"; the console's audit log has `operator.organisation.contract_reminder` (by `scheduler`) | |

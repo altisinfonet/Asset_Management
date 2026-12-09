@@ -133,6 +133,14 @@ provider in development and tests only.
 - `OperatorOrganisation.plan` carries the payment way, the contract end and a lapse; problem codes `plan-limit-reached`,
   `plan-feature`, `checkout-unavailable`, `signup-disabled`, `second-free-organisation` (with fixes in the error
   catalogue); `x-plan-module` on 75 operations.
+- **The Change plan cards say what each plan includes** (founder 2026-12-09, "why is the plan blank?"): every card
+  lists, with check marks, the active assets, software licences, users, site limits for a person, SAML (included or as an
+  add-on) and the API rate of the plan (Enterprise: custom limits, invoiced with contract terms, Contact us), read from the
+  plan data; a plan without a price says "Price coming soon". The current plan has the **Your plan** badge and no button;
+  bigger plans say **Upgrade to Starter**; smaller plans **Move to Starter**, and when the organisation is over that
+  plan's limits the card warns ("You have 1,200 active assets; Starter allows 500.") and the button is off. Four across,
+  two on a tablet, one on a phone, equal heights. `PlanOffer` (`GET /v1/plan`) gains `features`, `addons_allowed`,
+  `api_requests_per_minute` and `by_agreement`, all from the one plan table; no behaviour of the API changed.
 
 ### Security
 

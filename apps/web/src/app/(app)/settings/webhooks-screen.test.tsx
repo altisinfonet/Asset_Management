@@ -70,10 +70,13 @@ describe('Settings > Webhooks (M5-HOOK)', () => {
     renderApp(<SettingsSectionScreen section="webhooks" />);
     await user.click(await screen.findByRole('button', { name: 'Add endpoint' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add webhook endpoint' });
-    // the events are grouped, each with a plain description
+    // the events are grouped, one collapsed row per group with a summary
     for (const group of ['Assets', 'Licences', 'Stocktakes', 'Loans']) {
-      expect(within(dialog).getByRole('heading', { name: group })).toBeVisible();
+      const row = within(dialog).getByRole('button', { name: new RegExp(`^${group}`) });
+      expect(row).toHaveAttribute('aria-expanded', 'false');
+      expect(row).toHaveTextContent('None');
     }
+    expect(within(dialog).getByText('0 chosen')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Add endpoint' }));
     expect(await within(dialog).findByText('Enter the address of the endpoint.')).toBeVisible();
     expect(within(dialog).getByText('Choose at least one event.')).toBeVisible();
@@ -81,6 +84,7 @@ describe('Settings > Webhooks (M5-HOOK)', () => {
 
     // the API refuses a plain-http address: its message shows under the URL
     await user.type(within(dialog).getByLabelText(/^Endpoint URL/), 'http://hooks.example.com/x');
+    await user.click(within(dialog).getByRole('button', { name: /^Assets/ }));
     await user.click(within(dialog).getByRole('checkbox', { name: /An asset was checked out/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Add endpoint' }));
     expect(
@@ -92,6 +96,7 @@ describe('Settings > Webhooks (M5-HOOK)', () => {
     await user.clear(url);
     await user.type(url, 'https://hooks.example.com/asset-tracker');
     await user.type(within(dialog).getByLabelText(/^Description/), 'Chat alerts');
+    await user.click(within(dialog).getByRole('button', { name: /^Licences/ }));
     await user.click(within(dialog).getByRole('checkbox', { name: /A licence ends soon/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Add endpoint' }));
 
@@ -124,6 +129,84 @@ describe('Settings > Webhooks (M5-HOOK)', () => {
     expect(screen.queryByText(secret)).not.toBeInTheDocument();
     const listed = await webhooksApi.list();
     expect(JSON.stringify(listed)).not.toContain(secret);
+  });
+
+  it('picks events by group: a tri-state box, a summary, Select all and Clear all', async () => {
+    const user = userEvent.setup();
+    renderApp(<SettingsSectionScreen section="webhooks" />);
+    await user.click(await screen.findByRole('button', { name: 'Add endpoint' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add webhook endpoint' });
+    const assets = within(dialog).getByTestId('webhook-group-assets');
+    const box = within(assets).getByRole('checkbox', { name: 'All of Assets' });
+    expect(box).not.toBeChecked();
+    // one event: the group box is mixed and the summary says 1 of 5
+    await user.click(within(dialog).getByRole('button', { name: /^Assets/ }));
+    await user.click(within(assets).getByRole('checkbox', { name: /An asset was checked in/ }));
+    expect(box).toHaveAttribute('aria-checked', 'mixed');
+    expect(within(assets).getByRole('button', { name: /^Assets/ })).toHaveTextContent('1 of 5');
+    expect(within(dialog).getByText('1 chosen')).toBeVisible();
+    // the group box chooses all five, then none
+    await user.click(box);
+    expect(box).toBeChecked();
+    expect(within(dialog).getByText('5 chosen')).toBeVisible();
+    await user.click(box);
+    expect(within(dialog).getByText('0 chosen')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Select all' }));
+    expect(within(dialog).getByText('8 chosen')).toBeVisible();
+    expect(
+      within(within(dialog).getByTestId('webhook-group-loans')).getByRole('checkbox', {
+        name: 'All of Loans',
+      }),
+    ).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Clear all' }));
+    expect(within(dialog).getByText('0 chosen')).toBeVisible();
+    await expectNoA11yViolations(dialog);
+  });
+
+  it('hides the event codes until "Show event codes" is on, and remembers the choice', async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem('at.webhooks.showCodes');
+    const view = renderApp(<SettingsSectionScreen section="webhooks" />);
+    await user.click(await screen.findByRole('button', { name: 'Add endpoint' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Add webhook endpoint' });
+    await user.click(within(dialog).getByRole('button', { name: /^Assets/ }));
+    const area = within(dialog).getByTestId('webhook-group-assets');
+    // the code is the tooltip, not text
+    expect(within(area).getByTitle('asset.checked_in')).toHaveTextContent(
+      'An asset was checked in.',
+    );
+    expect(within(area).queryByText('asset.checked_in')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Show event codes' }));
+    expect(within(area).getByText('asset.checked_in')).toBeVisible();
+    expect(within(area).getByText('asset.created')).toBeVisible();
+    await expectNoA11yViolations(dialog);
+    expect(window.localStorage.getItem('at.webhooks.showCodes')).toBe('1');
+
+    // closed and opened again: still on
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Add endpoint' }));
+    dialog = await screen.findByRole('dialog', { name: 'Add webhook endpoint' });
+    expect(within(dialog).getByRole('checkbox', { name: 'Show event codes' })).toBeChecked();
+    view.unmount();
+    window.localStorage.removeItem('at.webhooks.showCodes');
+  });
+
+  it('opens the groups that already have a chosen event when an endpoint is edited', async () => {
+    const user = userEvent.setup();
+    openEndpoint(MOCK_WEBHOOK_IDS.helpdesk);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit webhook endpoint' });
+    // Helpdesk sync: three asset events and one loan event
+    const expanded = (group: RegExp) =>
+      within(dialog).getByRole('button', { name: group }).getAttribute('aria-expanded');
+    expect(expanded(/^Assets/)).toBe('true');
+    expect(expanded(/^Loans/)).toBe('true');
+    expect(expanded(/^Licences/)).toBe('false');
+    expect(expanded(/^Stocktakes/)).toBe('false');
+    expect(within(dialog).getByText('4 chosen')).toBeVisible();
+    expect(within(dialog).getByRole('checkbox', { name: /An asset was checked in/ })).toBeChecked();
+    expect(within(dialog).getByRole('checkbox', { name: /A loaned item was not/ })).toBeChecked();
   });
 
   it('shows one endpoint with its health and a log of failed and replayed deliveries', async () => {

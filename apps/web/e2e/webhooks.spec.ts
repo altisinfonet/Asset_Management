@@ -31,8 +31,12 @@ test.describe('webhooks', () => {
     const dialog = page.getByRole('dialog', { name: 'Add webhook endpoint' });
     await dialog.getByLabel(/^Endpoint URL/).fill('https://hooks.example.com/asset-tracker');
     await dialog.getByLabel(/^Description/).fill('Chat alerts');
+    // the groups start closed: open Assets and Stocktakes, choose one event in each
+    await dialog.getByRole('button', { name: /^Assets/ }).click();
     await dialog.getByRole('checkbox', { name: /An asset was checked out/ }).click();
+    await dialog.getByRole('button', { name: /^Stocktakes/ }).click();
     await dialog.getByRole('checkbox', { name: /A stocktake was finished/ }).click();
+    await expect(dialog.getByText('2 chosen')).toBeVisible();
     await dialog.getByRole('button', { name: 'Add endpoint' }).click();
     const added = page.getByRole('dialog', { name: 'Endpoint added' });
     await expect(added.getByText('Copy this secret now. You will not see it again.')).toBeVisible();
@@ -111,6 +115,20 @@ test.describe('webhooks', () => {
     // edit the description
     await page.getByRole('button', { name: 'Edit' }).click();
     const edit = page.getByRole('dialog', { name: 'Edit webhook endpoint' });
+    // the groups with a chosen event are open, the others closed
+    await expect(edit.getByRole('button', { name: /^Assets/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(edit.getByRole('button', { name: /^Stocktakes/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(edit.getByRole('button', { name: /^Loans/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await expect(edit.getByRole('checkbox', { name: /An asset was checked out/ })).toBeChecked();
     await edit.getByLabel(/^Description/).fill('Chat alerts (team)');
     await edit.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText('Chat alerts (team)')).toBeVisible();
@@ -122,6 +140,52 @@ test.describe('webhooks', () => {
     await expect(page).toHaveURL(/\/settings\/webhooks\/?$/);
     await expect(endpoints.getByRole('row')).toHaveCount(3);
     await expect(endpoints).not.toContainText('hooks.example.com/asset-tracker');
+  });
+
+  test('the event picker: collapsed groups, tri-state, codes toggle, keyboard', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoApp(page, '/settings/webhooks');
+    await page.getByRole('button', { name: 'Add endpoint' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add webhook endpoint' });
+    await expect(dialog.locator('[data-testid^="webhook-group-"]')).toHaveCount(4);
+    const assets = dialog.getByTestId('webhook-group-assets');
+    const assetsButton = assets.getByRole('button', { name: /^Assets/ });
+    await expect(assetsButton).toHaveAttribute('aria-expanded', 'false');
+    await expect(assetsButton).toContainText('None');
+    await expect(dialog.getByRole('checkbox', { name: /An asset was checked in/ })).toBeHidden();
+    await expect(dialog.getByText('asset.checked_in')).toBeHidden();
+
+    // open with the keyboard, choose one event: the group box is "mixed"
+    await assetsButton.focus();
+    await page.keyboard.press('Enter');
+    await expect(assetsButton).toHaveAttribute('aria-expanded', 'true');
+    await dialog.getByRole('checkbox', { name: /An asset was checked in/ }).check();
+    await expect(assetsButton).toContainText('1 of 5');
+    await expect(assets.getByRole('checkbox', { name: 'All of Assets' })).toHaveAttribute(
+      'aria-checked',
+      'mixed',
+    );
+    await assets.getByRole('checkbox', { name: 'All of Assets' }).check();
+    await expect(assetsButton).toContainText('5 of 5');
+    await dialog.getByRole('button', { name: 'Select all' }).click();
+    await expect(dialog.getByText('8 chosen')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Clear all' }).click();
+    await expect(dialog.getByText('0 chosen')).toBeVisible();
+
+    // codes: off by default, a tooltip on the label, on with the toggle and remembered
+    await expect(dialog.getByTitle('asset.checked_in')).toBeVisible();
+    await dialog.getByRole('checkbox', { name: 'Show event codes' }).check();
+    await expect(dialog.getByText('asset.checked_in', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('at.webhooks.showCodes'))).toBe('1');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Add endpoint' }).click();
+    await expect(
+      page
+        .getByRole('dialog', { name: 'Add webhook endpoint' })
+        .getByRole('checkbox', { name: 'Show event codes' }),
+    ).toBeChecked();
   });
 
   test('the seeded log shows a failed delivery with its 8 attempts and its successful replay', async ({

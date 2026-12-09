@@ -23,9 +23,34 @@ async function addEndpoint(page: Page): Promise<void> {
   await dialog
     .getByLabel(/^Endpoint URL/)
     .fill('https://integrations.example-helpdesk-provider.com/inbound/asset-tracker/v1/events');
+  await dialog.getByRole('button', { name: /^Assets/ }).click();
   await dialog.getByRole('checkbox', { name: /An asset was checked out/ }).click();
   await dialog.getByRole('button', { name: 'Add endpoint' }).click();
   await expect(page.getByTestId('webhook-secret')).toBeVisible();
+}
+
+/** The add dialog with Assets open, two events chosen and the event codes shown. */
+async function openPickerExpanded(page: Page): Promise<void> {
+  await gotoApp(page, '/settings/webhooks');
+  await settled(page);
+  await page.getByRole('button', { name: 'Add endpoint' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add webhook endpoint' });
+  await dialog.getByRole('button', { name: /^Assets/ }).click();
+  await dialog.getByRole('checkbox', { name: /An asset was checked out/ }).click();
+  await dialog.getByRole('checkbox', { name: /An asset was checked in/ }).click();
+  await dialog.getByRole('checkbox', { name: 'Show event codes' }).click();
+  await expect(dialog.getByText('asset.checked_in', { exact: true })).toBeVisible();
+}
+
+/** The edit dialog of an endpoint with events: its groups open. */
+async function openEditPicker(page: Page): Promise<void> {
+  await openHelpdesk(page);
+  await page.getByRole('button', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit webhook endpoint' });
+  await expect(dialog.getByRole('button', { name: /^Loans/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
 }
 
 async function openHelpdesk(page: Page): Promise<void> {
@@ -55,6 +80,8 @@ const SCENARIOS: Scenario[] = [
       await expect(dialog.getByText('Choose at least one event.')).toBeVisible();
     },
   },
+  { name: 'webhooks: add dialog with Assets open and codes shown', open: openPickerExpanded },
+  { name: 'webhooks: edit dialog with its groups open', open: openEditPicker },
   {
     name: 'webhooks: secret shown once',
     open: addEndpoint,

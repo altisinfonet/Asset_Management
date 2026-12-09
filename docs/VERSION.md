@@ -90,6 +90,12 @@ provider in development and tests only.
   ..." checkbox, the area name, a "2 of 6" or "None" summary and a chevron that opens the area's permissions), instead
   of one long two-column list. Permissions show plain labels only; the code is the tooltip, and "Show permission
   codes" (off by default, remembered in the browser) prints it under each label for developers. Web only.
+- **The same picker for webhook events** in Add / Edit endpoint (founder 2026-12-09): one row per group (Assets,
+  Licences, Stocktakes, Loans) with the tri-state box and a "2 of 5" / "None" summary, built from one shared component
+  with the API key picker. Groups start closed, except those that already have a chosen event (Edit shows the current
+  events at a glance). Events show their sentence; "Show event codes" (off by default, remembered in the browser)
+  prints `asset.created` and the like under it for developers writing the receiver. Select all, Clear all, the
+  "N chosen" count and "Choose at least one." stay. Web only.
 - An organisation with a plan gets its plan's API rate (ED-75: its own limit first, then the plan's, then
   `RATE_LIMIT_PER_MINUTE`).
 - The operator console counts active assets like the plans (retired and disposed ones no longer count).

@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ChoiceArea, readStoredFlag, writeStoredFlag } from '@/components/ui/choice-area';
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,7 @@ import { getApi, type UiError } from '@/lib/api';
 import { uiErrorText } from '@/lib/error-text';
 import {
   EVENT_GROUPS,
+  type EventGroup,
   WEBHOOK_EVENTS,
   eventGroup,
   webhookKeys,
@@ -30,6 +32,9 @@ import {
   type WebhookEndpointWithSecret,
 } from '@/lib/webhooks/api';
 import { SecretOnce, eventText } from './webhook-parts';
+
+/** The "Show event codes" choice is remembered in this browser under this key. */
+const SHOW_CODES_KEY = 'at.webhooks.showCodes';
 
 interface FieldErrors {
   url?: string;
@@ -90,6 +95,8 @@ export function EndpointDialog({
   const [url, setUrl] = useState('');
   const [description, setDescription] = useState('');
   const [events, setEvents] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<ReadonlySet<EventGroup>>(new Set());
+  const [showCodes, setShowCodes] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<UiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -101,6 +108,15 @@ export function EndpointDialog({
     setUrl(endpoint?.url ?? '');
     setDescription(endpoint?.description ?? '');
     setEvents(new Set(endpoint?.events ?? []));
+    // the groups that already have a chosen event start open: Edit shows the current events at a glance
+    setExpanded(
+      new Set(
+        (endpoint?.events ?? [])
+          .map(eventGroup)
+          .filter((group): group is EventGroup => group !== null),
+      ),
+    );
+    setShowCodes(readStoredFlag(SHOW_CODES_KEY));
     setErrors({});
     setFormError(null);
     setBusy(false);
@@ -116,11 +132,13 @@ export function EndpointDialog({
     }
   };
 
-  const toggle = (type: string, on: boolean) => {
+  const toggle = (types: readonly string[], on: boolean) => {
     setEvents((old) => {
       const next = new Set(old);
-      if (on) next.add(type);
-      else next.delete(type);
+      for (const type of types) {
+        if (on) next.add(type);
+        else next.delete(type);
+      }
       return next;
     });
   };
@@ -244,48 +262,68 @@ export function EndpointDialog({
                   {t('webhooks.form.events')}
                   <span className="ml-1 font-normal text-muted">{t('common.required')}</span>
                 </legend>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                   <p id="webhook-events-hint" className="text-sm text-muted">
                     {t('webhooks.form.eventsHint')}
                   </p>
-                  <Button size="sm" variant="link" onClick={() => setEvents(new Set(available))}>
+                  <Checkbox
+                    checked={showCodes}
+                    onCheckedChange={(v) => {
+                      setShowCodes(v === true);
+                      writeStoredFlag(SHOW_CODES_KEY, v === true);
+                    }}
+                    label={
+                      <span className="text-sm text-muted">{t('webhooks.form.showCodes')}</span>
+                    }
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" onClick={() => setEvents(new Set(available))}>
                     {t('webhooks.form.selectAll')}
                   </Button>
                   <Button size="sm" variant="link" onClick={() => setEvents(new Set())}>
                     {t('webhooks.form.clearAll')}
                   </Button>
+                  <span className="text-sm text-muted" aria-live="polite">
+                    {t('webhooks.form.selected', { count: events.size })}
+                  </span>
                 </div>
-                {EVENT_GROUPS.map((group) => {
-                  const types = available.filter((type) => eventGroup(type) === group);
-                  if (types.length === 0) return null;
-                  return (
-                    <div key={group} className="flex flex-col gap-1.5">
-                      <h3 className="text-sm font-semibold text-text">
-                        {t(`webhooks.groups.${group}`)}
-                      </h3>
-                      <ul className="flex flex-col gap-1.5">
-                        {types.map((type) => (
-                          <li key={type}>
-                            <Checkbox
-                              checked={events.has(type)}
-                              onCheckedChange={(v) => toggle(type, v === true)}
-                              labelClassName="items-start"
-                              className="mt-1"
-                              label={
-                                <span className="flex flex-col">
-                                  <span>{eventText(t, type)}</span>
-                                  <span className="font-tag text-sm break-all text-muted">
-                                    {type}
-                                  </span>
-                                </span>
-                              }
-                            />
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })}
+                <ul className="min-w-0 divide-y divide-border overflow-hidden rounded-lg border border-border">
+                  {EVENT_GROUPS.map((group) => {
+                    const types = available.filter((type) => eventGroup(type) === group);
+                    if (types.length === 0) return null;
+                    const groupName = t(`webhooks.groups.${group}`);
+                    return (
+                      <ChoiceArea
+                        key={group}
+                        data-testid={`webhook-group-${group}`}
+                        name={groupName}
+                        options={types.map((type) => ({
+                          value: type,
+                          label: eventText(t, type),
+                          code: type,
+                        }))}
+                        chosen={events}
+                        expanded={expanded.has(group)}
+                        showCodes={showCodes}
+                        selectAllLabel={t('webhooks.form.selectGroup', { group: groupName })}
+                        noneLabel={t('webhooks.form.groupNone')}
+                        countLabel={(n, total) =>
+                          t('webhooks.form.groupCount', { chosen: n, total })
+                        }
+                        onExpandedChange={(on) =>
+                          setExpanded((old) => {
+                            const next = new Set(old);
+                            if (on) next.add(group);
+                            else next.delete(group);
+                            return next;
+                          })
+                        }
+                        onToggle={toggle}
+                      />
+                    );
+                  })}
+                </ul>
                 {errors.events ? (
                   <p id="webhook-events-error" role="alert" className="text-sm text-danger-text">
                     {errors.events}

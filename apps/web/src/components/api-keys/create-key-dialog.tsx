@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { readStoredFlag, writeStoredFlag } from '@/components/ui/choice-area';
 import {
   Dialog,
   DialogContent,
@@ -32,23 +33,8 @@ import { KeySecretOnce, PermissionAreaRow } from './api-key-parts';
 const EXPIRY_CHOICES: ReadonlyArray<number | null> = [30, 90, 365, null];
 const DEFAULT_EXPIRY = 90;
 const DAY_MS = 24 * 60 * 60_000;
+/** The "Show permission codes" choice is remembered in this browser under this key. */
 const SHOW_CODES_KEY = 'at.apiKeys.showCodes';
-
-/** The "Show permission codes" choice, remembered in this browser (storage may be blocked). */
-const readShowCodes = (): boolean => {
-  try {
-    return window.localStorage.getItem(SHOW_CODES_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-const writeShowCodes = (on: boolean): void => {
-  try {
-    window.localStorage.setItem(SHOW_CODES_KEY, on ? '1' : '0');
-  } catch {
-    // storage unavailable: the choice lasts for this visit
-  }
-};
 
 interface FieldErrors {
   name?: string;
@@ -100,7 +86,7 @@ export function CreateKeyDialog({
     setExpiry(DEFAULT_EXPIRY);
     setScopes(new Set());
     setExpanded(new Set());
-    setShowCodes(readShowCodes());
+    setShowCodes(readStoredFlag(SHOW_CODES_KEY));
     setErrors({});
     setFormError(null);
     setBusy(false);
@@ -241,7 +227,7 @@ export function CreateKeyDialog({
                     checked={showCodes}
                     onCheckedChange={(v) => {
                       setShowCodes(v === true);
-                      writeShowCodes(v === true);
+                      writeStoredFlag(SHOW_CODES_KEY, v === true);
                     }}
                     label={
                       <span className="text-sm text-muted">{t('apiKeys.form.showCodes')}</span>

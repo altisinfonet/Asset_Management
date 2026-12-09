@@ -16,7 +16,8 @@ import { startSession } from './handlers';
 /**
  * Mock of plans and self-service sign-up (ED-77, ED-78; openapi `getOrganisationPlan`,
  * `checkoutOrganisationPlan`, `getSignupStatus`, `signUp`, `resendSignupVerification`, `verifySignup`,
- * `requestSignupApproval`, `checkoutSignup`). Every organisation is on Beta (no limit, no warning) unless
+ * `requestSignupApproval`, `checkoutSignup`). The mock organisation is on Pro, like the demo organisations of
+ * the seed (ED-77: there is no exemption; Free has no site limits, which the demo data uses), unless
  * a test or the developer sets a plan in `localStorage['at-mock-plan']`:
  *
  *   { "plan": { "key": "free", "payment": "none", "assetsInUse": 232 } }   Free, 232 of 250 (the 90 % warning)
@@ -96,8 +97,7 @@ const DEFINITIONS: Record<
   free: { name: 'Free', assets: 250, licenses: 25, api: 60 },
   starter: { name: 'Starter', assets: 500, licenses: null, api: 120 },
   pro: { name: 'Pro', assets: 2500, licenses: null, api: 600 },
-  enterprise: { name: 'Enterprise', assets: 10000, licenses: null, api: 600 },
-  beta: { name: 'Beta', assets: null, licenses: null, api: null },
+  enterprise: { name: 'Enterprise', assets: 10000, licenses: null, api: null },
 };
 
 const CORE = [
@@ -138,7 +138,7 @@ export function activeAssets(): number {
 }
 
 function currentPlan(): MockPlan {
-  return load().plan ?? { key: 'beta', payment: 'none' };
+  return load().plan ?? { key: 'pro', payment: 'none' };
 }
 
 function assetLimit(plan: MockPlan): number | null {
@@ -160,7 +160,7 @@ export function planView(): OrganisationPlan {
   ).length;
   const licenses = licenseData().licenses.filter((l) => !l.archived_at).length;
   const limit = assetLimit(plan);
-  const payment = plan.payment ?? (plan.key === 'free' || plan.key === 'beta' ? 'none' : 'card');
+  const payment = plan.payment ?? (plan.key === 'free' ? 'none' : 'card');
   const warnings: OrganisationPlan['warnings'] = [];
   if (limit !== null) {
     if (active >= limit) warnings.push('assets_at_limit');
@@ -192,7 +192,7 @@ export function planView(): OrganisationPlan {
       integrations: true,
       audit_log: true,
     },
-    features: { location_scoping: all, saml: plan.key === 'enterprise' || plan.key === 'beta' },
+    features: { location_scoping: all, saml: plan.key === 'enterprise' },
     addons: [],
     api_requests_per_minute: def.api,
     contract:

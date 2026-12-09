@@ -798,7 +798,8 @@ founder.
   [21](guides/21-plans-and-billing.md), [22](guides/22-sign-up.md).
 - **Plans:** one plan table in code (Free 250 active assets and 25 licences, Starter 500 with site limits, Pro 2,500 with
   the SAML add-on, Enterprise by agreement; unlimited users and every module on every plan; API 60 / 120 / 600), a plan
-  row per organisation in the control plane; no row = **Beta** (no limit: the Cloud beta and the demo data, unchanged).
+  row per organisation in the control plane; no row = **Free** (no exemption: every organisation starts on Free and an
+  operator sets another plan; the demo seed puts the demo organisations on Pro). No price is shown until F-23.
 - **The meter:** retired, disposed and archived assets never count; at the limit adding is refused (`403
   plan-limit-reached`, "Your plan allows 250 active assets. Retire assets or upgrade.") on every path that adds (form,
   clone, receipts, restore, out of Retired, imports and Snipe-IT as a whole); reads, export, check-out and check-in,
@@ -844,8 +845,8 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
       (M6; register the domain and an `@assettracker` npm organisation then); the 12-month deprecation promise holds from 0.5.5.
 - [ ] Plans (ED-77), built as recommended: every v1 module on every plan, the plans differing in active assets
       (250 / 500 / 2,500 / Enterprise by agreement), Free 25 licences, site limits from Starter, SAML on Enterprise or the
-      Pro add-on, API 60 / 120 / 600; the beta organisations stay on Beta until the launch, then get a plan in the
-      console; a hard limit on every plan for now (soft limit on paid plans with the payment provider); 14 days of grace,
+      Pro add-on, API 60 / 120 / 600; every organisation starts on Free (no Beta exemption, decided 2026-12-09), so give
+      each design partner its plan in the console before the update reaches the Cloud; a hard limit on every plan for now (soft limit on paid plans with the payment provider); 14 days of grace,
       reminders 30 and 7 days before a contract ends. Run the [M6 checklist](acceptance/m6-checklist.md) 0.6.1.
 - [ ] Self-service sign-up (ED-78), built as recommended: no CAPTCHA (honeypot, timing check, daily limits); the daily
       limits 20 per address, 5 mails per email, 3 organisations per email, 5 per address; `SIGNUP_ENABLED` off in

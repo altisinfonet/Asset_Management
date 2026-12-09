@@ -127,7 +127,7 @@ test.describe('operator console', () => {
     await page.getByRole('button', { name: 'Plan of Initech Labs' }).click();
     const dialog = page.getByRole('dialog', { name: 'Plan of Initech Labs' });
     await expect(dialog.getByTestId('plan-effective')).toHaveText(
-      'Now in force: Beta, no asset limit',
+      'Now in force: Free, up to 250 active assets',
     );
     await choose(page, /^Plan/, 'Enterprise');
     await choose(page, /^How it is paid/, 'Invoiced by us');

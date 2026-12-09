@@ -11441,7 +11441,7 @@
                 }
               ]
             },
-            "description": "The plan as set by an operator, sign-up or checkout (an organisation with none is on `beta`), and what it gives now.",
+            "description": "The plan as set by an operator, sign-up or checkout (an organisation with none is on `free`), and what it gives now.",
             "auth": {
               "type": "noauth"
             }

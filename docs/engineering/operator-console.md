@@ -109,7 +109,8 @@ again.
   0.6.1 only archived assets were left out). **Users**: login accounts not archived (invited, active or disabled).
 - The counts are taken by the server inside each organisation and stored as numbers; they are refreshed when they are
   older than a minute (the list shows when they were counted). The console never reads the rows themselves.
-- **Plan** (ED-77, 0.6.1): the plan as set (Free, Starter, Pro, Enterprise, or Beta for an organisation without one),
+- **Plan** (ED-77, 0.6.1): the plan as set (Free, Starter, Pro, Enterprise; an organisation without one is on Free: every
+  organisation starts on Free, an operator sets another plan),
   how it is paid, the contract end, and **Lapsed** once a contract ended and its grace passed (the Free limits apply).
 
 - **Activation** (M4-TOPS-03, ED-60): the set-up guide's status (in progress, finished, hidden, not offered) and the

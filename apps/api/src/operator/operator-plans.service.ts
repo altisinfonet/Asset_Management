@@ -110,7 +110,7 @@ export class OperatorPlansService {
     const e = this.resolve(tenantId, row);
     return {
       organisation_id: tenantId,
-      plan_key: (row && isPlanKey(row.plan_key) ? row.plan_key : 'beta') as PlanKey,
+      plan_key: (row && isPlanKey(row.plan_key) ? row.plan_key : 'free') as PlanKey,
       payment: e.payment,
       asset_limit: row?.asset_limit ?? null,
       user_limit: row?.user_limit ?? null,
@@ -164,14 +164,14 @@ export class OperatorPlansService {
       errors.push({
         pointer: '/payment',
         message:
-          'Only Starter and Pro are paid by card; Enterprise is invoiced, Free and Beta cost nothing.',
+          'Only Starter and Pro are paid by card; Enterprise is invoiced, Free costs nothing.',
         code: 'invalid',
       });
     }
-    if (body.payment === 'invoiced' && ['free', 'beta'].includes(body.plan_key)) {
+    if (body.payment === 'invoiced' && body.plan_key === 'free') {
       errors.push({
         pointer: '/payment',
-        message: 'Free and Beta cost nothing: choose "none".',
+        message: 'Free costs nothing: choose "none".',
         code: 'invalid',
       });
     }
@@ -220,7 +220,7 @@ export class OperatorPlansService {
             tenantId,
             client: info,
             detail: {
-              before: before ? auditView(before) : { plan_key: 'beta' },
+              before: before ? auditView(before) : { plan_key: 'free', plan_row: false },
               after: auditView(after),
             },
           },

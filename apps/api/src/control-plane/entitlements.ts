@@ -19,8 +19,8 @@ export interface Plan {
   name: string;
 }
 
-/** Placeholder plan of the Cloud beta (plan decision 29): every module on, no limit. No plan row = beta. */
-export const BETA_PLAN: Plan = { key: 'beta', name: PLANS.beta.name };
+/** The plan of an organisation without a plan row (founder decision 2026-12-09: no exemption, Free). */
+export const DEFAULT_PLAN: Plan = { key: 'free', name: PLANS.free.name };
 
 /**
  * An organisation's plan settings as stored in `identity.tenant_plan` (migration 0510): only what the tenant role may
@@ -44,7 +44,7 @@ export interface Entitlements {
   /** The plan as set (differs from `plan` only when the contract lapsed). */
   configuredPlan: Plan;
   payment: PaymentWay;
-  /** Whether the organisation has a plan row at all (false = beta by default). */
+  /** Whether the organisation has a plan row at all (false = Free by default). */
   hasPlanRow: boolean;
   modules: Record<ModuleKey, boolean>;
   features: Record<FeatureKey, boolean>;
@@ -84,7 +84,8 @@ const isoDate = (d: Date | null): string | null => (d ? d.toISOString().slice(0,
 
 /**
  * The pure rule (M6-BILL-02, M6-BILL-04, ED-77): what an organisation gets from its plan row (or none) at `now`.
- *  - no row: Beta (every module, no limit), the Cloud beta and every organisation created before plans;
+ *  - no row: Free (founder decision 2026-12-09: no exemption; every organisation created before plans, by the CLI,
+ *    the seed or the operator console, until an operator sets another plan);
  *  - the plan's definition (src/control-plane/plans.ts), its limits replaced by the operator's overrides, its
  *    features widened by the add-ons the plan takes;
  *  - a contract whose end (inclusive) plus the grace (`grace_days`, else `defaultGraceDays`) has passed: the Free
@@ -99,18 +100,18 @@ export function resolveEntitlements(
   defaultGraceDays: number,
 ): Entitlements {
   if (!row || !isPlanKey(row.plan_key)) {
-    const beta = PLANS.beta;
+    const free = PLANS.free;
     return {
       tenantId,
-      plan: BETA_PLAN,
-      configuredPlan: BETA_PLAN,
+      plan: DEFAULT_PLAN,
+      configuredPlan: DEFAULT_PLAN,
       payment: 'none',
       hasPlanRow: false,
-      modules: { ...beta.modules },
-      features: { ...beta.features },
+      modules: { ...free.modules },
+      features: { ...free.features },
       addons: [],
-      limits: { ...beta.limits },
-      apiRequestsPerMinute: beta.apiRequestsPerMinute,
+      limits: { ...free.limits },
+      apiRequestsPerMinute: free.apiRequestsPerMinute,
       contract: null,
       inGrace: false,
       lapsed: false,
@@ -186,7 +187,7 @@ export function resolveEntitlements(
   };
 }
 
-/** Stub kept for unit tests: all modules on, no limits (what every organisation had before M6). */
+/** Stub for tests that need no database: every organisation on Free (as without a plan row). */
 export class AllModulesOnEntitlementSource implements EntitlementSource {
   async entitlementsFor(tenantId: string): Promise<Entitlements> {
     return resolveEntitlements(tenantId, null, new Date(), 14);

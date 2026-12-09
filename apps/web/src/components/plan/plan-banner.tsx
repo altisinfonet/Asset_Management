@@ -127,7 +127,7 @@ export function planWarningLines(
 /**
  * The plan banner at the top of every app page (ED-77): the most important warning of the plan, with
  * a link to Settings > Plan and billing for the people who may change the plan. Nothing when the plan
- * has no warning (every Beta organisation) or could not be read.
+ * has no warning or could not be read.
  */
 export function PlanBanner() {
   const { t, formatNumber, formatDate } = useI18n();

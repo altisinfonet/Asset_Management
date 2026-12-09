@@ -160,7 +160,6 @@ export const planMessages = {
       starter: 'Starter',
       pro: 'Pro',
       enterprise: 'Enterprise',
-      beta: 'Beta',
     },
     assetLimit: 'Active-asset limit',
     assetLimitHint: "Leave blank for the plan's own limit.",

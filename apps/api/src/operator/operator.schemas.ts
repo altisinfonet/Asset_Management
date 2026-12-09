@@ -51,7 +51,7 @@ export type AuditListQuery = z.infer<typeof auditListQuery>;
 const isoDay = z.iso.date();
 export const planUpdateSchema = z
   .object({
-    plan_key: z.enum(['free', 'starter', 'pro', 'enterprise', 'beta']),
+    plan_key: z.enum(['free', 'starter', 'pro', 'enterprise']),
     payment: z.enum(['card', 'invoiced', 'none']),
     asset_limit: z.number().int().min(0).max(10_000_000).nullable().optional(),
     user_limit: z.number().int().min(1).max(1_000_000).nullable().optional(),

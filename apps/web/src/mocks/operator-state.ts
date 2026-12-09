@@ -35,7 +35,7 @@ export interface MockOperatorOrganisation {
   };
 }
 
-/** M6-BILL-05 (ED-77): the plan an operator set (absent: Beta). */
+/** M6-BILL-05 (ED-77): the plan an operator set (absent: Free). */
 export type MockOperatorPlan = Omit<
   components['schemas']['OperatorPlanDetail'],
   'effective' | 'organisation_id'

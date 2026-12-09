@@ -4018,7 +4018,7 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   `--env-file` every time, `down -v` at the end); PostgreSQL 18 and PgBouncer 1.26 of the compose file.
 - **How it was verified:**
   - **Unit** (`src/control-plane/entitlements.test.ts`, `src/billing/billing.test.ts`): the plan table against the plan
-    docs (limits, unlimited users, every module on every plan, site limits from Starter, SAML), Beta without a row, the
+    docs (limits, unlimited users, every module on every plan, site limits from Starter, SAML), Free without a row (no exemption), no price set (F-23), the
     **parity matrix** (Free, Starter, Pro, Enterprise each reached by a card plan, an invoiced plan and a plain row give
     identical modules, features, limits and API rate), overrides and add-ons (an add-on the plan does not take is
     ignored), the contract (in force through the end day, the grace, then Free with the overrides dropped; the
@@ -4028,8 +4028,8 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
     refused when `NODE_ENV=production`). `route-rules.test.ts`: every route's `@PlanModule` equals the contract's
     `x-plan-module` (75 operations). The role-matrix and route-rules expectations list the new public, signed-in and
     operator operations.
-  - **E2E** `test/billing/plans.e2e.test.ts` (direct and through PgBouncer): Beta without a row (no limit, the
-    placeholder checkout, every module); the **parity matrix** on the live API: Starter by the fake card checkout and
+  - **E2E** `test/billing/plans.e2e.test.ts` (direct and through PgBouncer): Free without a row (250 active assets,
+    25 licences, the placeholder checkout, every module); the **parity matrix** on the live API: Starter by the fake card checkout and
     Starter invoiced by the operator answer the same 17 checks at 500 active assets (create below and to the limit,
     clone of two refused at one place left, the over-limit create refused with the exact sentence and extension
     members, usage and `assets_at_limit`, reads, check-out and check-in, an export, retiring frees a place, out of
@@ -4065,6 +4065,18 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   the row back) failed with `42501`: the funnel is written with a plain `INSERT`. The contract job counted "6 days" for a
   contract ending in 5 (it measured to the end of the end day): days are now counted to the end date. The dashboard is
   never gated by the reports module (the home page must always open).
+- **Review of 2026-12-09 and founder decision of the same day:** (1) no invented prices: every plan's `price` is
+  `null` until F-23 and the screens show none (unit tests on the table and the billing page); (2) the plan mock is
+  consistent (Free 232 of 250, the 90 % warning at 225; the refusal names the plan's limit, never the count in use);
+  (3) the asset form shows one message about the limit (the banner steps aside while a plan refusal is on the page;
+  mock e2e); (4) **no Beta exemption**: the plan `beta` is gone, an organisation without a plan row is on **Free**,
+  operator-created ones too; the demo seed gives Acme and Globex **Pro** (seeded: 190 active assets and 13 licences
+  each, within Free, but the demo shows site limits and the real-stack browser tests create location-scoped roles and
+  keep adding assets); the e2e fixtures (`createTenant`) give their organisations an explicit Enterprise plan with an
+  active-asset override through the plan table (`setTestPlan`), the plan suites set the plan they test (no row, Free,
+  card, invoiced); the nightly perf seed gives its organisations Enterprise with an override; Enterprise's API rate is
+  by agreement (the organisation's own limit, else `RATE_LIMIT_PER_MINUTE`). Every suite re-run afterwards (results
+  above).
 - **Open:** the payment provider (F-17) and with it the soft limit on paid plans, proration, dunning and tax
   (M6-BILL-01, M6-BILL-03); audit retention by plan (ED-77 question 4); the Pro trial.
 

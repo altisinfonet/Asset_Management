@@ -179,7 +179,7 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
     }
   };
 
-  const offers = plan.offers.filter((o) => o.key !== 'beta');
+  const offers = plan.offers;
   return (
     <section
       aria-labelledby="plan-upgrade"

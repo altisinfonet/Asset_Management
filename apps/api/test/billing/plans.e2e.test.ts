@@ -206,18 +206,18 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
 
   // --------------------------------------------------------------------------------- the plan page
 
-  it('an organisation without a plan row is on Beta: no limit, every module, the placeholder checkout', async () => {
-    const t = await createTenant(app, tenancy, 'PlanBeta');
+  it('an organisation without a plan row is on Free (no exemption): its limits, every module, the placeholder checkout', async () => {
+    const t = await createTenant(app, tenancy, 'PlanDefault', { plan: 'none' });
     const res = await t.admin.get('/v1/plan');
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body).toMatchObject({
-      plan: { key: 'beta', name: 'Beta' },
+      plan: { key: 'free', name: 'Free' },
       payment: 'none',
       managed_by_account_manager: false,
       checkout_available: true,
       checkout_placeholder: true,
-      limits: { assets: null, users: null, licenses: null },
+      limits: { assets: 250, users: null, licenses: 25 },
       usage: { active_assets: 0, users: 1, licenses: 0 },
       warnings: [],
       contract: null,
@@ -244,7 +244,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
 
   describe('parity matrix: the same plan behaves the same from every source (M6-BILL-04)', () => {
     it('Starter by card (fake checkout) and Starter invoiced by the operator: identical limits and features', async () => {
-      const card = await createTenant(app, tenancy, 'ParityCard');
+      const card = await createTenant(app, tenancy, 'ParityCard', { plan: 'none' });
       const paid = await card.admin.post('/v1/plan/checkout', { plan: 'starter' });
       expect(paid.status).toBe(200);
       expect(paid.body).toMatchObject({
@@ -327,7 +327,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
   // ------------------------------------------------------------------- the 90 % warning, checkout
 
   it('warns from 90 % of the asset limit; the checkout refuses a smaller plan than the assets in use', async () => {
-    const t = await createTenant(app, tenancy, 'PlanWarn');
+    const t = await createTenant(app, tenancy, 'PlanWarn', { plan: 'none' });
     expect((await setPlan(t, { plan_key: 'free', payment: 'none' })).status).toBe(200);
     await fillTo(t, 224);
     expect((await t.admin.get('/v1/plan')).body.warnings).toEqual([]);
@@ -367,13 +367,14 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
   // ------------------------------------------------------------------ operator: the Plan action
 
   it('the Plan action: validated, audited before and after, shown in the organisation list', async () => {
-    const t = await createTenant(app, tenancy, 'PlanOperator');
+    const t = await createTenant(app, tenancy, 'PlanOperator', { plan: 'none' });
     const none = await op.get(`/v1/operator/organisations/${t.tenantId}/plan`);
     expect(none.status).toBe(200);
     expect(none.body).toMatchObject({
-      plan_key: 'beta',
+      plan_key: 'free',
       payment: 'none',
-      effective: { plan: { key: 'beta' } },
+      updated_at: null,
+      effective: { plan: { key: 'free' }, limits: { assets: 250 } },
     });
 
     const bad = await setPlan(t, {
@@ -426,7 +427,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
       'succeeded',
     ]);
     const done = entries.find((e: { outcome: string }) => e.outcome === 'succeeded');
-    expect(done.detail.before).toEqual({ plan_key: 'beta' });
+    expect(done.detail.before).toEqual({ plan_key: 'free', plan_row: false });
     expect(done.detail.after).toMatchObject({
       plan_key: 'enterprise',
       payment: 'invoiced',
@@ -592,7 +593,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
     }
   });
 
-  it("API keys get the plan's rate (Free 60 a minute); Beta keeps the server default", async () => {
+  it("API keys get the plan's rate (Free 60 a minute); Enterprise is by agreement", async () => {
     const t = await createTenant(app, tenancy, 'PlanRate');
     await setPlan(t, { plan_key: 'free', payment: 'none' });
     const key = await t.admin.post('/v1/api-keys', { name: 'Script', scopes: ['asset:read'] });
@@ -605,7 +606,11 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
     expect(res.status).toBe(200);
     expect(res.headers['ratelimit-limit']).toBe('60');
     expect((await t.admin.get('/v1/plan')).body.api_requests_per_minute).toBe(60);
-    const beta = await createTenant(app, tenancy, 'PlanRateBeta');
-    expect((await beta.admin.get('/v1/plan')).body.api_requests_per_minute).toBe(1_000_000);
+    // Enterprise (the test organisations' plan): by agreement, here the suite's server default
+    const enterprise = await createTenant(app, tenancy, 'PlanRateEnterprise');
+    expect((await enterprise.admin.get('/v1/plan')).body).toMatchObject({
+      plan: { key: 'enterprise' },
+      api_requests_per_minute: 1_000_000,
+    });
   });
 });

@@ -1,14 +1,14 @@
 -- 0510_plans [M6-BILL-02, M6-BILL-05; ED-77]: each organisation's plan in the control plane.
 --
 -- Until now every organisation was on the placeholder plan `beta` of the entitlements stub (M1-TEN-07): every module
--- on, no limit. From this migration an organisation MAY have a row here; without one it stays on `beta` (every
--- organisation created before plans, by the CLI, the seed or the operator console of the beta), so nothing changes
--- for them until an operator gives them a plan. The plan DEFINITIONS (limits and modules per plan) are not data:
+-- on, no limit. There is no such exemption any more (founder decision 2026-12-09): from this migration every
+-- organisation is on a plan, and one WITHOUT a row here is on **Free** (every organisation created before plans, by the
+-- CLI, the seed or the operator console, and every new one) until an operator sets another plan with the Plan action. The plan DEFINITIONS (limits and modules per plan) are not data:
 -- they live in one place in the code (src/control-plane/plans.ts); this table holds only what differs per
 -- organisation:
---   - `plan_key`: free, starter, pro, enterprise, or beta (unlimited, the Cloud beta until the launch);
+--   - `plan_key`: free, starter, pro, enterprise;
 --   - `payment`: how it is paid: `card` (self-service through the payment provider), `invoiced` (by us, a quote and an
---     invoice or purchase order: decision 31), `none` (Free, beta);
+--     invoice or purchase order: decision 31), `none` (Free, or a plan given without payment);
 --   - limit overrides (`asset_limit`, `user_limit`; null = the plan's own) and add-ons (`saml`);
 --   - the contract (`contract_start`, `contract_end`, `grace_days`; null grace = PLAN_GRACE_DAYS): after the end
 --     without renewal, and the grace, the organisation gets the Free limits (worked out on every read, never by a
@@ -32,7 +32,7 @@
 
 create table identity.tenant_plan (
   tenant_id         uuid primary key references identity.tenant_directory (tenant_id),
-  plan_key          text not null check (plan_key in ('free','starter','pro','enterprise','beta')),
+  plan_key          text not null check (plan_key in ('free','starter','pro','enterprise')),
   payment           text not null default 'none' check (payment in ('card','invoiced','none')),
   asset_limit       integer check (asset_limit is null or asset_limit between 0 and 10000000),
   user_limit        integer check (user_limit is null or user_limit between 1 and 1000000),
@@ -54,7 +54,7 @@ create table identity.tenant_plan (
 create index tenant_plan_signup_email_idx on identity.tenant_plan (signup_email) where signup_email is not null;
 create index tenant_plan_contract_end_idx on identity.tenant_plan (contract_end) where contract_end is not null;
 comment on table identity.tenant_plan is
-  'non-tenant: control-plane plan of an organisation (plan, payment way, overrides, add-ons, contract); no row = beta; read before and during tenant work like the directory (ED-77)';
+  'non-tenant: control-plane plan of an organisation (plan, payment way, overrides, add-ons, contract); no row = Free; read before and during tenant work like the directory (ED-77)';
 comment on column identity.tenant_plan.asset_limit is
   'Override of the plan''s active-asset limit; null = the plan''s own (src/control-plane/plans.ts).';
 comment on column identity.tenant_plan.signup_email is

@@ -30,10 +30,10 @@ describe('plans and entitlements (ED-77)', () => {
     expect(PLANS.starter.limits).toEqual({ assets: 500, users: null, licenses: null });
     expect(PLANS.pro.limits).toEqual({ assets: 2500, users: null, licenses: null });
     expect(PLANS.enterprise.limits.assets).toBe(10000);
-    expect(PLANS.beta.limits).toEqual({ assets: null, users: null, licenses: null });
-    expect([PLANS.free, PLANS.starter, PLANS.pro].map((p) => p.apiRequestsPerMinute)).toEqual([
-      60, 120, 600,
-    ]);
+    expect(PLAN_KEYS).toEqual(['free', 'starter', 'pro', 'enterprise']);
+    expect(
+      [PLANS.free, PLANS.starter, PLANS.pro, PLANS.enterprise].map((p) => p.apiRequestsPerMinute),
+    ).toEqual([60, 120, 600, null]);
     // every module on every plan (no add-ons for core asset tracking; API and webhooks on every tier)
     for (const key of PLAN_KEYS) {
       expect(Object.values(PLANS[key].modules).every(Boolean), key).toBe(true);
@@ -49,12 +49,13 @@ describe('plans and entitlements (ED-77)', () => {
     for (const key of PLAN_KEYS) expect(PLANS[key].price, key).toBeNull();
   });
 
-  it('an organisation without a plan row is on Beta: every module, no limit (the Cloud beta, the demo data)', () => {
+  it('an organisation without a plan row is on Free: no exemption (founder decision 2026-12-09)', () => {
     const e = resolveEntitlements(T, null, NOW, 14);
-    expect(e.plan).toEqual({ key: 'beta', name: 'Beta' });
+    expect(e.plan).toEqual({ key: 'free', name: 'Free' });
     expect(e.hasPlanRow).toBe(false);
-    expect(e.limits).toEqual({ assets: null, users: null, licenses: null });
-    expect(e.apiRequestsPerMinute).toBeNull();
+    expect(e.limits).toEqual({ assets: 250, users: null, licenses: 25 });
+    expect(e.features).toEqual({ location_scoping: false, saml: false });
+    expect(e.apiRequestsPerMinute).toBe(60);
   });
 
   describe('parity matrix (M6-BILL-04): the same plan from every source gives the same entitlements', () => {

@@ -25,8 +25,8 @@ export async function readPlanRow(db: PlanReader, tenantId: string): Promise<Ten
  * transaction never waits for a second connection of its own pool), and kept per instance for
  * `ENTITLEMENTS_CACHE_SECONDS` (30 s): a change made on another instance shows within that time; one made on this
  * instance (the operator's Plan action, a checkout) is seen at once ({@link invalidate}). Only the row is cached; the
- * contract dates are evaluated against the clock on every call. Self-hosted (no rows) is always Beta: every module,
- * no limit, until the licence file (M4-LIC) supplies a source of its own behind the same interface.
+ * contract dates are evaluated against the clock on every call. An organisation without a row is on Free (no exemption,
+ * founder decision 2026-12-09); the Self-hosted licence file (M4-LIC) will supply a source of its own behind this interface.
  */
 @Injectable()
 export class DbEntitlementSource implements EntitlementSource {

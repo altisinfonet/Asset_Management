@@ -4634,11 +4634,11 @@ S_.Me.required.push('mfa_policy');
 // development and tests only), the operator's Plan action, approvals of a second Free organisation, the sign-up
 // funnel, and public sign-up with email verification. The plan definitions live in apps/api/src/control-plane/plans.ts.
 {
-  const PLAN_KEYS = ['free', 'starter', 'pro', 'enterprise', 'beta'];
+  const PLAN_KEYS = ['free', 'starter', 'pro', 'enterprise'];
   const MODULES = ['registry', 'custody', 'stocktake', 'maintenance', 'imports', 'reports', 'api_access', 'integrations', 'audit_log'];
   const FEATURES = ['location_scoping', 'saml'];
-  const PAYMENT = en(['card', 'invoiced', 'none'], { description: '`card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, Beta).' });
-  const planKey = (o = {}) => en(PLAN_KEYS, { description: '`free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement), `beta` (the Cloud beta: everything, no limits, until the launch).', ...o });
+  const PAYMENT = en(['card', 'invoiced', 'none'], { description: '`card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, or a plan given without payment).' });
+  const planKey = (o = {}) => en(PLAN_KEYS, { description: '`free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement). An organisation without a plan set is on `free` (there is no exemption).', ...o });
   const FORBIDDEN_CODES = ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive'];
   const ACCESS_CODES = ['forbidden', 'mfa-enrolment-required', 'tenant-inactive'];
   const opById = (id) => {
@@ -4747,9 +4747,9 @@ S_.Me.required.push('mfa_policy');
   S_.Problem.properties.checkout_available = bool({ description: 'Extension member of `403 second-free-organisation`: a paid plan can be chosen now (`POST /v1/signup/checkout`).' });
   doc.info.description = doc.info.description.replace(
     /## Rate limits\nPer organisation \(ED-75\): all API keys of an organisation together may make a number of requests per minute \(a fixed one-minute window; the installation default `RATE_LIMIT_PER_MINUTE`, 120 in the Cloud beta;/,
-    '## Rate limits\nPer organisation (ED-75): all API keys of an organisation together may make a number of requests per minute (a fixed one-minute window; the plan\'s rate (Free 60, Starter 120, Pro and Enterprise 600; ED-77), else the installation default `RATE_LIMIT_PER_MINUTE` (Beta);',
+    '## Rate limits\nPer organisation (ED-75): all API keys of an organisation together may make a number of requests per minute (a fixed one-minute window; the plan\'s rate (Free 60, Starter 120, Pro 600; ED-77), else for Enterprise its own limit or the installation default `RATE_LIMIT_PER_MINUTE`;',
   );
-  doc.info.description += '\n\n## Plans and limits (ED-77)\nEvery organisation has a plan (`GET /v1/plan`): Free (250 active assets, 25 software licences), Starter (500), Pro (2,500), Enterprise (by agreement), or Beta (no limits, the Cloud beta until the launch). Only active assets count: retired, disposed and archived assets never do. At the limit, adding active assets (create, clone, receipts, restore, a status out of Retired, imports, the Snipe-IT importer) is refused with `403 plan-limit-reached`; reading, exporting, checking in, retiring and archiving always work. A module or feature the plan does not include answers `403 plan-feature` (`x-plan-module` names an operation\'s module).';
+  doc.info.description += '\n\n## Plans and limits (ED-77)\nEvery organisation has a plan (`GET /v1/plan`): Free (250 active assets, 25 software licences), Starter (500), Pro (2,500), Enterprise (by agreement). Every organisation starts on Free; an operator sets another plan (there is no exemption). Only active assets count: retired, disposed and archived assets never do. At the limit, adding active assets (create, clone, receipts, restore, a status out of Retired, imports, the Snipe-IT importer) is refused with `403 plan-limit-reached`; reading, exporting, checking in, retiring and archiving always work. A module or feature the plan does not include answers `403 plan-feature` (`x-plan-module` names an operation\'s module).';
 
   // ---- operator console: the Plan action, second Free organisations, the funnel
   const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
@@ -4757,12 +4757,12 @@ S_.Me.required.push('mfa_policy');
   const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
   const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or the operator console is not enabled on this server.' };
   S_.OperatorPlan = obj({
-    key: planKey({ examples: ['beta'] }),
-    name: str({ examples: ['Beta'] }),
+    key: planKey({ examples: ['free'] }),
+    name: str({ examples: ['Free'] }),
     payment: PAYMENT,
     contract_end: ndate({ description: 'End of the contract (operator-managed plans), inclusive.' }),
     lapsed: bool({ description: 'The contract ended and its grace passed: the Free limits apply until the plan is renewed.' }),
-  }, ['key', 'name', 'payment', 'contract_end', 'lapsed'], { description: 'The organisation\'s plan as set (`key`); an organisation without one is on `beta` (created before plans, by the CLI, the seed or the console).' });
+  }, ['key', 'name', 'payment', 'contract_end', 'lapsed'], { description: 'The organisation\'s plan as set (`key`); an organisation without one is on `free` (every organisation starts on Free; an operator sets another plan).' });
   S_.OperatorPlanDetail = obj({
     organisation_id: uuid(),
     plan_key: planKey(),
@@ -4835,7 +4835,7 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/operator/organisations/{id}/plan', 'get', {
     tag: 'Operator', id: 'getOperatorOrganisationPlan', summary: 'An organisation\'s plan settings', params: [ID], extensions: OPERATOR,
-    description: 'The plan as set by an operator, sign-up or checkout (an organisation with none is on `beta`), and what it gives now.',
+    description: 'The plan as set by an operator, sign-up or checkout (an organisation with none is on `free`), and what it gives now.',
     problems: { 401: OP_401, 404: OP_404 },
     success: { 200: okResp(200, 'The plan settings.', S('OperatorPlanDetail'), { replay: false }) },
   });
@@ -4843,7 +4843,7 @@ S_.Me.required.push('mfa_policy');
     tag: 'Operator', id: 'setOperatorOrganisationPlan', summary: 'Set an organisation\'s plan (Plan action)', params: [ID], idem: 'none', extensions: OPERATOR,
     description: 'Sets the plan by hand (plan decision 31, M6-BILL-05): the plan, how it is paid (`card` / `invoiced` / `none`), limit overrides, add-ons, the contract dates and a note (invoice or PO number). The organisation sees the change within 30 seconds; an invoiced plan\'s billing page says "Your plan is managed by your account manager". Audited (`operator.organisation.plan_set`, with the settings before and after).',
     body: jsonBody(S('OperatorPlanUpdate'), true, { plan_key: 'pro', payment: 'invoiced', asset_limit: 4000, addons: ['saml'], contract_start: '2027-01-01', contract_end: '2027-12-31', note: 'PO 2026-118' }),
-    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation'], text: 'An add-on the plan does not take, a contract end before its start, `card` with a plan other than Starter or Pro, or `invoiced` with Free or Beta.' } },
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation'], text: 'An add-on the plan does not take, a contract end before its start, `card` with a plan other than Starter or Pro, or `invoiced` with Free.' } },
     success: { 200: okResp(200, 'The new plan settings.', S('OperatorPlanDetail'), { replay: false }) },
   });
   addOp('/v1/operator/signup-approvals', 'get', {

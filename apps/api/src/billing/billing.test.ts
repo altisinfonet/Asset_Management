@@ -31,10 +31,17 @@ describe('billing (ED-77)', () => {
       'assets_at_limit',
       'licenses_at_limit',
     ]);
-    const beta = resolveEntitlements(T, null, NOW, 14);
-    expect(
-      planWarnings(beta, { active_assets: 1_000_000, users: 900, licenses: 900 }, NOW),
-    ).toEqual([]);
+    const unlimited = resolveEntitlements(
+      T,
+      { ...free, plan_key: 'enterprise', payment: 'invoiced', asset_limit: null },
+      NOW,
+      14,
+    );
+    // Enterprise by agreement has an asset limit (10,000); only the users are unlimited
+    expect(unlimited.limits.users).toBeNull();
+    expect(planWarnings(unlimited, { active_assets: 100, users: 900, licenses: 900 }, NOW)).toEqual(
+      [],
+    );
   });
 
   it('warns 30 days before a contract ends, then in the grace, then lapsed', () => {

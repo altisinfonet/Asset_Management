@@ -77,7 +77,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-74 | Outgoing webhooks (0.5.4, M5-HOOK-01..03, AUDIT B.72): endpoints with an event filter and an envelope-encrypted secret shown once (create, rotate; no Idempotency-Key), fan-out from the outbox relay in its transaction, `v1=` HMAC-SHA256 over `timestamp.body`, one job per attempt with 1 min x 5^n backoff (8 attempts, about 24 h), auto-pause with a notification, SSRF guard of ED-71 at save and on every connection (no redirects), `webhook_delivery` partitioned monthly (3 months), replay, rotation with an overlap (`v1=new,v1=old`); permission `webhook:manage` (org-only); six founder questions | M5 | migration 0420; contract tag Webhooks (13 operations), API.md, api-client, web mock; guide 18 |
 | ED-75 | API keys and rate limits (0.5.5, M5-API-01/02/06, AUDIT B.73): a key acts for its owner (the creator), its explicit permissions (no wildcards, never `apikey:manage`) cut down to the owner's at every request (lost permission `403`, inactive owner `401` = `disabled`), status and `missing_scopes` on read, last use written once a minute, create refuses an Idempotency-Key, at most 50 in use; per-organisation fixed one-minute window counted in an UNLOGGED PostgreSQL table on the sign-in pool (no Redis), `RATE_LIMIT_PER_MINUTE` (120; 0 = unlimited) or a per-organisation override set with the CLI, keys only (`RATE_LIMIT_SESSIONS` off), `RateLimit-*` and `429` + `Retry-After`; founder questions | M5 | migration 0440; contract `[M5-API-KEYS]`, API.md, api-client, web mock; guide 19 |
 | ED-76 | The complete API (0.5.5, M5-API-03..05, AUDIT B.74): the UI-API parity gate derives the web's actions from its typed-client calls (manifest `apps/web/src/lib/ui-actions.ts`, `scripts/ci/ui-api-parity.mjs` in the CI `check` job); every operation gets a generated example request and answer, a curl sample and every problem code a fix (`[M5-API-DOCS]` in gen.mjs); developer docs in `docs/developers/` (one home) with guide 20 as the entry for administrators; generated error catalogue, Postman collection (v2.1) and a self-contained HTML reference (Redocly, not published); the api-client publish-ready with an `apiKey` option (not published); a 12-month deprecation policy from 0.5.5; the conformance suite walks every operation from the contract's metadata with an explicit exemption list; six founder questions | M5 | no migration; contract: examples, `x-codeSamples`, `x-problem-codes.*.fix`, `info`, `listImportRows` limit 1-500; API.md, api-client; guide 20 |
-| ED-77 | Plans and entitlements (unreleased, in 0.6.1; M6-BILL-02/04/05, AUDIT B.77): one plan table in code (Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000 by agreement, Beta unlimited; every module on every plan; site limits from Starter; SAML Enterprise or the Pro add-on; API 60/120/600), a plan row per organisation in `identity.tenant_plan` (no row = Beta), the Free limits after a contract's end and grace, the active-asset meter (retired, disposed, archived never count) enforced in the transaction of every write that adds (never reads, export, check-in, retiring, archiving), `403 plan-limit-reached` / `plan-feature`, module flags (`@PlanModule`, `x-plan-module`), the operator's Plan action and daily contract job, the fake payment provider (dev and tests only) | M6 | migration 0510; contract `[M6-PLANS]`; settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`, `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS` |
+| ED-77 | Plans and entitlements (unreleased, in 0.6.1; M6-BILL-02/04/05, AUDIT B.77): one plan table in code (Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000 by agreement; no row = Free, no unlimited plan; every module on every plan; site limits from Starter; SAML Enterprise or the Pro add-on; API 60/120/600), a plan row per organisation in `identity.tenant_plan` (no row = Free), the Free limits after a contract's end and grace, the active-asset meter (retired, disposed, archived never count) enforced in the transaction of every write that adds (never reads, export, check-in, retiring, archiving), `403 plan-limit-reached` / `plan-feature`, module flags (`@PlanModule`, `x-plan-module`), the operator's Plan action and daily contract job, the fake payment provider (dev and tests only) | M6 | migration 0510; contract `[M6-PLANS]`; settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`, `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS` |
 | ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan or the operator's approval), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport | M6 | migration 0520; contract tag Sign-up; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
 
 ## ED-01. `person` is separate from `user_account`
@@ -3285,7 +3285,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 ## ED-77. Plans and entitlements: one plan table in code, a plan row per organisation, the active-asset meter, operator-set plans, a fake payment provider
 
 - **Context** (M6-BILL-02, M6-BILL-04, M6-BILL-05, decisions 8, 29, 31; unreleased, in 0.6.1, AUDIT B.77). Until now
-  every organisation was on the placeholder plan `beta` of the entitlements stub (M1-TEN-07): every module on, no limit.
+  every organisation was on the placeholder plan `beta` of the entitlements stub (M1-TEN-07): every module on, no limit;
+  that placeholder is gone (no exemption).
   The Cloud launch needs plans (Free 250, Starter 500, Pro 2,500, Enterprise by agreement, plan 8.2), the active-asset
   meter with its enforcement (M4-LIC-02 rules: a warning at 90 %, retired and disposed assets never count, never lock
   anybody out of their data), operator-set plans for invoiced customers (decision 31) and a seam for the payment
@@ -3297,13 +3298,18 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     From the plan docs: Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000
     (by agreement, an operator override), unlimited users on every plan, every module on every plan (no add-ons for core
     asset tracking; API and webhooks on every tier), API 60 / 120 / 600 requests a minute, limiting a person to a site
-    (location scoping) from Starter, SAML on Enterprise or as the `saml` add-on on Pro. `beta` = everything, no limit.
+    (location scoping) from Starter, SAML on Enterprise or as the `saml` add-on on Pro. **There is no unlimited plan**
+    (founder decision 2026-12-09: no Beta exemption; the plan `beta` of the stub is gone).
   - **A plan row per organisation** in the control plane (`identity.tenant_plan`, migration 0510): the plan key, how it
     is paid (`card` self-service, `invoiced` by us, `none`), limit overrides (active assets, users), add-ons, contract
     start and end (inclusive) and its grace days, a note (invoice or PO number), the sign-up email (decision 30, ED-78),
-    the payment provider's reference, the reminders sent. **No row = Beta**: the Cloud beta organisations and every
-    organisation created before plans (CLI, seed, operator console) stay unlimited until an operator gives them a plan,
-    so the demo data and every existing test run as before.
+    the payment provider's reference, the reminders sent. **No row = Free**: every organisation starts on the Free plan
+    and an operator sets another plan with the Plan action; that includes organisations created before plans (after the
+    migration every existing organisation is on Free until an operator sets its plan), by the CLI or the operator
+    console. The demo seed gives the demo organisations **Pro** through the same table (their data shows site limits,
+    which Free lacks, and the real-stack tests keep adding assets); the e2e fixtures give their test organisations an
+    explicit Enterprise plan with an active-asset override (`setTestPlan`), and the plan suites set the plan they test;
+    the nightly perf seed gives its two organisations Enterprise with an override.
   - **One rule** turns a row into entitlements (`resolveEntitlements`, pure): the plan's definition, its limits replaced
     by the overrides, its features widened by the add-ons it takes; after the contract end and its grace
     (`PLAN_GRACE_DAYS`, 14, or the organisation's own) the **Free limits and features** apply (overrides and add-ons
@@ -3334,7 +3340,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     location-scoped role assignment needs `location_scoping` (Starter and higher); assignments that exist are kept on
     every plan (a downgrade never widens anybody's access).
   - **The API rate** of an organisation (ED-75): its own limit (`cli tenant:api-limit`), else its plan's (Free 60,
-    Starter 120, Pro and Enterprise 600), else `RATE_LIMIT_PER_MINUTE` (Beta).
+    Starter 120, Pro 600; Enterprise by agreement), else `RATE_LIMIT_PER_MINUTE`.
   - **`GET /v1/plan`** for every signed-in principal (the 90 % banner and the locked menu items): the plan in force, the
     payment way, the limits, the warnings (`*_near_limit` from 90 %, `*_at_limit`, `contract_ending` within 30 days,
     `in_grace`, `lapsed`), modules, features, add-ons, the API rate, the plans on offer. The usage counts and the
@@ -3377,8 +3383,9 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      10,000 by default (set the agreed number as an override) / SAML included / API 600 (raise per contract with
      `tenant:api-limit`). Modules stay on everywhere; the module switch is ready if a later module (SAM Pro, FAM, CMMS,
      plan 13) is sold separately.
-  2. **The beta organisations.** Recommendation: keep them on `beta` (unlimited) until the launch, then the operator
-     gives each design partner a plan with the Plan action (suggested: Pro, `none` or `invoiced` at a price you agree with them, a
+  2. **Design partners and existing organisations** (founder decision 2026-12-09: no Beta exemption). Every
+     organisation is on Free until the operator sets its plan. Recommendation: before the update reaches the Cloud,
+     the operator gives each design partner a plan with the Plan action (suggested: Pro, `none` or `invoiced` at a price you agree with them, a
      contract end 6-12 months out so the reminders work).
   3. **Hard or soft limit on paid plans.** The product doc promises "a soft limit with 30 days' grace and a notice
      before any price step" for paid tiers. Built: a hard limit on every plan (adding is refused at the limit; nothing

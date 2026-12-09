@@ -57,8 +57,8 @@ export function rateLimitProblem(state: RateLimitState): ApiProblem {
  * is the only place that knows where the counters live.
  *
  * The limit is the organisation's override (`identity.tenant_api_limit`, set with `cli tenant:api-limit`; null =
- * unlimited), else its plan's rate (M6, ED-77: Free 60, Starter 120, Pro and Enterprise 600; an organisation without a
- * plan row, Beta, has none), else RATE_LIMIT_PER_MINUTE (0 = unlimited), cached per instance for
+ * unlimited), else its plan's rate (M6, ED-77: Free 60, Starter 120, Pro 600; Enterprise by agreement), else
+ * RATE_LIMIT_PER_MINUTE (0 = unlimited), cached per instance for
  * {@link LIMIT_CACHE_MS}. An unlimited organisation costs no counter write at all.
  */
 @Injectable()
@@ -92,7 +92,7 @@ export class RateLimitService {
     } else {
       const plan = await this.plans.entitlementsFor(tenantId);
       limit =
-        plan.hasPlanRow && plan.apiRequestsPerMinute !== null
+        plan.apiRequestsPerMinute !== null
           ? plan.apiRequestsPerMinute
           : this.config.RATE_LIMIT_PER_MINUTE > 0
             ? this.config.RATE_LIMIT_PER_MINUTE

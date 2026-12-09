@@ -5,7 +5,8 @@
  * feature is in which plan, the choice is a founder question in ED-77 (built as recommended).
  *
  * What an organisation gets is its plan's definition here, changed by what the operator set for it (limit overrides
- * and add-ons in `identity.tenant_plan`), and the Free limits once its contract ended and the grace passed.
+ * and add-ons in `identity.tenant_plan`), and the Free limits once its contract ended and the grace passed. There is no
+ * exemption (founder decision 2026-12-09): an organisation without a plan row is on Free.
  */
 export const MODULE_KEYS = [
   'registry',
@@ -24,7 +25,7 @@ export type ModuleKey = (typeof MODULE_KEYS)[number];
 export const FEATURE_KEYS = ['location_scoping', 'saml'] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
-export const PLAN_KEYS = ['free', 'starter', 'pro', 'enterprise', 'beta'] as const;
+export const PLAN_KEYS = ['free', 'starter', 'pro', 'enterprise'] as const;
 export type PlanKey = (typeof PLAN_KEYS)[number];
 
 /** Plans a person can buy with a card (self-service checkout). Enterprise is always set by an operator. */
@@ -60,7 +61,7 @@ export interface PlanDefinition {
   features: Record<FeatureKey, boolean>;
   /** Add-ons the operator may switch on for this plan (`saml` on Pro; included on Enterprise). */
   addonsAllowed: readonly AddonKey[];
-  /** API requests a minute (ED-75); null = the server default (RATE_LIMIT_PER_MINUTE). */
+  /** API requests a minute (ED-75); null = by agreement: the organisation's own limit, else RATE_LIMIT_PER_MINUTE. */
   apiRequestsPerMinute: number | null;
   /** What the plan includes, in plain words, for the billing page (one line each). */
   includes: readonly string[];
@@ -141,7 +142,8 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
     modules: ALL_MODULES,
     features: { location_scoping: true, saml: true },
     addonsAllowed: ['saml'],
-    apiRequestsPerMinute: 600,
+    // by agreement: the organisation's own limit (`cli tenant:api-limit`), else the server default
+    apiRequestsPerMinute: null,
     includes: [
       '10,000 active assets or more, by agreement',
       ...CORE,
@@ -149,18 +151,8 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
       'Limit a person to a site (location scoping)',
       'SAML single sign-on included',
       'Named contact and onboarding',
+      'API rate by agreement',
     ],
-  },
-  beta: {
-    key: 'beta',
-    name: 'Beta',
-    price: null,
-    limits: { assets: null, users: null, licenses: null },
-    modules: ALL_MODULES,
-    features: { location_scoping: true, saml: true },
-    addonsAllowed: ['saml'],
-    apiRequestsPerMinute: null,
-    includes: ['Everything, without limits, until the Cloud launch', ...CORE],
   },
 };
 

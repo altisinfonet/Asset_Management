@@ -71,7 +71,6 @@ const PLAN_NAMES = {
   starter: 'Starter',
   pro: 'Pro',
   enterprise: 'Enterprise',
-  beta: 'Beta',
 } as const;
 type PlanKey = keyof typeof PLAN_NAMES;
 const PLAN_ASSETS: Record<PlanKey, number | null> = {
@@ -79,10 +78,10 @@ const PLAN_ASSETS: Record<PlanKey, number | null> = {
   starter: 500,
   pro: 2500,
   enterprise: 10000,
-  beta: null,
 };
-const BETA_PLAN: MockOperatorPlan = {
-  plan_key: 'beta',
+/** No plan set: Free (there is no exemption, ED-77). */
+const DEFAULT_PLAN: MockOperatorPlan = {
+  plan_key: 'free',
   payment: 'none',
   asset_limit: null,
   user_limit: null,
@@ -97,7 +96,7 @@ const BETA_PLAN: MockOperatorPlan = {
 };
 
 function planOf(id: string): MockOperatorPlan {
-  return operatorState().plans?.[id] ?? BETA_PLAN;
+  return operatorState().plans?.[id] ?? DEFAULT_PLAN;
 }
 
 /** The grace ends `grace_days` (default 14) after the contract end; past it the Free limits apply. */
@@ -122,7 +121,7 @@ function effectiveOf(plan: MockOperatorPlan) {
     },
     features: {
       location_scoping: key !== 'free',
-      saml: key === 'enterprise' || key === 'beta' || plan.addons.includes('saml'),
+      saml: key === 'enterprise' || plan.addons.includes('saml'),
     },
   };
 }

@@ -321,7 +321,8 @@ describe.skipIf(!dbEnabled)(`M5 isolation: API keys, webhooks, reports, Snipe-IT
   it('plans and sign-up (ED-77, ED-78): the runtime role reads only the plan columns and writes nothing; no sign-up row', async () => {
     await ownerSql(
       `insert into identity.tenant_plan (tenant_id, plan_key, payment, note, signup_email)
-       values ($1, 'free', 'none', 'PO secret', 'owner@m5iso.example') on conflict (tenant_id) do nothing`,
+       values ($1, 'free', 'none', 'PO secret', 'owner@m5iso.example') on conflict (tenant_id) do update
+         set plan_key = 'free', payment = 'none', note = excluded.note, signup_email = excluded.signup_email`,
       [B.tenantId],
     );
     await withClient(env.databaseUrl!, async (c) => {

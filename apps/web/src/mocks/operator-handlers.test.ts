@@ -98,7 +98,7 @@ describe('mock operator organisations', () => {
     expect(all[0]).toMatchObject({
       status: 'active',
       owner_status: 'invited',
-      plan: { key: 'beta', name: 'Beta' },
+      plan: { key: 'free', name: 'Free' },
     });
     expect(all[1]?.status).toBe('suspended');
     expect((await operatorApi.organisations('ACME')).map((o) => o.slug)).toEqual(['acme-schools']);

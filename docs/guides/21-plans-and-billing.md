@@ -23,7 +23,8 @@ This guide shows where to see your plan and what you use of it, what happens at 
 **Only active assets count.** An asset that is **retired** (a status of type Retired), **disposed of** or **archived**
 never counts. Consumables and accessory quantities never count either.
 
-Organisations of the Cloud beta are on **Beta**: everything, no limit, until the launch.
+**Every organisation starts on the Free plan; an operator sets another plan.** That includes organisations that existed
+before plans: after the update they are on Free until we set their plan. There is no unlimited plan.
 
 ## Before you start
 

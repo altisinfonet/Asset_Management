@@ -3694,7 +3694,7 @@ export interface paths {
         };
         /**
          * An organisation's plan settings
-         * @description The plan as set by an operator, sign-up or checkout (an organisation with none is on `beta`), and what it gives now.
+         * @description The plan as set by an operator, sign-up or checkout (an organisation with none is on `free`), and what it gives now.
          */
         get: operations["getOperatorOrganisationPlan"];
         /**
@@ -10253,18 +10253,18 @@ export interface components {
                 absolute_expires_at: string;
             };
         };
-        /** @description The organisation's plan as set (`key`); an organisation without one is on `beta` (created before plans, by the CLI, the seed or the console). */
+        /** @description The organisation's plan as set (`key`); an organisation without one is on `free` (every organisation starts on Free; an operator sets another plan). */
         OperatorPlan: {
             /**
-             * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement), `beta` (the Cloud beta: everything, no limits, until the launch).
-             * @example beta
+             * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement). An organisation without a plan set is on `free` (there is no exemption).
+             * @example free
              * @enum {string}
              */
-            key: "free" | "starter" | "pro" | "enterprise" | "beta";
-            /** @example Beta */
+            key: "free" | "starter" | "pro" | "enterprise";
+            /** @example Free */
             name: string;
             /**
-             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, Beta).
+             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, or a plan given without payment).
              * @enum {string}
              */
             payment: "card" | "invoiced" | "none";
@@ -10987,10 +10987,10 @@ export interface components {
         };
         PlanOffer: {
             /**
-             * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement), `beta` (the Cloud beta: everything, no limits, until the launch).
+             * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement). An organisation without a plan set is on `free` (there is no exemption).
              * @enum {string}
              */
-            key: "free" | "starter" | "pro" | "enterprise" | "beta";
+            key: "free" | "starter" | "pro" | "enterprise";
             /** @example Starter */
             name: string;
             /** @description The list price as the screens show it, once prices are decided (founder decision F-23); `null` until then, and the screens show no price. */
@@ -11022,15 +11022,15 @@ export interface components {
             /** @description The plan in force now (Free once a contract lapsed). */
             plan: {
                 /**
-                 * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement), `beta` (the Cloud beta: everything, no limits, until the launch).
+                 * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement). An organisation without a plan set is on `free` (there is no exemption).
                  * @enum {string}
                  */
-                key: "free" | "starter" | "pro" | "enterprise" | "beta";
+                key: "free" | "starter" | "pro" | "enterprise";
                 /** @example Free */
                 name: string;
             };
             /**
-             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, Beta).
+             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, or a plan given without payment).
              * @enum {string}
              */
             payment: "card" | "invoiced" | "none";
@@ -11068,12 +11068,12 @@ export interface components {
             /** Format: uuid */
             organisation_id: string;
             /**
-             * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement), `beta` (the Cloud beta: everything, no limits, until the launch).
+             * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement). An organisation without a plan set is on `free` (there is no exemption).
              * @enum {string}
              */
-            plan_key: "free" | "starter" | "pro" | "enterprise" | "beta";
+            plan_key: "free" | "starter" | "pro" | "enterprise";
             /**
-             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, Beta).
+             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, or a plan given without payment).
              * @enum {string}
              */
             payment: "card" | "invoiced" | "none";
@@ -11105,10 +11105,10 @@ export interface components {
         OrganisationPlanSummary: {
             plan: {
                 /**
-                 * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement), `beta` (the Cloud beta: everything, no limits, until the launch).
+                 * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement). An organisation without a plan set is on `free` (there is no exemption).
                  * @enum {string}
                  */
-                key: "free" | "starter" | "pro" | "enterprise" | "beta";
+                key: "free" | "starter" | "pro" | "enterprise";
                 name: string;
             };
             lapsed: boolean;
@@ -11120,12 +11120,12 @@ export interface components {
         /** @description Replaces the organisation's plan settings (fields left out become `null` / empty). */
         OperatorPlanUpdate: {
             /**
-             * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement), `beta` (the Cloud beta: everything, no limits, until the launch).
+             * @description `free` (250 active assets), `starter` (500), `pro` (2,500), `enterprise` (by agreement). An organisation without a plan set is on `free` (there is no exemption).
              * @enum {string}
              */
-            plan_key: "free" | "starter" | "pro" | "enterprise" | "beta";
+            plan_key: "free" | "starter" | "pro" | "enterprise";
             /**
-             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, Beta).
+             * @description `card`: paid by card through the payment provider (self-service); `invoiced`: invoiced by us (quote, agreement, invoice or purchase order; plan decision 31); `none`: nothing to pay (Free, or a plan given without payment).
              * @enum {string}
              */
             payment: "card" | "invoiced" | "none";
@@ -31321,8 +31321,8 @@ export interface operations {
                      *           "slug": "oak-valley",
                      *           "status": "active",
                      *           "plan": {
-                     *             "key": "beta",
-                     *             "name": "Beta",
+                     *             "key": "free",
+                     *             "name": "Free",
                      *             "payment": "card",
                      *             "contract_end": "2027-06-30",
                      *             "lapsed": true
@@ -31436,8 +31436,8 @@ export interface operations {
                      *       "slug": "oak-valley",
                      *       "status": "active",
                      *       "plan": {
-                     *         "key": "beta",
-                     *         "name": "Beta",
+                     *         "key": "free",
+                     *         "name": "Free",
                      *         "payment": "card",
                      *         "contract_end": "2027-06-30",
                      *         "lapsed": true
@@ -31796,7 +31796,7 @@ export interface operations {
                 };
             };
             409: components["responses"]["Conflict"];
-            /** @description An add-on the plan does not take, a contract end before its start, `card` with a plan other than Starter or Pro, or `invoiced` with Free or Beta. Codes: `validation`. */
+            /** @description An add-on the plan does not take, a contract end before its start, `card` with a plan other than Starter or Pro, or `invoiced` with Free. Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -31860,8 +31860,8 @@ export interface operations {
                      *       "slug": "oak-valley",
                      *       "status": "active",
                      *       "plan": {
-                     *         "key": "beta",
-                     *         "name": "Beta",
+                     *         "key": "free",
+                     *         "name": "Free",
                      *         "payment": "card",
                      *         "contract_end": "2027-06-30",
                      *         "lapsed": true
@@ -32121,8 +32121,8 @@ export interface operations {
                      *       "slug": "oak-valley",
                      *       "status": "active",
                      *       "plan": {
-                     *         "key": "beta",
-                     *         "name": "Beta",
+                     *         "key": "free",
+                     *         "name": "Free",
                      *         "payment": "card",
                      *         "contract_end": "2027-06-30",
                      *         "lapsed": true

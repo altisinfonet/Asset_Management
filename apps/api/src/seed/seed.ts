@@ -17,11 +17,21 @@ export interface SeedTenantSpec {
   slug: string;
   /** Local part of the demo addresses: owner@<domain>, admin@<domain>, ... */
   domain: string;
+  /**
+   * The plan the seed gives the organisation (ED-77) when it has none yet; an operator's choice is never overwritten.
+   * Absent: no plan row, so Free like any organisation.
+   */
+  plan?: 'free' | 'starter' | 'pro' | 'enterprise';
 }
 
+/**
+ * The demo organisations are on **Pro** (ED-77; there is no exemption, founder decision 2026-12-09): their data shows
+ * limiting a person to a site, which Free does not include, and the real-stack browser tests and the checklists keep
+ * adding assets to them (beyond Free's 250 over repeated runs). Given through the normal plan table.
+ */
 export const DEMO_TENANTS: SeedTenantSpec[] = [
-  { name: 'Acme', slug: 'acme', domain: 'acme.example' },
-  { name: 'Globex', slug: 'globex', domain: 'globex.example' },
+  { name: 'Acme', slug: 'acme', domain: 'acme.example', plan: 'pro' },
+  { name: 'Globex', slug: 'globex', domain: 'globex.example', plan: 'pro' },
 ];
 
 export const ASSETS_PER_TENANT = 200;
@@ -382,6 +392,25 @@ export async function seedDemoData(
     log.info(
       `${spec.slug}: tenant ${boot.tenantId} ${seeded ? 'seeded' : 'already seeded, left unchanged'}; demo licences: ${licenses.licenses} added (${licenses.seats} seats assigned)`,
     );
+    if (spec.plan) {
+      const plan = spec.plan;
+      const tenantId = boot.tenantId;
+      // ED-61 order: the control-plane row after the tenant transaction; created only when missing
+      await identity.tx((itx) =>
+        itx.tenant_plan.upsert({
+          where: { tenant_id: tenantId },
+          create: {
+            tenant_id: tenantId,
+            plan_key: plan,
+            payment: 'none',
+            note: 'demo organisation',
+            updated_by: 'seed',
+          },
+          update: {},
+          select: { tenant_id: true },
+        }),
+      );
+    }
     tenants.push({ slug: spec.slug, tenantId: boot.tenantId, seeded });
   }
   if (options.secretBox) {

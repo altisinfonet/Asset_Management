@@ -56,7 +56,7 @@ describe('OrganisationsScreen', () => {
     expect(screen.getByTestId('operator-identity')).toHaveTextContent(MOCK_OPERATOR.displayName);
     await screen.findByText('Initech Labs');
     expect(within(row('Initech Labs')).getByText('Invitation pending')).toBeVisible();
-    expect(within(row('Initech Labs')).getByText('Beta')).toBeVisible();
+    expect(within(row('Initech Labs')).getByText('Free')).toBeVisible();
     expect(within(row('Globex Clinics')).getByText('Suspended')).toBeVisible();
     expect(within(row('Acme Schools')).getByText('212')).toBeVisible();
     // M4-TOPS-03: the set-up guide and the activation dates (timestamps only)

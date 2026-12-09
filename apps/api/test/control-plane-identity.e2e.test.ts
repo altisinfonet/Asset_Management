@@ -336,9 +336,9 @@ describe.skipIf(!dbEnabled)(`control plane, identity lookups, bootstrap and seed
 
       const ent = await controlPlane.entitlementsFor(t.tenantId);
       expect(Object.values(ent.modules).every(Boolean)).toBe(true);
-      // no plan row: Beta (ED-77), every module, no limit
-      expect(ent.plan.key).toBe('beta');
-      expect(ent.limits).toEqual({ assets: null, users: null, licenses: null });
+      // no plan row: Free (ED-77; no exemption, founder decision 2026-12-09), every module
+      expect(ent.plan.key).toBe('free');
+      expect(ent.limits).toEqual({ assets: 250, users: null, licenses: 25 });
     });
 
     it('rejects requests and jobs for suspended, pending-deletion and unknown tenants', async () => {

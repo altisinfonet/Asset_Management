@@ -8,7 +8,7 @@ export {
 } from './control-plane.service.js';
 export {
   AllModulesOnEntitlementSource,
-  BETA_PLAN,
+  DEFAULT_PLAN,
   ENTITLEMENT_SOURCE,
   MODULE_KEYS,
   resolveEntitlements,

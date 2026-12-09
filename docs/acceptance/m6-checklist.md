@@ -22,8 +22,9 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
   the sign-up suite.
 - Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migrations 0510 and 0520 run by
   themselves). The compose stack has sign-up **on** and the placeholder checkout (`PAYMENT_PROVIDER=fake`).
-- The demo organisations have no plan yet, so they are on **Beta** (no limit): nothing changes for them until you set a
-  plan in the operator console.
+- **Every organisation starts on the Free plan; an operator sets another plan** (there is no exemption). The demo seed
+  gives the demo organisations **Pro** through the normal plan table (their data shows limiting a person to a site, which
+  Free does not include); an organisation of yours created before this version is on Free until you set its plan.
 
 | Date | Tester | Browser |
 | ---- | ------ | ------- |
@@ -33,11 +34,11 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 
 | #   | Do this | Expected | OK / Not OK |
 | --- | ------- | -------- | ----------- |
-| 1   | Sign in as `owner@acme.example`. Open **Settings > Plan and billing** | **Beta plan**, **Nothing to pay**; **Active assets** with no limit; **What your plan includes**; **Change plan** with Free, Starter, Pro, Enterprise and the placeholder notice | |
+| 1   | Sign in as `owner@acme.example`. Open **Settings > Plan and billing** | **Pro plan**, **Nothing to pay**; **Active assets** about 190 of 2,500; **What your plan includes**; **Change plan** with Free, Starter, Pro, Enterprise (no prices) and the placeholder notice | |
 | 2   | Sign in as `viewer@acme.example` and look at the **Settings** menu | No **Plan and billing** (Administrators only) | |
-| 3   | Open the operator console (http://localhost:3001/operator), sign in. In the list, the **Plan** column | Acme and Globex: **Beta** | |
-| 4   | **Plan** on Acme: Plan **Free**, How it is paid **None (nothing to pay)**, **Save plan** | Saved; **Now in force: Free, up to 250 active assets**; the audit log of the console has `operator.organisation.plan_set` with before and after | |
-| 5   | As `owner@acme.example` reload any page | A banner: Acme has more than 250 active assets, so "Your plan allows 250 active assets. Retire assets or upgrade." with **See your plan** | |
+| 3   | Open the operator console (http://localhost:3001/operator), sign in. In the list, the **Plan** column | Acme and Globex: **Pro**; an organisation you create there: **Free** | |
+| 4   | **Plan** on Acme: Plan **Free**, How it is paid **None (nothing to pay)**, Active-asset limit `200`, **Save plan** | Saved; **Now in force: Free, up to 200 active assets**; the audit log of the console has `operator.organisation.plan_set` with before and after | |
+| 5   | As `owner@acme.example` reload any page | A banner from 90 % (Acme has about 190 active assets): "You are using 190 of 200 active assets on the Free plan." with **See your plan**; add assets until 200 | At 200: "Your plan allows 200 active assets. Retire assets or upgrade." | |
 | 6   | **Assets > New asset**, fill in, save | Refused: "Your plan allows 250 active assets. Retire assets or upgrade." with a link to the plans; nothing created | |
 | 7   | Open any asset: **Check out** to a person, then **Check in**; **Export** the asset list (CSV); archive one asset | All work at the limit | |
 | 8   | **Imports > New import** of a CSV with 3 new assets, dry run, **Import** | Refused before anything is imported, with the same sentence | |
@@ -47,7 +48,7 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 | 12  | As `owner@acme.example`: **Settings > Plan and billing** | **Your plan is managed by your account manager.**, no **Change plan** buttons; **Contract** with the dates; a banner "Your contract ends on ..." | |
 | 13  | Run the daily contract job now: `docker compose run --rm --entrypoint node scheduler dist/cli/main.js plans:contract-check` (the scheduler does it once a day), then open Mailpit | One mail per operator "Contract of Acme ... ends in 5 days"; the console's audit log has `operator.organisation.contract_reminder` (by `scheduler`) | |
 | 14  | Operator console, **Plan** on Acme: Contract end a month ago, **Save plan**; as the owner reload | "Your contract has ended. The Free limits apply until it is renewed."; adding assets refused; everything else works | |
-| 15  | Operator console, **Plan** on Acme: Plan **Beta**, How it is paid **None**, no dates, **Save plan** | Acme is back to no limit | |
+| 15  | Operator console, **Plan** on Acme: Plan **Pro**, How it is paid **None**, no override, no dates, **Save plan** | Acme is back on Pro (2,500) as seeded | |
 | 16  | Free licences: operator **Plan** on Globex: **Free**; as a Globex Administrator create licences until the 26th | The 26th is refused: "Your plan allows 25 software licences. ..." | |
 | 17  | Globex on Free: **Settings > Users**, invite a user with a role **for one location** | The location choice is locked: **Available on Starter and higher** | |
 
@@ -71,7 +72,7 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 
 ### Founder decisions to take (ED-77, ED-78)
 
-The recommendations are built; say yes or change them: which features are in which plan (ED-77 question 1), the beta
-organisations' plans at the launch (2), hard or soft limit on paid plans (3), audit retention per plan (4), grace and
+The recommendations are built; say yes or change them: which features are in which plan (ED-77 question 1), the plans of
+the design partners and existing organisations (2), hard or soft limit on paid plans (3), audit retention per plan (4), grace and
 reminders (5), the Pro trial (6), no prices shown until you decide them, F-23 (8); a CAPTCHA (ED-78 question 1), the daily limits (2), disposable domains (3), mail to
 the operators about approvals (4), `SIGNUP_ENABLED` at the launch (5).

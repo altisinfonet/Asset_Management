@@ -43,6 +43,12 @@ psql_() { compose exec -T postgres psql -U postgres -d app -v ON_ERROR_STOP=1 -X
 for slug in $TENANTS; do
   tenant="$(psql_ -At -c "select tenant_id from identity.tenant_directory where slug = '$slug'")"
   [ -n "$tenant" ] || { echo "[perf-seed] no demo tenant '$slug' (is SEED_DEMO_DATA on?)" >&2; exit 1; }
+  # ED-77 (no exemption: every organisation is on a plan, Free by default): the perf organisations are given an
+  # Enterprise plan with an active-asset override through the real plan table, as an operator's Plan action would.
+  # Enterprise's API rate is by agreement, so the perf check's API key runs at the stack's RATE_LIMIT_PER_MINUTE.
+  psql_ -c "insert into identity.tenant_plan (tenant_id, plan_key, payment, asset_limit, note, updated_by)
+            values ('$tenant', 'enterprise', 'invoiced', 10000000, 'perf dataset', 'perf-seed')
+            on conflict (tenant_id) do update set plan_key = 'enterprise', payment = 'invoiced', asset_limit = 10000000"
   echo "[perf-seed] $slug ($tenant): topping up to $N perf assets"
   psql_ -v tenant="$tenant" -v n="$N" <<'SQL'
 select set_config('app.tenant_id', :'tenant', false) as _ \gset

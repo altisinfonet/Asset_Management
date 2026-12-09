@@ -111,7 +111,7 @@ describe('plan in the app shell', () => {
     window.localStorage.clear();
   });
 
-  it('Beta (the default): no banner', async () => {
+  it('the mock organisation (Pro, like the demo data, well under its limit): no banner', async () => {
     seedSession();
     renderApp(
       <AppShell>

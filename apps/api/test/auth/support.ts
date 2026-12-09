@@ -185,12 +185,39 @@ export interface TenantFixture {
   roles: Record<string, string>;
 }
 
+/**
+ * The plan a test organisation is given (ED-77; founder decision 2026-12-09: there is no exemption, an organisation
+ * without a plan row is on Free). Written through the real plan table, as the operator's Plan action would:
+ *  - `test` (the default of {@link createTenant}): Enterprise, invoiced, with an active-asset override of 10,000,000, so
+ *    the suites that are not about plans (thousands of assets, many licences, location-scoped roles, API keys at the
+ *    suite's own `RATE_LIMIT_PER_MINUTE`, Enterprise's rate being by agreement) run as before; the plan suites
+ *    (test/billing, test/signup) set the plan they test;
+ *  - `free`: an explicit Free row; `none`: no row (Free by default).
+ */
+export type TestPlan = 'test' | 'free' | 'none';
+
+export async function setTestPlan(tenantId: string, plan: TestPlan): Promise<void> {
+  if (plan === 'none') {
+    await ownerSql('delete from identity.tenant_plan where tenant_id = $1', [tenantId]);
+    return;
+  }
+  const [key, payment, assets] =
+    plan === 'test' ? ['enterprise', 'invoiced', 10_000_000] : ['free', 'none', null];
+  await ownerSql(
+    `insert into identity.tenant_plan (tenant_id, plan_key, payment, asset_limit, note, updated_by)
+     values ($1, $2, $3, $4, 'e2e test organisation', 'test')
+     on conflict (tenant_id) do update
+       set plan_key = excluded.plan_key, payment = excluded.payment, asset_limit = excluded.asset_limit`,
+    [tenantId, key, payment, assets],
+  );
+}
+
 /** Bootstraps a tenant through the real code path, accepts the admin invitation through the API. */
 export async function createTenant(
   app: NestFastifyApplication,
   tenancy: TenancyService,
   label: string,
-  opts: { adminEmail?: string } = {},
+  opts: { adminEmail?: string; plan?: TestPlan } = {},
 ): Promise<TenantFixture> {
   const id = uniq();
   const slug = `a-${label.toLowerCase()}-${id}`;
@@ -204,6 +231,7 @@ export async function createTenant(
       adminName: `Admin ${label}`,
     },
   );
+  await setTestPlan(boot.tenantId, opts.plan ?? 'test');
   const adminPassword = newPassword();
   const admin = new Client(app);
   const res = await admin.post('/v1/auth/invitations/accept', {

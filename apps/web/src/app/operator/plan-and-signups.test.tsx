@@ -46,7 +46,7 @@ describe('operator console: the Plan action (ED-77)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Plan of Initech Labs' }));
     const dialog = await screen.findByRole('dialog', { name: 'Plan of Initech Labs' });
     expect(await within(dialog).findByTestId('plan-effective')).toHaveTextContent(
-      'Now in force: Beta, no asset limit',
+      'Now in force: Free, up to 250 active assets',
     );
     await expectNoA11yViolations(dialog);
     const user = userEvent.setup();

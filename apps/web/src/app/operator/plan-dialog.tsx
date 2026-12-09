@@ -30,7 +30,7 @@ import {
 
 type PlanKey = OperatorPlanUpdate['plan_key'];
 type Payment = OperatorPlanUpdate['payment'];
-const PLAN_KEYS: PlanKey[] = ['free', 'starter', 'pro', 'enterprise', 'beta'];
+const PLAN_KEYS: PlanKey[] = ['free', 'starter', 'pro', 'enterprise'];
 const PAYMENTS: Payment[] = ['card', 'invoiced', 'none'];
 
 interface FormState {

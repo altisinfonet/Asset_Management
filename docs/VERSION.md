@@ -56,10 +56,11 @@ provider in development and tests only.
 ### Added
 
 - **Plans** (ED-77): Free (250 active assets, 25 licences, API 60 a minute), Starter (500, site limits, 120), Pro
-  (2,500, the SAML add-on, 600), Enterprise (by agreement), and Beta (no limit) for every organisation without a plan
-  (the Cloud beta, the demo data). The plan table lives in one place in the code; each organisation's plan, how it is
+  (2,500, the SAML add-on, 600) and Enterprise (by agreement). **Every organisation starts on the Free plan; an
+  operator sets another plan** (no exemption): after this update every existing organisation is on Free until an
+  operator sets its plan; the demo seed puts the demo organisations on Pro. The plan table lives in one place in the code; each organisation's plan, how it is
   paid (card, invoiced, none), limit overrides, add-ons, contract dates and a note live in the control plane
-  (`identity.tenant_plan`). After a contract's end and its grace (14 days) the Free limits apply.
+  (`identity.tenant_plan`). No price is shown until prices are decided (F-23). After a contract's end and its grace (14 days) the Free limits apply.
 - **The active-asset meter**: retired, disposed and archived assets never count. At the limit adding active assets is
   refused with `403 plan-limit-reached` ("Your plan allows 250 active assets. Retire assets or upgrade."): a new asset,
   clone, receipts, restore, a status out of Retired, imports and the Snipe-IT importer (an import that does not fit is

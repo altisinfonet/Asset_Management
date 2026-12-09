@@ -1546,13 +1546,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       `insert into identity.tenant_api_limit (tenant_id, requests_per_minute, updated_by) values ($1, 1000000, 'test')`,
       [A.tenantId],
     );
-    // [M6-PLANS] (ED-77, ED-78): A's control-plane plan row (Beta, like no row: nothing of the replay changes) and a
-    // completed sign-up with its funnel events, as self-service sign-up leaves them
-    await ownerSql(
-      `insert into identity.tenant_plan (tenant_id, plan_key, payment, signup_email, updated_by)
-       values ($1, 'beta', 'none', $2, 'test')`,
-      [A.tenantId, `${marker}@replay.example`.toLowerCase()],
-    );
+    // [M6-PLANS] (ED-77, ED-78): A's control-plane plan row (the test plan of createTenant) gets the email of a
+    // sign-up, and A has a completed sign-up with its funnel event, as self-service sign-up leaves them
+    await ownerSql(`update identity.tenant_plan set signup_email = $2 where tenant_id = $1`, [
+      A.tenantId,
+      `${marker}@replay.example`.toLowerCase(),
+    ]);
     await ownerSql(
       `with r as (
          insert into identity.signup_request

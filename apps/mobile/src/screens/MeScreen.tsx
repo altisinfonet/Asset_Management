@@ -299,7 +299,8 @@ export function MeScreen({
       </Card>
 
       <Banner tone="info">
-        This phone is listed under Security in the web app, where it can also be signed out.
+        Lost this phone? Sign it out from the web app: open the menu under your name and choose
+        Security.
       </Banner>
       <Button
         label="Sign out"

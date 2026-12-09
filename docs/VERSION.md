@@ -86,6 +86,8 @@ provider in development and tests only.
 
 ### Changed
 
+- **Phone app, Me:** the note under Help and support now says what to do: "Lost this phone? Sign it out from the web
+  app: open the menu under your name and choose Security." (founder 2026-12-09).
 - **A tidier permission picker** in Create API key (founder 2026-12-09): one compact row per area (a tri-state "All of
   ..." checkbox, the area name, a "2 of 6" or "None" summary and a chevron that opens the area's permissions), instead
   of one long two-column list. Permissions show plain labels only; the code is the tooltip, and "Show permission

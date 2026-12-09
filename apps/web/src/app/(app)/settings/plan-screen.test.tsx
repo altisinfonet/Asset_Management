@@ -79,14 +79,19 @@ describe('Settings > Plan and billing (ED-77)', () => {
     ]);
   });
 
-  it('no price is decided: Price coming soon on every card; a price from the data is shown as it is', async () => {
+  it('no price is decided: Free, Price coming soon, Price on request; a price from the data is shown as it is', async () => {
     setMockPlan({ key: 'free', assetsInUse: 10 });
     seedSession();
     const first = renderApp(<PlanScreen />);
     await screen.findByTestId('plan-offers');
     const prices = screen.getAllByTestId('plan-offer-price');
     expect(prices).toHaveLength(4);
-    prices.forEach((p) => expect(p).toHaveTextContent('Price coming soon'));
+    expect(prices.map((p) => p.textContent)).toEqual([
+      'Free',
+      'Price coming soon',
+      'Price coming soon',
+      'Price on request',
+    ]);
     first.unmount();
     setMockPlan({ key: 'free', assetsInUse: 10 }, { prices: { starter: 'GBP 4 a user' } });
     renderApp(<PlanScreen />);

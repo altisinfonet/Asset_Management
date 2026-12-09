@@ -38,6 +38,8 @@ export const planMessages = {
     upgradeDescription: 'Move to a bigger plan when you need more active assets or features.',
     offer: {
       priceSoon: 'Price coming soon',
+      priceFree: 'Free',
+      priceOnRequest: 'Price on request',
       includesLabel: 'Included in {name}',
       assets: 'Up to {count} active assets',
       assetsAgreement: '{count} active assets or more, by agreement',

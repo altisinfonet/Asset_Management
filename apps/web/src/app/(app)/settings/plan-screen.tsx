@@ -227,7 +227,12 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
                   </p>
                 ) : (
                   <p className="text-sm text-muted" data-testid="plan-offer-price">
-                    {t('plan.offer.priceSoon')}
+                    {/* no price is set yet (F-23): Free costs nothing and Enterprise is always quoted */}
+                    {offer.key === 'free'
+                      ? t('plan.offer.priceFree')
+                      : offer.by_agreement
+                        ? t('plan.offer.priceOnRequest')
+                        : t('plan.offer.priceSoon')}
                   </p>
                 )}
               </div>

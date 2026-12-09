@@ -70,7 +70,7 @@ test.describe('Plan and billing', () => {
     ).toHaveCount(1);
   });
 
-  test('the cards list what each plan includes; no price is decided, so Price coming soon', async ({
+  test('the cards list what each plan includes; no price is decided: Free, Price coming soon, Price on request', async ({
     page,
   }) => {
     await mockPlan(page, { plan: { key: 'free', assetsInUse: 10 } });
@@ -90,7 +90,12 @@ test.describe('Plan and billing', () => {
     await expect(enterprise.getByText('Contact us')).toBeVisible();
     const prices = page.getByTestId('plan-offer-price');
     await expect(prices).toHaveCount(4);
-    for (const text of await prices.allTextContents()) expect(text).toBe('Price coming soon');
+    expect(await prices.allTextContents()).toEqual([
+      'Free',
+      'Price coming soon',
+      'Price coming soon',
+      'Price on request',
+    ]);
     await settled(page);
     expect(await violations(page)).toEqual([]);
   });

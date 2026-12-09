@@ -58,7 +58,7 @@ before plans: after the update they are on Free until we set their plan. There i
 1. In **Settings > Plan and billing**, **Change plan** shows one card for each plan: Free, Starter, Pro and Enterprise.
    Each card lists what the plan includes with a check mark: the active assets, software licences, users, limiting a
    person to a site, SAML single sign-on (included, or as an add-on) and the API requests a minute. Under the name is the
-   price; until prices are decided it says **Price coming soon**.
+   price; until prices are decided it says **Price coming soon** (Free says **Free**, Enterprise **Price on request**).
 2. Your plan has the **Your plan** badge and no button. A bigger plan has **Upgrade to Starter** (or **Upgrade to Pro**).
    On a test stack the plan changes at once (the placeholder notice says no payment is taken). On the real service you
    will go to the payment page once it exists.

@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.6.2** (sign in finishes a sign-up, the sign-up password protected by the mailed link, a second Free organisation must be paid, the 6-month API deprecation promise). Tag `v0.6.2`; see the entry below for the commit.
+**Current version: 0.6.3** (Razorpay payments: subscriptions, checkout, webhooks, the soft limit on paid plans). Tag `v0.6.3`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.6.3) - Razorpay payments
+## 0.6.3 - 2026-12-10 - Razorpay payments
 
 Card plans are paid through **Razorpay** (plan decision 33, 2026-12-10): M6-BILL-01 and the card parts of M6-BILL-03.
 ED-79; AUDIT B.79; migration 0560; runbook [engineering/razorpay.md](engineering/razorpay.md); user guide

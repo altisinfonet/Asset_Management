@@ -227,11 +227,19 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`Razorpay payments (ED-79; ${mod
       razorpay_signature: 'x',
     });
     expect(malformed.status).toBe(422);
-    const logged = await ownerSql(
-      `select count(*)::int as n from identity.security_event
-        where event_type = 'other' and detail->>'kind' = 'payment_verification_failed' and at > now() - interval '1 minute'`,
-    );
-    expect(logged.rows[0].n).toBeGreaterThanOrEqual(3);
+    // the security log is written after the answer: wait for the three refusals to land
+    await expect
+      .poll(
+        async () =>
+          (
+            await ownerSql(
+              `select count(*)::int as n from identity.security_event
+                where event_type = 'other' and detail->>'kind' = 'payment_verification_failed' and at > now() - interval '1 minute'`,
+            )
+          ).rows[0].n,
+        { timeout: 5_000 },
+      )
+      .toBeGreaterThanOrEqual(3);
     // the right organisation with the right values: paid
     const ok = await a.admin.post('/v1/plan/checkout/confirm', paid);
     expect([ok.status, ok.body.plan.key, ok.body.payment]).toEqual([200, 'starter', 'card']);

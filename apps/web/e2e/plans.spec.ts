@@ -219,7 +219,8 @@ test.describe('Plan and billing with Razorpay', () => {
 
     await starter.getByRole('button', { name: 'Upgrade to Starter' }).click();
     await expect(page.getByRole('heading', { name: 'Starter plan' })).toBeVisible();
-    await expect(page.getByText('You are now on the Starter plan.')).toBeVisible();
+    // .first(): the toast and its screen-reader announcement both carry the sentence
+    await expect(page.getByText('You are now on the Starter plan.').first()).toBeVisible();
     const sub = page.getByTestId('plan-subscription');
     await expect(sub.getByText('Starter plan, paid monthly')).toBeVisible();
     await expect(sub.getByTestId('plan-subscription-state')).toHaveText('Paid');

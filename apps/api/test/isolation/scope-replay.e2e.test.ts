@@ -1137,6 +1137,10 @@ describe.skipIf(!dbEnabled)(
         'pre-tenant: public sign-up, always the same answer (ED-78, test/signup)',
       'post /v1/signup/verify':
         "pre-tenant: the sign-up's link is the credential; verifies the email and answers the second step: that email's own invitations (ED-78, test/signup)",
+      'post /v1/signup/password':
+        "pre-tenant: the sign-up's link is the credential; confirms that request's own password (ED-78, test/signup)",
+      'post /v1/signup/password/new':
+        "pre-tenant: the sign-up's link is the credential; sets that request's own password (ED-78, test/signup)",
       'post /v1/signup/organisation':
         'pre-tenant: the link of a verified sign-up is the credential; creates a new organisation (ED-78, test/signup)',
       'post /v1/signup/join':

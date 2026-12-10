@@ -122,6 +122,23 @@ export const planMessages = {
     closedTitle: 'Sign-up is closed',
     closed: 'Sign-up is closed. Ask us to create your organisation.',
     loadFailed: 'We could not load the sign-up form. Try again in a moment.',
+    /** The link's step asks for the password chosen at sign-up before it is used (2026-12-09). */
+    linkPassword: {
+      title: 'Enter your password',
+      description:
+        'Your email {email} is confirmed. To keep your account safe, enter the password you chose when you signed up.',
+      label: 'Password',
+      submit: 'Continue',
+      incorrect: 'That is not the password you chose. Try again, or set a new one.',
+      tooMany: 'Too many wrong passwords. Set a new one, or try again later.',
+      forgot: 'Forgot the password you chose? Set a new one',
+      newTitle: 'Set a new password',
+      newDescription:
+        'Choose a new password for {email}. It replaces the one chosen at sign-up, and you sign in with it from now on.',
+      newLabel: 'New password',
+      newSubmit: 'Set password',
+      back: 'Back',
+    },
     /** Signing in with the email and password of a sign-up not finished yet (ED-78, 2026-12-09). */
     signedIn: {
       confirmTitle: 'Confirm your email',

@@ -285,6 +285,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/auth/auth-api.ts'],
   },
   {
+    operationId: 'confirmSignupPassword',
+    method: 'POST',
+    path: '/v1/signup/password',
+    usedIn: ['lib/plan/api.ts'],
+  },
+  {
     operationId: 'createAccessory',
     method: 'POST',
     path: '/v1/accessories',
@@ -1555,6 +1561,12 @@ export const UI_ACTIONS = [
     method: 'PUT',
     path: '/v1/operator/organisations/{id}/plan',
     usedIn: ['lib/operator/api.ts'],
+  },
+  {
+    operationId: 'setSignupPassword',
+    method: 'POST',
+    path: '/v1/signup/password/new',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'shareSavedView',

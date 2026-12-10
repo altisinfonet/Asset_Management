@@ -170,6 +170,11 @@ export const MOCK_SIGNUP_TOKENS = {
   second: 'signup-second',
   invited: 'signup-invited',
   expired: 'signup-expired',
+  /**
+   * A link whose password nobody confirmed yet (2026-12-09): the page asks for it first; the right one is
+   * {@link MOCK_SIGNUP_LINK_PASSWORD}, or a new one can be set.
+   */
+  password: 'signup-password',
   /** The token of a sign-in that resumed a confirmed sign-up (`MOCK_PENDING_SIGNUP.confirmed`). */
   resume: 'rs.mock-resume-token',
 } as const;
@@ -184,6 +189,9 @@ export const MOCK_PENDING_SIGNUP = {
   confirmed: 'unfinished@example.org',
   password: 'Unfinished sign-up passphrase',
 } as const;
+
+/** The password chosen at sign-up behind {@link MOCK_SIGNUP_TOKENS.password}. */
+export const MOCK_SIGNUP_LINK_PASSWORD = 'The passphrase I chose';
 
 /** A sign-up of this email answers `429` (too many sign-ups today). */
 export const MOCK_SIGNUP_TOO_MANY = 'toomany@example.org';

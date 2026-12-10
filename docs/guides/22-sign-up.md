@@ -22,6 +22,10 @@ what happens when you already have a Free organisation, and how a signed-in pers
 ## Step 2: create your organisation
 
 1. Open the email "Confirm your email for Asset Tracker" and press **Confirm your email**.
+1. The page **Enter your password** asks for the password you chose when you signed up; press **Continue**. This keeps
+   your account safe: anyone can type your email into the sign-up form, but only you open the link. Forgot it, or the
+   page says it is not your password? Press **Forgot the password you chose? Set a new one**, type a new password and
+   press **Set password**: from now on you sign in with that one. You do this once.
 2. The page **Create your organisation** says your email is confirmed and until when the link works.
 3. **If an organisation invited you**, it is listed first under **You have been invited** (for example "Oak Valley
    School, Invited as Viewer"). Press **Join** to join it: you are signed in to that organisation and no new one is
@@ -47,8 +51,9 @@ You do not need the email again. On the sign-in page type the **email and passwo
   straight away (the organisations that invited you first, then the name), exactly as after the link. Create or join
   it and you are signed in. If you leave the page open for more than 30 minutes, it asks you to sign in again.
 
-The link itself also opens **Create your organisation** again for 7 days. Signing up again with the same email starts
-over with a new link (and the new password).
+The link itself also opens **Create your organisation** again for 7 days. Signing up again with the same email only
+sends a new link: your name and password stay as you first chose them (nobody else can change them by signing up with
+your email).
 
 If the sign-in page says the email or password is incorrect, check the password. If your sign-up is older than 48 hours
 without the link opened, or 7 days after you opened it, it has expired and the sign-in says the same: sign up again.
@@ -96,6 +101,8 @@ new organisations. The menu item is there only while sign-up is open.
 | The password is refused | Use at least 12 characters and avoid common passwords and repeated patterns. |
 | "This link is not valid" | The link was already used (your organisation exists: sign in) or a newer link replaced it. |
 | **Confirm your email** after signing in | Your sign-up is waiting for the link in the email: open it, or press **Send again**. |
+| "That is not the password you chose." | Type the password you chose at sign-up, or press **Forgot the password you chose? Set a new one**. |
+| **Confirm your email** after signing in, though you opened the link | Open the link again and enter (or set) your password there once. |
 | "Signing in to finish your sign-up timed out. Sign in again." | The page was open for more than 30 minutes: sign in again to continue. |
 | "That invitation is not open any more." | The organisation withdrew the invitation or it expired: ask its administrator to send it again. |
 

@@ -4181,6 +4181,33 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
     the conformance suite; web unit 1,346 passed; mock e2e 1,157 passed (3 workers); the real-stack smoke (sign in with
     password and TOTP) 12 passed; `turbo run lint typecheck test build` 24 of 24; Prettier, the contract, API.md, the
     developer docs, the client and the UI-API parity checks clean; the API reference lint and build pass.
+- **Amendment of 2026-12-09 (security; ED-78 amendment "the password of a waiting sign-up is the mailbox owner's",
+  migration 0550, unreleased, in 0.6.2).** Signing up again with the email of a waiting sign-up replaced its password,
+  so whoever did so got the login of the organisation the mailbox owner then created from the link. Now signing up
+  again only sends a new link (password and name kept), and the request's password is used only once the holder of the
+  link confirmed it (`POST /v1/signup/password`) or set a new one (`POST /v1/signup/password/new`); create, join and
+  checkout answer `403 signup-password-required` until then, and the sign-in resumes only a confirmed request. The
+  in-app "Create an organisation" (the live login's own hash) and the operator's approval link (the hash untouched)
+  were checked: no other route writes a request's password. Verified by:
+  - **E2E** `test/signup/signup.e2e.test.ts` (23 tests, direct and through PgBouncer), new describe "the password of a
+    waiting sign-up is the mailbox owner's": the takeover in the reported order fails (the second sign-up answers
+    exactly like the first, the name and password stay, the attacker's password is `422 incorrect` at the link, the
+    organisation's login takes the owner's password and refuses the attacker's); the attacker first: the link opened
+    but unconfirmed gives the attacker's sign-in no step and creating `403 signup-password-required`, the owner's own
+    password is refused (it is not the request's), a weak new one `422`, "Set a new one" confirms, the attacker's
+    password then `401`, a sign-in's `rs.` token cannot set a password (`403`), the organisation takes the new
+    password; five wrong guesses at the link then `429` with five `login_failed` events, and "Set a new one" still
+    works. The earlier tests now confirm the password before creating or joining (and prove `403` before), the
+    signing-up-again test keeps the first name, and the sign-in tests show that Send again and signing up again no
+    longer end a confirmed sign-up's token while a new password from the link does. The isolation replays list the two
+    new public routes with their reasons; the role matrix lists the two new operations.
+  - **Migration 0550** passes the classifier (expand-only, a nullable column); `schema.prisma` gains the column.
+  - **Web:** unit tests of the link's password step (a wrong password says so, the right one opens the step; Forgot
+    the password you chose? Set a new one, with the policy, then create; axe); mock e2e of both; screenshots of
+    Enter your password and Set a new password (light and dark at 1280, light at 390).
+  - **Results:** API unit 1,007 passed; API e2e 1,172 passed direct and 1,172 through PgBouncer (no skips); web unit
+    1,348 passed; mock e2e 1,159 passed (3 workers); `turbo run lint typecheck test build`, Prettier and every
+    generator check clean.
 
 ## C. Open items
 

@@ -16,12 +16,15 @@ import { toUiError } from '@/lib/api';
 import { errorCode, isStatus } from '@/lib/auth/messages';
 import { signupApi, type CreateOrganisationStep } from '@/lib/plan/api';
 import { routes } from '@/lib/routes';
+import { PasswordStep } from './password-step';
 
 type State =
   | { kind: 'working' }
   | { kind: 'invalid' }
   | { kind: 'expired' }
   | { kind: 'error'; message: string; requestId?: string }
+  /** 2026-12-09: the password chosen at sign-up is confirmed (or a new one set) before it is used. */
+  | { kind: 'password'; step: CreateOrganisationStep; mode: 'confirm' | 'new' }
   | { kind: 'step'; step: CreateOrganisationStep };
 
 /** Full page load of the dashboard, so the new session is read and the set-up guide shows. */
@@ -35,6 +38,10 @@ export function openDashboard(): void {
  * invited the email first (Join), then the organisation's name. Creating or joining signs the person
  * in and opens the dashboard (the set-up guide runs for a new organisation). The same link opens the
  * step again for 7 days, so a reload or a later visit continues where the person left off.
+ *
+ * Before the step, the person enters the password they chose at sign-up, or sets a new one ("Forgot
+ * the password you chose?"), once (2026-12-09): anybody can sign up with anybody's email, so the
+ * password a sign-up holds becomes the login's only when the holder of the link confirms it.
  */
 export function VerifyScreen() {
   const { t, formatDateTime } = useI18n();
@@ -54,7 +61,13 @@ export function VerifyScreen() {
     started.current = true;
     signupApi
       .verify(token)
-      .then((step) => setState({ kind: 'step', step }))
+      .then((step) =>
+        setState(
+          step.password_confirmed
+            ? { kind: 'step', step }
+            : { kind: 'password', step, mode: 'confirm' },
+        ),
+      )
       .catch((err: unknown) => {
         const gone = linkGone(err);
         if (gone) return setState(gone);
@@ -126,6 +139,21 @@ export function VerifyScreen() {
         <AuthCard title={t('signup.verify.title')} focusHeading>
           <FormError message={state.message} requestId={state.requestId} />
         </AuthCard>
+      ) : null}
+
+      {state.kind === 'password' && token ? (
+        <PasswordStep
+          token={token}
+          step={state.step}
+          mode={state.mode}
+          onMode={(mode) => setState({ ...state, mode })}
+          onDone={(step) => setState({ kind: 'step', step })}
+          onGone={(err) => {
+            const gone = linkGone(err);
+            if (gone) setState(gone);
+            return gone !== null;
+          }}
+        />
       ) : null}
 
       {state.kind === 'step' && actions ? (

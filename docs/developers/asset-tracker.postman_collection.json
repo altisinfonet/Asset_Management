@@ -13436,7 +13436,7 @@
                 "signup"
               ]
             },
-            "description": "Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits resumes it (a new link; the details given now). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).",
+            "description": "Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits only sends a new link: it never replaces the password or the name (2026-12-09: anybody can send this form with any email; the password is used only once the holder of the link confirmed it). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"display_name\": \"Ana Silva\",\n  \"email\": \"ana.silva@example.org\",\n  \"password\": \"correct horse battery staple\",\n  \"form_token\": \"ft_example_only_1733736600000_0f3c2a\",\n  \"website\": \"\"\n}",
@@ -13592,6 +13592,83 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\",\n  \"organisation_name\": \"Oak Valley School\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "4483737f-d643-4087-a7ee-2e23d0c86e3c",
+          "name": "Confirm the password you chose at sign-up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/signup/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "signup",
+                "password"
+              ]
+            },
+            "description": "Public (ED-78, 2026-12-09). The holder of the link (the mailbox) types the password chosen at sign-up; from then on it is theirs: creating or joining from the link, and signing in to finish, use it. Needed once per sign-up (`password_confirmed` of the step). A wrong password is `422` at `/password` (code `incorrect`), five a window per sign-up `429`, each in the security log. Only the link's token (`403` for a sign-in's).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\",\n  \"password\": \"correct horse battery staple\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "d2ed47e5-3a64-4237-abf8-8915a25a0744",
+          "name": "Set a new password for your sign-up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/signup/password/new",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "signup",
+                "password",
+                "new"
+              ]
+            },
+            "description": "Public (ED-78, 2026-12-09). \"Forgot the password you chose? Set a new one\": the holder of the link (the mailbox) replaces the sign-up's password under the sign-in's password policy; it counts as confirmed. The password held before (whoever sent the form) stops working, and so do the tokens of a sign-in that resumed the sign-up. Only the link's token (`403` for a sign-in's).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\",\n  \"password\": \"a new long passphrase of mine\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

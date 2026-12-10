@@ -47,7 +47,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 ## Unreleased (in 0.6.2) - Sign in finishes a sign-up
 
 Founder decision of 2026-12-09: a person who signed up but did not finish simply signs in and is taken where they left
-off. ED-78 amendment "signing in finishes a sign-up"; AUDIT B.78; no migration; user guide
+off; and a security fix of the sign-up's password. ED-78 amendments of 2026-12-09; AUDIT B.78; migration 0550; user guide
 [22](guides/22-sign-up.md); founder checks in [m6-checklist.md](acceptance/m6-checklist.md).
 
 ### Changed
@@ -74,8 +74,16 @@ off. ED-78 amendment "signing in finishes a sign-up"; AUDIT B.78; no migration; 
 - Every failed sign-in now does one more password verification (the sign-up's hash or a dummy), so an unknown email, a
   wrong password and a pending sign-up cost the same; failures against a sign-up count toward the same per-account and
   per-address lockout. The sign-in's token is encrypted with the server's secret box, bound to its sign-up and the
-  sign-up's current password, and stops working when the sign-up is finished, signed up again, sent a new link or after
-  30 minutes; it is not a session.
+  sign-up's current password, and stops working when the sign-up is finished, a new password is set from the link or
+  after 30 minutes; it is not a session.
+- **A waiting sign-up's password can no longer be taken over.** Signing up again with the email of a sign-up that is
+  waiting used to replace its password: someone who knew your email could sign up "again" with their own password, and
+  when you opened the link and created your organisation, they could sign in to it. Now signing up again only sends a
+  new link (the password and the name stay), and the link's page asks **Enter your password** (the one you chose) or
+  **Forgot the password you chose? Set a new one** before the password is used; creating, joining and the checkout
+  answer `403 signup-password-required` until then, and signing in shows **Create your organisation** only once the
+  password was confirmed from the link. API: `POST /v1/signup/password`, `POST /v1/signup/password/new`,
+  `CreateOrganisationStep.password_confirmed`; migration 0550 (expand-only).
 
 ## 0.6.1 - 2026-12-09 - Plans and self-service sign-up
 

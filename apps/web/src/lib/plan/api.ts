@@ -76,6 +76,25 @@ export const signupApi = {
     });
     return data as CreateOrganisationStep;
   },
+  /**
+   * The holder of the link confirms the password chosen at sign-up (2026-12-09): needed once before
+   * creating or joining from the link. `422` at `/password` (code `incorrect`) when it is not that one.
+   */
+  async confirmPassword(token: string, password: string): Promise<CreateOrganisationStep> {
+    const { data } = await http().POST('/v1/signup/password', {
+      body: { token, password },
+      middleware: [withoutIdempotencyKey],
+    });
+    return data as CreateOrganisationStep;
+  },
+  /** "Forgot the password you chose? Set a new one": only from the link of the mail. */
+  async newPassword(token: string, password: string): Promise<CreateOrganisationStep> {
+    const { data } = await http().POST('/v1/signup/password/new', {
+      body: { token, password },
+      middleware: [withoutIdempotencyKey],
+    });
+    return data as CreateOrganisationStep;
+  },
   /** The second step: the organisation on Free; the answer signs the person in. */
   async createOrganisation(token: string, organisationName: string): Promise<LoginResponse> {
     const { data } = await http().POST('/v1/signup/organisation', {

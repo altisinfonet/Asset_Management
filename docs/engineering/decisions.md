@@ -78,7 +78,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-75 | API keys and rate limits (0.5.5, M5-API-01/02/06, AUDIT B.73): a key acts for its owner (the creator), its explicit permissions (no wildcards, never `apikey:manage`) cut down to the owner's at every request (lost permission `403`, inactive owner `401` = `disabled`), status and `missing_scopes` on read, last use written once a minute, create refuses an Idempotency-Key, at most 50 in use; per-organisation fixed one-minute window counted in an UNLOGGED PostgreSQL table on the sign-in pool (no Redis), `RATE_LIMIT_PER_MINUTE` (120; 0 = unlimited) or a per-organisation override set with the CLI, keys only (`RATE_LIMIT_SESSIONS` off), `RateLimit-*` and `429` + `Retry-After`; founder questions | M5 | migration 0440; contract `[M5-API-KEYS]`, API.md, api-client, web mock; guide 19 |
 | ED-76 | The complete API (0.5.5, M5-API-03..05, AUDIT B.74): the UI-API parity gate derives the web's actions from its typed-client calls (manifest `apps/web/src/lib/ui-actions.ts`, `scripts/ci/ui-api-parity.mjs` in the CI `check` job); every operation gets a generated example request and answer, a curl sample and every problem code a fix (`[M5-API-DOCS]` in gen.mjs); developer docs in `docs/developers/` (one home) with guide 20 as the entry for administrators; generated error catalogue, Postman collection (v2.1) and a self-contained HTML reference (Redocly, not published); the api-client publish-ready with an `apiKey` option (not published); a 12-month deprecation policy from 0.5.5; the conformance suite walks every operation from the contract's metadata with an explicit exemption list; six founder questions | M5 | no migration; contract: examples, `x-codeSamples`, `x-problem-codes.*.fix`, `info`, `listImportRows` limit 1-500; API.md, api-client; guide 20 |
 | ED-77 | Plans and entitlements (unreleased, in 0.6.1; M6-BILL-02/04/05, AUDIT B.77): one plan table in code (Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000 by agreement; no row = Free, no unlimited plan; every module on every plan; site limits from Starter; SAML Enterprise or the Pro add-on; API 60/120/600), a plan row per organisation in `identity.tenant_plan` (no row = Free), the Free limits after a contract's end and grace, the active-asset meter (retired, disposed, archived never count) enforced in the transaction of every write that adds (never reads, export, check-in, retiring, archiving), `403 plan-limit-reached` / `plan-feature`, module flags (`@PlanModule`, `x-plan-module`), the operator's Plan action and daily contract job, the fake payment provider (dev and tests only) | M6 | migration 0510; contract `[M6-PLANS]`; settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`, `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS` |
-| ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan or the operator's approval), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport. **Amended 2026-12-09 (founder):** two steps (the person, then after the link "Create your organisation" with the invitations of the email first), 7 days to finish, "Create an organisation" in the user menu (the current login's password hash copied, then a switch, ED-59). **Amended 2026-12-09 (founder), in 0.6.2:** signing in with a pending sign-up's email and password (no login matched) asks to confirm the email first, then shows Create your organisation with a 30-minute token; the same 401, cost and lockout otherwise; `/signup/resume` removed | M6 | migrations 0520, 0540; contract tag Sign-up, `/v1/auth/new-organisation`; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
+| ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan or the operator's approval), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport. **Amended 2026-12-09 (founder):** two steps (the person, then after the link "Create your organisation" with the invitations of the email first), 7 days to finish, "Create an organisation" in the user menu (the current login's password hash copied, then a switch, ED-59). **Amended 2026-12-09 (founder), in 0.6.2:** signing in with a pending sign-up's email and password (no login matched) asks to confirm the email first, then shows Create your organisation with a 30-minute token; the same 401, cost and lockout otherwise; `/signup/resume` removed. **Security amendment 2026-12-09 (0.6.2):** signing up again never replaces a waiting sign-up's password; the link's holder confirms it (or sets a new one) before it is used | M6 | migrations 0520, 0540, 0550; contract tag Sign-up, `/v1/auth/new-organisation`; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -3599,4 +3599,39 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     **Finish creating your organisation**, no `/signup/resume`. Tests: `test/signup/signup.e2e.test.ts` (enumeration,
     lockout, the token's binding, no session before create or join, the phone, switched off; direct and through
     PgBouncer), web unit and mock e2e. AUDIT B.78.
-- **Milestone.** M6 (unreleased, in 0.6.1; the sign-in amendment in 0.6.2).
+- **Amendment of 2026-12-09 (security): the password of a waiting sign-up is the mailbox owner's** (unreleased, in
+  0.6.2; migration 0550). Found while building the sign-in amendment: signing up again with the email of a waiting
+  sign-up replaced its password hash, and the mail's link (the mailbox) then created the organisation with whatever hash
+  the request held. A takes over B's organisation: B signs up and has not clicked; A signs up with B's email and A's
+  password; B gets the fresh link, opens it and creates the organisation, whose login has A's password. The same holds
+  when A signs up first (B receives the mail and finishes it), and through the sign-in amendment (A signs in with A's
+  password once B opened the link, gets the step, and could create, or join an invitation of B's email).
+  - **Signing up again never replaces anything.** While a request of the email waits (any of `pending`,
+    `needs_approval`, `approval_requested`, not expired) `POST /v1/signup` only sends a new link, like Send again (the
+    old link stops working; the same daily limits; the same `202` answer, so nothing is enumerated): the password hash
+    and the name stay. Before, `needs_approval` / `approval_requested` requests were not even matched, so a second
+    request (with the other password) was created next to them.
+  - **The request's password is used only once the holder of the link confirmed it** (`password_confirmed_at`,
+    migration 0550, expand-only). The link's page asks **Enter your password** (the one chosen at sign-up,
+    `POST /v1/signup/password`; `422` at `/password`, code `incorrect`; 5 wrong a window per request, then `429`, each
+    a `login_failed` security event with `kind: signup_password`), or **Forgot the password you chose? Set a new one**
+    (`POST /v1/signup/password/new`, the sign-in's password policy; it replaces the hash and counts as confirmed). Until
+    then creating, joining and the checkout answer `403 signup-password-required`, and `CreateOrganisationStep` says
+    `password_confirmed: false`. Both routes take only the link's token (the mailbox); a sign-in's `rs.` token is
+    `403` there: on the sign-in path the password was just proven, so no "set a new one" is offered.
+  - **The sign-in amendment follows it:** "email verified" (the step and the `rs.` token) now means
+    `password_confirmed_at` is set, not merely that the link was opened. Send again and signing up again no longer
+    change anything for a confirmed request (the token keeps working); a new password set from the link ends older
+    tokens (the hash fingerprint changes). Requests of 0.6.1 have no confirmation: their owner confirms once at the
+    link.
+  - **Other paths checked.** "Create an organisation" in the app uses the live login's own hash (never a request's);
+    its approval requests carry no password. The operator's approval (`resumeAfterApproval`) mails a fresh link to a
+    waiting request without touching the hash or its confirmation; creating from that link needs the confirmation like
+    any other. No other route writes a request's password.
+  - **Consequences.** Migration 0550; contract: `POST /v1/signup/password`, `POST /v1/signup/password/new` (schema
+    `SignupPassword`), `CreateOrganisationStep.password_confirmed`, problem code `signup-password-required` on
+    `/organisation`, `/join`, `/checkout` (a behaviour change of released operations under ED-76's security exception);
+    the signing-up-again description. Web: the password step on `/signup/verify`. Tests: the takeover in both orders,
+    the limit on guesses, the sign-in path, in `test/signup/signup.e2e.test.ts` (direct and through PgBouncer); web unit
+    and mock e2e. AUDIT B.78.
+- **Milestone.** M6 (unreleased, in 0.6.1; the two 2026-12-09 sign-in and password amendments in 0.6.2).

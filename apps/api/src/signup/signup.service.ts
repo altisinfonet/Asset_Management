@@ -55,6 +55,8 @@ const RESUME_CONTEXT = 'signup:resume';
 const RESUME_TOKEN_MS = 30 * 60_000;
 const RESUME_FORMAT = 1;
 const RESUME_BYTES = 1 + 16 + 4 + 16;
+/** Wrong guesses of a request's password from its link per throttle window, then `429`. */
+const PASSWORD_GUESSES = 5;
 
 export interface SignupInput {
   display_name: string;
@@ -74,6 +76,7 @@ interface SignupRow {
   expires_at: Date;
   verified_at: Date | null;
   link_opened_at: Date | null;
+  password_confirmed_at: Date | null;
   source: string;
 }
 
@@ -87,6 +90,7 @@ const ROW_SELECT = {
   expires_at: true,
   verified_at: true,
   link_opened_at: true,
+  password_confirmed_at: true,
   source: true,
 } as const;
 
@@ -323,28 +327,28 @@ export class SignupService implements SignupResumer {
     const token = generateToken();
     const now = new Date();
     const linkEnds = new Date(Date.now() + this.config.SIGNUP_LINK_HOURS * 3_600_000);
-    await this.identity.tx(async (itx) => {
-      // Signing up again resumes the request still waiting for its link or its second step (a new link, the details
-      // given now; a verified one keeps the time it has left to finish, if longer than the new link's).
+    const name = await this.identity.tx(async (itx) => {
+      // Signing up again while a request of the email waits (for its link, its second step, a paid plan or an
+      // approval) only sends a new link, like Send again: it NEVER replaces the password or the name (2026-12-09).
+      // Anybody can send this form with anybody's email; the password a request holds is used only once the holder
+      // of the link confirmed it (`confirmPassword`, `newPassword`). The answer is the same either way.
       const waiting = await itx.signup_request.findFirst({
-        where: { email, status: 'pending', expires_at: { gt: now } },
+        where: { email, status: { in: [...WAITING] }, source: 'public', expires_at: { gt: now } },
         orderBy: { created_at: 'desc' },
-        select: { id: true, send_count: true, expires_at: true },
+        select: { id: true, send_count: true, expires_at: true, display_name: true },
       });
-      const data = {
-        display_name: input.display_name.trim(),
-        password_hash: passwordHash,
+      const sent = {
         token_hash: asBytes(hashToken(token)),
         link_opened_at: null,
         last_sent_at: now,
-        ip: client.ip,
-        user_agent: client.userAgent?.slice(0, 500) ?? null,
       };
+      let displayName = input.display_name.trim();
       if (waiting) {
+        displayName = waiting.display_name;
         await itx.signup_request.update({
           where: { id: waiting.id },
           data: {
-            ...data,
+            ...sent,
             expires_at: waiting.expires_at > linkEnds ? waiting.expires_at : linkEnds,
             send_count: waiting.send_count + 1,
           },
@@ -353,15 +357,25 @@ export class SignupService implements SignupResumer {
       } else {
         const id = uuidv7();
         await itx.signup_request.create({
-          data: { id, email, ...data, expires_at: linkEnds },
+          data: {
+            id,
+            email,
+            ...sent,
+            display_name: displayName,
+            password_hash: passwordHash,
+            ip: client.ip,
+            user_agent: client.userAgent?.slice(0, 500) ?? null,
+            expires_at: linkEnds,
+          },
           select: { id: true },
         });
         await recordFunnel(itx, 'signup_started', { signupId: id });
       }
       // Ended sign-ups do not stay (about 1 in 100 sign-ups clears the old ones).
       if (Math.random() < 0.01) await this.sweep(itx);
+      return displayName;
     });
-    await this.mailVerification(email, input.display_name.trim(), token);
+    await this.mailVerification(email, name, token);
     return accepted(email);
   }
 
@@ -519,8 +533,8 @@ export class SignupService implements SignupResumer {
   }
 
   /**
-   * The request of a sign-in's token, or null: not ours or tampered with, signed up again since (another password
-   * hash), or a new link since (Send again: the email must be confirmed again). `timed_out` after its 30 minutes. A
+   * The request of a sign-in's token, or null: not ours or tampered with, or another password since (a new one set
+   * from the link: another hash). `timed_out` after its 30 minutes. A
    * finished or expired request is returned as it is: {@link byToken} answers for it like for a used link.
    */
   private async byResumeToken(token: string): Promise<SignupRow | null | 'timed_out'> {
@@ -544,7 +558,7 @@ export class SignupService implements SignupResumer {
     );
     if (!row || row.source !== 'public') return null;
     if (row.status === 'completed' || row.status === 'expired') return row;
-    if (!row.password_hash || !row.link_opened_at) return null;
+    if (!row.password_hash || !row.password_confirmed_at) return null;
     const expected = SignupService.fingerprint(row.password_hash);
     return timingSafeEqual(expected, payload.subarray(21, RESUME_BYTES)) ? row : null;
   }
@@ -560,7 +574,7 @@ export class SignupService implements SignupResumer {
     );
     if (
       !row?.password_hash ||
-      !row.link_opened_at ||
+      !row.password_confirmed_at ||
       row.source !== 'public' ||
       !(WAITING as readonly string[]).includes(row.status) ||
       row.expires_at.getTime() <= Date.now()
@@ -589,8 +603,107 @@ export class SignupService implements SignupResumer {
       approval_requested: row.status === 'approval_requested',
       checkout_available: this.provider.available,
       finish_by: row.expires_at.toISOString(),
+      password_confirmed: row.password_confirmed_at !== null,
       invitations: (await this.openInvitations(row.email)).map(invitationDto),
     };
+  }
+
+  // --------------------------------------------------------------------- the request's password
+
+  /**
+   * The password a request holds becomes a login's only once the holder of the LINK (the mailbox) confirmed it:
+   * anybody can sign up with anybody's email. `403 signup-password-required` until then (2026-12-09).
+   */
+  private assertPasswordConfirmed(row: SignupRow): void {
+    if (!row.password_confirmed_at) {
+      throw new ApiProblem({
+        code: 'signup-password-required',
+        detail:
+          'Enter the password you chose when you signed up (or set a new one) before you continue.',
+      });
+    }
+  }
+
+  /** The two password routes take only the link of the mail: they are what proves the mailbox owner's password. */
+  private assertLinkToken(token: string): void {
+    if (token.startsWith(RESUME_PREFIX)) {
+      throw problem.forbidden('Use the link in the email for this.');
+    }
+  }
+
+  /**
+   * The holder of the link confirms the password chosen at sign-up (`POST /v1/signup/password`): from then on the
+   * request's password is theirs (creating, joining, signing in to finish). Five wrong guesses per request and
+   * throttle window, then `429`; each one in the security log.
+   */
+  async confirmPassword(token: string, password: string, client: ClientInfo) {
+    this.assertEnabled();
+    this.assertLinkToken(token);
+    const row = await this.byToken(token, client);
+    const bucket = `signup-password:${row.id}`;
+    const wait = await this.throttle.blockedFor(bucket, PASSWORD_GUESSES);
+    if (wait > 0) {
+      throw new ApiProblem({
+        code: 'too-many-requests',
+        detail: 'Too many wrong passwords. Set a new password, or try again later.',
+        headers: { 'Retry-After': String(wait) },
+      });
+    }
+    const right = row.password_hash
+      ? await this.passwords.verify(row.password_hash, password)
+      : await this.passwords.verifyDummy(password);
+    if (!right) {
+      await this.throttle.hit(bucket);
+      await this.securityLog.record({
+        eventType: 'login_failed',
+        subject: row.email,
+        client,
+        detail: { kind: 'signup_password' },
+      });
+      throw problem.validation(
+        [
+          {
+            pointer: '/password',
+            message: 'That is not the password you chose. Try again, or set a new one.',
+            code: 'incorrect',
+          },
+        ],
+        'The password is not the one chosen at sign-up.',
+      );
+    }
+    await this.throttle.reset(bucket);
+    const now = new Date();
+    await this.identity.tx((itx) =>
+      itx.signup_request.updateMany({
+        where: { id: row.id, password_hash: row.password_hash, password_confirmed_at: null },
+        data: { password_confirmed_at: now },
+      }),
+    );
+    return this.stepOf({ ...row, password_confirmed_at: row.password_confirmed_at ?? now });
+  }
+
+  /**
+   * "Forgot the password you chose? Set a new one" (`POST /v1/signup/password/new`): the holder of the link (the
+   * mailbox) sets the request's password under the sign-in's policy. The password held before (whoever sent the form)
+   * stops working, and so do the tokens of a sign-in that resumed the request (another hash).
+   */
+  async newPassword(token: string, password: string, client: ClientInfo) {
+    this.assertEnabled();
+    this.assertLinkToken(token);
+    const row = await this.byToken(token, client);
+    const violation = await this.passwords.validate(password);
+    if (violation) throw problem.validation([PasswordService.fieldError(violation)]);
+    const hash = await this.passwords.hash(password);
+    const now = new Date();
+    const updated = await this.identity.tx((itx) =>
+      itx.signup_request.updateMany({
+        where: { id: row.id, status: { in: [...WAITING] } },
+        data: { password_hash: hash, password_confirmed_at: now },
+      }),
+    );
+    if (updated.count === 0) throw this.alreadyUsed();
+    await this.throttle.reset(`signup-password:${row.id}`);
+    return this.stepOf({ ...row, password_hash: hash, password_confirmed_at: now });
   }
 
   /** Whether the email may create one more Free organisation: none yet, or an operator's approval not used. */
@@ -646,6 +759,7 @@ export class SignupService implements SignupResumer {
   async createOrganisation(token: string, organisationName: string, client: ClientInfo) {
     this.assertEnabled();
     const row = await this.byToken(token, client);
+    this.assertPasswordConfirmed(row);
     const name = this.nameOf(organisationName, row);
     const allowance = await this.freeAllowance(row.email);
     if (!allowance.allowed) {
@@ -701,6 +815,7 @@ export class SignupService implements SignupResumer {
     this.assertEnabled();
     if (!this.provider.available) throw checkoutUnavailable();
     const row = await this.byToken(token, client);
+    this.assertPasswordConfirmed(row);
     const name = this.nameOf(organisationName, row);
     await this.assertCreateLimits(row.email, client);
     const paid = await this.provider.checkout({ plan, email: row.email });
@@ -711,6 +826,7 @@ export class SignupService implements SignupResumer {
   async join(token: string, invitationId: string, client: ClientInfo) {
     this.assertEnabled();
     const row = await this.byToken(token, client);
+    this.assertPasswordConfirmed(row);
     const invitation = (await this.openInvitations(row.email)).find((i) => i.id === invitationId);
     if (!invitation) throw problem.notFound('That invitation is not open any more.');
     const claimed = await this.claim(row.id, {
@@ -810,6 +926,8 @@ export class SignupService implements SignupResumer {
       approval_requested: waiting?.status === 'approval_requested',
       checkout_available: this.provider.available,
       finish_by: null,
+      // the live sign-in's own password is used: nothing to confirm
+      password_confirmed: true,
       invitations: (await this.openInvitations(email, auth.tenantId)).map(invitationDto),
     };
   }

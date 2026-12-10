@@ -73,6 +73,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
   /** A form token shown 10 seconds ago (the timing check passes). */
   const oldForm = () => signups.formToken(Date.now() - 10_000);
   const newEmail = (label: string) => `${label}-${uniq()}@signup.example`;
+  /** The password of every sign-up of these tests unless one is given. */
+  const SIGNUP_PASSWORD = 'Sign-up test passphrase 2026';
 
   async function signUp(
     email: string,
@@ -82,11 +84,21 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     return client.post('/v1/signup', {
       display_name: 'Ana Silva',
       email,
-      password: `Sign-up ${uniq()} passphrase`,
+      password: SIGNUP_PASSWORD,
       form_token: await oldForm(),
       website: '',
       ...extra,
     });
+  }
+
+  /**
+   * The holder of the link confirms the password chosen at sign-up (2026-12-09: needed once before creating or
+   * joining from the link).
+   */
+  async function confirm(token: string, password = SIGNUP_PASSWORD) {
+    const res = await new Client(app).post('/v1/signup/password', { token, password });
+    expect([res.status, res.body.password_confirmed]).toEqual([200, true]);
+    return res;
   }
 
   /** Signs up, opens the link and creates the organisation: the person's browser, signed in to it. */
@@ -96,6 +108,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     const token = lastLink(email);
     const step = await new Client(app).post('/v1/signup/verify', { token });
     expect(step.status).toBe(200);
+    await confirm(token);
     const browser = new Client(app);
     const created = await browser.post('/v1/signup/organisation', {
       token,
@@ -165,6 +178,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       organisation_name: null,
       approval_requested: false,
       checkout_available: true,
+      password_confirmed: false,
       invitations: [],
     });
     const finishBy = new Date(step.body.finish_by).getTime();
@@ -180,6 +194,14 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       [email],
     );
     expect(funnel.rows[0].n).toBe(1);
+
+    // the password is the link holder's only once confirmed: before that nothing is created
+    const early = await new Client(app).post('/v1/signup/organisation', {
+      token,
+      organisation_name: 'Too Early School',
+    });
+    expect([early.status, early.body.code]).toEqual([403, 'signup-password-required']);
+    await confirm(token);
 
     // no name: a field error
     const unnamed = await new Client(app).post('/v1/signup/organisation', {
@@ -277,11 +299,11 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     const third = lastLink(email);
     expect((await new Client(app).post('/v1/signup/verify', { token: second })).status).toBe(404);
     expect((await new Client(app).post('/v1/signup/verify', { token: third })).status).toBe(200);
-    // signing up again with the same email resumes it too: still one request
+    // signing up again with the same email only sends a new link: still one request, the details kept
     await signUp(email, { display_name: 'Ana S.' });
     const fourth = lastLink(email);
     const resumed = await new Client(app).post('/v1/signup/verify', { token: fourth });
-    expect([resumed.status, resumed.body.display_name]).toEqual([200, 'Ana S.']);
+    expect([resumed.status, resumed.body.display_name]).toEqual([200, 'Ana Silva']);
     const count = await ownerSql(
       `select count(*)::int as n from identity.signup_request where email = $1`,
       [email],
@@ -321,13 +343,18 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       organisation_name: school.name,
       role_name: expect.any(String),
     });
+    const browser = new Client(app);
+    const unconfirmed = await browser.post('/v1/signup/join', {
+      token,
+      invitation_id: step.body.invitations[0].id,
+    });
+    expect([unconfirmed.status, unconfirmed.body.code]).toEqual([403, 'signup-password-required']);
+    await confirm(token);
     const wrong = await new Client(app).post('/v1/signup/join', {
       token,
       invitation_id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
     });
     expect(wrong.status).toBe(404);
-
-    const browser = new Client(app);
     const joined = await browser.post('/v1/signup/join', {
       token,
       invitation_id: step.body.invitations[0].id,
@@ -373,6 +400,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     await signUp(email);
     const token = lastLink(email);
     expect((await new Client(app).post('/v1/signup/verify', { token })).status).toBe(200);
+    await confirm(token);
     const refused = await new Client(app).post('/v1/signup/organisation', {
       token,
       organisation_name: 'School Two',
@@ -451,6 +479,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
 
     // a third: a paid plan through the (fake) checkout needs no approval
     await signUp(email);
+    await confirm(lastLink(email));
     const third = new Client(app);
     const paid = await third.post('/v1/signup/checkout', {
       token: lastLink(email),
@@ -465,6 +494,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
 
     // three organisations today: the fourth is refused (SIGNUP_ORGS_PER_EMAIL_PER_DAY = 3), in the security log
     await signUp(email);
+    await confirm(lastLink(email));
     const fourth = await new Client(app).post('/v1/signup/checkout', {
       token: lastLink(email),
       plan: 'pro',
@@ -662,13 +692,17 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
 
   describe('signing in finishes a sign-up (2026-12-09)', () => {
     const PASSWORD = 'Resume my sign-up passphrase';
-    /** Signs up with {@link PASSWORD}; `verify` also opens the link (the email confirmed). */
+    /**
+     * Signs up with {@link PASSWORD}; `verify` also opens the link and confirms the password there (the email and the
+     * password confirmed by the mailbox owner).
+     */
     async function pending(label: string, verify: boolean) {
       const email = newEmail(label);
       expect((await signUp(email, { password: PASSWORD })).status).toBe(202);
       if (verify) {
         const opened = await new Client(app).post('/v1/signup/verify', { token: lastLink(email) });
         expect(opened.status).toBe(200);
+        await confirm(lastLink(email), PASSWORD);
       }
       return email;
     }
@@ -764,6 +798,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       const email = await pending('resume-teacher', false);
       await invite(school, email);
       await new Client(app).post('/v1/signup/verify', { token: lastLink(email) });
+      await confirm(lastLink(email), PASSWORD);
       const res = await signIn(email);
       expect(res.body.signup.step.invitations).toHaveLength(1);
       const browser = new Client(app);
@@ -814,7 +849,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       expect((await signIn(email)).body.status).toBe('signup_verification_required');
     });
 
-    it('the token is bound to its sign-up: not another email, not tampered, not after signing up again or a new link, not after its 30 minutes', async () => {
+    it('the token is bound to its sign-up: not another email, not tampered, not after a new password, not after its 30 minutes', async () => {
       const a = await pending('bound-a', true);
       const b = await pending('bound-b', true);
       const tokenA = (await signIn(a)).body.signup.token as string;
@@ -829,16 +864,27 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
         const res = await new Client(app).post('/v1/signup/verify', { token: bad });
         expect([res.status, res.body.code]).toEqual([404, 'token-invalid']);
       }
-      // a new link (Send again): the email must be confirmed again, the old token stops working
+      // a new link (Send again) keeps the confirmed password: the token still works
       expect((await new Client(app).post('/v1/signup/resend', { email: a })).status).toBe(202);
-      expect((await new Client(app).post('/v1/signup/verify', { token: tokenA })).status).toBe(404);
-      expect((await signIn(a)).body.status).toBe('signup_verification_required');
-      // signing up again (a new password) ends the token too, and the old password
+      expect((await new Client(app).post('/v1/signup/verify', { token: tokenA })).status).toBe(200);
+      expect((await signIn(a)).body.status).toBe('signup_organisation_required');
+      // signing up again with another password changes nothing: the token and the first password still work
       expect((await signUp(b, { password: 'Another resume passphrase' })).status).toBe(202);
+      expect((await new Client(app).post('/v1/signup/verify', { token: tokenB })).status).toBe(200);
+      expect((await signIn(b, 'Another resume passphrase')).status).toBe(401);
+      expect((await signIn(b)).body.status).toBe('signup_organisation_required');
+      // a new password set from the link ends the token and the old password
+      const set = await new Client(app).post('/v1/signup/password/new', {
+        token: lastLink(b),
+        password: 'A brand new resume passphrase',
+      });
+      expect([set.status, set.body.password_confirmed]).toEqual([200, true]);
       expect((await new Client(app).post('/v1/signup/verify', { token: tokenB })).status).toBe(404);
       expect((await signIn(b)).status).toBe(401);
+      expect((await signIn(b, 'A brand new resume passphrase')).body.status).toBe(
+        'signup_organisation_required',
+      );
       // after its 30 minutes
-      await new Client(app).post('/v1/signup/verify', { token: lastLink(b) });
       const row = await ownerSql(
         `select id, password_hash from identity.signup_request where email = $1`,
         [b],
@@ -867,6 +913,120 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
         );
         expect([wrong.status, wrong.body.code]).toEqual([401, 'invalid-credentials']);
       }
+    });
+  });
+
+  describe("the password of a waiting sign-up is the mailbox owner's (2026-12-09)", () => {
+    const OWNER = 'The owner chose this passphrase';
+    const ATTACKER = 'The attacker typed this passphrase';
+    const login = (email: string, password: string) =>
+      new Client(app).post('/v1/auth/login', { email, password });
+
+    it("signing up again with someone else's email never replaces the password: the takeover fails", async () => {
+      const email = newEmail('victim');
+      const owner = await signUp(email, { password: OWNER });
+      // the attacker, from another address, with another name and password: the very same answer
+      const attacker = await signUp(email, { password: ATTACKER, display_name: 'Mallory' });
+      expect([attacker.status, attacker.body]).toEqual([owner.status, owner.body]);
+      expect(mailsTo(email)).toHaveLength(2);
+      const rows = await ownerSql(
+        `select display_name, password_confirmed_at from identity.signup_request where email = $1`,
+        [email],
+      );
+      expect(rows.rows).toEqual([{ display_name: 'Ana Silva', password_confirmed_at: null }]);
+      // the owner opens the newest link (the mailbox): the attacker's password is not the request's
+      const token = lastLink(email);
+      expect(
+        (await new Client(app).post('/v1/signup/verify', { token })).body.password_confirmed,
+      ).toBe(false);
+      const wrong = await new Client(app).post('/v1/signup/password', {
+        token,
+        password: ATTACKER,
+      });
+      expect([wrong.status, wrong.body.errors?.[0]?.code]).toEqual([422, 'incorrect']);
+      await confirm(token, OWNER);
+      const browser = new Client(app);
+      const created = await browser.post('/v1/signup/organisation', {
+        token,
+        organisation_name: 'Owner School',
+      });
+      expect(created.status).toBe(201);
+      // the organisation's login has the owner's password, never the attacker's
+      expect((await login(email, ATTACKER)).status).toBe(401);
+      expect((await login(email, OWNER)).body.status).toBe('authenticated');
+    });
+
+    it("the attacker signed up first: the owner sets a new password from the link; the attacker's never works", async () => {
+      const email = newEmail('first');
+      expect((await signUp(email, { password: ATTACKER })).status).toBe(202);
+      // the owner signs up too (their password is not taken) and opens the link
+      expect((await signUp(email, { password: OWNER })).status).toBe(202);
+      const token = lastLink(email);
+      expect((await new Client(app).post('/v1/signup/verify', { token })).status).toBe(200);
+      // the link was opened, but nobody confirmed the password: the attacker's sign-in gets no step
+      const early = await login(email, ATTACKER);
+      expect(early.body).toEqual({
+        status: 'signup_verification_required',
+        signup: { email, email_verified: false },
+      });
+      const early2 = await new Client(app).post('/v1/signup/organisation', {
+        token,
+        organisation_name: 'Too Early',
+      });
+      expect([early2.status, early2.body.code]).toEqual([403, 'signup-password-required']);
+      // the owner does not know "their" password: "Forgot the password you chose? Set a new one"
+      const ownersOwn = await new Client(app).post('/v1/signup/password', {
+        token,
+        password: OWNER,
+      });
+      expect(ownersOwn.status).toBe(422);
+      const weak = await new Client(app).post('/v1/signup/password/new', {
+        token,
+        password: 'short',
+      });
+      expect([weak.status, weak.body.errors?.[0]?.pointer]).toEqual([422, '/password']);
+      const set = await new Client(app).post('/v1/signup/password/new', { token, password: OWNER });
+      expect([set.status, set.body.password_confirmed]).toEqual([200, true]);
+      expect((await login(email, ATTACKER)).status).toBe(401);
+      // a sign-in's token cannot set a password (only the link proves the mailbox)
+      const resumed = await login(email, OWNER);
+      expect(resumed.body.status).toBe('signup_organisation_required');
+      const viaToken = await new Client(app).post('/v1/signup/password/new', {
+        token: resumed.body.signup.token,
+        password: 'Not through the sign-in token',
+      });
+      expect(viaToken.status).toBe(403);
+      const created = await new Client(app).post('/v1/signup/organisation', {
+        token,
+        organisation_name: 'Owner First School',
+      });
+      expect(created.status).toBe(201);
+      expect((await login(email, ATTACKER)).status).toBe(401);
+      expect((await login(email, OWNER)).body.status).toBe('authenticated');
+    });
+
+    it('wrong passwords at the link are limited (5, then 429) and logged', async () => {
+      const email = newEmail('guess');
+      await signUp(email, { password: OWNER });
+      const token = lastLink(email);
+      for (let i = 0; i < 5; i++) {
+        const res = await new Client(app).post('/v1/signup/password', {
+          token,
+          password: `Guess number ${i} here`,
+        });
+        expect(res.status).toBe(422);
+      }
+      const blocked = await new Client(app).post('/v1/signup/password', { token, password: OWNER });
+      expect([blocked.status, blocked.body.code]).toEqual([429, 'too-many-requests']);
+      const logged = await ownerSql(
+        `select count(*)::int as n from identity.security_event
+          where subject = $1 and event_type = 'login_failed' and detail->>'kind' = 'signup_password'`,
+        [email],
+      );
+      expect(logged.rows[0].n).toBe(5);
+      // setting a new password from the link still works (and clears the count)
+      const set = await new Client(app).post('/v1/signup/password/new', { token, password: OWNER });
+      expect(set.status).toBe(200);
     });
   });
 
@@ -913,6 +1073,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       const password = 'Closed resume passphrase';
       expect((await signUp(email, { password })).status).toBe(202);
       await new Client(app).post('/v1/signup/verify', { token: lastLink(email) });
+      await confirm(lastLink(email), password);
       expect((await new Client(app).post('/v1/auth/login', { email, password })).body.status).toBe(
         'signup_organisation_required',
       );

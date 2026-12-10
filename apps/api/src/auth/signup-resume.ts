@@ -8,6 +8,8 @@ export interface CreateOrganisationStepDto {
   approval_requested: boolean;
   checkout_available: boolean;
   finish_by: string | null;
+  /** The holder of the link confirmed (or set) the sign-up's password; always true in the app and after signing in. */
+  password_confirmed: boolean;
   invitations: Array<{
     id: string;
     organisation_name: string;

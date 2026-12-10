@@ -4552,7 +4552,7 @@ export interface paths {
         put?: never;
         /**
          * Sign up with your own details (the email is verified first)
-         * @description Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits resumes it (a new link; the details given now). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).
+         * @description Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits only sends a new link: it never replaces the password or the name (2026-12-09: anybody can send this form with any email; the password is used only once the holder of the link confirmed it). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).
          */
         post: operations["signUp"];
         delete?: never;
@@ -4635,6 +4635,46 @@ export interface paths {
          * @description Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it waits for a paid plan (`POST /v1/signup/checkout`) or our approval (`POST /v1/signup/approval-request`); approved, a fresh link comes by mail. Limits per day of organisations created per email and per address (`429`, recorded in the security log).
          */
         post: operations["createSignupOrganisation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/signup/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the password you chose at sign-up
+         * @description Public (ED-78, 2026-12-09). The holder of the link (the mailbox) types the password chosen at sign-up; from then on it is theirs: creating or joining from the link, and signing in to finish, use it. Needed once per sign-up (`password_confirmed` of the step). A wrong password is `422` at `/password` (code `incorrect`), five a window per sign-up `429`, each in the security log. Only the link's token (`403` for a sign-in's).
+         */
+        post: operations["confirmSignupPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/signup/password/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password for your sign-up
+         * @description Public (ED-78, 2026-12-09). "Forgot the password you chose? Set a new one": the holder of the link (the mailbox) replaces the sign-up's password under the sign-in's password policy; it counts as confirmed. The password held before (whoever sent the form) stops working, and so do the tokens of a sign-in that resumed the sign-up. Only the link's token (`403` for a sign-in's).
+         */
+        post: operations["setSignupPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7936,9 +7976,9 @@ export interface components {
              * @description The email of the sign-up (lower case).
              */
             email: string;
-            /** @description `false` (`signup_verification_required`): the link of the mail was not opened yet; confirm the email first (`POST /v1/signup/resend` sends a new link; the old one stops working). Signing in never confirms the email. `true` (`signup_organisation_required`): the step follows. */
+            /** @description `false` (`signup_verification_required`): the holder of the link in the mail has not confirmed this password yet (open the link and confirm it, or set a new one there) (`POST /v1/signup/resend` sends a new link; the old one stops working). Signing in never confirms the email. `true` (`signup_organisation_required`): the step follows. */
             email_verified: boolean;
-            /** @description For `signup_organisation_required`: authorises the second step for this sign-up only. Send it as `token` to `POST /v1/signup/organisation`, `/join`, `/checkout`, `/approval-request` (or `/verify` to read the step again) exactly like the token of the link. It works for 30 minutes (never past the time to finish), and stops working once the sign-up is finished, signed up again or sent a new link. It is not a session: nothing is signed in until an organisation is created or joined. */
+            /** @description For `signup_organisation_required`: authorises the second step for this sign-up only. Send it as `token` to `POST /v1/signup/organisation`, `/join`, `/checkout`, `/approval-request` (or `/verify` to read the step again) exactly like the token of the link. It works for 30 minutes (never past the time to finish), and stops working once the sign-up is finished or a new password is set from the link. It is not a session: nothing is signed in until an organisation is created or joined. */
             token?: string;
             /**
              * Format: date-time
@@ -11376,6 +11416,12 @@ export interface components {
             /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
             token: string;
         };
+        SignupPassword: {
+            /** @description From the link in the mail (a sign-in's token is refused: `403`). */
+            token: string;
+            /** Format: password */
+            password: string;
+        };
         SignupOrganisationCreate: {
             /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
             token: string;
@@ -11443,6 +11489,8 @@ export interface components {
              * @description Sign-up: until when the link works for this step (`SIGNUP_FINISH_DAYS` after it was first opened). `null` in the app.
              */
             finish_by: string | null;
+            /** @description The holder of the link confirmed the password chosen at sign-up, or set a new one (ED-78, 2026-12-09). While `false`, creating or joining answers `403 signup-password-required`: confirm it with `POST /v1/signup/password` or set a new one with `POST /v1/signup/password/new` first. Always `true` after signing in and in the app. */
+            password_confirmed: boolean;
             /** @description Organisations that invited this email (open invitations, by name): shown first, so an invited person joins instead of creating a duplicate. In the app, the current organisation is left out. */
             invitations: components["schemas"]["OpenInvitation"][];
         };
@@ -16700,6 +16748,7 @@ export interface operations {
                      *           "approval_requested": true,
                      *           "checkout_available": true,
                      *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "password_confirmed": true,
                      *           "invitations": [
                      *             {
                      *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -16895,6 +16944,7 @@ export interface operations {
                      *           "approval_requested": true,
                      *           "checkout_available": true,
                      *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "password_confirmed": true,
                      *           "invitations": [
                      *             {
                      *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -17698,6 +17748,7 @@ export interface operations {
                      *           "approval_requested": true,
                      *           "checkout_available": true,
                      *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "password_confirmed": true,
                      *           "invitations": [
                      *             {
                      *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -18462,6 +18513,7 @@ export interface operations {
                      *       "approval_requested": true,
                      *       "checkout_available": true,
                      *       "finish_by": "2026-12-08T09:30:00Z",
+                     *       "password_confirmed": true,
                      *       "invitations": [
                      *         {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -36826,6 +36878,7 @@ export interface operations {
                      *           "approval_requested": true,
                      *           "checkout_available": true,
                      *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "password_confirmed": true,
                      *           "invitations": [
                      *             {
                      *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -36860,7 +36913,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Sign-up is off, or there is no payment provider. Codes: `signup-disabled`, `checkout-unavailable`. */
+            /** @description Sign-up is off, there is no payment provider, or the password was not confirmed from the link yet. Codes: `signup-disabled`, `checkout-unavailable`, `signup-password-required`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -37040,6 +37093,7 @@ export interface operations {
                      *           "approval_requested": true,
                      *           "checkout_available": true,
                      *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "password_confirmed": true,
                      *           "invitations": [
                      *             {
                      *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -37074,7 +37128,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Sign-up is switched off on this server. Codes: `signup-disabled`. */
+            /** @description Sign-up is off, or the password was not confirmed from the link yet. Codes: `signup-disabled`, `signup-password-required`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -37254,6 +37308,7 @@ export interface operations {
                      *           "approval_requested": true,
                      *           "checkout_available": true,
                      *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "password_confirmed": true,
                      *           "invitations": [
                      *             {
                      *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -37288,7 +37343,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Sign-up is off, or the email already created a Free organisation. Codes: `signup-disabled`, `second-free-organisation`. */
+            /** @description Sign-up is off, the email already created a Free organisation, or the password was not confirmed from the link yet. Codes: `signup-disabled`, `second-free-organisation`, `signup-password-required`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -37346,6 +37401,350 @@ export interface operations {
                 };
             };
             /** @description No token, or no organisation name. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    confirmSignupPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "tok_from_the_email_link_example_only",
+                 *       "password": "correct horse battery staple"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SignupPassword"];
+            };
+        };
+        responses: {
+            /** @description Confirmed: the step, `password_confirmed` true. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "email": "maria.lopez@example.org",
+                     *       "display_name": "Maria Lopez",
+                     *       "organisation_name": "Oak Valley School",
+                     *       "approval_requested": true,
+                     *       "checkout_available": true,
+                     *       "finish_by": "2026-12-08T09:30:00Z",
+                     *       "password_confirmed": true,
+                     *       "invitations": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "role_name": "Asset manager",
+                     *           "expires_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CreateOrganisationStep"];
+                };
+            };
+            /** @description Malformed body. Codes: `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/bad-request",
+                     *       "title": "bad request",
+                     *       "status": 400,
+                     *       "code": "bad-request",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sign-up is off, or the token is a sign-in's. Codes: `signup-disabled`, `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/signup-disabled",
+                     *       "title": "signup disabled",
+                     *       "status": 403,
+                     *       "code": "signup-disabled",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown link, or the sign-up was already finished. Codes: `token-invalid`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/token-invalid",
+                     *       "title": "token invalid",
+                     *       "status": 404,
+                     *       "code": "token-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`. */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/token-expired",
+                     *       "title": "token expired",
+                     *       "status": 410,
+                     *       "code": "token-expired",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not the password chosen at sign-up (`/password`, code `incorrect`). Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setSignupPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "tok_from_the_email_link_example_only",
+                 *       "password": "a new long passphrase of mine"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SignupPassword"];
+            };
+        };
+        responses: {
+            /** @description Set: the step, `password_confirmed` true. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "email": "maria.lopez@example.org",
+                     *       "display_name": "Maria Lopez",
+                     *       "organisation_name": "Oak Valley School",
+                     *       "approval_requested": true,
+                     *       "checkout_available": true,
+                     *       "finish_by": "2026-12-08T09:30:00Z",
+                     *       "password_confirmed": true,
+                     *       "invitations": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "role_name": "Asset manager",
+                     *           "expires_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CreateOrganisationStep"];
+                };
+            };
+            /** @description Malformed body. Codes: `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/bad-request",
+                     *       "title": "bad request",
+                     *       "status": 400,
+                     *       "code": "bad-request",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sign-up is off, or the token is a sign-in's. Codes: `signup-disabled`, `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/signup-disabled",
+                     *       "title": "signup disabled",
+                     *       "status": 403,
+                     *       "code": "signup-disabled",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown link, or the sign-up was already finished. Codes: `token-invalid`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/token-invalid",
+                     *       "title": "token invalid",
+                     *       "status": 404,
+                     *       "code": "token-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`. */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/token-expired",
+                     *       "title": "token expired",
+                     *       "status": 410,
+                     *       "code": "token-expired",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The password policy (`/password`: `too-short`, `too-long`, `repetitive`, `breached`). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -37546,6 +37945,7 @@ export interface operations {
                      *       "approval_requested": true,
                      *       "checkout_available": true,
                      *       "finish_by": "2026-12-08T09:30:00Z",
+                     *       "password_confirmed": true,
                      *       "invitations": [
                      *         {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",

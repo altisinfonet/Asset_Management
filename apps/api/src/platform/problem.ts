@@ -66,6 +66,8 @@ export const PROBLEM_CATALOG = {
   },
   // ED-78 (2026-12-09): the phone's sign-in with the email and password of a sign-up not finished yet
   'signup-unfinished': { status: 403, title: 'Sign-up not finished' },
+  // ED-78 (2026-12-09): the link must confirm (or set) the sign-up's password before it becomes a login's
+  'signup-password-required': { status: 403, title: 'Confirm the password first' },
   // The organisation is suspended or being deleted (M1-TEN-07, ED-58): every sign-in and request of it.
   'tenant-inactive': { status: 403, title: 'Workspace not active' },
   'not-found': { status: 404, title: 'Not found' },

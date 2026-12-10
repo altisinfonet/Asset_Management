@@ -318,9 +318,9 @@ export class AuthService {
    * ED-78 amendment of 2026-12-09 ("sign in finishes a sign-up"): after no login matched, the newest sign-up of the
    * email that still waits (not expired, not finished; the public form's, which holds a password) whose password
    * matches. Exactly ONE more password verification on every failed sign-in, against the sign-up's hash or the
-   * dummy, so a wrong password, an unknown email and a pending sign-up cost the same. `verified`: the link of the
-   * CURRENT password was opened (signing up again or Send again clears it): the password alone never proves the
-   * mailbox.
+   * dummy, so a wrong password, an unknown email and a pending sign-up cost the same. `verified`: the holder of the
+   * link (the mailbox) confirmed or set this very password (`password_confirmed_at`): the password alone never
+   * proves the mailbox, and anybody can sign up with anybody's email.
    */
   private async matchPendingSignup(
     email: string,
@@ -339,7 +339,7 @@ export class AuthService {
                 password_hash: { not: null },
               },
               orderBy: { created_at: 'desc' },
-              select: { id: true, password_hash: true, link_opened_at: true },
+              select: { id: true, password_hash: true, password_confirmed_at: true },
             }),
           )
         : null;
@@ -348,7 +348,7 @@ export class AuthService {
       return null;
     }
     if (!(await this.passwords.verify(row.password_hash, password))) return null;
-    return { id: row.id, verified: row.link_opened_at !== null };
+    return { id: row.id, verified: row.password_confirmed_at !== null };
   }
 
   /**

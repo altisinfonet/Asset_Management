@@ -2359,6 +2359,7 @@ model signup_request {
   tenant_id             String?   @db.Uuid
   link_opened_at        DateTime? @db.Timestamptz(6)
   source                String    @default("public")
+  password_confirmed_at DateTime? @db.Timestamptz(6)
 
   @@index([email, created_at(sort: Desc)], map: "signup_request_email_idx")
   @@index([ip, created_at(sort: Desc)], map: "signup_request_ip_idx", where: raw("(ip IS NOT NULL)"))

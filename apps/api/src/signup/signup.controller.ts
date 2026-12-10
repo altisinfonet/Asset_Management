@@ -34,6 +34,10 @@ export const signupOrganisationSchema = z.strictObject({
   token,
   organisation_name: organisationName,
 });
+export const signupPasswordSchema = z.strictObject({
+  token,
+  password: z.string().min(1).max(1024),
+});
 export const signupJoinSchema = z.strictObject({ token, invitation_id: invitationId });
 export const signupApprovalSchema = z.strictObject({
   token,
@@ -106,6 +110,30 @@ export class SignupController {
     @Client() client: ClientInfo,
   ) {
     return this.signups.verify(body.token, client);
+  }
+
+  /** The holder of the link confirms the password chosen at sign-up (2026-12-09). */
+  @Post('password')
+  @Public()
+  @HttpCode(200)
+  @NoStore()
+  confirmPassword(
+    @Body(new ZodValidationPipe(signupPasswordSchema)) body: z.infer<typeof signupPasswordSchema>,
+    @Client() client: ClientInfo,
+  ) {
+    return this.signups.confirmPassword(body.token, body.password, client);
+  }
+
+  /** "Forgot the password you chose? Set a new one": only from the link (2026-12-09). */
+  @Post('password/new')
+  @Public()
+  @HttpCode(200)
+  @NoStore()
+  newPassword(
+    @Body(new ZodValidationPipe(signupPasswordSchema)) body: z.infer<typeof signupPasswordSchema>,
+    @Client() client: ClientInfo,
+  ) {
+    return this.signups.newPassword(body.token, body.password, client);
   }
 
   @Post('organisation')

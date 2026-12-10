@@ -840,6 +840,9 @@ founder.
   session until an organisation is created or joined). **Finish creating your organisation** and `/signup/resume` are
   gone. A wrong password, an unknown email and an expired sign-up still answer the same 401 at the same cost and count
   toward the same lockout; the phone says to finish on the web (`403 signup-unfinished`).
+- **Security fix, same day** (ED-78 amendment, migration 0550): signing up again with someone's email no longer
+  replaces the waiting sign-up's password; the link's page asks for the password chosen (or **Set a new one**) before it
+  is used, closing an account-takeover path.
 
 ## 4. Waiting on the founder 👤
 

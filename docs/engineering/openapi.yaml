@@ -5679,6 +5679,7 @@ paths:
                     approval_requested: true
                     checkout_available: true
                     finish_by: "2026-12-08T09:30:00Z"
+                    password_confirmed: true
                     invitations:
                       - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                         organisation_name: Oak Valley School
@@ -5857,6 +5858,7 @@ paths:
                     approval_requested: true
                     checkout_available: true
                     finish_by: "2026-12-08T09:30:00Z"
+                    password_confirmed: true
                     invitations:
                       - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                         organisation_name: Oak Valley School
@@ -6666,6 +6668,7 @@ paths:
                     approval_requested: true
                     checkout_available: true
                     finish_by: "2026-12-08T09:30:00Z"
+                    password_confirmed: true
                     invitations:
                       - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                         organisation_name: Oak Valley School
@@ -7432,6 +7435,7 @@ paths:
                 approval_requested: true
                 checkout_available: true
                 finish_by: "2026-12-08T09:30:00Z"
+                password_confirmed: true
                 invitations:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     organisation_name: Oak Valley School
@@ -27233,7 +27237,7 @@ paths:
         - Sign-up
       operationId: signUp
       summary: Sign up with your own details (the email is verified first)
-      description: "Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits resumes it (a new link; the details given now). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`)."
+      description: "Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits only sends a new link: it never replaces the password or the name (2026-12-09: anybody can send this form with any email; the password is used only once the holder of the link confirmed it). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`)."
       security: []
       requestBody:
         required: true
@@ -27577,6 +27581,7 @@ paths:
                     approval_requested: true
                     checkout_available: true
                     finish_by: "2026-12-08T09:30:00Z"
+                    password_confirmed: true
                     invitations:
                       - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                         organisation_name: Oak Valley School
@@ -27600,7 +27605,7 @@ paths:
           x-problem-codes:
             - bad-request
         "403":
-          description: "Sign-up is off, or there is no payment provider. Codes: `signup-disabled`, `checkout-unavailable`."
+          description: "Sign-up is off, there is no payment provider, or the password was not confirmed from the link yet. Codes: `signup-disabled`, `checkout-unavailable`, `signup-password-required`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27617,6 +27622,7 @@ paths:
           x-problem-codes:
             - signup-disabled
             - checkout-unavailable
+            - signup-password-required
         "404":
           description: "Unknown link, or the sign-up was already finished. Codes: `token-invalid`."
           headers:
@@ -27772,6 +27778,7 @@ paths:
                     approval_requested: true
                     checkout_available: true
                     finish_by: "2026-12-08T09:30:00Z"
+                    password_confirmed: true
                     invitations:
                       - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                         organisation_name: Oak Valley School
@@ -27795,7 +27802,7 @@ paths:
           x-problem-codes:
             - bad-request
         "403":
-          description: "Sign-up is switched off on this server. Codes: `signup-disabled`."
+          description: "Sign-up is off, or the password was not confirmed from the link yet. Codes: `signup-disabled`, `signup-password-required`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27811,6 +27818,7 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - signup-disabled
+            - signup-password-required
         "404":
           description: "Unknown or finished link, or the invitation is not open any more. Codes: `token-invalid`, `not-found`, `invitation-not-found`."
           headers:
@@ -27969,6 +27977,7 @@ paths:
                     approval_requested: true
                     checkout_available: true
                     finish_by: "2026-12-08T09:30:00Z"
+                    password_confirmed: true
                     invitations:
                       - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                         organisation_name: Oak Valley School
@@ -27992,7 +28001,7 @@ paths:
           x-problem-codes:
             - bad-request
         "403":
-          description: "Sign-up is off, or the email already created a Free organisation. Codes: `signup-disabled`, `second-free-organisation`."
+          description: "Sign-up is off, the email already created a Free organisation, or the password was not confirmed from the link yet. Codes: `signup-disabled`, `second-free-organisation`, `signup-password-required`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -28009,6 +28018,7 @@ paths:
           x-problem-codes:
             - signup-disabled
             - second-free-organisation
+            - signup-password-required
         "404":
           description: "Unknown link, or the sign-up was already finished. Codes: `token-invalid`."
           headers:
@@ -28094,6 +28104,338 @@ paths:
             curl -X POST "$AT_BASE_URL/v1/signup/organisation" \
               -H "Content-Type: application/json" \
               -d '{"token":"tok_from_the_email_link_example_only","organisation_name":"Oak Valley School"}'
+  /v1/signup/password:
+    post:
+      tags:
+        - Sign-up
+      operationId: confirmSignupPassword
+      summary: Confirm the password you chose at sign-up
+      description: "Public (ED-78, 2026-12-09). The holder of the link (the mailbox) types the password chosen at sign-up; from then on it is theirs: creating or joining from the link, and signing in to finish, use it. Needed once per sign-up (`password_confirmed` of the step). A wrong password is `422` at `/password` (code `incorrect`), five a window per sign-up `429`, each in the security log. Only the link's token (`403` for a sign-in's)."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupPassword"
+            example:
+              token: tok_from_the_email_link_example_only
+              password: correct horse battery staple
+      responses:
+        "200":
+          description: "Confirmed: the step, `password_confirmed` true."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateOrganisationStep"
+              example:
+                email: maria.lopez@example.org
+                display_name: Maria Lopez
+                organisation_name: Oak Valley School
+                approval_requested: true
+                checkout_available: true
+                finish_by: "2026-12-08T09:30:00Z"
+                password_confirmed: true
+                invitations:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    organisation_name: Oak Valley School
+                    role_name: Asset manager
+                    expires_at: "2026-12-08T09:30:00Z"
+        "400":
+          description: "Malformed body. Codes: `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/bad-request
+                title: bad request
+                status: 400
+                code: bad-request
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - bad-request
+        "403":
+          description: "Sign-up is off, or the token is a sign-in's. Codes: `signup-disabled`, `forbidden`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/signup-disabled
+                title: signup disabled
+                status: 403
+                code: signup-disabled
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - signup-disabled
+            - forbidden
+        "404":
+          description: "Unknown link, or the sign-up was already finished. Codes: `token-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-invalid
+                title: token invalid
+                status: 404
+                code: token-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-invalid
+        "410":
+          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-expired
+                title: token expired
+                status: 410
+                code: token-expired
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-expired
+        "422":
+          description: "Not the password chosen at sign-up (`/password`, code `incorrect`). Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/signup/password" \
+              -H "Content-Type: application/json" \
+              -d '{"token":"tok_from_the_email_link_example_only","password":"correct horse battery staple"}'
+  /v1/signup/password/new:
+    post:
+      tags:
+        - Sign-up
+      operationId: setSignupPassword
+      summary: Set a new password for your sign-up
+      description: "Public (ED-78, 2026-12-09). \"Forgot the password you chose? Set a new one\": the holder of the link (the mailbox) replaces the sign-up's password under the sign-in's password policy; it counts as confirmed. The password held before (whoever sent the form) stops working, and so do the tokens of a sign-in that resumed the sign-up. Only the link's token (`403` for a sign-in's)."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupPassword"
+            example:
+              token: tok_from_the_email_link_example_only
+              password: a new long passphrase of mine
+      responses:
+        "200":
+          description: "Set: the step, `password_confirmed` true."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateOrganisationStep"
+              example:
+                email: maria.lopez@example.org
+                display_name: Maria Lopez
+                organisation_name: Oak Valley School
+                approval_requested: true
+                checkout_available: true
+                finish_by: "2026-12-08T09:30:00Z"
+                password_confirmed: true
+                invitations:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    organisation_name: Oak Valley School
+                    role_name: Asset manager
+                    expires_at: "2026-12-08T09:30:00Z"
+        "400":
+          description: "Malformed body. Codes: `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/bad-request
+                title: bad request
+                status: 400
+                code: bad-request
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - bad-request
+        "403":
+          description: "Sign-up is off, or the token is a sign-in's. Codes: `signup-disabled`, `forbidden`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/signup-disabled
+                title: signup disabled
+                status: 403
+                code: signup-disabled
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - signup-disabled
+            - forbidden
+        "404":
+          description: "Unknown link, or the sign-up was already finished. Codes: `token-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-invalid
+                title: token invalid
+                status: 404
+                code: token-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-invalid
+        "410":
+          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-expired
+                title: token expired
+                status: 410
+                code: token-expired
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-expired
+        "422":
+          description: "The password policy (`/password`: `too-short`, `too-long`, `repetitive`, `breached`). Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/signup/password/new" \
+              -H "Content-Type: application/json" \
+              -d '{"token":"tok_from_the_email_link_example_only","password":"a new long passphrase of mine"}'
   /v1/signup/resend:
     post:
       tags:
@@ -28253,6 +28595,7 @@ paths:
                 approval_requested: true
                 checkout_available: true
                 finish_by: "2026-12-08T09:30:00Z"
+                password_confirmed: true
                 invitations:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     organisation_name: Oak Valley School
@@ -33285,6 +33628,7 @@ components:
         - plan-feature
         - checkout-unavailable
         - signup-disabled
+        - signup-password-required
         - signup-unfinished
         - second-free-organisation
         - tenant-inactive
@@ -38575,12 +38919,12 @@ components:
           description: The email of the sign-up (lower case).
         email_verified:
           type: boolean
-          description: "`false` (`signup_verification_required`): the link of the mail was not opened yet; confirm the email first (`POST /v1/signup/resend` sends a new link; the old one stops working). Signing in never confirms the email. `true` (`signup_organisation_required`): the step follows."
+          description: "`false` (`signup_verification_required`): the holder of the link in the mail has not confirmed this password yet (open the link and confirm it, or set a new one there) (`POST /v1/signup/resend` sends a new link; the old one stops working). Signing in never confirms the email. `true` (`signup_organisation_required`): the step follows."
         token:
           type: string
           minLength: 16
           maxLength: 1000
-          description: "For `signup_organisation_required`: authorises the second step for this sign-up only. Send it as `token` to `POST /v1/signup/organisation`, `/join`, `/checkout`, `/approval-request` (or `/verify` to read the step again) exactly like the token of the link. It works for 30 minutes (never past the time to finish), and stops working once the sign-up is finished, signed up again or sent a new link. It is not a session: nothing is signed in until an organisation is created or joined."
+          description: "For `signup_organisation_required`: authorises the second step for this sign-up only. Send it as `token` to `POST /v1/signup/organisation`, `/join`, `/checkout`, `/approval-request` (or `/verify` to read the step again) exactly like the token of the link. It works for 30 minutes (never past the time to finish), and stops working once the sign-up is finished or a new password is set from the link. It is not a session: nothing is signed in until an organisation is created or joined."
         token_expires_at:
           type: string
           format: date-time
@@ -46710,6 +47054,23 @@ components:
       required:
         - token
       additionalProperties: false
+    SignupPassword:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 1000
+          description: "From the link in the mail (a sign-in's token is refused: `403`)."
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 1024
+      required:
+        - token
+        - password
+      additionalProperties: false
     SignupOrganisationCreate:
       type: object
       properties:
@@ -46841,6 +47202,9 @@ components:
             - "null"
           format: date-time
           description: "Sign-up: until when the link works for this step (`SIGNUP_FINISH_DAYS` after it was first opened). `null` in the app."
+        password_confirmed:
+          type: boolean
+          description: "The holder of the link confirmed the password chosen at sign-up, or set a new one (ED-78, 2026-12-09). While `false`, creating or joining answers `403 signup-password-required`: confirm it with `POST /v1/signup/password` or set a new one with `POST /v1/signup/password/new` first. Always `true` after signing in and in the app."
         invitations:
           type: array
           items:
@@ -46853,6 +47217,7 @@ components:
         - approval_requested
         - checkout_available
         - finish_by
+        - password_confirmed
         - invitations
       description: "The second step: create an organisation, or join one that invited the email."
     NewOrganisationCreate:
@@ -47011,6 +47376,11 @@ x-problem-codes:
       - 403
     description: Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).
     fix: Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.
+  signup-password-required:
+    status:
+      - 403
+    description: "The password a sign-up holds is used only once the holder of the link in the mail confirmed it (`POST /v1/signup/password`) or set a new one (`POST /v1/signup/password/new`): anybody can sign up with any email (ED-78, 2026-12-09)."
+    fix: Enter the password you chose at sign-up (`POST /v1/signup/password`), or set a new one from the link (`POST /v1/signup/password/new`), then try again.
   signup-unfinished:
     status:
       - 403

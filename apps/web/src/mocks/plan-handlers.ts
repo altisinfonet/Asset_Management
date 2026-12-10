@@ -3,6 +3,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import {
   MOCK_BREACHED_PASSWORD,
   MOCK_PENDING_SIGNUP,
+  MOCK_SIGNUP_LINK_PASSWORD,
   MOCK_SIGNUP_TOKENS,
   MOCK_SIGNUP_TOO_MANY,
 } from './fixtures';
@@ -73,6 +74,8 @@ interface MockPlanState {
   inAppWaiting?: string;
   /** Signed in: the invitation was joined. */
   inAppJoined?: boolean;
+  /** The password of the `signup-password` link was confirmed or set. */
+  linkPasswordConfirmed?: boolean;
 }
 
 const KEY = 'at-mock-plan';
@@ -114,10 +117,25 @@ export function pendingSignupLogin(email: string, password: string): Response | 
         approval_requested: false,
         checkout_available: !currentPlan().noCheckout,
         finish_by: new Date(Date.now() + 6 * 86_400_000).toISOString(),
+        password_confirmed: true,
         invitations: [],
       },
     },
   });
+}
+
+/** The step of the `signup-password` link once its password is confirmed. */
+function linkStep() {
+  return {
+    email: SIGNUP_EMAIL,
+    display_name: 'Ana Silva',
+    organisation_name: null,
+    approval_requested: false,
+    checkout_available: !currentPlan().noCheckout,
+    finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    password_confirmed: true,
+    invitations: [],
+  };
 }
 
 function load(): MockPlanState {
@@ -379,6 +397,7 @@ function tokenProblem(token: unknown): Response | null {
     (token !== MOCK_SIGNUP_TOKENS.valid &&
       token !== MOCK_SIGNUP_TOKENS.second &&
       token !== MOCK_SIGNUP_TOKENS.invited &&
+      token !== MOCK_SIGNUP_TOKENS.password &&
       token !== MOCK_SIGNUP_TOKENS.resume)
   ) {
     return problem(404, 'token-invalid', 'Token invalid', { detail: 'The link is not valid.' });
@@ -551,8 +570,48 @@ export const planHandlers: HttpHandler[] = [
       approval_requested: second && (state.approvalRequested ?? false),
       checkout_available: !currentPlan().noCheckout,
       finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+      password_confirmed:
+        body?.token !== MOCK_SIGNUP_TOKENS.password || (state.linkPasswordConfirmed ?? false),
       invitations: body?.token === MOCK_SIGNUP_TOKENS.invited ? [OAK_INVITATION] : [],
     });
+  }),
+
+  // 2026-12-09: the holder of the link confirms the password chosen at sign-up, or sets a new one
+  http.post('/v1/signup/password', async ({ request }) => {
+    const refused = closed();
+    if (refused) return refused;
+    const body = await readBody(request);
+    const bad = tokenProblem(body?.token);
+    if (bad) return bad;
+    if (body?.password !== MOCK_SIGNUP_LINK_PASSWORD) {
+      return problem(422, 'validation', 'Validation failed', {
+        errors: [{ pointer: '/password', message: 'Not the password chosen.', code: 'incorrect' }],
+      });
+    }
+    save({ ...load(), linkPasswordConfirmed: true });
+    return HttpResponse.json(linkStep());
+  }),
+
+  http.post('/v1/signup/password/new', async ({ request }) => {
+    const refused = closed();
+    if (refused) return refused;
+    const body = await readBody(request);
+    const bad = tokenProblem(body?.token);
+    if (bad) return bad;
+    const password = typeof body?.password === 'string' ? body.password : '';
+    if (password.length < 12 || password === MOCK_BREACHED_PASSWORD) {
+      return problem(422, 'validation', 'Validation failed', {
+        errors: [
+          {
+            pointer: '/password',
+            message: 'Use at least 12 characters.',
+            code: password.length < 12 ? 'too-short' : 'breached',
+          },
+        ],
+      });
+    }
+    save({ ...load(), linkPasswordConfirmed: true });
+    return HttpResponse.json(linkStep());
   }),
 
   http.post('/v1/signup/organisation', async ({ request }) => {
@@ -634,6 +693,7 @@ export const planHandlers: HttpHandler[] = [
       approval_requested: state.inAppWaiting !== undefined,
       checkout_available: !currentPlan().noCheckout,
       finish_by: null,
+      password_confirmed: true,
       invitations: state.inAppJoined ? [] : [OAK_INVITATION],
     });
   }),

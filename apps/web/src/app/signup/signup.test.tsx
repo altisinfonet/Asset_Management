@@ -6,6 +6,7 @@ import { AppShell } from '@/components/app-shell/app-shell';
 import {
   MOCK_ACCOUNTS,
   MOCK_BREACHED_PASSWORD,
+  MOCK_SIGNUP_LINK_PASSWORD,
   MOCK_SIGNUP_TOKENS,
   MOCK_SIGNUP_TOO_MANY,
 } from '@/mocks/fixtures';
@@ -110,6 +111,51 @@ describe('VerifyScreen: Create your organisation (ED-78, 2026-12-09)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create organisation' }));
     await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
     expect(findUser('new.owner@example.org')?.tenantName).toBe('Pine Ridge Academy');
+  });
+
+  it('asks for the password chosen at sign-up before the step; a wrong one says so (2026-12-09)', async () => {
+    window.history.pushState({}, '', `/signup/verify/?token=${MOCK_SIGNUP_TOKENS.password}`);
+    const { container } = renderApp(<VerifyScreen />);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Enter your password' }),
+    ).toHaveFocus();
+    expect(screen.getByText(/Your email ana\.silva@example\.org is confirmed/)).toBeVisible();
+    await expectNoA11yViolations(container);
+    await userEvent.type(screen.getByLabelText(/^Password/), 'not the right one at all');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      await screen.findByText('That is not the password you chose. Try again, or set a new one.'),
+    ).toBeVisible();
+    await userEvent.clear(screen.getByLabelText(/^Password/));
+    await userEvent.type(screen.getByLabelText(/^Password/), MOCK_SIGNUP_LINK_PASSWORD);
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Create your organisation' }),
+    ).toBeVisible();
+  });
+
+  it('Forgot the password you chose? Set a new one, then the step', async () => {
+    window.history.pushState({}, '', `/signup/verify/?token=${MOCK_SIGNUP_TOKENS.password}`);
+    const { container } = renderApp(<VerifyScreen />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Forgot the password you chose? Set a new one' }),
+    );
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Set a new password' }),
+    ).toBeVisible();
+    await expectNoA11yViolations(container);
+    await userEvent.type(screen.getByLabelText(/^New password/), 'short');
+    await userEvent.click(screen.getByRole('button', { name: 'Set password' }));
+    expect(await screen.findByText('Use at least 12 characters.')).toBeVisible();
+    await userEvent.clear(screen.getByLabelText(/^New password/));
+    await userEvent.type(screen.getByLabelText(/^New password/), 'A brand new long passphrase');
+    await userEvent.click(screen.getByRole('button', { name: 'Set password' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Create your organisation' }),
+    ).toBeVisible();
+    await userEvent.type(screen.getByLabelText(/^Organisation name/), 'Owner School');
+    await userEvent.click(screen.getByRole('button', { name: 'Create organisation' }));
+    await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
   });
 
   it('an invited person sees the invitation first and joins it', async () => {

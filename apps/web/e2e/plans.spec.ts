@@ -1,5 +1,10 @@
 import type { Page } from '@playwright/test';
-import { MOCK_OPERATOR, MOCK_PENDING_SIGNUP, MOCK_SIGNUP_TOKENS } from '../src/mocks/fixtures';
+import {
+  MOCK_OPERATOR,
+  MOCK_PENDING_SIGNUP,
+  MOCK_SIGNUP_LINK_PASSWORD,
+  MOCK_SIGNUP_TOKENS,
+} from '../src/mocks/fixtures';
 import { violations } from './axe';
 import { expect, gotoApp, settled, test } from './fixtures';
 
@@ -215,6 +220,43 @@ test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
     await page.getByRole('button', { name: 'Join Oak Valley School' }).click();
     await expect(page.locator('main#main')).toBeVisible();
     await expect(page).not.toHaveURL(/signup/);
+  });
+
+  test('the link asks for the password chosen first; Forgot it? Set a new one (2026-12-09)', async ({
+    page,
+  }) => {
+    await page.goto(`/signup/verify?token=${MOCK_SIGNUP_TOKENS.password}`);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Enter your password' }),
+    ).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    await page.getByLabel(/^Password/).fill('not the one I chose');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(
+      page.getByText('That is not the password you chose. Try again, or set a new one.'),
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Forgot the password you chose? Set a new one' })
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Set a new password' })).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    await page.getByLabel(/^New password/).fill('A brand new long passphrase');
+    await page.getByRole('button', { name: 'Set password' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Create your organisation' }),
+    ).toBeVisible();
+    await page.getByLabel(/^Organisation name/).fill('Owner School');
+    await page.getByRole('button', { name: 'Create organisation' }).click();
+    await expect(page.getByTestId('tenant-name')).toHaveText('Owner School');
+  });
+
+  test('the link: the right password chosen at sign-up opens the step', async ({ page }) => {
+    await page.goto(`/signup/verify?token=${MOCK_SIGNUP_TOKENS.password}`);
+    await page.getByLabel(/^Password/).fill(MOCK_SIGNUP_LINK_PASSWORD);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Create your organisation' }),
+    ).toBeVisible();
   });
 
   test('creating the organisation signs the owner in', async ({ page }) => {

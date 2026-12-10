@@ -79,6 +79,8 @@ describe('contract coverage', () => {
         'signUp',
         'resendSignupVerification',
         'verifySignup',
+        'confirmSignupPassword',
+        'setSignupPassword',
         'createSignupOrganisation',
         'joinSignupInvitation',
         'requestSignupApproval',

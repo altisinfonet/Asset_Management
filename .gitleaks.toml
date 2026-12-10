@@ -110,3 +110,10 @@ paths = [
   '''(^|/)docs/developers/authentication\.md$''',
 ]
 regexes = ['''key_prefix["']?:\s*["']?[A-Za-z0-9]{12}["']?([,\s}]|$)''']
+
+[[allowlists]]
+description = "False positive in one commit (05a8083): the m6 checklist named the Razorpay setting `RAZORPAY_KEY_SECRET=` with no value; reworded in the next commit (ED-79). Not a credential."
+targetRules = ["generic-api-key"]
+condition = "AND"
+commits = ["05a80830f35a7514a6056d98704329b66cd2c87b"]
+paths = ['''(^|/)docs/acceptance/m6-checklist\.md$''']

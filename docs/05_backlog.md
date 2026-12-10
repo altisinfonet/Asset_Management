@@ -1507,9 +1507,10 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 
 ### E6.3 Billing and entitlements
 
-- **M6-BILL-01** - Stripe products and checkout. Size: L - Owner: Both - Deps: F-17, M6-TOPS-01
+- **M6-BILL-01** - Razorpay plans and checkout (decision 33, was Stripe). Size: L - Owner: Both - Deps: F-17, M6-TOPS-01
   - [ ] Products/prices for Free (250), Starter (500), Pro (2,500), Enterprise (custom) in test then live mode; Checkout, customer portal, idempotent webhook handler (signature verified, replay safe).
   - _Re-plan 2026-12-02:_ payment provider is a founder decision (F-17): Stripe, Razorpay for India, or both; the story applies to the chosen provider behind the same `EntitlementSource`.
+  - _Decided 2026-12-10 (decision 33):_ **Razorpay** (subscriptions, checkout, webhooks); the fake provider of ED-77 is replaced by it behind the same `PaymentProvider` seam.
 - **M6-BILL-02** - Entitlements and active-asset meter. Size: L - Owner: Claude - Deps: M6-BILL-01, M4-LIC-02
   - _Status 2026-12-09: built, unreleased (0.6.1; ED-77, AUDIT B.77, migration 0510), except the payment provider (F-17)._
   - [x] `EntitlementSource` backed by active Stripe subscription items; usage meter counts active assets (retired/disposed excluded) and enforces the Free limit with a clear UX; module flags checked identically to the Self-hosted licence path. Done in 0.6.1: `DbEntitlementSource` over `identity.tenant_plan` and the one plan table (`control-plane/plans.ts`); a card plan is a plan row written by the checkout (the fake provider until F-17); the meter excludes retired, disposed and archived assets; `403 plan-limit-reached` on every write that adds, the 90 % banner, Settings > Plan and billing; module flags (`@PlanModule`, `x-plan-module`).

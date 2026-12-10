@@ -44,6 +44,12 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.6.5) - Delete my account
+
+### Changed
+
+- Expo SDK 58 patch releases in the phone app (apps/mobile, exact pins, all past the pnpm release-age wait): `expo` 58.1.1 to 58.1.2, `@expo/metro-runtime` 58.0.18 to 58.0.19, `expo-file-system` 58.0.16 to 58.0.17, `expo-router` 58.0.34 to 58.0.35, `expo-secure-store` 58.0.3 to 58.0.4, `expo-status-bar` 58.0.5 to 58.0.6, `react-native` 0.88.1 to 0.88.2, `react-native-screens` 4.30.1 to 4.31.0. `expo install --check` now reports every package matching the SDK.
+
 ## 0.6.4 - 2026-12-10 - Small fixes
 
 ### Fixed

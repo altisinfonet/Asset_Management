@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.6.1** (the first M6 release: plans and limits, operator-set plans, self-service sign-up in two steps, no server setup in the app). Tag `v0.6.1`; see the entry below for the commit.
+**Current version: 0.6.2** (sign in finishes a sign-up, the sign-up password protected by the mailed link, a second Free organisation must be paid, the 6-month API deprecation promise). Tag `v0.6.2`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.6.2) - Sign in finishes a sign-up
+## 0.6.2 - 2026-12-10 - Sign in finishes a sign-up
 
 Founder decision of 2026-12-09: a person who signed up but did not finish simply signs in and is taken where they left
 off; and a security fix of the sign-up's password. ED-78 amendments of 2026-12-09; AUDIT B.78; migration 0550; user guide

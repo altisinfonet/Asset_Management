@@ -1,7 +1,7 @@
 {
   "name": "assettracker",
   "private": true,
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Asset management platform monorepo (Turborepo + pnpm workspaces)",
   "packageManager": "pnpm@12.21.0",
   "engines": {

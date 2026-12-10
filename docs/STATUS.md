@@ -908,7 +908,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
       production until you open it at the launch.
 - [ ] Razorpay business account (decision 33, chosen 2026-12-10): KYC, Subscriptions (and international cards if wanted) turned on; test keys done (the live check passed 2026-12-10). Payments are built (ED-79, unreleased 0.6.3): run the [M6 checklist](acceptance/m6-checklist.md) "Razorpay test mode", complete the GST settings in Razorpay, then live keys and the live webhook ([razorpay.md](engineering/razorpay.md)).
 - [ ] Razorpay payments (ED-79), built as recommended: no proration on Change plan, 7 days of grace after a failed payment, the soft limit (30 days, +20 %) on paid card plans, paid but unfinished sign-ups reused (check the Razorpay dashboard weekly), subscriptions of 10 years.
-- [ ] Prices of Starter and Pro, monthly and yearly (F-23); the cards say "Prices are not set yet" until the Razorpay plans are created with `billing:razorpay-sync-plans`.
+- [x] Provisional prices (plan decision 34, 2026-12-10): Starter ₹3,499 a month / ₹34,990 a year, Pro ₹10,999 a month / ₹1,09,990 a year, before GST; test-mode Razorpay plans created; to be validated with design partners (F-23). ED-79's other questions accepted as recommended.
 - [ ] Cloud set-up (F-16), discussed 2026-12-09: Coolify on a server in India with a managed PostgreSQL for the beta
       (about $80-180 a month), or AWS Mumbai fully managed (about $250-400); for the paid launch a managed database with a
       standby. AWS: create the account on the Paid plan and apply for AWS Activate Founders.

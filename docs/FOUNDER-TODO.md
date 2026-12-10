@@ -149,16 +149,16 @@ The lawyer and the pictures take the longest.
       webhook** (`https://<api host>/v1/billing/razorpay/webhook`, the events and a secret; I give you the exact steps,
       [engineering/razorpay.md](engineering/razorpay.md)); the key secret and the webhook secret go into the Cloud's
       secret store, never a chat or an email.
-- [ ] **Plans with the decided prices**: once the prices are decided (F-23, section 5), tell me the monthly and yearly
-      amounts of Starter and Pro; I run `billing:razorpay-sync-plans` in live mode and set the plans. Until then the
-      page says **Prices are not set yet**.
+- [x] **Provisional prices** (decision 34, 2026-12-10): Starter ₹3,499 a month or ₹34,990 a year; Pro ₹10,999 a
+      month or ₹1,09,990 a year (before GST). The test-mode plans exist; I create the live ones when the live keys
+      arrive.
 
 ## 5. Later (M5-M6, the Cloud launch)
 
 - [ ] **Which features are in which plan** (Free 250 / Starter 500 / Pro 2,500 / Enterprise): I bring you a proposal
       with the M6 plans work (ED-77); confirm or change it.
-- [ ] **Pricing**: ask the beta partners what they would pay, then decide (F-23): Starter and Pro, monthly and yearly,
-      in rupees. Razorpay's plans are made from them (section 4, "Plans with the decided prices").
+- [ ] **Pricing**: the provisional prices (decision 34) are checked with the beta partners before the public launch
+      (F-23); a change is a new Razorpay plan.
 - [ ] **npm organisation** `@assettracker` (free for public packages) and the docs-site hosting, at launch (ED-76).
 - [ ] **Turn on public sign-up** at launch (it stays off in production until you say so).
 - [ ] **SSO vendor** (WorkOS or another) for SAML / SCIM: evaluate in M5, sign in M6 (F-18).

@@ -3811,6 +3811,11 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   Plan and billing with prices, Razorpay Checkout, the card subscription section and invoices; pay first on sign-up and
   Create an organisation; the operator's read-only view; the edge headers. Runbook [razorpay.md](razorpay.md); the
   founder's test-mode steps in the M6 checklist.
+- **Founder decision 2026-12-10:** questions 2-8 accepted as recommended (no proration on Change plan; 7 days' grace;
+  GST settings before live mode; a weekly operator check of paid but unfinished sign-ups; the soft limit 30 days and
+  +20 %; ask Razorpay for international cards if wanted; 10-year subscriptions). Question 1: provisional prices set
+  (plan decision 34: Starter ₹3,499 a month or ₹34,990 a year, Pro ₹10,999 a month or ₹1,09,990 a year, before GST);
+  the test-mode plans are created, the live ones wait for the live keys.
 - **Founder questions** (each with a recommendation; built as recommended):
   1. **Prices and live mode** (F-23). Founder question, recommendation: decide the Starter and Pro prices (monthly and
      yearly), then run `billing:razorpay-sync-plans` once with the live key and set the printed `RAZORPAY_PLAN_*`

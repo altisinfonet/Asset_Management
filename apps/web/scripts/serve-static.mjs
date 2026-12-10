@@ -8,6 +8,9 @@
  *   2. directory index                /assets/view  /assets/view/  -> out/assets/view/index.html
  *   3. `.html` sibling                /assets/view                 -> out/assets/view.html
  *   4. SPA fallback for unknown paths /s/AB12CD                    -> out/404.html (status 200)
+ *   5. flat segment-prefetch name     /a/__next.X.Y.Z.txt          -> out/a/__next.X/Y/Z.txt (a Windows export nests
+ *      them; see scripts/lib/segment-prefetch.mjs and ADR-0002 "Segment prefetch files"). Tried only when the flat
+ *      file does not exist, so an export that is already flat is served as is.
  *
  * Modes (CloudFront function, Caddy and `serve` differ slightly):
  *   --fallback=404      (default) unknown paths get the exported `404.html` (client resolves the URL)
@@ -24,6 +27,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EDGE_SECURITY_HEADERS } from './lib/security-headers.mjs';
+import { segmentPrefetchNestedPath } from './lib/segment-prefetch.mjs';
 
 const TYPES = /** @type {Record<string, string>} */ ({
   '.html': 'text/html; charset=utf-8',
@@ -66,7 +70,7 @@ export function createStaticServer({ root, fallback = '404', redirectSlash = fal
       const pathname = decodeURIComponent(url.pathname);
       const rel = path.normalize(pathname).replace(/^([/\\])+/, '');
       const target = path.join(absRoot, rel);
-      if (!target.startsWith(absRoot)) {
+      if (target !== absRoot && !target.startsWith(absRoot + path.sep)) {
         res.writeHead(403).end('forbidden');
         return;
       }
@@ -75,7 +79,13 @@ export function createStaticServer({ root, fallback = '404', redirectSlash = fal
       let file;
       const hasExt = path.extname(pathname) !== '';
       if (hasExt && (await isFile(target))) file = target;
-      else if (!hasExt) {
+      else if (hasExt) {
+        const nested = segmentPrefetchNestedPath(pathname);
+        const nestedFile = nested ? path.join(absRoot, nested) : undefined;
+        if (nestedFile?.startsWith(absRoot + path.sep) && (await isFile(nestedFile))) {
+          file = nestedFile;
+        }
+      } else {
         const dirIndex = path.join(target, 'index.html');
         if (await isFile(dirIndex)) {
           if (redirectSlash && !pathname.endsWith('/')) {

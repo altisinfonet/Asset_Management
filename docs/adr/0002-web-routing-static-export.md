@@ -39,7 +39,7 @@ Everything below was run in this repo (Chrome 157 driven by Playwright 1.65; `ap
 
 `curl` against the static server: `/assets/view/?id=<uuid>` and `/assets/view?id=<uuid>` both return 200 with the prerendered `assets/view/index.html` (5629 B); `/settings/users` returns the prerendered settings page; `/s/AB12CD34` and `/no/such/page` return 200 with `404.html`; a missing `/_next/static/*.js` returns a real 404 (the SPA fallback must never answer asset requests).
 
-Build note: on Windows, Next 16.4.6 writes the per-segment prefetch files (`__next.<segment>.__PAGE__.txt`) into nested directories instead of flat files (it joins segment paths with `path.relative`, which uses backslashes), so the client's prefetch requests return 404 and Next silently falls back to a normal navigation. Pages, deep links and refresh are unaffected. Release builds come from Linux (CI, Docker), where the flat files are emitted; treat a Windows `out/` as a dev artefact.
+Build note: on Windows, Next 16.4.6 writes the per-segment prefetch files (`__next.<segment>.__PAGE__.txt`) into nested directories instead of flat files, so the client's prefetch requests return 404 and Next silently falls back to a normal navigation. Pages, deep links and refresh are unaffected. Release builds come from Linux (CI, Docker), where the flat files are emitted; treat a Windows `out/` as a dev artefact. Verified and fixed for the servers we run in the amendment "Segment prefetch files" at the end of this ADR (2026-12-10).
 
 Key conclusions:
 
@@ -93,6 +93,19 @@ Caddy (self-hosted image; `/v1` stays a reverse proxy):
 		reverse_proxy api:3000
 	}
 	handle {
+		# Only for an export built on Windows (nested segment-prefetch files, see the amendment "Segment prefetch
+		# files"). `not file` makes it a no-op for the flat files of a Linux build, which is what ships: delete these
+		# lines when the image is only ever built on Linux.
+		@flatseg {
+			path_regexp ^(.*/__next\.[^/.]+)\.([^/]+\.txt)$
+			not file
+		}
+		uri @flatseg path_regexp ^(.*/__next\.[^/.]+)\.([^/]+\.txt)$ $1/$2
+		@moreseg path_regexp ^(.*/__next\.[^/]+/(?:[^/]+/)*[^/.]+)\.([^/]+\.txt)$
+		uri @moreseg path_regexp ^(.*/__next\.[^/]+/(?:[^/]+/)*[^/.]+)\.([^/]+\.txt)$ $1/$2
+		uri @moreseg path_regexp ^(.*/__next\.[^/]+/(?:[^/]+/)*[^/.]+)\.([^/]+\.txt)$ $1/$2
+		uri @moreseg path_regexp ^(.*/__next\.[^/]+/(?:[^/]+/)*[^/.]+)\.([^/]+\.txt)$ $1/$2
+		uri @moreseg path_regexp ^(.*/__next\.[^/]+/(?:[^/]+/)*[^/.]+)\.([^/]+\.txt)$ $1/$2
 		try_files {path} {path}/index.html
 		file_server
 	}
@@ -120,3 +133,52 @@ CloudFront (S3 REST origin with OAC, `/v1/*` to the ALB):
 - `/assets/<id>` with a single placeholder page and an edge rewrite: not a documented Next pattern and `useParams()` returns the placeholder (technical validation item 6); also needs a per-edge rewrite.
 - Hash routing (`/#/assets/<id>`): works everywhere but defeats Next routing and breaks QR/URL hygiene.
 - Dropping `output: 'export'` for a Node server: contradicts architecture section 3 (no process to run in Cloud; identical bundle for Self-hosted).
+
+## Amendment 2026-12-10: Segment prefetch files (404s on `__next.*.txt`)
+
+**Symptom** (founder, `http://localhost:3001`, the production export behind `serve-static.mjs`): every visible link logged a failing request, for example
+`GET /settings/fields/__next.!KGFwcCk.settings.$d$section.__PAGE__.txt?_rsc=...` -> 404 `text/plain` (also `__next.!KGFwcCk.assets.__PAGE__.txt`, `.locations.`, `.people.` and so on). Pages and navigation still worked: Next falls back to a normal navigation when a prefetch misses.
+
+**Contract.** Under `output: 'export'` the client router cannot send the `Next-Router-Segment-Prefetch` header (a static host ignores it), so it encodes the segment path in the URL: segment path `/!KGFwcCk/settings/$d$section/__PAGE__` is requested as `<route dir>/__next.!KGFwcCk.settings.$d$section.__PAGE__.txt` (`convertSegmentPathToStaticExportFilename` in `next/dist/shared/lib/segment-cache/segment-value-encoding.js`; `addSegmentPathToUrlInOutputExportMode` in `.../segment-cache/cache.js`). The content type is deliberately not checked in export mode (any 2xx body is decoded as a Flight payload), so `text/plain` is correct and no `x-nextjs-*`, `Vary` or `text/x-component` header is needed. A segment key never contains `.` (`!` + base64url for anything unusual), so `.` is a lossless separator; `!KGFwcCk` is the encoded route group `(app)`.
+
+**Root cause.** The Windows build of Next 16.4.6 (Turbopack) writes only the first segment into the file name and nests the rest: `<route dir>/__next.!KGFwcCk/settings/$d$section/__PAGE__.txt` (single-segment files such as `__next._tree.txt`, `__next._full.txt` and `index.txt` stay flat). The Linux build writes the flat names the client asks for. Verified 2026-12-10 by building the same commit both ways (`docker build -f apps/web/Dockerfile --target build`, Linux: `out/settings/fields/__next.!KGFwcCk.settings.$d$section.__PAGE__.txt`; Windows: nested). Nothing in the configuration can change it.
+
+| Serving path | Before | Why |
+|---|---|---|
+| `next dev` (compose `web` profile, `pnpm dev`, `dev:mock`) | not affected | the dev server is not an export: the client sends segment requests as headers, and in dev no `__next.*.txt` request is made at all (0 requests, 0 header prefetches seen with Playwright on `/settings/plan`). A hand-made request for the flat name gets Next's own 404 page, which the client never sends |
+| `scripts/serve-static.mjs` with a Windows `out/` or `out-mock/` (the founder's `:3001`, the checklist runs, e2e, e2e-real on Windows) | **404 `text/plain`** on every multi-segment name | the file exists only nested; the server looked for the flat name only. Reproduced on the mock build |
+| `serve-static.mjs` / Caddy / CloudFront with a Linux export (CI, Docker, the release build) | not affected | the flat files exist (`docker cp` of the Linux `out/`, 61 flat multi-segment files in the whole export, and Caddy answers 200 for the ones tried) |
+| Caddy or CloudFront with a Windows export | would 404 like the static server | same layout; a build uploaded from a Windows machine is the only way to get here |
+
+**Options evaluated.**
+
+1. Next config: `next.config` has no option to flatten the output or to turn per-segment prefetching off for a static export in 16.4.6 (checked `config-shared.d.ts` and the bundled docs; `experimental.prefetchInlining` only decides how much is inlined into the route tree file). `<Link prefetch={false}>` everywhere would silence the requests but gives up prefetching, which is a product regression for a log cosmetic. Rejected.
+2. Rewrite at every edge unconditionally: wrong for the Linux export that ships (it would send existing flat files to paths that do not exist). Rejected.
+3. **Chosen:** the flat name stays the contract (it is what Next emits on Linux, and what a future Next fix on Windows will emit); servers that may serve a Windows export map the flat name to the nested file **only when the flat file does not exist**, so both layouts work and a missing segment file is still a real 404 (never the SPA shell).
+
+**Decision.**
+
+- **One mapping**, `segmentPrefetchNestedPath` in `apps/web/scripts/lib/segment-prefetch.mjs`: a path ending `/__next.<seg1>.<seg2>...<segN>.txt` (N >= 2, no empty segment) resolves to `<dir>/__next.<seg1>/<seg2>/.../<segN>.txt`; anything with `.`/`..` segments, a backslash, NUL or a relative path is refused (`null`). Unit tests: `src/lib/segment-prefetch.test.ts` (`$d$section`, the `!KGFwcCk` route group, parentheses, `@slot`, trailing slash, query string, percent-encoding, traversal).
+- **`scripts/serve-static.mjs`** applies it for any file-extension request whose flat file is missing and serves the nested file as `text/plain` (also used by e2e, e2e-real, the M-checklist runs and the founder's `:3001`). The root-escape check is now `absRoot + path.sep` (a sibling directory sharing the root's name prefix no longer passes).
+- **Caddyfile** (above): the `@flatseg`/`@moreseg` rules do the same mapping with `uri path_regexp`, guarded by `not file` so a flat (Linux) export is left alone; up to 6 segments (this app's deepest is 5; add one `uri @moreseg ...` line per extra level). Verified with `caddy:2-alpine` against both a nested (Windows) and a flat (Linux) export: every multi-segment name 200, `__next._tree.txt` 200, a missing segment 404.
+- **CloudFront (M6-INF-03).** The production pipeline builds on Linux (M6-INF-04: `docker build --target build`), so **no function is needed** and none must be added unconditionally: a viewer-request function cannot test whether an S3 key exists. If an export ever has to be published from a Windows build, either flatten it before upload or attach this function to the viewer-request event of the default behaviour (compose it with the `index.html` function of the "Edge requirements" above; it was checked against the same test vectors as the mapping):
+
+  ```js
+  function handler(event) {
+    var request = event.request;
+    var match = /^(.*\/)__next\.([^\/]+)\.txt$/.exec(request.uri);
+    if (match) {
+      var parts = match[2].split('.');
+      if (parts.length > 1 && parts.indexOf('') === -1) {
+        request.uri = match[1] + '__next.' + parts[0] + '/' + parts.slice(1).join('/') + '.txt';
+      }
+    }
+    return request;
+  }
+  ```
+
+  The query string (`?_rsc=`) is not part of `request.uri`. The `_next/static/*` rule, the 403/404 error responses and the cache policy are unchanged; these files are `no-cache` like the HTML.
+- **Guard.** `pnpm build` (`check-static-export.mjs --built`) prints a note, without failing, when `out/` has the nested layout, so a Windows export is not uploaded by accident.
+- **Tests.** `src/lib/segment-prefetch.test.ts` (mapping, layout detection, the server with a nested tree, a flat tree, a missing file and traversal) and `e2e/segment-prefetch.spec.ts` (loads `/settings/plan`, waits for the prefetches of the visible links, asserts no `__next.*.txt` response is anything but 200, then follows a prefetched link and checks the document was not reloaded; fails against the old server, skipped for `next dev`, which has nothing to check).
+
+**Founder action.** Restart the process that serves `:3001` (`node apps/web/scripts/serve-static.mjs apps/web/out --port=3001 --proxy=http://localhost:3000`): no rebuild is needed, the existing `out/` is read as it is. The compose `web` container (`next dev`) never had the problem.

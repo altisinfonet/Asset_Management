@@ -12,6 +12,7 @@
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasNestedSegmentFiles } from './lib/segment-prefetch.mjs';
 import { checkBuilt, checkConfig, checkMockEnv, scanSource } from './lib/static-export-check.mjs';
 
 const args = process.argv.slice(2);
@@ -38,3 +39,10 @@ if (violations.length > 0) {
   process.exit(1);
 }
 console.log(`static-export check passed (${built ? 'built output' : 'source and config'})`);
+if (built && hasNestedSegmentFiles(path.join(appRoot, 'out'))) {
+  // Not a failure: scripts/serve-static.mjs serves this layout. A static host would 404 the flat prefetch names.
+  console.warn(
+    'note: out/ has nested segment-prefetch files (a Windows build of Next.js 16.4). Serve it with scripts/serve-static.mjs; ' +
+      'do not upload it to S3/CloudFront or Caddy, release from a Linux build (ADR-0002, "Segment prefetch files").',
+  );
+}

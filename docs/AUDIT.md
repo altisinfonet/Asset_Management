@@ -4281,6 +4281,31 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   settings, proration (ED-79 question 2), a sweep of paid but unfinished sign-ups (question 5), the CSP script and frame
   policy (SR-16) with Razorpay's origins.
 
+### B.80 Segment-prefetch 404s on the static export - 2026-12-10 (unreleased, in 0.6.4)
+
+- **Scope:** the founder's browser showed a failed request for every visible link
+  (`GET /settings/fields/__next.!KGFwcCk.settings.$d$section.__PAGE__.txt?_rsc=...` -> 404 `text/plain`). Found, reproduced
+  per serving path and fixed in the web build tooling; no app code, API or migration change. Branch
+  `worktree-agent-a460ecc62e8efef34` on `main` (`43bd71c`).
+- **Findings:** the client asks for the flat name, the Windows build of Next 16.4.6 (Turbopack) writes the segment files
+  nested after the first segment (`__next.!KGFwcCk/settings/$d$section/__PAGE__.txt`); the Linux build (CI, Docker; the
+  release build) writes the flat name (verified with `docker build --target build` and a `docker cp` of `out/`).
+  `next dev` makes no such request (0 seen with Playwright on `/settings/plan`). The founder's `:3001` is the production
+  export behind `serve-static.mjs` (docs/getting-started.md), which looked for the flat name only. Next has no
+  configuration to flatten the files or to turn per-segment prefetch off for an export.
+- **Fix:** `serve-static.mjs` maps the flat name to the nested file when the flat one is missing
+  (`scripts/lib/segment-prefetch.mjs`); the root-escape check compares `absRoot + path.sep`; the ADR-0002 Caddyfile has the
+  same rule guarded by `not file` (verified with `caddy:2-alpine` on a nested and a flat export); CloudFront needs no function
+  for a Linux build and the ADR records the one to use for a Windows build; `pnpm build` notes a nested `out/`.
+  ADR-0002 amendment "Segment prefetch files".
+- **Tests:** `src/lib/segment-prefetch.test.ts` (12: mapping incl. `$d$section`, `!KGFwcCk`, parentheses, `@slot`,
+  query string, percent-encoding and traversal refusals; layout detection; the server on a nested tree, a flat tree, a
+  missing file) and `e2e/segment-prefetch.spec.ts` (every `__next.*.txt` answered 200 on `/settings/plan`, a prefetched
+  link is a soft navigation; fails against the old server, skipped for `next dev`).
+- **Results:** web typecheck and lint clean; web unit 1390/1390 (129 files); mock e2e 1163 passed with `--workers=3` on a
+  fresh `build-mock` export, 1 timing failure in `plans.spec.ts` "Upgrade pays through the checkout" that passes alone
+  (26/26 of the file on a second run); Prettier clean.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

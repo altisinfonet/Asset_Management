@@ -44,6 +44,22 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.6.4) - Small fixes
+
+### Fixed
+
+- **Failed `__next.*.txt` requests in the browser's network log** (founder report, 2026-12-10): with the production
+  export served by `scripts/serve-static.mjs` from a Windows build (the founder's `http://localhost:3001`, the checklist
+  runs), every visible link prefetched `<route>/__next.!KGFwcCk.assets.__PAGE__.txt` and got a `404`; Next fell back to a
+  normal navigation, so pages worked but every link cost a failed request and a full navigation. Next 16.4 on Windows
+  writes those files nested (`__next.!KGFwcCk/assets/__PAGE__.txt`), the client asks for the flat name (the Linux build,
+  which ships, writes it). The static server now maps the flat name to the nested file when the flat one is missing; the
+  Caddyfile of ADR-0002 carries the same rule (guarded, a no-op for a Linux export), CloudFront needs none for a Linux
+  build; `pnpm build` notes a nested export. `next dev` was never affected. Restart `serve-static.mjs`, no rebuild.
+  AUDIT B.80; ADR-0002 amendment "Segment prefetch files"; tests `segment-prefetch.test.ts`, `e2e/segment-prefetch.spec.ts`.
+
+---
+
 ## 0.6.3 - 2026-12-10 - Razorpay payments
 
 Card plans are paid through **Razorpay** (plan decision 33, 2026-12-10): M6-BILL-01 and the card parts of M6-BILL-03.

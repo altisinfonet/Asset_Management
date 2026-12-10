@@ -59,6 +59,15 @@ off; and a security fix of the sign-up's password. ED-78 amendments of 2026-12-0
   invited the email first, then create; one Free organisation per person as before). Creating or joining signs the
   person in and opens the dashboard; until then nobody is signed in. Signing in never confirms the email: only the
   link does.
+- **A second Free organisation must be paid** (founder decision 2026-12-10, plan decision 30 amended). When your email
+  already created a Free organisation, **Create organisation** (on the sign-up page and in the user menu's **Create an
+  organisation**) says "Each person can create one Free organisation. To create <name>, choose a paid plan for it." with
+  **Create on Starter**, **Create on Pro** (the placeholder checkout) and **Change the name**. The "Ask us to approve"
+  button and the "We have asked" state are gone. The operator console's **Sign-ups** page and its approval stay, for
+  requests made before and for special cases the operator handles (the operator can also create an organisation for
+  someone and set its plan). Joining organisations that invited you is never limited.
+- **The deprecation promise is 6 months, not 12** (ED-76, amendment of 2026-12-10): a deprecated API operation keeps
+  working for at least 6 months after it is announced in the API changelog.
 - **The sign-in page no longer has "Finish creating your organisation"**, and the `/signup/resume` page is gone:
   signing in does it. "Don't have an account? Sign up" stays.
 - **API:** `POST /v1/auth/login` answers `signup_verification_required` or `signup_organisation_required` (with the
@@ -68,6 +77,16 @@ off; and a security fix of the sign-up's password. ED-78 amendments of 2026-12-0
   `401 invalid-credentials`, at the same cost and counted by the same lockout. The phone's sign-in answers
   `403 signup-unfinished` ("finish it on the web"). No operation was removed or deprecated: `/signup/resume` was a web
   page over `POST /v1/signup/resend`, which stays.
+
+### Removed
+
+- **API:** `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` (added in 0.6.1,
+  2026-12-09): they answer `404` now. Removed at once, without a deprecation period, as a founder exception (ED-76,
+  amendment of 2026-12-10): one day old, no external API users yet (the Cloud beta is not live), and the web was their
+  only caller. Use a paid plan (`POST /v1/signup/checkout`, or a `plan` in `POST /v1/auth/new-organisation`). The
+  `second-free-organisation` problem says "choose a paid plan" (title, detail, `fix`). Nothing is dropped from the
+  database (expand-only): the table of approvals, the statuses and the operator's `GET`/`POST
+  /v1/operator/signup-approvals` stay. 321 operations (was 323).
 
 ### Security
 

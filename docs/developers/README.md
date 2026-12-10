@@ -23,7 +23,7 @@ script can do everything a person can do on screen.
 | [Errors](errors.md)                         | handle an error: the problem document and the catalogue of every code, with the fix    |
 | [Webhooks](webhooks.md)                     | want to be told when something changes, and check the signature of what you receive    |
 | [API changelog](changelog.md)               | want to know what changed in the API, release by release                               |
-| [Deprecation policy](deprecation-policy.md) | want to know how long something keeps working once we plan to remove it (12 months)    |
+| [Deprecation policy](deprecation-policy.md) | want to know how long something keeps working once we plan to remove it (6 months)     |
 
 ## Reference and tools
 

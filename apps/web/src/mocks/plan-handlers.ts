@@ -20,8 +20,9 @@ import { startSession } from './handlers';
  * Mock of plans and self-service sign-up (ED-77, ED-78 and its amendment of 2026-12-09; openapi
  * `getOrganisationPlan`, `checkoutOrganisationPlan`, `getSignupStatus`, `signUp`,
  * `resendSignupVerification`, `verifySignup`, `createSignupOrganisation`, `joinSignupInvitation`,
- * `requestSignupApproval`, `checkoutSignup`, and a signed-in person's `getNewOrganisationStep`,
- * `createNewOrganisation`, `joinNewOrganisationInvitation`, `requestNewOrganisationApproval`). The mock organisation is on Pro, like the demo organisations of
+ * `checkoutSignup`, and a signed-in person's `getNewOrganisationStep`, `createNewOrganisation`,
+ * `joinNewOrganisationInvitation`). The two approval-request operations were removed in 0.6.2
+ * (founder 2026-12-10). The mock organisation is on Pro, like the demo organisations of
  * the seed (ED-77: there is no exemption; Free has no site limits, which the demo data uses), unless
  * a test or the developer sets a plan in `localStorage['at-mock-plan']`:
  *
@@ -65,13 +66,10 @@ interface MockPlanState {
   prices?: Partial<Record<PlanKey, string>>;
   /** Sign-up links already used to create an organisation. */
   usedSignupTokens?: string[];
-  approvalRequested?: boolean;
   /** The organisation a `signup-second` link was refused for. */
   secondName?: string;
   /** Signed in: a Free organisation was created from the app; the next one is refused. */
   inAppFreeUsed?: boolean;
-  /** Signed in: the organisation we were asked to approve. */
-  inAppWaiting?: string;
   /** Signed in: the invitation was joined. */
   inAppJoined?: boolean;
   /** The password of the `signup-password` link was confirmed or set. */
@@ -420,13 +418,13 @@ function nameOf(body: Body | null, fallback?: string): string | Response {
   });
 }
 
-function secondFree(organisation: string, asked: boolean): Response {
+function secondFree(organisation: string): Response {
   return problem(403, 'second-free-organisation', 'A second Free organisation', {
     detail: 'This email already created a Free organisation.',
     extensions: {
       email: SIGNUP_EMAIL,
       organisation_name: organisation,
-      approval_requested: asked,
+      approval_requested: false,
       checkout_available: !currentPlan().noCheckout,
     },
   });
@@ -567,7 +565,7 @@ export const planHandlers: HttpHandler[] = [
       email: SIGNUP_EMAIL,
       display_name: 'Ana Silva',
       organisation_name: second ? (state.secondName ?? null) : null,
-      approval_requested: second && (state.approvalRequested ?? false),
+      approval_requested: false,
       checkout_available: !currentPlan().noCheckout,
       finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
       password_confirmed:
@@ -624,7 +622,7 @@ export const planHandlers: HttpHandler[] = [
     if (typeof name !== 'string') return name;
     if (body?.token === MOCK_SIGNUP_TOKENS.second) {
       save({ ...load(), secondName: name });
-      return secondFree(name, load().approvalRequested ?? false);
+      return secondFree(name);
     }
     return createOrganisation(String(body?.token), name);
   }),
@@ -641,21 +639,6 @@ export const planHandlers: HttpHandler[] = [
       });
     }
     return createOrganisation(String(body.token), OAK_INVITATION.organisation_name, true);
-  }),
-
-  http.post('/v1/signup/approval-request', async ({ request }) => {
-    const refused = closed();
-    if (refused) return refused;
-    const body = await readBody(request);
-    const bad = tokenProblem(body?.token);
-    if (bad) return bad;
-    const name = nameOf(body, load().secondName ?? SECOND_ORGANISATION);
-    if (typeof name !== 'string') return name;
-    save({ ...load(), approvalRequested: true, secondName: name });
-    return HttpResponse.json(
-      { status: 'approval_requested', email: SIGNUP_EMAIL },
-      { status: 202 },
-    );
   }),
 
   http.post('/v1/signup/checkout', async ({ request }) => {
@@ -689,8 +672,8 @@ export const planHandlers: HttpHandler[] = [
     return HttpResponse.json({
       email: session.email,
       display_name: user?.display_name ?? session.email,
-      organisation_name: state.inAppWaiting ?? null,
-      approval_requested: state.inAppWaiting !== undefined,
+      organisation_name: null,
+      approval_requested: false,
       checkout_available: !currentPlan().noCheckout,
       finish_by: null,
       password_confirmed: true,
@@ -709,7 +692,7 @@ export const planHandlers: HttpHandler[] = [
     const plan = body?.plan ?? 'free';
     const state = load();
     if (plan === 'free') {
-      if (state.inAppFreeUsed) return secondFree(name, state.inAppWaiting === name);
+      if (state.inAppFreeUsed) return secondFree(name);
       save({ ...state, inAppFreeUsed: true });
     } else if (currentPlan().noCheckout) {
       return problem(403, 'checkout-unavailable', 'Checkout unavailable');
@@ -731,20 +714,5 @@ export const planHandlers: HttpHandler[] = [
     }
     save({ ...load(), inAppJoined: true });
     return switchTo(loadState().session!.email, OAK_INVITATION.organisation_name);
-  }),
-
-  http.post('/v1/auth/new-organisation/approval-request', async ({ request }) => {
-    const guard = requireSession(request, { mutation: true });
-    if (!guard.ok) return guard.response;
-    const refused = closed();
-    if (refused) return refused;
-    const body = await readBody(request);
-    const name = nameOf(body);
-    if (typeof name !== 'string') return name;
-    save({ ...load(), inAppWaiting: name });
-    return HttpResponse.json(
-      { status: 'approval_requested', email: loadState().session!.email },
-      { status: 202 },
-    );
   }),
 ];

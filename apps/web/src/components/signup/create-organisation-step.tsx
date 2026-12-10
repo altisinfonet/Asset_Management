@@ -19,7 +19,6 @@ export interface CreateOrganisationActions {
   create: (organisationName: string) => Promise<void>;
   /** The placeholder checkout of a paid plan. */
   checkout: (organisationName: string, plan: CardPlan) => Promise<void>;
-  requestApproval: (organisationName: string) => Promise<void>;
   join: (invitation: OpenInvitation) => Promise<void>;
 }
 
@@ -37,11 +36,10 @@ const PAID: ReadonlyArray<{ key: CardPlan; name: string }> = [
   { key: 'pro', name: 'Pro' },
 ];
 
-type Busy = 'create' | 'approval' | CardPlan | `join:${string}` | null;
+type Busy = 'create' | CardPlan | `join:${string}` | null;
 
 interface Refusal {
   organisation: string;
-  approvalRequested: boolean;
   checkoutAvailable: boolean;
 }
 
@@ -54,7 +52,6 @@ function refusalOf(err: unknown, fallbackName: string): Refusal | null {
   return {
     organisation:
       typeof body.organisation_name === 'string' ? body.organisation_name : fallbackName,
-    approvalRequested: body.approval_requested === true,
     checkoutAvailable: body.checkout_available === true,
   };
 }
@@ -64,7 +61,9 @@ function refusalOf(err: unknown, fallbackName: string): Refusal | null {
  * the same step in the user menu's "Create an organisation". The organisations that invited the email
  * come first, each with Join, so an invited person joins instead of creating a duplicate; then the
  * organisation's name. One Free organisation per person (decision 30): a second one is refused, and
- * the person chooses a paid plan (the placeholder checkout) or asks us to approve it.
+ * the person chooses a paid plan (the placeholder checkout) for it. There is no customer
+ * request for approval (founder decision 2026-12-10); an exception is the operator creating the
+ * organisation by hand.
  */
 export function CreateOrganisationStepView({
   step,
@@ -161,13 +160,6 @@ export function CreateOrganisationStepView({
         error={formError}
         onCheckout={(plan) =>
           void run(plan, refusal.organisation, () => actions.checkout(refusal.organisation, plan))
-        }
-        onAsk={() =>
-          void run('approval', refusal.organisation, async () => {
-            await actions.requestApproval(refusal.organisation);
-            setRefusal({ ...refusal, approvalRequested: true });
-            return 'stay';
-          })
         }
         onBack={() => {
           setRefusal(null);
@@ -273,7 +265,6 @@ function SecondFree({
   heading: Heading,
   error,
   onCheckout,
-  onAsk,
   onBack,
 }: {
   refusal: Refusal;
@@ -282,7 +273,6 @@ function SecondFree({
   heading: 'h2' | 'h3';
   error: { message: string; requestId?: string } | null;
   onCheckout: (plan: CardPlan) => void;
-  onAsk: () => void;
   onBack: () => void;
 }) {
   const { t } = useI18n();
@@ -297,15 +287,12 @@ function SecondFree({
         ref={headingRef}
         className="text-lg font-semibold text-text outline-none"
       >
-        {refusal.approvalRequested ? t('signup.second.requestedTitle') : t('signup.second.title')}
+        {t('signup.second.title')}
       </Heading>
       <p className="text-base text-muted">
         {t('signup.second.description', { organisation: refusal.organisation })}
       </p>
       <p className="text-sm text-muted">{t('signup.second.invitations')}</p>
-      {refusal.approvalRequested ? (
-        <Banner tone="success">{t('signup.second.requested')}</Banner>
-      ) : null}
       {refusal.checkoutAvailable ? (
         <div className="flex flex-col gap-2">
           <p className="text-base font-semibold text-text">{t('signup.second.paid')}</p>
@@ -325,17 +312,6 @@ function SecondFree({
           </div>
         </div>
       ) : null}
-      {refusal.approvalRequested ? null : (
-        <div className="flex flex-col gap-2">
-          <p className="text-base font-semibold text-text">{t('signup.second.approval')}</p>
-          <p className="text-sm text-muted">{t('signup.second.approvalHint')}</p>
-          <div>
-            <Button loading={busy === 'approval'} disabled={disabled} onClick={onAsk}>
-              {t('signup.second.ask')}
-            </Button>
-          </div>
-        </div>
-      )}
       <FormError message={error?.message} requestId={error?.requestId} />
       <div>
         <Button variant="ghost" disabled={disabled} onClick={onBack}>

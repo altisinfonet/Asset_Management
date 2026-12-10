@@ -76,9 +76,6 @@ function Body({ reload }: { reload: () => void }) {
   const actions: CreateOrganisationActions = {
     create: async (name) => finish(await newOrganisationApi.create(name), name),
     checkout: async (name, plan) => finish(await newOrganisationApi.create(name, plan), name),
-    requestApproval: async (name) => {
-      await newOrganisationApi.requestApproval(name);
-    },
     join: async (invitation) =>
       finish(await newOrganisationApi.join(invitation.id), invitation.organisation_name),
   };

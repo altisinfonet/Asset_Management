@@ -1407,18 +1407,6 @@ export const UI_ACTIONS = [
     usedIn: ['lib/webhooks/api.ts'],
   },
   {
-    operationId: 'requestNewOrganisationApproval',
-    method: 'POST',
-    path: '/v1/auth/new-organisation/approval-request',
-    usedIn: ['lib/plan/api.ts'],
-  },
-  {
-    operationId: 'requestSignupApproval',
-    method: 'POST',
-    path: '/v1/signup/approval-request',
-    usedIn: ['lib/plan/api.ts'],
-  },
-  {
     operationId: 'resendOperatorOwnerInvitation',
     method: 'POST',
     path: '/v1/operator/organisations/{id}/resend-invitation',

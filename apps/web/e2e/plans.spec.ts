@@ -267,7 +267,7 @@ test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
     await expect(page.getByTestId('tenant-name')).toHaveText('Pine Ridge Academy');
   });
 
-  test('a second Free organisation: a paid plan or our approval', async ({ page }) => {
+  test('a second Free organisation: a paid plan, no request for approval', async ({ page }) => {
     await page.goto(`/signup/verify?token=${MOCK_SIGNUP_TOKENS.second}`);
     await page.getByLabel(/^Organisation name/).fill('Hillside Primary');
     await page.getByRole('button', { name: 'Create organisation' }).click();
@@ -275,10 +275,13 @@ test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
       page.getByRole('heading', { name: 'You already have a Free organisation' }),
     ).toBeVisible();
     expect(await violations(page)).toEqual([]);
-    await page.getByRole('button', { name: 'Ask for approval' }).click();
     await expect(
-      page.getByText('We have asked. You will get an email when it is approved.'),
+      page.getByText('To create Hillside Primary, choose a paid plan for it.'),
     ).toBeVisible();
+    await expect(page.getByRole('button', { name: /approval/i })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Change the name' }).click();
+    await expect(page.getByLabel(/^Organisation name/)).toHaveValue('Hillside Primary');
+    await page.getByRole('button', { name: 'Create organisation' }).click();
     await page.getByRole('button', { name: 'Create on Starter' }).click();
     await expect(page.locator('main#main')).toBeVisible();
     await expect(page).not.toHaveURL(/signup/);
@@ -333,6 +336,36 @@ test.describe('Create an organisation in the user menu (ED-78 2026-12-09)', () =
     await dialog.getByLabel(/^Organisation name/).fill('Second Site School');
     await dialog.getByRole('button', { name: 'Create organisation' }).click();
     await expect(page.getByTestId('tenant-name')).toHaveText('Second Site School');
+  });
+
+  test('a second Free one is refused: a paid plan or another name, no request for approval', async ({
+    page,
+  }) => {
+    await gotoApp(page, '/');
+    const create = async (name: string) => {
+      await page.getByRole('button', { name: 'User menu' }).click();
+      await page.getByRole('menuitem', { name: 'Create an organisation' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Create an organisation' });
+      await dialog.getByLabel(/^Organisation name/).fill(name);
+      await dialog.getByRole('button', { name: 'Create organisation' }).click();
+      return dialog;
+    };
+    await create('Second Site School');
+    await expect(page.getByTestId('tenant-name')).toHaveText('Second Site School');
+    const dialog = await create('Third Site School');
+    await expect(
+      dialog.getByRole('heading', { name: 'You already have a Free organisation' }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText('To create Third Site School, choose a paid plan for it.'),
+    ).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /approval/i })).toHaveCount(0);
+    expect(await violations(page)).toEqual([]);
+    await dialog.getByRole('button', { name: 'Change the name' }).click();
+    await expect(dialog.getByLabel(/^Organisation name/)).toHaveValue('Third Site School');
+    await dialog.getByRole('button', { name: 'Create organisation' }).click();
+    await dialog.getByRole('button', { name: 'Create on Starter' }).click();
+    await expect(page.getByTestId('tenant-name')).toHaveText('Third Site School');
   });
 });
 

@@ -198,15 +198,10 @@ export const planMessages = {
     second: {
       title: 'You already have a Free organisation',
       description:
-        'Each person can create one Free organisation. To create {organisation} as well, choose a paid plan for it, or ask us to approve a second Free organisation.',
+        'Each person can create one Free organisation. To create {organisation}, choose a paid plan for it.',
       invitations: 'Joining organisations that invited you is never limited.',
       paid: 'Choose a paid plan',
       choose: 'Create on {name}',
-      approval: 'Ask us to approve a second Free organisation',
-      approvalHint: 'For example if you look after several schools.',
-      ask: 'Ask for approval',
-      requested: 'We have asked. You will get an email when it is approved.',
-      requestedTitle: 'Approval requested',
       back: 'Change the name',
     },
     menu: {

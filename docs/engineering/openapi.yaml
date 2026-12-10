@@ -55,7 +55,7 @@ info:
     Every operation has an example request body (when it takes one), an example answer and a curl sample (`x-codeSamples`) that reads the base URL and the key from `$AT_BASE_URL` and `$AT_API_KEY`. Ids and values in examples are made up.
 
     ## Versioning and deprecation
-    The version is in the path (`/v1`). Within `/v1` changes are additive: new operations, new optional fields, new problem codes and new enum values may appear, so clients must ignore unknown fields and branch on the problem `code` they know. A breaking change needs a new version or a deprecation: the operation or field is marked `deprecated: true` here, listed in the API changelog, and kept working for at least **12 months** after the announcement.
+    The version is in the path (`/v1`). Within `/v1` changes are additive: new operations, new optional fields, new problem codes and new enum values may appear, so clients must ignore unknown fields and branch on the problem `code` they know. A breaking change needs a new version or a deprecation: the operation or field is marked `deprecated: true` here, listed in the API changelog, and kept working for at least **6 months** after the announcement.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -7410,7 +7410,7 @@ paths:
         - Auth
       operationId: getNewOrganisationStep
       summary: "Create an organisation: the step"
-      description: "The \"Create your organisation\" step for the signed-in person's email: the organisation waiting for a paid plan or our approval if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`)."
+      description: "The \"Create your organisation\" step for the signed-in person's email: the organisation waiting for a paid plan (or for an approval asked for before 0.6.2) if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`)."
       x-self-service: true
       responses:
         "200":
@@ -7478,7 +7478,7 @@ paths:
         - Auth
       operationId: createNewOrganisation
       summary: Create an organisation and switch to it
-      description: "Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan through the placeholder checkout. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan or `POST /v1/auth/new-organisation/approval-request`. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted."
+      description: "Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan through the placeholder checkout. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted."
       x-self-service: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -7605,114 +7605,6 @@ paths:
           label: curl
           source: |-
             curl -X POST "$AT_BASE_URL/v1/auth/new-organisation" \
-              -b "__Host-at_session=$AT_SESSION" \
-              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
-              -H "Content-Type: application/json" \
-              -d '{"organisation_name":"Pine Ridge School"}'
-  /v1/auth/new-organisation/approval-request:
-    post:
-      tags:
-        - Auth
-      operationId: requestNewOrganisationApproval
-      summary: Ask us to approve a second Free organisation
-      description: "After `403 second-free-organisation`: the request appears in the operator console like a sign-up's. Approved, a mail asks the person to create it from the app again (no password is kept with the request). `409` when no approval is needed. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`)."
-      x-self-service: true
-      parameters:
-        - $ref: "#/components/parameters/CsrfToken"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/NewOrganisationApprovalRequest"
-            example:
-              organisation_name: Pine Ridge School
-      responses:
-        "202":
-          description: Asked.
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-            RateLimit-Limit:
-              $ref: "#/components/headers/RateLimitLimit"
-            RateLimit-Remaining:
-              $ref: "#/components/headers/RateLimitRemaining"
-            RateLimit-Reset:
-              $ref: "#/components/headers/RateLimitReset"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SignupApprovalRequested"
-              example:
-                status: approval_requested
-                email: maria.lopez@example.org
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          description: "Not a browser session, a bad CSRF token, a limited session, an organisation's own hostname, or sign-up is off. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-              example:
-                type: https://api.assettracker.test/problems/forbidden
-                title: forbidden
-                status: 403
-                code: forbidden
-                request_id: 01JABCDEF0123456789
-          x-problem-codes:
-            - forbidden
-            - csrf-invalid
-            - mfa-enrolment-required
-            - signup-disabled
-        "409":
-          description: "A Free organisation can be created now: no approval is needed. Codes: `conflict`."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-              example:
-                type: https://api.assettracker.test/problems/conflict
-                title: conflict
-                status: 409
-                code: conflict
-                request_id: 01JABCDEF0123456789
-          x-problem-codes:
-            - conflict
-        "422":
-          description: "No organisation name. Codes: `validation`."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-              example:
-                type: https://api.assettracker.test/problems/validation
-                title: validation
-                status: 422
-                code: validation
-                request_id: 01JABCDEF0123456789
-          x-problem-codes:
-            - validation
-        "426":
-          $ref: "#/components/responses/AppUpdateRequired"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-      x-codeSamples:
-        - lang: Shell
-          label: curl
-          source: |-
-            curl -X POST "$AT_BASE_URL/v1/auth/new-organisation/approval-request" \
               -b "__Host-at_session=$AT_SESSION" \
               -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
               -H "Content-Type: application/json" \
@@ -27355,161 +27247,6 @@ paths:
             curl -X POST "$AT_BASE_URL/v1/signup" \
               -H "Content-Type: application/json" \
               -d '{"display_name":"Ana Silva","email":"ana.silva@example.org","password":"correct horse battery staple","form_token":"ft_example_only_1733736600000_0f3c2a","website":""}'
-  /v1/signup/approval-request:
-    post:
-      tags:
-        - Sign-up
-      operationId: requestSignupApproval
-      summary: Ask us to approve a second Free organisation
-      description: "Public. For a verified sign-up refused with `second-free-organisation`: it appears in the operator console for approval. Approved, a fresh link comes by mail."
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SignupApprovalRequest"
-            example:
-              token: tok_from_the_email_link_example_only
-              organisation_name: Pine Ridge School
-      responses:
-        "202":
-          description: Asked.
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-            RateLimit-Limit:
-              $ref: "#/components/headers/RateLimitLimit"
-            RateLimit-Remaining:
-              $ref: "#/components/headers/RateLimitRemaining"
-            RateLimit-Reset:
-              $ref: "#/components/headers/RateLimitReset"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SignupApprovalRequested"
-              example:
-                status: approval_requested
-                email: maria.lopez@example.org
-        "400":
-          description: "Malformed body. Codes: `bad-request`."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-              example:
-                type: https://api.assettracker.test/problems/bad-request
-                title: bad request
-                status: 400
-                code: bad-request
-                request_id: 01JABCDEF0123456789
-          x-problem-codes:
-            - bad-request
-        "403":
-          description: "Sign-up is switched off on this server. Codes: `signup-disabled`."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-              example:
-                type: https://api.assettracker.test/problems/signup-disabled
-                title: signup disabled
-                status: 403
-                code: signup-disabled
-                request_id: 01JABCDEF0123456789
-          x-problem-codes:
-            - signup-disabled
-        "404":
-          description: "Unknown link, or the sign-up was already finished. Codes: `token-invalid`."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-              example:
-                type: https://api.assettracker.test/problems/token-invalid
-                title: token invalid
-                status: 404
-                code: token-invalid
-                request_id: 01JABCDEF0123456789
-          x-problem-codes:
-            - token-invalid
-        "410":
-          description: "The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in's token after its 30 minutes: sign in again. Codes: `token-expired`."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-              example:
-                type: https://api.assettracker.test/problems/token-expired
-                title: token expired
-                status: 410
-                code: token-expired
-                request_id: 01JABCDEF0123456789
-          x-problem-codes:
-            - token-expired
-        "422":
-          description: "No token, or no organisation name (none given and none refused before). Codes: `validation`."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-              example:
-                type: https://api.assettracker.test/problems/validation
-                title: validation
-                status: 422
-                code: validation
-                request_id: 01JABCDEF0123456789
-          x-problem-codes:
-            - validation
-        "426":
-          $ref: "#/components/responses/AppUpdateRequired"
-        "429":
-          description: "Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`. Codes: `too-many-requests`."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-            Retry-After:
-              $ref: "#/components/headers/RetryAfter"
-            RateLimit-Limit:
-              $ref: "#/components/headers/RateLimitLimit"
-            RateLimit-Remaining:
-              $ref: "#/components/headers/RateLimitRemaining"
-            RateLimit-Reset:
-              $ref: "#/components/headers/RateLimitReset"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-              example:
-                type: https://api.assettracker.test/problems/too-many-requests
-                title: too many requests
-                status: 429
-                code: too-many-requests
-                request_id: 01JABCDEF0123456789
-          x-problem-codes:
-            - too-many-requests
-      x-codeSamples:
-        - lang: Shell
-          label: curl
-          source: |-
-            curl -X POST "$AT_BASE_URL/v1/signup/approval-request" \
-              -H "Content-Type: application/json" \
-              -d '{"token":"tok_from_the_email_link_example_only","organisation_name":"Pine Ridge School"}'
   /v1/signup/checkout:
     post:
       tags:
@@ -27913,7 +27650,7 @@ paths:
         - Sign-up
       operationId: createSignupOrganisation
       summary: Create your organisation (Free)
-      description: "Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it waits for a paid plan (`POST /v1/signup/checkout`) or our approval (`POST /v1/signup/approval-request`); approved, a fresh link comes by mail. Limits per day of organisations created per email and per address (`429`, recorded in the security log)."
+      description: "Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no customer request for approval (founder decision 2026-12-10; `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`); only an operator can allow one more Free organisation. Limits per day of organisations created per email and per address (`429`, recorded in the security log)."
       security: []
       requestBody:
         required: true
@@ -28442,7 +28179,7 @@ paths:
         - Sign-up
       operationId: resendSignupVerification
       summary: Send the link again
-      description: Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or for our approval; the old link stops working). Also "Send again" after signing in with the email and password of a sign-up whose email is not confirmed (`signup_verification_required`). Always `202`; limited per email and per address per day.
+      description: Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or an approval by the operator; the old link stops working). Also "Send again" after signing in with the email and password of a sign-up whose email is not confirmed (`signup_verification_required`). Always `202`; limited per email and per address per day.
       security: []
       requestBody:
         required: true
@@ -28562,7 +28299,7 @@ paths:
         - Sign-up
       operationId: verifySignup
       summary: "Verify the email: the second step"
-      description: "Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a plan or an approval if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link's (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here."
+      description: "Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a paid plan (or an approval by the operator) if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link's (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here."
       security: []
       requestBody:
         required: true
@@ -33587,7 +33324,7 @@ components:
           description: "Extension member of `403 second-free-organisation`: the organisation waiting to be created."
         approval_requested:
           type: boolean
-          description: "Extension member of `403 second-free-organisation`: we were already asked to approve it."
+          description: "Extension member of `403 second-free-organisation`: an approval was asked for before 0.6.2 and not given yet."
         checkout_available:
           type: boolean
           description: "Extension member of `403 second-free-organisation`: a paid plan can be chosen now (`POST /v1/signup/checkout`, or `plan` of `POST /v1/auth/new-organisation`)."
@@ -38924,7 +38661,7 @@ components:
           type: string
           minLength: 16
           maxLength: 1000
-          description: "For `signup_organisation_required`: authorises the second step for this sign-up only. Send it as `token` to `POST /v1/signup/organisation`, `/join`, `/checkout`, `/approval-request` (or `/verify` to read the step again) exactly like the token of the link. It works for 30 minutes (never past the time to finish), and stops working once the sign-up is finished or a new password is set from the link. It is not a session: nothing is signed in until an organisation is created or joined."
+          description: "For `signup_organisation_required`: authorises the second step for this sign-up only. Send it as `token` to `POST /v1/signup/organisation`, `/join`, `/checkout` (or `/verify` to read the step again) exactly like the token of the link. It works for 30 minutes (never past the time to finish), and stops working once the sign-up is finished or a new password is set from the link. It is not a session: nothing is signed in until an organisation is created or joined."
         token_expires_at:
           type: string
           format: date-time
@@ -47104,22 +46841,6 @@ components:
         - token
         - invitation_id
       additionalProperties: false
-    SignupApprovalRequest:
-      type: object
-      properties:
-        token:
-          type: string
-          minLength: 16
-          maxLength: 1000
-          description: From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09).
-        organisation_name:
-          type: string
-          minLength: 1
-          maxLength: 200
-          description: The organisation to approve; without it, the name of the refused creation.
-      required:
-        - token
-      additionalProperties: false
     SignupCheckout:
       type: object
       properties:
@@ -47142,19 +46863,6 @@ components:
         - token
         - plan
       additionalProperties: false
-    SignupApprovalRequested:
-      type: object
-      properties:
-        status:
-          type: string
-          enum:
-            - approval_requested
-        email:
-          type: string
-          format: email
-      required:
-        - status
-        - email
     OpenInvitation:
       type: object
       properties:
@@ -47189,10 +46897,10 @@ components:
           type:
             - string
             - "null"
-          description: The organisation waiting for a paid plan or our approval (a refused creation, or an approval asked for); `null` otherwise.
+          description: The organisation waiting for a paid plan (a refused creation, or an approval asked for before 0.6.2); `null` otherwise.
         approval_requested:
           type: boolean
-          description: We were asked to approve a second Free organisation for this email and have not yet.
+          description: An approval of a second Free organisation was asked for this email before 0.6.2 and not given yet (no new request can be made).
         checkout_available:
           type: boolean
           description: A paid plan can be chosen now (the placeholder checkout while no payment provider is chosen).
@@ -47247,17 +46955,6 @@ components:
           description: "`id` of one of the step's `invitations`."
       required:
         - invitation_id
-      additionalProperties: false
-    NewOrganisationApprovalRequest:
-      type: object
-      properties:
-        organisation_name:
-          type: string
-          minLength: 1
-          maxLength: 200
-          description: The organisation's name (shown in the app, in mails and on labels; it can be changed later).
-      required:
-        - organisation_name
       additionalProperties: false
 x-problem-codes:
   bad-request:
@@ -47389,8 +47086,8 @@ x-problem-codes:
   second-free-organisation:
     status:
       - 403
-    description: "This verified email already created a Free organisation (one Free organisation per person, plan decision 30), by sign-up or by Create an organisation in the app: the new one needs a paid plan or our approval. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`."
-    fix: Choose a paid plan for the new organisation, or ask us to approve a second Free one (`POST /v1/signup/approval-request`, or `POST /v1/auth/new-organisation/approval-request` when signed in). Joining organisations that invited you is never limited.
+    description: "This verified email already created a Free organisation (one Free organisation per person, plan decision 30), by sign-up or by Create an organisation in the app: the new one needs a paid plan. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`."
+    fix: Choose a paid plan for the new organisation (`POST /v1/signup/checkout`, or a `plan` in `POST /v1/auth/new-organisation`). Joining organisations that invited you is never limited.
   tenant-inactive:
     status:
       - 403

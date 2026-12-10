@@ -10,6 +10,21 @@ When one is, it is listed here with its dates, as the [deprecation policy](depre
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.6.2) - Sign in finishes a sign-up
+
+- **Removed:** `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` (added in 0.6.1,
+  2026-12-09). A second Free organisation must be paid (a paid plan: `POST /v1/signup/checkout`, or a `plan` in
+  `POST /v1/auth/new-organisation`); there is no request for approval any more. Both now answer `404`. Removed at
+  once, without a deprecation period, as a founder exception: one day old, no external API users yet (ED-76,
+  amendment of 2026-12-10). The `approval_requested` field of the step and of `403 second-free-organisation` stays
+  (`true` only for a request made before). The operator's `GET`/`POST /v1/operator/signup-approvals` are unchanged.
+- **Changed:** the deprecation promise is **6 months** (was 12) from 2026-12-10 (ED-76, amendment). See the
+  [deprecation policy](deprecation-policy.md).
+- **Changed:** the `second-free-organisation` problem says "choose a paid plan" (title, detail and `fix`).
+- **Changed:** `POST /v1/auth/login` can answer `signup_verification_required` or `signup_organisation_required` (with
+  `signup`) for a sign-up that is not finished; new problem code `signup-unfinished` (phone sign-in), `signup-password-required`
+  and `POST /v1/signup/password`, `POST /v1/signup/password/new` (ED-78 amendments of 2026-12-09).
+
 ## Unreleased (in 0.5.6) - M5 fixes
 
 - **Added:** every report column has `labels` (`GET /v1/reports`): for a text column that holds a code (`kind`,

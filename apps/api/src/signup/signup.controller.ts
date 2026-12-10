@@ -39,10 +39,6 @@ export const signupPasswordSchema = z.strictObject({
   password: z.string().min(1).max(1024),
 });
 export const signupJoinSchema = z.strictObject({ token, invitation_id: invitationId });
-export const signupApprovalSchema = z.strictObject({
-  token,
-  organisation_name: organisationName.optional(),
-});
 export const signupCheckoutSchema = z.strictObject({
   token,
   plan: z.enum(['starter', 'pro']),
@@ -53,9 +49,6 @@ export const newOrganisationSchema = z.strictObject({
   plan: z.enum(['free', 'starter', 'pro']).optional(),
 });
 export const newOrganisationJoinSchema = z.strictObject({ invitation_id: invitationId });
-export const newOrganisationApprovalSchema = z.strictObject({
-  organisation_name: organisationName,
-});
 
 function withCookie(reply: FastifyReply, cookie: string | undefined): void {
   if (cookie) void reply.header('set-cookie', cookie);
@@ -169,17 +162,6 @@ export class SignupController {
     return result.body;
   }
 
-  @Post('approval-request')
-  @Public()
-  @HttpCode(202)
-  @NoStore()
-  requestApproval(
-    @Body(new ZodValidationPipe(signupApprovalSchema)) body: z.infer<typeof signupApprovalSchema>,
-    @Client() client: ClientInfo,
-  ) {
-    return this.signups.requestApproval(body.token, body.organisation_name, client);
-  }
-
   @Post('checkout')
   @Public()
   @HttpCode(201)
@@ -248,19 +230,5 @@ export class NewOrganisationController {
     const result = await this.signups.joinInApp(auth, body.invitation_id, client);
     withCookie(reply, result.cookie);
     return result.body;
-  }
-
-  @Post('approval-request')
-  @SelfService()
-  @NoIdempotencyKey()
-  @HttpCode(202)
-  @NoStore()
-  requestApproval(
-    @CurrentAuth() auth: AuthContext,
-    @Client() client: ClientInfo,
-    @Body(new ZodValidationPipe(newOrganisationApprovalSchema))
-    body: z.infer<typeof newOrganisationApprovalSchema>,
-  ) {
-    return this.signups.requestApprovalInApp(auth, body.organisation_name, client);
   }
 }

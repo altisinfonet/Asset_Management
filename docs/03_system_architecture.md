@@ -1529,7 +1529,7 @@ Numbers from the plan are marked **[plan]** with the section; additions are mark
 | Audit log retention | 30 days Free, 1 year Starter, 3 years Pro, custom Enterprise | [plan 6.10] |
 | Patch SLA | Critical vulnerabilities within 7 days | [plan 9] |
 | Incident notification | 72 hours (GDPR) | [plan 9] |
-| Deprecation policy | 12 months | [plan 6.11] |
+| Deprecation policy | 6 months (2026-12-10; was 12) | [plan 6.11] |
 | Tenant isolation | Zero cross-tenant findings in external pen test before the Cloud launch (M6); isolation harness on every PR | [plan 5.1, 9] |
 | Accessibility / i18n | WCAG 2.2 AA target; i18n framework, English only at launch | [plan P4, 5.3] |
 | Scan lookup latency (server side) | p95 < 150 ms for resolve-by-code | proposed |

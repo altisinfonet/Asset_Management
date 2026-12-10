@@ -102,9 +102,6 @@ export function SignupCreateOrganisation({
       await signupApi.checkout(token, plan, name);
       openDashboard();
     },
-    requestApproval: async (name) => {
-      await signupApi.requestApproval(token, name);
-    },
     join: async (invitation) => {
       await signupApi.join(token, invitation.id);
       openDashboard();

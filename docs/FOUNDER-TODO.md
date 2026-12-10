@@ -37,7 +37,7 @@ The details behind each item are in [05_backlog.md](05_backlog.md) (the F-number
 - [x] **Four decisions from the external bug report** (2026-12-04): "go with your recommendations"; built and
       released in v0.5.1.
 - [x] **Docs site, npm package, deprecation promise** (ED-76, 2026-12-09): docs site and the `@assettracker/api-client`
-      package published at launch (M6); the 12-month deprecation promise holds from 0.5.5.
+      package published at launch (M6); the deprecation promise holds from 0.5.5 (12 months, shortened to 6 months on 2026-12-10).
 - [ ] **Approve the design records** still marked PROPOSED: ADR 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0011, 0012
       (in `docs/adr/`). A "yes, accepted" is enough.
 

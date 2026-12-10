@@ -83,7 +83,6 @@ describe('contract coverage', () => {
         'setSignupPassword',
         'createSignupOrganisation',
         'joinSignupInvitation',
-        'requestSignupApproval',
         'checkoutSignup',
       ].sort(),
     );

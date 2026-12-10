@@ -111,12 +111,6 @@ export const signupApi = {
     });
     return signedIn(data as LoginResponse);
   },
-  async requestApproval(token: string, organisationName?: string): Promise<void> {
-    await http().POST('/v1/signup/approval-request', {
-      body: { token, ...(organisationName ? { organisation_name: organisationName } : {}) },
-      middleware: [withoutIdempotencyKey],
-    });
-  },
   /** Placeholder checkout of an organisation on a paid plan; signs the person in. */
   async checkout(token: string, plan: CardPlan, organisationName?: string): Promise<LoginResponse> {
     const { data } = await http().POST('/v1/signup/checkout', {
@@ -158,11 +152,6 @@ export const newOrganisationApi = {
       body: { invitation_id: invitationId },
     });
     return switched(data as SwitchedResponse);
-  },
-  async requestApproval(organisationName: string): Promise<void> {
-    await http().POST('/v1/auth/new-organisation/approval-request', {
-      body: { organisation_name: organisationName },
-    });
   },
 };
 

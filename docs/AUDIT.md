@@ -4082,6 +4082,9 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
 
 ### B.78 Self-service sign-up (M6-TOPS-01, M6-TOPS-03 organisation limits) - 2026-12-09 (unreleased, in 0.6.1)
 
+- **Amended 2026-12-10 (founder):** a second Free organisation must be paid; `POST /v1/signup/approval-request` and
+  `POST /v1/auth/new-organisation/approval-request` are removed (they answer `404`); the console's approvals stay for
+  requests made before and special cases. The text below describes the 0.6.1 state.
 - **Scope:** ED-78. Public `/v1/signup` (status and form token, sign up, resend, verify, approval request, checkout),
   `identity.signup_request` and `identity.signup_funnel` (migration 0520), one Free organisation per person with the
   operator's approvals (`identity.free_org_approval`), the daily limits, the control-plane mailer, the operator's

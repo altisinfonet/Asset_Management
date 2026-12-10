@@ -70,12 +70,10 @@ again.
 ### You already have a Free organisation
 
 Each person can create **one Free organisation**. If your email already created one, **Create organisation** shows
-**You already have a Free organisation** with two choices:
-
-- **Choose a paid plan** for the new organisation (**Create on Starter** or **Create on Pro**). Until online payment is
-  connected this works only on a test stack.
-- **Ask us to approve a second Free organisation**, for example when you look after several schools. Press **Ask for
-  approval**. When we approve it you get an email with a new link to finish.
+**You already have a Free organisation**: "Each person can create one Free organisation. To create <the name>, choose
+a paid plan for it." Choose a paid plan for the new organisation (**Create on Starter** or **Create on Pro**); until
+online payment is connected this works only on a test stack. There is no request for approval: a second organisation is
+a paid one. If you look after several organisations and need an exception, write to us and we create it for you.
 
 **Change the name** goes back to the form. Joining organisations that invited you is never limited, and **Switch
 organisation** works for all of them.
@@ -88,7 +86,7 @@ organisation** works for all of them.
    nothing to type again. The app switches to it at once, like **Switch organisation**; your other organisations stay
    in **Switch organisation**.
 
-The same rules apply: one Free organisation per person (a paid plan or our approval for another), and a daily limit of
+The same rules apply: one Free organisation per person (a paid plan for another), and a daily limit of
 new organisations. The menu item is there only while sign-up is open.
 
 ## If something goes wrong

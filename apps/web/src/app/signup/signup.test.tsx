@@ -181,7 +181,7 @@ describe('VerifyScreen: Create your organisation (ED-78, 2026-12-09)', () => {
     expect(screen.getByRole('link', { name: 'Sign up again' })).toHaveAttribute('href', '/signup');
   });
 
-  it('a second Free organisation: a paid plan or our approval', async () => {
+  it('a second Free organisation: a paid plan, no request for approval', async () => {
     window.history.pushState({}, '', `/signup/verify/?token=${MOCK_SIGNUP_TOKENS.second}`);
     const { container } = renderApp(<VerifyScreen />);
     await userEvent.type(await screen.findByLabelText(/^Organisation name/), 'Hillside Primary');
@@ -189,15 +189,24 @@ describe('VerifyScreen: Create your organisation (ED-78, 2026-12-09)', () => {
     expect(
       await screen.findByRole('heading', { name: 'You already have a Free organisation' }),
     ).toBeVisible();
-    expect(screen.getByText(/To create Hillside Primary as well/)).toBeVisible();
+    expect(
+      screen.getByText(/To create Hillside Primary, choose a paid plan for it\./),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Joining organisations that invited you is never limited.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: /approval/i })).toBeNull();
+    expect(screen.queryByText(/approve/i)).toBeNull();
     expect(screen.getByText(/Placeholder checkout: no payment is taken/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Create on Starter' })).toBeVisible();
     await expectNoA11yViolations(container);
-    await userEvent.click(screen.getByRole('button', { name: 'Ask for approval' }));
+    // Change the name goes back to the form
+    await userEvent.click(screen.getByRole('button', { name: 'Change the name' }));
+    expect(await screen.findByLabelText(/^Organisation name/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Create organisation' }));
     expect(
-      await screen.findByText('We have asked. You will get an email when it is approved.'),
+      await screen.findByRole('heading', { name: 'You already have a Free organisation' }),
     ).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Approval requested' })).toBeVisible();
     // a paid plan instead: the placeholder checkout creates it and signs in
     await userEvent.click(screen.getByRole('button', { name: 'Create on Pro' }));
     await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
@@ -264,8 +273,11 @@ describe('Create an organisation in the user menu (ED-78, 2026-12-09)', () => {
     expect(
       await within(again).findByRole('heading', { name: 'You already have a Free organisation' }),
     ).toBeVisible();
-    await userEvent.click(within(again).getByRole('button', { name: 'Ask for approval' }));
-    expect(await within(again).findByRole('heading', { name: 'Approval requested' })).toBeVisible();
+    expect(within(again).queryByRole('button', { name: /approval/i })).toBeNull();
+    expect(within(again).getByRole('button', { name: 'Create on Starter' })).toBeVisible();
+    expect(within(again).getByRole('button', { name: 'Create on Pro' })).toBeVisible();
+    await userEvent.click(within(again).getByRole('button', { name: 'Change the name' }));
+    expect(await within(again).findByLabelText(/^Organisation name/)).toBeVisible();
   });
 
   it('joins an invitation and switches there', async () => {

@@ -139,8 +139,9 @@ end (blank = `PLAN_GRACE_DAYS`, 14) and a note (invoice or PO number). The organ
 ## 6b. Sign-ups (ED-78)
 
 **Sign-ups** (in the console's menu) lists people who verified their email but already created a Free organisation (one
-Free organisation per person, plan decision 30), with the new organisation's name, whether they asked for approval, and
-the Free organisations they have. **Approve second Free organisation** lets that email create one more Free organisation
+Free organisation per person, plan decision 30), with the new organisation's name, whether they asked for approval (customers can no longer ask since 0.6.2,
+founder decision 2026-12-10: a second Free organisation must be paid; this list holds the requests made before and the
+refused creations the operator may allow as a special case), and the Free organisations they have. **Approve second Free organisation** lets that email create one more Free organisation
 and mails them a fresh link to finish (`operator.signup.free_approved` in the audit log); a request made by a signed-in
 person's **Create an organisation** (shown "Asked in the app") gets a mail asking them to create it from the app again
 (ED-78 amendment of 2026-12-09). **Approve an email in advance**

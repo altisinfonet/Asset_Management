@@ -727,8 +727,7 @@ export class SignupService implements SignupResumer {
   private secondFree(email: string, organisationName: string, asked: boolean): ApiProblem {
     return new ApiProblem({
       code: 'second-free-organisation',
-      detail:
-        'You already have a Free organisation. A second one needs a paid plan, or we can approve it for you.',
+      detail: 'You already have a Free organisation. A second one needs a paid plan.',
       extensions: {
         email,
         organisation_name: organisationName,
@@ -780,30 +779,6 @@ export class SignupService implements SignupResumer {
       plan: 'free',
       approvalId: allowance.approvalId,
     });
-  }
-
-  async requestApproval(token: string, organisationName: string | undefined, client: ClientInfo) {
-    this.assertEnabled();
-    const row = await this.byToken(token, client);
-    const name = this.nameOf(organisationName, row);
-    await this.identity.tx((itx) =>
-      itx.signup_request.updateMany({
-        where: { id: row.id, status: { in: [...WAITING] } },
-        data: {
-          status: 'approval_requested',
-          approval_requested_at: new Date(),
-          organisation_name: name,
-          // the request waits for us at least SIGNUP_FINISH_DAYS from now
-          expires_at: new Date(
-            Math.max(
-              row.expires_at.getTime(),
-              Date.now() + this.config.SIGNUP_FINISH_DAYS * DAY_MS,
-            ),
-          ),
-        },
-      }),
-    );
-    return { status: 'approval_requested' as const, email: row.email };
   }
 
   async checkout(
@@ -1041,60 +1016,6 @@ export class SignupService implements SignupResumer {
       false,
     );
     return this.switcher.switchBrowser(auth, { tenant_slug: invitation.slug }, client);
-  }
-
-  /**
-   * A signed-in person asks us to approve a second Free organisation: it appears in the operator console like a
-   * sign-up's (no password is kept: approved, they create it from the app). `409` when they may create it now.
-   */
-  async requestApprovalInApp(auth: AuthContext, organisationName: string, client: ClientInfo) {
-    this.assertEnabled();
-    this.switcher.assertBrowserSwitchPossible(auth, client);
-    const email = lower(auth.user.email);
-    if ((await this.freeAllowance(email)).allowed) {
-      throw problem.conflict('You can create a Free organisation now: no approval is needed.');
-    }
-    const name = organisationName.trim();
-    const now = new Date();
-    const until = new Date(Date.now() + this.config.SIGNUP_FINISH_DAYS * DAY_MS);
-    await this.identity.tx(async (itx) => {
-      const waiting = await itx.signup_request.findFirst({
-        where: { email, status: { in: ['needs_approval', 'approval_requested'] } },
-        orderBy: { created_at: 'desc' },
-        select: { id: true },
-      });
-      if (waiting) {
-        await itx.signup_request.update({
-          where: { id: waiting.id },
-          data: {
-            status: 'approval_requested',
-            approval_requested_at: now,
-            organisation_name: name,
-            expires_at: until,
-          },
-          select: { id: true },
-        });
-      } else {
-        await itx.signup_request.create({
-          data: {
-            id: uuidv7(),
-            email,
-            display_name: auth.user.displayName,
-            organisation_name: name,
-            status: 'approval_requested',
-            source: 'in_app',
-            ip: client.ip,
-            user_agent: client.userAgent?.slice(0, 500) ?? null,
-            send_count: 0,
-            expires_at: until,
-            verified_at: now,
-            approval_requested_at: now,
-          },
-          select: { id: true },
-        });
-      }
-    });
-    return { status: 'approval_requested' as const, email };
   }
 
   // ------------------------------------------------------------------------------- the creation

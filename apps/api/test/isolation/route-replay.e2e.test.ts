@@ -1293,8 +1293,6 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'pre-tenant: the link of a verified sign-up is the credential; creates a new organisation (ED-78, test/signup)',
     'post /v1/signup/join':
       'pre-tenant: the link of a verified sign-up is the credential; joins only an invitation of that email (ED-78, test/signup)',
-    'post /v1/signup/approval-request':
-      'pre-tenant: the single-use link is the credential (ED-78, test/signup)',
     'post /v1/signup/checkout':
       'pre-tenant: the single-use link is the credential; creates a new organisation (ED-78, test/signup)',
     'get /healthz': 'probe: no tenant data',
@@ -1342,8 +1340,6 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'principal-scoped: creates a NEW organisation for the caller, then a switch of their own email (test/signup, ED-78, ED-59)',
     'post /v1/auth/new-organisation/join':
       "principal-scoped: joins only an invitation of the caller's own email, then a switch (test/signup, ED-78, ED-59)",
-    'post /v1/auth/new-organisation/approval-request':
-      "principal-scoped: a control-plane request for the caller's own email (test/signup, ED-78)",
   };
 
   const b = () => B.admin;

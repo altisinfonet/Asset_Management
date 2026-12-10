@@ -392,7 +392,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     expect((await new Client(app).post('/v1/signup/verify', { token })).status).toBe(404);
   });
 
-  it('one Free organisation per person: the second waits for an approval, which mails a fresh link (decision 30)', async () => {
+  it('one Free organisation per person: the second needs a paid plan; only an operator can allow it, which mails a fresh link (decision 30)', async () => {
     const email = newEmail('contractor');
     const { created } = await signUpAndCreate(email, 'School One');
     expect(created.status).toBe(201);
@@ -418,8 +418,9 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       organisation_name: 'School Two',
       approval_requested: false,
     });
+    // there is no customer request for approval any more (founder decision 2026-12-10): the route is gone
     const asked = await new Client(app).post('/v1/signup/approval-request', { token });
-    expect([asked.status, asked.body]).toEqual([202, { status: 'approval_requested', email }]);
+    expect(asked.status).toBe(404);
     expect(
       (
         await new Client(app).post('/v1/signup/organisation', {
@@ -427,13 +428,13 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
           organisation_name: 'School Two',
         })
       ).body.approval_requested,
-    ).toBe(true);
+    ).toBe(false);
 
     const waiting = await op.get('/v1/operator/signup-approvals');
     const mine = waiting.body.data.find((w: { email: string }) => w.email === email);
     expect(mine).toMatchObject({
       organisation_name: 'School Two',
-      status: 'approval_requested',
+      status: 'needs_approval',
       source: 'public',
     });
     expect(mine.free_organisations).toHaveLength(1);
@@ -580,10 +581,19 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       });
       expect([refused.status, refused.body.code]).toEqual([403, 'second-free-organisation']);
       expect(refused.body.approval_requested).toBe(false);
+      // no customer request for approval (founder decision 2026-12-10): the route is gone
       const asked = await home.admin.post('/v1/auth/new-organisation/approval-request', {
         organisation_name: 'Third Site School',
       });
-      expect(asked.status).toBe(202);
+      expect(asked.status).toBe(404);
+      // a request made before 0.6.2 still waits for the operator (columns and statuses stay, ED-64)
+      await ownerSql(
+        `insert into identity.signup_request
+           (id, email, display_name, organisation_name, status, source, send_count, expires_at, verified_at, approval_requested_at)
+         values (gen_random_uuid(), $1, 'Home admin', 'Third Site School', 'approval_requested', 'in_app', 0,
+                 now() + interval '7 days', now(), now())`,
+        [home.adminEmail.toLowerCase()],
+      );
       expect((await home.admin.get('/v1/auth/new-organisation')).body).toMatchObject({
         organisation_name: 'Third Site School',
         approval_requested: true,

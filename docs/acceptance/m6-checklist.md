@@ -70,11 +70,11 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 | 26d | Takeover check: **Sign up** with `you+4@example.com` and password A. In a private window **Sign up** again with `you+4@example.com`, another name and password B. Open the newest link | **Enter your password**: B says "That is not the password you chose."; A continues (or **Forgot the password you chose? Set a new one** sets a new one). After creating the organisation, signing in with B says "Email or password is incorrect." | |
 | 26c | Sign out; sign in with `you+3@example.com` and a WRONG password, then with an email nobody used | Both say the same "Email or password is incorrect." | |
 | 27  | Sign in as `you+1@example.com` (Test School). User menu | **Create an organisation** next to **Switch organisation** (or alone) | |
-| 28  | **Create an organisation**, name `Second School`, **Create organisation** | **You already have a Free organisation** with **Create on Starter**, **Create on Pro**, **Ask for approval** and **Change the name** | |
-| 29  | **Ask for approval** | "We have asked. You will get an email when it is approved." | |
-| 30  | Operator console, **Sign-ups** | Your email, **Second School** "Asked in the app ...", **Asked for approval**, the Free organisation **Test School** | |
-| 31  | **Approve second Free organisation** | Approved; Mailpit has "Your organisation "Second School" was approved" asking you to create it from the app | |
-| 32  | Back in the app: user menu, **Create an organisation**, `Second School`, **Create organisation** | "Switching to Second School..."; the app reloads in **Second School** (set-up guide open); **Switch organisation** lists both; sign out and in: the same password opens both (choose the organisation) | |
+| 28  | **Create an organisation**, name `Second School`, **Create organisation** | **You already have a Free organisation**: "To create Second School, choose a paid plan for it." with **Create on Starter**, **Create on Pro** and **Change the name**; no **Ask for approval** anywhere | |
+| 29  | **Change the name** | Back to the form with `Second School` still in the box | |
+| 30  | Operator console (a special case only), **Sign-ups**, **Approve an email in advance**: your email, a reason, **Approve** | "Approved for ..."; the page lists nothing waiting for a request made in the app (there is no request button any more) | |
+| 31  | Back in the app: user menu, **Create an organisation**, `Second School`, **Create organisation** | "Switching to Second School..."; the app reloads in **Second School** (set-up guide open) on the Free plan | |
+| 32  | **Switch organisation**; sign out and in | **Switch organisation** lists both; the same password opens both (choose the organisation) | |
 | 33  | Sign out; **Sign up** again with `you+1@example.com`, open the link, name `Third School`, **Create organisation**, then **Create on Starter** | Created on **Starter**, **Paid by card** (the placeholder, no payment) | |
 | 34  | Send the sign-up form for a fresh email 6 times within a day | The 6th says too many sign-ups today | |
 | 35  | Operator console, **Sign-ups**: the funnel card | Counts for sign-ups started, emails verified, organisations created (the app's too), paid checkouts | |

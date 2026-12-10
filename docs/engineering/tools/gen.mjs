@@ -191,7 +191,7 @@ const PROBLEM_CODES = {
   'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).'],
   'signup-password-required': [[403], 'The password a sign-up holds is used only once the holder of the link in the mail confirmed it (`POST /v1/signup/password`) or set a new one (`POST /v1/signup/password/new`): anybody can sign up with any email (ED-78, 2026-12-09).'],
   'signup-unfinished': [[403], 'The mobile sign-in got the email and password of a sign-up that is not finished yet (no login matched them; ED-78, 2026-12-09): the email is not confirmed or no organisation was created or joined. The phone cannot finish a sign-up.'],
-  'second-free-organisation': [[403], 'This verified email already created a Free organisation (one Free organisation per person, plan decision 30), by sign-up or by Create an organisation in the app: the new one needs a paid plan or our approval. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`.'],
+  'second-free-organisation': [[403], 'This verified email already created a Free organisation (one Free organisation per person, plan decision 30), by sign-up or by Create an organisation in the app: the new one needs a paid plan. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`.'],
   'tenant-inactive': [[403], 'The organisation is suspended or being deleted (ED-58): a sign-in whose password was right, and every request of a session, API key or phone token of it (the credential is kept; a reactivation lets it in again). Only sign-out (`POST /v1/auth/logout`) still works for a browser session or phone, and `GET /v1/auth/me` of a browser session adds the extension member `csrf_token` (the session\'s CSRF token, which sign-out needs). Detail: "This workspace is not active. Contact your administrator."'],
   'not-found': [[404], 'The resource does not exist, belongs to another tenant, or is outside the caller\'s scope.'],
   'token-invalid': [[404], 'The password-reset token is unknown or already used. Also: a local-storage file link (`/v1/files/{token}`) that is malformed, forged or of the wrong kind.'],
@@ -1194,7 +1194,7 @@ S_.TenantChoice = obj({ slug: str(), name: str() }, ['slug', 'name']);
 S_.LoginSignup = obj({
   email: str({ format: 'email', description: 'The email of the sign-up (lower case).' }),
   email_verified: bool({ description: '`false` (`signup_verification_required`): the holder of the link in the mail has not confirmed this password yet (open the link and confirm it, or set a new one there) (`POST /v1/signup/resend` sends a new link; the old one stops working). Signing in never confirms the email. `true` (`signup_organisation_required`): the step follows.' }),
-  token: str({ minLength: 16, maxLength: 1000, description: 'For `signup_organisation_required`: authorises the second step for this sign-up only. Send it as `token` to `POST /v1/signup/organisation`, `/join`, `/checkout`, `/approval-request` (or `/verify` to read the step again) exactly like the token of the link. It works for 30 minutes (never past the time to finish), and stops working once the sign-up is finished or a new password is set from the link. It is not a session: nothing is signed in until an organisation is created or joined.' }),
+  token: str({ minLength: 16, maxLength: 1000, description: 'For `signup_organisation_required`: authorises the second step for this sign-up only. Send it as `token` to `POST /v1/signup/organisation`, `/join`, `/checkout` (or `/verify` to read the step again) exactly like the token of the link. It works for 30 minutes (never past the time to finish), and stops working once the sign-up is finished or a new password is set from the link. It is not a session: nothing is signed in until an organisation is created or joined.' }),
   token_expires_at: dt({ description: 'For `signup_organisation_required`: when `token` stops working; sign in again for a new one.' }),
   step: S('CreateOrganisationStep'),
 }, ['email', 'email_verified'], { description: 'For `signup_verification_required` and `signup_organisation_required` (ED-78, 2026-12-09): the email and password of a sign-up that is not finished (no login matched them).' });
@@ -4757,7 +4757,7 @@ S_.Me.required.push('mfa_policy');
   S_.Problem.properties.feature = str({ description: 'Extension member of `403 plan-feature`: the module or feature the plan lacks (`location_scoping`, `reports`...).' });
   S_.Problem.properties.email = str({ description: 'Extension member of `403 second-free-organisation`: the verified email.' });
   S_.Problem.properties.organisation_name = str({ description: 'Extension member of `403 second-free-organisation`: the organisation waiting to be created.' });
-  S_.Problem.properties.approval_requested = bool({ description: 'Extension member of `403 second-free-organisation`: we were already asked to approve it.' });
+  S_.Problem.properties.approval_requested = bool({ description: 'Extension member of `403 second-free-organisation`: an approval was asked for before 0.6.2 and not given yet.' });
   S_.Problem.properties.checkout_available = bool({ description: 'Extension member of `403 second-free-organisation`: a paid plan can be chosen now (`POST /v1/signup/checkout`, or `plan` of `POST /v1/auth/new-organisation`).' });
   doc.info.description = doc.info.description.replace(
     /## Rate limits\nPer organisation \(ED-75\): all API keys of an organisation together may make a number of requests per minute \(a fixed one-minute window; the installation default `RATE_LIMIT_PER_MINUTE`, 120 in the Cloud beta;/,
@@ -4915,16 +4915,11 @@ S_.Me.required.push('mfa_policy');
     token: TOKEN,
     invitation_id: uuid('`id` of one of the step\'s `invitations`.'),
   }, ['token', 'invitation_id'], { additionalProperties: false });
-  S_.SignupApprovalRequest = obj({
-    token: TOKEN,
-    organisation_name: { ...ORG_NAME, description: 'The organisation to approve; without it, the name of the refused creation.' },
-  }, ['token'], { additionalProperties: false });
   S_.SignupCheckout = obj({
     token: TOKEN,
     plan: en(['starter', 'pro']),
     organisation_name: { ...ORG_NAME, description: 'The organisation to create; without it, the name of the refused creation.' },
   }, ['token', 'plan'], { additionalProperties: false });
-  S_.SignupApprovalRequested = obj({ status: en(['approval_requested']), email: str({ format: 'email' }) }, ['status', 'email']);
   S_.OpenInvitation = obj({
     id: uuid('Send as `invitation_id` to join.'),
     organisation_name: str(),
@@ -4934,8 +4929,8 @@ S_.Me.required.push('mfa_policy');
   S_.CreateOrganisationStep = obj({
     email: str({ format: 'email', description: 'The verified email (of the link, or of the sign-in).' }),
     display_name: str(),
-    organisation_name: nstr({ description: 'The organisation waiting for a paid plan or our approval (a refused creation, or an approval asked for); `null` otherwise.' }),
-    approval_requested: bool({ description: 'We were asked to approve a second Free organisation for this email and have not yet.' }),
+    organisation_name: nstr({ description: 'The organisation waiting for a paid plan (a refused creation, or an approval asked for before 0.6.2); `null` otherwise.' }),
+    approval_requested: bool({ description: 'An approval of a second Free organisation was asked for this email before 0.6.2 and not given yet (no new request can be made).' }),
     checkout_available: bool({ description: 'A paid plan can be chosen now (the placeholder checkout while no payment provider is chosen).' }),
     finish_by: ndt({ description: 'Sign-up: until when the link works for this step (`SIGNUP_FINISH_DAYS` after it was first opened). `null` in the app.' }),
     password_confirmed: bool({ description: 'The holder of the link confirmed the password chosen at sign-up, or set a new one (ED-78, 2026-12-09). While `false`, creating or joining answers `403 signup-password-required`: confirm it with `POST /v1/signup/password` or set a new one with `POST /v1/signup/password/new` first. Always `true` after signing in and in the app.' }),
@@ -4944,7 +4939,7 @@ S_.Me.required.push('mfa_policy');
   const TOKEN_404 = { codes: ['token-invalid'], text: 'Unknown link, or the sign-up was already finished.' };
   const TOKEN_410 = { codes: ['token-expired'], text: 'The link expired (48 hours, or 7 days after it was first opened): sign up again. A sign-in\'s token after its 30 minutes: sign in again.' };
   const SIGNED_IN = { 201: { description: 'Done: the person is signed in there.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } };
-  const SECOND_FREE = 'One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it waits for a paid plan (`POST /v1/signup/checkout`) or our approval (`POST /v1/signup/approval-request`); approved, a fresh link comes by mail.';
+  const SECOND_FREE = 'One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no customer request for approval (founder decision 2026-12-10; `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`); only an operator can allow one more Free organisation.';
 
   addOp('/v1/signup', 'get', {
     tag: 'Sign-up', id: 'getSignupStatus', summary: 'Whether sign-up is open, and a form token', anon: true, noAuthError: true, hasId: false,
@@ -4961,14 +4956,14 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/signup/resend', 'post', {
     tag: 'Sign-up', id: 'resendSignupVerification', summary: 'Send the link again', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or for our approval; the old link stops working). Also "Send again" after signing in with the email and password of a sign-up whose email is not confirmed (`signup_verification_required`). Always `202`; limited per email and per address per day.',
+    description: 'Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or an approval by the operator; the old link stops working). Also "Send again" after signing in with the email and password of a sign-up whose email is not confirmed (`signup_verification_required`). Always `202`; limited per email and per address per day.',
     body: jsonBody(S('SignupResend'), true, { email: 'ana.silva@example.org' }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 422: { codes: ['validation'], text: 'Not an email address.' }, 429: SIGNUP_429 },
     success: { 202: okResp(202, 'Sent again (if there was a sign-up to finish).', S('SignupAccepted'), { replay: false }) },
   });
   addOp('/v1/signup/verify', 'post', {
     tag: 'Sign-up', id: 'verifySignup', summary: 'Verify the email: the second step', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a plan or an approval if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link\'s (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.',
+    description: 'Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a paid plan (or an approval by the operator) if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link\'s (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.',
     body: jsonBody(S('SignupToken'), true, { token: 'tok_from_the_email_link_example_only' }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token.' }, 429: SIGNUP_429 },
     success: { 200: okResp(200, 'The second step.', S('CreateOrganisationStep'), { replay: false }) },
@@ -5001,13 +4996,6 @@ S_.Me.required.push('mfa_policy');
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'signup-password-required'], text: 'Sign-up is off, or the password was not confirmed from the link yet.' }, 404: { codes: ['token-invalid', 'not-found', 'invitation-not-found'], text: 'Unknown or finished link, or the invitation is not open any more.' }, 410: { codes: ['token-expired', 'invitation-expired'], text: 'The link or the invitation expired.' }, 422: { codes: ['validation'], text: 'No token or invitation.' }, 429: SIGNUP_429 },
     success: SIGNED_IN,
   });
-  addOp('/v1/signup/approval-request', 'post', {
-    tag: 'Sign-up', id: 'requestSignupApproval', summary: 'Ask us to approve a second Free organisation', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Public. For a verified sign-up refused with `second-free-organisation`: it appears in the operator console for approval. Approved, a fresh link comes by mail.',
-    body: jsonBody(S('SignupApprovalRequest'), true, { token: 'tok_from_the_email_link_example_only', organisation_name: 'Pine Ridge School' }),
-    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 404: TOKEN_404, 410: TOKEN_410, 422: { codes: ['validation'], text: 'No token, or no organisation name (none given and none refused before).' }, 429: SIGNUP_429 },
-    success: { 202: okResp(202, 'Asked.', S('SignupApprovalRequested'), { replay: false }) },
-  });
   addOp('/v1/signup/checkout', 'post', {
     tag: 'Sign-up', id: 'checkoutSignup', summary: 'Create your organisation on a paid plan (placeholder checkout)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
     description: 'Public. **Placeholder until the payment provider is chosen (F-17, ED-77):** with the built-in fake provider (development and tests only) it creates the organisation on Starter or Pro paid by `card` without any payment, and signs the person in. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.',
@@ -5022,20 +5010,19 @@ S_.Me.required.push('mfa_policy');
     plan: en(['free', 'starter', 'pro'], { description: 'Default `free`. `starter` / `pro`: the placeholder checkout (the fake provider in development and tests; `403 checkout-unavailable` without a provider).' }),
   }, ['organisation_name'], { additionalProperties: false });
   S_.NewOrganisationJoin = obj({ invitation_id: uuid('`id` of one of the step\'s `invitations`.') }, ['invitation_id'], { additionalProperties: false });
-  S_.NewOrganisationApprovalRequest = obj({ organisation_name: ORG_NAME }, ['organisation_name'], { additionalProperties: false });
   const IN_APP = 'Browser sessions only (the web\'s user menu), not on an organisation\'s own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`).';
   const SWITCHES = ' The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations).';
   const SWITCHED = (code) => ({ [code]: { description: 'Done: the browser session is now the new organisation\'s (with the new session cookie).', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('SwitchOrganisationResponse') } } } });
   const IN_APP_403 = { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'signup-disabled'], text: 'Not a browser session, a bad CSRF token, a limited session, an organisation\'s own hostname, or sign-up is off.' };
   addOp('/v1/auth/new-organisation', 'get', {
     tag: 'Auth', id: 'getNewOrganisationStep', summary: 'Create an organisation: the step', selfService: true, hasId: false,
-    description: 'The "Create your organisation" step for the signed-in person\'s email: the organisation waiting for a paid plan or our approval if any, and the other organisations that invited this email. ' + IN_APP,
+    description: 'The "Create your organisation" step for the signed-in person\'s email: the organisation waiting for a paid plan (or for an approval asked for before 0.6.2) if any, and the other organisations that invited this email. ' + IN_APP,
     problems: { 403: IN_APP_403 },
     success: { 200: okResp(200, 'The step.', S('CreateOrganisationStep'), { replay: false }) },
   });
   addOp('/v1/auth/new-organisation', 'post', {
     tag: 'Auth', id: 'createNewOrganisation', summary: 'Create an organisation and switch to it', selfService: true, idem: 'none', conflict: false, hasId: false,
-    description: 'Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan through the placeholder checkout. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan or `POST /v1/auth/new-organisation/approval-request`. The daily limits of organisations created per email and per address apply (`429`, in the security log).' + SWITCHES + ' ' + IN_APP + SECRET_NOTE,
+    description: 'Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan through the placeholder checkout. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log).' + SWITCHES + ' ' + IN_APP + SECRET_NOTE,
     body: jsonBody(S('NewOrganisationCreate'), true, { organisation_name: 'Pine Ridge School' }),
     problems: { 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'signup-disabled', 'second-free-organisation', 'checkout-unavailable'], text: 'Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan.' }, 422: { codes: ['validation'], text: 'No organisation name.' }, 429: SIGNUP_429 },
     success: SWITCHED(201),
@@ -5046,13 +5033,6 @@ S_.Me.required.push('mfa_policy');
     body: jsonBody(S('NewOrganisationJoin'), true, { invitation_id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' }),
     problems: { 403: IN_APP_403, 404: { codes: ['not-found', 'invitation-not-found'], text: 'The invitation is not open any more.' }, 410: { codes: ['invitation-expired'], text: 'The invitation expired.' }, 422: { codes: ['validation'], text: 'No invitation.' } },
     success: SWITCHED(200),
-  });
-  addOp('/v1/auth/new-organisation/approval-request', 'post', {
-    tag: 'Auth', id: 'requestNewOrganisationApproval', summary: 'Ask us to approve a second Free organisation', selfService: true, idem: 'none', conflict: true, hasId: false,
-    description: 'After `403 second-free-organisation`: the request appears in the operator console like a sign-up\'s. Approved, a mail asks the person to create it from the app again (no password is kept with the request). `409` when no approval is needed. ' + IN_APP,
-    body: jsonBody(S('NewOrganisationApprovalRequest'), true, { organisation_name: 'Pine Ridge School' }),
-    problems: { 403: IN_APP_403, 409: { codes: ['conflict'], text: 'A Free organisation can be created now: no approval is needed.' }, 422: { codes: ['validation'], text: 'No organisation name.' } },
-    success: { 202: okResp(202, 'Asked.', S('SignupApprovalRequested'), { replay: false }) },
   });
   for (const code of ['token-invalid', 'token-expired']) {
     doc['x-problem-codes'][code].description += ' Also: a sign-up verification link (`/v1/signup/*`, ED-78).';
@@ -5310,7 +5290,7 @@ S_.Me.required.push('mfa_policy');
     'signup-disabled': "Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.",
     'signup-password-required': 'Enter the password you chose at sign-up (`POST /v1/signup/password`), or set a new one from the link (`POST /v1/signup/password/new`), then try again.',
     'signup-unfinished': 'Sign in on the web with the same email and password: confirm the email, then create your organisation or join one that invited you. Then sign in on the phone.',
-    'second-free-organisation': 'Choose a paid plan for the new organisation, or ask us to approve a second Free one (`POST /v1/signup/approval-request`, or `POST /v1/auth/new-organisation/approval-request` when signed in). Joining organisations that invited you is never limited.',
+    'second-free-organisation': 'Choose a paid plan for the new organisation (`POST /v1/signup/checkout`, or a `plan` in `POST /v1/auth/new-organisation`). Joining organisations that invited you is never limited.',
     'tenant-inactive': 'The organisation is suspended or being deleted. Contact the organisation\'s administrator or support.',
     'not-found': 'Check the id. A record of another organisation, outside your location scope, or archived and not asked for, also answers 404.',
     'token-invalid': 'Ask for a new password-reset email (or a new file link); each link works once.',
@@ -5375,7 +5355,7 @@ S_.Me.required.push('mfa_policy');
     'Every operation has an example request body (when it takes one), an example answer and a curl sample (`x-codeSamples`) that reads the base URL and the key from `$AT_BASE_URL` and `$AT_API_KEY`. Ids and values in examples are made up.',
     '',
     '## Versioning and deprecation',
-    'The version is in the path (`/v1`). Within `/v1` changes are additive: new operations, new optional fields, new problem codes and new enum values may appear, so clients must ignore unknown fields and branch on the problem `code` they know. A breaking change needs a new version or a deprecation: the operation or field is marked `deprecated: true` here, listed in the API changelog, and kept working for at least **12 months** after the announcement.',
+    'The version is in the path (`/v1`). Within `/v1` changes are additive: new operations, new optional fields, new problem codes and new enum values may appear, so clients must ignore unknown fields and branch on the problem `code` they know. A breaking change needs a new version or a deprecation: the operation or field is marked `deprecated: true` here, listed in the API changelog, and kept working for at least **6 months** after the announcement.',
   ].join('\n');
 }
 // [M5-API-DOCS] END

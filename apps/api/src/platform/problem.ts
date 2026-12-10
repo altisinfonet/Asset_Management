@@ -62,7 +62,7 @@ export const PROBLEM_CATALOG = {
   'signup-disabled': { status: 403, title: 'Sign-up is closed' },
   'second-free-organisation': {
     status: 403,
-    title: 'A second Free organisation needs a paid plan or approval',
+    title: 'A second Free organisation needs a paid plan',
   },
   // ED-78 (2026-12-09): the phone's sign-in with the email and password of a sign-up not finished yet
   'signup-unfinished': { status: 403, title: 'Sign-up not finished' },

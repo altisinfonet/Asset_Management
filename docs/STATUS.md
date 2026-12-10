@@ -643,7 +643,7 @@ The Snipe-IT section used the repository's fake Snipe-IT: the founder's run agai
   the manifest `apps/web/src/lib/ui-actions.ts` is derived from the web's API calls: 271 actions, none missing); an
   **example request and answer and a curl sample for every operation**, and the fix for every error code, in the
   contract; **developer docs** under `docs/developers/` (getting started with curl and PowerShell, authentication,
-  pagination, ETag, Idempotency-Key, the error catalogue, webhooks, the API changelog, a 12-month deprecation policy);
+  pagination, ETag, Idempotency-Key, the error catalogue, webhooks, the API changelog, a deprecation policy, 6 months since 2026-12-10);
   a generated **Postman collection** and a self-contained **HTML reference** (CI artifact); the **TypeScript client**
   ready to publish (README, package fields, an `apiKey` option); the **API conformance suite** that walks every
   operation and checks errors, pagination, ETag/If-Match, Idempotency-Key, bulk, audit and outbox (direct and
@@ -815,7 +815,7 @@ founder.
   then the organisation on Free in seconds with the person signed in as Administrator and the set-up guide open; **Finish
   creating your organisation** on the sign-in page sends a new link. **Create an organisation** in the user menu for
   signed-in people (the same step; the same password; the session switches there). One Free organisation per person (a
-  paid plan through the placeholder checkout, or the operator's approval on the console's **Sign-ups** page); honeypot,
+  paid plan through the placeholder checkout; no customer request for approval since 2026-12-10, only the operator can allow one more, on the console's **Sign-ups** page); honeypot,
   timing check and daily limits (refusals in the security log); the funnel; `SIGNUP_ENABLED` (off in production)
   governs both.
 - **Placeholder:** card plans use a fake payment provider in development and tests only (refused in production) until
@@ -865,7 +865,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
       the web and phone are not limited; 120 requests a minute for every organisation until M6 plans; keys belong to a
       person and stop when that person is deactivated.
 - [x] Developer docs and client (ED-76), decided 2026-12-09: the docs site and the npm package are published at launch
-      (M6; register the domain and an `@assettracker` npm organisation then); the 12-month deprecation promise holds from 0.5.5.
+      (M6; register the domain and an `@assettracker` npm organisation then); the deprecation promise holds from 0.5.5 (12 months; 6 months since 2026-12-10).
 - [ ] Plans (ED-77), built as recommended: every v1 module on every plan, the plans differing in active assets
       (250 / 500 / 2,500 / Enterprise by agreement), Free 25 licences, site limits from Starter, SAML on Enterprise or the
       Pro add-on, API 60 / 120 / 600; every organisation starts on Free (no Beta exemption, decided 2026-12-09), so give
@@ -883,7 +883,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
       iPhone on a Mac or GitHub's macOS runners, signing keys kept by us).
 - [x] One Free organisation per person, any number of paid ones (decision 30, re-confirmed 2026-12-09); one shared
       `app.<domain>` for every organisation (decision 32, 2026-12-09); no Beta exemption, every organisation starts on
-      Free (2026-12-09); docs site, npm package and the 12-month deprecation promise (ED-76, 2026-12-09).
+      Free (2026-12-09); docs site, npm package and the deprecation promise (ED-76, 2026-12-09; 6 months since 2026-12-10); a second Free organisation must be paid, no customer request for approval (decision 30, 2026-12-10).
 - [ ] Product name and primary colour (placeholders "Asset Tracker", teal since v0.2.7) — before M3 store testing (F-30).
 
 **Hardware / data for M2 acceptance**

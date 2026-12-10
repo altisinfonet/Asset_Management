@@ -111,8 +111,8 @@ work only there.
    `subscription.charged`, `subscription.pending`, `subscription.halted`, `subscription.cancelled`,
    `subscription.completed`, `subscription.paused`, `subscription.resumed`, `subscription.updated`, `payment.failed`.
    Save.
-4. In `.env` (next to `docker-compose.yml`): `PAYMENT_PROVIDER=razorpay`, `RAZORPAY_KEY_ID=` the test key id,
-   `RAZORPAY_KEY_SECRET=` the key secret, `RAZORPAY_WEBHOOK_SECRET=` the webhook secret. Then
+4. In `.env` (next to `docker-compose.yml`): set `PAYMENT_PROVIDER` to `razorpay`, `RAZORPAY_KEY_ID` to the test key
+   id, `RAZORPAY_KEY_SECRET` to the key secret and `RAZORPAY_WEBHOOK_SECRET` to the webhook secret. Then
    `docker compose up -d api worker scheduler`.
 5. **Test plans** with clearly test-only amounts (these are **not prices**; prices are F-23). First a dry run:
    `docker compose run --rm --entrypoint node scheduler dist/cli/main.js billing:razorpay-sync-plans --starter-monthly 100 --starter-yearly 200 --pro-monthly 300 --pro-yearly 400 --dry-run`,

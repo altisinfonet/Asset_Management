@@ -26,6 +26,14 @@ export type SessionInfo = Schemas['SessionInfo'];
 export type OrganisationChoice = Schemas['OrganisationChoice'];
 export type SwitchOrganisationRequest = Schemas['SwitchOrganisationRequest'];
 export type SwitchOrganisationResponse = Schemas['SwitchOrganisationResponse'];
+/** M6-MOBL-02 (ED-80): "Delete my account". */
+export type AccountDeletionPreview = Schemas['AccountDeletionPreview'];
+export type AccountDeletionRequest = Schemas['AccountDeletionRequest'];
+export type AccountDeletionResult = Schemas['AccountDeletionResult'];
+export type AccountDeletionConfirmRequest = Schemas['AccountDeletionConfirmRequest'];
+export type AccountDeletionConfirmResponse = Schemas['AccountDeletionConfirmResponse'];
+export type AccountDeletionCancelResponse = Schemas['AccountDeletionCancelResponse'];
+export type AccountDeletionStatus = Schemas['AccountDeletionStatus'];
 /** Ten fresh recovery codes (the old set stops working). */
 export type MfaRecoveryCodes = Schemas['MfaRecoveryCodes'];
 /**

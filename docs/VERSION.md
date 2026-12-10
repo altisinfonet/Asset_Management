@@ -46,6 +46,37 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.6.5) - Delete my account
 
+A person can delete their own account in the phone app and on the web (App Store 5.1.1(v), Google Play's account
+deletion policy, the DPDP Act's right to erasure); an Administrator can delete another person's account. M6-MOBL-02
+(store readiness row 2). ED-80; AUDIT B.81; migration 0580; user guide [23](guides/23-delete-your-account.md); founder
+steps in [m6-checklist.md](acceptance/m6-checklist.md) "Delete my account".
+
+### Added
+
+- **Delete my account, on the web**: Account > Security > **Delete my account...** opens Account > Delete account:
+  what is deleted, what is kept and when; the items still checked out; the password (and the authenticator code with
+  two-step verification) and the email typed to confirm. The account is switched off at once (signed out on every
+  browser and phone, API keys revoked) and its personal data is erased **7 days** later
+  (`ACCOUNT_DELETION_GRACE_DAYS`); the browser lands on **Your account is being deleted**. The email has **Cancel the
+  deletion** until then.
+- **Delete my account, in the phone app**: Me > **Delete my account** (a bottom sheet like Switch organisation), the same
+  steps; it needs a connection (never queued) and waits while actions are in the queue; **Done** signs the phone out.
+  Me > About > **Deleting your account** opens the public page.
+- **All my logins with this email**: one tick also asks for the person's accounts in other organisations; each gets a
+  confirmation link by email (72 hours, that account's own code if it has two-step verification); nothing changes
+  there until the link is used, and no organisation's audit log names another.
+- **The only Administrator** of an organisation is refused (`409 last-administrator`, new problem code), said up front
+  with the way out (make someone else Administrator; to close the organisation, export its data and contact support).
+- **For Administrators**: Settings > Users > the person's menu > **Delete account** (and **Cancel account deletion**
+  within the 7 days); a notification and email when a person deletes their own account, with the number of items still
+  checked out to them (`user.account_deleted`).
+- **Public page** `/delete-account` (no sign-in; linked under the sign-in form, from the phone and from the page after
+  a deletion): how to delete an account, what is deleted and kept, the timing. Draft text for the lawyer; the final URL
+  will be on the marketing site.
+- **API**: `GET` / `POST /v1/auth/me/deletion`, `POST /v1/auth/account-deletion/confirm` and `/cancel` (public, the
+  mailed links), `GET` / `POST` / `DELETE /v1/users/{id}/deletion` (332 operations). The erasure itself is ED-62's person
+  erasure, run hourly by the scheduler as the retention role (`account.deletion-erase`).
+
 ### Changed
 
 - Expo SDK 58 patch releases in the phone app (apps/mobile, exact pins, all past the pnpm release-age wait): `expo` 58.1.1 to 58.1.2, `@expo/metro-runtime` 58.0.18 to 58.0.19, `expo-file-system` 58.0.16 to 58.0.17, `expo-router` 58.0.34 to 58.0.35, `expo-secure-store` 58.0.3 to 58.0.4, `expo-status-bar` 58.0.5 to 58.0.6, `react-native` 0.88.1 to 0.88.2, `react-native-screens` 4.30.1 to 4.31.0. `expo install --check` now reports every package matching the SDK.

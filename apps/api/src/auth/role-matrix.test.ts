@@ -86,6 +86,9 @@ describe('contract coverage', () => {
         'checkoutSignup',
         // ED-79: Razorpay's webhook (the signature over the raw body is the credential)
         'receiveRazorpayWebhook',
+        // ED-80: the mailed links of "Delete my account" (the single-use token is the credential)
+        'confirmAccountDeletion',
+        'cancelAccountDeletion',
       ].sort(),
     );
   });

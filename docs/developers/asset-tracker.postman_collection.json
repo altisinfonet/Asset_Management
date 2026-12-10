@@ -43,6 +43,84 @@
       "description": "Login, MFA enrolment and verification, password reset, invitation acceptance, browser sessions, password policy and the current principal.",
       "item": [
         {
+          "id": "c5eb881c-dd1a-4c7c-a03b-1b2ba6cfc3d9",
+          "name": "Cancel the deletion of my account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/account-deletion/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "account-deletion",
+                "cancel"
+              ]
+            },
+            "description": "The link in the mail of a person's own deletion (ED-80), before the erasure: the login is switched on again with its earlier status and the person signs in as before (the sessions, phone sign-ins and API keys revoked stay revoked). Audited (`user.deletion_cancelled`). An Administrator's deletion has no such link (an Administrator cancels it).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "0a17a784-cdca-4611-a670-efdec755c936",
+          "name": "Confirm deleting a login in another organisation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/account-deletion/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "account-deletion",
+                "confirm"
+              ]
+            },
+            "description": "The link mailed for \"all my logins\" (ED-80): confirms the deletion of the person's login in that organisation. The link proves the mailbox (like a password reset); when that login has two-factor authentication its own TOTP code or recovery code is asked too (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced (\"Erased person\"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under \"Erased person\"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in the control-plane security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. The link works once, for `ACCOUNT_DELETION_CONFIRM_HOURS` (72).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "id": "0edc7e2f-091a-4229-acba-e6141eea5b9b",
           "name": "Look up an invitation",
           "request": {
@@ -190,6 +268,75 @@
               ]
             },
             "description": "The authenticated user (or the user that owns the API key), tenant (with branding), effective permissions and role scopes, plus, for cookie sessions, the session lifetime (`session`) and whether the user must still enrol in MFA (`mfa_enrolment_required`). This is one of the few endpoints that still works on a *limited* session (MFA enrolment pending), so the web app calls it first to decide where to route."
+          },
+          "response": []
+        },
+        {
+          "id": "e995f410-d8b7-48ce-a6bd-771dc1afbf05",
+          "name": "What deleting my account would do",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/me/deletion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "me",
+                "deletion"
+              ]
+            },
+            "description": "Before \"Delete my account\" (ED-80): whether the caller is the organisation's only active Administrator (then the deletion is refused), whether a TOTP code is needed, the items still checked out to them, the grace in days, and their logins in other organisations that `all_organisations` would reach. Changes nothing.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "43e88f9e-06c0-4f42-a681-e36414fb3dfe",
+          "name": "Delete my account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/me/deletion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "me",
+                "deletion"
+              ]
+            },
+            "description": "The signed-in person deletes their own login in this organisation (App Store 5.1.1(v), Google Play's account deletion policy, the DPDP Act's right to erasure; ED-80). Needs the password and, when the login has two-factor authentication, a current TOTP code (re-authentication: wrong values are `403 reauth-failed`, throttled like the sign-in). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced (\"Erased person\"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under \"Erased person\"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in the control-plane security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. A browser session also gets its cookie cleared; the phone deletes its tokens. The mail holds a link to cancel before the erasure (`POST /v1/auth/account-deletion/cancel`). With `all_organisations`, each other login of the same email (the ones `GET /v1/auth/organisations` lists) gets a confirmation link by mail; none is named in this organisation's audit log. Administrators are notified (`user.account_deleted`). No `Idempotency-Key` (the password is in the body); sending it again after success is `401` (signed out).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"correct horse battery staple\",\n  \"totp_code\": \"123456\",\n  \"all_organisations\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
           },
           "response": []
         },
@@ -1475,7 +1622,7 @@
                 }
               ]
             },
-            "description": "`role_assignments`, when present, replaces the full set. The last active `tenant_admin` cannot be removed or disabled (409).\n\nRequires permission `user:manage`.",
+            "description": "`role_assignments`, when present, replaces the full set. The last active `tenant_admin` cannot be removed or disabled (409).\n\nRequires permission `user:manage`. While the user's account is being deleted (ED-80) the status and the email cannot change (`409`): cancel the deletion first.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"maria.lopez@example.org\",\n  \"display_name\": \"Maria Lopez\"\n}",
@@ -1525,6 +1672,107 @@
               ]
             },
             "description": "Revokes all sessions, disables login and archives the account; the linked `Person` and the audit trail are kept.\n\nRequires permission `user:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "259ff4b5-704d-432a-aa77-7b1c9ef08516",
+          "name": "A user's scheduled deletion",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/users/:id/deletion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "users",
+                ":id",
+                "deletion"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "The login's scheduled deletion (ED-80): who asked (the person or an Administrator), when, and when its personal data is erased. `404` when none is scheduled.\n\nRequires permission `user:read`."
+          },
+          "response": []
+        },
+        {
+          "id": "4248c908-f514-43c8-a875-5425b3a2d4a8",
+          "name": "Delete a user's account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/users/:id/deletion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "users",
+                ":id",
+                "deletion"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "An Administrator deletes another person's login (ED-80; Users > person > Delete account). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced (\"Erased person\"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under \"Erased person\"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in the control-plane security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. The person's mail has no cancel link; an Administrator cancels with `DELETE /v1/users/{id}/deletion` before the erasure. Not for your own account (`409`: use `POST /v1/auth/me/deletion`), nor for a user who holds permissions you lack (`403`), nor for an invitation never taken up (`409`: revoke the invitation). While it is scheduled, `PATCH /v1/users/{id}` cannot change the status or the email (`409`).\n\nRequires permission `user:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "1af11b4e-2f5b-4f20-a304-5cdbfa25150e",
+          "name": "Cancel a user's deletion",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/users/:id/deletion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "users",
+                ":id",
+                "deletion"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Cancels an Administrator's deletion before the erasure (ED-80): the login is switched on again with its earlier status (sessions and API keys revoked stay revoked). A deletion the person asked for themselves is `409`: only they can cancel it, with the link in their mail. Audited (`user.deletion_cancelled`).\n\nRequires permission `user:manage`."
           },
           "response": []
         },

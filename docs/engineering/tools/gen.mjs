@@ -204,6 +204,8 @@ const PROBLEM_CODES = {
   'idempotency-key-in-flight': [[409], 'A request with the same Idempotency-Key is still running.'],
   'cannot-revoke-current': [[409], 'The current session cannot be revoked here; use sign out.'],
   'mfa-already-enrolled': [[409], 'The user already has an active TOTP factor; disable it first.'],
+  // [M6-MOBL-02] ED-80: "Delete my account"
+  'last-administrator': [[409], "The login is the organisation's only active Administrator (an organisation-wide Administrator role, status active), so its account cannot be deleted: the organisation would be left without anyone to manage it. Nothing was changed."],
   'asset-already-checked-out': [[409], 'The asset is already checked out.'],
   'asset-not-checked-out': [[409], 'The asset has no open check-out to return.'],
   // [M2-USR-03, ED-22] link a person and a login account
@@ -5227,6 +5229,126 @@ S_.Me.required.push('mfa_policy');
 }
 // [M6-RAZORPAY] END
 
+// [M6-MOBL-02] BEGIN "Delete my account" (M6-MOBL-02, ED-80; App Store 5.1.1(v), Google Play's account deletion
+// policy, the DPDP Act's right to erasure): a person deletes their own login (and asks, by a mailed link each, for their
+// logins with the same email in other organisations); an Administrator deletes another person's login. Switched off at
+// once, erased after the grace by the scheduler (the person erasure of ED-62), cancellable meanwhile.
+{
+  const GRACE = '`ACCOUNT_DELETION_GRACE_DAYS` (default 7)';
+  const WHAT = 'The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone\'s next request is `401 device-signed-out`), every API key the login created is revoked. ' +
+    `After ${GRACE} the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). ` +
+    'Kept, without the person\'s details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. ' +
+    'Audited in the organisation (`user.deletion_requested`, ids and counts only) and in the control-plane security log; the person gets a mail. The organisation\'s only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation.';
+  const OTHER = obj({
+    slug: str({ description: 'The organisation\'s short name.' }),
+    name: str(),
+    last_administrator: bool({ description: 'The login is that organisation\'s only active Administrator: its confirmation link would be refused, so none is sent.' }),
+  }, ['slug', 'name', 'last_administrator']);
+  S_.AccountDeletionPreview = obj({
+    last_administrator: bool({ description: 'The caller is the only active Administrator of this organisation: `POST /v1/auth/me/deletion` answers `409 last-administrator`.' }),
+    mfa_required: bool({ description: 'The login has two-factor authentication: send `totp_code` with the password.' }),
+    items_checked_out: int({ minimum: 0, description: 'Items still checked out to the person linked to the login. Allowed: the custody stays recorded under "Erased person" and the Administrators are told.' }),
+    grace_days: int({ minimum: 1, description: `Days between the switch-off and the erasure (${GRACE}); the person can cancel meanwhile with the link in the mail.` }),
+    other_organisations: arr(OTHER, { description: 'The logins of the same email in other organisations that `all_organisations` would reach (the organisations `GET /v1/auth/organisations` lists), by name. Empty on an organisation\'s own hostname.' }),
+  }, ['last_administrator', 'mfa_required', 'items_checked_out', 'grace_days', 'other_organisations']);
+  S_.AccountDeletionRequest = obj({
+    password: str({ minLength: 1, maxLength: 1024, description: 'The login\'s current password (re-authentication).' }),
+    totp_code: str({ pattern: '^[0-9 ]{6,8}$', description: 'A current TOTP code; required when the login has two-factor authentication (`422` at `/totp_code` without it).' }),
+    all_organisations: bool({ default: false, description: 'Also delete the logins of the same email in other organisations: each gets a confirmation link by mail, and nothing changes there until it is used (with that login\'s own second factor, if it has one).' }),
+  }, ['password'], { additionalProperties: false });
+  S_.AccountDeletionResult = obj({
+    status: en(['scheduled']),
+    erase_after: dt({ description: 'When the scheduler erases the personal data (within the hour after). Until then the person can cancel with the link in the mail.' }),
+    items_checked_out: int({ minimum: 0 }),
+    other_organisations: arr(obj({
+      slug: str(),
+      name: str(),
+      outcome: en(['confirmation_sent', 'last_administrator'], { description: '`confirmation_sent`: a link was mailed; `last_administrator`: nothing was sent, the login is that organisation\'s only active Administrator.' }),
+    }, ['slug', 'name', 'outcome']), { description: 'For `all_organisations`: what happened for each other login. Empty otherwise.' }),
+  }, ['status', 'erase_after', 'items_checked_out', 'other_organisations']);
+  S_.AccountDeletionConfirmRequest = obj({
+    token: str({ minLength: 16, maxLength: 256, description: 'The token of the confirmation link in the mail.' }),
+    method: en(['totp', 'recovery_code'], { description: 'With `code`: answers an `mfa_required` step with that login\'s own second factor.' }),
+    code: str({ minLength: 1, maxLength: 256, description: 'A TOTP code or a recovery code of that login. Sent with `method`, or not at all.' }),
+  }, ['token'], { additionalProperties: false });
+  S_.AccountDeletionConfirmResponse = obj({
+    status: en(['scheduled', 'mfa_required']),
+    erase_after: dt({ description: 'For `scheduled`: when the personal data is erased.' }),
+    organisation: obj({ name: str() }, ['name'], { description: 'For `scheduled`: the organisation whose login was deleted.' }),
+    mfa: obj({ methods: arr(en(['totp', 'recovery_code'])) }, ['methods'], { description: 'For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet.' }),
+  }, ['status']);
+  S_.AccountDeletionCancelRequest = obj({
+    token: str({ minLength: 16, maxLength: 256, description: 'The token of the cancel link in the mail.' }),
+  }, ['token'], { additionalProperties: false });
+  S_.AccountDeletionCancelResponse = obj({
+    status: en(['cancelled']),
+    organisation: obj({ name: str() }, ['name']),
+  }, ['status', 'organisation']);
+  S_.AccountDeletionStatus = obj({
+    status: en(['scheduled']),
+    requested_by: en(['self', 'administrator'], { description: '`self`: the person asked (only they can cancel, with the link in their mail); `administrator`: an Administrator deleted the account (an Administrator cancels with `DELETE`).' }),
+    requested_at: dt(),
+    erase_after: dt(),
+    items_checked_out: int({ minimum: 0, description: 'Items checked out to the person when the deletion was asked for.' }),
+  }, ['status', 'requested_by', 'requested_at', 'erase_after', 'items_checked_out']);
+
+  const REAUTH_403 = { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'reauth-failed'], text: 'Not a signed-in person (an API key), a bad CSRF token, a limited session, a suspended organisation, or the password or TOTP code is wrong (`reauth-failed`, counted like a failed sign-in).' };
+  const LAST_409 = { codes: ['last-administrator'], text: 'The login is the organisation\'s only active Administrator: make someone else Administrator first, or ask support to delete the organisation.' };
+  addOp('/v1/auth/me/deletion', 'get', {
+    tag: 'Auth', id: 'getMyAccountDeletion', summary: 'What deleting my account would do', selfService: true, hasId: false,
+    description: 'Before "Delete my account" (ED-80): whether the caller is the organisation\'s only active Administrator (then the deletion is refused), whether a TOTP code is needed, the items still checked out to them, the grace in days, and their logins in other organisations that `all_organisations` would reach. Changes nothing.',
+    problems: { 403: { codes: ['forbidden', 'mfa-enrolment-required', 'tenant-inactive'], text: 'Needs a signed-in person (browser session or phone), not an API key, and a full session.' } },
+    success: { 200: okResp(200, 'What a deletion would do.', S('AccountDeletionPreview'), { replay: false }) },
+  });
+  addOp('/v1/auth/me/deletion', 'post', {
+    tag: 'Auth', id: 'deleteMyAccount', summary: 'Delete my account', selfService: true, idem: 'none', hasId: false,
+    description: 'The signed-in person deletes their own login in this organisation (App Store 5.1.1(v), Google Play\'s account deletion policy, the DPDP Act\'s right to erasure; ED-80). Needs the password and, when the login has two-factor authentication, a current TOTP code (re-authentication: wrong values are `403 reauth-failed`, throttled like the sign-in). ' + WHAT +
+      ' A browser session also gets its cookie cleared; the phone deletes its tokens. The mail holds a link to cancel before the erasure (`POST /v1/auth/account-deletion/cancel`). With `all_organisations`, each other login of the same email (the ones `GET /v1/auth/organisations` lists) gets a confirmation link by mail; none is named in this organisation\'s audit log. Administrators are notified (`user.account_deleted`). No `Idempotency-Key` (the password is in the body); sending it again after success is `401` (signed out).',
+    body: jsonBody(S('AccountDeletionRequest'), true, { password: 'correct horse battery staple', totp_code: '123456', all_organisations: false }),
+    problems: { 403: REAUTH_403, 409: LAST_409, 422: { codes: ['validation'], text: 'No password, or no `totp_code` for a login with two-factor authentication (pointer `/totp_code`).' }, 429: THROTTLED },
+    success: { 202: { description: 'The login is switched off and its erasure scheduled; a browser session gets its cookie cleared.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('AccountDeletionResult') } } } },
+  });
+  addOp('/v1/auth/account-deletion/confirm', 'post', {
+    tag: 'Auth', id: 'confirmAccountDeletion', summary: 'Confirm deleting a login in another organisation', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'The link mailed for "all my logins" (ED-80): confirms the deletion of the person\'s login in that organisation. The link proves the mailbox (like a password reset); when that login has two-factor authentication its own TOTP code or recovery code is asked too (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). ' + WHAT +
+      ' The link works once, for `ACCOUNT_DELETION_CONFIRM_HOURS` (72).',
+    body: jsonBody(S('AccountDeletionConfirmRequest'), true, { token: 'tok_from_the_email_link_example_only' }),
+    problems: { ...ANON, 404: { codes: ['token-invalid'], text: 'Unknown or used link, or the login is no longer active.' }, 409: LAST_409, 410: { codes: ['token-expired'], text: 'The link expired; ask again from the other organisation.' }, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed body, or the login\'s code is wrong or was already used.' } },
+    success: { 200: okResp(200, 'Deleted (switched off, erasure scheduled), or the login\'s second factor is needed.', S('AccountDeletionConfirmResponse'), { replay: false }) },
+  });
+  addOp('/v1/auth/account-deletion/cancel', 'post', {
+    tag: 'Auth', id: 'cancelAccountDeletion', summary: 'Cancel the deletion of my account', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'The link in the mail of a person\'s own deletion (ED-80), before the erasure: the login is switched on again with its earlier status and the person signs in as before (the sessions, phone sign-ins and API keys revoked stay revoked). Audited (`user.deletion_cancelled`). An Administrator\'s deletion has no such link (an Administrator cancels it).',
+    body: jsonBody(S('AccountDeletionCancelRequest'), true, { token: 'tok_from_the_email_link_example_only' }),
+    problems: { ...ANON, 404: { codes: ['token-invalid'], text: 'Unknown or used link, or the account was already erased or the deletion cancelled.' }, 410: { codes: ['token-expired'], text: 'Too late: the erasure time has passed.' } },
+    success: { 200: okResp(200, 'Cancelled.', S('AccountDeletionCancelResponse'), { replay: false }) },
+  });
+
+  addOp('/v1/users/{id}/deletion', 'get', {
+    tag: 'Access', id: 'getUserDeletion', summary: 'A user\'s scheduled deletion', perm: 'user:read', params: [ID],
+    description: 'The login\'s scheduled deletion (ED-80): who asked (the person or an Administrator), when, and when its personal data is erased. `404` when none is scheduled.',
+    success: { 200: okResp(200, 'The scheduled deletion.', S('AccountDeletionStatus'), { replay: false }) },
+  });
+  addOp('/v1/users/{id}/deletion', 'post', {
+    tag: 'Access', id: 'deleteUserAccount', summary: 'Delete a user\'s account', perm: 'user:manage', params: [ID],
+    description: 'An Administrator deletes another person\'s login (ED-80; Users > person > Delete account). ' + WHAT + ' The person\'s mail has no cancel link; an Administrator cancels with `DELETE /v1/users/{id}/deletion` before the erasure. Not for your own account (`409`: use `POST /v1/auth/me/deletion`), nor for a user who holds permissions you lack (`403`), nor for an invitation never taken up (`409`: revoke the invitation). While it is scheduled, `PATCH /v1/users/{id}` cannot change the status or the email (`409`).',
+    problems: { 409: { codes: ['last-administrator', 'conflict'], text: 'The user is the organisation\'s only active Administrator (`last-administrator`), it is your own account, the account is already being deleted, or it was never taken up (`conflict`).' } },
+    success: { 202: okResp(202, 'The login is switched off and its erasure scheduled.', S('AccountDeletionStatus')) },
+  });
+  addOp('/v1/users/{id}/deletion', 'delete', {
+    tag: 'Access', id: 'cancelUserDeletion', summary: 'Cancel a user\'s deletion', perm: 'user:manage', params: [ID],
+    description: 'Cancels an Administrator\'s deletion before the erasure (ED-80): the login is switched on again with its earlier status (sessions and API keys revoked stay revoked). A deletion the person asked for themselves is `409`: only they can cancel it, with the link in their mail. Audited (`user.deletion_cancelled`).',
+    problems: { 404: { codes: ['not-found'], text: 'No such user, or no deletion is scheduled.' }, 409: { codes: ['conflict'], text: 'The person asked for this deletion themselves.' } },
+    success: { 204: okResp(204, 'Cancelled.') },
+  });
+  const patchUser = (() => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === 'updateUser') return op;
+    throw new Error('[M6-MOBL-02] no updateUser');
+  })();
+  patchUser.description += ' While the user\'s account is being deleted (ED-80) the status and the email cannot change (`409`): cancel the deletion first.';
+}
+// [M6-MOBL-02] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:
@@ -5458,6 +5580,7 @@ S_.Me.required.push('mfa_policy');
     'invalid-credentials': 'Check the email and password. After repeated failures the account is locked for a while (`account-locked`).',
     'mfa-invalid-code': 'Use the current 6-digit code from the authenticator app (check the phone clock) or an unused recovery code.',
     'mfa-challenge-expired': 'Sign in again with email and password to get a new challenge.',
+    'last-administrator': 'Make another person Administrator first (Settings > Users > the person > Roles), then delete the account. To close the whole organisation, export its data (Settings > Data export) and ask support to delete the organisation.',
     'session-expired': 'Sign in again. Sessions end after a period without use and after an absolute lifetime.',
     'invalid-grant': 'Start the mobile sign-in again; codes and refresh tokens are single-use and short-lived.',
     'invalid-client': 'Use the registered `client_id` and one of its registered `redirect_uri` values.',

@@ -63,6 +63,51 @@ describe('UsersScreen role column', () => {
   });
 });
 
+describe('UsersScreen Delete account (M6-MOBL-02, ED-80)', () => {
+  beforeEach(() => seedSession(MOCK_ACCOUNTS.owner));
+
+  it('deletes another person’s account after a confirmation that says what happens, then cancels it', async () => {
+    const user = userEvent.setup();
+    renderApp(<UsersScreen />);
+    const row = await screen.findByRole('row', { name: /Vera Viewer/ });
+    await user.click(within(row).getByRole('button', { name: /Actions for Vera Viewer/ }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete account' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete the account of Vera Viewer?',
+    });
+    expect(within(dialog).getByText(/After 7 days their personal data is erased/)).toBeVisible();
+    await expectNoA11yViolations(dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Delete account' }));
+    expect(await screen.findByText(/The account of Vera Viewer is switched off/)).toBeVisible();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('row', { name: /Vera Viewer/ })).getByText('Deactivated'),
+      ).toBeVisible(),
+    );
+
+    await user.click(
+      within(screen.getByRole('row', { name: /Vera Viewer/ })).getByRole('button', {
+        name: /Actions for Vera Viewer/,
+      }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Cancel account deletion' }));
+    const cancel = await screen.findByRole('dialog', {
+      name: 'Cancel the deletion of Vera Viewer?',
+    });
+    await user.click(within(cancel).getByRole('button', { name: 'Cancel deletion' }));
+    expect(await screen.findByText('The deletion of Vera Viewer is cancelled.')).toBeVisible();
+  });
+
+  it('offers no Delete account for the signed-in Administrator’s own row', async () => {
+    const user = userEvent.setup();
+    renderApp(<UsersScreen />);
+    const row = await screen.findByRole('row', { name: /Alice Owner/ });
+    await user.click(within(row).getByRole('button', { name: /Actions for Alice Owner/ }));
+    await screen.findByRole('menuitem', { name: 'Rename' });
+    expect(screen.queryByRole('menuitem', { name: 'Delete account' })).not.toBeInTheDocument();
+  });
+});
+
 describe('UsersScreen role assignment scope (M2-LOC-03)', () => {
   beforeEach(() => seedSession(MOCK_ACCOUNTS.owner));
 

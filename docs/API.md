@@ -151,7 +151,7 @@ The catalogue of codes (generated from the contract):
 
 <!-- problem-codes:start -->
 
-Generated from the root `x-problem-codes` of the contract: **71 codes**. Branch on `code`, not on the title; the set grows over time.
+Generated from the root `x-problem-codes` of the contract: **72 codes**. Branch on `code`, not on the title; the set grows over time.
 
 | Status    | Code                             | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -197,6 +197,7 @@ Generated from the root `x-problem-codes` of the contract: **71 codes**. Branch 
 | 409       | `import-wrong-state`             | The import is not in a state that allows this action (for example a commit before a dry run, or editing a running import). `state` and `allowed` say which.                                                                                                                                                                                                                                                                                                                                                    |
 | 409       | `insufficient-stock`             | Not enough quantity on hand.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 409       | `integration-connection-missing` | The run has no connection any more (it was deleted, or the one-off connection of a finished or long-failed run was purged): start a new run with the URL and token.                                                                                                                                                                                                                                                                                                                                            |
+| 409       | `last-administrator`             | The login is the organisation's only active Administrator (an organisation-wide Administrator role, status active), so its account cannot be deleted: the organisation would be left without anyone to manage it. Nothing was changed.                                                                                                                                                                                                                                                                         |
 | 409       | `loan-limit-reached`             | The borrower already holds the most open loans the pool allows (`max_loans_per_person`).                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | 409       | `loaner-pool-inactive`           | The loaner pool is switched off (`is_active = false`): it lends nothing until it is switched on again.                                                                                                                                                                                                                                                                                                                                                                                                         |
 | 409       | `login-already-linked`           | The login account is already linked to a person that somebody chose (not the placeholder the system made for it). Unlink that person first.                                                                                                                                                                                                                                                                                                                                                                    |
@@ -404,7 +405,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **325 operations on 236 paths in 35 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **332 operations on 240 paths in 35 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -414,11 +415,15 @@ Login, MFA enrolment and verification, password reset, invitation acceptance, br
 
 | Method | Path                                     | Permission                  | Requires | Purpose                                                 |
 | ------ | ---------------------------------------- | --------------------------- | -------- | ------------------------------------------------------- |
+| POST   | `/v1/auth/account-deletion/cancel`       | public                      | -        | Cancel the deletion of my account                       |
+| POST   | `/v1/auth/account-deletion/confirm`      | public                      | -        | Confirm deleting a login in another organisation        |
 | GET    | `/v1/auth/invitations/{token}`           | public                      | -        | Look up an invitation                                   |
 | POST   | `/v1/auth/invitations/accept`            | public                      | -        | Accept an invitation and set a password                 |
 | POST   | `/v1/auth/login`                         | public                      | -        | Sign in with email and password                         |
 | POST   | `/v1/auth/logout`                        | signed in                   | -        | Sign out                                                |
 | GET    | `/v1/auth/me`                            | signed in                   | -        | Current principal                                       |
+| GET    | `/v1/auth/me/deletion`                   | signed in (browser session) | -        | What deleting my account would do                       |
+| POST   | `/v1/auth/me/deletion`                   | signed in (browser session) | -        | Delete my account                                       |
 | DELETE | `/v1/auth/mfa`                           | signed in (browser session) | -        | Disable MFA                                             |
 | POST   | `/v1/auth/mfa/enrol`                     | signed in (browser session) | -        | Start TOTP enrolment                                    |
 | POST   | `/v1/auth/mfa/enrol/confirm`             | signed in (browser session) | -        | Confirm TOTP enrolment                                  |
@@ -476,6 +481,9 @@ Users, roles, companies and API keys.
 | GET    | `/v1/users/{id}`                                  | `user:read`     | -        | Get a user                         |
 | PATCH  | `/v1/users/{id}`                                  | `user:manage`   | If-Match | Update a user and role assignments |
 | DELETE | `/v1/users/{id}`                                  | `user:manage`   | If-Match | Disable and archive a user         |
+| GET    | `/v1/users/{id}/deletion`                         | `user:read`     | -        | A user's scheduled deletion        |
+| POST   | `/v1/users/{id}/deletion`                         | `user:manage`   | -        | Delete a user's account            |
+| DELETE | `/v1/users/{id}/deletion`                         | `user:manage`   | -        | Cancel a user's deletion           |
 | DELETE | `/v1/users/{id}/invitation`                       | `user:manage`   | -        | Revoke a user's pending invitation |
 | POST   | `/v1/users/{id}/invitation/resend`                | `user:manage`   | -        | Resend a user's invitation         |
 | DELETE | `/v1/users/{id}/mfa`                              | `user:manage`   | -        | Reset a user's MFA                 |

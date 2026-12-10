@@ -5507,6 +5507,306 @@ paths:
           source: |-
             curl -X GET "$AT_BASE_URL/v1/audit-log/facets" \
               -H "Authorization: Bearer $AT_API_KEY"
+  /v1/auth/account-deletion/cancel:
+    post:
+      tags:
+        - Auth
+      operationId: cancelAccountDeletion
+      summary: Cancel the deletion of my account
+      description: "The link in the mail of a person's own deletion (ED-80), before the erasure: the login is switched on again with its earlier status and the person signs in as before (the sessions, phone sign-ins and API keys revoked stay revoked). Audited (`user.deletion_cancelled`). An Administrator's deletion has no such link (an Administrator cancels it)."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountDeletionCancelRequest"
+            example:
+              token: tok_from_the_email_link_example_only
+      responses:
+        "200":
+          description: Cancelled.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletionCancelResponse"
+              example:
+                status: cancelled
+                organisation:
+                  name: Example
+        "400":
+          description: "Malformed request. Codes: `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/bad-request
+                title: bad request
+                status: 400
+                code: bad-request
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - bad-request
+        "404":
+          description: "Unknown or used link, or the account was already erased or the deletion cancelled. Codes: `token-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-invalid
+                title: token invalid
+                status: 404
+                code: token-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-invalid
+        "410":
+          description: "Too late: the erasure time has passed. Codes: `token-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-expired
+                title: token expired
+                status: 410
+                code: token-expired
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-expired
+        "422":
+          description: "Validation failed. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/account-deletion/cancel" \
+              -H "Content-Type: application/json" \
+              -d '{"token":"tok_from_the_email_link_example_only"}'
+  /v1/auth/account-deletion/confirm:
+    post:
+      tags:
+        - Auth
+      operationId: confirmAccountDeletion
+      summary: Confirm deleting a login in another organisation
+      description: "The link mailed for \"all my logins\" (ED-80): confirms the deletion of the person's login in that organisation. The link proves the mailbox (like a password reset); when that login has two-factor authentication its own TOTP code or recovery code is asked too (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced (\"Erased person\"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under \"Erased person\"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in the control-plane security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. The link works once, for `ACCOUNT_DELETION_CONFIRM_HOURS` (72)."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountDeletionConfirmRequest"
+            example:
+              token: tok_from_the_email_link_example_only
+      responses:
+        "200":
+          description: Deleted (switched off, erasure scheduled), or the login's second factor is needed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletionConfirmResponse"
+              example:
+                status: scheduled
+                erase_after: "2026-12-08T09:30:00Z"
+                organisation:
+                  name: Example
+                mfa:
+                  methods:
+                    - totp
+        "400":
+          description: "Malformed request. Codes: `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/bad-request
+                title: bad request
+                status: 400
+                code: bad-request
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - bad-request
+        "404":
+          description: "Unknown or used link, or the login is no longer active. Codes: `token-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-invalid
+                title: token invalid
+                status: 404
+                code: token-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-invalid
+        "409":
+          description: "The login is the organisation's only active Administrator: make someone else Administrator first, or ask support to delete the organisation. Codes: `last-administrator`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/last-administrator
+                title: last administrator
+                status: 409
+                code: last-administrator
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - last-administrator
+        "410":
+          description: "The link expired; ask again from the other organisation. Codes: `token-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/token-expired
+                title: token expired
+                status: 410
+                code: token-expired
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - token-expired
+        "422":
+          description: "A malformed body, or the login's code is wrong or was already used. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/account-deletion/confirm" \
+              -H "Content-Type: application/json" \
+              -d '{"token":"tok_from_the_email_link_example_only"}'
   /v1/auth/invitations/{token}:
     get:
       tags:
@@ -6113,6 +6413,205 @@ paths:
           source: |-
             curl -X GET "$AT_BASE_URL/v1/auth/me" \
               -H "Authorization: Bearer $AT_API_KEY"
+  /v1/auth/me/deletion:
+    get:
+      tags:
+        - Auth
+      operationId: getMyAccountDeletion
+      summary: What deleting my account would do
+      description: "Before \"Delete my account\" (ED-80): whether the caller is the organisation's only active Administrator (then the deletion is refused), whether a TOTP code is needed, the items still checked out to them, the grace in days, and their logins in other organisations that `all_organisations` would reach. Changes nothing."
+      x-self-service: true
+      responses:
+        "200":
+          description: What a deletion would do.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletionPreview"
+              example:
+                last_administrator: true
+                mfa_required: true
+                items_checked_out: 1
+                grace_days: 14
+                other_organisations:
+                  - slug: oak-valley
+                    name: Example
+                    last_administrator: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Needs a signed-in person (browser session or phone), not an API key, and a full session. Codes: `forbidden`, `mfa-enrolment-required`, `tenant-inactive`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - mfa-enrolment-required
+            - tenant-inactive
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/auth/me/deletion" \
+              -b "__Host-at_session=$AT_SESSION"
+    post:
+      tags:
+        - Auth
+      operationId: deleteMyAccount
+      summary: Delete my account
+      description: "The signed-in person deletes their own login in this organisation (App Store 5.1.1(v), Google Play's account deletion policy, the DPDP Act's right to erasure; ED-80). Needs the password and, when the login has two-factor authentication, a current TOTP code (re-authentication: wrong values are `403 reauth-failed`, throttled like the sign-in). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced (\"Erased person\"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under \"Erased person\"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in the control-plane security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. A browser session also gets its cookie cleared; the phone deletes its tokens. The mail holds a link to cancel before the erasure (`POST /v1/auth/account-deletion/cancel`). With `all_organisations`, each other login of the same email (the ones `GET /v1/auth/organisations` lists) gets a confirmation link by mail; none is named in this organisation's audit log. Administrators are notified (`user.account_deleted`). No `Idempotency-Key` (the password is in the body); sending it again after success is `401` (signed out)."
+      x-self-service: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountDeletionRequest"
+            example:
+              password: correct horse battery staple
+              totp_code: "123456"
+              all_organisations: false
+      responses:
+        "202":
+          description: The login is switched off and its erasure scheduled; a browser session gets its cookie cleared.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletionResult"
+              example:
+                status: scheduled
+                erase_after: "2026-12-08T09:30:00Z"
+                items_checked_out: 1
+                other_organisations:
+                  - slug: oak-valley
+                    name: Example
+                    outcome: confirmation_sent
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not a signed-in person (an API key), a bad CSRF token, a limited session, a suspended organisation, or the password or TOTP code is wrong (`reauth-failed`, counted like a failed sign-in). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `reauth-failed`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - reauth-failed
+        "409":
+          description: "The login is the organisation's only active Administrator: make someone else Administrator first, or ask support to delete the organisation. Codes: `last-administrator`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/last-administrator
+                title: last administrator
+                status: 409
+                code: last-administrator
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - last-administrator
+        "422":
+          description: "No password, or no `totp_code` for a login with two-factor authentication (pointer `/totp_code`). Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/me/deletion" \
+              -b "__Host-at_session=$AT_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"password":"correct horse battery staple","totp_code":"123456","all_organisations":false}'
   /v1/auth/mfa:
     delete:
       tags:
@@ -31279,7 +31778,7 @@ paths:
       description: |-
         `role_assignments`, when present, replaces the full set. The last active `tenant_admin` cannot be removed or disabled (409).
 
-        Requires permission `user:manage`.
+        Requires permission `user:manage`. While the user's account is being deleted (ED-80) the status and the email cannot change (`409`): cancel the deletion first.
       x-permission: user:manage
       parameters:
         - $ref: "#/components/parameters/Id"
@@ -31434,6 +31933,205 @@ paths:
             curl -X DELETE "$AT_BASE_URL/v1/users/0193c1a0-8ee4-7529-8585-7cdd97ad0c38" \
               -H "Authorization: Bearer $AT_API_KEY" \
               -H 'If-Match: W/"7"'
+  /v1/users/{id}/deletion:
+    get:
+      tags:
+        - Access
+      operationId: getUserDeletion
+      summary: A user's scheduled deletion
+      description: |-
+        The login's scheduled deletion (ED-80): who asked (the person or an Administrator), when, and when its personal data is erased. `404` when none is scheduled.
+
+        Requires permission `user:read`.
+      x-permission: user:read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The scheduled deletion.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletionStatus"
+              example:
+                status: scheduled
+                requested_by: self
+                requested_at: "2026-12-08T09:30:00Z"
+                erase_after: "2026-12-08T09:30:00Z"
+                items_checked_out: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/users/0193c1a0-8ee4-7529-8585-7cdd97ad0c38/deletion" \
+              -H "Authorization: Bearer $AT_API_KEY"
+    post:
+      tags:
+        - Access
+      operationId: deleteUserAccount
+      summary: Delete a user's account
+      description: |-
+        An Administrator deletes another person's login (ED-80; Users > person > Delete account). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in the control-plane security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. The person's mail has no cancel link; an Administrator cancels with `DELETE /v1/users/{id}/deletion` before the erasure. Not for your own account (`409`: use `POST /v1/auth/me/deletion`), nor for a user who holds permissions you lack (`403`), nor for an invitation never taken up (`409`: revoke the invitation). While it is scheduled, `PATCH /v1/users/{id}` cannot change the status or the email (`409`).
+
+        Requires permission `user:manage`.
+      x-permission: user:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: The login is switched off and its erasure scheduled.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletionStatus"
+              example:
+                status: scheduled
+                requested_by: self
+                requested_at: "2026-12-08T09:30:00Z"
+                erase_after: "2026-12-08T09:30:00Z"
+                items_checked_out: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The user is the organisation's only active Administrator (`last-administrator`), it is your own account, the account is already being deleted, or it was never taken up (`conflict`). Codes: `last-administrator`, `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/last-administrator
+                title: last administrator
+                status: 409
+                code: last-administrator
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - last-administrator
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/users/0193c1a0-8ee4-7529-8585-7cdd97ad0c38/deletion" \
+              -H "Authorization: Bearer $AT_API_KEY"
+    delete:
+      tags:
+        - Access
+      operationId: cancelUserDeletion
+      summary: Cancel a user's deletion
+      description: |-
+        Cancels an Administrator's deletion before the erasure (ED-80): the login is switched on again with its earlier status (sessions and API keys revoked stay revoked). A deletion the person asked for themselves is `409`: only they can cancel it, with the link in their mail. Audited (`user.deletion_cancelled`).
+
+        Requires permission `user:manage`.
+      x-permission: user:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Cancelled.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "No such user, or no deletion is scheduled. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "The person asked for this deletion themselves. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X DELETE "$AT_BASE_URL/v1/users/0193c1a0-8ee4-7529-8585-7cdd97ad0c38/deletion" \
+              -H "Authorization: Bearer $AT_API_KEY"
   /v1/users/{id}/invitation:
     delete:
       tags:
@@ -34209,6 +34907,7 @@ components:
         - idempotency-key-in-flight
         - cannot-revoke-current
         - mfa-already-enrolled
+        - last-administrator
         - asset-already-checked-out
         - asset-not-checked-out
         - person-already-linked
@@ -48338,6 +49037,219 @@ components:
       required:
         - received
         - outcome
+    AccountDeletionPreview:
+      type: object
+      properties:
+        last_administrator:
+          type: boolean
+          description: "The caller is the only active Administrator of this organisation: `POST /v1/auth/me/deletion` answers `409 last-administrator`."
+        mfa_required:
+          type: boolean
+          description: "The login has two-factor authentication: send `totp_code` with the password."
+        items_checked_out:
+          type: integer
+          minimum: 0
+          description: 'Items still checked out to the person linked to the login. Allowed: the custody stays recorded under "Erased person" and the Administrators are told.'
+        grace_days:
+          type: integer
+          minimum: 1
+          description: Days between the switch-off and the erasure (`ACCOUNT_DELETION_GRACE_DAYS` (default 7)); the person can cancel meanwhile with the link in the mail.
+        other_organisations:
+          type: array
+          items:
+            type: object
+            properties:
+              slug:
+                type: string
+                description: The organisation's short name.
+              name:
+                type: string
+              last_administrator:
+                type: boolean
+                description: "The login is that organisation's only active Administrator: its confirmation link would be refused, so none is sent."
+            required:
+              - slug
+              - name
+              - last_administrator
+          description: The logins of the same email in other organisations that `all_organisations` would reach (the organisations `GET /v1/auth/organisations` lists), by name. Empty on an organisation's own hostname.
+      required:
+        - last_administrator
+        - mfa_required
+        - items_checked_out
+        - grace_days
+        - other_organisations
+    AccountDeletionRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: The login's current password (re-authentication).
+        totp_code:
+          type: string
+          pattern: ^[0-9 ]{6,8}$
+          description: A current TOTP code; required when the login has two-factor authentication (`422` at `/totp_code` without it).
+        all_organisations:
+          type: boolean
+          default: false
+          description: "Also delete the logins of the same email in other organisations: each gets a confirmation link by mail, and nothing changes there until it is used (with that login's own second factor, if it has one)."
+      required:
+        - password
+      additionalProperties: false
+    AccountDeletionResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - scheduled
+        erase_after:
+          type: string
+          format: date-time
+          description: When the scheduler erases the personal data (within the hour after). Until then the person can cancel with the link in the mail.
+        items_checked_out:
+          type: integer
+          minimum: 0
+        other_organisations:
+          type: array
+          items:
+            type: object
+            properties:
+              slug:
+                type: string
+              name:
+                type: string
+              outcome:
+                type: string
+                enum:
+                  - confirmation_sent
+                  - last_administrator
+                description: "`confirmation_sent`: a link was mailed; `last_administrator`: nothing was sent, the login is that organisation's only active Administrator."
+            required:
+              - slug
+              - name
+              - outcome
+          description: "For `all_organisations`: what happened for each other login. Empty otherwise."
+      required:
+        - status
+        - erase_after
+        - items_checked_out
+        - other_organisations
+    AccountDeletionConfirmRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 256
+          description: The token of the confirmation link in the mail.
+        method:
+          type: string
+          enum:
+            - totp
+            - recovery_code
+          description: "With `code`: answers an `mfa_required` step with that login's own second factor."
+        code:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: A TOTP code or a recovery code of that login. Sent with `method`, or not at all.
+      required:
+        - token
+      additionalProperties: false
+    AccountDeletionConfirmResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - scheduled
+            - mfa_required
+        erase_after:
+          type: string
+          format: date-time
+          description: "For `scheduled`: when the personal data is erased."
+        organisation:
+          type: object
+          properties:
+            name:
+              type: string
+          required:
+            - name
+          description: "For `scheduled`: the organisation whose login was deleted."
+        mfa:
+          type: object
+          properties:
+            methods:
+              type: array
+              items:
+                type: string
+                enum:
+                  - totp
+                  - recovery_code
+          required:
+            - methods
+          description: "For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet."
+      required:
+        - status
+    AccountDeletionCancelRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 256
+          description: The token of the cancel link in the mail.
+      required:
+        - token
+      additionalProperties: false
+    AccountDeletionCancelResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - cancelled
+        organisation:
+          type: object
+          properties:
+            name:
+              type: string
+          required:
+            - name
+      required:
+        - status
+        - organisation
+    AccountDeletionStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - scheduled
+        requested_by:
+          type: string
+          enum:
+            - self
+            - administrator
+          description: "`self`: the person asked (only they can cancel, with the link in their mail); `administrator`: an Administrator deleted the account (an Administrator cancels with `DELETE`)."
+        requested_at:
+          type: string
+          format: date-time
+        erase_after:
+          type: string
+          format: date-time
+        items_checked_out:
+          type: integer
+          minimum: 0
+          description: Items checked out to the person when the deletion was asked for.
+      required:
+        - status
+        - requested_by
+        - requested_at
+        - erase_after
+        - items_checked_out
 x-problem-codes:
   bad-request:
     status:
@@ -48525,6 +49437,11 @@ x-problem-codes:
       - 409
     description: The user already has an active TOTP factor; disable it first.
     fix: Disable the current authenticator first (`DELETE /v1/auth/mfa`), then enrol again.
+  last-administrator:
+    status:
+      - 409
+    description: "The login is the organisation's only active Administrator (an organisation-wide Administrator role, status active), so its account cannot be deleted: the organisation would be left without anyone to manage it. Nothing was changed."
+    fix: Make another person Administrator first (Settings > Users > the person > Roles), then delete the account. To close the whole organisation, export its data (Settings > Data export) and ask support to delete the organisation.
   asset-already-checked-out:
     status:
       - 409

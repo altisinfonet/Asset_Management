@@ -177,6 +177,34 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       };
     },
   },
+  // M6-MOBL-02 (ED-80): a person deleted their own account. Payload { items, eraseAfter }; the name is read from the
+  // login now (before the erasure). Recipients: the users who manage users (the Administrators).
+  {
+    event: 'user.account_deleted',
+    type: 'user.account_deleted',
+    recipients: holdersOf('user:manage'),
+    async describe(event, tx) {
+      const user = await tx.user_account.findUnique({
+        where: { id: event.aggregateId },
+        select: { display_name: true },
+      });
+      if (!user) return null;
+      const person = await tx.person.findFirst({
+        where: { user_id: event.aggregateId },
+        select: { id: true },
+      });
+      const items = typeof event.payload.items === 'number' ? event.payload.items : 0;
+      return {
+        vars: {
+          name: user.display_name,
+          erase_on: typeof event.payload.eraseAfter === 'string' ? event.payload.eraseAfter : '',
+          items,
+        },
+        entity: { type: 'user', id: event.aggregateId },
+        link: person ? `/people/view?id=${encodeURIComponent(person.id)}` : '/settings/users',
+      };
+    },
+  },
   // The virus scan found something in a file: tell whoever uploaded it (M2-SEC-02).
   {
     event: 'attachment.infected',

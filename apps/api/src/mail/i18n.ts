@@ -53,6 +53,33 @@ export const en: Catalogue = {
   'auth.new-login.warning':
     'If this was you, no action is needed. If not, change your password and review your active sessions.',
   'auth.new-login.cta': 'Review active sessions',
+
+  'auth.account-deletion.subject': 'Your {product} account in {tenantName} is being deleted',
+  'auth.account-deletion.preheader': 'Your personal data will be erased on {eraseOn}.',
+  'auth.account-deletion.intro':
+    'You asked us to delete your {product} account in {tenantName}. It is switched off: you are signed out on every device and can no longer sign in.',
+  'auth.account-deletion.intro.administrator':
+    'An administrator of {tenantName} deleted your {product} account there. It is switched off: you are signed out on every device and can no longer sign in.',
+  'auth.account-deletion.erased':
+    'On {eraseOn} your name, email address, phone number and other personal details are erased from {tenantName}.',
+  'auth.account-deletion.kept':
+    'The records of the organisation stay, without your details: which assets you had and when, and the audit log, show "Erased person".',
+  'auth.account-deletion.cancel':
+    'Changed your mind? Cancel the deletion before {eraseOn} and sign in again as before.',
+  'auth.account-deletion.cta': 'Cancel the deletion',
+  'auth.account-deletion.ask-administrator':
+    'If this is a mistake, ask an administrator of {tenantName} before {eraseOn}.',
+
+  'auth.account-deletion-confirm.subject':
+    'Confirm deleting your {product} account in {tenantName}',
+  'auth.account-deletion-confirm.preheader': 'Nothing changes in {tenantName} until you confirm.',
+  'auth.account-deletion-confirm.intro':
+    'You asked to delete all your {product} accounts with this email address. Confirm that your account in {tenantName} should be deleted too.',
+  'auth.account-deletion-confirm.cta': 'Delete my account in {tenantName}',
+  'auth.account-deletion-confirm.expires':
+    'This link works until {expiresAt} and can be used once.',
+  'auth.account-deletion-confirm.ignore':
+    'If you did not ask for this, ignore this email: your account in {tenantName} stays as it is.',
 };
 
 /** Locale tag -> catalogue. Keys are lower-case BCP 47 tags (`en`, `en-gb`, `de`...). */

@@ -873,6 +873,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/account-deletion/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the deletion of my account
+         * @description The link in the mail of a person's own deletion (ED-80), before the erasure: the login is switched on again with its earlier status and the person signs in as before (the sessions, phone sign-ins and API keys revoked stay revoked). Audited (`user.deletion_cancelled`). An Administrator's deletion has no such link (an Administrator cancels it).
+         */
+        post: operations["cancelAccountDeletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/account-deletion/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm deleting a login in another organisation
+         * @description The link mailed for "all my logins" (ED-80): confirms the deletion of the person's login in that organisation. The link proves the mailbox (like a password reset); when that login has two-factor authentication its own TOTP code or recovery code is asked too (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in the control-plane security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. The link works once, for `ACCOUNT_DELETION_CONFIRM_HOURS` (72).
+         */
+        post: operations["confirmAccountDeletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/invitations/{token}": {
         parameters: {
             query?: never;
@@ -967,6 +1007,30 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What deleting my account would do
+         * @description Before "Delete my account" (ED-80): whether the caller is the organisation's only active Administrator (then the deletion is refused), whether a TOTP code is needed, the items still checked out to them, the grace in days, and their logins in other organisations that `all_organisations` would reach. Changes nothing.
+         */
+        get: operations["getMyAccountDeletion"];
+        put?: never;
+        /**
+         * Delete my account
+         * @description The signed-in person deletes their own login in this organisation (App Store 5.1.1(v), Google Play's account deletion policy, the DPDP Act's right to erasure; ED-80). Needs the password and, when the login has two-factor authentication, a current TOTP code (re-authentication: wrong values are `403 reauth-failed`, throttled like the sign-in). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in the control-plane security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. A browser session also gets its cookie cleared; the phone deletes its tokens. The mail holds a link to cancel before the erasure (`POST /v1/auth/account-deletion/cancel`). With `all_organisations`, each other login of the same email (the ones `GET /v1/auth/organisations` lists) gets a confirmation link by mail; none is named in this organisation's audit log. Administrators are notified (`user.account_deleted`). No `Idempotency-Key` (the password is in the body); sending it again after success is `401` (signed out).
+         */
+        post: operations["deleteMyAccount"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5084,9 +5148,43 @@ export interface paths {
          * Update a user and role assignments
          * @description `role_assignments`, when present, replaces the full set. The last active `tenant_admin` cannot be removed or disabled (409).
          *
-         *     Requires permission `user:manage`.
+         *     Requires permission `user:manage`. While the user's account is being deleted (ED-80) the status and the email cannot change (`409`): cancel the deletion first.
          */
         patch: operations["updateUser"];
+        trace?: never;
+    };
+    "/v1/users/{id}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A user's scheduled deletion
+         * @description The login's scheduled deletion (ED-80): who asked (the person or an Administrator), when, and when its personal data is erased. `404` when none is scheduled.
+         *
+         *     Requires permission `user:read`.
+         */
+        get: operations["getUserDeletion"];
+        put?: never;
+        /**
+         * Delete a user's account
+         * @description An Administrator deletes another person's login (ED-80; Users > person > Delete account). The login is switched off at once: the user becomes `disabled`, every browser session and phone sign-in is revoked (the phone's next request is `401 device-signed-out`), every API key the login created is revoked. After `ACCOUNT_DELETION_GRACE_DAYS` (default 7) the scheduler erases the person's personal data exactly like a data-subject erasure (ED-62): name, email address, phone, employee number, department, job title and notes are replaced ("Erased person"), the sign-in rows, notifications, saved views and the person's own files are deleted, and every full data export archive of the organisation is deleted (each one contains the person). Kept, without the person's details: custody and asset history (items still checked out stay recorded under "Erased person"), stocktakes, repairs, loans and the audit log, whose entries name the login only by its id. Audited in the organisation (`user.deletion_requested`, ids and counts only) and in the control-plane security log; the person gets a mail. The organisation's only active Administrator is refused (`409 last-administrator`): make someone else Administrator first, or ask support to delete the organisation. The person's mail has no cancel link; an Administrator cancels with `DELETE /v1/users/{id}/deletion` before the erasure. Not for your own account (`409`: use `POST /v1/auth/me/deletion`), nor for a user who holds permissions you lack (`403`), nor for an invitation never taken up (`409`: revoke the invitation). While it is scheduled, `PATCH /v1/users/{id}` cannot change the status or the email (`409`).
+         *
+         *     Requires permission `user:manage`.
+         */
+        post: operations["deleteUserAccount"];
+        /**
+         * Cancel a user's deletion
+         * @description Cancels an Administrator's deletion before the erasure (ED-80): the login is switched on again with its earlier status (sessions and API keys revoked stay revoked). A deletion the person asked for themselves is `409`: only they can cancel it, with the link in their mail. Audited (`user.deletion_cancelled`).
+         *
+         *     Requires permission `user:manage`.
+         */
+        delete: operations["cancelUserDeletion"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/users/{id}/invitation": {
@@ -11867,6 +11965,109 @@ export interface components {
              */
             outcome: string;
         };
+        AccountDeletionPreview: {
+            /** @description The caller is the only active Administrator of this organisation: `POST /v1/auth/me/deletion` answers `409 last-administrator`. */
+            last_administrator: boolean;
+            /** @description The login has two-factor authentication: send `totp_code` with the password. */
+            mfa_required: boolean;
+            /** @description Items still checked out to the person linked to the login. Allowed: the custody stays recorded under "Erased person" and the Administrators are told. */
+            items_checked_out: number;
+            /** @description Days between the switch-off and the erasure (`ACCOUNT_DELETION_GRACE_DAYS` (default 7)); the person can cancel meanwhile with the link in the mail. */
+            grace_days: number;
+            /** @description The logins of the same email in other organisations that `all_organisations` would reach (the organisations `GET /v1/auth/organisations` lists), by name. Empty on an organisation's own hostname. */
+            other_organisations: {
+                /** @description The organisation's short name. */
+                slug: string;
+                name: string;
+                /** @description The login is that organisation's only active Administrator: its confirmation link would be refused, so none is sent. */
+                last_administrator: boolean;
+            }[];
+        };
+        AccountDeletionRequest: {
+            /** @description The login's current password (re-authentication). */
+            password: string;
+            /** @description A current TOTP code; required when the login has two-factor authentication (`422` at `/totp_code` without it). */
+            totp_code?: string;
+            /**
+             * @description Also delete the logins of the same email in other organisations: each gets a confirmation link by mail, and nothing changes there until it is used (with that login's own second factor, if it has one).
+             * @default false
+             */
+            all_organisations?: boolean;
+        };
+        AccountDeletionResult: {
+            /** @enum {string} */
+            status: "scheduled";
+            /**
+             * Format: date-time
+             * @description When the scheduler erases the personal data (within the hour after). Until then the person can cancel with the link in the mail.
+             */
+            erase_after: string;
+            items_checked_out: number;
+            /** @description For `all_organisations`: what happened for each other login. Empty otherwise. */
+            other_organisations: {
+                slug: string;
+                name: string;
+                /**
+                 * @description `confirmation_sent`: a link was mailed; `last_administrator`: nothing was sent, the login is that organisation's only active Administrator.
+                 * @enum {string}
+                 */
+                outcome: "confirmation_sent" | "last_administrator";
+            }[];
+        };
+        AccountDeletionConfirmRequest: {
+            /** @description The token of the confirmation link in the mail. */
+            token: string;
+            /**
+             * @description With `code`: answers an `mfa_required` step with that login's own second factor.
+             * @enum {string}
+             */
+            method?: "totp" | "recovery_code";
+            /** @description A TOTP code or a recovery code of that login. Sent with `method`, or not at all. */
+            code?: string;
+        };
+        AccountDeletionConfirmResponse: {
+            /** @enum {string} */
+            status: "scheduled" | "mfa_required";
+            /**
+             * Format: date-time
+             * @description For `scheduled`: when the personal data is erased.
+             */
+            erase_after?: string;
+            /** @description For `scheduled`: the organisation whose login was deleted. */
+            organisation?: {
+                name: string;
+            };
+            /** @description For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet. */
+            mfa?: {
+                methods: ("totp" | "recovery_code")[];
+            };
+        };
+        AccountDeletionCancelRequest: {
+            /** @description The token of the cancel link in the mail. */
+            token: string;
+        };
+        AccountDeletionCancelResponse: {
+            /** @enum {string} */
+            status: "cancelled";
+            organisation: {
+                name: string;
+            };
+        };
+        AccountDeletionStatus: {
+            /** @enum {string} */
+            status: "scheduled";
+            /**
+             * @description `self`: the person asked (only they can cancel, with the link in their mail); `administrator`: an Administrator deleted the account (an Administrator cancels with `DELETE`).
+             * @enum {string}
+             */
+            requested_by: "self" | "administrator";
+            /** Format: date-time */
+            requested_at: string;
+            /** Format: date-time */
+            erase_after: string;
+            /** @description Items checked out to the person when the deletion was asked for. */
+            items_checked_out: number;
+        };
     };
     responses: {
         /** @description Malformed request (bad JSON, bad query parameter, invalid cursor). Codes: `bad-request`, `idempotency-key-required`, `idempotency-key-invalid`. */
@@ -16923,6 +17124,313 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    cancelAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "tok_from_the_email_link_example_only"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AccountDeletionCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Cancelled. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "cancelled",
+                     *       "organisation": {
+                     *         "name": "Example"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AccountDeletionCancelResponse"];
+                };
+            };
+            /** @description Malformed request. Codes: `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/bad-request",
+                     *       "title": "bad request",
+                     *       "status": 400,
+                     *       "code": "bad-request",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown or used link, or the account was already erased or the deletion cancelled. Codes: `token-invalid`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/token-invalid",
+                     *       "title": "token invalid",
+                     *       "status": 404,
+                     *       "code": "token-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too late: the erasure time has passed. Codes: `token-expired`. */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/token-expired",
+                     *       "title": "token expired",
+                     *       "status": 410,
+                     *       "code": "token-expired",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    confirmAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "tok_from_the_email_link_example_only"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AccountDeletionConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Deleted (switched off, erasure scheduled), or the login's second factor is needed. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "scheduled",
+                     *       "erase_after": "2026-12-08T09:30:00Z",
+                     *       "organisation": {
+                     *         "name": "Example"
+                     *       },
+                     *       "mfa": {
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AccountDeletionConfirmResponse"];
+                };
+            };
+            /** @description Malformed request. Codes: `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/bad-request",
+                     *       "title": "bad request",
+                     *       "status": 400,
+                     *       "code": "bad-request",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown or used link, or the login is no longer active. Codes: `token-invalid`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/token-invalid",
+                     *       "title": "token invalid",
+                     *       "status": 404,
+                     *       "code": "token-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The login is the organisation's only active Administrator: make someone else Administrator first, or ask support to delete the organisation. Codes: `last-administrator`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/last-administrator",
+                     *       "title": "last administrator",
+                     *       "status": 409,
+                     *       "code": "last-administrator",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The link expired; ask again from the other organisation. Codes: `token-expired`. */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/token-expired",
+                     *       "title": "token expired",
+                     *       "status": 410,
+                     *       "code": "token-expired",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed body, or the login's code is wrong or was already used. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getInvitation: {
         parameters: {
             query?: never;
@@ -17553,6 +18061,200 @@ export interface operations {
             };
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getMyAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What a deletion would do. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "last_administrator": true,
+                     *       "mfa_required": true,
+                     *       "items_checked_out": 1,
+                     *       "grace_days": 14,
+                     *       "other_organisations": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Example",
+                     *           "last_administrator": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AccountDeletionPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Needs a signed-in person (browser session or phone), not an API key, and a full session. Codes: `forbidden`, `mfa-enrolment-required`, `tenant-inactive`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteMyAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "password": "correct horse battery staple",
+                 *       "totp_code": "123456",
+                 *       "all_organisations": false
+                 *     }
+                 */
+                "application/json": components["schemas"]["AccountDeletionRequest"];
+            };
+        };
+        responses: {
+            /** @description The login is switched off and its erasure scheduled; a browser session gets its cookie cleared. */
+            202: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SetCookie"];
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "scheduled",
+                     *       "erase_after": "2026-12-08T09:30:00Z",
+                     *       "items_checked_out": 1,
+                     *       "other_organisations": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Example",
+                     *           "outcome": "confirmation_sent"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AccountDeletionResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Not a signed-in person (an API key), a bad CSRF token, a limited session, a suspended organisation, or the password or TOTP code is wrong (`reauth-failed`, counted like a failed sign-in). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `reauth-failed`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The login is the organisation's only active Administrator: make someone else Administrator first, or ask support to delete the organisation. Codes: `last-administrator`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/last-administrator",
+                     *       "title": "last administrator",
+                     *       "status": 409,
+                     *       "code": "last-administrator",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No password, or no `totp_code` for a login with two-factor authentication (pointer `/totp_code`). Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     disableMfa: {
@@ -40910,6 +41612,186 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             426: components["responses"]["AppUpdateRequired"];
             428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getUserDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scheduled deletion. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "scheduled",
+                     *       "requested_by": "self",
+                     *       "requested_at": "2026-12-08T09:30:00Z",
+                     *       "erase_after": "2026-12-08T09:30:00Z",
+                     *       "items_checked_out": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AccountDeletionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteUserAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The login is switched off and its erasure scheduled. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "scheduled",
+                     *       "requested_by": "self",
+                     *       "requested_at": "2026-12-08T09:30:00Z",
+                     *       "erase_after": "2026-12-08T09:30:00Z",
+                     *       "items_checked_out": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AccountDeletionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The user is the organisation's only active Administrator (`last-administrator`), it is your own account, the account is already being deleted, or it was never taken up (`conflict`). Codes: `last-administrator`, `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/last-administrator",
+                     *       "title": "last administrator",
+                     *       "status": 409,
+                     *       "code": "last-administrator",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    cancelUserDeletion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description No such user, or no deletion is scheduled. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The person asked for this deletion themselves. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };

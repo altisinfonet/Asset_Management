@@ -30,6 +30,7 @@ import { auditMessages } from './audit';
 import { webhooksMessages } from './webhooks';
 import { apiKeysMessages } from './api-keys';
 import { planMessages } from './plan';
+import { accountDeletionMessages } from './account-deletion';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -602,6 +603,7 @@ export const en = {
   ...webhooksMessages,
   ...apiKeysMessages,
   ...planMessages,
+  ...accountDeletionMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

@@ -44,7 +44,7 @@ export type MobileSwitchResponseDto =
   { status: 'authenticated'; tokens: MobileTokenResponse } | MfaStep;
 
 /** A login of the caller's email in another organisation that a switch may reach. */
-interface Target {
+export interface ReachableLogin {
   tenantId: string;
   userId: string;
   slug: string;
@@ -114,6 +114,21 @@ export class OrganisationSwitchService {
     }
     others.sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
     return { data: [current, ...others] };
+  }
+
+  /**
+   * ED-80 ("Delete my account", all my logins): the logins of the caller's email in OTHER organisations that a
+   * switch could reach (the same rules: active, taken up, not locked, organisation active), by name. None on an
+   * organisation's own hostname.
+   */
+  async reachableLogins(auth: AuthContext, client: ClientInfo): Promise<ReachableLogin[]> {
+    if (this.hostSlug(client)) return [];
+    const out: ReachableLogin[] = [];
+    for (const candidate of await this.candidates(auth)) {
+      const target = await this.reachable(candidate);
+      if (target) out.push(target);
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
   }
 
   // ---------------------------------------------------------------------------------- switch
@@ -229,7 +244,11 @@ export class OrganisationSwitchService {
    * The target of a switch, or `404` (no login there, disabled, never taken up, locked, organisation
    * suspended or unknown: all look the same). `409` for the organisation the caller is already in.
    */
-  private async resolve(auth: AuthContext, slug: string, client: ClientInfo): Promise<Target> {
+  private async resolve(
+    auth: AuthContext,
+    slug: string,
+    client: ClientInfo,
+  ): Promise<ReachableLogin> {
     if (this.hostSlug(client)) {
       throw problem.forbidden(
         "Switching organisation is not available on an organisation's own web address. Use the main address.",
@@ -260,7 +279,7 @@ export class OrganisationSwitchService {
   }
 
   /** The login, if a switch may reach it (see the class comment), with what the list shows. */
-  private async reachable(c: LoginCandidate): Promise<Target | null> {
+  private async reachable(c: LoginCandidate): Promise<ReachableLogin | null> {
     if (c.tenantStatus !== 'active') return null;
     try {
       await this.controlPlane.assertTenantActive(c.tenantId);
@@ -304,7 +323,7 @@ export class OrganisationSwitchService {
    */
   private async enter<C extends { sessionId: string }>(
     auth: AuthContext,
-    target: Target,
+    target: ReachableLogin,
     body: SwitchOrganisationBody,
     client: ClientInfo,
     create: (trx: Tx, mfaVerified: boolean) => Promise<C>,
@@ -397,7 +416,7 @@ export class OrganisationSwitchService {
   /** The source's half: its sign-in ends, its audit log says so (without naming where the person went). */
   private async leave(
     auth: AuthContext,
-    target: Target,
+    target: ReachableLogin,
     kind: 'browser' | 'mobile',
     client: ClientInfo,
   ): Promise<void> {

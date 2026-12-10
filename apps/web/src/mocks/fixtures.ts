@@ -107,6 +107,16 @@ export const MOCK_INVITATIONS = {
 /** The organisation of `MOCK_INVITATIONS.owner`: brand new, so its set-up guide is open. */
 export const MOCK_FRESH_TENANT = 'Riverside School';
 
+/** M6-MOBL-02 (ED-80): the links of the account deletion mails (`/account-deletion/confirm|cancel?token=`). */
+export const MOCK_DELETION_TOKENS = {
+  /** Globex's login of the multi-organisation account: asks for its code (123456), then deletes it. */
+  confirm: 'del-confirm',
+  confirmExpired: 'del-confirm-expired',
+  confirmLastAdmin: 'del-confirm-last-admin',
+  cancel: 'del-cancel',
+  cancelExpired: 'del-cancel-expired',
+} as const;
+
 export const MOCK_RESET_TOKENS = {
   valid: 'reset-valid',
   expired: 'reset-expired',

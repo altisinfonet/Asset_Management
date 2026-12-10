@@ -25,6 +25,15 @@ export const routes = {
   mfaEnrol: (next?: string) =>
     next && next !== '/' ? `/mfa/enroll?next=${encodeURIComponent(next)}` : '/mfa/enroll',
   security: '/account/security',
+  /** M6-MOBL-02 (ED-80): Account > Delete account, and the public pages around it. */
+  deleteAccount: '/account/delete',
+  accountDeleted: '/account-deleted',
+  /** Public: how to delete an account (Google Play's web link; draft text for the lawyer). */
+  deleteAccountInfo: '/delete-account',
+  accountDeletionConfirm: (token: string) =>
+    `/account-deletion/confirm?token=${encodeURIComponent(token)}`,
+  accountDeletionCancel: (token: string) =>
+    `/account-deletion/cancel?token=${encodeURIComponent(token)}`,
   dashboard: '/',
   assets: '/assets',
   assetView: (id: string, tab?: string) =>

@@ -56,6 +56,8 @@ export interface MockState {
    * request of a session answer `403 tenant-inactive` (the session is kept). Set by the e2e tests.
    */
   suspended?: boolean;
+  /** ED-80: accounts that deleted themselves ("Delete my account"): they cannot sign in any more. */
+  deletedAccounts?: string[];
 }
 
 const KEY = 'at-mock-state';
@@ -293,7 +295,7 @@ export function findUser(email: string): MockUser | undefined {
   const state = loadState();
   const key = email.trim().toLowerCase();
   const base = state.users[key] ?? SEED_USERS[key];
-  if (!base) return undefined;
+  if (!base || state.deletedAccounts?.includes(key)) return undefined;
   const mfa = !state.mfaDisabled.includes(key) && (base.mfa || state.mfaEnrolled.includes(key));
   return { ...base, mfa };
 }

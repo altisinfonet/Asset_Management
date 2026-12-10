@@ -1876,6 +1876,7 @@ model user_account {
   stocktake_item_stocktake_item_tenant_id_flagged_byTouser_account  stocktake_item[]          @relation("stocktake_item_tenant_id_flagged_byTouser_account")
   stocktake_item_stocktake_item_tenant_id_resolved_byTouser_account stocktake_item[]          @relation("stocktake_item_tenant_id_resolved_byTouser_account")
   tenant                                                            tenant                    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  account_deletion                                                  account_deletion?
   credential                                                        credential?
   external_identity                                                 external_identity[]
   login_identity                                                    login_identity?
@@ -1987,6 +1988,32 @@ model webhook_endpoint {
   @@unique([tenant_id, id])
   @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "webhook_endpoint_tenant_created_idx")
   @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model account_deletion {
+  id                   String           @id @db.Uuid
+  tenant_id            String           @db.Uuid
+  user_id              String           @db.Uuid
+  group_id             String           @db.Uuid
+  status               String
+  requested_by         String
+  requested_by_user_id String?          @db.Uuid
+  previous_status      String?
+  token_hash           Bytes?           @unique
+  token_expires_at     DateTime?        @db.Timestamptz(6)
+  items_checked_out    Int              @default(0)
+  created_at           DateTime         @default(now()) @db.Timestamptz(6)
+  confirmed_at         DateTime?        @db.Timestamptz(6)
+  erase_after          DateTime?        @db.Timestamptz(6)
+  cancelled_at         DateTime?        @db.Timestamptz(6)
+  tenant_directory     tenant_directory @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
+  user_account         user_account     @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, user_id], map: "account_deletion_open_idx", where: raw("(status = ANY (ARRAY['awaiting_confirmation'::text, 'scheduled'::text]))"))
+  @@index([erase_after], map: "account_deletion_due_idx", where: raw("(status = 'scheduled'::text)"))
+  @@schema("identity")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -2438,6 +2465,7 @@ model tenant_directory {
   status               String                 @default("active")
   cell                 String                 @default("us-1")
   created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  account_deletion     account_deletion[]
   billing_subscription billing_subscription[]
   tenant_api_limit     tenant_api_limit?
   tenant               tenant                 @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)

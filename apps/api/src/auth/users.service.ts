@@ -567,6 +567,22 @@ export class UsersService {
         assertIfMatch(ifMatch, user.version);
         const before = await loadGrants(trx, id);
         this.assertManageable(auth, before);
+        // ED-80: a login being deleted keeps its status and address until it is erased or the deletion is cancelled
+        if (
+          (body.status !== undefined && body.status !== user.status) ||
+          (email !== undefined && email !== lowerEmail(user.email))
+        ) {
+          const deleting = await this.identity.tx((itx) =>
+            itx.account_deletion.count({
+              where: { tenant_id: auth.tenantId, user_id: id, status: 'scheduled' },
+            }),
+          );
+          if (deleting > 0) {
+            throw problem.conflict(
+              'This account is being deleted. Cancel the deletion first (DELETE /v1/users/{id}/deletion).',
+            );
+          }
+        }
 
         let revokeSessions = false;
         let roleChanged = false;

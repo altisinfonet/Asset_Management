@@ -183,6 +183,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/registry/api.ts'],
   },
   {
+    operationId: 'cancelAccountDeletion',
+    method: 'POST',
+    path: '/v1/auth/account-deletion/cancel',
+    usedIn: ['lib/auth/auth-api.ts'],
+  },
+  {
     operationId: 'cancelImport',
     method: 'POST',
     path: '/v1/imports/{id}/cancel',
@@ -205,6 +211,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/stocktakes/{id}/cancel',
     usedIn: ['lib/stocktakes/api.ts'],
+  },
+  {
+    operationId: 'cancelUserDeletion',
+    method: 'DELETE',
+    path: '/v1/users/{id}/deletion',
+    usedIn: ['lib/registry/api.ts'],
   },
   {
     operationId: 'checkAssetReceiptSerials',
@@ -283,6 +295,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/stocktakes/{id}/complete',
     usedIn: ['lib/stocktakes/api.ts'],
+  },
+  {
+    operationId: 'confirmAccountDeletion',
+    method: 'POST',
+    path: '/v1/auth/account-deletion/confirm',
+    usedIn: ['lib/auth/auth-api.ts'],
   },
   {
     operationId: 'confirmMfaEnrolment',
@@ -513,10 +531,22 @@ export const UI_ACTIONS = [
     usedIn: ['lib/snipeit/api.ts'],
   },
   {
+    operationId: 'deleteMyAccount',
+    method: 'POST',
+    path: '/v1/auth/me/deletion',
+    usedIn: ['lib/auth/auth-api.ts'],
+  },
+  {
     operationId: 'deleteSavedView',
     method: 'DELETE',
     path: '/v1/saved-views/{id}',
     usedIn: ['lib/views/api.ts'],
+  },
+  {
+    operationId: 'deleteUserAccount',
+    method: 'POST',
+    path: '/v1/users/{id}/deletion',
+    usedIn: ['lib/registry/api.ts'],
   },
   {
     operationId: 'deleteWebhookEndpoint',
@@ -795,6 +825,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/stock/model-stock.ts'],
   },
   {
+    operationId: 'getMyAccountDeletion',
+    method: 'GET',
+    path: '/v1/auth/me/deletion',
+    usedIn: ['lib/auth/auth-api.ts'],
+  },
+  {
     operationId: 'getNewOrganisationStep',
     method: 'GET',
     path: '/v1/auth/new-organisation',
@@ -900,6 +936,12 @@ export const UI_ACTIONS = [
     operationId: 'getUser',
     method: 'GET',
     path: '/v1/users/{id}',
+    usedIn: ['lib/registry/api.ts'],
+  },
+  {
+    operationId: 'getUserDeletion',
+    method: 'GET',
+    path: '/v1/users/{id}/deletion',
     usedIn: ['lib/registry/api.ts'],
   },
   {

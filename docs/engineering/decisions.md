@@ -79,6 +79,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-76 | The complete API (0.5.5, M5-API-03..05, AUDIT B.74): the UI-API parity gate derives the web's actions from its typed-client calls (manifest `apps/web/src/lib/ui-actions.ts`, `scripts/ci/ui-api-parity.mjs` in the CI `check` job); every operation gets a generated example request and answer, a curl sample and every problem code a fix (`[M5-API-DOCS]` in gen.mjs); developer docs in `docs/developers/` (one home) with guide 20 as the entry for administrators; generated error catalogue, Postman collection (v2.1) and a self-contained HTML reference (Redocly, not published); the api-client publish-ready with an `apiKey` option (not published); a deprecation policy from 0.5.5 (12 months; 6 months from 2026-12-10); the conformance suite walks every operation from the contract's metadata with an explicit exemption list; six founder questions | M5 | no migration; contract: examples, `x-codeSamples`, `x-problem-codes.*.fix`, `info`, `listImportRows` limit 1-500; API.md, api-client; guide 20 |
 | ED-77 | Plans and entitlements (unreleased, in 0.6.1; M6-BILL-02/04/05, AUDIT B.77): one plan table in code (Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000 by agreement; no row = Free, no unlimited plan; every module on every plan; site limits from Starter; SAML Enterprise or the Pro add-on; API 60/120/600), a plan row per organisation in `identity.tenant_plan` (no row = Free), the Free limits after a contract's end and grace, the active-asset meter (retired, disposed, archived never count) enforced in the transaction of every write that adds (never reads, export, check-in, retiring, archiving), `403 plan-limit-reached` / `plan-feature`, module flags (`@PlanModule`, `x-plan-module`), the operator's Plan action and daily contract job, the fake payment provider (dev and tests only) | M6 | migration 0510; contract `[M6-PLANS]`; settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`, `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS` |
 | ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan; from 2026-12-10 no customer request for approval, only the operator can allow one more), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport. **Amended 2026-12-09 (founder):** two steps (the person, then after the link "Create your organisation" with the invitations of the email first), 7 days to finish, "Create an organisation" in the user menu (the current login's password hash copied, then a switch, ED-59). **Amended 2026-12-09 (founder), in 0.6.2:** signing in with a pending sign-up's email and password (no login matched) asks to confirm the email first, then shows Create your organisation with a 30-minute token; the same 401, cost and lockout otherwise; `/signup/resume` removed. **Security amendment 2026-12-09 (0.6.2):** signing up again never replaces a waiting sign-up's password; the link's holder confirms it (or sets a new one) before it is used. **Amended 2026-12-10 (founder), in 0.6.2:** a second Free organisation must be paid; no customer request for approval, `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` removed | M6 | migrations 0520, 0540, 0550; contract tag Sign-up, `/v1/auth/new-organisation`; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
+| ED-80 | Delete my account (unreleased, in 0.6.5; M6-MOBL-02, AUDIT B.81): `POST /v1/auth/me/deletion` (password, plus TOTP when enrolled) switches the login off at once (disabled, every session, phone sign-in and API key revoked) and schedules the ED-62 person erasure 7 days later (`account.deletion-erase`, hourly, scheduler, retention role); cancellable from the mailed link (a person's own) or by an Administrator (an Administrator's, `POST`/`DELETE /v1/users/{id}/deletion`); `409 last-administrator` for the only active Administrator; "all my logins" mails a confirmation link to each other login of the email (its own factor asked, no organisation learns about another); Administrators notified of items still checked out; web Account > Delete account, phone Me > Delete my account, public `/delete-account` (draft text for the lawyer) | M6 | migration 0580 (`identity.account_deletion`); contract block `[M6-MOBL-02]` (7 operations, problem code `last-administrator`); env `ACCOUNT_DELETION_GRACE_DAYS`, `ACCOUNT_DELETION_CONFIRM_HOURS`; notification `user.account_deleted`; 8 founder questions |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -3840,3 +3841,118 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   8. **Subscriptions run 10 years** (120 monthly or 10 yearly charges) and then complete (the plan then ends like a
      cancellation). Founder question, recommendation: fine for the launch.
 - **Milestone.** M6 (unreleased, in 0.6.3).
+
+## ED-80. Delete my account: switched off at once, erased after 7 days by the scheduler, cancellable from the mail, the last Administrator refused
+
+- **Context** (M6-MOBL-02, store readiness row 2; client requirements item 11). Apple 5.1.1(v) requires an app with
+  accounts to let a person start deleting their account inside the app; Google Play requires a public web page where
+  deletion can be requested; India's DPDP Act gives a right to erasure. ED-62 built the erasure of a person (CLI
+  `person:erase`, as the retention role `app_retention`), but nothing let a person ask for it, and an Administrator
+  could only disable and archive a login. A login is per organisation (ED-59): the same email can have logins in
+  several organisations, which must not learn about each other.
+- **Decision** (unreleased, in 0.6.5).
+  - **What a deletion does, at once** (one transaction of the organisation; the sign-in rows last, ED-61): the user is
+    `disabled` (not archived: the address stays taken until the erasure), its email lookup `disabled`, every browser
+    session and phone sign-in revoked (the phone's next request is `401 device-signed-out`), every API key it created
+    revoked (and its lookup row deleted), its pending invitations revoked, its password-reset links deleted. A row in
+    the new control-plane table `identity.account_deletion` (ids only: organisation, login, request group, who asked,
+    the earlier status, the items checked out, `erase_after`, the SHA-256 of the mailed link) schedules the erasure
+    `ACCOUNT_DELETION_GRACE_DAYS` (7) later. Audited in the organisation (`user.deletion_requested`: who asked, when it
+    is erased, sessions and keys revoked, items checked out; never a name or address) and in the control-plane security
+    log (`other` / `account_deletion_requested`). The person gets a mail (`auth.account-deletion-scheduled`).
+  - **The erasure** is exactly ED-62's person erasure, run by the **scheduler** every hour (`account.deletion-erase`, a
+    system job of the scheduler role on its own short-lived retention pool; without `RETENTION_DATABASE_URL` it logs
+    and does nothing): name, email, phone, employee number, department, job title and notes replaced ("Erased person"),
+    the sign-in rows, notifications, saved views, role assignments, the person's files and every full data export
+    archive of the organisation deleted, custody, history, stocktakes, repairs, loans and the audit log kept (they hold
+    ids, which now resolve to "Erased person"; the audit log's `actor_name` shows the pseudonym, ED-73). The login's
+    `account_deletion` rows go in the same transaction, `identity.operator_audit` keeps the record
+    (`operator.person.erased` with `via: account_deletion`). A refusal (a full data export running, the organisation
+    being purged) leaves the row for the next hour. `erasePerson` was split into a core shared by the CLI and the job;
+    a login without a person record is erased too.
+  - **The person** (`GET /v1/auth/me/deletion`, `POST /v1/auth/me/deletion`; self-service: a browser session or the
+    phone, never an API key; a full session). The preview says whether the caller is the only active Administrator,
+    whether a TOTP code is needed, the items checked out, the grace and the other organisations. The request needs the
+    **password and, when the login has MFA, a current TOTP code** (the re-authentication is the recent-auth check; a
+    wrong value is `403 reauth-failed`, counted on the sign-in lockout; a missing code is `422` at `/totp_code`). No
+    `Idempotency-Key` (the password is in the body). A browser session gets its cookie cleared in the answer.
+  - **Cancel** (`POST /v1/auth/account-deletion/cancel`, public): the mail of a person's own deletion carries a
+    single-use link valid until the erasure; it switches the login on again with its earlier status (sessions and API
+    keys stay revoked). An **Administrator's** deletion has no such link: an Administrator cancels it
+    (`DELETE /v1/users/{id}/deletion`); a deletion the person asked for cannot be cancelled by an Administrator
+    (`409`), and while one is scheduled `PATCH /v1/users/{id}` cannot change the status or email (`409`).
+  - **"All my logins with this email"** (`all_organisations`): each other login of the same email that a switch could
+    reach (ED-59's rules: active, taken up, not locked, organisation active; none on an organisation's own hostname)
+    gets a **confirmation link by mail** (`auth.account-deletion-confirm`, `ACCOUNT_DELETION_CONFIRM_HOURS`, 72) and a
+    row `awaiting_confirmation`; **nothing changes there until the link is used** (`POST
+    /v1/auth/account-deletion/confirm`, public), and that login's own second factor is asked when it has one
+    (`mfa_required`, then TOTP or a recovery code, throttled like the sign-in). The mailbox proves the person like a
+    password reset does; the factor of another login is never taken from this one. A login that is the only
+    Administrator there is reported as `last_administrator` and gets no link. **No organisation learns about
+    another**: the requesting organisation's audit row says only `all_organisations: true`; each other organisation's
+    row is written when its link is used; the control-plane security log links them by `group_id` and tenant ids.
+  - **The last Administrator** of an organisation (an organisation-wide `*` role, active) cannot delete their account:
+    `409 last-administrator` (new problem code), before the password is checked, and again inside the transaction;
+    the screens say so up front from the preview and point to Users (make someone else Administrator) and Data export.
+    Organisation self-deletion does not exist (the purge is CLI-only, ED-62): "contact support" (founder question 2).
+  - **Items still checked out** are allowed: the custody stays recorded under "Erased person"; a person's own deletion
+    notifies the Administrators (`user.account_deleted`, holders of `user:manage`, in-app and mail: "<name> deleted
+    their account ... N item(s) are still checked out to them").
+  - **An Administrator deletes another person's account** (`POST /v1/users/{id}/deletion`, `user:manage`; Settings >
+    Users > the person's menu > Delete account): the same switch-off and erasure, the same last-Administrator rule,
+    never one's own account (`409`), never a user holding permissions the caller lacks (`403`), never an invitation
+    nobody took up (`409`: revoke the invitation). The person's mail has no cancel link. `GET /v1/users/{id}/deletion`
+    (`user:read`) shows a scheduled deletion. The existing `DELETE /v1/users/{id}` (disable and archive) is unchanged.
+  - **Web.** Account > Security has a "Delete my account" section leading to **Account > Delete account**
+    (`/account/delete`): what is deleted, what is kept, when; the items checked out; the last-Administrator refusal;
+    password, the authenticator code when needed, "all my logins" with the other organisations' names, the email typed
+    as the final confirmation. Afterwards a full page load to the public **"Your account is being deleted"**
+    (`/account-deleted`). The mailed links open `/account-deletion/confirm` and `/account-deletion/cancel` (public).
+  - **Phone.** Me has a **Delete my account** row (above Sign out) opening a bottom sheet like Switch organisation: the
+    same explanation, the refusal, password and code, "all my logins" (a switch); never queued (it needs an answer:
+    "Deleting your account needs a connection"), and it waits while the retry queue holds anything (those actions
+    would be lost with the sign-in; "Open the queue"). After the result the person taps Done and the phone signs out
+    locally (the server already ended the sign-in). About has **Deleting your account**, opening the public page
+    (`expo.extra.links.deleteAccount`, else `<server>/delete-account`).
+  - **The public page** `/delete-account` (no sign-in, no API call; linked from the sign-in page, the phone's Me and the
+    "being deleted" page): how (in the app, on the web, by email to support), what is deleted and kept, the timing.
+    Its texts are a **draft for the lawyer** (marked in the source and on the page). The final public URL will be on the
+    marketing site (`assettrack.com/delete-account`, F-03); until then this page is the store link.
+- **Rationale.** Switching off at once satisfies the person and the stores immediately and stops any further use;
+  erasing a few days later makes a mistaken or malicious deletion (a stolen session still needs the password and code)
+  recoverable, and keeps the erasure in the one role and process that may delete (ED-62: the api has no retention
+  credentials). The confirmation link per other organisation keeps the organisations apart and asks each login's own
+  factor, as ED-59 does. Refusing the last Administrator keeps every organisation manageable.
+- **Consequences.** Migration 0580 (`identity.account_deletion`; grants: `app_identity` all, `app_retention` select and
+  delete; the role audit, the purge's table list and the isolation harness know it). Settings
+  `ACCOUNT_DELETION_GRACE_DAYS` (7), `ACCOUNT_DELETION_CONFIRM_HOURS` (72). Job `account.deletion-erase` (hourly,
+  scheduler). Contract block `[M6-MOBL-02]`: seven operations (332 in all), schemas `AccountDeletionPreview`,
+  `AccountDeletionRequest`, `AccountDeletionResult`, `AccountDeletionConfirmRequest`/`Response`,
+  `AccountDeletionCancelRequest`/`Response`, `AccountDeletionStatus`, the problem code `last-administrator`; the
+  notification type `user.account_deleted`; mail templates `auth.account-deletion-scheduled` and
+  `auth.account-deletion-confirm`. Threat model T-AUTH-14. Store readiness row 2. User guide 23. Tests: AUDIT B.81.
+- **Founder questions** (each with a recommendation; built as recommended):
+  1. **Grace before the erasure: 7 days**, the account switched off at once, cancellable by the person from the mail
+     (and by an Administrator for an Administrator's deletion). Founder question, recommendation: keep 7 days; the
+     lawyer confirms that "within 30 days" in the privacy policy covers it (the client requirement mentions 30 days).
+  2. **The last Administrator and closing an organisation.** There is no self-service deletion of an organisation
+     (the purge is ours, ED-62). Founder question, recommendation: "contact support" for now (support exports and
+     purges after confirming with the person); build "Delete this organisation" in Settings > Organisation later
+     (export offered first, suspended at once, purged after 30 days).
+  3. **A person's erasure deletes the organisation's existing full data export archives** (each contains the person;
+     ED-62). Founder question, recommendation: keep (the Administrators can export again); the lawyer confirms.
+  4. **The Administrators' notification names the person** ("<name> deleted their account") and stays in their
+     notifications after the erasure, like the text of old audit diffs (ED-62). Founder question, recommendation: keep
+     (it is the organisation's own record of who must return items); revisit if the lawyer asks for scrubbing.
+  5. **Support mailbox and public URL.** The page uses `support@assettrack.com` as a placeholder. Founder question,
+     recommendation: name the mailbox (F-27), publish the final page at `assettrack.com/delete-account` (F-03) with
+     the lawyer's text (F-11, F-31), then set `expo.extra.links.deleteAccount` and the Play Console's deletion URL.
+  6. **Who may delete.** Most accounts belong to an organisation (a school or company), which keeps its business
+     records. Founder question, recommendation: let the person delete their own login (the stores require it) and keep
+     the organisation's records under the pseudonym, as built; the lawyer confirms the roles (data fiduciary versus
+     processor) in the privacy policy.
+  7. **The confirmation link of another organisation works 72 hours.** Founder question, recommendation: keep.
+  8. **Backups.** Erased data remains in database backups until they expire. Founder question, recommendation: state
+     the backup retention in the privacy policy (the lawyer's text) and never restore an erased person from a backup
+     (the runbook says so when restores are built, M6-MON-03).
+- **Milestone.** M6 (unreleased, in 0.6.5).

@@ -9,7 +9,8 @@ export const erasedEmail = (userId: string) => `erased-${userId}@erased.invalid`
 
 export interface ErasePersonResult {
   tenantId: string;
-  personId: string;
+  /** Null when a login had no person record (ED-80: an account deleted by its owner or an Administrator). */
+  personId: string | null;
   userId: string | null;
   /** Rows deleted per table; tables with none are left out. */
   deleted: Record<string, number>;
@@ -18,13 +19,30 @@ export interface ErasePersonResult {
 }
 
 interface Target {
-  personId: string;
+  personId: string | null;
   userId: string | null;
   /** lower-cased addresses the control-plane security log may name (user and person email). */
   emails: string[];
 }
 
+type Deps = { retention: TenancyService; storage: StorageAdapter };
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function emailsOf(
+  trx: Tx,
+  personEmail: string | null,
+  userId: string | null,
+): Promise<string[]> {
+  const emails = new Set<string>();
+  if (personEmail) emails.add(personEmail.toLowerCase());
+  if (userId) {
+    const [user] = await trx.$queryRaw<Array<{ email: string }>>`
+      select email from app.user_account where id = ${userId}::uuid`;
+    if (user) emails.add(user.email.toLowerCase());
+  }
+  return [...emails];
+}
 
 async function findTarget(trx: Tx, who: string): Promise<Target | null> {
   const byId = UUID.test(who);
@@ -39,14 +57,25 @@ async function findTarget(trx: Tx, who: string): Promise<Target | null> {
          order by (p.archived_at is null) desc, p.created_at desc
          limit 1`;
   if (!person) return null;
-  const emails = new Set<string>();
-  if (person.email) emails.add(person.email.toLowerCase());
-  if (person.user_id) {
-    const [user] = await trx.$queryRaw<Array<{ email: string }>>`
-      select email from app.user_account where id = ${person.user_id}::uuid`;
-    if (user) emails.add(user.email.toLowerCase());
-  }
-  return { personId: person.id, userId: person.user_id, emails: [...emails] };
+  return {
+    personId: person.id,
+    userId: person.user_id,
+    emails: await emailsOf(trx, person.email, person.user_id),
+  };
+}
+
+/** ED-80: a login, by its id, and the person linked to it (if any). */
+async function findLoginTarget(trx: Tx, userId: string): Promise<Target | null> {
+  const [user] = await trx.$queryRaw<Array<{ id: string }>>`
+    select id::text as id from app.user_account where id = ${userId}::uuid`;
+  if (!user) return null;
+  const [person] = await trx.$queryRaw<Array<{ id: string; email: string | null }>>`
+    select id::text as id, email from app.person where user_id = ${userId}::uuid limit 1`;
+  return {
+    personId: person?.id ?? null,
+    userId,
+    emails: await emailsOf(trx, person?.email ?? null, userId),
+  };
 }
 
 /** True when `userId` is the organisation's only active administrator (an organisation-wide `*` grant). */
@@ -73,7 +102,7 @@ async function isLastAdministrator(trx: Tx, userId: string): Promise<boolean> {
  * every sign-in row (email lookup, password, MFA factors and codes, sessions and phone tokens, reset, invitation
  * and MFA challenge tokens, external identities), the control-plane security events of this organisation that
  * name the address or the user, notifications and preferences, saved views, role assignments, API keys the
- * person created, invitations, stored Idempotency-Key responses.
+ * person created, invitations, stored Idempotency-Key responses, the login's account deletion rows (ED-80).
  * Anonymised in place (the rows other records point at): the person (name "Erased person", every other
  * personal field emptied, inactive, archived) and the login (address `erased-<id>@erased.invalid`, name, disabled,
  * archived).
@@ -84,14 +113,13 @@ async function isLastAdministrator(trx: Tx, userId: string): Promise<boolean> {
  * organisation's last active administrator (make someone else administrator first).
  */
 export async function erasePerson(
-  deps: { retention: TenancyService; storage: StorageAdapter },
+  deps: Deps,
   input: { slug: string; who: string; confirm: string; actor: RetentionActor },
 ): Promise<ErasePersonResult> {
-  const { retention, storage } = deps;
   if (input.confirm !== input.who) {
     throw new RetentionRefusedError(`Repeat the person to confirm: --confirm ${input.who}`);
   }
-  const directory = await retention.withPreTenantTx((trx) =>
+  const directory = await deps.retention.withPreTenantTx((trx) =>
     trx.tenant_directory.findUnique({
       where: { slug: input.slug },
       select: { tenant_id: true, status: true },
@@ -101,10 +129,50 @@ export async function erasePerson(
   if (directory.status === 'pending_deletion') {
     throw new RetentionRefusedError(`${input.slug} is being purged; nothing to erase separately.`);
   }
-  const tenantId = directory.tenant_id;
+  return eraseTarget(deps, directory.tenant_id, (trx) => findTarget(trx, input.who), {
+    actor: input.actor,
+    missing: `No person ${input.who} in ${input.slug}.`,
+  });
+}
 
+/**
+ * ED-80: the erasure of a deleted account once its grace has passed (the scheduler's `account.deletion-erase` job):
+ * exactly the erasure of {@link erasePerson}, for the login `userId` and the person linked to it (if any). The
+ * login's `identity.account_deletion` rows go in the same transaction; the operator audit row adds
+ * `via: account_deletion`. The login is already disabled, so it is never "the last active administrator".
+ */
+export async function eraseDeletedAccount(
+  deps: Deps,
+  input: { tenantId: string; userId: string; actor: RetentionActor },
+): Promise<ErasePersonResult> {
+  const directory = await deps.retention.withPreTenantTx((trx) =>
+    trx.tenant_directory.findUnique({
+      where: { tenant_id: input.tenantId },
+      select: { status: true },
+    }),
+  );
+  if (!directory) throw new RetentionRefusedError(`No organisation ${input.tenantId}.`);
+  if (directory.status === 'pending_deletion') {
+    throw new RetentionRefusedError(
+      'The organisation is being purged; nothing to erase separately.',
+    );
+  }
+  return eraseTarget(deps, input.tenantId, (trx) => findLoginTarget(trx, input.userId), {
+    actor: input.actor,
+    missing: `No login ${input.userId} in the organisation.`,
+    viaAccountDeletion: true,
+  });
+}
+
+async function eraseTarget(
+  deps: Deps,
+  tenantId: string,
+  find: (trx: Tx) => Promise<Target | null>,
+  opts: { actor: RetentionActor; missing: string; viaAccountDeletion?: boolean },
+): Promise<ErasePersonResult> {
+  const { retention, storage } = deps;
   const found = await retention.withTenantTx({ tenantId }, async (trx) => {
-    const target = await findTarget(trx, input.who);
+    const target = await find(trx);
     if (!target) return null;
     if (target.userId && (await isLastAdministrator(trx, target.userId))) {
       throw new RetentionRefusedError(
@@ -118,17 +186,21 @@ export async function erasePerson(
         'A full data export of the organisation is running. Erase the person when it has finished.',
       );
     }
-    const keys = await trx.$queryRaw<Array<{ key: string }>>`
-      select storage_key as key from app.attachment
-       where entity_type = 'person' and entity_id = ${target.personId}::uuid and storage_key is not null
-      union
-      select thumb_key from app.attachment
-       where entity_type = 'person' and entity_id = ${target.personId}::uuid and thumb_key is not null
-      union
-      select storage_key from app.data_export where storage_key is not null`;
+    const personId = target.personId;
+    const keys = personId
+      ? await trx.$queryRaw<Array<{ key: string }>>`
+          select storage_key as key from app.attachment
+           where entity_type = 'person' and entity_id = ${personId}::uuid and storage_key is not null
+          union
+          select thumb_key from app.attachment
+           where entity_type = 'person' and entity_id = ${personId}::uuid and thumb_key is not null
+          union
+          select storage_key from app.data_export where storage_key is not null`
+      : await trx.$queryRaw<Array<{ key: string }>>`
+          select storage_key as key from app.data_export where storage_key is not null`;
     return { target, keys: keys.map((k) => k.key) };
   });
-  if (!found) throw new RetentionRefusedError(`No person ${input.who} in ${input.slug}.`);
+  if (!found) throw new RetentionRefusedError(opts.missing);
   const { target, keys } = found;
   for (const key of keys) await storage.delete(key);
 
@@ -142,11 +214,13 @@ export async function erasePerson(
       const personId = target.personId;
       // every existing full data export archive of the organisation contains the person: gone, with its row
       count('app.data_export', await trx.$executeRaw`delete from app.data_export`);
-      count(
-        'app.attachment',
-        await trx.$executeRaw`
-          delete from app.attachment where entity_type = 'person' and entity_id = ${personId}::uuid`,
-      );
+      if (personId) {
+        count(
+          'app.attachment',
+          await trx.$executeRaw`
+            delete from app.attachment where entity_type = 'person' and entity_id = ${personId}::uuid`,
+        );
+      }
       const userId = target.userId;
       if (userId) {
         count(
@@ -212,6 +286,13 @@ export async function erasePerson(
              where tenant_id = ${tenantId}::uuid
                and (subject = ${userId} or subject = any (${target.emails}::text[]))`,
         );
+        // ED-80: the login's deletion requests (the operator audit row below keeps the record)
+        count(
+          'identity.account_deletion',
+          await trx.$executeRaw`
+            delete from identity.account_deletion
+             where tenant_id = ${tenantId}::uuid and user_id = ${userId}::uuid`,
+        );
         await trx.$executeRaw`
           update app.user_account
              set email = ${erasedEmail(userId)}, display_name = ${ERASED_NAME}, status = 'disabled',
@@ -219,17 +300,25 @@ export async function erasePerson(
                  mfa_enabled = false, last_login_at = null
            where id = ${userId}::uuid`;
       }
-      await trx.$executeRaw`
-        update app.person
-           set display_name = ${ERASED_NAME}, first_name = null, last_name = null, email = null, phone = null,
-               employee_ref = null, department = null, job_title = null, notes = null, status = 'inactive',
-               archived_at = coalesce(archived_at, now())
-         where id = ${personId}::uuid`;
+      if (personId) {
+        await trx.$executeRaw`
+          update app.person
+             set display_name = ${ERASED_NAME}, first_name = null, last_name = null, email = null, phone = null,
+                 employee_ref = null, department = null, job_title = null, notes = null, status = 'inactive',
+                 archived_at = coalesce(archived_at, now())
+           where id = ${personId}::uuid`;
+      }
+      const detail = {
+        person_id: personId,
+        user_id: userId,
+        deleted: counts,
+        objects: keys.length,
+        ...(opts.viaAccountDeletion ? { via: 'account_deletion' } : {}),
+      };
       await trx.$executeRaw`
         insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, detail)
-        values (${uuidv7()}::uuid, 'operator.person.erased', 'succeeded', ${input.actor.operatorId ?? null}::uuid,
-                ${input.actor.subject.slice(0, 320)}, ${tenantId}::uuid,
-                ${JSON.stringify({ person_id: personId, user_id: userId, deleted: counts, objects: keys.length })}::jsonb)`;
+        values (${uuidv7()}::uuid, 'operator.person.erased', 'succeeded', ${opts.actor.operatorId ?? null}::uuid,
+                ${opts.actor.subject.slice(0, 320)}, ${tenantId}::uuid, ${JSON.stringify(detail)}::jsonb)`;
       return counts;
     },
     { maxWaitMs: 30_000, timeoutMs: 5 * 60_000 },
@@ -279,4 +368,39 @@ async function deleteSignIn(
     case 'external_identity':
       return trx.$executeRaw`delete from identity.external_identity where tenant_id = ${tenantId}::uuid and user_id = ${userId}::uuid`;
   }
+}
+
+/**
+ * ED-80: the scheduler's `account.deletion-erase` job: every login whose deletion's grace has passed is erased
+ * (one organisation transaction each, {@link eraseDeletedAccount}). A refusal (a full data export running, the
+ * organisation being purged) leaves the row for the next run and is reported; other errors propagate (the job
+ * retries). The due rows are read from the control-plane table (no tenant context needed: it holds ids only).
+ */
+export async function eraseDueAccounts(
+  deps: Deps,
+  actor: RetentionActor,
+  now: Date = new Date(),
+): Promise<{ erased: ErasePersonResult[]; refused: Array<{ id: string; reason: string }> }> {
+  const due = await deps.retention.withPreTenantTx(
+    (trx) =>
+      trx.$queryRaw<Array<{ id: string; tenant_id: string; user_id: string }>>`
+      select id::text as id, tenant_id::text as tenant_id, user_id::text as user_id
+        from identity.account_deletion
+       where status = 'scheduled' and erase_after <= ${now}
+       order by erase_after
+       limit 200`,
+  );
+  const erased: ErasePersonResult[] = [];
+  const refused: Array<{ id: string; reason: string }> = [];
+  for (const row of due) {
+    try {
+      erased.push(
+        await eraseDeletedAccount(deps, { tenantId: row.tenant_id, userId: row.user_id, actor }),
+      );
+    } catch (err) {
+      if (!(err instanceof RetentionRefusedError)) throw err;
+      refused.push({ id: row.id, reason: err.message });
+    }
+  }
+  return { erased, refused };
 }

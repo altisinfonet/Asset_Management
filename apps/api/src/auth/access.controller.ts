@@ -23,8 +23,9 @@ import {
 } from '../platform/index.js';
 import { PlanModule } from '../control-plane/index.js';
 import { NoIdempotencyKey, RequirePermission } from './access.js';
+import { AccountDeletionService } from './account-deletion.service.js';
 import { API_KEY_FILTERS, type ApiKeyFilter, ApiKeysService } from './api-keys.service.js';
-import { type AuthContext, CurrentAuth } from './auth-context.js';
+import { type AuthContext, Client, type ClientInfo, CurrentAuth } from './auth-context.js';
 import {
   apiKeyCreateSchema,
   roleAssignmentSchema,
@@ -48,6 +49,7 @@ export class AccessController {
   constructor(
     private readonly users: UsersService,
     private readonly keys: ApiKeysService,
+    private readonly deletion: AccountDeletionService,
   ) {}
 
   // -------------------------------------------------------------------------------------- roles
@@ -125,6 +127,37 @@ export class AccessController {
     @RequiredIfMatch() ifMatch: IfMatch,
   ): Promise<void> {
     await this.users.archive(auth, id, ifMatch);
+  }
+
+  /** M6-MOBL-02 (ED-80): the login's scheduled deletion (who asked, when it is erased), or 404. */
+  @Get('users/:id/deletion')
+  @RequirePermission('user:read')
+  getUserDeletion(@CurrentAuth() auth: AuthContext, @Param('id', idParam()) id: string) {
+    return this.deletion.status(auth, id);
+  }
+
+  /** M6-MOBL-02 (ED-80): an Administrator deletes another person's account (switched off now, erased later). */
+  @Post('users/:id/deletion')
+  @RequirePermission('user:manage')
+  @HttpCode(202)
+  deleteUserAccount(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', idParam()) id: string,
+    @Client() client: ClientInfo,
+  ) {
+    return this.deletion.deleteByAdministrator(auth, id, client);
+  }
+
+  /** M6-MOBL-02 (ED-80): cancels an Administrator's deletion before the erasure. */
+  @Delete('users/:id/deletion')
+  @RequirePermission('user:manage')
+  @HttpCode(204)
+  async cancelUserDeletion(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', idParam()) id: string,
+    @Client() client: ClientInfo,
+  ): Promise<void> {
+    await this.deletion.cancelByAdministrator(auth, id, client);
   }
 
   @Post('users/:id/role-assignments')

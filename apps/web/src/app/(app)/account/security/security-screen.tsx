@@ -260,6 +260,24 @@ export function SecurityScreen() {
             </div>
           ) : null}
         </section>
+
+        {/* M6-MOBL-02 (ED-80): Delete my account (App Store 5.1.1(v), Google Play, DPDP Act) */}
+        <section
+          aria-labelledby="security-delete"
+          className="rounded-lg border border-border bg-surface p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="security-delete" className="text-lg font-semibold">
+                {t('accountDeletion.sectionHeading')}
+              </h2>
+              <p className="mt-1 text-base text-muted">{t('accountDeletion.sectionDescription')}</p>
+            </div>
+            <Button asChild className="text-danger-text">
+              <Link href={routes.deleteAccount}>{t('accountDeletion.sectionAction')}</Link>
+            </Button>
+          </div>
+        </section>
       </div>
 
       <ReauthDialog

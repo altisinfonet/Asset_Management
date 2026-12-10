@@ -373,6 +373,13 @@ const envSchema = z
      */
     BILLING_PAYMENT_GRACE_DAYS: z.coerce.number().int().min(0).max(60).default(7),
     /**
+     * "Delete my account" (M6-MOBL-02, ED-80): days between a deleted account being switched off and its personal
+     * data being erased by the scheduler (the person can cancel with the link in the mail meanwhile), and how long
+     * the confirmation link of a login in another organisation ("all my logins") works.
+     */
+    ACCOUNT_DELETION_GRACE_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+    ACCOUNT_DELETION_CONFIRM_HOURS: z.coerce.number().int().min(1).max(168).default(72),
+    /**
      * The soft asset limit of paid card plans (ED-77 founder question 3, ED-79): over the plan's active-asset limit, a
      * Starter or Pro organisation paid by card may keep adding for this many days (0 = a hard limit), up to
      * `PLAN_SOFT_LIMIT_PERCENT` % above the limit. Free and invoiced plans keep the hard limit.

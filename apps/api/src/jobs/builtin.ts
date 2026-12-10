@@ -23,10 +23,27 @@ export function registerBuiltinJobs(
     ownerDatabaseUrl?: string;
     retentionDatabaseUrl?: string;
     retention?: PartitionRetention;
+    /** ED-80: erases the deleted accounts whose grace has passed (bound to the retention pool), if configured. */
+    eraseDueAccounts?: () => Promise<{ erased: unknown[]; refused: Array<{ reason: string }> }>;
   },
 ): void {
   registry.registerTenant('tenant.heartbeat', async (payload, ctx) => {
     ctx.logger.debug({ tenant_id: ctx.tenantId, bucket: payload.bucket }, 'tenant heartbeat');
+  });
+
+  // M6-MOBL-02 (ED-80): the erasure of deleted accounts after their grace, as the retention role
+  registry.registerSystem('account.deletion-erase', async (_payload, ctx) => {
+    if (!options.eraseDueAccounts) {
+      ctx.logger.info('account erasure skipped: no RETENTION_DATABASE_URL');
+      return;
+    }
+    const { erased, refused } = await options.eraseDueAccounts();
+    if (erased.length > 0 || refused.length > 0) {
+      ctx.logger.info(
+        { erased: erased.length, refused: refused.map((r) => r.reason) },
+        'account erasure done',
+      );
+    }
   });
 
   registry.registerSystem('maintenance.partition-rotate', async (_payload, ctx) => {

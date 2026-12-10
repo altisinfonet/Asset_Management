@@ -67,7 +67,8 @@
         "storeIos": "",
         "storeAndroid": "",
         "privacy": "",
-        "support": ""
+        "support": "",
+        "deleteAccount": ""
       }
     },
     "experiments": {

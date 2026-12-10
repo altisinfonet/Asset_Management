@@ -171,11 +171,14 @@ function UsersTable({
   /** The person each login account belongs to (by `user_id`). */
   personOfLogin: ReadonlyMap<string, Person>;
 }) {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, formatDate } = useI18n();
   const { me } = useAuth();
   const { toast } = useToast();
   const refresh = useRefreshUsers();
   const [mfaReset, setMfaReset] = useState<RegistryUser | null>(null);
+  // ED-80: an Administrator's Delete account, and its cancellation before the erasure
+  const [deleting, setDeleting] = useState<RegistryUser | null>(null);
+  const [undeleting, setUndeleting] = useState<RegistryUser | null>(null);
   const [sessionsOf, setSessionsOf] = useState<RegistryUser | null>(null);
   const [renaming, setRenaming] = useState<RegistryUser | null>(null);
   const [linking, setLinking] = useState<RegistryUser | null>(null);
@@ -363,6 +366,16 @@ function UsersTable({
                   </DropdownMenuItem>
                 ) : null}
                 {u.id === me?.user.id || u.status === 'invited' ? null : u.status === 'disabled' ? (
+                  <DropdownMenuItem onSelect={() => setUndeleting(u)}>
+                    {t('accountDeletion.admin.cancelAction')}
+                  </DropdownMenuItem>
+                ) : null}
+                {u.id === me?.user.id || u.status === 'invited' ? null : (
+                  <DropdownMenuItem className="text-danger-text" onSelect={() => setDeleting(u)}>
+                    {t('accountDeletion.admin.action')}
+                  </DropdownMenuItem>
+                )}
+                {u.id === me?.user.id || u.status === 'invited' ? null : u.status === 'disabled' ? (
                   <DropdownMenuItem onSelect={() => void setStatus(u, 'active')}>
                     {t('users.actions.reactivate')}
                   </DropdownMenuItem>
@@ -411,6 +424,42 @@ function UsersTable({
           toast({
             variant: 'success',
             title: t('users.mfaReset', { name: mfaReset.display_name }),
+          });
+        }}
+      />
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={t('accountDeletion.admin.title', { name: deleting?.display_name ?? '' })}
+        description={t('accountDeletion.admin.description', { days: 7 })}
+        confirmLabel={t('accountDeletion.admin.confirm')}
+        destructive
+        onConfirm={async () => {
+          if (!deleting) return;
+          const result = await usersApi.deleteAccount(deleting.id);
+          await refresh();
+          toast({
+            variant: 'success',
+            title: t('accountDeletion.admin.done', {
+              name: deleting.display_name,
+              date: formatDate(result.erase_after),
+            }),
+          });
+        }}
+      />
+      <ConfirmDialog
+        open={undeleting !== null}
+        onOpenChange={(open) => !open && setUndeleting(null)}
+        title={t('accountDeletion.admin.cancelTitle', { name: undeleting?.display_name ?? '' })}
+        description={t('accountDeletion.admin.cancelDescription')}
+        confirmLabel={t('accountDeletion.admin.cancelConfirm')}
+        onConfirm={async () => {
+          if (!undeleting) return;
+          await usersApi.cancelDeletion(undeleting.id);
+          await refresh();
+          toast({
+            variant: 'success',
+            title: t('accountDeletion.admin.cancelled', { name: undeleting.display_name }),
           });
         }}
       />

@@ -68,6 +68,10 @@ export const en: Catalogue = {
   'notification.plan.payment_failed.body':
     'The card payment of the {plan} plan did not go through. The plan keeps working until {grace_ends_on}; after that the Free limits apply. Update the payment method in Razorpay (Settings > Plan and billing) or choose the plan again.',
 
+  'notification.user.account_deleted.title': '{name} deleted their account',
+  'notification.user.account_deleted.body':
+    '{name} deleted their login account. Their personal data is erased on {erase_on}; until then they can cancel. {items} item(s) are still checked out to them: the custody stays recorded under "Erased person". Check them in or transfer them.',
+
   'notification.import.completed.title': 'Import finished',
   'notification.import.completed.body':
     'The import of {filename} finished: {created} created, {updated} updated, {failed} rows with errors.',
@@ -107,7 +111,7 @@ export interface RenderedNotification {
 }
 
 /** The variables that hold a calendar day (`YYYY-MM-DD`): written the way the screens write dates. */
-const DATE_VARS: readonly string[] = ['date', 'due_date'];
+const DATE_VARS: readonly string[] = ['date', 'due_date', 'erase_on'];
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**

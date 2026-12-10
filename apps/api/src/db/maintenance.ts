@@ -236,6 +236,9 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     'identity.billing_subscription': ['SELECT', 'INSERT', 'UPDATE'],
     'identity.billing_event': ['SELECT', 'INSERT', 'UPDATE'],
     'identity.operator_audit': ['INSERT'],
+    // M6-MOBL-02 (ED-80, migration 0580): "Delete my account" and an Administrator's deletion of an account: the
+    // request, its confirmation and cancel links (the erasure itself is the retention role's)
+    'identity.account_deletion': SIUD,
   },
   columns: { 'identity.tenant_directory': { UPDATE: ['status'] } },
 };
@@ -439,6 +442,8 @@ export const RETENTION_IDENTITY_TABLES = [
   // M6-BILL-01 (ED-79): the organisation's Razorpay subscriptions and webhook events
   'billing_subscription',
   'billing_event',
+  // M6-MOBL-02 (ED-80): the organisation's account deletions (the scheduler erases the due ones and deletes the row)
+  'account_deletion',
 ] as const;
 
 /** Columns the retention role may update (DSAR anonymisation in place, and the directory's status). */

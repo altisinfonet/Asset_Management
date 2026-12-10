@@ -150,6 +150,15 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: false,
     defaults: { inApp: true, email: 'immediate' },
   },
+  // M6-MOBL-02 (ED-80): a person deleted their own account ("Delete my account")
+  'user.account_deleted': {
+    label: 'Account deleted',
+    description:
+      'A person deleted their own account; their personal data is erased after a few days, and the items still checked out to them stay recorded.',
+    recipients: 'Users who manage users (Administrators).',
+    roleConfigurable: false,
+    defaults: { inApp: true, email: 'immediate' },
+  },
   'import.completed': {
     label: 'Import finished',
     description: 'An import you started has finished.',

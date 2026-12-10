@@ -5,7 +5,7 @@ import { MAIL_SENDER, type MailSender } from '../ports/index.js';
 
 /**
  * The mails the auth module sends (templates `auth.invitation`, `auth.password-reset`,
- * `auth.mfa-enabled`, `auth.new-login`), through the MAIL_SENDER port.
+ * `auth.mfa-enabled`, `auth.new-login`, `auth.account-deletion-*`), through the MAIL_SENDER port.
  *
  * Every method MUST be called inside the caller's `withTenantTx` (ADR 0004): the platform sender
  * stores the encrypted message and enqueues the `mail.send` job in that same transaction, so the
@@ -87,6 +87,53 @@ export class AuthMailer {
         method: 'totp',
         occurredAt: new Date().toISOString(),
         securityUrl: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/account/security`,
+      },
+      input.locale,
+    );
+  }
+
+  /** ED-80: the account is switched off and erased on `eraseOn`; the cancel link for a person's own request. */
+  accountDeletionScheduled(input: {
+    to: string;
+    displayName: string;
+    tenantName: string;
+    eraseAfter: Date;
+    cancelToken: string | null;
+    locale?: string | null;
+  }) {
+    return this.send(
+      'auth.account-deletion-scheduled',
+      input.to,
+      {
+        userName: input.displayName,
+        tenantName: input.tenantName,
+        eraseOn: input.eraseAfter.toISOString().slice(0, 10),
+        byAdministrator: input.cancelToken === null,
+        ...(input.cancelToken
+          ? { cancelUrl: this.link('/account-deletion/cancel', input.cancelToken) }
+          : {}),
+      },
+      input.locale,
+    );
+  }
+
+  /** ED-80: "all my logins": the link that confirms the deletion of the login in another organisation. */
+  accountDeletionConfirm(input: {
+    to: string;
+    displayName: string;
+    tenantName: string;
+    token: string;
+    expiresAt: Date;
+    locale?: string | null;
+  }) {
+    return this.send(
+      'auth.account-deletion-confirm',
+      input.to,
+      {
+        userName: input.displayName,
+        tenantName: input.tenantName,
+        confirmUrl: this.link('/account-deletion/confirm', input.token),
+        expiresAt: `${input.expiresAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`,
       },
       input.locale,
     );

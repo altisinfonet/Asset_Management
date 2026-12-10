@@ -82,6 +82,8 @@ export const PROBLEM_CATALOG = {
   // Files (M2-FILE-01): the upload has not reached the store yet.
   'upload-missing': { status: 409, title: 'Upload not found' },
   'mfa-already-enrolled': { status: 409, title: 'MFA already enrolled' },
+  // "Delete my account" (M6-MOBL-02, ED-80): the only active Administrator cannot delete their account
+  'last-administrator': { status: 409, title: 'Last administrator' },
   // Custody (M2 wave 1; openapi x-problem-codes)
   'asset-already-checked-out': { status: 409, title: 'Asset already checked out' },
   'asset-not-checked-out': { status: 409, title: 'Asset is not checked out' },

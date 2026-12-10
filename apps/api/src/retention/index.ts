@@ -15,7 +15,14 @@ export {
   type DroppedPartitions,
   type PartitionRetention,
 } from './partitions.js';
-export { ERASED_NAME, erasePerson, erasedEmail, type ErasePersonResult } from './person-erasure.js';
+export {
+  ERASED_NAME,
+  eraseDeletedAccount,
+  eraseDueAccounts,
+  erasePerson,
+  erasedEmail,
+  type ErasePersonResult,
+} from './person-erasure.js';
 export {
   IDENTITY_TENANT_TABLES,
   purgeTenant,

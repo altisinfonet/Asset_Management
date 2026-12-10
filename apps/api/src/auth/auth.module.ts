@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AccessController } from './access.controller.js';
+import { AccountDeletionService } from './account-deletion.service.js';
 import { AccountSecurityService } from './account-security.service.js';
 import { ApiKeysService } from './api-keys.service.js';
 import { AuthMailer } from './auth-mailer.service.js';
@@ -46,6 +47,7 @@ import { UsersService } from './users.service.js';
     AuthMailer,
     AuthService,
     AccountSecurityService,
+    AccountDeletionService,
     UsersService,
     ApiKeysService,
     AuthenticationService,

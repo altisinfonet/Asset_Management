@@ -56,6 +56,22 @@ export const TEMPLATE_SCHEMAS = {
     location: shortText(120).optional(),
     securityUrl: httpUrl.optional(),
   }),
+  // M6-MOBL-02 (ED-80): the account is disabled and will be erased on `eraseOn`; the cancel link only when the
+  // person asked for it (an Administrator's deletion is cancelled by an Administrator)
+  'auth.account-deletion-scheduled': z.object({
+    userName: shortText(120).optional(),
+    tenantName: shortText(120),
+    eraseOn: shortText(60),
+    byAdministrator: z.boolean().default(false),
+    cancelUrl: httpUrl.optional(),
+  }),
+  // M6-MOBL-02 (ED-80): "all my logins": confirm the deletion of the login in another organisation
+  'auth.account-deletion-confirm': z.object({
+    userName: shortText(120).optional(),
+    tenantName: shortText(120),
+    confirmUrl: httpUrl,
+    expiresAt: shortText(60),
+  }),
 } as const;
 
 export type TemplateId = keyof typeof TEMPLATE_SCHEMAS;
@@ -193,6 +209,58 @@ function layoutFor(template: TemplateId, data: Record<string, unknown>, t: Trans
                 } as Block,
               ]
             : []),
+        ],
+      };
+    }
+    case 'auth.account-deletion-scheduled': {
+      const vars = { product, tenantName: d.tenantName, eraseOn: d.eraseOn };
+      const byAdministrator = (data as { byAdministrator?: boolean }).byAdministrator === true;
+      return {
+        subject: t('auth.account-deletion.subject', vars),
+        preheader: t('auth.account-deletion.preheader', vars),
+        blocks: [
+          greeting(t, d.userName as string | undefined),
+          {
+            type: 'p',
+            text: t(
+              byAdministrator
+                ? 'auth.account-deletion.intro.administrator'
+                : 'auth.account-deletion.intro',
+              vars,
+            ),
+          },
+          { type: 'p', text: t('auth.account-deletion.erased', vars) },
+          { type: 'p', text: t('auth.account-deletion.kept', vars) },
+          ...(d.cancelUrl
+            ? [
+                { type: 'p', text: t('auth.account-deletion.cancel', vars) } as Block,
+                {
+                  type: 'button',
+                  label: t('auth.account-deletion.cta'),
+                  url: String(d.cancelUrl),
+                } as Block,
+              ]
+            : [
+                { type: 'note', text: t('auth.account-deletion.ask-administrator', vars) } as Block,
+              ]),
+        ],
+      };
+    }
+    case 'auth.account-deletion-confirm': {
+      const vars = { product, tenantName: d.tenantName, expiresAt: d.expiresAt };
+      return {
+        subject: t('auth.account-deletion-confirm.subject', vars),
+        preheader: t('auth.account-deletion-confirm.preheader', vars),
+        blocks: [
+          greeting(t, d.userName as string | undefined),
+          { type: 'p', text: t('auth.account-deletion-confirm.intro', vars) },
+          {
+            type: 'button',
+            label: t('auth.account-deletion-confirm.cta', vars),
+            url: String(d.confirmUrl),
+          },
+          { type: 'note', text: t('auth.account-deletion-confirm.expires', vars) },
+          { type: 'note', text: t('auth.account-deletion-confirm.ignore', vars) },
         ],
       };
     }

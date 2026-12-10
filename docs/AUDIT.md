@@ -4306,6 +4306,81 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   fresh `build-mock` export, 1 timing failure in `plans.spec.ts` "Upgrade pays through the checkout" that passes alone
   (26/26 of the file on a second run); Prettier clean.
 
+### B.81 Delete my account (M6-MOBL-02, store readiness row 2) - 2026-12-10 (unreleased, in 0.6.5)
+
+- **Scope:** ED-80. "Delete my account" for the signed-in person (web and phone) and an Administrator's Delete
+  account: the switch-off at once (user and email lookup disabled, every browser session, phone sign-in and API key
+  revoked), the erasure of ED-62 after `ACCOUNT_DELETION_GRACE_DAYS` (7) by the scheduler's hourly
+  `account.deletion-erase` job as the retention role, the mailed cancel link, "all my logins" by a confirmation link per
+  other organisation, the last-Administrator refusal (`409 last-administrator`), the Administrators' notification
+  (`user.account_deleted`), both audit trails; migration 0580 (`identity.account_deletion`); the web's Account > Delete
+  account, the public pages `/delete-account`, `/account-deleted`, `/account-deletion/confirm` and `/cancel`, Settings >
+  Users > Delete account; the phone's Me > Delete my account. Branch `worktree-agent-a85a876435f4be976` on `main`
+  (`8efb9f9`, v0.6.4 plus the Expo patch updates).
+- **Security review:**
+  - **Re-authentication:** the person's request needs the password and, with an active TOTP factor, a current code (the
+    time step is spent: replay protection); wrong values are `403 reauth-failed` and count on the sign-in lockout
+    (`account-locked` after the usual failures); never an API key (self-service), never a limited session. No
+    `Idempotency-Key` (the password is in the body, never stored for a replay).
+  - **Cross-organisation:** other logins are found only through the caller's own verified email with ED-59's reach rules
+    (active, taken up, not locked, organisation active; nothing on an organisation's own hostname); each gets a
+    single-use link to the same mailbox and nothing changes there until it is used, with that login's own factor
+    (throttled like the sign-in, `mfa_failed` logged); a login that is the only Administrator there gets no link. The
+    requesting organisation's audit row names no other organisation (test: neither slug, id nor name), the other's row
+    names none either; the control-plane security log links them by `group_id`.
+  - **Links:** 256-bit random tokens, stored as SHA-256 only, single-use (the confirm token is replaced by the cancel
+    token, the cancel token cleared on use), expiring (72 hours to confirm; the cancel link at the erasure time); an
+    unknown token is `404 token-invalid`, an expired one `410 token-expired`.
+  - **Roles:** the new control-plane table holds ids only; `app_identity` reads and writes it, `app_retention` selects and
+    deletes (the erasure deletes the login's rows in its own transaction; the purge deletes the organisation's); no
+    tenant role and not the operator console (isolation test: `42501` for `app_user` and `app_operator`). The api never
+    erases: the erasure runs only in the scheduler with the retention credentials (ED-62).
+  - **Administrator path:** `user:manage`, never one's own account, never a user with permissions the caller lacks,
+    never an unaccepted invitation, the same last-Administrator rule; a deletion the person asked for can be cancelled
+    only by them; `PATCH /v1/users/{id}` cannot switch a login being deleted back on behind the person's back.
+  - **Personal data:** the audit entries carry ids and counts, never a name or address; the mails go to the login's own
+    address; the Administrators' notification names the person (ED-80 founder question 4).
+- **Tests:**
+  - API e2e `test/auth/account-deletion.e2e.test.ts` (11, direct and through PgBouncer): the preview (items checked out,
+    other organisations, last Administrator); the last Administrator refused and unchanged; the full self deletion
+    (wrong password `403`, `202` with the cookie cleared, the browser session, phone access and refresh tokens and the
+    sign-in refused, the API key refused when the role may create one, the row, the mail and its cancel link, audit
+    without the address, the outbox event, the security event, the Administrator's view, `PATCH` status refused, an
+    Administrator cannot cancel a person's own deletion, the cancel link once); MFA (`422` at `/totp_code`, `403`, then
+    `202`); the phone (no cookie, the token dead); an API key refused; "all my logins" (confirmation sent, nothing
+    changed in B, neither audit log naming the other, the link asks B's own code, `422` on a wrong one, then switched
+    off, single use); the other organisation's only Administrator (no link, no row); an Administrator's deletion
+    (`403` for a Viewer, `409` for oneself and twice, no cancel link, no notification, cancel by `DELETE`); the erasure
+    job (only the due login erased, the person "Erased person", the open custody kept, the row deleted, the operator
+    audit `via: account_deletion`, the audit request kept); isolation of the new table.
+  - The route-replay and scoped-replay harnesses register the seven routes (tenant B against A's user ids: `404`; a
+    location administrator: `403`); the new table has a fixture row of A and its foreign key is checked across
+    tenants; the role audit and the schema lint cover the grants; the conformance suite covers every new operation;
+    the role matrix lists the two new public operations.
+  - API unit: mail templates (both new ones, the Administrator's variant without a link).
+  - Web unit: `delete-account-screen.test.tsx` (6: explanation, items, wrong password, the typed email, the last
+    Administrator, the TOTP field, "all my logins" and the count of links, the address afterwards),
+    `account-deletion-pages.test.tsx` (6: the public page, the page after the deletion, the confirm link with a code,
+    expired and last-Administrator links, the cancel link once, no token), `users-screen.test.tsx` (2: Delete account
+    and Cancel account deletion, none on one's own row); axe on each.
+  - Web e2e `e2e/account-deletion.spec.ts` (4: Security to Delete account to the public "being deleted" page and signed
+    out; the last Administrator; the sign-in link to `/delete-account`; the cancel link), with axe.
+  - Phone `delete-account.test.tsx` (7: the Me row and the About link, the explanation, the password required, "all my
+    logins", Done signs out, the code of a sign-in with MFA, a wrong password on the field, the last Administrator, the
+    queue blocks it, the no-connection sentence).
+- **Results:** API e2e 1197/1197 directly (107 files) and 1196/1197 through PgBouncer, the one failure the
+  partition-rotation lock timing test of `schema-lint.e2e.test.ts` under the load of the parallel web build (`could not
+  obtain lock on relation "app.asset"`; 25/25 of the file on a rerun through PgBouncer); 0 skipped in both reports
+  (`assert-no-skips.mjs` lists only that failure). API unit 1022/1022 (81 files); web unit 1404/1404 (131 files); mock
+  e2e 1168/1168 with `--workers=3` on a fresh `build-mock` export (13.8 min); phone 444/444 (44 suites), typecheck and
+  lint clean, `expo export` for Android and iOS; `turbo lint typecheck test build --concurrency=2` 24/24; Prettier
+  clean; migration classifier OK (0580: 6 expand); Prisma schema regenerated with `db:pull`; contract, API.md,
+  api-client, developer docs and the UI-API parity manifest (304 actions over 332 operations, 0 problems) regenerated.
+  Own compose project `atdel` (ports 632xx), removed afterwards. Screenshots of the web (light, 1280 and 390): the
+  Security section, the delete form (with and without the code), "being deleted", the last-Administrator refusal, the
+  Administrator's dialog, the sign-in link and the public page; the phone screens are covered by the test renderer only
+  (no web preview of the app: it has no react-native-web).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

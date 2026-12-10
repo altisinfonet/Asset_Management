@@ -1243,6 +1243,10 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         ),
       ],
       'delete /v1/users/:id/mfa': [notFound('DELETE', `/v1/users/${c.userId}/mfa`)],
+      // ED-80: an Administrator's deletion of another organisation's login
+      'get /v1/users/:id/deletion': [notFound('GET', `/v1/users/${c.userId}/deletion`)],
+      'post /v1/users/:id/deletion': [notFound('POST', `/v1/users/${c.userId}/deletion`)],
+      'delete /v1/users/:id/deletion': [notFound('DELETE', `/v1/users/${c.userId}/deletion`)],
       'get /v1/users/:id/sessions': [notFound('GET', `/v1/users/${c.userId}/sessions`)],
       'delete /v1/users/:id/sessions/:session_id': [
         notFound('DELETE', `/v1/users/${c.userId}/sessions/${c.sessionId}`),
@@ -1354,6 +1358,14 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       "principal-scoped: only to a login of the caller's own email (test/auth/organisation-switch, ED-59)",
     'post /v1/auth/mobile/switch':
       "principal-scoped: only to a login of the caller's own email (test/auth/organisation-switch, ED-59)",
+    'get /v1/auth/me/deletion':
+      "principal-scoped: the caller's own login and the caller's own email's logins (test/auth/account-deletion, ED-80)",
+    'post /v1/auth/me/deletion':
+      "principal-scoped: deletes the caller's own login; other organisations only by a link mailed to the caller's own email (test/auth/account-deletion, ED-80)",
+    'post /v1/auth/account-deletion/confirm':
+      'pre-tenant: the single-use mailed link is the credential and names one login (test/auth/account-deletion, ED-80)',
+    'post /v1/auth/account-deletion/cancel':
+      'pre-tenant: the single-use mailed link is the credential and names one login (test/auth/account-deletion, ED-80)',
     'get /v1/auth/new-organisation':
       "principal-scoped: the caller's own email and its open invitations into OTHER organisations (test/signup, ED-78)",
     'post /v1/auth/new-organisation':
@@ -1606,6 +1618,13 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       `insert into identity.billing_event (event_id, provider, event, subscription_id, tenant_id, outcome)
        values ($3, 'razorpay', 'subscription.charged', $2, $1, 'unchanged')`,
       [A.tenantId, aSubscription, `evt_${marker.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)}`],
+    );
+    // [M6-MOBL-02] (ED-80): a cancelled account deletion of A's viewer (control plane, with A's id)
+    await ownerSql(
+      `insert into identity.account_deletion
+         (id, tenant_id, user_id, group_id, status, requested_by, cancelled_at)
+       values (gen_random_uuid(), $1, $2, gen_random_uuid(), 'cancelled', 'self', now())`,
+      [A.tenantId, viewer.id],
     );
     // [M2-W2 LABELS]
     const aTemplates = (await a.get('/v1/labels/templates')).body.data as Array<{ id: string }>;

@@ -1093,6 +1093,10 @@ describe.skipIf(!dbEnabled)(
           ),
         ],
         'delete /v1/users/:id/mfa': [orgOnly('DELETE', `/v1/users/${c.adminUserId}/mfa`)],
+        // ED-80: deleting an account is user:manage, organisation-wide
+        'get /v1/users/:id/deletion': [orgOnly('GET', `/v1/users/${c.adminUserId}/deletion`)],
+        'post /v1/users/:id/deletion': [orgOnly('POST', `/v1/users/${c.adminUserId}/deletion`)],
+        'delete /v1/users/:id/deletion': [orgOnly('DELETE', `/v1/users/${c.adminUserId}/deletion`)],
         'get /v1/users/:id/sessions': [orgOnly('GET', `/v1/users/${c.adminUserId}/sessions`)],
         'delete /v1/users/:id/sessions/:session_id': [
           orgOnly('DELETE', `/v1/users/${c.adminUserId}/sessions/${c.adminSession}`),
@@ -1193,6 +1197,14 @@ describe.skipIf(!dbEnabled)(
         "principal-scoped: a new sign-in of the caller's own email; the target transaction drops the location scope (ED-59)",
       'post /v1/auth/mobile/switch':
         "principal-scoped: a new sign-in of the caller's own email; the target transaction drops the location scope (ED-59)",
+      'get /v1/auth/me/deletion':
+        "principal-scoped: the caller's own login; its transactions drop the location scope (ED-80)",
+      'post /v1/auth/me/deletion':
+        "principal-scoped: deletes the caller's own login; its transactions drop the location scope (ED-80)",
+      'post /v1/auth/account-deletion/confirm':
+        'pre-tenant: the single-use mailed link is the credential (ED-80)',
+      'post /v1/auth/account-deletion/cancel':
+        'pre-tenant: the single-use mailed link is the credential (ED-80)',
       'get /v1/auth/new-organisation':
         "principal-scoped: the caller's own email; each invitation is read in its organisation's transaction without the location scope (ED-78)",
       'post /v1/auth/new-organisation':

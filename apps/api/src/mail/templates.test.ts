@@ -35,11 +35,25 @@ const SAMPLE: Record<string, Record<string, unknown>> = {
     userAgent: 'Mozilla/5.0 <script>alert(1)</script>',
     securityUrl: 'https://app.example.com/sessions',
   },
+  'auth.account-deletion-scheduled': {
+    userName: 'Bob',
+    tenantName: 'Acme',
+    eraseOn: '2026-12-17',
+    cancelUrl: 'https://app.example.com/account-deletion/cancel?token=C4NC3L',
+  },
+  'auth.account-deletion-confirm': {
+    userName: 'Bob',
+    tenantName: 'Globex',
+    confirmUrl: 'https://app.example.com/account-deletion/confirm?token=C0NF1RM',
+    expiresAt: '2026-12-13 10:00 UTC',
+  },
 };
 
 describe('mail templates (M1-PLAT-09)', () => {
-  it('ships the four auth templates and the generic notification template', () => {
+  it('ships the auth templates and the generic notification template', () => {
     expect(TEMPLATE_IDS.sort()).toEqual([
+      'auth.account-deletion-confirm',
+      'auth.account-deletion-scheduled',
       'auth.invitation',
       'auth.mfa-enabled',
       'auth.new-login',
@@ -61,6 +75,21 @@ describe('mail templates (M1-PLAT-09)', () => {
     expect(mail.text).toContain(String(link));
     expect(mail.html).toContain(String(link).replace(/&/g, '&amp;'));
     expect(mail.locale).toBe('en');
+  });
+
+  it('an account deletion by an administrator has no cancel link and says whom to ask (ED-80)', () => {
+    const mail = renderTemplate(
+      'auth.account-deletion-scheduled',
+      'en',
+      parseTemplateData('auth.account-deletion-scheduled', {
+        tenantName: 'Acme',
+        eraseOn: '2026-12-17',
+        byAdministrator: true,
+      }),
+    );
+    expect(mail.text).toContain('An administrator of Acme deleted your Asset Tracker account');
+    expect(mail.text).toContain('ask an administrator of Acme before 2026-12-17');
+    expect(mail.html).not.toContain('<a href=');
   });
 
   it('escapes interpolated values in HTML but not in the text part', () => {

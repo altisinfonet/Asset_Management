@@ -2,6 +2,12 @@ import { getApi } from '@/lib/api';
 import { setCsrfToken } from './http';
 import type {
   AcceptInvitationRequest,
+  AccountDeletionCancelResponse,
+  AccountDeletionConfirmRequest,
+  AccountDeletionConfirmResponse,
+  AccountDeletionPreview,
+  AccountDeletionRequest,
+  AccountDeletionResult,
   InvitationInfo,
   LoginRequest,
   LoginResponse,
@@ -138,5 +144,35 @@ export const authApi = {
     if (response.status === 'authenticated' && response.csrf_token)
       setCsrfToken(response.csrf_token);
     return response;
+  },
+
+  /** M6-MOBL-02 (ED-80): what deleting the account would do (last Administrator, TOTP, items, others). */
+  async getAccountDeletion(signal?: AbortSignal): Promise<AccountDeletionPreview> {
+    const { data } = await http().GET('/v1/auth/me/deletion', { signal });
+    return data as AccountDeletionPreview;
+  },
+
+  /**
+   * M6-MOBL-02 (ED-80): deletes the signed-in person's account. The session ends with it (the API clears the
+   * cookie), so the CSRF token is forgotten here.
+   */
+  async deleteMyAccount(request: AccountDeletionRequest): Promise<AccountDeletionResult> {
+    const { data } = await http().POST('/v1/auth/me/deletion', { body: request });
+    setCsrfToken(undefined);
+    return data as AccountDeletionResult;
+  },
+
+  /** ED-80: the mailed link confirming the deletion of a login in another organisation (public). */
+  async confirmAccountDeletion(
+    request: AccountDeletionConfirmRequest,
+  ): Promise<AccountDeletionConfirmResponse> {
+    const { data } = await http().POST('/v1/auth/account-deletion/confirm', { body: request });
+    return data as AccountDeletionConfirmResponse;
+  },
+
+  /** ED-80: the mailed link cancelling a person's own deletion (public). */
+  async cancelAccountDeletion(token: string): Promise<AccountDeletionCancelResponse> {
+    const { data } = await http().POST('/v1/auth/account-deletion/cancel', { body: { token } });
+    return data as AccountDeletionCancelResponse;
   },
 };

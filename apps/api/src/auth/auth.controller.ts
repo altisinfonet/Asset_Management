@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { ZodValidationPipe } from '../platform/index.js';
+import { AccountDeletionService } from './account-deletion.service.js';
 import { AccountSecurityService } from './account-security.service.js';
 import {
   AllowInactiveTenant,
@@ -12,6 +13,9 @@ import {
 } from './access.js';
 import { type AuthContext, Client, type ClientInfo, CurrentAuth } from './auth-context.js';
 import {
+  accountDeletionCancelSchema,
+  accountDeletionConfirmSchema,
+  accountDeletionRequestSchema,
   acceptInvitationSchema,
   forgotPasswordSchema,
   invitationTokenParam,
@@ -22,6 +26,9 @@ import {
   resetPasswordSchema,
   switchOrganisationSchema,
   uuidParam,
+  type AccountDeletionCancelBody,
+  type AccountDeletionConfirmBody,
+  type AccountDeletionRequestBody,
   type LoginBody,
   type MfaVerifyBody,
   type ReauthBody,
@@ -44,6 +51,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly account: AccountSecurityService,
     private readonly switcher: OrganisationSwitchService,
+    private readonly deletion: AccountDeletionService,
   ) {}
 
   // ----------------------------------------------------------------------------- unauthenticated
@@ -256,5 +264,58 @@ export class AuthController {
     @Param('id', new ZodValidationPipe(uuidParam, 'params')) id: string,
   ): Promise<void> {
     await this.account.revokeMySession(auth, id);
+  }
+
+  // --------------------------------------------------------------- delete my account (ED-80)
+
+  /** M6-MOBL-02 (ED-80): what deleting the caller's account would do (last Administrator, MFA, items, others). */
+  @Get('me/deletion')
+  @SelfService()
+  @NoStore()
+  accountDeletionPreview(@CurrentAuth() auth: AuthContext, @Client() client: ClientInfo) {
+    return this.deletion.preview(auth, client);
+  }
+
+  /** M6-MOBL-02 (ED-80): the signed-in person deletes their own account; signed out everywhere at once. */
+  @Post('me/deletion')
+  @SelfService()
+  @NoIdempotencyKey()
+  @HttpCode(202)
+  @NoStore()
+  async requestAccountDeletion(
+    @CurrentAuth() auth: AuthContext,
+    @Client() client: ClientInfo,
+    @Body(new ZodValidationPipe(accountDeletionRequestSchema)) body: AccountDeletionRequestBody,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const result = await this.deletion.request(auth, body, client);
+    withCookie(reply, result.cookie);
+    return result.body;
+  }
+
+  /** M6-MOBL-02 (ED-80): the mailed link confirming the deletion of a login in another organisation. */
+  @Post('account-deletion/confirm')
+  @Public()
+  @NoIdempotencyKey()
+  @HttpCode(200)
+  @NoStore()
+  confirmAccountDeletion(
+    @Body(new ZodValidationPipe(accountDeletionConfirmSchema)) body: AccountDeletionConfirmBody,
+    @Client() client: ClientInfo,
+  ) {
+    return this.deletion.confirm(body, client);
+  }
+
+  /** M6-MOBL-02 (ED-80): the mailed link cancelling a person's own deletion before the erasure. */
+  @Post('account-deletion/cancel')
+  @Public()
+  @NoIdempotencyKey()
+  @HttpCode(200)
+  @NoStore()
+  cancelAccountDeletion(
+    @Body(new ZodValidationPipe(accountDeletionCancelSchema)) body: AccountDeletionCancelBody,
+    @Client() client: ClientInfo,
+  ) {
+    return this.deletion.cancel(body, client);
   }
 }

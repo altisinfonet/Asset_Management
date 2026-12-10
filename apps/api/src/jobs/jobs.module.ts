@@ -1,6 +1,9 @@
 import { Global, Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
+import { eraseDueAccounts } from '../retention/index.js';
+import { createStorageAdapter } from '../storage/index.js';
+import { TenancyService } from '../tenancy/index.js';
 import { registerBuiltinJobs } from './builtin.js';
 import { JobsRuntime } from './jobs-runtime.js';
 import { JobHandlerRegistry } from './registry.js';
@@ -21,7 +24,28 @@ export class JobsModule implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
+    const retentionUrl = this.config.RETENTION_DATABASE_URL;
     registerBuiltinJobs(this.registry, {
+      // ED-80: the scheduler's erasure of deleted accounts, on its own short-lived retention pool
+      ...(retentionUrl
+        ? {
+            eraseDueAccounts: async () => {
+              const retention = new TenancyService({
+                connectionString: retentionUrl,
+                poolMax: 2,
+                applicationName: 'assettracker-scheduler-account-erasure',
+              });
+              try {
+                return await eraseDueAccounts(
+                  { retention, storage: createStorageAdapter(this.config) },
+                  { subject: 'scheduler' },
+                );
+              } finally {
+                await retention.onModuleDestroy();
+              }
+            },
+          }
+        : {}),
       ownerDatabaseUrl: this.config.MAINTENANCE_DATABASE_URL ?? this.config.MIGRATOR_DATABASE_URL,
       retentionDatabaseUrl: this.config.RETENTION_DATABASE_URL,
       retention: {

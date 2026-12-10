@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AuthError, type Organisation } from '@/lib/auth-client';
-import { IS_DEV } from '@/lib/config';
+import { APP_LINKS, IS_DEV } from '@/lib/config';
 import { useOutbox } from '@/lib/outbox-context';
 import { useScanTimings } from '@/lib/scan-timings';
 import { useSession } from '@/lib/session';
@@ -47,6 +47,21 @@ export default function MeTab() {
         await session.signOut();
         router.replace('/sign-in');
       }}
+      // M6-MOBL-02 (ED-80): Delete my account; the public page from app config, else the web app's own
+      deleteInfoUrl={
+        APP_LINKS.deleteAccount ?? `${session.server.url.replace(/\/+$/, '')}/delete-account`
+      }
+      accountDeletion={
+        session.auth
+          ? {
+              load: () => session.auth!.deletionPreview(),
+              delete: (input) => session.auth!.deleteAccount(input),
+              done: () => {
+                void session.auth?.endAfterDeletion().then(() => router.replace('/sign-in'));
+              },
+            }
+          : null
+      }
     />
   );
 }

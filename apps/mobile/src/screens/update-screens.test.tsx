@@ -174,7 +174,13 @@ describe('A newer version is available', () => {
         gate={gate}
         store={store}
         inExpoGo={false}
-        links={{ storeIos: null, storeAndroid: null, privacy: null, support: null }}
+        links={{
+          storeIos: null,
+          storeAndroid: null,
+          privacy: null,
+          support: null,
+          deleteAccount: null,
+        }}
       />,
     );
     expect(await screen.findByTestId('update-available')).toHaveTextContent(
@@ -224,6 +230,7 @@ describe('Me: About', () => {
           storeAndroid: null,
           privacy: 'https://example.org/privacy',
           support: 'https://example.org/support',
+          deleteAccount: null,
         }}
         openLink={open}
       />,
@@ -250,7 +257,13 @@ describe('Me: About', () => {
       <MeScreen
         me={null}
         onSignOut={jest.fn()}
-        links={{ storeIos: null, storeAndroid: null, privacy: null, support: null }}
+        links={{
+          storeIos: null,
+          storeAndroid: null,
+          privacy: null,
+          support: null,
+          deleteAccount: null,
+        }}
       />,
     );
     expect(screen.getByLabelText(/Privacy policy, Not published yet/)).toBeTruthy();

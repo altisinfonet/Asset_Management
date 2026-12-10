@@ -24,7 +24,7 @@ Guidelines checked on **2026-12-03** (sources at the end). Guideline numbers cha
 | # | Requirement (store, rule) | Status | Evidence (file) | Who / next step |
 |---|---|---|---|---|
 | 1 | Demo account for review (Apple 2.1(a); Play "App access" sign-in details) | **M6** | A Cloud demo tenant with a non-expiring, no-MFA reviewer account is M6-MOBL-01; the review notes also need a printed sample label QR (the server address is built into the app since 0.6.1: no setup QR or address to enter) | Claude builds M6-MOBL-01; founder enters the credentials in App Store Connect and Play Console (F-24) |
-| 2 | Account deletion in the app (Apple 5.1.1(v); Play account-deletion policy, in-app path **and** a web link) | **Founder** (decision) | The app creates no accounts; an administrator can disable and archive a user (`DELETE /v1/users/{id}`), but nothing erases a user, and a user cannot ask for it in the app or on the web | Founder decision with the lawyer (F-11, F-31), recorded as an ADR at M6-MOBL-02. Both rules are worded for apps that **support account creation**, which this app does not, and neither page says anything about accounts an organisation creates. Recommendation: still add a "Delete my account" row on Me that opens a public web page ("ask your administrator, or write to support"), and give the same URL in Play's Data safety form. Say in the review notes that accounts are created and deleted by the organisation's administrator. |
+| 2 | Account deletion in the app (Apple 5.1.1(v); Play account-deletion policy, in-app path **and** a web link) | **Fixed** (0.6.5, ED-80) / **Founder** (text, URL) | **In the app:** Me > **Delete my account** starts and completes the deletion inside the app (password, plus the authenticator code when enrolled; `src/screens/DeleteAccountSheet.tsx`); Apple asks that deletion is not only a deactivation: the account is switched off at once and its personal data erased 7 days later by the server (ED-62's erasure; the person can cancel from the email meanwhile, which Apple allows for a short grace). **On the web:** Account > Security > Delete my account... **Public web link** (Play): `/delete-account` of the web app, no sign-in, says how to delete (app, web, email), what is deleted and kept, and the timing; Me > About > **Deleting your account** opens it (`expo.extra.links.deleteAccount`, else `<server>/delete-account`). The only Administrator of an organisation is refused with the way out | Founder: the lawyer's text (F-11, F-31), the final page on the marketing site (`assettrack.com/delete-account`, F-03) and the support mailbox (F-27); then set `expo.extra.links.deleteAccount`, the Play Console's "Delete account URL" and the Data safety answer "users can request that data is deleted" with that URL. Review notes: "Me > Delete my account" |
 | 3 | Privacy policy URL in the store listing **and** inside the app (Apple 5.1.1(i); Play privacy policy: public, no login, not a PDF) | **Fixed** (in-app link) / **Founder** (text) | Me > About > Privacy policy opens `expo.extra.links.privacy` (`apps/mobile/app.json`, `src/screens/MeScreen.tsx`); until it is set the row says "Not published yet" | Founder: the policy text with the lawyer (F-11, India DPDP Act F-31), published at a public HTTPS URL on the product domain (F-03); then one line in `app.json` |
 | 4 | Support URL / contact (Apple 1.5; Play contact details) | **Fixed** (in-app link) / **Founder** (page) | Me > About > Help and support opens `expo.extra.links.support`; until set it says "Ask your organisation's administrator" | Founder: support@ mailbox and a support page (F-27), then one line in `app.json` |
 | 5 | Apple App Privacy details ("nutrition label") | **Founder** (form) | Draft answers in section 3 below, derived from what the app sends | Founder fills App Store Connect (F-24); Claude re-checks the draft against the build at M6 |
@@ -50,7 +50,9 @@ Guidelines checked on **2026-12-03** (sources at the end). Guideline numbers cha
 
 **Summary.** OK 6 (rows 9 for the policy, 12, 14, 15, 19, 23), fixed now 7 (rows 3 and 4 in-app links, 7, 8, 10, 11,
 24), founder tasks 12 (rows 2, 3 text, 4 page, 5, 6, 9 plan, 13, 16, 17, 18, 21, 22), at M6 2 (rows 1, 20). Nothing blocks the M3 TestFlight / Play internal-testing builds except the founder's accounts (F-06, F-07, F-08)
-and the name (F-30); the store **submission** (M6) needs rows 1 to 6, 13 and 16 to 18.
+and the name (F-30); the store **submission** (M6) needs rows 1 to 6, 13 and 16 to 18. **Update 2026-12-10 (0.6.5,
+ED-80):** row 2 is built (Delete my account in the app and on the web, the public page); what remains of it is the
+founder's (the lawyer's text, the final URL, the support mailbox).
 
 ## 3. Draft privacy answers (from what the app actually sends)
 
@@ -86,8 +88,10 @@ These drafts are not legal advice; the lawyer (F-11, F-31) confirms them with th
 2. **Store accounts** (F-06 Apple, F-07 Google, F-08 Expo free account): before the first build.
 3. **Privacy policy** (F-11 with F-31): the text, published at a public HTTPS page on your domain; send Claude the URL.
 4. **Support page and mailbox** (F-27): a public page and support@ address; send Claude the URL.
-5. **Account deletion decision** (row 2): agree with the lawyer how a person asks for their account to be deleted, and
-   publish that page; Claude adds the "Delete my account" row and records the ADR.
+5. **Account deletion** (row 2, built in 0.6.5, ED-80): have the lawyer finalise the page text (draft at
+   `/delete-account` of the web app, `apps/web/src/i18n/messages/account-deletion.ts`), publish it at
+   `assettrack.com/delete-account`, name the support mailbox, then send Claude the URL for `app.json` and enter it in the
+   Play Console.
 6. **Brand assets** (F-15): app icon 1024 x 1024 without transparency, Android adaptive icon (foreground and
    background), Play icon 512 x 512, Play feature graphic 1024 x 500, splash image.
 7. **iPad or not** (row 17), **public or unlisted** (row 21): two decisions.
@@ -117,6 +121,12 @@ These drafts are not legal advice; the lawyer (F-11, F-31) confirms them with th
 - Expo app config (`ios.config.usesNonExemptEncryption`, `android.blockedPermissions`): https://docs.expo.dev/versions/v58.0.0/config/app/
 - Expo and Apple privacy manifests: https://docs.expo.dev/guides/apple-privacy/
 - EAS Update code signing (F-08): https://docs.expo.dev/eas-update/code-signing
+
+**Account deletion (2026-12-10, ED-80):** Apple 5.1.1(v) ("apps that support account creation must also offer
+account deletion within the app") and Apple's "Offering account deletion in your app" (deletion, not only
+deactivation; a short grace period is acceptable when the person is told) are met by Me > Delete my account; Google
+Play's account deletion requirement (an in-app path and a web link that works without the app, listed in the Data
+safety form) by the same row and the public `/delete-account` page. Re-check both pages at submission.
 
 Not confirmed from an official page on 2026-12-03 (check at submission): whether Apple 5.1.1(v) and Play's deletion
 policy apply to accounts an organisation creates; whether Play organisation accounts are exempt from the 12-tester

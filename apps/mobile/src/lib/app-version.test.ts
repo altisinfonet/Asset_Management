@@ -202,6 +202,7 @@ describe('app links', () => {
         storeAndroid: 'http://insecure.example',
         privacy: '',
         support: 'https://example.org/support',
+        deleteAccount: 'https://example.org/delete-account',
       },
     });
     expect(links).toEqual({
@@ -209,6 +210,7 @@ describe('app links', () => {
       storeAndroid: null,
       privacy: null,
       support: 'https://example.org/support',
+      deleteAccount: 'https://example.org/delete-account',
     });
     expect(storeUrlFor(links, 'ios')).toBe('https://apps.apple.com/app/id1');
     expect(storeUrlFor(links, 'android')).toBeNull();
@@ -218,6 +220,7 @@ describe('app links', () => {
       storeAndroid: null,
       privacy: null,
       support: null,
+      deleteAccount: null,
     });
   });
 });

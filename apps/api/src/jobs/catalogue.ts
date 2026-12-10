@@ -368,6 +368,21 @@ export const QUEUES = {
     expireInSeconds: 5 * MINUTE,
     dedupeSeconds: 6 * 60 * MINUTE,
   },
+  /**
+   * M6-MOBL-02 (ED-80): every hour, the accounts whose deletion's grace has passed are erased (the person erasure of
+   * ED-62), as the retention role `app_retention` (`RETENTION_DATABASE_URL`): a system job of the scheduler role,
+   * which alone holds that connection. Without it the job logs and does nothing.
+   */
+  'account.deletion-erase': {
+    name: 'account.deletion-erase',
+    tenantScoped: false,
+    priorityClass: 'scheduled',
+    runsIn: 'scheduler',
+    retryLimit: 3,
+    retryDelay: 300,
+    expireInSeconds: 15 * MINUTE,
+    dedupeSeconds: 50 * MINUTE,
+  },
 } as const satisfies Record<string, QueueDefinition>;
 
 export type QueueName = keyof typeof QUEUES;

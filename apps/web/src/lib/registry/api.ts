@@ -1,5 +1,6 @@
 import { ApiError, type operations } from '@assettracker/api-client';
 import { getApi } from '@/lib/api';
+import type { AccountDeletionStatus } from '@/lib/auth/types';
 import type {
   Asset,
   AssetCreate,
@@ -730,6 +731,25 @@ export const peopleApi = {
 // ---- users, roles, invitations -------------------------------------------------------------------------
 
 export const usersApi = {
+  /** ED-80: the user's scheduled deletion, or `null` when none is scheduled (`404`). */
+  async deletion(id: string): Promise<AccountDeletionStatus | null> {
+    try {
+      const { data } = await http().GET('/v1/users/{id}/deletion', { params: { path: { id } } });
+      return data as AccountDeletionStatus;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  },
+  /** ED-80: an Administrator deletes another person's account (switched off now, erased after the grace). */
+  async deleteAccount(id: string): Promise<AccountDeletionStatus> {
+    const { data } = await http().POST('/v1/users/{id}/deletion', { params: { path: { id } } });
+    return data as AccountDeletionStatus;
+  },
+  /** ED-80: cancels an Administrator's deletion before the erasure. */
+  async cancelDeletion(id: string): Promise<void> {
+    await http().DELETE('/v1/users/{id}/deletion', { params: { path: { id } } });
+  },
   async list(query: Query<'listUsers'> = {}): Promise<Page<RegistryUser>> {
     const { data } = await http().GET('/v1/users', { params: { query } });
     return data as Page<RegistryUser>;

@@ -59,6 +59,13 @@ export const PRODUCERS: readonly Producer[] = [
     everySeconds: 86_400,
     perTenant: false,
   },
+  // M6-MOBL-02 (ED-80): deleted accounts whose grace has passed are erased, every hour.
+  {
+    name: 'account-deletion-erase',
+    queue: 'account.deletion-erase',
+    everySeconds: 3600,
+    perTenant: false,
+  },
 ];
 
 export interface SchedulerDeps {

@@ -111,6 +111,36 @@ export const switchOrganisationSchema = z
     path: ['code'],
   });
 
+/**
+ * M6-MOBL-02 (ED-80): "Delete my account". The password always; a current TOTP code when the login has MFA.
+ * `all_organisations`: also ask (by a mailed confirmation link each) for the logins of the same email elsewhere.
+ */
+export const accountDeletionRequestSchema = z.strictObject({
+  password: z.string().min(1).max(1024),
+  totp_code: totpCode.optional(),
+  all_organisations: z.boolean().default(false),
+});
+
+/** ED-80: the confirmation link of a login in another organisation, with that login's own second factor. */
+export const accountDeletionConfirmSchema = z
+  .strictObject({
+    token: z.string().min(16).max(256),
+    method: z.enum(['totp', 'recovery_code']).optional(),
+    code: z.string().min(1).max(256).optional(),
+  })
+  .refine((v) => (v.method === undefined) === (v.code === undefined), {
+    message: 'Send method and code together.',
+    path: ['code'],
+  });
+
+/** ED-80: the cancel link of a person's own deletion. */
+export const accountDeletionCancelSchema = z.strictObject({
+  token: z.string().min(16).max(256),
+});
+
+export type AccountDeletionRequestBody = z.output<typeof accountDeletionRequestSchema>;
+export type AccountDeletionConfirmBody = z.output<typeof accountDeletionConfirmSchema>;
+export type AccountDeletionCancelBody = z.output<typeof accountDeletionCancelSchema>;
 export type LoginBody = z.output<typeof loginSchema>;
 export type SwitchOrganisationBody = z.output<typeof switchOrganisationSchema>;
 export type MfaVerifyBody = z.output<typeof mfaVerifySchema>;

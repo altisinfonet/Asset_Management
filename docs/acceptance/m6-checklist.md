@@ -159,3 +159,45 @@ The recommendations are built; say yes or change them: prices and running the sy
 proration on Change plan (2), 7 days of grace after a failed payment (3), the GST settings in Razorpay before live mode
 (4), paid but unfinished sign-ups checked weekly in the dashboard (5), the soft-limit numbers 30 days and 20 % (6),
 international cards and UPI AutoPay limits (7), 10-year subscriptions (8).
+
+## Delete my account (0.6.5)
+
+Delete my account on the web and the phone, the cancel link, "all my logins", the only Administrator, an
+Administrator's Delete account and the public page (M6-MOBL-02; ED-80; user guide
+[23](../guides/23-delete-your-account.md)). About 30 minutes.
+
+- Written for **version 0.6.5** (unreleased). Before release (AUDIT B.81) the whole API suite ran directly and through
+  PgBouncer, with the new account deletion suite (the erasure by the scheduler's job included).
+- Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migration 0580 runs by itself). Mails
+  arrive in Mailpit (http://localhost:8025). The erasure runs 7 days after a deletion; step D9 makes one due at once.
+- Use test people you create for this (step D1): a deletion cannot be undone after the erasure.
+
+| Date | Tester | Browser | Phone |
+| ---- | ------ | ------- | ----- |
+|      |        |         |       |
+
+| #   | Do this | Expected | OK / Not OK |
+| --- | ------- | -------- | ----------- |
+| D1  | Sign in as `owner@acme.example`. **Settings > Users > Invite user**: `del1@example.com` and `del2@example.com` (Viewer), `del3@example.com` (Viewer). Accept each invitation from Mailpit with a password you note | Three new active users | |
+| D2  | Sign out; open http://localhost:3001/login | Under the form: **Delete your account** | |
+| D3  | Press **Delete your account** | The public page **Delete your Asset Tracker account** without signing in: how (app, web, email), what is deleted, what is kept, how long it takes, the draft notice | |
+| D4  | Sign in as `owner@acme.example`, open the menu under your name > **Security** > **Delete my account...** | **Delete my account**: "You are the only Administrator of Acme..." with **Open Users** and **Open Data export**; no password field | |
+| D5  | Sign in as `del1@example.com` > **Security** > **Delete my account...**. Type a wrong password and your email, press **Delete my account** | "The password or code is incorrect." | |
+| D6  | Type the right password, type the email, press **Delete my account** | **Your account is being deleted**, the date 7 days ahead. Mailpit: "Your Asset Tracker account in Acme is being deleted" with **Cancel the deletion**. Signing in as `del1` fails | |
+| D7  | As `owner@acme.example`: the bell | "User del1 deleted their account ... 0 item(s) are still checked out to them" (and an email). **Settings > Users**: del1 **Deactivated**; **Settings > Audit log**: `user.deletion_requested` | |
+| D8  | Open del1's email and press **Cancel the deletion**, then **Cancel the deletion** on the page | "Your account in Acme is active again"; signing in as `del1` works again. Pressing the link again: "This link does not work" | |
+| D9  | Optional (the e2e suite covers the erasure, B.81): delete `del1` again; then `docker compose exec postgres psql -U postgres -d app -c "update identity.account_deletion set erase_after = now() where status = 'scheduled'"` and wait for the scheduler's hourly run (or restart the scheduler) | **Settings > Users** (Include archived): del1 is **Erased person**, `erased-...@erased.invalid`; the audit log still shows the deletion | |
+| D10 | Phone (Expo Go): sign in as `del2@example.com`. **Me** > **Delete my account** | A sheet: what is deleted, what is kept, **Password**, **Delete my account**, **Keep my account** | |
+| D11 | Turn on airplane mode, type the password, **Delete my account** | "No connection to the server. Deleting your account needs a connection."; nothing queued | |
+| D12 | Airplane mode off, **Delete my account** | "Your account is being deleted" with the date; **Done** signs the phone out to **Sign in**; the web's Users shows del2 **Deactivated** | |
+| D13 | Phone: Me > About > **Deleting your account** | The public page opens in the browser | |
+| D14 | As `owner@acme.example`: **Settings > Users** > del3's **...** > **Delete account** > **Delete account** | "The account of User del3 is switched off. Its personal data is erased on ..."; del3 **Deactivated**; del3's email has no cancel link | |
+| D15 | del3's **...** > **Cancel account deletion** > **Cancel deletion** | "The deletion of User del3 is cancelled."; del3 **Active** and can sign in | |
+| D16 | Optional, two organisations: an email with logins in Acme and Globex (the multi-organisation account of guide 7, or invite one). Signed in to Acme > **Delete my account...**: tick **Also delete my accounts in other organisations with this email**, delete | Mailpit: "Confirm deleting your Asset Tracker account in Globex"; the Globex login still works until the link is used; the link asks its code if it has one, then "Your account in Globex is being deleted" | |
+
+### Founder decisions to take (ED-80)
+
+The recommendations are built; say yes or change them: 7 days before the erasure (question 1), closing an
+organisation through support for now (2), the organisation's data export archives deleted with an erasure (3), the
+Administrators' notification naming the person (4), the support mailbox and the final page URL with the lawyer's text
+(5), the person may delete their own login (6), 72-hour confirmation links (7), backups in the privacy policy (8).

@@ -84,6 +84,27 @@ export interface Organisation {
   mfa_required: boolean;
 }
 
+/** What deleting the account would do (`GET /v1/auth/me/deletion`, ED-80). */
+export interface DeletionPreview {
+  last_administrator: boolean;
+  mfa_required: boolean;
+  items_checked_out: number;
+  grace_days: number;
+  other_organisations: Array<{ slug: string; name: string; last_administrator: boolean }>;
+}
+
+/** The answer of `POST /v1/auth/me/deletion` (ED-80). */
+export interface DeletionResult {
+  status: 'scheduled';
+  erase_after: string;
+  items_checked_out: number;
+  other_organisations: Array<{
+    slug: string;
+    name: string;
+    outcome: 'confirmation_sent' | 'last_administrator';
+  }>;
+}
+
 export type SwitchResult =
   { status: 'switched'; organisation: { slug: string; name: string } } | { status: 'mfa' };
 
@@ -434,6 +455,54 @@ export class AuthClient {
       status: 'switched',
       organisation: { slug: tokens.tenant?.slug ?? slug, name: tokens.tenant?.name ?? slug },
     };
+  }
+
+  // ------------------------------------------------------------------------- delete my account
+
+  /** ED-80: what deleting the account would do (the only Administrator, the code, items, other organisations). */
+  async deletionPreview(): Promise<DeletionPreview> {
+    const res = await this.fetchAs(`${this.deps.server.url}/v1/auth/me/deletion`, {
+      headers: { accept: 'application/json' },
+    });
+    const json = await readJson(res);
+    if (!res.ok) throw problemError(res, json);
+    return json as unknown as DeletionPreview;
+  }
+
+  /**
+   * "Delete my account" (M6-MOBL-02, ED-80): the password, and the code when the sign-in has two-step
+   * verification. Never queued: it needs an answer. On success the server has ended every sign-in of the
+   * account (this phone's too): the tokens here are dead and the caller signs out locally once the person has
+   * read the result.
+   */
+  async deleteAccount(input: {
+    password: string;
+    totpCode?: string;
+    allOrganisations?: boolean;
+  }): Promise<DeletionResult> {
+    const before = await this.deps.tokens.load();
+    if (!before) throw new AuthError(401, 'signed-out', 'Not signed in.');
+    const res = await this.fetchAs(
+      `${this.deps.server.url}/v1/auth/me/deletion`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          password: input.password,
+          ...(input.totpCode ? { totp_code: input.totpCode.replace(/\s+/g, '') } : {}),
+          all_organisations: input.allOrganisations === true,
+        }),
+      },
+      before.sessionId,
+    );
+    const json = await readJson(res);
+    if (!res.ok) throw problemError(res, json);
+    return json as unknown as DeletionResult;
+  }
+
+  /** ED-80: after a deletion the sign-in is gone on the server: wipe it here without calling the server. */
+  async endAfterDeletion(): Promise<void> {
+    await this.endLocally('user');
   }
 
   // ------------------------------------------------------------------------------- sign-out

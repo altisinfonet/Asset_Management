@@ -68,6 +68,8 @@ export interface AppLinks {
   storeAndroid: string | null;
   privacy: string | null;
   support: string | null;
+  /** M6-MOBL-02 (ED-80): the public page on account deletion (the marketing site's, once it exists). */
+  deleteAccount: string | null;
 }
 
 function httpsUrl(value: unknown): string | null {
@@ -81,6 +83,7 @@ export function readAppLinks(extra: unknown = Constants.expoConfig?.extra): AppL
     storeAndroid: httpsUrl(links.storeAndroid),
     privacy: httpsUrl(links.privacy),
     support: httpsUrl(links.support),
+    deleteAccount: httpsUrl(links.deleteAccount),
   };
 }
 

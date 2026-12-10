@@ -10,7 +10,12 @@ import {
   View,
 } from 'react-native';
 import { useAppUpdate } from '@/lib/app-update';
-import type { Organisation, SwitchResult } from '@/lib/auth-client';
+import type {
+  DeletionPreview,
+  DeletionResult,
+  Organisation,
+  SwitchResult,
+} from '@/lib/auth-client';
 import { APP_LINKS, type AppLinks } from '@/lib/config';
 import { roleLabel } from '@/lib/home';
 import { type ScanTiming, summarizeTimings } from '@/lib/scan-timings';
@@ -19,6 +24,7 @@ import { ACCENTS, accentColumns, THEME_PREFERENCES } from '@/lib/theme-preferenc
 import { Segmented } from '@/ui/controls';
 import { Avatar, Badge, Banner, Button, Card, Icon, ListItem, Screen, Text } from '@/ui/kit';
 import { useTheme, useThemePreference } from '@/ui/theme';
+import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { SwitchOrganisationSheet } from './SwitchOrganisationSheet';
 
 /**
@@ -27,7 +33,9 @@ import { SwitchOrganisationSheet } from './SwitchOrganisationSheet';
  * and the accent colour, ED-55; applied at once, kept on the phone), About (the app version and whether
  * a newer one is out, the privacy policy and support pages from app config; ED-56, M3-QA-02) and sign
  * out. No server choice: the address is built in (plan decision 32); a development run shows it. Switch organisation (M4-TOPS-02, ED-59) on the Organisation row, only for an email
- * with sign-ins in several organisations; it opens a bottom sheet over Me (2026-12-04).
+ * with sign-ins in several organisations; it opens a bottom sheet over Me (2026-12-04). Delete my account
+ * (M6-MOBL-02, ED-80; App Store 5.1.1(v)) is its own row above Sign out, a bottom sheet too; About links the
+ * public page on account deletion.
  */
 export function MeScreen({
   me,
@@ -41,6 +49,8 @@ export function MeScreen({
   onSwitchOrganisation,
   onOpenQueue = () => undefined,
   onRefreshOrganisations = () => undefined,
+  accountDeletion = null,
+  deleteInfoUrl = null,
 }: {
   me: Me | null;
   /** Development runs only (Expo Go, development builds): the server address, read-only. */
@@ -59,6 +69,19 @@ export function MeScreen({
   ) => Promise<SwitchResult>;
   onOpenQueue?: () => void;
   onRefreshOrganisations?: () => void;
+  /** M6-MOBL-02 (ED-80): Delete my account (needs a connection; never queued). */
+  accountDeletion?: {
+    load: () => Promise<DeletionPreview>;
+    delete: (input: {
+      password: string;
+      totpCode?: string;
+      allOrganisations: boolean;
+    }) => Promise<DeletionResult>;
+    /** After the result was read: the phone signs out. */
+    done: () => void;
+  } | null;
+  /** The public page on account deletion (app config, or the web app's `/delete-account`). */
+  deleteInfoUrl?: string | null;
 }) {
   const t = useTheme();
   const update = useAppUpdate();
@@ -67,6 +90,8 @@ export function MeScreen({
   const [switchOpen, setSwitchOpen] = useState(false);
   // Each opening starts a fresh sheet (from the list); it still slides away when closed.
   const [switchKey, setSwitchKey] = useState(0);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteKey, setDeleteKey] = useState(0);
   const canSwitch = !!onSwitchOrganisation && (organisations?.length ?? 0) > 1;
   const screenSize = useWindowDimensions();
   const columns = accentColumns(screenSize.width, screenSize.fontScale);
@@ -293,10 +318,59 @@ export function MeScreen({
                 accessibilityHint: 'Opens the support page in the browser',
               }
             : {})}
-          last
           testID="about-support"
         />
+        <ListItem
+          title="Deleting your account"
+          subtitle={deleteInfoUrl ? 'What is deleted, what is kept, how long it takes' : null}
+          icon="info"
+          iconColor={t.colors.info.text}
+          {...(deleteInfoUrl
+            ? {
+                onPress: () => openLink(deleteInfoUrl),
+                accessibilityHint: 'Opens the page on account deletion in the browser',
+              }
+            : {})}
+          last
+          testID="about-delete-info"
+        />
       </Card>
+
+      {accountDeletion ? (
+        <Card style={{ paddingVertical: t.space[1] }}>
+          <ListItem
+            title="Delete my account"
+            subtitle={`Your account in ${me?.tenant.name ?? 'this organisation'} and your personal data`}
+            icon="user-x"
+            iconColor={t.colors.danger.text}
+            onPress={() => {
+              setDeleteKey((k) => k + 1);
+              setDeleteOpen(true);
+            }}
+            accessibilityHint="Opens Delete my account"
+            last
+            testID="me-delete-account"
+          />
+        </Card>
+      ) : null}
+      {accountDeletion ? (
+        <DeleteAccountSheet
+          key={`delete-${deleteKey}`}
+          visible={deleteOpen}
+          email={me?.user.email ?? ''}
+          organisation={me?.tenant.name ?? ''}
+          queued={queued}
+          load={accountDeletion.load}
+          onDelete={accountDeletion.delete}
+          onDone={() => {
+            setDeleteOpen(false);
+            accountDeletion.done();
+          }}
+          onOpenQueue={onOpenQueue}
+          onOpenInfo={deleteInfoUrl ? () => openLink(deleteInfoUrl) : null}
+          onClose={() => setDeleteOpen(false)}
+        />
+      ) : null}
 
       <Banner tone="info">
         Lost this phone? Sign it out from the web app: open the menu under your name and choose

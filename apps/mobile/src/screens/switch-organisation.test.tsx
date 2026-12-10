@@ -45,7 +45,13 @@ function renderMe(
     <MeScreen
       me={me}
       onSignOut={jest.fn()}
-      links={{ storeIos: null, storeAndroid: null, privacy: null, support: null }}
+      links={{
+        storeIos: null,
+        storeAndroid: null,
+        privacy: null,
+        support: null,
+        deleteAccount: null,
+      }}
       {...props}
     />,
   );

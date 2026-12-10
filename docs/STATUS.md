@@ -914,6 +914,11 @@ external pen test wait on the founder.
   is refused ("Your plan includes 1 GB of files. Delete files or upgrade."), downloads, deletes and exports never; the
   90 % banner; the bar on Settings > Plan and billing and in the operator console; exports and data-export archives
   never count.
+- **Over the plan's storage** (founder 2026-12-10, migration 0640): the files are kept and new uploads refused; the day
+  it went over is recorded, the Administrators are reminded when it first goes over and then monthly, the banner and
+  meter say "since (date)" with links to Data export and Plan and billing. After 12 months continuously over (warnings
+  at 30 and 7 days, a data export offered) the oldest files would be removed: decided in ED-81, **not built**
+  (M6-TOPS-05); the Terms of Service (F-11) must state it.
 - **Audit retention:** the plan sets the longest (Free 1 month, Starter 12, Pro 36, Enterprise as agreed); Settings >
   Audit log offers less, greys the rest out "available on Pro"; a smaller plan only after 30 days' notice to the
   Administrators; existing organisations start from 36 months.

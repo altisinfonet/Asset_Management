@@ -4,6 +4,7 @@ import {
   CreditCard,
   DatabaseBackup,
   FileDown,
+  HardDrive,
   KeyRound,
   TriangleAlert,
   LogOut,
@@ -149,6 +150,11 @@ const TYPES: Record<string, TypeInfo> = {
   'plan.audit_retention_reduced': {
     icon: History,
     label: 'notifications.types.plan_audit_retention_reduced',
+  },
+  // ED-81 (2026-12-10): the organisation stores more files than its plan includes (the API links to /settings/plan)
+  'plan.storage_over_limit': {
+    icon: HardDrive,
+    label: 'notifications.types.plan_storage_over_limit',
   },
 };
 

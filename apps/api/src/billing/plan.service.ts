@@ -46,6 +46,7 @@ type Warning =
   | 'licenses_at_limit'
   | 'storage_near_limit'
   | 'storage_at_limit'
+  | 'storage_over_limit'
   | 'audit_retention_reducing'
   | 'contract_ending'
   | 'in_grace'
@@ -66,6 +67,7 @@ export function planWarnings(
   now = new Date(),
   softLimitRunning = false,
   auditReducing = false,
+  storageOverSince: Date | null = null,
 ): Warning[] {
   const out: Warning[] = [];
   const check = (limit: number | null, used: number, near: Warning, at: Warning) => {
@@ -78,8 +80,12 @@ export function planWarnings(
   else check(e.limits.assets, usage.active_assets, 'assets_near_limit', 'assets_at_limit');
   check(e.limits.users, usage.users, 'users_near_limit', 'users_at_limit');
   check(e.limits.licenses, usage.licenses, 'licenses_near_limit', 'licenses_at_limit');
-  // ED-81: the stored files (at the limit only a new upload is refused)
-  check(e.quotas.storageBytes, usage.storage_bytes, 'storage_near_limit', 'storage_at_limit');
+  // ED-81: the stored files (at the limit only a new upload is refused); over it since a day (a smaller plan, a
+  // lapse) is its own warning, with the date (the daily job records it)
+  const storageLimit = e.quotas.storageBytes;
+  if (storageLimit !== null && usage.storage_bytes > storageLimit && storageOverSince)
+    out.push('storage_over_limit');
+  else check(storageLimit, usage.storage_bytes, 'storage_near_limit', 'storage_at_limit');
   if (auditReducing) out.push('audit_retention_reducing');
   if (e.lapsed) out.push('lapsed');
   else if (e.inGrace) out.push('in_grace');
@@ -160,7 +166,7 @@ export class PlanService {
       days: this.config.PLAN_SOFT_LIMIT_DAYS,
       percent: this.config.PLAN_SOFT_LIMIT_PERCENT,
     };
-    const { e, usage, overSince, retention } = await this.tx(auth, async (trx) => {
+    const { e, usage, overSince, retention, storageSince } = await this.tx(auth, async (trx) => {
       const e = await this.source.entitlementsFor(auth.tenantId, trx);
       const usage = await planUsage(trx);
       const limit = e.limits.assets;
@@ -173,7 +179,14 @@ export class PlanService {
         await readRetentionState(trx),
         this.config.AUDIT_LOG_RETENTION_MONTHS,
       );
-      return { e, usage, overSince, retention };
+      // the day the organisation went over its storage (the daily job); only while it is over now
+      const [stored] = await trx.$queryRaw<Array<{ since: Date | null }>>`
+        select storage_over_since as since from app.plan_usage`;
+      const storageSince =
+        e.quotas.storageBytes !== null && usage.storage_bytes > e.quotas.storageBytes
+          ? (stored?.since ?? null)
+          : null;
+      return { e, usage, overSince, retention, storageSince };
     });
     const admin = isOrganisationAdmin(auth);
     const [prices, subscription] = await Promise.all([
@@ -202,6 +215,7 @@ export class PlanService {
       prices,
       softRunning,
       retention,
+      storageSince,
     );
     // the counts, the contract and the subscription are for the organisation's administrators; everybody gets the
     // plan, the limits, the warnings and the modules (the banner, the locked menu items)
@@ -217,6 +231,7 @@ export class PlanService {
     prices: PlanPrices = NO_PRICES,
     softLimitRunning = false,
     retention: AuditRetentionView | null = null,
+    storageOverSince: Date | null = null,
   ) {
     const invoiced = e.payment === 'invoiced';
     return {
@@ -234,7 +249,15 @@ export class PlanService {
         pending: null,
       },
       usage,
-      warnings: planWarnings(e, usage, new Date(), softLimitRunning, retention?.pending != null),
+      storage_over_since: storageOverSince ? storageOverSince.toISOString() : null,
+      warnings: planWarnings(
+        e,
+        usage,
+        new Date(),
+        softLimitRunning,
+        retention?.pending != null,
+        storageOverSince,
+      ),
       modules: { ...e.modules },
       features: { ...e.features },
       addons: [...e.addons],

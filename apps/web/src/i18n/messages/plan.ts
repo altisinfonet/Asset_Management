@@ -182,6 +182,11 @@ export const planMessages = {
       storage_near_limit_short:
         'Your organisation is close to the {limit} of files its {plan} plan includes.',
       storage_at_limit: 'Your plan includes {limit} of files. Delete files or upgrade.',
+      // ED-81 (2026-12-10): over the plan's storage for a while (a smaller plan, a lapse); nothing is deleted
+      storage_over_limit:
+        "Over your plan's file storage since {date}: {used} of the {limit} the {plan} plan includes. Nothing is deleted, but new files cannot be uploaded. Delete files or upgrade.",
+      storage_over_limit_short:
+        "Your organisation has been over its plan's file storage since {date}. New files cannot be uploaded. Ask an Administrator to delete files or upgrade.",
       audit_retention_reducing:
         'From {date} your {plan} plan keeps the audit log for {months}; older entries are then deleted.',
       // for people who are not administrators: the plan answers without the counts (ED-77)
@@ -205,6 +210,8 @@ export const planMessages = {
     },
     banner: {
       seePlan: 'See your plan',
+      dataExport: 'Data export',
+      planAndBilling: 'Plan and billing',
     },
     refused: {
       assets: 'Your plan allows {limit} active assets. Retire assets or upgrade.',

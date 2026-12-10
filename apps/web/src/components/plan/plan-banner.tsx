@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { Banner } from '@/components/ui/banner';
 import { useI18n, type Translator } from '@/i18n';
 import { useAuth } from '@/lib/auth/auth-context';
 import { cn } from '@/lib/cn';
 import { storageSize } from '@/lib/error-text';
+import { routes } from '@/lib/routes';
 import {
   PLAN_MANAGE,
   PLAN_PAGE,
@@ -16,6 +18,8 @@ import {
 } from '@/lib/plan/api';
 import { usePlan } from '@/lib/plan/queries';
 import { usePlanRefusalOnScreen } from '@/lib/plan/refusal';
+
+const ACTION_LINK = 'text-sm font-medium text-primary-text underline underline-offset-4';
 
 export interface PlanWarningLine {
   key: PlanWarning;
@@ -31,6 +35,7 @@ const ORDER: PlanWarning[] = [
   'users_at_limit',
   'licenses_at_limit',
   'storage_at_limit',
+  'storage_over_limit',
   'in_grace',
   'assets_near_limit',
   'users_near_limit',
@@ -134,6 +139,24 @@ export function planWarningLines(
         });
         break;
       }
+      case 'storage_over_limit': {
+        // ED-81 (2026-12-10): over the plan's storage since a day; nothing is deleted, new uploads are refused
+        const limit = plan.limits.storage_bytes;
+        lines.push({
+          key,
+          tone: 'warning',
+          text: t(
+            short ? 'plan.warnings.storage_over_limit_short' : 'plan.warnings.storage_over_limit',
+            {
+              used: plan.usage ? storageSize(plan.usage.storage_bytes) : '',
+              limit: limit === null || limit === undefined ? '' : storageSize(limit),
+              plan: plan.plan.name,
+              date: plan.storage_over_since ? formatDate(plan.storage_over_since) : '',
+            },
+          ),
+        });
+        break;
+      }
       case 'audit_retention_reducing': {
         const pending = plan.audit_retention?.pending;
         lines.push({
@@ -208,12 +231,20 @@ export function PlanBanner() {
         tone={first.tone === 'danger' ? 'warning' : first.tone}
         action={
           can(PLAN_MANAGE) ? (
-            <Link
-              href={PLAN_PAGE}
-              className="text-sm font-medium text-primary-text underline underline-offset-4"
-            >
-              {t('plan.banner.seePlan')}
-            </Link>
+            first.key === 'storage_over_limit' ? (
+              <span className="flex flex-wrap gap-x-4 gap-y-1">
+                <Link href={routes.settings('data-export')} className={ACTION_LINK}>
+                  {t('plan.banner.dataExport')}
+                </Link>
+                <Link href={PLAN_PAGE} className={ACTION_LINK}>
+                  {t('plan.banner.planAndBilling')}
+                </Link>
+              </span>
+            ) : (
+              <Link href={PLAN_PAGE} className={ACTION_LINK}>
+                {t('plan.banner.seePlan')}
+              </Link>
+            )
           ) : null
         }
       >
@@ -232,6 +263,7 @@ export function UsageMeter({
   testId,
   format,
   warning,
+  extra,
 }: {
   label: string;
   hint?: string;
@@ -242,6 +274,8 @@ export function UsageMeter({
   format?: (n: number) => string;
   /** The plan's warning about this limit (90 %, at the limit, over it), shown under the meter. */
   warning?: { tone: 'warning' | 'danger' | 'info'; text: string } | null;
+  /** A link or two under the warning (the way out: Data export, ED-81). */
+  extra?: ReactNode;
 }) {
   const { t, formatNumber } = useI18n();
   const show = format ?? ((n: number) => formatNumber(n));
@@ -291,6 +325,7 @@ export function UsageMeter({
           {warning.text}
         </p>
       ) : null}
+      {extra}
     </div>
   );
 }

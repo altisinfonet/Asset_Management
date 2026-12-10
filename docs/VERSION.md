@@ -47,7 +47,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 ## Unreleased (in 0.6.6) - Plan limits and the support console
 
 Each plan now also limits stored files, how long the audit log is kept and how many imports and exports run at once
-(M6-TOPS-03, M6-BILL-03); paid but unfinished sign-ups are refunded. ED-81; AUDIT B.82; migration 0600; user guide
+(M6-TOPS-03, M6-BILL-03); paid but unfinished sign-ups are refunded. ED-81; AUDIT B.82; migrations 0600, 0640; user guide
 [21](guides/21-plans-and-billing.md); founder steps in [m6-checklist.md](acceptance/m6-checklist.md) "Plan limits".
 
 ### Added
@@ -69,6 +69,15 @@ Each plan now also limits stored files, how long the audit log is kept and how m
 - **Plan limits: paid but unfinished sign-ups.** A Razorpay payment for a sign-up whose organisation was never created
   is cancelled and refunded in full through Razorpay after 7 days by a daily job (`BILLING_UNFINISHED_SIGNUP_DAYS`,
   `BILLING_UNFINISHED_REFUND`), the person gets an email; a refund Razorpay refuses becomes an operator's task.
+- **Plan limits: over the storage of a smaller plan (founder 2026-12-10).** An organisation that stores more than its
+  plan includes (10 GB used after moving from Starter to Free) keeps its files and cannot upload new ones, as before;
+  now the day it went over is recorded (migration 0640) and its Administrators get an email and a notification when it
+  first goes over and then once a month ("Your organisation is over its file storage": the use against the limit, that
+  nothing is deleted, how to fix it, and Settings > Data export). The banner and the storage meter say "Over your
+  plan's file storage since (date)" with links to Data export and Plan and billing; `GET /v1/plan` adds
+  `storage_over_since` and the warning `storage_over_limit`. The long-term rule (after 12 months continuously over,
+  warnings 30 and 7 days before and a full data export offered, the oldest files are removed down to the limit) is
+  decided and recorded in ED-81 but **not built** (backlog M6-TOPS-05; the Terms of Service must state it).
 - **Plan limits: operator console.** The Plan dialog sets a storage limit (GB) and the longest audit retention
   (months) per organisation and shows the storage used and the retention in force; the Sign-ups page lists the paid but
   unfinished sign-ups with **Mark refunded** (`GET /v1/operator/unfinished-signups`, `POST .../{id}/resolve`, 334

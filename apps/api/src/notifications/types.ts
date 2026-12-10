@@ -159,6 +159,16 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: false,
     defaults: { inApp: true, email: 'immediate' },
   },
+  // M6-TOPS-03 (ED-81, amended 2026-12-10): the organisation stores more files than its plan includes; sent when it
+  // first goes over, then at most monthly while it stays over
+  'plan.storage_over_limit': {
+    label: 'File storage over the plan',
+    description:
+      'The organisation stores more files than its plan includes. Nothing is deleted; new uploads are paused until it is under the limit. A reminder is sent at most once a month.',
+    recipients: 'Users who manage the organisation (Administrators).',
+    roleConfigurable: false,
+    defaults: { inApp: true, email: 'immediate' },
+  },
   // M6-MOBL-02 (ED-80): a person deleted their own account ("Delete my account")
   'user.account_deleted': {
     label: 'Account deleted',

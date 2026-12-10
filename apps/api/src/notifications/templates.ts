@@ -73,6 +73,10 @@ export const en: Catalogue = {
   'notification.plan.audit_retention_reduced.body':
     'The {plan} plan keeps the audit log for {months_text}. Entries older than that are deleted from {purge_from}. To keep them, upgrade in Settings > Plan and billing, or export the audit log (Settings > Audit log) before that day.',
 
+  'notification.plan.storage_over_limit.title': 'Your organisation is over its file storage',
+  'notification.plan.storage_over_limit.body':
+    'Your organisation stores {used} of files and the {plan} plan includes {limit}. It has been over the limit since {date}. Nothing is deleted, but new files cannot be uploaded until you are back under the limit. To fix it, delete files you no longer need, or upgrade in Settings > Plan and billing. If your organisation stays over the limit for a long time, older files may be removed after advance warning. You can always download everything with Settings > Data export.',
+
   'notification.user.account_deleted.title': '{name} deleted their account',
   'notification.user.account_deleted.body':
     '{name} deleted their login account. Their personal data is erased on {erase_on}; until then they can cancel. {items} item(s) are still checked out to them: the custody stays recorded under "Erased person". Check them in or transfer them.',

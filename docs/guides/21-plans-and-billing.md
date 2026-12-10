@@ -74,6 +74,21 @@ count: they are deleted after a while anyway.
   **See the plans** link. Delete photos or documents you no longer need (on the record they belong to), or change plan.
 - **Nothing else stops.** You can always open, download and delete files and export your data.
 
+#### If you are over your storage (a smaller plan, a lapse)
+
+Moving to a smaller plan (for example from Starter's 10 GB to Free's 1 GB) can leave you with more files than the new
+plan includes. **Nothing is deleted.** New files cannot be uploaded until you are back under the limit, and everything
+else keeps working.
+
+- The banner and **Files and photos** say **"Over your plan's file storage since (date)"**, with links to **Data
+  export** and **Plan and billing**.
+- The Administrators get an email and a notification **when the organisation first goes over, and then once a month**
+  while it stays over. The mail says how much is used against the limit, how to fix it (delete files you no longer
+  need, or upgrade) and that you can always download everything with **Settings > Data export**.
+- If your organisation stays over the limit for a very long time, older files may be removed after advance warning.
+  You will be warned well before, and offered a full data export first; there is no date yet.
+- Getting back under the limit (deleting files, or upgrading) ends it at the next nightly check.
+
 ### How long the audit log is kept
 
 Your plan sets the **longest** time the audit log is kept (Free 1 month, Starter 12 months, Pro 36 months). In
@@ -194,6 +209,7 @@ never deleted or locked: only adding beyond the Free limits is refused.
 | A message that the payment service could not be reached | Try again in a few minutes. Nothing was changed. |
 | **Plan payment failed** | Press **Update the payment method** in the summary within the 7 days. |
 | "Your plan includes 1 GB of files. Delete files or upgrade." | Delete files you no longer need, or move to a plan with more storage. Downloads keep working. |
+| "Over your plan's file storage since ..." (banner) or "Your organisation is over its file storage" (monthly email) | Delete files you no longer need, upgrade, or download everything from **Settings > Data export**. Nothing is deleted now. |
 | "Your audit log will be kept for 1 month from ..." (notification) | The plan keeps the log for less time from that date: upgrade before it, or export the audit log. |
 | "An import is running already, and the Free plan runs one import at a time." | Wait for it to finish, then start the next one. |
 | "... exports of your organisation are being written already" | Wait a minute and export again. |

@@ -8,8 +8,10 @@ import {
   storageLimitProblem,
   type TenantPlanRow,
 } from '../control-plane/index.js';
+import { renderNotification } from '../notifications/templates.js';
 import { decideAuditRetention, purgeMaximum } from '../retention/index.js';
 import { auditRetentionView } from './retention-state.js';
+import { decideStorageOver, nextReminderAt, type StorageOverState } from './storage-over.js';
 
 const T = '0193c1a0-0000-7000-8000-000000000001';
 const NOW = new Date('2027-03-15T12:00:00Z');
@@ -107,6 +109,99 @@ describe('plan limits (ED-81)', () => {
     expect(planWarnings(e, usage(0.95 * GB), NOW)).toEqual(['storage_near_limit']);
     expect(planWarnings(e, usage(GB), NOW)).toEqual(['storage_at_limit']);
     expect(planWarnings(e, usage(0), NOW, false, true)).toEqual(['audit_retention_reducing']);
+  });
+
+  it('over the storage since a day is its own warning; without the day it is still "at the limit"', () => {
+    const e = resolveEntitlements(T, null, NOW, 14);
+    const usage = (bytes: number) => ({
+      active_assets: 0,
+      users: 1,
+      licenses: 0,
+      storage_bytes: bytes,
+    });
+    const since = new Date('2027-02-01T06:00:00Z');
+    expect(planWarnings(e, usage(10 * GB), NOW, false, false, since)).toEqual([
+      'storage_over_limit',
+    ]);
+    expect(planWarnings(e, usage(10 * GB), NOW)).toEqual(['storage_at_limit']);
+    // exactly at the limit is not over it
+    expect(planWarnings(e, usage(GB), NOW, false, false, since)).toEqual(['storage_at_limit']);
+  });
+
+  describe('storage over the plan (ED-81, 2026-12-10)', () => {
+    const state = (over: Partial<StorageOverState> = {}): StorageOverState => ({
+      limitBytes: GB,
+      usedBytes: 10 * GB,
+      since: null,
+      remindedAt: null,
+      now: NOW,
+      ...over,
+    });
+
+    it('starts when first over, reminds once, then waits a month', () => {
+      expect(decideStorageOver(state())).toEqual({ kind: 'started' });
+      const since = new Date('2027-03-15T06:00:00Z');
+      expect(decideStorageOver(state({ since, remindedAt: since }))).toEqual({ kind: 'waiting' });
+      // a day short of a month later: still waiting; a month later: one more reminder
+      expect(
+        decideStorageOver(
+          state({ since, remindedAt: since, now: new Date('2027-04-14T12:00:00Z') }),
+        ),
+      ).toEqual({ kind: 'waiting' });
+      expect(
+        decideStorageOver(
+          state({ since, remindedAt: since, now: new Date('2027-04-15T06:00:00Z') }),
+        ),
+      ).toEqual({ kind: 'remind' });
+    });
+
+    it('a period with no reminder yet (a failed run) is reminded; nothing happens while under the limit', () => {
+      const since = new Date('2027-03-01T06:00:00Z');
+      expect(decideStorageOver(state({ since }))).toEqual({ kind: 'remind' });
+      expect(decideStorageOver(state({ usedBytes: GB }))).toEqual({ kind: 'none' });
+      expect(decideStorageOver(state({ limitBytes: null }))).toEqual({ kind: 'none' });
+    });
+
+    it('back under the limit (or no limit any more) ends the period', () => {
+      const since = new Date('2027-01-01T06:00:00Z');
+      expect(decideStorageOver(state({ since, remindedAt: since, usedBytes: GB / 2 }))).toEqual({
+        kind: 'cleared',
+      });
+      expect(decideStorageOver(state({ since, remindedAt: since, limitBytes: null }))).toEqual({
+        kind: 'cleared',
+      });
+      // and a second period starts afresh
+      expect(decideStorageOver(state())).toEqual({ kind: 'started' });
+    });
+
+    it('a month later is the same day of the next month, never skipping a short month', () => {
+      expect(nextReminderAt(new Date('2027-01-15T06:00:00Z')).toISOString()).toBe(
+        '2027-02-15T06:00:00.000Z',
+      );
+      expect(nextReminderAt(new Date('2027-01-31T06:00:00Z')).toISOString()).toBe(
+        '2027-02-28T06:00:00.000Z',
+      );
+      expect(nextReminderAt(new Date('2027-12-10T06:00:00Z')).toISOString()).toBe(
+        '2028-01-10T06:00:00.000Z',
+      );
+    });
+
+    it('the reminder text says what is used, that nothing is deleted, how to fix it and the export', () => {
+      const text = renderNotification('plan.storage_over_limit', 'en', {
+        plan: 'Free',
+        used: '10 GB',
+        limit: '1 GB',
+        date: '2027-03-15',
+      });
+      expect(text.title).toBe('Your organisation is over its file storage');
+      expect(text.body).toContain('10 GB of files and the Free plan includes 1 GB');
+      expect(text.body).toContain('Mar 15, 2027');
+      expect(text.body).toContain('Nothing is deleted');
+      expect(text.body).toContain('delete files you no longer need, or upgrade');
+      expect(text.body).toContain('older files may be removed after advance warning');
+      expect(text.body).toContain('Settings > Data export');
+      expect(text.body).not.toMatch(/[{}]|notification\./);
+    });
   });
 
   describe('the audit retention of the plan', () => {

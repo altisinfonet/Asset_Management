@@ -86,6 +86,7 @@ export const notificationsMessages = {
       asset_warranty_expiring: 'Warranty ending',
       plan_payment_failed: 'Plan payment failed',
       plan_audit_retention_reduced: 'Audit log retention reduced',
+      plan_storage_over_limit: 'File storage over the plan',
     },
   },
 } as const;

@@ -244,6 +244,8 @@ audited, revoke and expiry (M6-TOPS-04; ED-82; user guide [24](../guides/24-let-
 | L8  | Operator console > **Sign-ups** | **Paid but unfinished sign-ups** (empty, or test ones from Razorpay test mode: a paid sign-up never finished is cancelled and refunded after 7 days, the person gets an email; a refund Razorpay refused shows **Mark refunded**) | |
 | L9  | Optional (the e2e suite covers it, B.82): an organisation on Free with audit entries older than a month gets, from the first night after the update, the notification "Your audit log will be kept for 1 month from ..." (and an email), the banner says so; nothing is deleted before that date | | |
 
+| L10 | Over the storage (founder 2026-12-10): in the operator console set a test organisation's storage limit lower than what it stores, then run the nightly `plan.limits-check` (or wait for it) | The banner and **Files and photos** say "Over your plan's file storage since (today): ..." with **Data export** and **Plan and billing** links; the owner gets one email "Your organisation is over its file storage" (nothing is deleted, how to fix it, the data export) and a bell notification; running the check again the same month sends nothing; deleting files until under the limit and running it again clears the banner | |
+
 ### Founder decisions to take (ED-81)
 
 The recommendations are built; say yes or change them: storage Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by
@@ -251,7 +253,9 @@ agreement (question 1); full data exports and list exports never count (2); the 
 Free 1 month, Starter 12, Pro 36 (3); 30 days' notice before a shorter retention (4); existing Free and Starter
 organisations get that notice from this release, so give the design partners their plan first (5); the import and
 export quotas (6); refunding paid but unfinished sign-ups automatically after 7 days (7); nothing deleted when storage
-is over a smaller plan's limit (8).
+is over a smaller plan's limit (8; answered 2026-12-10: reminders now, and after 12 months over the oldest files are
+removed, with warnings at 30 and 7 days and a data export offered; the removal is M6-TOPS-05, not built, and the Terms
+of Service must say it).
 | S1  | Operator profile: sign in at http://localhost:3001/operator | Acme's row: **No support access**, no Start button | |
 | S2  | Customer profile: sign in as `owner@acme.example`, **Settings > Support access** | "Support access is off. Nobody from the Asset Tracker team can look into your organisation."; the list of what support can and can never do; **24 hours** and **Read-only (recommended)** chosen | |
 | S3  | Type the note `HD-1 labels`, press **Grant support access** | "Support access is on until ..." (24 hours ahead), Read-only, the note; **Earlier grants** shows it Active; Settings > Audit log: `support.access.granted` | |

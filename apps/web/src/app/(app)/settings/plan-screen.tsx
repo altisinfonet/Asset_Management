@@ -29,6 +29,7 @@ import {
 } from '@/lib/plan/api';
 import { PLAN_KEY, usePlan } from '@/lib/plan/queries';
 import { CheckoutLoadError, openCheckout } from '@/lib/plan/razorpay-checkout';
+import { routes } from '@/lib/routes';
 
 const CARD_PLANS: readonly string[] = ['starter', 'pro'];
 
@@ -97,6 +98,7 @@ const METER_WARNINGS: readonly string[] = [
   'licenses_at_limit',
   'storage_near_limit',
   'storage_at_limit',
+  'storage_over_limit',
   'audit_retention_reducing',
 ];
 
@@ -338,6 +340,17 @@ function UsageCard({ plan }: { plan: OrganisationPlan }) {
             format={storageSize}
             testId="plan-meter-storage"
             warning={warningOf('storage_')}
+            extra={
+              plan.warnings.includes('storage_over_limit') ? (
+                <Link
+                  href={routes.settings('data-export')}
+                  className="text-sm font-medium text-primary-text underline underline-offset-4"
+                  data-testid="plan-storage-data-export"
+                >
+                  {t('plan.banner.dataExport')}
+                </Link>
+              ) : null
+            }
           />
           <UsageMeter
             label={t('plan.meters.licenses')}

@@ -12,6 +12,7 @@ import type { AppConfig } from '../config/env.js';
 import {
   ACCESS_RULE_KEY,
   type AccessRule,
+  ENDS_SUPPORT_SESSION_KEY,
   INACTIVE_TENANT_KEY,
   LIMITED_SESSION_KEY,
   NO_IDEMPOTENCY_KEY,
@@ -25,6 +26,8 @@ import { ApiProblem, problem } from '../platform/index.js';
 import { RateLimitService, rateLimitHeaders, rateLimitProblem } from './rate-limit.service.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
+import { supportVerdict } from './support-policy.js';
+import { SupportSessionService } from './support-sessions.service.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -53,6 +56,7 @@ export class AuthGuard implements CanActivate {
     private readonly sessions: SessionService,
     private readonly securityLog: SecurityLogService,
     private readonly rateLimits: RateLimitService,
+    private readonly supportSessions: SupportSessionService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -98,10 +102,21 @@ export class AuthGuard implements CanActivate {
       throw authProblem.mfaEnrolmentRequired();
     }
 
-    if (auth.method === 'session' && !SAFE_METHODS.has(request.method)) {
+    // M6-TOPS-04 (ED-82): a support session is known from here on (the hook that audits every support request
+    // reads it, also when the request is refused below).
+    if (auth.method === 'support' && auth.support) {
+      request.support = { ...auth.support, tenantId: auth.tenantId };
+    }
+
+    const cookieAuth = auth.method === 'session' || auth.method === 'support';
+    if (cookieAuth && !SAFE_METHODS.has(request.method)) {
       const header = request.headers['x-csrf-token'];
       const presented = Array.isArray(header) ? header[0] : header;
-      if (!this.sessions.csrfMatches(auth.sessionToken!, presented)) {
+      const csrfOk =
+        auth.method === 'support'
+          ? this.supportSessions.csrfMatches(auth.sessionToken!, presented)
+          : this.sessions.csrfMatches(auth.sessionToken!, presented);
+      if (!csrfOk) {
         await this.securityLog.record({
           eventType: 'csrf_rejected',
           tenantId: auth.tenantId,
@@ -110,6 +125,19 @@ export class AuthGuard implements CanActivate {
         });
         throw authProblem.csrfInvalid();
       }
+    }
+
+    // ED-82: what a support session may never do, and every change of a read-only one, before anything else runs.
+    if (auth.method === 'support' && auth.support) {
+      const verdict = supportVerdict(rule, request.method, auth.support.level, {
+        endsSession:
+          this.reflector.getAllAndOverride<boolean | undefined>(
+            ENDS_SUPPORT_SESSION_KEY,
+            targets,
+          ) === true,
+      });
+      if (verdict === 'read-only') throw authProblem.supportReadOnly();
+      if (verdict === 'not-allowed') throw authProblem.supportNotAllowed();
     }
 
     // M5-API-02 (ED-75): counted once the credential is known to be good (a wrong key or an expired session is
@@ -152,8 +180,9 @@ export class AuthGuard implements CanActivate {
       locationScope,
       tenantId: auth.tenantId,
       principalId: auth.principalId,
-      // Audit rows record who acted: a person (cookie session) or an API key (bearer).
-      actorType: auth.method === 'api_key' ? 'api_key' : 'user',
+      // Audit rows record who acted: a person (cookie session), an API key (bearer) or a support session (ED-82).
+      actorType:
+        auth.method === 'api_key' ? 'api_key' : auth.method === 'support' ? 'support' : 'user',
     };
     return true;
   }

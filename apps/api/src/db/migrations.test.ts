@@ -76,8 +76,9 @@ describe('shipped migrations', async () => {
     // console's operator_account, operator_session, operator_audit and tenant_overview (0232, M4-TOPS-01), plus the
     // rate limit's api_request_window and tenant_api_limit (0440, M5-API-02), plus tenant_plan and free_org_approval
     // (0510, M6-BILL-02) and signup_request and signup_funnel (0520, M6-TOPS-01), billing_subscription and
-    // billing_event (0560, M6-BILL-01), account_deletion (0580, M6-MOBL-02)
-    expect(tables.filter((t) => t.startsWith('identity.'))).toHaveLength(28);
+    // billing_event (0560, M6-BILL-01), account_deletion (0580, M6-MOBL-02), support_grant_lookup and
+    // support_session_lookup (0620, M6-TOPS-04)
+    expect(tables.filter((t) => t.startsWith('identity.'))).toHaveLength(30);
     for (const operator of [
       'operator_account',
       'operator_session',

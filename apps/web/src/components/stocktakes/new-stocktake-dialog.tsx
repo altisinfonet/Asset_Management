@@ -24,6 +24,7 @@ import { uiErrorText } from '@/lib/error-text';
 import { useCategories } from '@/lib/registry/queries';
 import { stocktakesApi, type Stocktake, type StocktakeCreate } from '@/lib/stocktakes/api';
 import { savedViewsApi } from '@/lib/views/api';
+import { useSupportSession } from '@/lib/support/api';
 
 const NONE = '__none__';
 
@@ -79,10 +80,12 @@ export function NewStocktakeDialog({
   const [error, setError] = useState<UiError | null>(null);
   const [needOne, setNeedOne] = useState(false);
   const categories = useCategories();
+  // saved views are personal: a support session has none (ED-82)
+  const support = useSupportSession();
   const views = useQuery({
     queryKey: ['saved-views', 'assets'],
     queryFn: () => savedViewsApi.list(),
-    enabled: open,
+    enabled: open && !support,
     staleTime: 30_000,
   });
 

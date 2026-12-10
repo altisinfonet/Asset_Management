@@ -1505,7 +1505,10 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
   - [ ] Per-tenant usage and error views from logs/traces to find noisy tenants.
   - [x] A daily limit on organisations created per email and per IP address (plan decision 30), with the refusals in the security log. Done in 0.6.1 (ED-78): `SIGNUP_ORGS_PER_EMAIL_PER_DAY` (3) and `SIGNUP_ORGS_PER_IP_PER_DAY` (5), `429` with `Retry-After`, `throttled` events in `identity.security_event`.
 - **M6-TOPS-04** - Support console and impersonation. Size: M - Owner: Claude - Deps: M1-TEN-07
-  - [ ] Time-boxed, tenant-approved, fully audited impersonation; staff access protected by SSO + MFA; no standing production access.
+  - _Status 2026-12-10: built, unreleased (0.6.6; ED-82, AUDIT B.83, migration 0620). Founder's check: [m6-checklist.md](acceptance/m6-checklist.md) "Support console"; user guide [24](guides/24-let-support-look-in.md)._
+  - [x] Time-boxed, tenant-approved, fully audited impersonation; no standing production access. Done in 0.6.6: an organisation's Administrator grants support access (Settings > Support access: 1 hour, 24 hours by default or 7 days; read-only by default or "allow changes"; a note; revocable, expiring, one at a time); while it is in force an operator starts a support session from the operator console (at most an hour, never past the grant) as a separate principal (`actor_type: support`, acting for the granting Administrator, never the customer's login) with a fixed deny-list and read-only refusals; every request in the organisation's audit log (as the operator, marked support) and the operator audit log; the Administrators emailed at the start; web only.
+  - [x] Staff access protected by MFA: the operator's TOTP at every console sign-in (ED-58) and again at every support session start.
+  - [ ] Staff access protected by SSO: waits on the choice of an SSO vendor for our staff (ED-82, Later).
 
 ### E6.3 Billing and entitlements
 

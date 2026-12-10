@@ -18,6 +18,7 @@ import { OperatorAuthService } from './operator-auth.service.js';
 import { CurrentOperator, type OperatorContext, operatorSessionDto } from './operator-context.js';
 import { OperatorOrganisationsService } from './operator-organisations.service.js';
 import { OperatorPlansService } from './operator-plans.service.js';
+import { OperatorSupportService } from './operator-support.service.js';
 import {
   type AuditListQuery,
   auditListQuery,
@@ -51,6 +52,7 @@ export class OperatorController {
     private readonly organisations: OperatorOrganisationsService,
     private readonly audit: OperatorAuditService,
     private readonly plans: OperatorPlansService,
+    private readonly support: OperatorSupportService,
   ) {}
 
   @Post('auth/login')
@@ -75,6 +77,8 @@ export class OperatorController {
     @Client() client: ClientInfo,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<void> {
+    // ED-82: the operator's support sessions end with the console session
+    await this.support.endForOperator(operator, client);
     void reply.header('set-cookie', await this.auth.logout(operator, client));
   }
 

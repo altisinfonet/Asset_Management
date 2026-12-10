@@ -122,6 +122,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     stocktakeId: string;
     openStocktakeId: string;
     stocktakeItemId: string;
+    /** [ED-82] A's support grant and a support session of it (its activity is A's audit log) */
+    supportSessionId: string;
     /** strings that must never show up in a response to tenant B */
     markers: string[];
   }
@@ -622,6 +624,23 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         list(`/v1/audit-log?actor_type=user&action=asset.created&limit=200`),
       ],
       'get /v1/audit-log/facets': [list('/v1/audit-log/facets')],
+      // ---- [ED-82] the support console: B's page shows none of A's grants or sessions; B grants and revokes ITS
+      // own support access (A's grant stays); the activity of A's session is a 404
+      'get /v1/settings/support-access': [list('/v1/settings/support-access')],
+      'post /v1/settings/support-access': [
+        {
+          method: 'POST',
+          url: '/v1/settings/support-access',
+          body: { duration: '1h' },
+          expect: [201],
+        },
+      ],
+      'delete /v1/settings/support-access': [
+        { method: 'DELETE', url: '/v1/settings/support-access', expect: [204, 404] },
+      ],
+      'get /v1/settings/support-access/sessions/:id/activity': [
+        notFound('GET', `/v1/settings/support-access/sessions/${c.supportSessionId}/activity`),
+      ],
       'get /v1/settings/audit-log': [list('/v1/settings/audit-log')],
       'put /v1/settings/audit-log': [
         {
@@ -1304,6 +1323,14 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'operator console (ED-58, ED-81): no tenant credential is accepted, control-plane rows only (test/billing)',
     'post /v1/operator/unfinished-signups/:id/resolve':
       'operator console (ED-58, ED-81): no tenant credential is accepted, control-plane rows only (test/billing)',
+    'get /v1/operator/support-grants':
+      'operator console (ED-58, ED-82): no tenant credential is accepted, control-plane rows only; the session it starts is replayed by test/isolation/support-isolation (test/support-access)',
+    'post /v1/operator/organisations/:id/support-sessions':
+      'operator console (ED-58, ED-82): no tenant credential is accepted, control-plane rows only; the session it starts is replayed by test/isolation/support-isolation (test/support-access)',
+    'get /v1/operator/support-sessions':
+      'operator console (ED-58, ED-82): no tenant credential is accepted, control-plane rows only; the session it starts is replayed by test/isolation/support-isolation (test/support-access)',
+    'post /v1/operator/support-sessions/:id/end':
+      'operator console (ED-58, ED-82): no tenant credential is accepted, control-plane rows only; the session it starts is replayed by test/isolation/support-isolation (test/support-access)',
     'get /v1/signup': 'pre-tenant: public sign-up status, no tenant data (ED-78)',
     'post /v1/signup':
       'pre-tenant: public sign-up, no tenant credential or id (ED-78, test/signup)',
@@ -1892,7 +1919,41 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     const openStk = await a.post('/v1/stocktakes', { location_id: location.id });
     const openItems = await a.get(`/v1/stocktakes/${openStk.body.id}/items`);
     expect(openItems.body.data.length).toBeGreaterThan(0);
+    // ED-82: A grants support access; a support session of it (the organisation's half, as the console records it)
+    const supportGrant = await a.post('/v1/settings/support-access', {
+      duration: '1h',
+      note: marker,
+    });
+    expect(supportGrant.status, supportGrant.raw).toBe(201);
+    const supportSessionId = randomUUID();
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.support_session (id, tenant_id, grant_id, operator_name, level, reason, expires_at)
+       values ($1, $2, $3, 'Replay operator', 'read_only', $4, now() + interval '30 minutes')`,
+      [supportSessionId, A.tenantId, supportGrant.body.id, marker],
+    );
+    // ...and its control-plane half (the console's operator, the cookie's hash), so the catalogue probe covers it
+    const supportOperatorId = randomUUID();
+    await ownerSql(
+      `insert into identity.operator_account (id, email, display_name, password_hash, totp_secret_encrypted)
+       values ($1, $2, 'Replay operator', 'x', '\\x00'::bytea)`,
+      [supportOperatorId, `replay-${supportOperatorId}@operators.example`],
+    );
+    await ownerSql(
+      `insert into identity.support_session_lookup
+         (id, tenant_id, grant_id, operator_id, operator_name, operator_email, level, reason, token_hash, expires_at)
+       values ($1, $2, $3, $4, 'Replay operator', $5, 'read_only', 'replay', $6::bytea, now() + interval '30 minutes')`,
+      [
+        supportSessionId,
+        A.tenantId,
+        supportGrant.body.id,
+        supportOperatorId,
+        `replay-${supportOperatorId}@operators.example`,
+        Buffer.from(randomUUID()),
+      ],
+    );
     fx = {
+      supportSessionId,
       stocktakeId: stk.body.id,
       openStocktakeId: openStk.body.id,
       stocktakeItemId: openItems.body.data[0].id,

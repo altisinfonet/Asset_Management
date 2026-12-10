@@ -222,6 +222,8 @@ export const SETTINGS_SECTIONS = [
   'api-keys',
   // M6-BILL-02 (ED-77): the plan, its usage and the upgrade (organisation:manage)
   'plan',
+  // M6-TOPS-04 (ED-82): the organisation's consent for the support console (organisation:manage)
+  'support-access',
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

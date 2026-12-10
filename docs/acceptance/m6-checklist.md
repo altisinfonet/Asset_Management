@@ -213,6 +213,20 @@ overrides; paid but unfinished sign-ups (M6-TOPS-03, M6-BILL-03; ED-81; user gui
 - Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migration 0600 runs by itself). Mails
   arrive in Mailpit (http://localhost:8025). The demo organisations are on Pro (50 GB, 36 months).
 - Steps L5-L8 need an operator account (`cli operator:create`, as for the 0.6.1 checklist).
+## Support console (0.6.6)
+
+The customer grants support access, an operator starts a support session, read-only and the deny-list, everything
+audited, revoke and expiry (M6-TOPS-04; ED-82; user guide [24](../guides/24-let-support-look-in.md); runbook
+[operator-console.md](../engineering/operator-console.md) section 9). About 25 minutes.
+
+- Written for **version 0.6.6** (unreleased). Before release (AUDIT B.83) the whole API suite ran directly and through
+  PgBouncer, with the support suites (read-only checked on every write operation of the contract, the deny-list on
+  every denied one, one organisation's session against the other organisation).
+- Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migration 0620 runs by itself). Mails
+  arrive in Mailpit (http://localhost:8025).
+- You need an operator account with its authenticator (runbook section 2, `operator:create`) and the demo
+  organisation's Administrator `owner@acme.example`. Use **two browser profiles** (or a private window): one for the
+  customer, one for the operator; the support cookie takes over the customer's sign-in in the browser it is set in.
 
 | Date | Tester | Browser |
 | ---- | ------ | ------- |
@@ -238,3 +252,27 @@ Free 1 month, Starter 12, Pro 36 (3); 30 days' notice before a shorter retention
 organisations get that notice from this release, so give the design partners their plan first (5); the import and
 export quotas (6); refunding paid but unfinished sign-ups automatically after 7 days (7); nothing deleted when storage
 is over a smaller plan's limit (8).
+| S1  | Operator profile: sign in at http://localhost:3001/operator | Acme's row: **No support access**, no Start button | |
+| S2  | Customer profile: sign in as `owner@acme.example`, **Settings > Support access** | "Support access is off. Nobody from the Asset Tracker team can look into your organisation."; the list of what support can and can never do; **24 hours** and **Read-only (recommended)** chosen | |
+| S3  | Type the note `HD-1 labels`, press **Grant support access** | "Support access is on until ..." (24 hours ahead), Read-only, the note; **Earlier grants** shows it Active; Settings > Audit log: `support.access.granted` | |
+| S4  | Operator: reload | Acme: "Support access granted until ... (Read-only)" and the note; **Start support session** | |
+| S5  | **Start support session**; type a reason, a wrong code, **Start session** | "The authenticator code is wrong or was already used." Nothing started | |
+| S6  | The right code, **Start session** | The customer's app opens with a banner "Support session for Acme ... by <you> — read-only — ends at ..." (at most an hour from now) and **End session**; no bell; the user menu has no Security or Switch organisation | |
+| S7  | Customer profile: the bell and Mailpit | A notification and an email to the Administrators: who started a support session, the reason, until when | |
+| S8  | Operator in support mode: open an asset, press **Edit**, change the name, **Save** | "This is a read-only support session: nothing was changed." The asset is unchanged | |
+| S9  | Open http://localhost:3001/settings/api-keys and http://localhost:3001/settings/audit-log | Not in the settings menu; opening them directly shows no access ("A support session cannot do this." or the no-access page) | |
+| S10 | Press **End session** | Back at the operator console; the **Support sessions** list shows the session Ended | |
+| S11 | Customer profile: **Settings > Support access** > **Support sessions** > **Show activity** | Every page the operator opened (`GET ...`), the refused edit (**Refused (support-read-only)**), the start and the end | |
+| S12 | Customer: **Grant support access** again with **Allow changes** (read the warning) and **Replace grant**. Operator: start a session, rename an asset, save | Saved. The asset's history and the audit log show "<you> (support)" with the **Support** badge | |
+| S13 | While that session is open, customer: **Revoke support access** > confirm. Operator: click any link | "The support session ended" with **Back to the operator console**; Acme shows **No support access** again | |
+| S14 | Optional (the e2e suite covers expiry, B.83): grant for **1 hour** and come back after it | Acme shows **No support access**; within 5 minutes more the grant is **Expired** and the audit log has `support.access.expired` | |
+| S15 | Operator console: **Audit log** | `operator.support.session_started` (also the failed one of S5), `operator.support.request` entries and `operator.support.session_ended` | |
+| S16 | Phone (Expo Go), signed in as `owner@acme.example` while a support session is open | The phone works as before; there is no support mode in the app | |
+
+### Founder decisions to take (ED-82)
+
+The recommendations are built; say yes or change them: 24 hours by default (question 1), read-only by default with
+"Allow changes" by choice (2), a reason required (3), the Administrators emailed (4), one hour per session (5), a
+separate support principal rather than signing in as a customer (6), the deny-list (7), no audit log screen for
+support (8), one grant at a time (9), no SSO for our staff until a vendor is chosen (10), no support mode on the phone
+(11).

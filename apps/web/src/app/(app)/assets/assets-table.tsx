@@ -86,6 +86,7 @@ import { ColumnsDialog } from './columns-dialog';
 import { uiErrorText } from '@/lib/error-text';
 import { cn } from '@/lib/cn';
 import { copyText } from '@/lib/clipboard';
+import { useSupportSession } from '@/lib/support/api';
 
 const ALL = '__all__';
 /** One cell of the filter grid: the label on top, the control below, never wider than its column. */
@@ -106,6 +107,7 @@ export function AssetsTable() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { can } = useAuth();
+  const support = useSupportSession();
   const lookups = useLookups();
   const custody = useCustody();
   const labels = useLabels();
@@ -753,7 +755,8 @@ export function AssetsTable() {
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <SavedViewsBar current={state} lookups={lookups} onApply={applyView} />
+        {/* saved views are personal: a support session has none (ED-82) */}
+        {support ? null : <SavedViewsBar current={state} lookups={lookups} onApply={applyView} />}
         {filtered ? (
           <Button
             size="sm"

@@ -75,6 +75,11 @@ export const PROBLEM_CATALOG = {
   'signup-password-required': { status: 403, title: 'Confirm the password first' },
   // The organisation is suspended or being deleted (M1-TEN-07, ED-58): every sign-in and request of it.
   'tenant-inactive': { status: 403, title: 'Workspace not active' },
+  // The support console (M6-TOPS-04, ED-82): a support session's limits, its end, and an operator without a grant
+  'support-read-only': { status: 403, title: 'Support session is read-only' },
+  'support-not-allowed': { status: 403, title: 'Not allowed in a support session' },
+  'support-session-ended': { status: 401, title: 'Support session ended' },
+  'support-access-not-granted': { status: 403, title: 'Support access not granted' },
   'not-found': { status: 404, title: 'Not found' },
   'token-invalid': { status: 404, title: 'Token invalid' },
   'invitation-not-found': { status: 404, title: 'Invitation not found' },

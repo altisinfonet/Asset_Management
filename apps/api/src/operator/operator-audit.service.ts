@@ -24,7 +24,11 @@ export type OperatorAction =
   | 'operator.organisation.plan_payment'
   // M6-BILL-03 (ED-81): the sweep of paid but unfinished sign-ups (the scheduler) and an operator's refund by hand
   | 'operator.billing.unfinished_signup_swept'
-  | 'operator.billing.unfinished_signup_resolved';
+  | 'operator.billing.unfinished_signup_resolved'
+  // M6-TOPS-04 (ED-82): the support console (`operator.support.request` is written by the api's sign-in pool for
+  // every request of a support session)
+  | 'operator.support.session_started'
+  | 'operator.support.session_ended';
 
 export interface OperatorAuditEntry {
   action: OperatorAction;

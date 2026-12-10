@@ -33,6 +33,9 @@ export const IDENTITY_TENANT_TABLES = [
   'billing_event',
   // M6-MOBL-02 (ED-80): its account deletions (they point at the directory row and the organisation's logins)
   'account_deletion',
+  // M6-TOPS-04 (ED-82): its support sessions and grants (they point at the directory row)
+  'support_session_lookup',
+  'support_grant_lookup',
   'tenant_overview',
   'tenant_directory',
 ] as const;

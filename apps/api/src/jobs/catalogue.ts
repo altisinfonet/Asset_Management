@@ -415,6 +415,20 @@ export const QUEUES = {
     expireInSeconds: 15 * MINUTE,
     dedupeSeconds: 6 * 60 * MINUTE,
   },
+  /**
+   * M6-TOPS-04 (ED-82): every 5 minutes per organisation, the support grants and sessions whose time ran out are
+   * recorded as expired (an audit entry each). Access already ended at that time (checked on every request).
+   */
+  'support.expiry': {
+    name: 'support.expiry',
+    tenantScoped: true,
+    priorityClass: 'scheduled',
+    runsIn: 'worker',
+    retryLimit: 1,
+    retryDelay: 30,
+    expireInSeconds: 5 * MINUTE,
+    dedupeSeconds: 4 * MINUTE,
+  },
 } as const satisfies Record<string, QueueDefinition>;
 
 export type QueueName = keyof typeof QUEUES;

@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-/** Who performs an action; `app.audit_log.actor_type`. */
-export type ActorType = 'user' | 'api_key' | 'integration' | 'system';
+/** Who performs an action; `app.audit_log.actor_type` (`support`: a support session, ED-82). */
+export type ActorType = 'user' | 'api_key' | 'integration' | 'system' | 'support';
 
 /**
  * Ambient per-request data (M1-PLAT-02: request id propagation). Set once per HTTP request by the

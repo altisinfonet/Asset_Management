@@ -86,6 +86,48 @@ Each plan now also limits stored files, how long the audit log is kept and how m
   plan's maximum, the choices and a pending reduction; `IMPORT_MAX_CONCURRENT` (now a ceiling over the plans) defaults
   to 4.
 
+### Support console
+
+With the customer's permission our staff can look into the customer's web app to help: time-boxed, approved by the
+organisation, fully audited, no standing access. M6-TOPS-04. ED-82; AUDIT B.83; migration 0620; user guide
+[24](guides/24-let-support-look-in.md); runbook [operator-console.md](engineering/operator-console.md) section 9;
+founder steps in [m6-checklist.md](acceptance/m6-checklist.md) "Support console".
+
+#### Added
+
+- **Settings > Support access** (Administrators): grant support access for **1 hour, 24 hours (default) or 7 days**,
+  **read-only** by default or **Allow changes** by choice, with an optional note or ticket reference; **Revoke** at any
+  time; it expires by itself; a new grant replaces the one in force. The page lists earlier grants and every support
+  session (who from the Asset Tracker team, when, why, until when) with what each one looked at and did.
+- **Operator console**: an organisation with a grant shows "Support access granted until ..." with its level and note;
+  **Start support session** asks for the authenticator code again and a reason, then opens the customer's web app in
+  support mode; a **Support sessions** list with **End**.
+- **Support mode** in the web app: a permanent banner "Support session for <organisation> by <operator> — read-only —
+  ends at ..." with **End session**; a session lasts at most an hour (`SUPPORT_SESSION_MINUTES`, 60) and never past the
+  grant; personal features (notifications, saved views, Security, switch or create an organisation) are hidden; when it
+  ends the browser shows "The support session ended". The phone app has no support mode.
+- **Limits**: a read-only session is refused every change (`403 support-read-only`); at every level a support session
+  never reaches passwords and two-factor, sessions, API keys, webhooks and connections, plan and billing, exports and
+  the data export, the audit log, licence keys, users and roles, the organisation's settings or support access itself
+  (`403 support-not-allowed`). A support session acts for the Administrator who granted access and never sees more.
+- **Audit**: every request of a support session (reads included) is in the organisation's audit log as the operator,
+  marked support (`support.request`; also `support.access.*` and `support.session.*`), and in the operator audit log
+  (`operator.support.*`); the audit log has a **Support** badge and filter. The Administrators get a notification and an
+  email when a session starts (`support.session_started`).
+- **API**: `GET` / `POST` / `DELETE /v1/settings/support-access`, `GET /v1/settings/support-access/sessions/{id}/activity`,
+  `GET /v1/operator/support-grants`, `POST /v1/operator/organisations/{id}/support-sessions`,
+  `GET /v1/operator/support-sessions`, `POST /v1/operator/support-sessions/{id}/end` (342 operations in all); `auth.method`
+  and `actor_type` `support`; the cookie `__Host-at_support`; problem codes `support-read-only`, `support-not-allowed`,
+  `support-session-ended`, `support-access-not-granted`.
+
+#### Security
+
+- No way into an organisation without its grant in force, checked on every request; the operator's code asked again at
+  every start; the session's token stored as SHA-256 only in a sign-in table the tenant role cannot read; SSO for our
+  staff waits on a vendor (ED-82, Later).
+
+---
+
 ## 0.6.5 - 2026-12-10 - Delete my account
 
 A person can delete their own account in the phone app and on the web (App Store 5.1.1(v), Google Play's account

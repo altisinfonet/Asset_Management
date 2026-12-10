@@ -333,6 +333,36 @@ and DoS. If the founder decides against it (cost, timing), the compensating cont
 under a written beta agreement, no student or health data in the beta, the M6 pen test kept, and this document's
 deferred items closed before general availability.
 
+## 6a. Support console review (ED-82, 2026-12-10)
+
+A new credential type and a cross-organisation feature, so section 7 applies: the support console (M6-TOPS-04,
+unreleased in 0.6.6) was reviewed against this document's method before it was built and again on the finished code.
+Threats T-SUP-1 to T-SUP-10 in [threat-model.md](threat-model.md) section 8b; verification [AUDIT.md](../AUDIT.md)
+B.83.
+
+- **Consent before access (V4).** The only path from the operator console to tenant data is a support session, and a
+  session starts and lives only while the organisation's own grant is in force; the console's role cannot write a
+  grant (SELECT only on `identity.support_grant_lookup`) and a support session cannot reach Settings > Support access.
+  Revocation is checked on the next request, not at the next token refresh.
+- **A new credential (V3).** The support cookie follows the tenant and operator cookies (`__Host-`, HttpOnly, Secure,
+  opaque 256-bit, SHA-256 at rest) and is stricter: `SameSite=Strict`, no idle extension, at most an hour, never past
+  the grant, its own CSRF derivation. Its table is on the sign-in role only (ED-61): the tenant role cannot read a hash
+  or forge a session.
+- **Re-authentication (V2).** The operator's TOTP is asked again at every start, the time step is spent once, and
+  failures are counted like the operator sign-in's; SSO for staff is not available (no vendor) and is recorded as a
+  later step; until then this is the same second factor as ED-58, used twice.
+- **Least privilege (V4).** The ceiling is the granting Administrator (the API keys' intersection, ED-75); the deny-list
+  is fixed in code at every level and checked before the permission; read-only is decided by the HTTP method, so a
+  new write route is refused without being listed. Both are tested over every operation of the contract, not a sample.
+- **Accountability (V7).** Every request of a support session, reads included, is in the organisation's audit log as
+  the named operator marked support and in the operator audit log; changes made with "allow changes" carry
+  `actor_type: support`; the customer sees the sessions and their activity and is emailed at each start.
+- **Not covered by this review:** abuse by an operator inside a legitimate, customer-approved "allow changes" session
+  (mitigated by the defaults, the deny-list and the audit trail, not prevented); the staff identity provider (no vendor);
+  the Cloud network controls around the console (T-CL-5, M4-CLD-01).
+
+No finding was opened by this review.
+
 ## 7. Keeping this current
 
 Re-run sections 2 to 5 before general availability (M6) and after any new credential type, cross-organisation

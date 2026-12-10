@@ -20,6 +20,7 @@ import { RateLimitService } from './rate-limit.service.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
 import { SignupResumeHook } from './signup-resume.js';
+import { SupportSessionService } from './support-sessions.service.js';
 import { ThrottleService } from './throttle.service.js';
 import { UsersService } from './users.service.js';
 
@@ -53,6 +54,7 @@ import { UsersService } from './users.service.js';
     AuthenticationService,
     OrganisationSwitchService,
     SignupResumeHook,
+    SupportSessionService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
   exports: [
@@ -68,6 +70,8 @@ import { UsersService } from './users.service.js';
     OrganisationSwitchService,
     // ED-78 (2026-12-09): signing in with a pending sign-up's email and password resumes it
     SignupResumeHook,
+    // ED-82: the support console (settings, operator console, the request audit hook) ends and audits sessions
+    SupportSessionService,
   ],
 })
 export class AuthModule {}

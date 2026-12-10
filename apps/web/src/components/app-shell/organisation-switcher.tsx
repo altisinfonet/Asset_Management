@@ -36,12 +36,13 @@ export const ORGANISATIONS_KEY = ['auth', 'organisations'] as const;
  * M4-TOPS-02 (ED-59): the signed-in person's organisations (`GET /v1/auth/organisations`): the current
  * one first, then those a switch can reach. Only their own; one entry means nothing to switch to.
  */
-export function useOrganisations() {
+export function useOrganisations(enabled = true) {
   const auth = useAuth();
   return useQuery({
     queryKey: [...ORGANISATIONS_KEY, auth.me?.tenant.id],
     queryFn: ({ signal }) => authApi.listOrganisations(signal),
-    enabled: auth.state.status === 'authenticated',
+    // `enabled: false` in a support session (ED-82): it has no organisations of its own
+    enabled: enabled && auth.state.status === 'authenticated',
     staleTime: 5 * 60_000,
     retry: false,
   });

@@ -384,6 +384,11 @@ const envSchema = z
     ACCOUNT_DELETION_GRACE_DAYS: z.coerce.number().int().min(1).max(30).default(7),
     ACCOUNT_DELETION_CONFIRM_HOURS: z.coerce.number().int().min(1).max(168).default(72),
     /**
+     * The support console (M6-TOPS-04, ED-82): the longest one support session lasts (it never outlives the
+     * organisation's grant either).
+     */
+    SUPPORT_SESSION_MINUTES: z.coerce.number().int().min(5).max(240).default(60),
+    /**
      * The soft asset limit of paid card plans (ED-77 founder question 3, ED-79): over the plan's active-asset limit, a
      * Starter or Pro organisation paid by card may keep adding for this many days (0 = a hard limit), up to
      * `PLAN_SOFT_LIMIT_PERCENT` % above the limit. Free and invoiced plans keep the hard limit.

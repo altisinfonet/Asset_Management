@@ -98,6 +98,7 @@ export function AuditFilters({
               { value: 'api_key', label: t('audit.actorTypes.api_key') },
               { value: 'integration', label: t('audit.actorTypes.integration') },
               { value: 'system', label: t('audit.actorTypes.system') },
+              { value: 'support', label: t('audit.actorTypes.support') },
             ]}
           />
         </div>

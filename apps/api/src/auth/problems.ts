@@ -29,6 +29,10 @@ export const AUTH_PROBLEM_CODES = [
   'refresh-token-reused',
   // ED-58: the organisation is suspended or being deleted (sign-in, every session, key and phone token)
   'tenant-inactive',
+  // M6-TOPS-04 (ED-82): the limits and the end of a support session
+  'support-read-only',
+  'support-not-allowed',
+  'support-session-ended',
 ] as const;
 
 const retryAfter = (seconds: number) => ({
@@ -155,5 +159,27 @@ export const authProblem = {
       detail:
         'This refresh token was already used. The device was signed out for safety. Sign in again.',
       headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' },
+    }),
+  // ---- M6-TOPS-04 (ED-82): support sessions
+  /** The support session ended (time, grant revoked or replaced, ended); the answer also clears its cookie. */
+  supportSessionEnded: (clearCookie?: string) =>
+    new ApiProblem({
+      code: 'support-session-ended',
+      detail: 'The support session has ended.',
+      headers: {
+        'WWW-Authenticate': 'Cookie',
+        ...(clearCookie ? { 'Set-Cookie': clearCookie } : {}),
+      },
+    }),
+  supportReadOnly: () =>
+    new ApiProblem({
+      code: 'support-read-only',
+      detail:
+        'This support session has read-only access: nothing was changed. The organisation can grant access with changes allowed.',
+    }),
+  supportNotAllowed: () =>
+    new ApiProblem({
+      code: 'support-not-allowed',
+      detail: 'A support session cannot do this, whatever access the organisation granted.',
     }),
 };

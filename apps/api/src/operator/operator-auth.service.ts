@@ -151,6 +151,19 @@ export class OperatorAuthService {
     return claimed.count === 1;
   }
 
+  /**
+   * ED-82: a signed-in operator's authenticator code again (a support session always asks for it): checked against
+   * the operator's own secret with the sign-in's replay protection (the time step is claimed). False for a wrong or
+   * reused code, or an account no longer active.
+   */
+  async verifyCodeAgain(operatorId: string, code: string): Promise<boolean> {
+    return operatorTx(this.db, async (trx) => {
+      const account = await trx.operator_account.findUnique({ where: { id: operatorId } });
+      if (!account || account.status !== 'active') return false;
+      return this.verifyTotp(trx, account, code);
+    });
+  }
+
   async login(
     body: { email: string; password: string; code: string },
     client: ClientInfo,

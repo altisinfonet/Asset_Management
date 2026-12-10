@@ -188,7 +188,11 @@ export function toUiError(err: unknown, headerRequestId?: string): UiError {
       messageKey:
         err.status === 403 && problem?.code === TENANT_INACTIVE
           ? 'error.tenantInactive'
-          : messageKey,
+          : err.status === 403 && problem?.code === 'support-read-only'
+            ? 'support.error.readOnly'
+            : err.status === 403 && problem?.code === 'support-not-allowed'
+              ? 'support.error.notAllowed'
+              : messageKey,
       requestId: problem?.request_id ?? headerRequestId,
       detail: typeof problem?.detail === 'string' ? problem.detail : undefined,
       usage: usageOf(problem?.usage),

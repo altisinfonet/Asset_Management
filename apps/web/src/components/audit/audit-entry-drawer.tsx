@@ -14,6 +14,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer';
+import { SupportActorBadge } from '@/components/support/support-actor-badge';
 import { useI18n } from '@/i18n';
 import type { AuditEntry } from '@/lib/audit/api';
 import { detailRows, diffRows, type DiffValue } from '@/lib/audit/diff';
@@ -80,7 +81,9 @@ export function AuditEntryDrawer({
             <DrawerBody className="flex flex-col gap-5">
               <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Fact label={t('audit.drawer.when')}>{formatDateTime(entry.at)}</Fact>
-                <Fact label={t('audit.drawer.who')}>{labels.actor(entry)}</Fact>
+                <Fact label={t('audit.drawer.who')}>
+                  {labels.actor(entry)} <SupportActorBadge actorType={entry.actor_type} />
+                </Fact>
                 <Fact label={t('audit.drawer.record')}>
                   {href ? (
                     <Link

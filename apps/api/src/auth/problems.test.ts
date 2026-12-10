@@ -38,6 +38,10 @@ describe('auth problem codes', () => {
       authProblem.deviceSignedOut(),
       authProblem.refreshTokenReused(),
       authProblem.tenantInactive(),
+      // ED-82
+      authProblem.supportReadOnly(),
+      authProblem.supportNotAllowed(),
+      authProblem.supportSessionEnded(),
     ];
     expect(new Set(problems.map((p) => p.code))).toEqual(new Set(AUTH_PROBLEM_CODES));
     for (const p of problems) expect(p).toBeInstanceOf(ApiProblem);
@@ -50,6 +54,17 @@ describe('auth problem codes', () => {
       'tenant-inactive',
       'This workspace is not active. Contact your administrator.',
     ]);
+  });
+
+  it('support-session-ended is 401 and clears the support cookie when given one (ED-82)', () => {
+    const p = authProblem.supportSessionEnded('at_support=; Max-Age=0');
+    expect([p.getStatus(), p.code, p.extraHeaders['Set-Cookie']]).toEqual([
+      401,
+      'support-session-ended',
+      'at_support=; Max-Age=0',
+    ]);
+    expect(authProblem.supportReadOnly().getStatus()).toBe(403);
+    expect(authProblem.supportNotAllowed().getStatus()).toBe(403);
   });
 
   it('mfa-invalid-code is 401 on login and 422 when confirming an enrolment', () => {

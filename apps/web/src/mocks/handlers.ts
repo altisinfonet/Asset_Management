@@ -53,6 +53,7 @@ import { w2Handlers } from './w2-handlers';
 import { w3Handlers } from './w3-handlers';
 import { webhookHandlers } from './webhook-handlers';
 import { apiKeyHandlers } from './api-key-handlers';
+import { endCurrentSupport, supportHandlers, supportMe } from './support-handlers';
 import { noIdempotencyKeyHandlers } from './no-idempotency-key';
 import {
   availableRecoveryCodes,
@@ -332,6 +333,9 @@ async function checkReauth(request: Request): Promise<ReauthCheck> {
 }
 
 export const handlers: HttpHandler[] = [
+  // M6-TOPS-04 (ED-82): first, a support session's limits (read-only, the deny-list) and its activity;
+  // then Settings > Support access and the operator console's support endpoints
+  ...supportHandlers,
   // first: the operations that refuse an Idempotency-Key answer 400 to one, like the API
   ...noIdempotencyKeyHandlers,
   // ED-77, ED-78: the plan (its limit check falls through to the registry), and public sign-up
@@ -481,7 +485,9 @@ export const handlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const { session, suspended } = loadState();
     if (suspended) return tenantInactive(session?.csrf);
-    return HttpResponse.json(buildMe(guard.user));
+    const me = buildMe(guard.user);
+    // ED-82: a support session answers the support principal
+    return HttpResponse.json(supportMe(me) ?? me);
   }),
 
   http.post('/v1/auth/logout', ({ request }) => {
@@ -491,6 +497,8 @@ export const handlers: HttpHandler[] = [
       allowInactive: true,
     });
     if (!guard.ok) return guard.response;
+    // ED-82: signing out of a support session ends it (the tenant session it shadowed comes back)
+    if (endCurrentSupport('ended')) return new HttpResponse(null, { status: 204 });
     updateState((state) => {
       delete state.session;
     });

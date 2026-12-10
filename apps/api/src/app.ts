@@ -5,6 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
 import { AppModule, type AppModuleOptions } from './app.module.js';
+import { clientInfo, SupportSessionService } from './auth/index.js';
 import { RAZORPAY_WEBHOOK_PATH } from './billing/razorpay-webhook.controller.js';
 import type { AppConfig } from './config/env.js';
 import { toFastifyTrustProxy } from './config/trust-proxy.js';
@@ -87,6 +88,45 @@ function registerRawWebhookBody(fastify: FastifyInstance): void {
   });
 }
 
+/**
+ * M6-TOPS-04 (ED-82): every request of a support session is audited, a refused one too (the auth guard sets
+ * `request.support` as soon as the session is authenticated, before it checks the session's limits): the
+ * organisation's audit log (`support.request`, as the operator, marked support) and the operator audit log. Written
+ * before the answer leaves (`onSend`), so a support request is never answered without its audit entry being
+ * attempted; a failure to write is logged, never turned into another answer.
+ */
+function registerSupportRequestAudit(
+  fastify: FastifyInstance,
+  resolve: () => SupportSessionService | null,
+): void {
+  fastify.addHook('onSend', async (request, reply, payload) => {
+    const support = request.support;
+    if (!support) return payload;
+    const service = resolve();
+    if (!service) return payload;
+    let refused: string | null = null;
+    if (reply.statusCode >= 400 && typeof payload === 'string') {
+      try {
+        const body = JSON.parse(payload) as { code?: unknown };
+        if (typeof body.code === 'string') refused = body.code;
+      } catch {
+        refused = null;
+      }
+    }
+    await service.recordRequest(
+      support,
+      {
+        method: request.method,
+        path: request.url.split('?')[0]!,
+        status: reply.statusCode,
+        refused,
+      },
+      clientInfo(request),
+    );
+    return payload;
+  });
+}
+
 /** Builds (but does not listen) the HTTP app; shared by main.ts and the e2e tests. */
 export async function createApiApp(
   config: AppConfig,
@@ -116,6 +156,13 @@ export async function createApiApp(
   registerHttpObservability(fastify);
   registerFileBodyParser(fastify);
   registerRawWebhookBody(fastify);
+  registerSupportRequestAudit(fastify, () => {
+    try {
+      return app.get(SupportSessionService, { strict: false });
+    } catch {
+      return null; // e2e fixtures without the auth module
+    }
+  });
   // The minimum mobile app version (ED-56): announced on every app request, older apps refused.
   registerAppVersionCheck(fastify, {
     min: config.MOBILE_MIN_APP_VERSION,

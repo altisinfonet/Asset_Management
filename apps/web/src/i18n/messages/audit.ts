@@ -21,6 +21,7 @@ export const auditMessages = {
       api_key: 'API key',
       apiKeyNamed: '{name} (API key)',
       integration: 'Integration',
+      support: 'Support session',
       deleted: 'Deleted user',
     },
     actorTypes: {
@@ -29,6 +30,7 @@ export const auditMessages = {
       api_key: 'API keys',
       integration: 'Integrations',
       system: 'System',
+      support: 'Support (Asset Tracker team)',
     },
     gone: 'No longer exists',
     filters: {

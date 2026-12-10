@@ -1735,6 +1735,65 @@ model stocktake_item {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model support_grant {
+  id              String            @id @db.Uuid
+  tenant_id       String            @db.Uuid
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  created_by      String?           @db.Uuid
+  updated_by      String?           @db.Uuid
+  archived_at     DateTime?         @db.Timestamptz(6)
+  version         Int               @default(1)
+  level           String
+  duration        String
+  note            String?
+  granted_by      String            @db.Uuid
+  granted_at      DateTime          @default(now()) @db.Timestamptz(6)
+  expires_at      DateTime          @db.Timestamptz(6)
+  ended_at        DateTime?         @db.Timestamptz(6)
+  end_reason      String?
+  ended_by        String?           @db.Uuid
+  tenant          tenant            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account    user_account      @relation(fields: [tenant_id, granted_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  support_session support_session[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, expires_at], map: "support_grant_open_idx", where: raw("(ended_at IS NULL)"))
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "support_grant_tenant_created_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model support_session {
+  id            String        @id @db.Uuid
+  tenant_id     String        @db.Uuid
+  created_at    DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime      @default(now()) @db.Timestamptz(6)
+  created_by    String?       @db.Uuid
+  updated_by    String?       @db.Uuid
+  archived_at   DateTime?     @db.Timestamptz(6)
+  version       Int           @default(1)
+  grant_id      String        @db.Uuid
+  operator_name String
+  level         String
+  reason        String
+  started_at    DateTime      @default(now()) @db.Timestamptz(6)
+  expires_at    DateTime      @db.Timestamptz(6)
+  ended_at      DateTime?     @db.Timestamptz(6)
+  end_reason    String?
+  tenant        tenant        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  support_grant support_grant @relation(fields: [tenant_id, grant_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, grant_id], map: "support_session_grant_idx")
+  @@index([tenant_id, expires_at], map: "support_session_open_idx", where: raw("(ended_at IS NULL)"))
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "support_session_tenant_created_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model tenant {
   id                      String                    @id @db.Uuid
   name                    String
@@ -1798,6 +1857,8 @@ model tenant {
   stock_movement          stock_movement[]
   stocktake               stocktake[]
   stocktake_item          stocktake_item[]
+  support_grant           support_grant[]
+  support_session         support_session[]
   tenant_onboarding       tenant_onboarding?
   transfer                transfer[]
   user_account            user_account[]
@@ -1894,6 +1955,7 @@ model user_account {
   stocktake_item_stocktake_item_tenant_id_counted_byTouser_account  stocktake_item[]          @relation("stocktake_item_tenant_id_counted_byTouser_account")
   stocktake_item_stocktake_item_tenant_id_flagged_byTouser_account  stocktake_item[]          @relation("stocktake_item_tenant_id_flagged_byTouser_account")
   stocktake_item_stocktake_item_tenant_id_resolved_byTouser_account stocktake_item[]          @relation("stocktake_item_tenant_id_resolved_byTouser_account")
+  support_grant                                                     support_grant[]
   tenant                                                            tenant                    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   account_deletion                                                  account_deletion?
   credential                                                        credential?
@@ -2302,20 +2364,21 @@ model mobile_token {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model operator_account {
-  id                    String              @id @db.Uuid
-  email                 String              @unique
-  display_name          String
-  password_hash         String
-  totp_secret_encrypted Bytes
-  totp_last_used_step   BigInt?
-  status                String              @default("active")
-  created_at            DateTime            @default(now()) @db.Timestamptz(6)
-  updated_at            DateTime            @default(now()) @db.Timestamptz(6)
-  last_login_at         DateTime?           @db.Timestamptz(6)
-  free_org_approval     free_org_approval[]
-  operator_audit        operator_audit[]
-  operator_session      operator_session[]
-  tenant_overview       tenant_overview[]
+  id                     String                   @id @db.Uuid
+  email                  String                   @unique
+  display_name           String
+  password_hash          String
+  totp_secret_encrypted  Bytes
+  totp_last_used_step    BigInt?
+  status                 String                   @default("active")
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  last_login_at          DateTime?                @db.Timestamptz(6)
+  free_org_approval      free_org_approval[]
+  operator_audit         operator_audit[]
+  operator_session       operator_session[]
+  support_session_lookup support_session_lookup[]
+  tenant_overview        tenant_overview[]
 
   @@schema("identity")
 }
@@ -2472,6 +2535,54 @@ model signup_request {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model support_grant_lookup {
+  id                     String                   @id @db.Uuid
+  tenant_id              String                   @db.Uuid
+  level                  String
+  note                   String?
+  granted_by             String                   @db.Uuid
+  granted_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  expires_at             DateTime                 @db.Timestamptz(6)
+  revoked_at             DateTime?                @db.Timestamptz(6)
+  tenant_directory       tenant_directory         @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
+  support_session_lookup support_session_lookup[]
+
+  @@index([expires_at], map: "support_grant_lookup_active_idx", where: raw("(revoked_at IS NULL)"))
+  @@index([tenant_id, expires_at(sort: Desc)], map: "support_grant_lookup_tenant_idx")
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model support_session_lookup {
+  id                   String               @id @db.Uuid
+  tenant_id            String               @db.Uuid
+  grant_id             String               @db.Uuid
+  operator_id          String               @db.Uuid
+  operator_name        String
+  operator_email       String
+  level                String
+  reason               String
+  token_hash           Bytes                @unique
+  started_at           DateTime             @default(now()) @db.Timestamptz(6)
+  expires_at           DateTime             @db.Timestamptz(6)
+  last_seen_at         DateTime             @default(now()) @db.Timestamptz(6)
+  ended_at             DateTime?            @db.Timestamptz(6)
+  end_reason           String?
+  ip                   String?              @db.Inet
+  user_agent           String?
+  support_grant_lookup support_grant_lookup @relation(fields: [grant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  operator_account     operator_account     @relation(fields: [operator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tenant_directory     tenant_directory     @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([grant_id], map: "support_session_lookup_grant_idx", where: raw("(ended_at IS NULL)"))
+  @@index([operator_id], map: "support_session_lookup_operator_idx", where: raw("(ended_at IS NULL)"))
+  @@index([tenant_id, started_at(sort: Desc)], map: "support_session_lookup_tenant_idx")
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model tenant_api_limit {
   tenant_id           String           @id @db.Uuid
   requests_per_minute Int?
@@ -2486,17 +2597,19 @@ model tenant_api_limit {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model tenant_directory {
-  tenant_id            String                 @id @db.Uuid
-  slug                 String                 @unique
-  status               String                 @default("active")
-  cell                 String                 @default("us-1")
-  created_at           DateTime               @default(now()) @db.Timestamptz(6)
-  account_deletion     account_deletion[]
-  billing_subscription billing_subscription[]
-  tenant_api_limit     tenant_api_limit?
-  tenant               tenant                 @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  tenant_overview      tenant_overview?
-  tenant_plan          tenant_plan?
+  tenant_id              String                   @id @db.Uuid
+  slug                   String                   @unique
+  status                 String                   @default("active")
+  cell                   String                   @default("us-1")
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  account_deletion       account_deletion[]
+  billing_subscription   billing_subscription[]
+  support_grant_lookup   support_grant_lookup[]
+  support_session_lookup support_session_lookup[]
+  tenant_api_limit       tenant_api_limit?
+  tenant                 tenant                   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tenant_overview        tenant_overview?
+  tenant_plan            tenant_plan?
 
   @@schema("identity")
 }

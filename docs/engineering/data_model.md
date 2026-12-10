@@ -272,6 +272,18 @@ A stocktake is a counting session over a place (with or without what is inside i
 - **Completion** turns every pending expected item into `missing`, then applies each resolution through the asset services in its own savepoint (`mark-lost`; `move` to the counted place, or `mark-found` there for an asset marked lost; `check_in` at the counted place through the custody service, needing `asset:checkin` [0231]; `ignore` recorded only), writing `asset_history` and `audit_log` with the stocktake's name in the note. A failing resolution is kept on the item (`resolution_status = 'failed'`, `resolution_error`).
 - **Permissions** (section 5): `stocktake:read` and `stocktake:manage` for the Asset manager, the Technician and the Auditor (the Administrator holds `*`; the Viewer neither). The migration updates the built-in roles of existing tenants, gives the Auditor the description "Read-only including the audit log; runs stocktakes" and replaces `app.provision_tenant` from its definition in 0100.
 
+### 3.11 Support console (M6; ED-82, migration 0620; 0.6.6)
+
+| Entity | M | Purpose | Key columns | Notes |
+|---|---|---|---|---|
+| `app.support_grant` | M6 | An Administrator's grant of support access | `level` (`read_only`, `allow_changes`), `duration` (`1h`, `24h`, `7d`), `note` (up to 500), `granted_by`, `granted_at`, `expires_at`, `ended_at`, `end_reason` (`revoked`, `replaced`, `expired`), `ended_by`, standard stamps | Tenant conventions (FORCE RLS, grants `select, insert, update`); composite FK `user_account` (`granted_by`); partial index on open grants; not in the data export |
+| `app.support_session` | M6 | A support session as the organisation sees it | `grant_id`, `operator_name`, `level`, `reason`, `started_at`, `expires_at`, `ended_at`, `end_reason` (`ended`, `grant_revoked`, `grant_replaced`, `expired`, `operator_signed_out`) | Same id as its lookup row; composite FK `support_grant`; names the operator in the audit log and the asset history (`actor_type` `support`); not in the data export |
+| `identity.support_grant_lookup` | M6 | Control-plane copy of a grant (the operator console and the authentication read it) | `id` (= the tenant grant's), `tenant_id`, `level`, `note`, `granted_by`, `granted_at`, `expires_at`, `revoked_at` | FK `tenant_directory`; `app_identity` SIU, `app_operator` S, `app_retention` SD |
+| `identity.support_session_lookup` | M6 | The support session's credential | `token_hash` unique (SHA-256 of the `__Host-at_support` cookie), `grant_id`, `operator_id`, `operator_name`, `operator_email`, `level`, `reason`, `started_at`, `expires_at`, `last_seen_at`, `ended_at`, `end_reason`, `ip`, `user_agent` | FKs `tenant_directory`, `support_grant_lookup`, `operator_account`; `app_identity` SU, `app_operator` SIU, `app_retention` SD |
+
+`app.audit_log.actor_type` and `app.asset_history.actor_type` also accept `support` (the session's id in `actor_ref` /
+`actor_id`).
+
 ## 4. ER diagram (M1 + M2)
 
 Every `app.*` table additionally has `tenant_id` and relates to `TENANT` (not drawn for every table). Composite FKs are `(tenant_id, x_id)` throughout. `ATTACHMENT` links polymorphically to asset, accessory, consumable, location, person, maintenance record, assignment and import job (no FK, not drawn). Identity (non-RLS) tables are marked with the `IDENTITY` comment in their attributes.

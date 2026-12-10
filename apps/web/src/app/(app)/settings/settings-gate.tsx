@@ -32,6 +32,8 @@ export const SECTION_PERMISSION: Record<SettingsSection, string | readonly strin
   'api-keys': 'apikey:manage',
   // M6-BILL-02 (ED-77): organisation-wide Administrators only
   plan: 'organisation:manage',
+  // M6-TOPS-04 (ED-82): organisation-wide Administrators only (never a support session)
+  'support-access': 'organisation:manage',
 };
 
 /** Shows the 403 screen (WEB-24) instead of a settings page the user's role cannot open. */

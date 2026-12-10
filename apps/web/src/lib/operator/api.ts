@@ -50,6 +50,9 @@ function http(): TypedClient {
   return client;
 }
 
+/** The console's typed client, for the console's own feature modules (the support console, ED-82). */
+export const operatorHttp = (): TypedClient => http();
+
 /** Any thrown value of an operator call as a `UiError` (with the request id of the failed answer). */
 export function toOperatorError(err: unknown): UiError {
   return toUiError(err, failedRequestId);

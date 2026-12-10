@@ -54,6 +54,9 @@ info:
     ## Plan quotas (ED-81)
     Besides active assets, each plan includes storage for files (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement: `403 storage-limit-reached` on a new upload at the limit; downloads, deletes and exports always work), the longest audit log retention (Free 1 month, Starter 12, Pro 36; the organisation may choose less; a smaller plan shortens it only after a 30-day notice), and fair-use job quotas per organisation: imports at a time (`429 import-quota-exceeded`), list exports at a time (`429 export-quota-exceeded`) and rows per import file. `GET /v1/plan` lists them (`quotas`).
 
+    ## Support sessions (ED-82)
+    With an organisation's permission (an Administrator grants support access in Settings > Support access: 1 hour, 24 hours or 7 days; read-only by default, or "allow changes"), a member of the Asset Tracker team starts a **support session** from the operator console: the authenticator code again and a reason. The session is its own principal (`auth.method: support` in `GET /v1/auth/me`, cookie `__Host-at_support`), never the customer's login; it acts for the Administrator who granted access and ends after an hour at most, when the grant ends, is revoked or replaced, or when ended. It never reaches personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks and connections to other systems, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation's settings and support access itself (`403 support-not-allowed`); a read-only session is refused every change (`403 support-read-only`). Every request it makes is in the organisation's audit log as the operator, marked as support (`actor_type: support`, action `support.request`), and in the operator audit log; the Administrators are notified when a session starts.
+
     ## Developer documentation
     Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/asset-tracker.postman_collection.json`.
 
@@ -78,6 +81,7 @@ security:
   - sessionCookie: []
   - bearerApiKey: []
   - bearerMobile: []
+  - supportSession: []
 tags:
   - name: Auth
     description: Login, MFA enrolment and verification, password reset, invitation acceptance, browser sessions, password policy and the current principal.
@@ -5369,6 +5373,7 @@ paths:
               - api_key
               - integration
               - system
+              - support
         - name: action
           in: query
           description: Exact action, e.g. `asset.checkout`.
@@ -6277,7 +6282,7 @@ paths:
         - Auth
       operationId: logout
       summary: Sign out
-      description: Revokes the current session and clears the cookie. With a mobile access token it ends the phone's sign-in (every token of it). For API keys this is a no-op `204`.
+      description: "Revokes the current session and clears the cookie. With a mobile access token it ends the phone's sign-in (every token of it). For API keys this is a no-op `204`. For a support session (ED-82): ends the session (in the organisation's audit log and the operator audit log) and clears its cookie; it works in a read-only session too."
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       responses:
@@ -6312,7 +6317,7 @@ paths:
         - Auth
       operationId: getMe
       summary: Current principal
-      description: The authenticated user (or the user that owns the API key), tenant (with branding), effective permissions and role scopes, plus, for cookie sessions, the session lifetime (`session`) and whether the user must still enrol in MFA (`mfa_enrolment_required`). This is one of the few endpoints that still works on a *limited* session (MFA enrolment pending), so the web app calls it first to decide where to route.
+      description: The authenticated user (or the user that owns the API key), tenant (with branding), effective permissions and role scopes, plus, for cookie sessions, the session lifetime (`session`) and whether the user must still enrol in MFA (`mfa_enrolment_required`). This is one of the few endpoints that still works on a *limited* session (MFA enrolment pending), so the web app calls it first to decide where to route. For a support session (ED-82) `auth.method` is `support` and `support` describes the session (operator, level, end).
       responses:
         "200":
           description: The principal.
@@ -6387,6 +6392,14 @@ paths:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       name: Example
                       path: /v1/assets
+                support:
+                  session_id: 0193c1a0-4dbd-7914-8fc8-61d9deca6d4d
+                  operator_name: Example operator name
+                  operator_email: ops@assettracker.example
+                  organisation_name: Oak Valley School
+                  level: read_only
+                  reason: Screen cracked.
+                  expires_at: "2026-12-08T09:30:00Z"
         "401":
           description: "No session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
           headers:
@@ -23705,6 +23718,186 @@ paths:
             curl -X POST "$AT_BASE_URL/v1/operator/organisations/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/resend-invitation" \
               -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
               -H "X-CSRF-Token: $AT_CSRF_TOKEN"
+  /v1/operator/organisations/{id}/support-sessions:
+    post:
+      tags:
+        - Operator
+      operationId: startOperatorSupportSession
+      summary: Start a support session
+      description: "Starts a support session in the organisation (ED-82) while it has a grant in force: the operator's authenticator code again (wrong: `422 mfa-invalid-code`, counted like a failed sign-in) and a reason. Sets the `__Host-at_support` cookie in the operator's browser for at most `SUPPORT_SESSION_MINUTES` (60), never past the grant; the browser then opens the organisation's web app in support mode. Written to the organisation's audit log (`support.session.started`, as the operator, marked support) and the operator audit log (`operator.support.session_started`); the organisation's Administrators are notified (in the app and by email)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSupportSessionStart"
+            example:
+              code: "123456"
+              reason: "HD-2291: labels print blank"
+      responses:
+        "201":
+          description: Started; the support cookie is set.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportSession"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                organisation_id: 0193c1a0-76b5-77a6-8d0d-5e3b17b836f7
+                organisation_name: Oak Valley School
+                operator_email: ops@assettracker.example
+                operator_name: Oak Valley School operator name
+                level: read_only
+                reason: Screen cracked.
+                started_at: "2026-12-08T09:30:00Z"
+                expires_at: "2026-12-08T09:30:00Z"
+                ended_at: "2026-12-08T09:30:00Z"
+                end_reason: ended
+                grant_expires_at: "2026-12-08T09:30:00Z"
+                status: active
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "No CSRF token, or the organisation has no support access grant in force (`support-access-not-granted`). Codes: `forbidden`, `csrf-invalid`, `support-access-not-granted`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - support-access-not-granted
+        "404":
+          description: "Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "The organisation is not active. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          description: "No reason, or the authenticator code is wrong or was already used. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/organisations/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/support-sessions" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"code":"123456","reason":"HD-2291: labels print blank"}'
   /v1/operator/organisations/{id}/suspend:
     post:
       tags:
@@ -24066,6 +24259,281 @@ paths:
               -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
               -H "Content-Type: application/json" \
               -d '{"email":"it-contractor@example.org","note":"Looks after three schools."}'
+  /v1/operator/support-grants:
+    get:
+      tags:
+        - Operator
+      operationId: listOperatorSupportGrants
+      summary: Organisations that granted support access
+      description: "Every support access grant in force (ED-82): the organisation, level, times and the Administrator's note. The console shows \"Support access granted until ...\" on those organisations; without a grant there is no way to look in."
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The grants in force.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportGrantList"
+              example:
+                data:
+                  - organisation_id: 0193c1a0-76b5-77a6-8d0d-5e3b17b836f7
+                    grant_id: 0193c1a0-9f37-7607-8e45-82e100a30fdd
+                    level: read_only
+                    granted_at: "2026-12-08T09:30:00Z"
+                    expires_at: "2026-12-08T09:30:00Z"
+                    note: Loan for the exam week.
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/support-grants" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+  /v1/operator/support-sessions:
+    get:
+      tags:
+        - Operator
+      operationId: listOperatorSupportSessions
+      summary: Recent support sessions
+      description: The latest support sessions of every operator (ED-82), newest first (at most 50); `organisation_id` narrows them to one organisation.
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - name: organisation_id
+          in: query
+          description: Only the sessions in this organisation.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The sessions.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportSessionList"
+              example:
+                data:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    organisation_id: 0193c1a0-76b5-77a6-8d0d-5e3b17b836f7
+                    organisation_name: Oak Valley School
+                    operator_email: ops@assettracker.example
+                    operator_name: Oak Valley School operator name
+                    level: read_only
+                    reason: Screen cracked.
+                    started_at: "2026-12-08T09:30:00Z"
+                    expires_at: "2026-12-08T09:30:00Z"
+                    ended_at: "2026-12-08T09:30:00Z"
+                    end_reason: ended
+                    grant_expires_at: "2026-12-08T09:30:00Z"
+                    status: active
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/support-sessions" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+  /v1/operator/support-sessions/{id}/end:
+    post:
+      tags:
+        - Operator
+      operationId: endOperatorSupportSession
+      summary: End a support session
+      description: Ends a support session at once (ED-82) and clears the support cookie of this browser. Audited in both logs. Ending a session that already ended is a no-op.
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Ended; the support cookie is cleared.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/support-sessions/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/end" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN"
   /v1/operator/unfinished-signups:
     get:
       tags:
@@ -28755,6 +29223,291 @@ paths:
               -H 'If-Match: W/"7"' \
               -H "Content-Type: application/json" \
               -d '{"name":"Acme Schools","base_currency":"INR"}'
+  /v1/settings/support-access:
+    get:
+      tags:
+        - Organisation
+      operationId: getSupportAccess
+      summary: "Support access: the grant, past grants and support sessions"
+      description: |-
+        Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Asset Tracker team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      responses:
+        "200":
+          description: Support access.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportAccess"
+              example:
+                active:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  level: read_only
+                  duration: 1h
+                  note: Loan for the exam week.
+                  granted_by:
+                    id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    display_name: Maria Lopez
+                  granted_at: "2026-12-08T09:30:00Z"
+                  expires_at: "2026-12-08T09:30:00Z"
+                  ended_at: "2026-12-08T09:30:00Z"
+                  end_reason: revoked
+                  ended_by:
+                    id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    display_name: Maria Lopez
+                  status: active
+                grants:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    level: read_only
+                    duration: 1h
+                    note: Loan for the exam week.
+                    granted_by:
+                      id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      display_name: Maria Lopez
+                    granted_at: "2026-12-08T09:30:00Z"
+                    expires_at: "2026-12-08T09:30:00Z"
+                    ended_at: "2026-12-08T09:30:00Z"
+                    end_reason: revoked
+                    ended_by:
+                      id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      display_name: Maria Lopez
+                    status: active
+                sessions:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    grant_id: 0193c1a0-9f37-7607-8e45-82e100a30fdd
+                    operator_name: Example operator name
+                    level: read_only
+                    reason: Screen cracked.
+                    started_at: "2026-12-08T09:30:00Z"
+                    expires_at: "2026-12-08T09:30:00Z"
+                    ended_at: "2026-12-08T09:30:00Z"
+                    end_reason: ended
+                    status: active
+                session_minutes: 3
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/settings/support-access" \
+              -H "Authorization: Bearer $AT_API_KEY"
+    post:
+      tags:
+        - Organisation
+      operationId: grantSupportAccess
+      summary: Grant support access
+      description: |-
+        Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`); never a support session.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportGrantCreate"
+            example:
+              duration: 24h
+              level: read_only
+              note: "HD-2291: labels print blank"
+      responses:
+        "201":
+          description: Granted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportGrant"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                level: read_only
+                duration: 1h
+                note: Loan for the exam week.
+                granted_by:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  display_name: Maria Lopez
+                granted_at: "2026-12-08T09:30:00Z"
+                expires_at: "2026-12-08T09:30:00Z"
+                ended_at: "2026-12-08T09:30:00Z"
+                end_reason: revoked
+                ended_by:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  display_name: Maria Lopez
+                status: active
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/settings/support-access" \
+              -H "Authorization: Bearer $AT_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{"duration":"24h","level":"read_only","note":"HD-2291: labels print blank"}'
+    delete:
+      tags:
+        - Organisation
+      operationId: revokeSupportAccess
+      summary: Revoke support access
+      description: |-
+        Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Revoked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "No grant is in force. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X DELETE "$AT_BASE_URL/v1/settings/support-access" \
+              -H "Authorization: Bearer $AT_API_KEY"
+  /v1/settings/support-access/sessions/{id}/activity:
+    get:
+      tags:
+        - Organisation
+      operationId: listSupportSessionActivity
+      summary: What a support session did
+      description: |-
+        Every entry of the organisation's audit log made by one support session (ED-82), newest first: each request (`support.request`: what was read or changed, the answer, a refusal's code), each change it made, and its start and end.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of activity.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportActivityList"
+              example:
+                data:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    at: "2026-12-08T09:30:00Z"
+                    action: support.request
+                    entity_type: asset
+                    entity_id: 0193c1a0-01bb-761f-8876-70fd937c4037
+                    method: Example method
+                    path: /v1/assets
+                    status: 200
+                    refused: Example refused
+                page:
+                  next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
+                  has_more: false
+                  total: 3
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/settings/support-access/sessions/0193c1a0-6bd7-74f8-8ba1-a6a9c391d649/activity?limit=50" \
+              -H "Authorization: Bearer $AT_API_KEY"
   /v1/signup:
     get:
       tags:
@@ -34609,6 +35362,11 @@ components:
       scheme: bearer
       bearerFormat: atm_<token>
       description: Access token of the mobile app (`POST /v1/auth/mobile/token`, ED-44). Lives 15 minutes by default; refresh it with the refresh token. Never needs `X-CSRF-Token`.
+    supportSession:
+      type: apiKey
+      in: cookie
+      name: __Host-at_support
+      description: Support session cookie (ED-82), set by `POST /v1/operator/organisations/{id}/support-sessions` in the operator's browser (`at_support` when `SESSION_COOKIE_SECURE=false`). At most an hour, never past the organisation's grant. Accepted on the tenant routes with the limits of its level and the deny-list; mutations need the `X-CSRF-Token` of `GET /v1/auth/me`. It wins over a tenant session cookie in the same browser.
   parameters:
     Id:
       name: id
@@ -34783,7 +35541,7 @@ components:
         - idempotency-key-required
         - idempotency-key-invalid
     Unauthorized:
-      description: "Missing, invalid or expired credentials. Codes: `unauthorized`, `session-expired`, `access-token-expired`, `device-signed-out`."
+      description: "Missing, invalid or expired credentials. Codes: `unauthorized`, `session-expired`, `access-token-expired`, `device-signed-out`, `support-session-ended`."
       headers:
         X-Request-Id:
           $ref: "#/components/headers/RequestId"
@@ -34807,8 +35565,9 @@ components:
         - session-expired
         - access-token-expired
         - device-signed-out
+        - support-session-ended
     Forbidden:
-      description: "Authenticated, but the principal lacks the required permission (or MFA enrolment is required), or the credential's organisation is suspended (`tenant-inactive`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`."
+      description: "Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`."
       headers:
         X-Request-Id:
           $ref: "#/components/headers/RequestId"
@@ -34828,6 +35587,8 @@ components:
         - csrf-invalid
         - mfa-enrolment-required
         - tenant-inactive
+        - support-read-only
+        - support-not-allowed
     NotFound:
       description: "The resource does not exist **or belongs to another tenant or is outside the caller's scope**. Codes: `not-found`."
       headers:
@@ -35305,6 +36066,10 @@ components:
         - signup-unfinished
         - second-free-organisation
         - tenant-inactive
+        - support-read-only
+        - support-not-allowed
+        - support-session-ended
+        - support-access-not-granted
         - not-found
         - token-invalid
         - invitation-not-found
@@ -38913,6 +39678,7 @@ components:
             - api_key
             - integration
             - system
+            - support
         actor_id:
           type:
             - string
@@ -38931,7 +39697,7 @@ components:
                 - id
                 - display_name
             - type: "null"
-          description: "Who did it, resolved for display (the user, or the API key name for `actor_type: api_key`); null for system events or when the user no longer exists."
+          description: 'Who did it, resolved for display (the user, or the API key name for `actor_type: api_key`); null for system events or when the user no longer exists. A support session (`actor_type: support`, ED-82) is named "<operator> (support)".'
         asset_tag:
           type:
             - string
@@ -40487,6 +41253,8 @@ components:
             - api_key
             - integration
             - system
+            - support
+          description: '`support`: a support session of the Asset Tracker team (ED-82); `actor_ref` is the session, `actor_name` "<operator> (support)".'
         actor_user_id:
           type:
             - string
@@ -40740,7 +41508,8 @@ components:
                 - session
                 - mobile
                 - api_key
-              description: "`session`: browser cookie; `mobile`: the mobile app's access token (ED-44); `api_key`."
+                - support
+              description: "`session`: browser cookie; `mobile`: the mobile app's access token (ED-44); `api_key`; `support`: a support session of the Asset Tracker team (ED-82), acting for the Administrator who granted support access, limited by its level and a deny-list."
             mfa_verified:
               type: boolean
             api_key_id:
@@ -40795,6 +41564,11 @@ components:
                 - locations
             - type: "null"
           description: '[M2-LOC-03] `null` when the principal holds at least one org-wide role assignment; otherwise the location subtrees it is limited to (the web shell shows "Scoped to: ..."). A principal with both kinds is limited per permission: see the Permissions section.'
+        support:
+          oneOf:
+            - $ref: "#/components/schemas/SupportPrincipal"
+            - type: "null"
+          description: "[ED-82] The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the operator (\"<name> (support)\", the operator's email) and `permissions` leave out everything a support session may never do."
       required:
         - user
         - tenant
@@ -46471,7 +47245,7 @@ components:
           type: string
           examples:
             - operator.organisation.suspend
-          description: "`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`."
+          description: "`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status)."
         outcome:
           type: string
           enum:
@@ -50024,6 +50798,449 @@ components:
           maxLength: 500
           description: What was done (recorded in the operator audit log), e.g. the refund id from the dashboard.
       additionalProperties: false
+    SupportGrant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        level:
+          type: string
+          enum:
+            - read_only
+            - allow_changes
+          description: "`read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies."
+        duration:
+          type: string
+          enum:
+            - 1h
+            - 24h
+            - 7d
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+          description: The Administrator's note or ticket reference; the operator console shows it with the grant.
+        granted_by:
+          oneOf:
+            - type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                display_name:
+                  type: string
+              required:
+                - id
+                - display_name
+            - type: "null"
+          description: The Administrator who granted it (null if that account was erased).
+        granted_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        ended_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When it was revoked, replaced by a new grant, or (recorded by the scheduler within minutes) expired.
+        end_reason:
+          type:
+            - string
+            - "null"
+          enum:
+            - revoked
+            - replaced
+            - expired
+            - null
+        ended_by:
+          oneOf:
+            - type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                display_name:
+                  type: string
+              required:
+                - id
+                - display_name
+            - type: "null"
+          description: Who revoked or replaced it; null for an expiry.
+        status:
+          type: string
+          enum:
+            - active
+            - revoked
+            - replaced
+            - expired
+          description: "`active` until it is revoked, replaced or its `expires_at` passed."
+      required:
+        - id
+        - level
+        - duration
+        - note
+        - granted_by
+        - granted_at
+        - expires_at
+        - ended_at
+        - end_reason
+        - ended_by
+        - status
+    SupportGrantCreate:
+      type: object
+      properties:
+        duration:
+          type: string
+          enum:
+            - 1h
+            - 24h
+            - 7d
+          default: 24h
+          description: "How long the grant lasts: 1 hour, 24 hours (the default) or 7 days. It expires by itself; it can be revoked earlier."
+        level:
+          type: string
+          enum:
+            - read_only
+            - allow_changes
+          description: "`read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies."
+          default: read_only
+        note:
+          type: string
+          maxLength: 500
+          description: "Optional: a note or a ticket reference for support."
+      additionalProperties: false
+    SupportSessionSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        grant_id:
+          type: string
+          format: uuid
+        operator_name:
+          type: string
+          description: The member of the Asset Tracker team who looked in.
+        level:
+          type: string
+          enum:
+            - read_only
+            - allow_changes
+          description: "`read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies."
+        reason:
+          type: string
+          description: The reason or ticket the operator gave when starting the session.
+        started_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: At most an hour after the start (`SUPPORT_SESSION_MINUTES`), never after the grant's end.
+        ended_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        end_reason:
+          type:
+            - string
+            - "null"
+          enum:
+            - ended
+            - grant_revoked
+            - grant_replaced
+            - expired
+            - operator_signed_out
+            - null
+          description: "`ended`: support or the operator console ended it; `grant_revoked` / `grant_replaced`: the organisation revoked or replaced the grant; `expired`: its time ran out; `operator_signed_out`: the operator signed out of the console."
+        status:
+          type: string
+          enum:
+            - active
+            - ended
+            - expired
+      required:
+        - id
+        - grant_id
+        - operator_name
+        - level
+        - reason
+        - started_at
+        - expires_at
+        - ended_at
+        - end_reason
+        - status
+    SupportAccess:
+      type: object
+      properties:
+        active:
+          oneOf:
+            - $ref: "#/components/schemas/SupportGrant"
+            - type: "null"
+          description: The grant in force, if any.
+        grants:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportGrant"
+          description: The latest grants, newest first (at most 20), the active one included.
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportSessionSummary"
+          description: "The latest support sessions, newest first (at most 50): who from the Asset Tracker team looked, when, why and until when."
+        session_minutes:
+          type: integer
+          minimum: 1
+          description: The longest a single support session lasts (`SUPPORT_SESSION_MINUTES`, 60).
+      required:
+        - active
+        - grants
+        - sessions
+        - session_minutes
+    SupportActivity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The audit log entry.
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+          examples:
+            - support.request
+            - asset.updated
+          description: "`support.request` for every request of the session (the page or action, its answer), otherwise the action the session took (`asset.updated`, ...) or a step of the session (`support.session.started`, `support.session.ended`)."
+        entity_type:
+          type: string
+        entity_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        method:
+          type:
+            - string
+            - "null"
+          description: "For `support.request`: the HTTP method."
+        path:
+          type:
+            - string
+            - "null"
+          description: "For `support.request`: what was read or changed, as the API path (ids included, no query)."
+        status:
+          type:
+            - integer
+            - "null"
+          description: "For `support.request`: the HTTP status of the answer."
+        refused:
+          type:
+            - string
+            - "null"
+          description: "For a refused request: the problem code (`support-read-only`, `support-not-allowed`, `forbidden`...)."
+      required:
+        - id
+        - at
+        - action
+        - entity_type
+        - entity_id
+        - method
+        - path
+        - status
+        - refused
+    SupportActivityList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportActivity"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
+    SupportPrincipal:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        operator_name:
+          type: string
+        operator_email:
+          type: string
+          format: email
+        organisation_name:
+          type: string
+        level:
+          type: string
+          enum:
+            - read_only
+            - allow_changes
+          description: "`read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies."
+        reason:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+          description: When the session ends by itself.
+      required:
+        - session_id
+        - operator_name
+        - operator_email
+        - organisation_name
+        - level
+        - reason
+        - expires_at
+      description: "Present only for a support session (`auth.method: support`, ED-82): the web shows the support banner from it."
+    OperatorSupportGrant:
+      type: object
+      properties:
+        organisation_id:
+          type: string
+          format: uuid
+        grant_id:
+          type: string
+          format: uuid
+        level:
+          type: string
+          enum:
+            - read_only
+            - allow_changes
+          description: "`read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies."
+        granted_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        note:
+          type:
+            - string
+            - "null"
+          description: The Administrator's note or ticket reference.
+      required:
+        - organisation_id
+        - grant_id
+        - level
+        - granted_at
+        - expires_at
+        - note
+      description: "An organisation's support access grant in force (ED-82): ids, level and times only."
+    OperatorSupportGrantList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorSupportGrant"
+      required:
+        - data
+    OperatorSupportSessionStart:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^\d{6}$
+          description: "The current code of the operator's authenticator app: a support session always asks for it again."
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: "Why support looks in (the ticket): shown to the organisation and in both audit logs."
+      required:
+        - code
+        - reason
+      additionalProperties: false
+    OperatorSupportSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organisation_id:
+          type: string
+          format: uuid
+        organisation_name:
+          type:
+            - string
+            - "null"
+        operator_email:
+          type: string
+          format: email
+        operator_name:
+          type: string
+        level:
+          type: string
+          enum:
+            - read_only
+            - allow_changes
+          description: "`read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies."
+        reason:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        ended_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        end_reason:
+          type:
+            - string
+            - "null"
+          enum:
+            - ended
+            - grant_revoked
+            - grant_replaced
+            - expired
+            - operator_signed_out
+            - null
+        grant_expires_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+            - active
+            - ended
+            - expired
+      required:
+        - id
+        - organisation_id
+        - organisation_name
+        - operator_email
+        - operator_name
+        - level
+        - reason
+        - started_at
+        - expires_at
+        - ended_at
+        - end_reason
+        - grant_expires_at
+        - status
+    OperatorSupportSessionList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorSupportSession"
+      required:
+        - data
 x-problem-codes:
   bad-request:
     status:
@@ -50176,6 +51393,26 @@ x-problem-codes:
       - 403
     description: "The organisation is suspended or being deleted (ED-58): a sign-in whose password was right, and every request of a session, API key or phone token of it (the credential is kept; a reactivation lets it in again). Only sign-out (`POST /v1/auth/logout`) still works for a browser session or phone, and `GET /v1/auth/me` of a browser session adds the extension member `csrf_token` (the session's CSRF token, which sign-out needs). Detail: \"This workspace is not active. Contact your administrator.\""
     fix: The organisation is suspended or being deleted. Contact the organisation's administrator or support.
+  support-read-only:
+    status:
+      - 403
+    description: A support session (ED-82) whose organisation granted read-only access tried to change something (any POST, PUT, PATCH or DELETE but ending the session). Nothing was changed; the attempt is in the organisation's audit log.
+    fix: This support session has read-only access. If a change is needed, the organisation's Administrator grants support access again with "Allow changes" (Settings > Support access) and support starts a new session, or the Administrator makes the change.
+  support-not-allowed:
+    status:
+      - 403
+    description: "A support session (ED-82) may never do this, whatever access the organisation granted: personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks and connections to other systems, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation's settings and support access itself. Nothing was changed; the attempt is in the organisation's audit log."
+    fix: A support session never does this, whatever access was granted. Ask the organisation's Administrator to do it while signed in to their own account.
+  support-session-ended:
+    status:
+      - 401
+    description: "The support session (ED-82) ended: its time (at most an hour, never past the grant) ran out, it was ended, the organisation revoked or replaced its support access, the Administrator who granted it is no longer one, or the operator signed out of the console."
+    fix: Close the support view. While the organisation's grant is still active, start a new session from the operator console (the authenticator code again).
+  support-access-not-granted:
+    status:
+      - 403
+    description: "Operator console (ED-82): the organisation has no active support access grant, so no support session can start. Only the organisation's Administrator can grant it."
+    fix: Ask the organisation's Administrator to grant support access (Settings > Support access), then start the session again.
   not-found:
     status:
       - 404

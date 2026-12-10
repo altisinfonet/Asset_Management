@@ -986,7 +986,7 @@ export interface paths {
         put?: never;
         /**
          * Sign out
-         * @description Revokes the current session and clears the cookie. With a mobile access token it ends the phone's sign-in (every token of it). For API keys this is a no-op `204`.
+         * @description Revokes the current session and clears the cookie. With a mobile access token it ends the phone's sign-in (every token of it). For API keys this is a no-op `204`. For a support session (ED-82): ends the session (in the organisation's audit log and the operator audit log) and clears its cookie; it works in a read-only session too.
          */
         post: operations["logout"];
         delete?: never;
@@ -1004,7 +1004,7 @@ export interface paths {
         };
         /**
          * Current principal
-         * @description The authenticated user (or the user that owns the API key), tenant (with branding), effective permissions and role scopes, plus, for cookie sessions, the session lifetime (`session`) and whether the user must still enrol in MFA (`mfa_enrolment_required`). This is one of the few endpoints that still works on a *limited* session (MFA enrolment pending), so the web app calls it first to decide where to route.
+         * @description The authenticated user (or the user that owns the API key), tenant (with branding), effective permissions and role scopes, plus, for cookie sessions, the session lifetime (`session`) and whether the user must still enrol in MFA (`mfa_enrolment_required`). This is one of the few endpoints that still works on a *limited* session (MFA enrolment pending), so the web app calls it first to decide where to route. For a support session (ED-82) `auth.method` is `support` and `support` describes the session (operator, level, end).
          */
         get: operations["getMe"];
         put?: never;
@@ -3881,6 +3881,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/organisations/{id}/support-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a support session
+         * @description Starts a support session in the organisation (ED-82) while it has a grant in force: the operator's authenticator code again (wrong: `422 mfa-invalid-code`, counted like a failed sign-in) and a reason. Sets the `__Host-at_support` cookie in the operator's browser for at most `SUPPORT_SESSION_MINUTES` (60), never past the grant; the browser then opens the organisation's web app in support mode. Written to the organisation's audit log (`support.session.started`, as the operator, marked support) and the operator audit log (`operator.support.session_started`); the organisation's Administrators are notified (in the app and by email).
+         */
+        post: operations["startOperatorSupportSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/organisations/{id}/suspend": {
         parameters: {
             query?: never;
@@ -3919,6 +3939,66 @@ export interface paths {
          * @description Lets the email create one more Free organisation (for example an IT contractor who looks after several schools). When a sign-up of that email is waiting, it gets a fresh link by mail to finish; otherwise the approval is used by its next sign-up. Audited (`operator.signup.free_approved`).
          */
         post: operations["approveOperatorSecondFreeOrganisation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Organisations that granted support access
+         * @description Every support access grant in force (ED-82): the organisation, level, times and the Administrator's note. The console shows "Support access granted until ..." on those organisations; without a grant there is no way to look in.
+         */
+        get: operations["listOperatorSupportGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent support sessions
+         * @description The latest support sessions of every operator (ED-82), newest first (at most 50); `organisation_id` narrows them to one organisation.
+         */
+        get: operations["listOperatorSupportSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support-sessions/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a support session
+         * @description Ends a support session at once (ED-82) and clears the support cookie of this browser. Audited in both logs. Ending a session that already ended is a no-op.
+         */
+        post: operations["endOperatorSupportSession"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4702,6 +4782,62 @@ export interface paths {
          *     Requires permission `organisation:manage`.
          */
         put: operations["putOrganisationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/support-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Support access: the grant, past grants and support sessions
+         * @description Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Asset Tracker team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        get: operations["getSupportAccess"];
+        put?: never;
+        /**
+         * Grant support access
+         * @description Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`); never a support session.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        post: operations["grantSupportAccess"];
+        /**
+         * Revoke support access
+         * @description Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        delete: operations["revokeSupportAccess"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/support-access/sessions/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a support session did
+         * @description Every entry of the organisation's audit log made by one support session (ED-82), newest first: each request (`support.request`: what was read or changed, the answer, a refusal's code), each change it made, and its start and end.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        get: operations["listSupportSessionActivity"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -7428,10 +7564,10 @@ export interface components {
             /** @enum {string} */
             event_type: "created" | "updated" | "status_changed" | "location_changed" | "checked_out" | "checked_in" | "transferred" | "repair_opened" | "repair_completed" | "archived" | "restored" | "label_printed" | "imported" | "custody_undone";
             /** @enum {string} */
-            actor_type: "user" | "api_key" | "integration" | "system";
+            actor_type: "user" | "api_key" | "integration" | "system" | "support";
             /** Format: uuid */
             actor_id?: string | null;
-            /** @description Who did it, resolved for display (the user, or the API key name for `actor_type: api_key`); null for system events or when the user no longer exists. */
+            /** @description Who did it, resolved for display (the user, or the API key name for `actor_type: api_key`); null for system events or when the user no longer exists. A support session (`actor_type: support`, ED-82) is named "<operator> (support)". */
             actor?: {
                 /** Format: uuid */
                 id: string;
@@ -8116,8 +8252,11 @@ export interface components {
             id: string;
             /** Format: date-time */
             at: string;
-            /** @enum {string} */
-            actor_type: "user" | "api_key" | "integration" | "system";
+            /**
+             * @description `support`: a support session of the Asset Tracker team (ED-82); `actor_ref` is the session, `actor_name` "<operator> (support)".
+             * @enum {string}
+             */
+            actor_type: "user" | "api_key" | "integration" | "system" | "support";
             /** Format: uuid */
             actor_user_id?: string | null;
             /** Format: uuid */
@@ -8227,10 +8366,10 @@ export interface components {
             role_assignments?: components["schemas"]["RoleAssignment"][];
             auth: {
                 /**
-                 * @description `session`: browser cookie; `mobile`: the mobile app's access token (ED-44); `api_key`.
+                 * @description `session`: browser cookie; `mobile`: the mobile app's access token (ED-44); `api_key`; `support`: a support session of the Asset Tracker team (ED-82), acting for the Administrator who granted support access, limited by its level and a deny-list.
                  * @enum {string}
                  */
-                method: "session" | "mobile" | "api_key";
+                method: "session" | "mobile" | "api_key" | "support";
                 mfa_verified?: boolean;
                 /** Format: uuid */
                 api_key_id?: string | null;
@@ -8257,6 +8396,8 @@ export interface components {
                 /** @description The roots of the subtrees the principal is limited to, by path. Empty when the scoped assignments name no location any more. */
                 locations: components["schemas"]["ScopeLocation"][];
             } | null;
+            /** @description [ED-82] The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the operator ("<name> (support)", the operator's email) and `permissions` leave out everything a support session may never do. */
+            support?: components["schemas"]["SupportPrincipal"] | null;
         };
         SessionExpiry: {
             /**
@@ -10707,7 +10848,7 @@ export interface components {
             /** @description The operator, or for a failed sign-in the email that was tried. */
             operator_email: string | null;
             /**
-             * @description `operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`.
+             * @description `operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status).
              * @example operator.organisation.suspend
              */
             action: string;
@@ -12289,6 +12430,212 @@ export interface components {
             /** @description What was done (recorded in the operator audit log), e.g. the refund id from the dashboard. */
             note?: string;
         };
+        SupportGrant: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies.
+             * @enum {string}
+             */
+            level: "read_only" | "allow_changes";
+            /** @enum {string} */
+            duration: "1h" | "24h" | "7d";
+            /** @description The Administrator's note or ticket reference; the operator console shows it with the grant. */
+            note: string | null;
+            /** @description The Administrator who granted it (null if that account was erased). */
+            granted_by: {
+                /** Format: uuid */
+                id: string;
+                display_name: string;
+            } | null;
+            /** Format: date-time */
+            granted_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /**
+             * Format: date-time
+             * @description When it was revoked, replaced by a new grant, or (recorded by the scheduler within minutes) expired.
+             */
+            ended_at: string | null;
+            /** @enum {string|null} */
+            end_reason: "revoked" | "replaced" | "expired" | null;
+            /** @description Who revoked or replaced it; null for an expiry. */
+            ended_by: {
+                /** Format: uuid */
+                id: string;
+                display_name: string;
+            } | null;
+            /**
+             * @description `active` until it is revoked, replaced or its `expires_at` passed.
+             * @enum {string}
+             */
+            status: "active" | "revoked" | "replaced" | "expired";
+        };
+        SupportGrantCreate: {
+            /**
+             * @description How long the grant lasts: 1 hour, 24 hours (the default) or 7 days. It expires by itself; it can be revoked earlier.
+             * @default 24h
+             * @enum {string}
+             */
+            duration?: "1h" | "24h" | "7d";
+            /**
+             * @description `read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies.
+             * @default read_only
+             * @enum {string}
+             */
+            level?: "read_only" | "allow_changes";
+            /** @description Optional: a note or a ticket reference for support. */
+            note?: string;
+        };
+        SupportSessionSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            grant_id: string;
+            /** @description The member of the Asset Tracker team who looked in. */
+            operator_name: string;
+            /**
+             * @description `read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies.
+             * @enum {string}
+             */
+            level: "read_only" | "allow_changes";
+            /** @description The reason or ticket the operator gave when starting the session. */
+            reason: string;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description At most an hour after the start (`SUPPORT_SESSION_MINUTES`), never after the grant's end.
+             */
+            expires_at: string;
+            /** Format: date-time */
+            ended_at: string | null;
+            /**
+             * @description `ended`: support or the operator console ended it; `grant_revoked` / `grant_replaced`: the organisation revoked or replaced the grant; `expired`: its time ran out; `operator_signed_out`: the operator signed out of the console.
+             * @enum {string|null}
+             */
+            end_reason: "ended" | "grant_revoked" | "grant_replaced" | "expired" | "operator_signed_out" | null;
+            /** @enum {string} */
+            status: "active" | "ended" | "expired";
+        };
+        SupportAccess: {
+            /** @description The grant in force, if any. */
+            active: components["schemas"]["SupportGrant"] | null;
+            /** @description The latest grants, newest first (at most 20), the active one included. */
+            grants: components["schemas"]["SupportGrant"][];
+            /** @description The latest support sessions, newest first (at most 50): who from the Asset Tracker team looked, when, why and until when. */
+            sessions: components["schemas"]["SupportSessionSummary"][];
+            /** @description The longest a single support session lasts (`SUPPORT_SESSION_MINUTES`, 60). */
+            session_minutes: number;
+        };
+        SupportActivity: {
+            /**
+             * Format: uuid
+             * @description The audit log entry.
+             */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /**
+             * @description `support.request` for every request of the session (the page or action, its answer), otherwise the action the session took (`asset.updated`, ...) or a step of the session (`support.session.started`, `support.session.ended`).
+             * @example support.request
+             * @example asset.updated
+             */
+            action: string;
+            entity_type: string;
+            /** Format: uuid */
+            entity_id: string | null;
+            /** @description For `support.request`: the HTTP method. */
+            method: string | null;
+            /** @description For `support.request`: what was read or changed, as the API path (ids included, no query). */
+            path: string | null;
+            /** @description For `support.request`: the HTTP status of the answer. */
+            status: number | null;
+            /** @description For a refused request: the problem code (`support-read-only`, `support-not-allowed`, `forbidden`...). */
+            refused: string | null;
+        };
+        SupportActivityList: {
+            data: components["schemas"]["SupportActivity"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        /** @description Present only for a support session (`auth.method: support`, ED-82): the web shows the support banner from it. */
+        SupportPrincipal: {
+            /** Format: uuid */
+            session_id: string;
+            operator_name: string;
+            /** Format: email */
+            operator_email: string;
+            organisation_name: string;
+            /**
+             * @description `read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies.
+             * @enum {string}
+             */
+            level: "read_only" | "allow_changes";
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When the session ends by itself.
+             */
+            expires_at: string;
+        };
+        /** @description An organisation's support access grant in force (ED-82): ids, level and times only. */
+        OperatorSupportGrant: {
+            /** Format: uuid */
+            organisation_id: string;
+            /** Format: uuid */
+            grant_id: string;
+            /**
+             * @description `read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies.
+             * @enum {string}
+             */
+            level: "read_only" | "allow_changes";
+            /** Format: date-time */
+            granted_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** @description The Administrator's note or ticket reference. */
+            note: string | null;
+        };
+        OperatorSupportGrantList: {
+            data: components["schemas"]["OperatorSupportGrant"][];
+        };
+        OperatorSupportSessionStart: {
+            /** @description The current code of the operator's authenticator app: a support session always asks for it again. */
+            code: string;
+            /** @description Why support looks in (the ticket): shown to the organisation and in both audit logs. */
+            reason: string;
+        };
+        OperatorSupportSession: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organisation_id: string;
+            organisation_name: string | null;
+            /** Format: email */
+            operator_email: string;
+            operator_name: string;
+            /**
+             * @description `read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies.
+             * @enum {string}
+             */
+            level: "read_only" | "allow_changes";
+            reason: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            ended_at: string | null;
+            /** @enum {string|null} */
+            end_reason: "ended" | "grant_revoked" | "grant_replaced" | "expired" | "operator_signed_out" | null;
+            /** Format: date-time */
+            grant_expires_at: string;
+            /** @enum {string} */
+            status: "active" | "ended" | "expired";
+        };
+        OperatorSupportSessionList: {
+            data: components["schemas"]["OperatorSupportSession"][];
+        };
     };
     responses: {
         /** @description Malformed request (bad JSON, bad query parameter, invalid cursor). Codes: `bad-request`, `idempotency-key-required`, `idempotency-key-invalid`. */
@@ -12311,7 +12658,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Missing, invalid or expired credentials. Codes: `unauthorized`, `session-expired`, `access-token-expired`, `device-signed-out`. */
+        /** @description Missing, invalid or expired credentials. Codes: `unauthorized`, `session-expired`, `access-token-expired`, `device-signed-out`, `support-session-ended`. */
         Unauthorized: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -12333,7 +12680,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), or the credential's organisation is suspended (`tenant-inactive`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`. */
+        /** @description Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential's organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-read-only`, `support-not-allowed`. */
         Forbidden: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -17226,7 +17573,7 @@ export interface operations {
                 /** @description Filter by acting user. */
                 actor_user_id?: string;
                 /** @description [M5-AUD-01] Filter by the kind of actor. */
-                actor_type?: "user" | "api_key" | "integration" | "system";
+                actor_type?: "user" | "api_key" | "integration" | "system" | "support";
                 /** @description Exact action, e.g. `asset.checkout`. */
                 action?: string;
                 /** @description Everything done by one request. */
@@ -18252,6 +18599,15 @@ export interface operations {
                      *             "path": "/v1/assets"
                      *           }
                      *         ]
+                     *       },
+                     *       "support": {
+                     *         "session_id": "0193c1a0-4dbd-7914-8fc8-61d9deca6d4d",
+                     *         "operator_name": "Example operator name",
+                     *         "operator_email": "ops@assettracker.example",
+                     *         "organisation_name": "Oak Valley School",
+                     *         "level": "read_only",
+                     *         "reason": "Screen cracked.",
+                     *         "expires_at": "2026-12-08T09:30:00Z"
                      *       }
                      *     }
                      */
@@ -34321,6 +34677,183 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    startOperatorSupportSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456",
+                 *       "reason": "HD-2291: labels print blank"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorSupportSessionStart"];
+            };
+        };
+        responses: {
+            /** @description Started; the support cookie is set. */
+            201: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SetCookie"];
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "organisation_id": "0193c1a0-76b5-77a6-8d0d-5e3b17b836f7",
+                     *       "organisation_name": "Oak Valley School",
+                     *       "operator_email": "ops@assettracker.example",
+                     *       "operator_name": "Oak Valley School operator name",
+                     *       "level": "read_only",
+                     *       "reason": "Screen cracked.",
+                     *       "started_at": "2026-12-08T09:30:00Z",
+                     *       "expires_at": "2026-12-08T09:30:00Z",
+                     *       "ended_at": "2026-12-08T09:30:00Z",
+                     *       "end_reason": "ended",
+                     *       "grant_expires_at": "2026-12-08T09:30:00Z",
+                     *       "status": "active"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorSupportSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No CSRF token, or the organisation has no support access grant in force (`support-access-not-granted`). Codes: `forbidden`, `csrf-invalid`, `support-access-not-granted`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The organisation is not active. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No reason, or the authenticator code is wrong or was already used. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     suspendOperatorOrganisation: {
         parameters: {
             query?: never;
@@ -34669,6 +35202,266 @@ export interface operations {
                 };
             };
             422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listOperatorSupportGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grants in force. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "organisation_id": "0193c1a0-76b5-77a6-8d0d-5e3b17b836f7",
+                     *           "grant_id": "0193c1a0-9f37-7607-8e45-82e100a30fdd",
+                     *           "level": "read_only",
+                     *           "granted_at": "2026-12-08T09:30:00Z",
+                     *           "expires_at": "2026-12-08T09:30:00Z",
+                     *           "note": "Loan for the exam week."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorSupportGrantList"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listOperatorSupportSessions: {
+        parameters: {
+            query?: {
+                /** @description Only the sessions in this organisation. */
+                organisation_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sessions. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "organisation_id": "0193c1a0-76b5-77a6-8d0d-5e3b17b836f7",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "operator_email": "ops@assettracker.example",
+                     *           "operator_name": "Oak Valley School operator name",
+                     *           "level": "read_only",
+                     *           "reason": "Screen cracked.",
+                     *           "started_at": "2026-12-08T09:30:00Z",
+                     *           "expires_at": "2026-12-08T09:30:00Z",
+                     *           "ended_at": "2026-12-08T09:30:00Z",
+                     *           "end_reason": "ended",
+                     *           "grant_expires_at": "2026-12-08T09:30:00Z",
+                     *           "status": "active"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorSupportSessionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    endOperatorSupportSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended; the support cookie is cleared. */
+            204: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SetCookie"];
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -38889,6 +39682,272 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             426: components["responses"]["AppUpdateRequired"];
             428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getSupportAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Support access. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "active": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "level": "read_only",
+                     *         "duration": "1h",
+                     *         "note": "Loan for the exam week.",
+                     *         "granted_by": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "display_name": "Maria Lopez"
+                     *         },
+                     *         "granted_at": "2026-12-08T09:30:00Z",
+                     *         "expires_at": "2026-12-08T09:30:00Z",
+                     *         "ended_at": "2026-12-08T09:30:00Z",
+                     *         "end_reason": "revoked",
+                     *         "ended_by": {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "display_name": "Maria Lopez"
+                     *         },
+                     *         "status": "active"
+                     *       },
+                     *       "grants": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "level": "read_only",
+                     *           "duration": "1h",
+                     *           "note": "Loan for the exam week.",
+                     *           "granted_by": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "display_name": "Maria Lopez"
+                     *           },
+                     *           "granted_at": "2026-12-08T09:30:00Z",
+                     *           "expires_at": "2026-12-08T09:30:00Z",
+                     *           "ended_at": "2026-12-08T09:30:00Z",
+                     *           "end_reason": "revoked",
+                     *           "ended_by": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "display_name": "Maria Lopez"
+                     *           },
+                     *           "status": "active"
+                     *         }
+                     *       ],
+                     *       "sessions": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "grant_id": "0193c1a0-9f37-7607-8e45-82e100a30fdd",
+                     *           "operator_name": "Example operator name",
+                     *           "level": "read_only",
+                     *           "reason": "Screen cracked.",
+                     *           "started_at": "2026-12-08T09:30:00Z",
+                     *           "expires_at": "2026-12-08T09:30:00Z",
+                     *           "ended_at": "2026-12-08T09:30:00Z",
+                     *           "end_reason": "ended",
+                     *           "status": "active"
+                     *         }
+                     *       ],
+                     *       "session_minutes": 3
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SupportAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    grantSupportAccess: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "duration": "24h",
+                 *       "level": "read_only",
+                 *       "note": "HD-2291: labels print blank"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SupportGrantCreate"];
+            };
+        };
+        responses: {
+            /** @description Granted. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "level": "read_only",
+                     *       "duration": "1h",
+                     *       "note": "Loan for the exam week.",
+                     *       "granted_by": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "display_name": "Maria Lopez"
+                     *       },
+                     *       "granted_at": "2026-12-08T09:30:00Z",
+                     *       "expires_at": "2026-12-08T09:30:00Z",
+                     *       "ended_at": "2026-12-08T09:30:00Z",
+                     *       "end_reason": "revoked",
+                     *       "ended_by": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "display_name": "Maria Lopez"
+                     *       },
+                     *       "status": "active"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SupportGrant"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    revokeSupportAccess: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description No grant is in force. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listSupportSessionActivity: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of activity. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "action": "support.request",
+                     *           "entity_type": "asset",
+                     *           "entity_id": "0193c1a0-01bb-761f-8876-70fd937c4037",
+                     *           "method": "Example method",
+                     *           "path": "/v1/assets",
+                     *           "status": 200,
+                     *           "refused": "Example refused"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SupportActivityList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };

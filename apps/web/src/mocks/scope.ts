@@ -14,7 +14,7 @@ import type { MockUser } from './state';
 type RoleAssignment = components['schemas']['RoleAssignment'];
 
 /** The permission catalogue of the API (`PERMISSIONS` in apps/api/src/auth/permissions.ts). */
-const PERMISSIONS = [
+export const PERMISSIONS = [
   'accessory:checkout',
   'accessory:manage',
   'accessory:read',

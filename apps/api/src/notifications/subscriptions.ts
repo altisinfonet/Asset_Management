@@ -226,6 +226,30 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       };
     },
   },
+  // M6-TOPS-04 (ED-82): a support session started. The aggregate is the session (`app.support_session`, read under
+  // RLS for the operator's name, reason, level and end). Recipients: the users who manage the organisation.
+  {
+    event: 'support.session_started',
+    type: 'support.session_started',
+    recipients: holdersOf('organisation:manage'),
+    async describe(event, tx) {
+      const session = await tx.support_session.findUnique({
+        where: { id: event.aggregateId },
+        select: { operator_name: true, reason: true, level: true, expires_at: true },
+      });
+      if (!session) return null;
+      return {
+        vars: {
+          operator: session.operator_name,
+          reason: session.reason,
+          level: session.level === 'allow_changes' ? 'changes allowed' : 'read-only',
+          ends_at: `${session.expires_at.toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+        },
+        entity: { type: 'support_session', id: event.aggregateId },
+        link: '/settings/support-access',
+      };
+    },
+  },
   // The virus scan found something in a file: tell whoever uploaded it (M2-SEC-02).
   {
     event: 'attachment.infected',

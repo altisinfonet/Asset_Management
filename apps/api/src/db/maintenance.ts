@@ -185,6 +185,9 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   // M6-BILL-01 (ED-79, migration 0560): an organisation's Razorpay subscription and the webhook events (read only)
   'identity.billing_subscription': ['SELECT'],
   'identity.billing_event': ['SELECT'],
+  // M6-TOPS-04 (ED-82, migration 0620): the support console reads the active grants and starts and ends sessions
+  'identity.support_grant_lookup': ['SELECT'],
+  'identity.support_session_lookup': ['SELECT', 'INSERT', 'UPDATE'],
 };
 const OPERATOR_PRIVILEGES: RolePrivileges = {
   tables: OPERATOR_ROLE_PRIVILEGES,
@@ -243,6 +246,10 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     // M6-MOBL-02 (ED-80, migration 0580): "Delete my account" and an Administrator's deletion of an account: the
     // request, its confirmation and cancel links (the erasure itself is the retention role's)
     'identity.account_deletion': SIUD,
+    // M6-TOPS-04 (ED-82, migration 0620): an Administrator grants and revokes support access; every support request
+    // is authenticated against its session (last seen, ended), and a revocation ends the sessions
+    'identity.support_grant_lookup': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.support_session_lookup': ['SELECT', 'UPDATE'],
   },
   columns: { 'identity.tenant_directory': { UPDATE: ['status'] } },
 };
@@ -451,6 +458,9 @@ export const RETENTION_IDENTITY_TABLES = [
   'billing_event',
   // M6-MOBL-02 (ED-80): the organisation's account deletions (the scheduler erases the due ones and deletes the row)
   'account_deletion',
+  // M6-TOPS-04 (ED-82): its support sessions and grants (the sessions point at the grants)
+  'support_session_lookup',
+  'support_grant_lookup',
 ] as const;
 
 /** Columns the retention role may update (DSAR anonymisation in place, and the directory's status). */

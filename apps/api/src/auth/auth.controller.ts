@@ -7,6 +7,7 @@ import {
   AllowInactiveTenant,
   AllowLimitedSession,
   Authenticated,
+  EndsSupportSession,
   NoIdempotencyKey,
   Public,
   SelfService,
@@ -141,12 +142,14 @@ export class AuthController {
   @Authenticated()
   @AllowLimitedSession()
   @AllowInactiveTenant()
+  @EndsSupportSession()
   @HttpCode(204)
   async logout(
     @CurrentAuth() auth: AuthContext,
+    @Client() client: ClientInfo,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<void> {
-    const { cookie } = await this.auth.logout(auth);
+    const { cookie } = await this.auth.logout(auth, client);
     withCookie(reply, cookie);
   }
 

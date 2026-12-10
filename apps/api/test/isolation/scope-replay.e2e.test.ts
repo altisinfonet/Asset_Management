@@ -247,6 +247,15 @@ describe.skipIf(!dbEnabled)(
         ],
         // M4-TOPS-03 (ED-60): organisation-wide only (`organisation:manage` is never granted by a scoped role)
         'get /v1/settings/organisation': [orgOnly('GET', '/v1/settings/organisation')],
+        // ED-82: support access is organisation-wide only (`organisation:manage`, never granted by a scoped role)
+        'get /v1/settings/support-access': [orgOnly('GET', '/v1/settings/support-access')],
+        'post /v1/settings/support-access': [
+          orgOnly('POST', '/v1/settings/support-access', { duration: '1h' }),
+        ],
+        'delete /v1/settings/support-access': [orgOnly('DELETE', '/v1/settings/support-access')],
+        'get /v1/settings/support-access/sessions/:id/activity': [
+          orgOnly('GET', `/v1/settings/support-access/sessions/${c.adminSession}/activity`),
+        ],
         'put /v1/settings/organisation': [
           orgOnly('PUT', '/v1/settings/organisation', { name: 'Scoped', base_currency: 'EUR' }),
         ],
@@ -1148,6 +1157,14 @@ describe.skipIf(!dbEnabled)(
         'operator console (ED-58, ED-81): no tenant credential is accepted, control-plane rows only (test/billing)',
       'post /v1/operator/unfinished-signups/:id/resolve':
         'operator console (ED-58, ED-81): no tenant credential is accepted, control-plane rows only (test/billing)',
+      'get /v1/operator/support-grants':
+        'operator console (ED-58, ED-82): no tenant credential is accepted, control-plane rows only; the session it starts is replayed by test/isolation/support-isolation (test/support-access)',
+      'post /v1/operator/organisations/:id/support-sessions':
+        'operator console (ED-58, ED-82): no tenant credential is accepted, control-plane rows only; the session it starts is replayed by test/isolation/support-isolation (test/support-access)',
+      'get /v1/operator/support-sessions':
+        'operator console (ED-58, ED-82): no tenant credential is accepted, control-plane rows only; the session it starts is replayed by test/isolation/support-isolation (test/support-access)',
+      'post /v1/operator/support-sessions/:id/end':
+        'operator console (ED-58, ED-82): no tenant credential is accepted, control-plane rows only; the session it starts is replayed by test/isolation/support-isolation (test/support-access)',
       'get /v1/signup': 'pre-tenant: public sign-up status, no tenant data (ED-78)',
       'post /v1/signup':
         'pre-tenant: public sign-up, no tenant credential or id (ED-78, test/signup)',

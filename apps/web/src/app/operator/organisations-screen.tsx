@@ -39,6 +39,13 @@ import { useOperatorSession } from '@/lib/operator/session';
 import { routes } from '@/lib/routes';
 import { useDebounced } from '@/lib/use-debounced';
 import { PlanDialog } from './plan-dialog';
+// M6-TOPS-04 (ED-82): the support console (grant status and Start support session)
+import { useSupportGrants, type OperatorSupportGrant } from '@/lib/operator/support';
+import {
+  SupportGrantCell,
+  SupportSessionDialog,
+  type SupportTarget,
+} from './support-session-dialog';
 
 type Status = OperatorOrganisation['status'];
 
@@ -68,6 +75,12 @@ export function OrganisationsScreen() {
   const [resending, setResending] = useState<string | null>(null);
   // M6-BILL-05 (ED-77): the Plan action
   const [planOf, setPlanOf] = useState<OperatorOrganisation | null>(null);
+  // M6-TOPS-04 (ED-82): the support access grants in force, and the organisation a session starts in
+  const grants = useSupportGrants(reload);
+  const [supportOf, setSupportOf] = useState<{
+    organisation: SupportTarget;
+    grant: OperatorSupportGrant;
+  } | null>(null);
 
   /** A 401 means the operator session ended: back to the sign-in. Returns whether it was one. */
   const sessionEnded = useCallback(
@@ -233,6 +246,17 @@ export function OrganisationsScreen() {
         cell: (row) => formatDate(row.created_at),
       },
       {
+        id: 'support',
+        header: t('support.access.title'),
+        cell: (row) => (
+          <SupportGrantCell
+            organisation={row}
+            grant={row.status === 'active' ? grants.get(row.id) : undefined}
+            onStart={(organisation, grant) => setSupportOf({ organisation, grant })}
+          />
+        ),
+      },
+      {
         id: 'actions',
         header: t('operator.organisations.columns.actions'),
         srOnlyHeader: true,
@@ -288,7 +312,7 @@ export function OrganisationsScreen() {
         ),
       },
     ],
-    [t, formatNumber, formatDate, resend, resending],
+    [t, formatNumber, formatDate, resend, resending, grants],
   );
 
   const searching = q.length > 0;
@@ -376,6 +400,13 @@ export function OrganisationsScreen() {
           });
           setReload((n) => n + 1);
         }}
+      />
+
+      <SupportSessionDialog
+        target={supportOf}
+        onClose={() => setSupportOf(null)}
+        onSessionEnded={sessionEnded}
+        onGrantGone={() => setReload((n) => n + 1)}
       />
 
       <StatusChangeDialog

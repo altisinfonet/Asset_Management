@@ -153,6 +153,13 @@ export async function disableOperatorAccount(
     'update identity.operator_session set revoked_at = now() where operator_id = $1 and revoked_at is null',
     [id],
   );
+  // ED-82: the operator's support sessions end at once too (the organisation's half records them as expired at
+  // their end; access stops now)
+  await client.query(
+    `update identity.support_session_lookup set ended_at = now(), end_reason = 'operator_signed_out'
+      where operator_id = $1 and ended_at is null`,
+    [id],
+  );
   return true;
 }
 

@@ -42,11 +42,18 @@ export interface HistoryEntry {
   transferId?: string | null;
 }
 
-/** Who acted, as `asset_history.actor_type` / `actor_id` say it (an API key acts as itself). */
-export function historyActor(auth: AuthContext): { type: 'user' | 'api_key'; id: string } {
-  return auth.method === 'api_key' && auth.apiKeyId
-    ? { type: 'api_key', id: auth.apiKeyId }
-    : { type: 'user', id: auth.userId };
+/**
+ * Who acted, as `asset_history.actor_type` / `actor_id` say it (an API key acts as itself; a support session too,
+ * ED-82: the operator, marked support, never the Administrator it acts for).
+ */
+export function historyActor(auth: AuthContext): {
+  type: 'user' | 'api_key' | 'support';
+  id: string;
+} {
+  if (auth.method === 'api_key' && auth.apiKeyId) return { type: 'api_key', id: auth.apiKeyId };
+  if (auth.method === 'support' && auth.support)
+    return { type: 'support', id: auth.support.sessionId };
+  return { type: 'user', id: auth.userId };
 }
 
 /** Appends one history row inside the caller's tenant transaction; returns its id. */
@@ -218,6 +225,16 @@ async function resolveActors(
       select: { id: true, name: true },
     })) {
       out.set(`api_key:${k.id}`, { id: k.id, display_name: k.name });
+    }
+  }
+  // ED-82: a support session by the operator's name, marked support
+  const support = ids('support');
+  if (support.length > 0) {
+    for (const s of await trx.support_session.findMany({
+      where: { id: { in: support } },
+      select: { id: true, operator_name: true },
+    })) {
+      out.set(`support:${s.id}`, { id: s.id, display_name: `${s.operator_name} (support)` });
     }
   }
   return out;

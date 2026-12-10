@@ -185,6 +185,25 @@ and what must be true before the first partner's data arrives. Findings and the 
 Self-hosted rows (section 8) stay valid for the postponed Self-hosted edition; T-SH-7 (the operator reads tenant data)
 does not apply to the Cloud, where T-CL-5 replaces it.
 
+## 8b. Support console (M6-TOPS-04, ED-82, 2026-12-10)
+
+Our staff look into an organisation's web app through a **support session**, only while the organisation's
+Administrator has granted support access. The session is its own principal (`actor_type: support`) acting for the
+granting Administrator; T-CL-5's "no tenant data for operators" still holds for the console itself.
+
+| ID | STRIDE | Threat | Mitigation | Evidence (test) |
+| -- | ------ | ------ | ---------- | --------------- |
+| T-SUP-1 | E, I | **Standing access:** an operator looks into an organisation without its consent | A session starts only while the organisation's grant is in force (`403 support-access-not-granted`); the grant is written only by the organisation's own org-wide Administrator, never by a support session (`organisation:manage` is on the deny-list) and never by the console (`app_operator` may only read the grant lookup); every request re-checks the grant, so revoking or expiry ends access at once | `test/support-access/support-access.e2e.test.ts`, `test/isolation/support-isolation.e2e.test.ts` ("no session without a grant") |
+| T-SUP-2 | S | **The support token is stolen or replayed** (a copied cookie, a leaked database row) | 256-bit random token in a `__Host-` cookie (HttpOnly, Secure, `SameSite=Strict`, `Max-Age` to the end); only its SHA-256 stored, in `identity.support_session_lookup`, which the tenant role cannot read; at most an hour and never past the grant; ended by revoke, replace, End, the operator's sign-out and `operator:disable` | `test/support-access/support-access.e2e.test.ts` (cookie attributes, ends) |
+| T-SUP-3 | S | **A weak staff sign-in** opens customer data (no SSO for staff yet) | TOTP at every console sign-in (ED-58) and again at every session start (time step spent once, failures counted and throttled, `429`); a required reason shown to the customer; SSO for staff when a vendor is chosen (ED-82, Later) | `test/support-access/support-access.e2e.test.ts` ("a wrong or replayed code", throttle) |
+| T-SUP-4 | I | **A support session reaches another organisation** | The organisation comes from the session's lookup row only, never from the request; every query runs in that organisation's RLS transaction; the new tables follow the tenant conventions; ids of another organisation answer `404` | `test/isolation/support-isolation.e2e.test.ts` (A's session against every route and record of B) |
+| T-SUP-5 | E | **Privilege escalation by a support session**: extend its own grant, create a user or an API key, reset MFA, change the plan, export everything, reveal a licence key | A fixed deny-list at every level, also with "allow changes" (`apikey:manage`, `audit:read`, `export:run`, `integration:manage`, `license:reveal`, `organisation:manage`, `user:manage`, `webhook:manage` and every self-service route: `403 support-not-allowed`); the ceiling is the granting Administrator's grants intersected with the support scopes (the API keys' path, ED-75) | `src/auth/support-policy.test.ts`, `src/auth/role-matrix.test.ts`, `test/isolation/support-isolation.e2e.test.ts` (every denied operation) |
+| T-SUP-6 | T | **A read-only session changes data** (a write route missing from a list, a POST that writes) | Read-only is decided by HTTP method in the guard, before the route's permission: every POST, PUT, PATCH and DELETE but sign-out is `403 support-read-only`; no allow-list of writes to forget | `test/isolation/support-isolation.e2e.test.ts` (every write operation of the contract, data-driven) |
+| T-SUP-7 | T, R | **An insider abuses "allow changes"** | Off by default and chosen by the customer per grant; the deny-list still applies; every request and change is in the organisation's audit log as the named operator marked support and in the operator audit log; the customer sees the sessions and their activity and is emailed at each start | `test/support-access/support-access.e2e.test.ts` (both audit logs, the notification) |
+| T-SUP-8 | T | **CSRF** on the support cookie | `SameSite=Strict` and the session's own CSRF token (its own derivation) required on every mutation; a tenant CSRF token does not fit | `test/support-access/support-access.e2e.test.ts` ("CSRF required") |
+| T-SUP-9 | S, R | **Confusion between the customer's login and support**: an action looks like the customer's; a customer's own session leaks into support or the reverse | A separate principal, never a customer's session; `GET /v1/auth/me` answers `support`, the web shows a permanent banner; the audit log and the asset history name "<operator> (support)" while person columns name the granting Administrator; the support cookie wins over a tenant cookie in the same browser and dies with the session; a phone token or API key is never a support credential | `test/support-access/support-access.e2e.test.ts`, web `app/operator/support.test.tsx`, `e2e/support-access.spec.ts` |
+| T-SUP-10 | R | **Audit gaps**: reads leave no trace, or the record can be altered | Every request of a support session (reads included) writes `support.request` and `operator.support.request`; both logs are append-only for their roles (T-ISO-11, ED-58); expiry recorded by the `support.expiry` job | `test/support-access/support-access.e2e.test.ts` (activity list) |
+
 ## 9. Gaps and follow-ups
 
 | Gap | Where it should land |
@@ -197,6 +216,7 @@ does not apply to the Cloud, where T-CL-5 replaces it.
 | No single-tenant restore test or runbook | M6-TOPS-02, restore drills (architecture section 8) |
 | No production compose, credential generation or "refuse default password" start-up check | M4-REL (self-hosted bundle) |
 | SPF/DKIM/DMARC and SMTP relay guidance | M4 operator documentation |
+| SSO for our staff (T-SUP-3): TOTP only until a staff identity provider is chosen | ED-82, Later |
 | Sentry (optional, M1-OPS-01) is not implemented; errors already carry the request id | optional, post M1 |
 | picomatch advisory GHSA-fc5q-39xc-vjpf (dev tooling only) allow-listed | until upstream releases a fix; expires 2027-01-15 |
 | CODEOWNERS and branch protection are not active until `@OWNER` is replaced and the founder sets the rule | founder, backlog F-01 |

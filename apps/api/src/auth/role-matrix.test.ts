@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { type AccessSubject, decideAccess } from './access.js';
 import { loadContract, ruleOf } from '../../test/support/contract.js';
 import { BUILTIN_ROLES, PERMISSIONS } from './permissions.js';
-import type { GrantedRole } from './policy.service.js';
+import { type GrantedRole, PolicyService } from './policy.service.js';
+import { SUPPORT_DENIED_PERMISSIONS, SUPPORT_SCOPES, supportVerdict } from './support-policy.js';
 
 /**
  * ROLE-MATRIX (M1-AUTH-01): walks EVERY operation of the contract and asserts the guard's decision
@@ -30,7 +31,7 @@ const subjectOf = (
 ): AccessSubject => ({
   method,
   grants: [grantFor(BUILTIN_ROLES.find((r) => r.key === roleKey)!)],
-  keyScopes: method === 'api_key' ? ['*'] : null,
+  keyScopes: method === 'api_key' ? ['*'] : method === 'support' ? SUPPORT_SCOPES : null,
 });
 
 describe('contract coverage', () => {
@@ -146,6 +147,11 @@ describe('role x operation matrix', () => {
         // M6-BILL-03 (ED-81): paid but unfinished sign-ups
         'listOperatorUnfinishedSignups',
         'resolveOperatorUnfinishedSignup',
+        // M6-TOPS-04 (ED-82): the support console
+        'listOperatorSupportGrants',
+        'startOperatorSupportSession',
+        'listOperatorSupportSessions',
+        'endOperatorSupportSession',
       ].sort(),
     );
     for (const op of operatorOps) {
@@ -153,7 +159,7 @@ describe('role x operation matrix', () => {
       expect(op.permission, op.operationId).toBeNull();
       expect(op.selfService, op.operationId).toBe(false);
       for (const roleKey of roles) {
-        for (const method of ['session', 'mobile', 'api_key'] as const) {
+        for (const method of ['session', 'mobile', 'api_key', 'support'] as const) {
           expect(
             decideAccess(ruleOf(op), subjectOf(roleKey, method)),
             `${roleKey} ${method} ${op.operationId}`,
@@ -397,6 +403,82 @@ describe('role x operation matrix', () => {
           'forbidden',
         );
       }
+    }
+  });
+});
+
+/**
+ * ED-82: a support session on EVERY operation of the contract, at both levels, exactly as the guard decides it:
+ * first the support verdict (read-only, then the deny-list and the self-service routes), then the ordinary
+ * permission check with the support scopes intersected with the granting Administrator's grants.
+ */
+describe('support session x operation matrix (ED-82)', () => {
+  const admin = subjectOf('tenant_admin', 'support');
+  const policy = new PolicyService();
+  const WRITE = new Set(['post', 'put', 'patch', 'delete']);
+  const guard = (op: (typeof operations)[number], level: 'read_only' | 'allow_changes') => {
+    const verdict = supportVerdict(ruleOf(op), op.method, level, {
+      endsSession: op.operationId === 'logout',
+    });
+    if (verdict !== 'allow') return verdict;
+    return decideAccess(ruleOf(op), admin);
+  };
+
+  it.each(['read_only', 'allow_changes'] as const)(
+    '%s: the decision for every operation',
+    (level) => {
+      for (const op of operations) {
+        const label = `${level} ${op.method.toUpperCase()} ${op.path} (${op.operationId})`;
+        let expected: string;
+        if (op.public) expected = 'allow';
+        else if (op.operationId === 'logout') expected = 'allow';
+        else if (op.operator)
+          expected = 'not-allowed'; // never a tenant principal's (ED-58)
+        else if (level === 'read_only' && WRITE.has(op.method)) expected = 'read-only';
+        else if (op.selfService) expected = 'not-allowed';
+        else if (!op.permission) expected = WRITE.has(op.method) ? 'not-allowed' : 'allow';
+        else if (SUPPORT_DENIED_PERMISSIONS.includes(op.permission)) expected = 'not-allowed';
+        else expected = 'allow';
+        expect(guard(op, level), label).toBe(expected);
+      }
+    },
+  );
+
+  it('never holds a denied permission, whatever role granted it, and never more than the Administrator', () => {
+    for (const role of BUILTIN_ROLES) {
+      const effective = policy.effectivePermissions(subjectOf(role.key, 'support'));
+      for (const denied of SUPPORT_DENIED_PERMISSIONS)
+        expect(effective, role.key).not.toContain(denied);
+      for (const p of effective) {
+        expect(policy.can(subjectOf(role.key), p), `${role.key} ${p}`).toBe(true);
+      }
+    }
+  });
+
+  it('the deny-list covers credentials, people, billing, exports and the audit log', () => {
+    expect([...SUPPORT_DENIED_PERMISSIONS].sort()).toEqual(
+      [
+        'apikey:manage',
+        'audit:read',
+        'export:run',
+        'integration:manage',
+        'license:reveal',
+        'organisation:manage',
+        'user:manage',
+        'webhook:manage',
+      ].sort(),
+    );
+    for (const p of SUPPORT_DENIED_PERMISSIONS) expect(PERMISSIONS).toContain(p);
+    expect(SUPPORT_SCOPES.length + SUPPORT_DENIED_PERMISSIONS.length).toBe(PERMISSIONS.length);
+  });
+
+  it('every write a read-only session could reach is refused, and so is every self-service read', () => {
+    const tenantOps = operations.filter((o) => !o.public && !o.operator);
+    const writes = tenantOps.filter((o) => WRITE.has(o.method) && o.operationId !== 'logout');
+    expect(writes.length).toBeGreaterThan(100);
+    for (const op of writes) expect(guard(op, 'read_only'), op.operationId).toBe('read-only');
+    for (const op of tenantOps.filter((o) => o.selfService)) {
+      expect(guard(op, 'allow_changes'), op.operationId).toBe('not-allowed');
     }
   });
 });

@@ -14,6 +14,8 @@ import { authProblem } from './problems.js';
 import { PolicyService } from './policy.service.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
+import { SUPPORT_SCOPES } from './support-policy.js';
+import { SupportSessionService } from './support-sessions.service.js';
 import {
   ACCESS_TOKEN_PREFIX,
   AUTH_CODE_PREFIX,
@@ -42,6 +44,7 @@ export class AuthenticationService {
     private readonly policy: PolicyService,
     private readonly securityLog: SecurityLogService,
     private readonly mobileTokens: MobileTokenService,
+    private readonly supportSessions: SupportSessionService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -74,9 +77,85 @@ export class AuthenticationService {
       }
       return this.authenticateApiKey(request, bearer);
     }
+    // M6-TOPS-04 (ED-82): a support session's cookie wins over a tenant session in the same browser: the operator
+    // chose to look in, and the banner says so (ending it clears the cookie and the tenant session works again).
+    const supportToken = this.supportSessions.tokenFromCookieHeader(request.headers.cookie);
+    if (supportToken) return this.authenticateSupport(request, supportToken);
     const token = this.sessions.tokenFromCookieHeader(request.headers.cookie);
     if (!token) return null;
     return this.authenticateSession(request, token, allowInactive);
+  }
+
+  /**
+   * M6-TOPS-04 (ED-82): a support session. Usable while the session and its grant are within their time and neither
+   * was ended or revoked, the organisation is active, and the Administrator who granted access is still an active,
+   * organisation-wide Administrator (`organisation:manage`): the session acts for them (their role grants are the
+   * ceiling, intersected with the support scopes), like an API key acts for its owner. Anything else is `401
+   * support-session-ended`, which also clears the cookie.
+   */
+  private async authenticateSupport(request: FastifyRequest, token: string): Promise<AuthContext> {
+    const info = clientInfo(request);
+    const ended = async (reason: string, tenantId?: string) => {
+      await this.securityLog.record({
+        eventType: 'session_invalid',
+        ...(tenantId ? { tenantId } : {}),
+        client: info,
+        detail: { reason, client: 'support' },
+      });
+      return authProblem.supportSessionEnded(this.supportSessions.clearCookie());
+    };
+    const found = await this.supportSessions.lookup(token);
+    if (!found) throw await ended('unknown');
+    const unusable = this.supportSessions.unusable(found);
+    if (unusable) throw await ended(unusable, found.tenantId);
+    const tenantSlug = (await this.assertTenantUsable(request, found.tenantId)).slug;
+    const loaded = await this.loadPerson(found.tenantId, found.grantedBy);
+    if (!loaded || !this.policy.can({ grants: loaded.grants }, 'organisation:manage')) {
+      throw await ended('grantor-not-administrator', found.tenantId);
+    }
+    await this.supportSessions.touch(found, info);
+    const { user, grants } = loaded;
+    const subject = { grants, keyScopes: SUPPORT_SCOPES };
+    return {
+      method: 'support',
+      tenantId: found.tenantId,
+      tenantSlug,
+      userId: user.id,
+      principalId: found.id,
+      sessionId: found.id,
+      apiKeyId: null,
+      apiKeyScopes: SUPPORT_SCOPES,
+      sessionToken: token,
+      user: {
+        id: user.id,
+        email: found.operatorEmail,
+        displayName: `${found.operatorName} (support)`,
+        status: user.status,
+        locale: user.locale,
+        timezone: user.timezone,
+        mfaEnabled: true,
+        lastLoginAt: null,
+        createdAt: user.created_at,
+        updatedAt: user.updated_at,
+        version: user.version,
+      },
+      grants,
+      permissions: this.policy.effectivePermissions(subject),
+      mfaVerified: true,
+      mfaEnrolmentRequired: false,
+      session: { idleExpiresAt: found.expiresAt, absoluteExpiresAt: found.expiresAt },
+      csrfToken: this.supportSessions.csrfFor(token),
+      support: {
+        sessionId: found.id,
+        grantId: found.grantId,
+        operatorId: found.operatorId,
+        operatorName: found.operatorName,
+        operatorEmail: found.operatorEmail,
+        level: found.level,
+        reason: found.reason,
+        expiresAt: found.expiresAt,
+      },
+    };
   }
 
   private async assertTenantUsable(

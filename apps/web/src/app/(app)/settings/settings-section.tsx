@@ -20,6 +20,7 @@ import { NotificationRulesScreen } from './notification-rules-screen';
 import { OrganisationScreen } from './organisation-screen';
 import { PlanScreen } from './plan-screen';
 import { SetupScreen } from './setup-screen';
+import { SupportAccessScreen } from './support-access-screen';
 import { UsersScreen } from './users-screen';
 import { WebhooksScreen } from './webhooks-screen';
 
@@ -59,6 +60,8 @@ export function SettingsSectionScreen({ section }: { section: SettingsSection })
         <ApiKeysScreen />
       ) : section === 'plan' ? (
         <PlanScreen />
+      ) : section === 'support-access' ? (
+        <SupportAccessScreen />
       ) : (
         <OrganisationScreen />
       )}

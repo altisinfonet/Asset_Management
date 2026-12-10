@@ -1,6 +1,6 @@
 import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { PasswordService } from '../auth/index.js';
+import { AuthModule, PasswordService } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { TenancyService } from '../tenancy/index.js';
@@ -10,6 +10,9 @@ import { OPERATOR_DB, type OperatorDb } from './operator-db.js';
 import { OperatorOrganisationsService } from './operator-organisations.service.js';
 import { OperatorPlansService } from './operator-plans.service.js';
 import { SignupModule } from '../signup/index.js';
+import { SupportAccessModule } from '../support-access/index.js';
+import { OperatorSupportController } from './operator-support.controller.js';
+import { OperatorSupportService } from './operator-support.service.js';
 import { OperatorController } from './operator.controller.js';
 import { OperatorGuard } from './operator.guard.js';
 
@@ -20,8 +23,9 @@ import { OperatorGuard } from './operator.guard.js';
  * TenancyService, ControlPlaneService and the ports MAIL_SENDER and SECRET_BOX.
  */
 @Module({
-  imports: [SignupModule],
-  controllers: [OperatorController],
+  // ED-82: the support console (AuthModule for the support cookie, SupportAccessModule for the organisation's half)
+  imports: [SignupModule, AuthModule, SupportAccessModule],
+  controllers: [OperatorController, OperatorSupportController],
   providers: [
     {
       provide: OPERATOR_DB,
@@ -40,6 +44,7 @@ import { OperatorGuard } from './operator.guard.js';
     OperatorAuthService,
     OperatorOrganisationsService,
     OperatorPlansService,
+    OperatorSupportService,
     { provide: APP_GUARD, useClass: OperatorGuard },
   ],
 })

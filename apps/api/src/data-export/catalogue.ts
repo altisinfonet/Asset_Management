@@ -236,6 +236,10 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
     'The webhook delivery log (copies of events already sent, kept a few months; ED-74).',
   plan_usage:
     'Usage counters of the plan (bytes of stored files, the audit retention in force), counted again from the data (ED-81).',
+  support_grant:
+    'Support access granted to the Asset Tracker team (ED-82); every grant, revocation and expiry is also in the audit log.',
+  support_session:
+    'Support sessions of the Asset Tracker team (ED-82); who looked, when and what they did is also in the audit log.',
 };
 
 /** Columns of every table that are always left out besides the generated ones. */

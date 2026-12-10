@@ -591,6 +591,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/imports/api.ts'],
   },
   {
+    operationId: 'endOperatorSupportSession',
+    method: 'POST',
+    path: '/v1/operator/support-sessions/{id}/end',
+    usedIn: ['lib/operator/support.ts'],
+  },
+  {
     operationId: 'extendLoan',
     method: 'POST',
     path: '/v1/loans/{id}/extend',
@@ -933,6 +939,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/stocktakes/api.ts'],
   },
   {
+    operationId: 'getSupportAccess',
+    method: 'GET',
+    path: '/v1/settings/support-access',
+    usedIn: ['lib/support/api.ts'],
+  },
+  {
     operationId: 'getUser',
     method: 'GET',
     path: '/v1/users/{id}',
@@ -961,6 +973,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/webhooks/{id}',
     usedIn: ['lib/webhooks/api.ts'],
+  },
+  {
+    operationId: 'grantSupportAccess',
+    method: 'POST',
+    path: '/v1/settings/support-access',
+    usedIn: ['lib/support/api.ts'],
   },
   {
     operationId: 'joinNewOrganisationInvitation',
@@ -1209,6 +1227,18 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/api.ts'],
   },
   {
+    operationId: 'listOperatorSupportGrants',
+    method: 'GET',
+    path: '/v1/operator/support-grants',
+    usedIn: ['lib/operator/support.ts'],
+  },
+  {
+    operationId: 'listOperatorSupportSessions',
+    method: 'GET',
+    path: '/v1/operator/support-sessions',
+    usedIn: ['lib/operator/support.ts'],
+  },
+  {
     operationId: 'listOperatorUnfinishedSignups',
     method: 'GET',
     path: '/v1/operator/unfinished-signups',
@@ -1297,6 +1327,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/stocktakes',
     usedIn: ['lib/stocktakes/api.ts'],
+  },
+  {
+    operationId: 'listSupportSessionActivity',
+    method: 'GET',
+    path: '/v1/settings/support-access/sessions/{id}/activity',
+    usedIn: ['lib/support/api.ts'],
   },
   {
     operationId: 'listUsers',
@@ -1569,6 +1605,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/auth/auth-api.ts'],
   },
   {
+    operationId: 'revokeSupportAccess',
+    method: 'DELETE',
+    path: '/v1/settings/support-access',
+    usedIn: ['lib/support/api.ts'],
+  },
+  {
     operationId: 'revokeUserInvitation',
     method: 'DELETE',
     path: '/v1/users/{id}/invitation',
@@ -1657,6 +1699,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/onboarding/start',
     usedIn: ['lib/onboarding/api.ts'],
+  },
+  {
+    operationId: 'startOperatorSupportSession',
+    method: 'POST',
+    path: '/v1/operator/organisations/{id}/support-sessions',
+    usedIn: ['lib/operator/support.ts'],
   },
   {
     operationId: 'startSnipeItDryRun',

@@ -4444,6 +4444,79 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   classifier OK (0600: 15 expand); schema lint and role audit clean; Prisma schema regenerated with `db:pull`; contract,
   API.md, api-client, developer docs (74 problem codes, 334 requests) and the UI-API parity manifest (306 actions over
   334 operations, 0 problems) regenerated. Own compose project `atlim` (ports 633xx), removed afterwards.
+### B.83 The support console (M6-TOPS-04) - 2026-12-10 (unreleased, in 0.6.6)
+
+- **Scope:** ED-82. Support access granted by an organisation's Administrator (Settings > Support access: 1 hour,
+  24 hours or 7 days; read-only by default or "allow changes"; a note; revoke; expiry), support sessions started from
+  the operator console (the authenticator code again and a reason; at most `SUPPORT_SESSION_MINUTES`, 60, never past
+  the grant) in their own cookie `__Host-at_support`, the support principal (`auth.method` / `actor_type: support`,
+  acting for the granting Administrator), the read-only refusal (`403 support-read-only`) and the deny-list
+  (`403 support-not-allowed`), the end of a session (banner, console, revoke, replace, expiry, the operator's sign-out
+  or disabling), both audit trails (`support.*` in the organisation, `operator.support.*` in the operator log, a
+  `support.request` entry for every request), the Administrators' notification (`support.session_started`), the
+  per-organisation `support.expiry` job; migration 0620 (`app.support_grant`, `app.support_session`,
+  `identity.support_grant_lookup`, `identity.support_session_lookup`, `actor_type` `support` in the audit log and the
+  asset history); the web's Settings > Support access, the operator console's Support access column, start dialog and
+  Support sessions list, the support banner and "The support session ended" page, the audit log's Support badge and
+  filter. Branch `worktree-agent-a99db1424e0f64230` on `main` (`bbf0a6f`, v0.6.5).
+- **Security review:**
+  - **Consent and no standing access:** an operator route that reaches tenant data exists only through a support
+    session, and a session starts only while the organisation's grant is in force (`403 support-access-not-granted`);
+    every request re-checks the session, the grant (revoked, replaced, expired), the organisation and the granting
+    Administrator (still active, still `organisation:manage` organisation-wide), so revoking ends every session on its
+    next request. The grant is written only by the organisation's own Administrator; a support session can never reach
+    Settings > Support access (`organisation:manage` is on the deny-list).
+  - **Staff authentication:** the operator's TOTP code is asked again at every start (time step spent once, a wrong or
+    replayed code `422 mfa-invalid-code`, failures counted with the operator sign-in's per-account limit, `429`), on top
+    of the console's own sign-in with password and code (ED-58). No SSO yet (no vendor): recorded as Later in ED-82.
+  - **The credential:** 256-bit random token, SHA-256 only in `identity.support_session_lookup`, `__Host-` cookie,
+    HttpOnly, Secure, `SameSite=Strict`, `Max-Age` to the session's end; its own CSRF derivation, required on every
+    mutation; a phone token or API key is never a support credential; the cookie is cleared by the `401
+    support-session-ended` answer, by End session and by the console's End.
+  - **The ceiling:** the granting Administrator's role grants intersected with the support scope list (the
+    catalogue minus the deny-list), through the API keys' `keyScopes` path (ED-75): a support session never sees more
+    than an Administrator and never a licence key, an API key, a webhook secret, the audit log, an export, users,
+    roles, plan or billing; every self-service route is refused.
+  - **Isolation:** the session belongs to one organisation (the tenant comes from the lookup row, never from the
+    request); a support session of organisation A gets `404` / `401` for every record and route of organisation B; the
+    new tenant tables follow the conventions (FORCE RLS, the policy, the probe); `app_user` has nothing in schema
+    `identity`, `app_operator` nothing in schema `app` (role audit both ways).
+  - **Audit:** every request, reads included, writes `support.request` (method, path with ids and no query, status,
+    the refusal's code) as the operator marked support, and `operator.support.request` in the operator log; changes of an
+    `allow_changes` session carry `actor_type: support`; starts and ends in both logs; the Administrators are notified at
+    every start.
+- **Tests:**
+  - API e2e `test/support-access/support-access.e2e.test.ts` (19 tests, direct and through PgBouncer): grant
+    (defaults, validation, replace ends the sessions), revoke (`404` without a grant, every session ended at once),
+    expiry (the job records grant and session, the request refused at the exact time), start (no grant `403`, a wrong
+    code `422`, no reason `422`, no CSRF `403`, a tenant session refused `401`, the cookie's attributes and its length),
+    the support principal (`GET /v1/auth/me`, the deny-list, read-only refusals, CSRF required, the cookie winning over a
+    tenant session), end (banner logout, the console's End, the operator's sign-out, the granting Administrator
+    disabled), both audit logs, the notification and mail, the activity list and the audit log's support filter, the
+    asset history naming the operator; only an organisation-wide Administrator manages support access.
+  - API e2e `test/isolation/support-isolation.e2e.test.ts` (5 tests): a session of organisation A never reaches
+    organisation B (records, routes, activity); no session without a grant; **read-only enforced on every write
+    operation of the contract**, data-driven from `openapi.yaml` like the conformance suite (each answers
+    `403 support-read-only` and changes nothing but its own `support.request` entry); the deny-list on every denied
+    operation (`403 support-not-allowed`, also with "allow changes").
+  - API unit `src/auth/support-policy.test.ts` (3 tests: the verdict for every rule kind, method and level,
+    the scope list equals the catalogue minus the deny-list) and the role matrix additions in
+    `src/auth/role-matrix.test.ts` (the support subject against every operation of the contract).
+  - The route-replay harness replays the four tenant routes as tenant B against A's grant and session (the activity of
+    A's session is a 404); the scoped replay refuses them to a location-scoped Administrator; the four operator routes
+    are exempt with a reason; the conformance suite covers the tenant operations (`grantSupportAccess` exempt from the
+    outbox check, `listSupportSessionActivity` from paging, both with reasons); the role audit and the schema lint cover
+    the grants.
+  - Web unit: `support-access-screen.test.tsx` (6), `app/operator/support.test.tsx` (4: the console's column and
+    dialog, the support-mode shell), `mocks/support-handlers.test.ts` (4); web e2e `e2e/support-access.spec.ts` (2:
+    grant, activity and revoke; start, banner, read-only refusal and End session), with axe.
+- **Results:** API e2e 1231/1231 directly and 1231/1231 through PgBouncer (110 files each), 0 skipped (`assert-no-skips.mjs`); API
+  unit 1041 (83 files); web unit 1425 (134 files); mock e2e 1174 passed, 0 failed, 0 skipped with `--workers=3` on a
+  fresh `build-mock` export (port 63451); `turbo lint typecheck test build --concurrency=2` 24/24; Prettier clean; migration classifier OK (0620: 22
+  expand); Prisma schema regenerated with `db:pull`; contract, API.md, api-client, developer docs and the UI-API parity
+  manifest (314 actions over 342 operations, 0 problems) regenerated. Own compose project `atsup` (ports 634xx),
+  removed afterwards. Screenshots of the web (light, 1280 and 390): Settings > Support access with a grant and a
+  session's activity, the operator's start dialog, the support banner, a read-only refusal.
 
 ## C. Open items
 

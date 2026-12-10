@@ -54,6 +54,8 @@ export const FACADE_MODULES = [
   'outbound',
   'integrations',
   'audit-log',
+  // M6 support console (ED-82)
+  'support-access',
 ];
 /** Platform kernel directories (may import each other's facades, never domain/application code). */
 export const KERNEL_DIRS = [
@@ -106,6 +108,8 @@ export const DOMAIN_DIRS = [
   // M5
   'integrations',
   'audit-log',
+  // M6
+  'support-access',
 ];
 /** Application-level code that wires modules together. */
 export const APP_DIRS = ['bootstrap', 'seed', 'cli', 'health', 'operator'];

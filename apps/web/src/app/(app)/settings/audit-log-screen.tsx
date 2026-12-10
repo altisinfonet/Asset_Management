@@ -10,6 +10,7 @@ import { useAuditLabels } from '@/components/audit/audit-labels';
 import { AuditRetention } from '@/components/audit/audit-retention';
 import { ExportButton } from '@/components/exports/export-button';
 import { SectionHeader } from '@/components/registry/section-header';
+import { SupportActorBadge } from '@/components/support/support-actor-badge';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
@@ -91,7 +92,10 @@ export function AuditLogScreen() {
         cell: (row) => (
           <span className="flex flex-col">
             <span className="whitespace-nowrap">{formatDateTime(row.at)}</span>
-            <span className="truncate text-xs text-muted">{labels.actor(row)}</span>
+            <span className="flex items-center gap-1 truncate text-xs text-muted">
+              {labels.actor(row)}
+              <SupportActorBadge actorType={row.actor_type} />
+            </span>
           </span>
         ),
       },
@@ -285,7 +289,8 @@ function AuditCards({
             <span className="font-semibold">{humanise(row.action)}</span>
             <span className="w-full truncate">{labels.record(row)}</span>
             <span className="text-sm text-muted">
-              {labels.actor(row)} · {formatDateTime(row.at)}
+              {labels.actor(row)} <SupportActorBadge actorType={row.actor_type} /> ·{' '}
+              {formatDateTime(row.at)}
             </span>
           </button>
         </li>

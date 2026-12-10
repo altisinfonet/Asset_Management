@@ -66,6 +66,26 @@ export {
   type PolicySubject,
 } from './policy.service.js';
 export { AUTH_PROBLEM_CODES, authProblem } from './problems.js';
+// M6-TOPS-04 (ED-82): the support console
+export {
+  SUPPORT_DENIED_PERMISSIONS,
+  SUPPORT_LEVELS,
+  SUPPORT_SCOPES,
+  supportVerdict,
+  type SupportLevel,
+  type SupportVerdict,
+} from './support-policy.js';
+export {
+  SUPPORT_COOKIE,
+  SUPPORT_COOKIE_INSECURE,
+  SupportSessionService,
+  endTenantSessions,
+  supportCookieName,
+  writeOperatorAuditFromIdentity,
+  writeSupportAudit,
+  type SupportEndReason,
+} from './support-sessions.service.js';
+export type { SupportPrincipal } from './auth-context.js';
 export { SESSION_COOKIE, SESSION_COOKIE_INSECURE, sessionCookieName } from './session.service.js';
 export {
   DEMO_OWNER_TOTP_SECRET,

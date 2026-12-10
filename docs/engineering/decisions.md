@@ -81,6 +81,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan; from 2026-12-10 no customer request for approval, only the operator can allow one more), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport. **Amended 2026-12-09 (founder):** two steps (the person, then after the link "Create your organisation" with the invitations of the email first), 7 days to finish, "Create an organisation" in the user menu (the current login's password hash copied, then a switch, ED-59). **Amended 2026-12-09 (founder), in 0.6.2:** signing in with a pending sign-up's email and password (no login matched) asks to confirm the email first, then shows Create your organisation with a 30-minute token; the same 401, cost and lockout otherwise; `/signup/resume` removed. **Security amendment 2026-12-09 (0.6.2):** signing up again never replaces a waiting sign-up's password; the link's holder confirms it (or sets a new one) before it is used. **Amended 2026-12-10 (founder), in 0.6.2:** a second Free organisation must be paid; no customer request for approval, `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` removed | M6 | migrations 0520, 0540, 0550; contract tag Sign-up, `/v1/auth/new-organisation`; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
 | ED-80 | Delete my account (unreleased, in 0.6.5; M6-MOBL-02, AUDIT B.81): `POST /v1/auth/me/deletion` (password, plus TOTP when enrolled) switches the login off at once (disabled, every session, phone sign-in and API key revoked) and schedules the ED-62 person erasure 7 days later (`account.deletion-erase`, hourly, scheduler, retention role); cancellable from the mailed link (a person's own) or by an Administrator (an Administrator's, `POST`/`DELETE /v1/users/{id}/deletion`); `409 last-administrator` for the only active Administrator; "all my logins" mails a confirmation link to each other login of the email (its own factor asked, no organisation learns about another); Administrators notified of items still checked out; web Account > Delete account, phone Me > Delete my account, public `/delete-account` (draft text for the lawyer) | M6 | migration 0580 (`identity.account_deletion`); contract block `[M6-MOBL-02]` (7 operations, problem code `last-administrator`); env `ACCOUNT_DELETION_GRACE_DAYS`, `ACCOUNT_DELETION_CONFIRM_HOURS`; notification `user.account_deleted`; 8 founder questions |
 | ED-81 | Per-plan limits (unreleased, in 0.6.6; M6-TOPS-03, M6-BILL-03, AUDIT B.82): stored files per plan (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement; counted by a trigger on attachments, recounted daily; `403 storage-limit-reached` on a new upload only; exports and data-export archives never count); the plan sets the longest audit retention (Free 1, Starter 12, Pro 36 months; the organisation may choose less; a smaller plan applies only after a 30-day notice to the Administrators, existing organisations included); imports and list exports at a time and rows per import per plan (`429 import-quota-exceeded`, `429 export-quota-exceeded`); operator overrides of storage and retention; paid but unfinished sign-ups cancelled and refunded through Razorpay after 7 days (or an operator's task), with a mail | M6 | migration 0600 (`app.plan_usage`, two `tenant_plan` overrides, the sweep's columns on `billing_subscription`); contract block `[M6-LIMITS]` (2 operations, 334 in all); env `AUDIT_RETENTION_NOTICE_DAYS`, `BILLING_UNFINISHED_SIGNUP_DAYS`, `BILLING_UNFINISHED_REFUND`, `IMPORT_MAX_CONCURRENT` default 4; jobs `plan.limits-check`, `billing.unfinished-signups`; notification `plan.audit_retention_reduced`; 8 founder questions |
+| ED-82 | The support console (unreleased, in 0.6.6; M6-TOPS-04, AUDIT B.83): an organisation-wide Administrator grants support access in Settings > Support access (1 hour, 24 hours by default or 7 days; read-only by default, "allow changes" by choice; a note; one grant at a time, revocable, expiring); while it is in force an operator starts a support session from the operator console (the authenticator code again, a reason; at most `SUPPORT_SESSION_MINUTES`, 60, never past the grant) in its own cookie `__Host-at_support`: a separate principal (`actor_type: support`) acting for the granting Administrator, refused every change when read-only (`403 support-read-only`) and a fixed deny-list at every level (`403 support-not-allowed`); every request in the organisation's audit log as the operator, marked support, and in the operator audit log; the Administrators notified at the start; web only | M6 | migration 0620 (`app.support_grant`, `app.support_session`, `identity.support_grant_lookup`, `identity.support_session_lookup`, `actor_type` `support`); contract block `[M6-TOPS-04]` (8 operations, 4 problem codes); env `SUPPORT_SESSION_MINUTES`; job `support.expiry`; notification `support.session_started`; 11 founder questions |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -4095,4 +4096,156 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      if you prefer to approve every refund by hand). This replaces the weekly dashboard check of ED-79 question 5.
   8. **Storage of a plan below what is stored** (a downgrade, a lapse). Recommendation: nothing is deleted; only new
      uploads are refused until files are deleted or the plan is raised (built).
+## ED-82. The support console: the customer grants, the operator looks in through a separate support session, everything audited, no standing access
+
+- **Context** (M6-TOPS-04, backlog "Time-boxed, tenant-approved, fully audited impersonation; staff access protected by
+  SSO + MFA; no standing production access"; the founder: "a support console: with the customer's permission, our
+  staff can look in to help", built to our recommendation). Until now an operator (ED-58) saw counts only and had no
+  way into an organisation's data at all; helping a customer meant screenshots, a call, or asking for their password
+  (never acceptable). The rule of ED-58 stays: **without the customer's permission there is still no way in**.
+- **Decision** (unreleased, in 0.6.6).
+  - **The customer grants first.** An organisation-wide Administrator (`organisation:manage`; never a location
+    administrator, never a support session) opens **Settings > Support access** and grants support access: a
+    **duration** (`1h`, `24h` (default) or `7d`), a **level** (`read_only` by default; `allow_changes` only when chosen,
+    with a warning) and an optional note or ticket reference (up to 500 characters). One grant at a time: a new grant
+    **replaces** the one in force (its sessions end, `grant_replaced`). The Administrator **revokes** it at any time
+    (`DELETE /v1/settings/support-access`; every session ends at once, `grant_revoked`); it **expires** by itself. The
+    page lists the grant in force, the latest grants (20) and the latest support sessions (50: who from our side, when,
+    why, until when, how it ended), each with its **activity** (`GET .../sessions/{id}/activity`: every audit entry the
+    session made). Contract: `GET`/`POST`/`DELETE /v1/settings/support-access`,
+    `GET /v1/settings/support-access/sessions/{id}/activity`.
+  - **Where it is stored** (migration 0620, expand-only). Two halves, as for every credential since ED-61:
+    - tenant tables `app.support_grant` (level, duration, note, `granted_by`, `granted_at`, `expires_at`, `ended_at`,
+      `end_reason` `revoked` / `replaced` / `expired`, `ended_by`) and `app.support_session` (the grant, the operator's
+      name, level, reason, start, end, `end_reason` `ended` / `grant_revoked` / `grant_replaced` / `expired` /
+      `operator_signed_out`), FORCE RLS and the standard policy like every tenant table (so the catalogue probe and the
+      route-replay harness cover them); written by the runtime role (the Administrator's own requests, and the system for
+      an operator's steps: ED-58's "fixed operations, never queries shaped by operator input"). Not in the full data
+      export (`NOT_EXPORTED`, with reasons: the audit log has the same facts);
+    - control-plane tables `identity.support_grant_lookup` (the tenant grant's id, organisation, level, note,
+      `granted_by`, times, `revoked_at`: what the operator console and the authentication read) and
+      `identity.support_session_lookup` (the SHA-256 of the session cookie, the operator's id, name and email, level,
+      reason, start, end, last seen, ended), named `*_lookup` like `api_key_lookup`;
+    - grants (the role audit checks them both ways): `app_identity` grant lookup SELECT, INSERT, UPDATE and session
+      lookup SELECT, UPDATE; `app_operator` grant lookup SELECT and session lookup SELECT, INSERT, UPDATE; `app_retention`
+      SELECT, DELETE on both (the organisation purge deletes them); `app_user` nothing in schema `identity`, so a SQL
+      injection in a tenant query can neither read a support token's hash nor forge a grant. `app_operator` still has
+      nothing in schema `app`.
+  - **The operator starts a session.** The console shows "Support access granted until ..." (level and note) on an
+    organisation with a grant in force (`GET /v1/operator/support-grants`). **Start support session**
+    (`POST /v1/operator/organisations/{id}/support-sessions`) asks for the operator's **authenticator code again** (a
+    wrong or replayed code is `422 mfa-invalid-code`, recorded as a failed `operator.support.session_started` and counted:
+    over `LOGIN_MAX_FAILURES_PER_ACCOUNT` failures in `AUTH_THROTTLE_WINDOW_MINUTES` it is `429`) and a **reason**
+    (1-500 characters, required). No grant in force is `403 support-access-not-granted`; an organisation that is not
+    active is `409`. The session lasts `SUPPORT_SESSION_MINUTES` (new setting, default 60, 5-240) and **never past the
+    grant**; there is no idle timeout. The answer sets the **support cookie** `__Host-at_support` (`at_support` with
+    `SESSION_COOKIE_SECURE=false`): HttpOnly, Secure, `SameSite=Strict`, `Max-Age` up to the session's end, an opaque
+    256-bit token stored as SHA-256 only. The console then loads the customer's web app (`location.assign('/')`).
+    `GET /v1/operator/support-sessions` lists the latest sessions; `POST /v1/operator/support-sessions/{id}/end` ends
+    one and clears the cookie of that browser.
+  - **A separate principal, never the customer's login.** A request carrying the support cookie is authenticated as
+    `auth.method: support` (`actor_type: support`; principal id = the support session's id, so the idempotency scope
+    and `app.actor_id` are the session's). It **acts for the Administrator who granted access**, as an API key acts for
+    its owner (ED-75): that Administrator's role grants are the ceiling (it never sees more than an Administrator: no
+    secret an Administrator cannot see), cut down by a fixed scope list (the permission catalogue minus the deny-list)
+    through the same `keyScopes` intersection as API keys. Columns that name a person (created by, requested by, started
+    by) name that Administrator; the audit log and the asset history name the operator, marked support ("<operator>
+    (support)", from `app.support_session`). If that Administrator is archived or disabled or no longer holds
+    `organisation:manage` organisation-wide, the grant stops working (`401 support-session-ended`). The support cookie
+    **wins over a tenant session cookie** in the same browser; a bearer credential (API key, phone token) is never a
+    support credential. Mutations need the session's own CSRF token (its own derivation from the token), returned by
+    `GET /v1/auth/me`, which also answers `support` (session, operator, organisation, level, reason, end) and, for
+    `user`, the operator ("<name> (support)", the operator's email). Each request checks the session, the grant (not
+    revoked, not expired), the organisation (active) and the Administrator; anything else is
+    `401 support-session-ended`, whose answer also clears the support cookie.
+  - **What a support session may do.** In the guard, after the credential: CSRF, then **read-only** (a `read_only`
+    session is refused every POST, PUT, PATCH and DELETE with `403 support-read-only`, also the few POSTs that only
+    check, such as the receipt check; only `POST /v1/auth/logout` passes, it ends the session), then the **deny-list**
+    (`403 support-not-allowed`, at every level, `allow_changes` included), then the rate limit and the permission as
+    for anyone. The deny-list: the permissions `apikey:manage`, `audit:read`, `export:run`, `integration:manage`,
+    `license:reveal`, `organisation:manage`, `user:manage`, `webhook:manage` (API keys, the audit log screen, list
+    exports and the full data export, Snipe-IT connections, licence keys, plan and billing, the organisation's settings
+    and support access itself, users, roles, MFA resets and account deletions, webhooks), and **every self-service
+    route** (password, two-factor, sessions, notifications and their preferences, saved views, switch or create an
+    organisation, delete my account). Besides the permission routes a support session reaches `GET /v1/auth/me`,
+    `POST /v1/auth/logout` and `GET /v1/plan`. `user:read` and `role:read` stay (support can see who holds which role).
+    The phone app has **no support mode**: support is web only.
+  - **The session ends** with **End session** in the banner (`POST /v1/auth/logout`), **End** in the operator console,
+    the Administrator's revocation (every session at once), a new grant replacing the old one, the grant's or the
+    session's end, the operator signing out of the console (their sessions end, `operator_signed_out`) and the CLI's
+    `operator:disable` (their sessions end). The end time is checked on every request, whatever the scheduler does.
+  - **Commit order** (ED-61, no transaction spans two pools): a **grant** writes the tenant rows and the audit entry
+    first, then, last inside the tenant transaction, one sign-in transaction that revokes a replaced grant's lookup and
+    its sessions and inserts the new lookup row (the row that grants access is written last); a **revocation** commits
+    the sign-in side first (lookup revoked, sessions ended), then the tenant rows and the audit entry; a **start**
+    writes the session lookup on the operator pool, then the tenant half re-checks the tenant grant (in force, the same
+    id), writes the mirror `app.support_session`, the audit entry and the notification event, and ends the lookup row if
+    it fails; then the operator audit, then the cookie. A failure between the halves never leaves access without its
+    tenant side committed, except a tenant COMMIT failing after its sign-in transaction (one round trip, accepted as in
+    ED-61).
+  - **Audit.** In the organisation's audit log: `support.access.granted` (level, duration, note, the replaced grant),
+    `support.access.revoked`, `support.access.expired`, `support.session.started` (as the operator, marked support),
+    `support.session.ended` (with `end_reason`), `support.session.expired`, and **`support.request` for every request of a
+    support session, reads included** (method, the path with ids and without the query, the status, the problem code of
+    a refusal); changes made in an `allow_changes` session carry `actor_type: support` with the session's id in
+    `actor_ref` (the audit log's and the asset history's CHECK on `actor_type` widened with `support` in 0620). In the
+    operator audit log: `operator.support.session_started` (also a failed start: no grant, a wrong code),
+    `operator.support.session_ended`, `operator.support.request` (every request: method, path, status). The
+    Administrators are notified when a session starts: notification type `support.session_started` (holders of
+    `organisation:manage`, in the app and by email at once). The expiry of grants and sessions is recorded by a
+    per-organisation worker job `support.expiry` every 5 minutes (`end_reason: expired`, an audit entry each).
+  - **No standing access, staff sign-in.** There is still no route by which an operator reads an organisation without a
+    grant in force (isolation suite); grants and sessions are time-boxed; the console's own data stays counts only. SSO
+    for our staff is **not available yet** (no SSO vendor chosen): every operator sign-in needs a TOTP code (ED-58) and
+    every support session asks for one again.
+  - **Contract.** Block `[M6-TOPS-04]`: 8 operations (342 in all with ED-81), schemas `SupportGrant`, `SupportGrantCreate`,
+    `SupportSessionSummary`, `SupportAccess`, `SupportActivity`(`List`), `SupportPrincipal`, `OperatorSupportGrant`(`List`),
+    `OperatorSupportSessionStart`, `OperatorSupportSession`(`List`); `Me.support` and `auth.method: support`;
+    `actor_type: support` in `AuditEntry`, `HistoryEvent` and the audit log filter; the security scheme `supportSession`;
+    problem codes `support-read-only` (403), `support-not-allowed` (403), `support-session-ended` (401) and
+    `support-access-not-granted` (403), each with its fix (76 codes).
+  - **Web.** Settings > **Support access** (grant form, the grant in force with Revoke, earlier grants, sessions and their
+    activity); the operator console's **Support access** column with **Start support session** (reason and code) and a
+    **Support sessions** list with End; in the customer's app a permanent **support banner** in the top bar ("Support
+    session for <organisation> by <operator> — read-only — ends at ...", the reason, **End session**); "The support
+    session ended" page (back to the console, never the tenant sign-in); the personal features hidden in support mode
+    (notifications, saved views, Security, switch or create an organisation); a **Support** badge and filter in the
+    audit log.
+- **Founder questions** (each with a recommendation; built as recommended):
+  1. **Default duration.** Recommendation: 24 hours (1 hour and 7 days on offer); long enough for a ticket that crosses
+     a working day, short enough to lapse unnoticed without harm.
+  2. **Level.** Recommendation: read-only by default; "Allow changes" as an explicit choice with a warning, never the
+     default.
+  3. **Reason at the start.** Recommendation: required (a ticket reference or a sentence), shown to the customer and in
+     both audit logs.
+  4. **Tell the customer.** Recommendation: yes, the Administrators get a notification and an email when a session
+     starts.
+  5. **Session length.** Recommendation: at most 1 hour per session (`SUPPORT_SESSION_MINUTES`), never past the grant;
+     start another for longer work.
+  6. **Impersonation or a separate principal.** Recommendation: a separate principal (`actor_type: support`, acting
+     for the Administrator who granted access) rather than signing in as one of the customer's logins: the customer
+     always sees that it was support, the person's own sessions and settings are untouched, and the ceiling is the
+     granting Administrator.
+  7. **The deny-list.** Recommendation: the list above, at every level including "allow changes": nothing that touches
+     credentials, keys, secrets, money, users and roles, exports or support access itself.
+  8. **The audit log screen.** Recommendation: denied to support (it holds IP addresses and personal data); the asset
+     history stays visible, which answers most "what happened to this asset" questions.
+  9. **One grant or several.** Recommendation: one at a time; a new grant replaces the old one.
+  10. **SSO for staff.** Recommendation: not now (no vendor); TOTP at every operator sign-in and again at every session
+      start; SSO through a staff identity provider when one is chosen (Later).
+  11. **The phone app.** Recommendation: no support mode; support is web only.
+- **Rationale.** The customer's consent is a row only the customer can write, and every way in checks it on every
+  request, so "no standing access" holds by construction, not by policy. A separate principal keeps the customer's
+  logins untouched and makes every action attributable to a named member of our staff; acting for the granting
+  Administrator reuses the API key's ceiling (ED-75) instead of a second permission model. The deny-list is fixed in
+  code so no grant, however wide, reaches credentials, money or the grant itself. Writing every request to both audit
+  logs costs one small row per request and answers the question a customer will ask ("what did you look at?").
+- **Consequences.** Migration 0620 (four tables, grants, the two widened CHECKs; the role audit, the purge's table
+  list, the data export classification and the isolation harnesses know them). Setting `SUPPORT_SESSION_MINUTES` (60).
+  Job `support.expiry` (every 5 minutes per organisation, worker). Notification type `support.session_started`.
+  Contract block `[M6-TOPS-04]` (8 operations, 342 in all with ED-81; 4 problem codes). Threat model T-SUP-1 to T-SUP-10; security
+  review section 6a. Runbook [operator-console.md](operator-console.md) section 9; user guide 24. Tests: AUDIT B.83.
+- **Later.** SSO (OIDC or SAML) for our staff through a staff identity provider once a vendor is chosen, with the TOTP
+  step kept at session start; per-session allow-lists (for example one module or one record) if customers ask for a
+  narrower grant; a "Request support" button for the customer that opens a ticket and proposes a grant.
 - **Milestone.** M6 (unreleased, in 0.6.6).

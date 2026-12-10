@@ -24,6 +24,8 @@ export function useAuditLabels() {
           return t('audit.actor.api_key');
         case 'integration':
           return t('audit.actor.integration');
+        case 'support':
+          return t('audit.actor.support');
         default:
           return t('audit.actor.deleted');
       }

@@ -30,7 +30,10 @@ export const EXEMPT: Record<Check, Record<string, string>> = {
       "Creates a NEW organisation and switches the caller's browser session there (the session the suite runs on ends); test/signup covers it (ED-78).",
   },
   idempotencyRequired: {},
-  pagination: {},
+  pagination: {
+    listSupportSessionActivity:
+      'A support session is started only by an operator from the operator console with a grant in force (ED-82); test/support-access pages its activity.',
+  },
   etag: {
     getSnipeItRun:
       'A run needs a reachable Snipe-IT source (the fake server of test/integrations, which covers its ETag).',
@@ -46,5 +49,7 @@ export const EXEMPT: Record<Check, Record<string, string>> = {
       'Configuration of where events go: audited (`webhook_endpoint.created`), never an event itself.',
     createAssetReceipt:
       'The events are per asset received (`asset.created`, aggregate = the asset), not for the receipt; test/stock covers them.',
+    grantSupportAccess:
+      'Support access is access configuration: audited (`support.access.granted`), never an event; the session it allows announces itself (`support.session_started`); test/support-access covers both (ED-82).',
   },
 };

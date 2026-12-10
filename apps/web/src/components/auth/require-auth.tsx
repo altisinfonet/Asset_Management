@@ -1,6 +1,6 @@
 'use client';
 
-import { Ban, ServerCrash } from 'lucide-react';
+import { Ban, LifeBuoy, ServerCrash } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -51,6 +51,25 @@ export function RequireAuth({ children }: { children: ReactNode }) {
           actions={
             <Button variant="primary" onClick={() => void auth.signOut()}>
               {t('topbar.signOut')}
+            </Button>
+          }
+        />
+      </main>
+    );
+  }
+
+  // ED-82: a support session ended: back to the operator console, never the tenant sign-in.
+  if (state.status === 'support_ended') {
+    return (
+      <main className="flex min-h-screen items-center justify-center">
+        <EmptyState
+          headingLevel="h1"
+          icon={LifeBuoy}
+          title={t('support.ended.title')}
+          description={t('support.ended.description')}
+          actions={
+            <Button variant="primary" onClick={() => window.location.assign(routes.operator)}>
+              {t('support.ended.back')}
             </Button>
           }
         />

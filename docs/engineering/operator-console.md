@@ -4,9 +4,10 @@ The operator console (M4-TOPS-01, decision ED-58) is where **we**, the people wh
 organisations of the Cloud beta: create an organisation and invite its first owner, resend that invitation, suspend and
 reactivate, and read what every operator did. It is not a tenant login and it cannot read any organisation's data
 (assets, people, files, audit): it runs as its own database role, `app_operator`, which is granted only the operator
-tables and the list of organisations.
+tables and the list of organisations. The one way to look into an organisation is a **support session** that the
+organisation's Administrator allowed (section 9, ED-82).
 
-- Web: `/operator` (organisations), `/operator/login`, `/operator/audit`. Locally: http://localhost:3001/operator.
+- Web: `/operator` (organisations, support sessions), `/operator/login`, `/operator/audit`. Locally: http://localhost:3001/operator.
 - API: `/v1/operator/*` (tag Operator in [API.md](../API.md)).
 - Sign-in: email, password **and** the 6-digit code of an authenticator app, every time. Sessions end after 15 minutes
   without activity and after 4 hours at most.
@@ -165,3 +166,43 @@ only that organisation. The log cannot be changed or deleted by the console's ro
 | Sign-in says "Something went wrong on our side"; the api log has `SASL authentication failed` | PgBouncer was started before `app_operator` was added to `userlist.txt` and still has the old list. `docker compose up -d` runs `pgbouncer-reload`; or `docker compose restart pgbouncer`. |
 | The code is always refused                                      | The phone's clock is off, or the CLI used another master key than the api (run `operator:reset` with the right key). |
 | `schema:lint` reports `app_operator has …`                      | A grant was widened by hand; remove it. The role may touch only the operator tables and the directory. |
+
+## 9. Helping a customer: support sessions (M6-TOPS-04, ED-82)
+
+You can look into a customer's web app only while the customer allows it. There is no other way in: no grant, no
+session.
+
+1. **The customer grants access.** Their Administrator opens **Settings > Support access** and grants it for 1 hour,
+   24 hours or 7 days, **read-only** (the default) or **Allow changes**, with an optional note or ticket reference
+   ([guide 24](../guides/24-let-support-look-in.md) is the page to send them). Never ask a customer for their password
+   or their authenticator code, and never accept one.
+2. **Check the console.** On **Organisations** the **Support access** column says "Support access granted until ..."
+   with the level and the customer's note. No grant: there is no Start button; ask the customer to grant it.
+3. **Start the session.** Press **Start support session**, type the **reason** (the ticket, or one sentence; the
+   customer reads it) and the current **6-digit code** of your authenticator app (asked again on purpose). The browser
+   opens the customer's web app. The session lasts at most `SUPPORT_SESSION_MINUTES` (60) and never past the grant;
+   start another one for longer work. The customer's Administrators get an email and a notification at once.
+4. **What you see.** The customer's app as their Administrator sees it, with a permanent banner at the top: "Support
+   session for <organisation> by <you> — read-only — ends at ...". Notifications, saved views, the Security page and
+   switching organisation are hidden. Read-only: every change is refused with "This is a read-only support session:
+   nothing was changed." With **Allow changes** you can change records; the records then name the Administrator who
+   granted access as the person who changed them, and the audit log names you, marked support.
+5. **What is always refused**, whatever the grant (`support-not-allowed`): passwords and two-factor, sessions, API
+   keys, webhooks and connections, plan and billing, exports and the data export, the audit log screen, licence keys,
+   users and roles, the organisation's settings and Settings > Support access itself. Ask the customer's Administrator
+   to do those.
+6. **End the session** with **End session** in the banner (you return to the console) or **End** in the console's
+   **Support sessions** list. Signing out of the console ends your sessions too, and so does `operator:disable`.
+7. **Everything is recorded.** Every page you open and every action you take is in the organisation's audit log as
+   you, marked support (`support.request`, `support.session.*`), which the customer's Administrators see under Settings >
+   Support access, and in our **Audit log** (`operator.support.*`).
+
+| Symptom | Cause and fix |
+| ------- | ------------- |
+| "The support session ended" | The hour or the grant ran out, someone ended it, the customer revoked or replaced the grant, the Administrator who granted it lost the role, or you signed out of the console. If the grant is still in force, start a new session. |
+| Start says support access is not granted (`support-access-not-granted`) | The grant expired or was revoked a moment ago. Ask the customer to grant it again. |
+| Start says the code is wrong (`mfa-invalid-code`) | Wait for the next code (each code works once, also across the sign-in); after repeated failures wait 15 minutes. |
+| Your own tenant login in this browser no longer works | The support cookie wins while a session lives. End the session first, or use another browser profile for your own tenant login. |
+
+SSO for our staff is not available yet (no vendor chosen): the authenticator code at sign-in and at every session start
+is the second factor until then.

@@ -77,6 +77,10 @@ export const en: Catalogue = {
   'notification.user.account_deleted.body':
     '{name} deleted their login account. Their personal data is erased on {erase_on}; until then they can cancel. {items} item(s) are still checked out to them: the custody stays recorded under "Erased person". Check them in or transfer them.',
 
+  'notification.support.session_started.title': 'Support session started by {operator}',
+  'notification.support.session_started.body':
+    '{operator} from the Asset Tracker team started a support session ({level}) with the support access your organisation granted. Reason: {reason}. It ends at {ends_at} at the latest. Everything they look at or do is in the audit log; you can revoke support access at any time in Settings > Support access.',
+
   'notification.import.completed.title': 'Import finished',
   'notification.import.completed.body':
     'The import of {filename} finished: {created} created, {updated} updated, {failed} rows with errors.',

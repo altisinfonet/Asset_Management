@@ -35,6 +35,7 @@ screens change: see [`tools/README.md`](tools/README.md).
 | 21  | [Plans and billing](21-plans-and-billing.md)                               | see your plan and what you use of it, what happens at the limit (retired, disposed and archived assets never count), change plan, a plan managed by your account manager (0.6.1) |
 | 22  | [Sign up: create your organisation](22-sign-up.md)                         | create an organisation on the Free plan from the sign-in page, confirm the email, one Free organisation per person and the two ways to a second one (0.6.1) |
 | 23  | [Delete your account](23-delete-your-account.md)                           | delete your own account on the web or the phone, what is deleted and kept, cancel within 7 days, the only Administrator, an Administrator deleting another person's account (0.6.5) |
+| 24  | [Let support look in](24-let-support-look-in.md)                           | grant support access for 1 hour, 24 hours or 7 days, read-only or allow changes, what support can see and never do, the email when a session starts, the list of sessions and what each did, revoke (0.6.6) |
 
 A good order for a school that starts from nothing: 12 (the set-up guide of the first sign-in), 8 (decide what goes where), 1 and 2 (bring the data in), 3 (labels),
 4 (carts), then 5, 6, 7 and 9 as they come up (9 when the next delivery arrives), and 11 at the end of each term.

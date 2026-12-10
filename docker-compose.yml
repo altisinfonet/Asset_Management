@@ -83,6 +83,8 @@ x-api-env: &api-env
   AUDIT_RETENTION_NOTICE_DAYS: ${AUDIT_RETENTION_NOTICE_DAYS:-30}
   BILLING_UNFINISHED_SIGNUP_DAYS: ${BILLING_UNFINISHED_SIGNUP_DAYS:-7}
   BILLING_UNFINISHED_REFUND: ${BILLING_UNFINISHED_REFUND:-auto}
+  # ED-82: the longest one support session of our staff lasts (minutes, never past the organisation's grant).
+  SUPPORT_SESSION_MINUTES: ${SUPPORT_SESSION_MINUTES:-60}
   PLAN_SOFT_LIMIT_DAYS: ${PLAN_SOFT_LIMIT_DAYS:-30}
   PLAN_SOFT_LIMIT_PERCENT: ${PLAN_SOFT_LIMIT_PERCENT:-20}
   # ED-78: public self-service sign-up (/signup on the web). On in this dev stack; off by default in production until

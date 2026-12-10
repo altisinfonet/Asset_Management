@@ -32,6 +32,7 @@ import { authProblem } from './problems.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
 import { SignupResumeHook } from './signup-resume.js';
+import { SupportSessionService } from './support-sessions.service.js';
 import { LoginThrottle } from './login-throttle.service.js';
 import { bucketKey, ThrottleService } from './throttle.service.js';
 
@@ -87,6 +88,7 @@ export class AuthService {
     private readonly mobileTokens: MobileTokenService,
     private readonly controlPlane: ControlPlaneService,
     private readonly signupResume: SignupResumeHook,
+    private readonly supportSessions: SupportSessionService,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -552,7 +554,17 @@ export class AuthService {
 
   // -------------------------------------------------------------------------------------- logout
 
-  async logout(auth: AuthContext): Promise<{ cookie?: string }> {
+  async logout(auth: AuthContext, client?: ClientInfo): Promise<{ cookie?: string }> {
+    // M6-TOPS-04 (ED-82): "End session" of a support session ends it (both halves, both audit logs) and clears the
+    // support cookie; the operator's own console session and any tenant session of the browser are untouched.
+    if (auth.method === 'support' && auth.support) {
+      await this.supportSessions.end(
+        { ...auth.support, tenantId: auth.tenantId },
+        'ended',
+        client ?? null,
+      );
+      return { cookie: this.supportSessions.clearCookie() };
+    }
     // A browser session or a signed-in phone (ED-44: the mobile session is the token family). Keys: no-op.
     if (auth.method === 'api_key' || !auth.sessionId) return {};
     await this.tenancy.withTenantTx(
@@ -616,9 +628,16 @@ export class AuthService {
         tenant: await trx.tenant.findUniqueOrThrow({ where: { id: auth.tenantId } }),
         company: await trx.company.findFirst({ where: { is_default: true }, select: { id: true } }),
         mfaPolicy: await loadMfaPolicy(trx, auth.tenantId),
+        // A support session acts for the Administrator who granted access but is not that person (ED-82).
         personId:
-          (await trx.person.findFirst({ where: { user_id: auth.userId }, select: { id: true } }))
-            ?.id ?? null,
+          auth.method === 'support'
+            ? null
+            : ((
+                await trx.person.findFirst({
+                  where: { user_id: auth.userId },
+                  select: { id: true },
+                })
+              )?.id ?? null),
         scope: await this.locationScopeOf(trx, auth),
       }),
     );
@@ -672,7 +691,10 @@ export class AuthService {
       mfa_enrolment_required: auth.mfaEnrolmentRequired,
       // M2-AUTH-01: whether the organisation enforces MFA, and whether that applies to this caller (never to an API key).
       mfa_policy: {
-        required: auth.method !== 'api_key' && mfaRequired(mfaPolicy, auth.permissions),
+        required:
+          auth.method !== 'api_key' &&
+          auth.method !== 'support' &&
+          mfaRequired(mfaPolicy, auth.permissions),
         scope: mfaPolicy,
       },
       session: auth.session
@@ -682,6 +704,20 @@ export class AuthService {
           }
         : null,
       ...(auth.csrfToken ? { csrf_token: auth.csrfToken } : {}),
+      // M6-TOPS-04 (ED-82): the support banner's facts
+      ...(auth.method === 'support' && auth.support
+        ? {
+            support: {
+              session_id: auth.support.sessionId,
+              operator_name: auth.support.operatorName,
+              operator_email: auth.support.operatorEmail,
+              organisation_name: tenant.name,
+              level: auth.support.level,
+              reason: auth.support.reason,
+              expires_at: auth.support.expiresAt.toISOString(),
+            },
+          }
+        : {}),
     };
   }
 

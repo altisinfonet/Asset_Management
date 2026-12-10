@@ -38,6 +38,8 @@ import {
 import { useT } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth/auth-context';
+import { useSupportSession } from '@/lib/support/api';
+import { SupportBanner } from '@/components/support/support-banner';
 import { hasAnyPermission } from '@/lib/auth/permissions';
 import { isAssetCode, pushRecent, readRecent, type RecentEntry } from '@/lib/recent-items';
 import { search } from '@/lib/registry/api';
@@ -130,6 +132,8 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   const pathname = normalizePathname(usePathname());
   const { setTheme } = useTheme();
   const auth = useAuth();
+  // M6-TOPS-04 (ED-82): a support session of the Asset Tracker team; the banner, and nothing personal
+  const support = useSupportSession();
   // Desktop: the full sidebar unless the user collapsed it. Tablet (1024-1279 px): the 56px rail
   // unless the user expanded it there, so the content column keeps its room (AT-041).
   const tablet = useTabletWidth();
@@ -142,11 +146,11 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // M4-TOPS-02 (ED-59): Switch organisation, only for an email with logins in several organisations
   const [switchOpen, setSwitchOpen] = useState(false);
-  const organisations = useOrganisations();
-  const canSwitch = (organisations.data?.length ?? 0) > 1;
+  const organisations = useOrganisations(!support);
+  const canSwitch = !support && (organisations.data?.length ?? 0) > 1;
   useReloadOnSwitchElsewhere();
   // ED-78 (2026-12-09): Create an organisation, while this server takes sign-ups (`SIGNUP_ENABLED`)
-  const signupOpen = useSignupOpen();
+  const signupOpen = useSignupOpen() && !support;
   const [createOrgOpen, setCreateOrgOpen] = useState(false);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
   const [detailLabel, setDetailLabel] = useState<DetailCrumb | null>(null);
@@ -292,8 +296,10 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
 
   const onSignOut = useCallback(async () => {
     await auth.signOut();
+    // ED-82: ending a support session goes back to the operator console (the auth provider does it)
+    if (support) return;
     router.replace(routes.loginWith({ reason: 'signed_out' }));
-  }, [auth, router]);
+  }, [auth, router, support]);
 
   const groups = useMemo<CommandPaletteGroup[]>(() => {
     const available = visibleItems.filter((item) => item.available);
@@ -650,116 +656,127 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
       </Drawer>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-(--z-sticky) flex min-h-14 items-center gap-1 border-b border-border bg-surface px-3 sm:gap-2 sm:px-4 lg:px-6">
-          <IconButton
-            icon={Menu}
-            label={t('nav.openNavigation')}
-            className="lg:hidden"
-            onClick={() => setMobileNavOpen(true)}
-          />
-          <Breadcrumbs pathname={pathname} detailLabel={detailLabel} />
-          <div className="flex-1" />
-          {/* M2-LOC-03: why a location-scoped user sees only part of the organisation */}
-          <ScopeIndicator className="max-w-[40vw] md:max-w-xs xl:max-w-md" />
+        <div className="sticky top-0 z-(--z-sticky)">
+          {support ? <SupportBanner support={support} /> : null}
+          <header className="flex min-h-14 items-center gap-1 border-b border-border bg-surface px-3 sm:gap-2 sm:px-4 lg:px-6">
+            <IconButton
+              icon={Menu}
+              label={t('nav.openNavigation')}
+              className="lg:hidden"
+              onClick={() => setMobileNavOpen(true)}
+            />
+            <Breadcrumbs pathname={pathname} detailLabel={detailLabel} />
+            <div className="flex-1" />
+            {/* M2-LOC-03: why a location-scoped user sees only part of the organisation */}
+            <ScopeIndicator className="max-w-[40vw] md:max-w-xs xl:max-w-md" />
 
-          <form onSubmit={onScanSubmit} role="search" className="hidden w-48 md:block lg:w-64">
-            <label className="relative flex items-center">
-              <span className="sr-only">{t('topbar.scanLabel')}</span>
-              <ScanLine
-                aria-hidden
-                className="pointer-events-none absolute left-2.5 size-4 text-muted"
-              />
-              <input
-                ref={scanRef}
-                name="scan"
-                autoComplete="off"
-                placeholder={t('topbar.scanPlaceholder')}
-                className="min-h-(--size-control) w-full rounded-md border border-border-strong bg-surface pr-8 pl-8 text-base"
-              />
-              <Kbd aria-hidden className="pointer-events-none absolute right-2">
-                /
+            <form onSubmit={onScanSubmit} role="search" className="hidden w-48 md:block lg:w-64">
+              <label className="relative flex items-center">
+                <span className="sr-only">{t('topbar.scanLabel')}</span>
+                <ScanLine
+                  aria-hidden
+                  className="pointer-events-none absolute left-2.5 size-4 text-muted"
+                />
+                <input
+                  ref={scanRef}
+                  name="scan"
+                  autoComplete="off"
+                  placeholder={t('topbar.scanPlaceholder')}
+                  className="min-h-(--size-control) w-full rounded-md border border-border-strong bg-surface pr-8 pl-8 text-base"
+                />
+                <Kbd aria-hidden className="pointer-events-none absolute right-2">
+                  /
+                </Kbd>
+              </label>
+            </form>
+
+            <IconButton
+              icon={ScanLine}
+              label={t('scan.openPanel')}
+              onClick={scan.openPanel}
+              variant="secondary"
+            />
+
+            <Button variant="secondary" onClick={togglePalette}>
+              <Search aria-hidden className="size-4" />
+              <span className="sr-only lg:not-sr-only">{t('topbar.palette')}</span>
+              <Kbd aria-hidden className="hidden lg:inline-flex">
+                {t('topbar.paletteShortcut')}
               </Kbd>
-            </label>
-          </form>
+            </Button>
 
-          <IconButton
-            icon={ScanLine}
-            label={t('scan.openPanel')}
-            onClick={scan.openPanel}
-            variant="secondary"
-          />
+            {/* a support session has no notifications of its own (ED-82) */}
+            {support ? null : <NotificationBell />}
+            {/* on a phone the theme is in the user menu, leaving the top bar room for the page name */}
+            <ThemeToggle className="max-sm:hidden" />
 
-          <Button variant="secondary" onClick={togglePalette}>
-            <Search aria-hidden className="size-4" />
-            <span className="sr-only lg:not-sr-only">{t('topbar.palette')}</span>
-            <Kbd aria-hidden className="hidden lg:inline-flex">
-              {t('topbar.paletteShortcut')}
-            </Kbd>
-          </Button>
-
-          <NotificationBell />
-          {/* on a phone the theme is in the user menu, leaving the top bar room for the page name */}
-          <ThemeToggle className="max-sm:hidden" />
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton icon={User} label={t('topbar.userMenu')} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuLabel className="flex flex-col font-normal">
-                <span className="font-medium text-text">
-                  {auth.me?.user.display_name ?? t('topbar.userMenu')}
-                </span>
-                {auth.me ? <span className="text-xs text-muted">{auth.me.user.email}</span> : null}
-                {auth.me ? (
-                  <span className="text-xs text-muted">
-                    {t('orgSwitch.currentOrganisation', { name: auth.me.tenant.name })}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton icon={User} label={t('topbar.userMenu')} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuLabel className="flex flex-col font-normal">
+                  <span className="font-medium text-text">
+                    {auth.me?.user.display_name ?? t('topbar.userMenu')}
                   </span>
-                ) : null}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {canSwitch ? (
-                <DropdownMenuItem onSelect={() => setSwitchOpen(true)}>
-                  <ArrowLeftRight aria-hidden className="size-4" />
-                  {t('orgSwitch.menuItem')}
-                </DropdownMenuItem>
-              ) : null}
-              {signupOpen ? (
-                <DropdownMenuItem onSelect={() => setCreateOrgOpen(true)}>
-                  <Building2 aria-hidden className="size-4" />
-                  {t('signup.menu.item')}
-                </DropdownMenuItem>
-              ) : null}
-              {canSwitch || signupOpen ? <DropdownMenuSeparator /> : null}
-              <DropdownMenuItem asChild>
-                <Link href={routes.security}>
-                  <ShieldCheck aria-hidden className="size-4" />
-                  {t('topbar.security')}
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href={routes.notificationSettings}>
-                  <Bell aria-hidden className="size-4" />
-                  {t('topbar.notificationSettings')}
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={openShortcuts}>
-                <Keyboard aria-hidden className="size-4" />
-                <span className="flex-1">{t('topbar.shortcuts')}</span>
-                <Kbd aria-hidden>{'?'}</Kbd>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <div className="sm:hidden">
-                <ThemeMenuItems />
+                  {auth.me ? (
+                    <span className="text-xs text-muted">{auth.me.user.email}</span>
+                  ) : null}
+                  {auth.me ? (
+                    <span className="text-xs text-muted">
+                      {t('orgSwitch.currentOrganisation', { name: auth.me.tenant.name })}
+                    </span>
+                  ) : null}
+                </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-              </div>
-              <DropdownMenuItem onSelect={() => void onSignOut()}>
-                <LogOut aria-hidden className="size-4" />
-                {t('topbar.signOut')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </header>
+                {canSwitch ? (
+                  <DropdownMenuItem onSelect={() => setSwitchOpen(true)}>
+                    <ArrowLeftRight aria-hidden className="size-4" />
+                    {t('orgSwitch.menuItem')}
+                  </DropdownMenuItem>
+                ) : null}
+                {signupOpen ? (
+                  <DropdownMenuItem onSelect={() => setCreateOrgOpen(true)}>
+                    <Building2 aria-hidden className="size-4" />
+                    {t('signup.menu.item')}
+                  </DropdownMenuItem>
+                ) : null}
+                {canSwitch || signupOpen ? <DropdownMenuSeparator /> : null}
+                {/* ED-82: a support session never reaches the personal and sign-in settings */}
+                {support ? null : (
+                  <>
+                    <DropdownMenuItem asChild>
+                      <Link href={routes.security}>
+                        <ShieldCheck aria-hidden className="size-4" />
+                        {t('topbar.security')}
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href={routes.notificationSettings}>
+                        <Bell aria-hidden className="size-4" />
+                        {t('topbar.notificationSettings')}
+                      </Link>
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuItem onSelect={openShortcuts}>
+                  <Keyboard aria-hidden className="size-4" />
+                  <span className="flex-1">{t('topbar.shortcuts')}</span>
+                  <Kbd aria-hidden>{'?'}</Kbd>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <div className="sm:hidden">
+                  <ThemeMenuItems />
+                  <DropdownMenuSeparator />
+                </div>
+                <DropdownMenuItem onSelect={() => void onSignOut()}>
+                  <LogOut aria-hidden className="size-4" />
+                  {support ? t('support.banner.end') : t('topbar.signOut')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </header>
+        </div>
 
         <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none lg:px-6">
           <div className="mx-auto w-full max-w-(--size-content-max)">
@@ -929,6 +946,7 @@ export function breadcrumbTrail(pathname: string, t: ReturnType<typeof useT>): C
         'data-export': 'settings.sections.data-export',
         webhooks: 'settings.sections.webhooks',
         'api-keys': 'settings.sections.api-keys',
+        'support-access': 'settings.sections.support-access',
       } as const
     )[section as 'organisation'];
     return [

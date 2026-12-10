@@ -246,7 +246,7 @@
                 "logout"
               ]
             },
-            "description": "Revokes the current session and clears the cookie. With a mobile access token it ends the phone's sign-in (every token of it). For API keys this is a no-op `204`."
+            "description": "Revokes the current session and clears the cookie. With a mobile access token it ends the phone's sign-in (every token of it). For API keys this is a no-op `204`. For a support session (ED-82): ends the session (in the organisation's audit log and the operator audit log) and clears its cookie; it works in a read-only session too."
           },
           "response": []
         },
@@ -267,7 +267,7 @@
                 "me"
               ]
             },
-            "description": "The authenticated user (or the user that owns the API key), tenant (with branding), effective permissions and role scopes, plus, for cookie sessions, the session lifetime (`session`) and whether the user must still enrol in MFA (`mfa_enrolment_required`). This is one of the few endpoints that still works on a *limited* session (MFA enrolment pending), so the web app calls it first to decide where to route."
+            "description": "The authenticated user (or the user that owns the API key), tenant (with branding), effective permissions and role scopes, plus, for cookie sessions, the session lifetime (`session`) and whether the user must still enrol in MFA (`mfa_enrolment_required`). This is one of the few endpoints that still works on a *limited* session (MFA enrolment pending), so the web app calls it first to decide where to route. For a support session (ED-82) `auth.method` is `support` and `support` describes the session (operator, level, end)."
           },
           "response": []
         },
@@ -11600,6 +11600,141 @@
             }
           },
           "response": []
+        },
+        {
+          "id": "8ce97ec4-3f9e-4bb5-a540-0f041ec6760f",
+          "name": "Support access: the grant, past grants and support sessions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/settings/support-access",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "settings",
+                "support-access"
+              ]
+            },
+            "description": "Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Asset Tracker team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.\n\nRequires permission `organisation:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "c5fdf875-5058-49e0-a15e-160a77e2aea8",
+          "name": "Grant support access",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/settings/support-access",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "settings",
+                "support-access"
+              ]
+            },
+            "description": "Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`); never a support session.\n\nRequires permission `organisation:manage`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"duration\": \"24h\",\n  \"level\": \"read_only\",\n  \"note\": \"HD-2291: labels print blank\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "25bc4b95-ceb2-4b43-aff5-c5a061e8cf3d",
+          "name": "Revoke support access",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/settings/support-access",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "settings",
+                "support-access"
+              ]
+            },
+            "description": "Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force.\n\nRequires permission `organisation:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "355d106a-8b15-4214-ad1b-1fe8ec5e6e0f",
+          "name": "What a support session did",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/settings/support-access/sessions/:id/activity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "settings",
+                "support-access",
+                "sessions",
+                ":id",
+                "activity"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque cursor from `page.next_cursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Page size.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Every entry of the organisation's audit log made by one support session (ED-82), newest first: each request (`support.request`: what was read or changed, the answer, a refusal's code), each change it made, and its start and end.\n\nRequires permission `organisation:manage`."
+          },
+          "response": []
         }
       ]
     },
@@ -12030,6 +12165,58 @@
           "response": []
         },
         {
+          "id": "8effb1dc-6c73-4e85-a492-902350303845",
+          "name": "Start a support session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/organisations/:id/support-sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "organisations",
+                ":id",
+                "support-sessions"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Starts a support session in the organisation (ED-82) while it has a grant in force: the operator's authenticator code again (wrong: `422 mfa-invalid-code`, counted like a failed sign-in) and a reason. Sets the `__Host-at_support` cookie in the operator's browser for at most `SUPPORT_SESSION_MINUTES` (60), never past the grant; the browser then opens the organisation's web app in support mode. Written to the organisation's audit log (`support.session.started`, as the operator, marked support) and the operator audit log (`operator.support.session_started`); the organisation's Administrators are notified (in the app and by email).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\",\n  \"reason\": \"HD-2291: labels print blank\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "id": "984e8379-1d2f-45fd-acb2-4c43fd15d94f",
           "name": "Suspend an organisation",
           "request": {
@@ -12142,6 +12329,101 @@
                 }
               }
             },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "2f22809b-d153-44e1-a55d-1c54435477b6",
+          "name": "Organisations that granted support access",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/support-grants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "support-grants"
+              ]
+            },
+            "description": "Every support access grant in force (ED-82): the organisation, level, times and the Administrator's note. The console shows \"Support access granted until ...\" on those organisations; without a grant there is no way to look in.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "1c100da5-6554-4408-aa9e-4a6008a031b4",
+          "name": "Recent support sessions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/support-sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "support-sessions"
+              ],
+              "query": [
+                {
+                  "key": "organisation_id",
+                  "value": "",
+                  "description": "Only the sessions in this organisation.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The latest support sessions of every operator (ED-82), newest first (at most 50); `organisation_id` narrows them to one organisation.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "4b0a40f0-9c28-4280-a3b5-913a56df918a",
+          "name": "End a support session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/support-sessions/:id/end",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "support-sessions",
+                ":id",
+                "end"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Ends a support session at once (ED-82) and clears the support cookie of this browser. Audited in both logs. Ending a session that already ended is a no-op.",
             "auth": {
               "type": "noauth"
             }

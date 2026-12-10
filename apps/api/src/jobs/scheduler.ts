@@ -59,6 +59,8 @@ export const PRODUCERS: readonly Producer[] = [
     everySeconds: 86_400,
     perTenant: false,
   },
+  // M6-TOPS-04 (ED-82): expired support grants and sessions are recorded, every 5 minutes per tenant.
+  { name: 'support-expiry', queue: 'support.expiry', everySeconds: 300, perTenant: true },
   // M6-MOBL-02 (ED-80): deleted accounts whose grace has passed are erased, every hour.
   {
     name: 'account-deletion-erase',

@@ -27,6 +27,7 @@ export const ACCESS_RULE_KEY = 'auth:access-rule';
 export const LIMITED_SESSION_KEY = 'auth:allow-limited-session';
 export const INACTIVE_TENANT_KEY = 'auth:allow-inactive-tenant';
 export const NO_IDEMPOTENCY_KEY = 'auth:no-idempotency-key';
+export const ENDS_SUPPORT_SESSION_KEY = 'auth:ends-support-session';
 
 export const Public = () => SetMetadata(ACCESS_RULE_KEY, { kind: 'public' } satisfies AccessRule);
 export const Authenticated = () =>
@@ -47,6 +48,11 @@ export const AllowLimitedSession = () => SetMetadata(LIMITED_SESSION_KEY, true);
  * back to life on reactivation). Never for an API key; every other route answers `403 tenant-inactive`.
  */
 export const AllowInactiveTenant = () => SetMetadata(INACTIVE_TENANT_KEY, true);
+/**
+ * ED-82: the route ends the caller's own session (`POST /v1/auth/logout`): a support session may call it at every
+ * level, a read-only one included.
+ */
+export const EndsSupportSession = () => SetMetadata(ENDS_SUPPORT_SESSION_KEY, true);
 /** The response carries secrets: an `Idempotency-Key` would store it for replay, so the header is rejected. */
 export const NoIdempotencyKey = () => SetMetadata(NO_IDEMPOTENCY_KEY, true);
 
@@ -58,7 +64,7 @@ export function accessRuleOf(
 }
 
 export interface AccessSubject extends PolicySubject {
-  method: 'session' | 'mobile' | 'api_key';
+  method: 'session' | 'mobile' | 'api_key' | 'support';
 }
 
 export type AccessDecision = 'allow' | 'unauthorized' | 'forbidden';
@@ -76,8 +82,9 @@ export function decideAccess(rule: AccessRule, subject: AccessSubject | null): A
     case 'authenticated':
       return 'allow';
     case 'self-service':
-      // A signed-in person: a browser session or the mobile app's bearer token (ED-44), never an API key.
-      return subject.method === 'api_key' ? 'forbidden' : 'allow';
+      // A signed-in person: a browser session or the mobile app's bearer token (ED-44), never an API key nor a
+      // support session (ED-82: a person's own settings are never support's).
+      return subject.method === 'api_key' || subject.method === 'support' ? 'forbidden' : 'allow';
     case 'permission':
       return policy.can(subject, rule.permission) ? 'allow' : 'forbidden';
     case 'operator':

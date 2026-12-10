@@ -198,6 +198,11 @@ const PROBLEM_CODES = {
   'signup-unfinished': [[403], 'The mobile sign-in got the email and password of a sign-up that is not finished yet (no login matched them; ED-78, 2026-12-09): the email is not confirmed or no organisation was created or joined. The phone cannot finish a sign-up.'],
   'second-free-organisation': [[403], 'This verified email already created a Free organisation (one Free organisation per person, plan decision 30), by sign-up or by Create an organisation in the app: the new one needs a paid plan. Extension members: `email`, `organisation_name`, `approval_requested`, `checkout_available`.'],
   'tenant-inactive': [[403], 'The organisation is suspended or being deleted (ED-58): a sign-in whose password was right, and every request of a session, API key or phone token of it (the credential is kept; a reactivation lets it in again). Only sign-out (`POST /v1/auth/logout`) still works for a browser session or phone, and `GET /v1/auth/me` of a browser session adds the extension member `csrf_token` (the session\'s CSRF token, which sign-out needs). Detail: "This workspace is not active. Contact your administrator."'],
+  // [M6-TOPS-04] ED-82: the support console
+  'support-read-only': [[403], 'A support session (ED-82) whose organisation granted read-only access tried to change something (any POST, PUT, PATCH or DELETE but ending the session). Nothing was changed; the attempt is in the organisation\'s audit log.'],
+  'support-not-allowed': [[403], 'A support session (ED-82) may never do this, whatever access the organisation granted: personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks and connections to other systems, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation\'s settings and support access itself. Nothing was changed; the attempt is in the organisation\'s audit log.'],
+  'support-session-ended': [[401], 'The support session (ED-82) ended: its time (at most an hour, never past the grant) ran out, it was ended, the organisation revoked or replaced its support access, the Administrator who granted it is no longer one, or the operator signed out of the console.'],
+  'support-access-not-granted': [[403], 'Operator console (ED-82): the organisation has no active support access grant, so no support session can start. Only the organisation\'s Administrator can grant it.'],
   'not-found': [[404], 'The resource does not exist, belongs to another tenant, or is outside the caller\'s scope.'],
   'token-invalid': [[404], 'The password-reset token is unknown or already used. Also: a local-storage file link (`/v1/files/{token}`) that is malformed, forged or of the wrong kind.'],
   'invitation-not-found': [[404], 'The invitation token is unknown, already accepted or revoked.'],
@@ -5488,6 +5493,186 @@ S_.Me.required.push('mfa_policy');
   doc.info.description += '\n\n## Plan quotas (ED-81)\nBesides active assets, each plan includes storage for files (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement: `403 storage-limit-reached` on a new upload at the limit; downloads, deletes and exports always work), the longest audit log retention (Free 1 month, Starter 12, Pro 36; the organisation may choose less; a smaller plan shortens it only after a 30-day notice), and fair-use job quotas per organisation: imports at a time (`429 import-quota-exceeded`), list exports at a time (`429 export-quota-exceeded`) and rows per import file. `GET /v1/plan` lists them (`quotas`).';
 }
 // [M6-LIMITS] END
+// [M6-TOPS-04] BEGIN the support console (M6-TOPS-04, ED-82): with the organisation's permission our staff look into
+// its web app to help. An Administrator grants support access (duration, level, note) and revokes it; an operator starts
+// a short support session from the operator console (the authenticator code again and a reason); the session is its own
+// principal in its own cookie (`__Host-at_support`), never the customer's login, limited by a deny-list and, when
+// read-only, refused every change; everything it does is in the organisation's audit log and the operator audit log.
+{
+  const LEVEL = en(['read_only', 'allow_changes'], { description: '`read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies.' });
+  const DURATION = en(['1h', '24h', '7d'], { default: '24h', description: 'How long the grant lasts: 1 hour, 24 hours (the default) or 7 days. It expires by itself; it can be revoked earlier.' });
+  const PERSON = obj({ id: uuid(), display_name: str() }, ['id', 'display_name']);
+  const nPerson = (description) => ({ oneOf: [PERSON, { type: 'null' }], description });
+  const DENY = 'personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks and connections to other systems, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation\'s settings and support access itself';
+
+  S_.SupportGrant = obj({
+    id: uuid(),
+    level: LEVEL,
+    duration: en(['1h', '24h', '7d']),
+    note: nstr({ maxLength: 500, description: 'The Administrator\'s note or ticket reference; the operator console shows it with the grant.' }),
+    granted_by: nPerson('The Administrator who granted it (null if that account was erased).'),
+    granted_at: dt(),
+    expires_at: dt(),
+    ended_at: ndt({ description: 'When it was revoked, replaced by a new grant, or (recorded by the scheduler within minutes) expired.' }),
+    end_reason: { type: ['string', 'null'], enum: ['revoked', 'replaced', 'expired', null] },
+    ended_by: nPerson('Who revoked or replaced it; null for an expiry.'),
+    status: en(['active', 'revoked', 'replaced', 'expired'], { description: '`active` until it is revoked, replaced or its `expires_at` passed.' }),
+  }, ['id', 'level', 'duration', 'note', 'granted_by', 'granted_at', 'expires_at', 'ended_at', 'end_reason', 'ended_by', 'status']);
+  S_.SupportGrantCreate = obj({
+    duration: DURATION,
+    level: { ...LEVEL, default: 'read_only' },
+    note: str({ maxLength: 500, description: 'Optional: a note or a ticket reference for support.' }),
+  }, [], { additionalProperties: false });
+  S_.SupportSessionSummary = obj({
+    id: uuid(),
+    grant_id: uuid(),
+    operator_name: str({ description: 'The member of the Asset Tracker team who looked in.' }),
+    level: LEVEL,
+    reason: str({ description: 'The reason or ticket the operator gave when starting the session.' }),
+    started_at: dt(),
+    expires_at: dt({ description: 'At most an hour after the start (`SUPPORT_SESSION_MINUTES`), never after the grant\'s end.' }),
+    ended_at: ndt(),
+    end_reason: { type: ['string', 'null'], enum: ['ended', 'grant_revoked', 'grant_replaced', 'expired', 'operator_signed_out', null], description: '`ended`: support or the operator console ended it; `grant_revoked` / `grant_replaced`: the organisation revoked or replaced the grant; `expired`: its time ran out; `operator_signed_out`: the operator signed out of the console.' },
+    status: en(['active', 'ended', 'expired']),
+  }, ['id', 'grant_id', 'operator_name', 'level', 'reason', 'started_at', 'expires_at', 'ended_at', 'end_reason', 'status']);
+  S_.SupportAccess = obj({
+    active: { oneOf: [S('SupportGrant'), { type: 'null' }], description: 'The grant in force, if any.' },
+    grants: arr(S('SupportGrant'), { description: 'The latest grants, newest first (at most 20), the active one included.' }),
+    sessions: arr(S('SupportSessionSummary'), { description: 'The latest support sessions, newest first (at most 50): who from the Asset Tracker team looked, when, why and until when.' }),
+    session_minutes: int({ minimum: 1, description: 'The longest a single support session lasts (`SUPPORT_SESSION_MINUTES`, 60).' }),
+  }, ['active', 'grants', 'sessions', 'session_minutes']);
+  S_.SupportActivity = obj({
+    id: uuid('The audit log entry.'),
+    at: dt(),
+    action: str({ examples: ['support.request', 'asset.updated'], description: '`support.request` for every request of the session (the page or action, its answer), otherwise the action the session took (`asset.updated`, ...) or a step of the session (`support.session.started`, `support.session.ended`).' }),
+    entity_type: str(),
+    entity_id: nuuid(),
+    method: nstr({ description: 'For `support.request`: the HTTP method.' }),
+    path: nstr({ description: 'For `support.request`: what was read or changed, as the API path (ids included, no query).' }),
+    status: { type: ['integer', 'null'], description: 'For `support.request`: the HTTP status of the answer.' },
+    refused: nstr({ description: 'For a refused request: the problem code (`support-read-only`, `support-not-allowed`, `forbidden`...).' }),
+  }, ['id', 'at', 'action', 'entity_type', 'entity_id', 'method', 'path', 'status', 'refused']);
+  S_.SupportActivityList = obj({ data: arr(S('SupportActivity')), page: S('PageInfo') }, ['data', 'page']);
+  S_.SupportPrincipal = obj({
+    session_id: uuid(),
+    operator_name: str(),
+    operator_email: str({ format: 'email' }),
+    organisation_name: str(),
+    level: LEVEL,
+    reason: str(),
+    expires_at: dt({ description: 'When the session ends by itself.' }),
+  }, ['session_id', 'operator_name', 'operator_email', 'organisation_name', 'level', 'reason', 'expires_at'], { description: 'Present only for a support session (`auth.method: support`, ED-82): the web shows the support banner from it.' });
+
+  S_.Me.properties.auth.properties.method = en(['session', 'mobile', 'api_key', 'support'], { description: '`session`: browser cookie; `mobile`: the mobile app\'s access token (ED-44); `api_key`; `support`: a support session of the Asset Tracker team (ED-82), acting for the Administrator who granted support access, limited by its level and a deny-list.' });
+  S_.Me.properties.support = { oneOf: [S('SupportPrincipal'), { type: 'null' }], description: '[ED-82] The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the operator ("<name> (support)", the operator\'s email) and `permissions` leave out everything a support session may never do.' };
+  S_.HistoryEvent.properties.actor_type = en(['user', 'api_key', 'integration', 'system', 'support']);
+  S_.HistoryEvent.properties.actor.description += ' A support session (`actor_type: support`, ED-82) is named "<operator> (support)".';
+  S_.AuditEntry.properties.actor_type = en(['user', 'api_key', 'integration', 'system', 'support'], { description: '`support`: a support session of the Asset Tracker team (ED-82); `actor_ref` is the session, `actor_name` "<operator> (support)".' });
+  for (const p of doc.paths['/v1/audit-log'].get.parameters) {
+    if (p.name === 'actor_type') p.schema = en(['user', 'api_key', 'integration', 'system', 'support']);
+  }
+
+  C.securitySchemes.supportSession = { type: 'apiKey', in: 'cookie', name: '__Host-at_support', description: 'Support session cookie (ED-82), set by `POST /v1/operator/organisations/{id}/support-sessions` in the operator\'s browser (`at_support` when `SESSION_COOKIE_SECURE=false`). At most an hour, never past the organisation\'s grant. Accepted on the tenant routes with the limits of its level and the deny-list; mutations need the `X-CSRF-Token` of `GET /v1/auth/me`. It wins over a tenant session cookie in the same browser.' };
+  doc.security.push({ supportSession: [] });
+  doc.info.description += `\n\n## Support sessions (ED-82)\nWith an organisation's permission (an Administrator grants support access in Settings > Support access: 1 hour, 24 hours or 7 days; read-only by default, or "allow changes"), a member of the Asset Tracker team starts a **support session** from the operator console: the authenticator code again and a reason. The session is its own principal (\`auth.method: support\` in \`GET /v1/auth/me\`, cookie \`__Host-at_support\`), never the customer's login; it acts for the Administrator who granted access and ends after an hour at most, when the grant ends, is revoked or replaced, or when ended. It never reaches ${DENY} (\`403 support-not-allowed\`); a read-only session is refused every change (\`403 support-read-only\`). Every request it makes is in the organisation's audit log as the operator, marked as support (\`actor_type: support\`, action \`support.request\`), and in the operator audit log; the Administrators are notified when a session starts.`;
+  const FORBIDDEN_CODES = [...C.responses.Forbidden['x-problem-codes'], 'support-read-only', 'support-not-allowed'];
+  C.responses.Forbidden = problemResponse('Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential\'s organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82).', undefined, FORBIDDEN_CODES);
+  C.responses.Unauthorized = {
+    ...problemResponse('Missing, invalid or expired credentials.', undefined, [...C.responses.Unauthorized['x-problem-codes'], 'support-session-ended']),
+    headers: C.responses.Unauthorized.headers,
+  };
+  doc.paths['/v1/auth/logout'].post.description += ' For a support session (ED-82): ends the session (in the organisation\'s audit log and the operator audit log) and clears its cookie; it works in a read-only session too.';
+  doc.paths['/v1/auth/me'].get.description += ' For a support session (ED-82) `auth.method` is `support` and `support` describes the session (operator, level, end).';
+
+  const ADMIN = 'organisation:manage';
+  addOp('/v1/settings/support-access', 'get', {
+    tag: 'Organisation', id: 'getSupportAccess', summary: 'Support access: the grant, past grants and support sessions', perm: ADMIN, hasId: false,
+    description: 'Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Asset Tracker team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.',
+    success: { 200: okResp(200, 'Support access.', S('SupportAccess'), { replay: false }) },
+  });
+  addOp('/v1/settings/support-access', 'post', {
+    tag: 'Organisation', id: 'grantSupportAccess', summary: 'Grant support access', perm: ADMIN, hasId: false, conflict: false,
+    description: 'Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`' + ADMIN + '`); never a support session.',
+    body: jsonBody(S('SupportGrantCreate'), true, { duration: '24h', level: 'read_only', note: 'HD-2291: labels print blank' }),
+    success: { 201: okResp(201, 'Granted.', S('SupportGrant')) },
+  });
+  addOp('/v1/settings/support-access', 'delete', {
+    tag: 'Organisation', id: 'revokeSupportAccess', summary: 'Revoke support access', perm: ADMIN, hasId: false, conflict: false,
+    description: 'Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force.',
+    problems: { 404: { codes: ['not-found'], text: 'No grant is in force.' } },
+    success: { 204: okResp(204, 'Revoked.') },
+  });
+  addOp('/v1/settings/support-access/sessions/{id}/activity', 'get', {
+    tag: 'Organisation', id: 'listSupportSessionActivity', summary: 'What a support session did', perm: ADMIN, params: [ID, P('Cursor'), P('Limit')],
+    description: 'Every entry of the organisation\'s audit log made by one support session (ED-82), newest first: each request (`support.request`: what was read or changed, the answer, a refusal\'s code), each change it made, and its start and end.',
+    success: { 200: okResp(200, 'A page of activity.', S('SupportActivityList'), { replay: false }) },
+  });
+
+  // ---- the operator console's side
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation or session, or the operator console is not enabled on this server.' };
+  S_.OperatorSupportGrant = obj({
+    organisation_id: uuid(),
+    grant_id: uuid(),
+    level: LEVEL,
+    granted_at: dt(),
+    expires_at: dt(),
+    note: nstr({ description: 'The Administrator\'s note or ticket reference.' }),
+  }, ['organisation_id', 'grant_id', 'level', 'granted_at', 'expires_at', 'note'], { description: 'An organisation\'s support access grant in force (ED-82): ids, level and times only.' });
+  S_.OperatorSupportGrantList = obj({ data: arr(S('OperatorSupportGrant')) }, ['data']);
+  S_.OperatorSupportSessionStart = obj({
+    code: str({ pattern: '^\\d{6}$', description: 'The current code of the operator\'s authenticator app: a support session always asks for it again.' }),
+    reason: str({ minLength: 1, maxLength: 500, description: 'Why support looks in (the ticket): shown to the organisation and in both audit logs.' }),
+  }, ['code', 'reason'], { additionalProperties: false });
+  S_.OperatorSupportSession = obj({
+    id: uuid(),
+    organisation_id: uuid(),
+    organisation_name: nstr(),
+    operator_email: str({ format: 'email' }),
+    operator_name: str(),
+    level: LEVEL,
+    reason: str(),
+    started_at: dt(),
+    expires_at: dt(),
+    ended_at: ndt(),
+    end_reason: { type: ['string', 'null'], enum: ['ended', 'grant_revoked', 'grant_replaced', 'expired', 'operator_signed_out', null] },
+    grant_expires_at: dt(),
+    status: en(['active', 'ended', 'expired']),
+  }, ['id', 'organisation_id', 'organisation_name', 'operator_email', 'operator_name', 'level', 'reason', 'started_at', 'expires_at', 'ended_at', 'end_reason', 'grant_expires_at', 'status']);
+  S_.OperatorSupportSessionList = obj({ data: arr(S('OperatorSupportSession')) }, ['data']);
+
+  addOp('/v1/operator/support-grants', 'get', {
+    tag: 'Operator', id: 'listOperatorSupportGrants', summary: 'Organisations that granted support access', hasId: false, extensions: OPERATOR,
+    description: 'Every support access grant in force (ED-82): the organisation, level, times and the Administrator\'s note. The console shows "Support access granted until ..." on those organisations; without a grant there is no way to look in.',
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'The grants in force.', S('OperatorSupportGrantList'), { replay: false }) },
+  });
+  addOp('/v1/operator/organisations/{id}/support-sessions', 'post', {
+    tag: 'Operator', id: 'startOperatorSupportSession', summary: 'Start a support session', params: [ID], idem: 'none', conflict: false, extensions: OPERATOR,
+    description: 'Starts a support session in the organisation (ED-82) while it has a grant in force: the operator\'s authenticator code again (wrong: `422 mfa-invalid-code`, counted like a failed sign-in) and a reason. Sets the `__Host-at_support` cookie in the operator\'s browser for at most `SUPPORT_SESSION_MINUTES` (60), never past the grant; the browser then opens the organisation\'s web app in support mode. Written to the organisation\'s audit log (`support.session.started`, as the operator, marked support) and the operator audit log (`operator.support.session_started`); the organisation\'s Administrators are notified (in the app and by email).',
+    body: jsonBody(S('OperatorSupportSessionStart'), true, { code: '123456', reason: 'HD-2291: labels print blank' }),
+    problems: { 401: OP_401, 403: { codes: ['forbidden', 'csrf-invalid', 'support-access-not-granted'], text: 'No CSRF token, or the organisation has no support access grant in force (`support-access-not-granted`).' }, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is not active.' }, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'No reason, or the authenticator code is wrong or was already used.' }, 429: THROTTLED },
+    success: { 201: { description: 'Started; the support cookie is set.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('OperatorSupportSession') } } } },
+  });
+  addOp('/v1/operator/support-sessions', 'get', {
+    tag: 'Operator', id: 'listOperatorSupportSessions', summary: 'Recent support sessions', hasId: false, extensions: OPERATOR,
+    description: 'The latest support sessions of every operator (ED-82), newest first (at most 50); `organisation_id` narrows them to one organisation.',
+    params: [qp('organisation_id', uuid(), 'Only the sessions in this organisation.')],
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'The sessions.', S('OperatorSupportSessionList'), { replay: false }) },
+  });
+  addOp('/v1/operator/support-sessions/{id}/end', 'post', {
+    tag: 'Operator', id: 'endOperatorSupportSession', summary: 'End a support session', params: [ID], idem: 'none', conflict: false, extensions: OPERATOR,
+    description: 'Ends a support session at once (ED-82) and clears the support cookie of this browser. Audited in both logs. Ending a session that already ended is a no-op.',
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404 },
+    success: { 204: { description: 'Ended; the support cookie is cleared.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') } } },
+  });
+  const auditAction = S_.OperatorAuditEvent.properties.action;
+  auditAction.description += ' Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status).';
+}
+// [M6-TOPS-04] END
 
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
@@ -5722,6 +5907,11 @@ S_.Me.required.push('mfa_policy');
     'mfa-challenge-expired': 'Sign in again with email and password to get a new challenge.',
     'last-administrator': 'Make another person Administrator first (Settings > Users > the person > Roles), then delete the account. To close the whole organisation, export its data (Settings > Data export) and ask support to delete the organisation.',
     'session-expired': 'Sign in again. Sessions end after a period without use and after an absolute lifetime.',
+    // [M6-TOPS-04] ED-82
+    'support-read-only': 'This support session has read-only access. If a change is needed, the organisation\'s Administrator grants support access again with "Allow changes" (Settings > Support access) and support starts a new session, or the Administrator makes the change.',
+    'support-not-allowed': 'A support session never does this, whatever access was granted. Ask the organisation\'s Administrator to do it while signed in to their own account.',
+    'support-session-ended': 'Close the support view. While the organisation\'s grant is still active, start a new session from the operator console (the authenticator code again).',
+    'support-access-not-granted': 'Ask the organisation\'s Administrator to grant support access (Settings > Support access), then start the session again.',
     'invalid-grant': 'Start the mobile sign-in again; codes and refresh tokens are single-use and short-lived.',
     'invalid-client': 'Use the registered `client_id` and one of its registered `redirect_uri` values.',
     'access-token-expired': 'Refresh the access token with `POST /v1/auth/mobile/token` (`grant_type=refresh_token`) and repeat the request.',

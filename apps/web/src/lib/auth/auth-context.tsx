@@ -6,16 +6,21 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { ApiError } from '@assettracker/api-client';
 import { TENANT_INACTIVE, toUiError, type UiError } from '@/lib/api';
+import { routes } from '@/lib/routes';
 import { authApi } from './auth-api';
 import { setCsrfToken } from './http';
 import { hasAnyPermission } from './permissions';
 import { onMfaEnrolmentRequired, onTenantInactive, onUnauthorized } from './session-events';
 import type { LocationScope, Me } from './types';
+
+/** `401` of a support session that ended (ED-82); also in `lib/support/api.ts`. */
+const SUPPORT_SESSION_ENDED = 'support-session-ended';
 
 export type AuthState =
   | { status: 'loading' }
@@ -30,6 +35,12 @@ export type AuthState =
    * answer". The session is kept by the server, so a reload after a reactivation lets the person in again.
    */
   | { status: 'tenant_inactive' }
+  /**
+   * A support session of the Asset Tracker team ended (`401 support-session-ended`, ED-82): its time ran
+   * out, it was ended, or the organisation revoked support access. A full page that leads back to the
+   * operator console, never the tenant sign-in (the operator has no login in the organisation).
+   */
+  | { status: 'support_ended' }
   /** The session bootstrap failed for a reason other than 401 (network, server). */
   | { status: 'error'; error: UiError };
 
@@ -80,7 +91,11 @@ async function bootstrap(attempt = 1): Promise<AuthState> {
     return { status: 'authenticated', me };
   } catch (err) {
     const error = toUiError(err);
-    if (error.kind === 'unauthorized') return { status: 'anonymous' };
+    if (error.kind === 'unauthorized') {
+      return error.code === SUPPORT_SESSION_ENDED
+        ? { status: 'support_ended' }
+        : { status: 'anonymous' };
+    }
     if (error.kind === 'forbidden' && error.code === MFA_ENROLMENT_REQUIRED) {
       return { status: 'mfa_enrolment_required' };
     }
@@ -131,9 +146,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () =>
       onUnauthorized(() =>
         setState((current) =>
-          current.status === 'authenticated' || current.status === 'mfa_enrolment_required'
-            ? { status: 'anonymous', reason: 'expired' }
-            : current,
+          // ED-82: the support session ended (or was revoked) while the support view was open
+          current.status === 'authenticated' && current.me.auth.method === 'support'
+            ? { status: 'support_ended' }
+            : current.status === 'authenticated' || current.status === 'mfa_enrolment_required'
+              ? { status: 'anonymous', reason: 'expired' }
+              : current,
         ),
       ),
     [],
@@ -163,6 +181,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // ED-82: whether this browser is in a support session (its sign-out goes back to the operator console)
+  const supportRef = useRef(false);
+  useEffect(() => {
+    supportRef.current = state.status === 'authenticated' && state.me.auth.method === 'support';
+  }, [state]);
+
   const signOut = useCallback(async () => {
     try {
       await authApi.logout();
@@ -171,6 +195,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // forgets the principal and the user lands on the login screen.
     }
     setCsrfToken(undefined);
+    if (supportRef.current) {
+      // Ending a support session leaves the customer's app: back to the operator console (a full load,
+      // so nothing of the organisation stays in memory).
+      window.location.assign(routes.operator);
+      return;
+    }
     setState({ status: 'anonymous', reason: 'signed_out' });
   }, []);
 

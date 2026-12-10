@@ -27,7 +27,14 @@ export const EMPTY_AUDIT_VIEW: AuditViewState = {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ACTOR_TYPES: readonly AuditActorType[] = ['user', 'api_key', 'integration', 'system'];
+const ACTOR_TYPES: readonly AuditActorType[] = [
+  'user',
+  'api_key',
+  'integration',
+  'system',
+  // ED-82: the support sessions of the Asset Tracker team
+  'support',
+];
 
 /** Address parameter of each filter. */
 const PARAM: Record<keyof AuditViewState, string> = {

@@ -36,6 +36,10 @@ export function usageSummary(t: Translator['t'], usage: UiError['usage']): strin
  * sent them (409 `usage`; accessories still checked out to an asset get their own sentence), else the problem's own `detail`, else the catalogue message of the status.
  */
 export function uiErrorText(t: Translator['t'], error: UiError): string {
+  // ED-82: a support session's limits have one sentence each, whatever the API's detail says
+  if (error.code === 'support-read-only' || error.code === 'support-not-allowed') {
+    return t(error.messageKey);
+  }
   // ED-77: one sentence for every screen that adds assets, accounts or licences at the plan's limit
   const plan = planLimitText(t, error);
   if (plan) return plan;

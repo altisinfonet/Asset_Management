@@ -25,6 +25,9 @@ const ACTIONS = [
   'resend_invitation',
   'suspend',
   'reactivate',
+  // ED-79: Razorpay activated a plan, or a payment changed (grace, recovered, cancel requested)
+  'plan_checkout',
+  'plan_payment',
 ] as const;
 
 /** The action in plain words (`operator.organisation.suspend` -> "Suspended organisation"). */

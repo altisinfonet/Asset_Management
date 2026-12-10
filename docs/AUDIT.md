@@ -4212,6 +4212,75 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
     1,348 passed; mock e2e 1,159 passed (3 workers); `turbo run lint typecheck test build`, Prettier and every
     generator check clean.
 
+### B.79 Razorpay payments (M6-BILL-01, M6-BILL-03 card parts) - 2026-12-10 (unreleased, in 0.6.3)
+
+- **Scope:** ED-79. Razorpay behind the `PaymentProvider` seam: the configured plans and their prices, the checkout and
+  its server-side confirmation, the public webhook, the state mapping onto the plan row (dunning with 7 days of grace,
+  recovery, cancel at the period end, change plan as a new subscription without proration), invoices, the soft limit
+  of paid card plans (ED-77 question 3), pay first on sign-up and Create an organisation (`202`), the operator's
+  read-only subscription view, both audit logs, the `plan.payment_failed` notification; migration 0560
+  (`identity.billing_subscription`, `identity.billing_event`); the CLI `billing:razorpay-sync-plans`; the web's billing
+  page, Razorpay Checkout and the edge headers. Branch `worktree-agent-a9a263c3158d8832a` on `main` (v0.6.2).
+- **Security review:**
+  - **Signatures:** the checkout's `razorpay_signature` (HMAC-SHA256 of `payment_id|subscription_id` under the key
+    secret, with the subscription id this server stored, never the one sent back) and the webhook's
+    `X-Razorpay-Signature` (HMAC-SHA256 of the raw body under the separate webhook secret, checked before the body is
+    read) are compared in constant time on fixed-length hex; anything malformed is a mismatch. Refusals are
+    `400 payment-verification-failed` and go to the security log.
+  - **Replay:** every webhook event id (`X-Razorpay-Event-Id`, else the body's SHA-256) is recorded once; a second
+    delivery answers `200` and changes nothing; a second confirmation of a verified payment changes nothing. Events of
+    one subscription are serialised by a row lock; out-of-order events are harmless because the subscription's state is
+    fetched from Razorpay each time.
+  - **No secret in logs, errors or audit:** the log redaction lists `keySecret`, `key_secret`, `webhookSecret`,
+    `razorpay_signature` and the `X-Razorpay-Signature` header; problems never echo Razorpay's answers; webhook payloads
+    are not stored (they can carry the payer's email and phone); an e2e test proves the webhook secret reaches neither
+    an answer nor the event table. The secrets are read through `readSecret` (`_FILE` forms).
+  - **Tenant binding:** a subscription is only found by its id in our own table, which names the organisation (or the
+    sign-up) it was created for; another organisation's subscription id is refused like a bad signature (no
+    enumeration); the notes of a payment are checked against our record, never used to pick the organisation.
+  - **Amount and plan:** the plan id recorded when the subscription was created must equal the one Razorpay reports;
+    a configured plan is sold only when its fetched period, interval and currency (INR) match the setting. No price is
+    in the code (F-23).
+  - **Roles:** no tenant role has any grant on the two new tables; `app_identity` writes them and appends to the
+    operator audit, `app_operator` reads, `app_retention` deletes with the organisation; the role audit checks the
+    exact sets.
+- **How it was verified:**
+  - **Unit:** the signature checks (good, other subscription, flipped character, malformed), the state decisions
+    (activate, recover, grace for `pending` / `halted`, the paid period's end for `cancelled` / `completed`, invoiced
+    plans untouched, a replaced subscription ignored), the configured plan's check, the sync CLI's amounts (refused
+    without an amount and for anything but whole paise), the settings (all three Razorpay values required, `https` in
+    production), the soft limit.
+  - **E2E** `test/billing/razorpay.e2e.test.ts` (14 tests, direct and through PgBouncer) against the fake Razorpay
+    server (`test/support/fake-razorpay.ts`, built from Razorpay's documented and recorded answer and webhook shapes):
+    prices from the configured plans and "Prices are not set yet" without one; the checkout changes nothing until
+    verified; a bad signature, another organisation's subscription and a mismatched plan refused and logged; the
+    confirmation activates the plan and writes both audit logs, a second changes nothing; the webhook refuses a bad
+    signature and acts on each event id once, a subscription not ours is ignored; a failed renewal keeps the plan for
+    the grace, notifies the Administrators once and recovers when paid; halted past the grace gives the Free limits and
+    the contract job records the lapse once; Cancel subscription at the period end, then grace and Free; Change plan
+    replaces the subscription and cancels the old one; Razorpay unreachable answers `502` with nothing recorded and the
+    redelivery works; the soft limit (30 days, up to 20 % over, then refused); sign-up and in-app creation on a paid
+    plan (`202`, then created on the paid plan); the webhook secret never leaked.
+  - **Isolation:** the route replay exempts `POST /v1/billing/razorpay/webhook` with its reason (public; the signature
+    is the credential; the subscription is looked up in this server's records, never by the payload's notes), gives A a
+    subscription and a webhook event (the control-plane probe covers both tables) and checks B's confirmation of A's
+    subscription is refused; the scope replay checks a site-limited principal cannot check out or confirm.
+  - **Conformance suite** (M5-API-05) over the new operations; the generated contract, API.md, client, Postman
+    collection, error catalogue and UI-API parity manifest regenerated and checked.
+  - **Live check** (opt-in, never in CI): `apps/api/scripts/razorpay-live-test.mjs` against the founder's Razorpay
+    test account on 2026-12-10: 17 of 17 checks passed; it refuses a key that is not a test key and prints no secret.
+  - **Web:** unit tests of Settings > Plan and billing (prices per interval, "Prices are not set yet", Razorpay
+    Checkout opened and confirmed, dismissing it changes nothing, the card subscription section, Update the payment
+    method after a failure, Cancel subscription, invoices, the soft-limit warning), the pay-first step of sign-up and
+    Create an organisation, the operator's subscription view; mock e2e of each; the edge headers
+    (`Permissions-Policy payment=(self "https://api.razorpay.com")`, COOP `same-origin-allow-popups`).
+- **Results:** the full suites pass: API unit, API e2e direct and through PgBouncer (no skips), web unit and mock e2e,
+  `turbo run lint typecheck test build`, Prettier, the migration classifier (0560: expand only) and every generator
+  check (counts in STATUS).
+- **Open:** live keys and the live webhook URL, prices (F-23) and the live plans from the sync CLI, Razorpay's GST
+  settings, proration (ED-79 question 2), a sweep of paid but unfinished sign-ups (question 5), the CSP script and frame
+  policy (SR-16) with Razorpay's origins.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

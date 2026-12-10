@@ -44,6 +44,69 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.6.3) - Razorpay payments
+
+Card plans are paid through **Razorpay** (plan decision 33, 2026-12-10): M6-BILL-01 and the card parts of M6-BILL-03.
+ED-79; AUDIT B.79; migration 0560; runbook [engineering/razorpay.md](engineering/razorpay.md); user guide
+[21](guides/21-plans-and-billing.md); founder test-mode steps in [m6-checklist.md](acceptance/m6-checklist.md). Prices
+are still not decided (F-23): a plan without a Razorpay plan configured says "Prices are not set yet" and cannot be
+bought. The fake provider stays for development and tests.
+
+### Added
+
+- **For organisations (Administrators): paying by Razorpay.** Settings > Plan and billing shows each plan's monthly
+  and yearly price once it is set; **Upgrade** or **Change plan** opens Razorpay Checkout (card, UPI, net banking and
+  the other methods Razorpay offers) and the plan changes when the payment is confirmed on our server. Closing
+  Razorpay's window changes nothing.
+- **Card subscription** section: whether the plan is paid, renews on or ends on which day, **Update the payment
+  method** (Razorpay's page) after a failed payment, **Cancel subscription** (the plan stays to the end of the paid
+  period), and the **invoices** with links to Razorpay's invoice pages.
+- **A failed renewal** keeps the plan for 7 days (`BILLING_PAYMENT_GRACE_DAYS`) while Razorpay retries; the
+  Administrators get a notification and a mail ("Plan payment failed"); after the grace the Free limits apply until it
+  is paid. Nothing is deleted or locked.
+- **Change plan** (Starter and Pro, monthly or yearly) is a new payment; the old subscription is cancelled at once.
+  There is no proration: the unused days of the old period are not refunded (the screen says so before paying).
+- **The soft limit** on Starter and Pro paid by card (ED-77 founder question 3): over the active-asset limit, adding
+  keeps working for 30 days and up to 20 % more (Starter 600, Pro 3,000), with a warning; then the limit applies as
+  before. Free and invoiced plans keep the hard limit. `PLAN_SOFT_LIMIT_DAYS`, `PLAN_SOFT_LIMIT_PERCENT`.
+- **Sign-up and Create an organisation on Starter or Pro pay first** in Razorpay Checkout; the organisation is created
+  once the payment is confirmed. A payment whose organisation was never created (the window closed) is used by the next
+  try: nobody pays twice.
+- **For operators:** the console's Plan dialog shows the organisation's Razorpay subscription, read-only (status,
+  plan, interval, period end, cancel at period end, payment failure). Plan changes by Razorpay are written in the
+  operator audit log (`operator.organisation.plan_checkout`, `operator.organisation.plan_payment`) and in the
+  organisation's audit log (`plan.changed`, `plan.payment_failed`, `plan.subscription_ended`,
+  `plan.subscription_cancelled`). The CLI `billing:razorpay-sync-plans` creates the Razorpay plans from the amounts
+  the founder gives (in paise; `--dry-run`) and prints the settings to set. The opt-in live check
+  `apps/api/scripts/razorpay-live-test.mjs` (test keys only).
+- **For developers (API):** `POST /v1/plan/checkout/confirm`, `POST /v1/plan/subscription/cancel`,
+  `GET /v1/plan/invoices` and Razorpay's `POST /v1/billing/razorpay/webhook` (public, signed; 325 operations, was
+  321). `POST /v1/plan/checkout` takes `interval` and, with Razorpay, answers the plan unchanged plus `checkout` (what
+  Razorpay Checkout needs). `GET /v1/plan` gains `payment_provider`, `subscription`, `soft_limit`, `offers[].prices`
+  and the warning `assets_over_limit`. `POST /v1/signup/checkout` and `POST /v1/auth/new-organisation` on a paid plan
+  answer `202` `PaymentRequired` first, then `201` when sent again with Razorpay's three values. Problem codes
+  `payment-verification-failed` (400) and `payment-provider-error` (502); the `checkout-unavailable` text widened. The
+  notification type `plan.payment_failed`. The operator's plan detail gains `subscription`.
+- **Settings:** `PAYMENT_PROVIDER=razorpay`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` (or `_FILE`),
+  `RAZORPAY_WEBHOOK_SECRET` (or `_FILE`), `RAZORPAY_API_BASE_URL`, `RAZORPAY_PLAN_STARTER_MONTHLY`, `_STARTER_YEARLY`,
+  `_PRO_MONTHLY`, `_PRO_YEARLY`, `BILLING_PAYMENT_GRACE_DAYS` (7), `PLAN_SOFT_LIMIT_DAYS` (30),
+  `PLAN_SOFT_LIMIT_PERCENT` (20) (`.env.example`, docker-compose).
+- **Migration 0560** (expand-only): `identity.billing_subscription` and `identity.billing_event` in the control plane.
+
+### Changed
+
+- The web's edge headers: `Permissions-Policy` allows `payment` for Razorpay's frame
+  (`payment=(self "https://api.razorpay.com")`) and `Cross-Origin-Opener-Policy` is `same-origin-allow-popups`
+  (3-D Secure and UPI apps open popups).
+
+### Security
+
+- A plan changes only on a payment our server verified: Razorpay's signature checked in constant time with the
+  subscription id we created for that organisation, and the subscription fetched from Razorpay on the plan it was
+  created on. Webhooks are checked against their signature before anything is read and acted on once per event id;
+  their payloads are not kept. The key secret, the webhook secret and the payment signature are never logged. No tenant
+  database role can read the new tables.
+
 ## 0.6.2 - 2026-12-10 - Sign in finishes a sign-up
 
 Founder decision of 2026-12-09: a person who signed up but did not finish simply signs in and is taken where they left

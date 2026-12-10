@@ -78,6 +78,61 @@ function wholeNumber(value: string): number | null | undefined {
 }
 
 /**
+ * The organisation's Razorpay subscription (ED-79), read-only: the console never changes it (a change or a
+ * refund is made on the Razorpay dashboard; Razorpay's webhook then updates the plan).
+ */
+function SubscriptionFacts({ sub }: { sub: NonNullable<OperatorPlanDetail['subscription']> }) {
+  const { t, formatDate, formatDateTime } = useI18n();
+  const none = t('operatorPlan.subscription.none');
+  const rows: Array<[string, string]> = [
+    [t('operatorPlan.subscription.id'), sub.subscription_id],
+    [t('operatorPlan.subscription.status'), sub.status],
+    [
+      t('operatorPlan.subscription.plan'),
+      `${t(`operatorPlan.plans.${sub.plan}`)}, ${t(`operatorPlan.subscription.interval.${sub.interval}`)}`,
+    ],
+    [
+      t('operatorPlan.subscription.periodEnd'),
+      sub.current_period_end ? formatDate(sub.current_period_end) : none,
+    ],
+    [
+      t('operatorPlan.subscription.cancelAtPeriodEnd'),
+      sub.cancel_at_period_end
+        ? t('operatorPlan.subscription.yes')
+        : t('operatorPlan.subscription.no'),
+    ],
+    [
+      t('operatorPlan.subscription.paymentFailedAt'),
+      sub.payment_failed_at ? formatDateTime(sub.payment_failed_at) : none,
+    ],
+    [
+      t('operatorPlan.subscription.verifiedAt'),
+      sub.verified_at ? formatDateTime(sub.verified_at) : none,
+    ],
+  ];
+  return (
+    <section
+      aria-labelledby="operator-plan-subscription"
+      className="flex flex-col gap-2 rounded-md border border-border p-3"
+      data-testid="operator-plan-subscription"
+    >
+      <h3 id="operator-plan-subscription" className="text-base font-semibold text-text">
+        {t('operatorPlan.subscription.title')}
+      </h3>
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-muted">{label}</dt>
+            <dd className="break-all text-text">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-sm text-muted">{t('operatorPlan.subscription.hint')}</p>
+    </section>
+  );
+}
+
+/**
  * The Plan action of the operator console (M6-BILL-05, plan decision 31, ED-77): set an organisation's
  * plan by hand, how it is paid, limit overrides, the SAML add-on (Pro), the contract dates with the
  * grace after them, and a note (invoice or PO number). Shows what is in force after saving. Audited by
@@ -215,6 +270,7 @@ export function PlanDialog({
                 ) : null}
               </Banner>
             ) : null}
+            {detail?.subscription ? <SubscriptionFacts sub={detail.subscription} /> : null}
             {detail?.signup_email ? (
               <p className="text-sm text-muted">
                 {t('operatorPlan.signupEmail', { email: detail.signup_email })}

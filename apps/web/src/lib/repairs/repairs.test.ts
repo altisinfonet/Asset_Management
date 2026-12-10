@@ -104,6 +104,16 @@ describe('notification helpers', () => {
     expect(badgeCount(100)).toBe('99+');
     expect(typeLabelKey('consumable.low_stock')).toBe('notifications.types.consumable_low_stock');
     expect(typeLabelKey('something.new')).toBeNull();
+    // ED-79: a failed renewal of the Razorpay subscription; its link is the plan page
+    expect(typeLabelKey('plan.payment_failed')).toBe('notifications.types.plan_payment_failed');
+    expect(
+      notificationHref({
+        type: 'plan.payment_failed',
+        link: '/settings/plan',
+        entity_type: null,
+        entity_id: null,
+      }),
+    ).toBe('/settings/plan');
     // a type from a newer API still gets an icon
     expect(notificationIcon('something.new')).toBeTruthy();
   });

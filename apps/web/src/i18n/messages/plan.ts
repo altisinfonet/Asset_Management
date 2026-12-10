@@ -61,6 +61,77 @@ export const planMessages = {
       overAssets: 'You have {used} active assets; {plan} allows {limit}.',
       overUsers: 'You have {used} users; {plan} allows {limit}.',
       overLicenses: 'You have {used} software licences; {plan} allows {limit}.',
+      // Razorpay (ED-79): prices come from the Razorpay plans the founder creates; none is set until then (F-23)
+      pricesNotSet: 'Prices are not set yet',
+      perMonth: '{amount} a month',
+      perYear: '{amount} a year',
+      switchInterval: 'Pay {interval} instead',
+    },
+    interval: {
+      label: 'Billing period',
+      monthly: 'Monthly',
+      yearly: 'Yearly',
+      monthlyLower: 'monthly',
+      yearlyLower: 'yearly',
+    },
+    changeNote:
+      'Changing plan starts a new subscription today; the unused days of the current one are not refunded.',
+    checkout: {
+      loadFailed:
+        'The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com, and try again.',
+      dismissed: 'The payment page was closed. Nothing was paid and your plan has not changed.',
+    },
+    subscription: {
+      title: 'Card subscription',
+      summary: '{plan} plan, paid {interval}',
+      state: {
+        paid: 'Paid',
+        payment_failed: 'Payment failed',
+        cancelled: 'Cancelled',
+      },
+      renewsOn: 'Renews on {date}',
+      endsOn: 'Ends on {date}',
+      cancelRequested:
+        'The subscription is cancelled. Your plan stays until the end of the paid period; then the Free limits apply.',
+      failed:
+        'The last payment failed. The plan keeps working until {date}; then the Free limits apply.',
+      failedNoDate:
+        'The last payment failed. Update the payment method to keep your plan; otherwise the Free limits apply.',
+      updatePayment: 'Update the payment method',
+      updatePaymentHint: '(opens Razorpay in a new tab)',
+      cancel: 'Cancel subscription',
+      cancelTitle: 'Cancel the card subscription?',
+      cancelDescription:
+        'Your {plan} plan stays until the end of the paid period ({date}). Nothing more is charged; after that date the Free limits apply.',
+      cancelDescriptionNoDate:
+        'Your {plan} plan stays until the end of the paid period. Nothing more is charged; after that the Free limits apply.',
+      cancelConfirm: 'Cancel subscription',
+      cancelled: 'The subscription is cancelled. Your plan stays until the end of the paid period.',
+    },
+    invoices: {
+      title: 'Invoices',
+      description: 'The invoices of your card subscription, issued by Razorpay.',
+      show: 'Show invoices',
+      loading: 'Loading the invoices',
+      loadFailed: 'We could not load the invoices.',
+      empty: 'There are no invoices yet.',
+      tableLabel: 'Invoices',
+      columns: {
+        date: 'Date',
+        amount: 'Amount',
+        status: 'Status',
+        invoice: 'Invoice',
+      },
+      status: {
+        paid: 'Paid',
+        issued: 'Issued',
+        partially_paid: 'Partly paid',
+        draft: 'Draft',
+        cancelled: 'Cancelled',
+        expired: 'Expired',
+      },
+      view: 'View',
+      viewLabel: 'View the invoice of {date} (opens in a new tab)',
     },
     yourPlan: 'Your plan',
     contactUs: 'Contact us',
@@ -73,6 +144,9 @@ export const planMessages = {
     warnings: {
       assets_near_limit: 'You are using {used} of {limit} active assets on the {plan} plan.',
       assets_at_limit: 'Your plan allows {limit} active assets. Retire assets or upgrade.',
+      // ED-79: a card plan over its asset limit while the soft limit runs
+      assets_over_limit:
+        'Your organisation is over the {limit} active assets of the {plan} plan. You can add up to {ceiling} until {date}; then retire assets or upgrade.',
       users_near_limit: 'You are using {used} of {limit} users on the {plan} plan.',
       users_at_limit: 'Your plan allows {limit} users. Remove users or upgrade.',
       licenses_near_limit: 'You are using {used} of {limit} software licences on the {plan} plan.',
@@ -88,6 +162,13 @@ export const planMessages = {
       in_grace:
         'Your contract has ended. Your plan keeps working until {date}, then the Free limits apply.',
       lapsed: 'Your contract has ended. The Free limits apply until it is renewed.',
+      // ED-79: a plan paid by card whose payment stopped (a failed renewal, or the subscription ended)
+      in_grace_payment_failed:
+        'The last payment for your plan failed. Your plan keeps working until {date}, then the Free limits apply.',
+      in_grace_card:
+        'Your card subscription has ended. Your plan keeps working until {date}, then the Free limits apply.',
+      lapsed_card:
+        'Your card subscription has ended. The Free limits apply until you choose a plan again.',
     },
     banner: {
       seePlan: 'See your plan',
@@ -202,6 +283,9 @@ export const planMessages = {
       invitations: 'Joining organisations that invited you is never limited.',
       paid: 'Choose a paid plan',
       choose: 'Create on {name}',
+      payNote:
+        'Choosing a plan opens the payment page. The organisation is created once the payment goes through.',
+      notPaid: 'The payment page was closed. Nothing was paid and nothing was created.',
       back: 'Change the name',
     },
     menu: {
@@ -254,6 +338,24 @@ export const planMessages = {
     effectiveUnlimited: 'no asset limit',
     effectiveLimit: 'up to {count} active assets',
     effectiveLapsed: 'The contract has lapsed: the Free limits apply.',
+    subscription: {
+      title: 'Razorpay subscription',
+      hint: 'Change or refund it on the Razorpay dashboard.',
+      id: 'Subscription',
+      status: 'Status at Razorpay',
+      plan: 'Plan',
+      interval: {
+        monthly: 'monthly',
+        yearly: 'yearly',
+      },
+      periodEnd: 'Current period ends',
+      cancelAtPeriodEnd: 'Cancel at period end',
+      paymentFailedAt: 'Payment failed',
+      verifiedAt: 'Payment verified',
+      yes: 'Yes',
+      no: 'No',
+      none: '-',
+    },
     save: 'Save plan',
     saved: 'Plan of {name} saved.',
     numberInvalid: 'Enter a whole number, or leave it blank.',

@@ -3,8 +3,10 @@
 Every organisation is on a **plan**. The plan decides how many **active assets** you can have and a few features.
 This guide shows where to see your plan and what you use of it, what happens at the limit, and how to change plan.
 
-- Written for **version 0.6.1** (unreleased; ED-77). Online payment is **not** connected yet: until the payment provider
-  is chosen, **Change plan** is a placeholder that takes no payment (on a test stack only).
+- Written for **version 0.6.1** (unreleased; ED-77); **Paying with Razorpay** for version 0.6.3 (unreleased; ED-79).
+  Card plans are paid through **Razorpay**. Prices are not decided yet: until they are, the plans say **Prices are not
+  set yet** and cannot be bought online. On a test stack without Razorpay, **Change plan** is a placeholder that takes
+  no payment.
 - Who: **Settings > Plan and billing** is for Administrators. Everybody sees the banner when the organisation is close
   to a limit.
 
@@ -60,13 +62,73 @@ before plans: after the update they are on Free until we set their plan. There i
    person to a site, SAML single sign-on (included, or as an add-on) and the API requests a minute. Under the name is the
    price; until prices are decided it says **Price coming soon** (Free says **Free**, Enterprise **Price on request**).
 2. Your plan has the **Your plan** badge and no button. A bigger plan has **Upgrade to Starter** (or **Upgrade to Pro**).
-   On a test stack the plan changes at once (the placeholder notice says no payment is taken). On the real service you
-   will go to the payment page once it exists.
+   On the real service Razorpay Checkout opens (see [Paying with Razorpay](#paying-with-razorpay)). On a test stack
+   without Razorpay the plan changes at once (the placeholder notice says no payment is taken).
 3. A smaller plan has **Move to Starter**. If you use more than that plan allows, the card says so (for example "You have
    1,200 active assets; Starter allows 500.") and the button is off: retire or archive assets first.
 4. **Enterprise**: **Contact us**. Enterprise has custom limits, is invoiced and has contract terms, arranged with us.
 
 You cannot move to a plan that allows fewer active assets than you use: retire or archive assets first.
+
+### Paying with Razorpay
+
+Starter and Pro are paid by **subscription** through Razorpay, an Indian payment company. We never see or keep your
+card details: you type them into Razorpay's own window.
+
+**Choose monthly or yearly.** In **Settings > Plan and billing**, **Change plan** has a **Billing period** choice,
+**Monthly** or **Yearly**, and shows each plan's price for it in rupees ("... a month" or "... a year") once prices
+are set. A plan without a price says **Prices are not set yet**.
+
+**Pay.**
+
+1. Press **Upgrade to Starter** (or **Upgrade to Pro**, or **Change plan**) with the interval you want.
+2. Razorpay Checkout opens over the page. It shows **Asset Tracker** and the plan (for example "Starter plan,
+   monthly") and has your name and email filled in. Choose how to pay: a **card** (debit or credit), **UPI** (UPI
+   AutoPay through your UPI app) or **net banking**, or another method Razorpay offers you. Your bank may ask for a
+   one-time password, or your UPI app for approval, in a separate window.
+3. When Razorpay says the payment went through, the page checks it with our server and shows your new plan. If you
+   close Razorpay's window before paying, the page says "The payment page was closed. Nothing was paid and your plan
+   has not changed."
+
+The plan starts at once: the new limits apply as soon as the page says so. The invoice is listed under **Invoices**
+(see below).
+
+**Renewals.** Razorpay charges the same card, UPI mandate or account every month (or every year) on the renewal
+date. **Card subscription** on the page shows **Paid** and the date the plan **renews on**. You do nothing.
+
+**A failed payment.** When a renewal cannot be charged (an expired card, too little money, a cancelled mandate):
+
+- every Administrator gets a notification and an email, **Plan payment failed**;
+- your plan keeps working for **7 days** (the grace) while Razorpay tries again;
+- **Card subscription** says the payment failed and shows **Update the payment method**: it opens Razorpay's page
+  where you pay with another card or method;
+- once paid, everything is as before. If nothing is paid by the end of the grace, the Free limits apply (see
+  [When you get close to the limit](#when-you-get-close-to-the-limit)) until you pay or choose a plan again. Your data is
+  never deleted or locked.
+
+**Cancel.** **Cancel subscription** in **Card subscription** stops the renewals. Your plan keeps working until the end
+of the period you already paid for (the page says **Ends on** with the date), then for the grace, then the Free limits
+apply. Nothing already paid is refunded.
+
+**Change plan.** To move between Starter and Pro, or between monthly and yearly, choose the other plan in **Change
+plan** and pay for it in Razorpay Checkout. When it is paid, it replaces your current subscription, which is cancelled
+at once. **The unused days of your current period are not refunded or credited**; the page says so before you pay.
+Moving to a plan that allows fewer active assets than you use is not possible: retire or archive assets first. To
+go back to **Free**, cancel the subscription.
+
+**Invoices and receipts.** **Invoices** in **Card subscription** lists every invoice of your subscription with its
+date, amount and status (**Paid**, **Issued**, ...). **View** opens Razorpay's invoice page in a new tab, where you can
+download or print it. Questions about a charge or a refund: contact us.
+
+**The soft limit.** On Starter and Pro paid by card, going over your active-asset limit does not stop you at once.
+You can keep adding for **30 days** from the day you went over, up to **20 % more** (Starter 600, Pro 3,000). During that
+time the page and the banner say you are over the limit and until when. After the 30 days, or at the 20 %, adding is
+refused as usual: retire or archive assets, or move to a bigger plan. Free and plans invoiced by us have no soft limit.
+
+**Creating an organisation on a paid plan.** When you sign up, or use **Create an organisation**, and choose
+**Create on Starter** or **Create on Pro**, Razorpay Checkout opens first; the organisation is created as soon as the
+payment is confirmed. If the window closes after you paid, try again: the payment you made is used and you are not
+charged twice.
 
 ### A plan managed by your account manager
 
@@ -82,6 +144,12 @@ never deleted or locked: only adding beyond the Free limits is refused.
 | "Your plan allows 250 active assets. Retire assets or upgrade." | Retire or archive assets you no longer use, or change plan. |
 | "This is not included in your plan." | The feature needs a bigger plan (for example limiting a person to a site needs Starter). |
 | "Online payment is not available yet. Contact us to change your plan." | Payment by card is not switched on yet: contact us. |
+| "Prices are not set yet, so this plan cannot be bought online yet." | Prices are not decided yet: contact us. |
+| "The payment could not be verified, so nothing was changed." | Nothing changed on your plan. If money was taken, Razorpay refunds it or we sort it out: contact us. |
+| "The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com, and try again." | A blocker or a company firewall stops Razorpay: allow `checkout.razorpay.com` and `api.razorpay.com`, or try another network. |
+| The bank's or UPI app's window does not open | Allow pop-ups for this site and try again. |
+| A message that the payment service could not be reached | Try again in a few minutes. Nothing was changed. |
+| **Plan payment failed** | Press **Update the payment method** in **Card subscription** within the 7 days. |
 | An import is refused before it starts | It would add more active assets than the plan allows: import fewer rows or make room first. |
 
 Related: [Set up your organisation](12-set-up-your-organisation.md) · [Sign up](22-sign-up.md) ·

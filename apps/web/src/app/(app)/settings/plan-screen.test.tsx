@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MOCK_RAZORPAY_KEY } from '@/mocks/razorpay';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter } from '@/test/navigation';
 import { renderApp, seedSession } from '@/test/render';
@@ -174,5 +175,211 @@ describe('Settings > Plan and billing (ED-77)', () => {
       ),
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: /^(Upgrade to|Move to)/ })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Razorpay (ED-79, plan decision 33) through the mock API and the mock's stand-in checkout. Every price is
+ * MOCK DATA (1.00 INR and the like): no real price is decided (F-23).
+ */
+describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.clear();
+  });
+
+  it('offers show the price per month or year; no placeholder banner', async () => {
+    setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10 });
+    seedSession();
+    const { container } = renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    expect(screen.queryByText(/Placeholder checkout/)).not.toBeInTheDocument();
+    const price = (key: string) =>
+      within(screen.getByTestId(`plan-offer-${key}`)).getByTestId('plan-offer-price');
+    expect(price('starter')).toHaveTextContent(/^₹1\.00 a month$/);
+    expect(price('pro')).toHaveTextContent(/^₹2\.00 a month$/);
+    expect(price('free')).toHaveTextContent('Free');
+    expect(price('enterprise')).toHaveTextContent('Price on request');
+    await userEvent.click(screen.getByRole('radio', { name: 'Yearly' }));
+    expect(price('starter')).toHaveTextContent(/^₹10\.00 a year$/);
+    await expectNoA11yViolations(container);
+  });
+
+  it('an offer without a price says "Prices are not set yet" and has no buy button', async () => {
+    setMockPlan({
+      key: 'free',
+      provider: 'razorpay',
+      assetsInUse: 10,
+      razorpayPrices: { pro: { monthly: null, yearly: null } },
+    });
+    seedSession();
+    renderApp(<PlanScreen />);
+    const pro = await screen.findByTestId('plan-offer-pro');
+    expect(within(pro).getByTestId('plan-offer-price')).toHaveTextContent('Prices are not set yet');
+    expect(within(pro).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upgrade to Starter' })).toBeEnabled();
+  });
+
+  it('Upgrade opens the checkout, the payment is confirmed and the plan changes', async () => {
+    setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10 });
+    seedSession();
+    renderApp(<PlanScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Upgrade to Starter' }));
+    expect(await screen.findByRole('heading', { name: 'Starter plan' })).toBeVisible();
+    expect(await screen.findByText('You are now on the Starter plan.')).toBeVisible();
+    const sub = screen.getByTestId('plan-subscription');
+    expect(within(sub).getByText('Starter plan, paid monthly')).toBeVisible();
+    expect(within(sub).getByTestId('plan-subscription-state')).toHaveTextContent('Paid');
+    expect(within(sub).getByText(/^Renews on /)).toBeVisible();
+    expect(screen.getByTestId('plan-change-note')).toHaveTextContent(
+      'Changing plan starts a new subscription today; the unused days of the current one are not refunded.',
+    );
+  });
+
+  it('closing the checkout changes nothing and says so', async () => {
+    setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10 });
+    window.localStorage.setItem(MOCK_RAZORPAY_KEY, 'dismiss');
+    seedSession();
+    renderApp(<PlanScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
+    expect(await screen.findByTestId('plan-checkout-dismissed')).toHaveTextContent(
+      'The payment page was closed. Nothing was paid and your plan has not changed.',
+    );
+    expect(screen.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+  });
+
+  it('a payment that does not verify shows the API detail; the plan stays', async () => {
+    setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10 });
+    window.localStorage.setItem(MOCK_RAZORPAY_KEY, 'bad-signature');
+    seedSession();
+    renderApp(<PlanScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
+    expect(
+      await screen.findByText(/We could not change your plan\. The payment could not be verified/),
+    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+  });
+
+  it('checkout.js that cannot load says so', async () => {
+    setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10 });
+    window.localStorage.setItem(MOCK_RAZORPAY_KEY, 'load-error');
+    seedSession();
+    renderApp(<PlanScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
+    expect(await screen.findByText(/The payment page could not be loaded/)).toBeVisible();
+  });
+
+  it('a paid card plan: Cancel subscription asks first, then it ends at the period end', async () => {
+    setMockPlan({ key: 'pro', provider: 'razorpay', assetsInUse: 300 });
+    seedSession();
+    const { container } = renderApp(<PlanScreen />);
+    const sub = await screen.findByTestId('plan-subscription');
+    expect(within(sub).getByText('Pro plan, paid monthly')).toBeVisible();
+    expect(within(sub).getByText(/^Renews on /)).toBeVisible();
+    // the current plan has no buy button; Starter is a new subscription
+    expect(screen.getByRole('button', { name: 'Move to Starter' })).toBeEnabled();
+    await expectNoA11yViolations(container);
+    await userEvent.click(within(sub).getByRole('button', { name: 'Cancel subscription' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel the card subscription?' });
+    expect(
+      within(dialog).getByText(/Your Pro plan stays until the end of the paid period/),
+    ).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel subscription' }));
+    expect(await within(sub).findByText(/^Ends on /)).toBeVisible();
+    expect(within(sub).getByText(/The subscription is cancelled\./)).toBeVisible();
+    expect(within(sub).queryByRole('button', { name: 'Cancel subscription' })).toBeNull();
+  });
+
+  it('a failed payment: the danger banner with the grace date and the link to update the payment method', async () => {
+    setMockPlan({
+      key: 'pro',
+      provider: 'razorpay',
+      assetsInUse: 300,
+      subscription: 'payment_failed',
+    });
+    seedSession();
+    const { container } = renderApp(<PlanScreen />);
+    const failed = await screen.findByTestId('plan-payment-failed');
+    expect(failed).toHaveTextContent(
+      /The last payment failed\. The plan keeps working until .+; then the Free limits apply\./,
+    );
+    const link = within(failed).getByRole('link', { name: /Update the payment method/ });
+    expect(link).toHaveAttribute('href', 'https://rzp.io/rzp/EXAMPLEonly');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByTestId('plan-subscription-state')).toHaveTextContent('Payment failed');
+    // told once: the grace warning line does not repeat it
+    expect(screen.queryByText(/The last payment for your plan failed/)).toBeNull();
+    await expectNoA11yViolations(container);
+  });
+
+  it('an ended subscription: Cancelled, Ends on, no cancel button', async () => {
+    setMockPlan({
+      key: 'starter',
+      provider: 'razorpay',
+      assetsInUse: 30,
+      subscription: 'cancelled',
+    });
+    seedSession();
+    renderApp(<PlanScreen />);
+    const sub = await screen.findByTestId('plan-subscription');
+    expect(within(sub).getByTestId('plan-subscription-state')).toHaveTextContent('Cancelled');
+    expect(within(sub).getByText(/^Ends on /)).toBeVisible();
+    expect(within(sub).queryByRole('button', { name: 'Cancel subscription' })).toBeNull();
+    expect(
+      screen.getByText(/Your card subscription has ended\. Your plan keeps working until/),
+    ).toBeVisible();
+  });
+
+  it('invoices load only when asked: rows with the amount and a View link; empty and error states', async () => {
+    setMockPlan({ key: 'pro', provider: 'razorpay', assetsInUse: 300 });
+    seedSession();
+    const first = renderApp(<PlanScreen />);
+    const section = await screen.findByTestId('plan-invoices');
+    expect(within(section).queryByRole('table')).toBeNull();
+    await userEvent.click(within(section).getByRole('button', { name: 'Show invoices' }));
+    const rows = await within(section).findAllByTestId('plan-invoice');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent('₹2.00');
+    expect(rows[0]).toHaveTextContent('Paid');
+    const view = within(rows[0]!).getByRole('link', { name: /^View the invoice of / });
+    expect(view).toHaveAttribute('target', '_blank');
+    expect(view).toHaveAttribute('rel', 'noopener noreferrer');
+    first.unmount();
+
+    setMockPlan({ key: 'pro', provider: 'razorpay', assetsInUse: 300 }, { invoices: 'none' });
+    const second = renderApp(<PlanScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Show invoices' }));
+    expect(await screen.findByTestId('plan-invoices-empty')).toHaveTextContent(
+      'There are no invoices yet.',
+    );
+    second.unmount();
+
+    setMockPlan({ key: 'pro', provider: 'razorpay', assetsInUse: 300 }, { invoices: 'error' });
+    renderApp(<PlanScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Show invoices' }));
+    expect(await screen.findByText('We could not load the invoices.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
+  it('over the limit while the soft limit runs: the warning names the ceiling and the date', async () => {
+    setMockPlan({ key: 'starter', provider: 'razorpay', assetsInUse: 540, softLimit: true });
+    seedSession();
+    renderApp(<PlanScreen />);
+    expect(
+      await screen.findByText(
+        /Your organisation is over the 500 active assets of the Starter plan\. You can add up to 600 until .+; then retire assets or upgrade\./,
+      ),
+    ).toBeVisible();
+  });
+
+  it('the fake provider keeps the placeholder checkout and shows no subscription or invoices', async () => {
+    setMockPlan({ key: 'pro', payment: 'card', assetsInUse: 300 });
+    seedSession();
+    renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    expect(screen.getByText(/Placeholder checkout: no payment is taken/)).toBeVisible();
+    expect(screen.queryByTestId('plan-subscription')).toBeNull();
+    expect(screen.queryByTestId('plan-invoices')).toBeNull();
   });
 });

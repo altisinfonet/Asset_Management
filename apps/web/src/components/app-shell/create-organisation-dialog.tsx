@@ -23,6 +23,7 @@ import {
   reloadAtDashboard,
 } from '@/lib/auth/organisation-switch';
 import { newOrganisationApi, type SwitchedResponse } from '@/lib/plan/api';
+import { payAndRepeat } from '@/lib/plan/razorpay-checkout';
 
 export const NEW_ORGANISATION_KEY = ['auth', 'new-organisation'] as const;
 
@@ -74,8 +75,15 @@ function Body({ reload }: { reload: () => void }) {
   };
 
   const actions: CreateOrganisationActions = {
-    create: async (name) => finish(await newOrganisationApi.create(name), name),
-    checkout: async (name, plan) => finish(await newOrganisationApi.create(name, plan), name),
+    create: async (name) =>
+      finish((await newOrganisationApi.create(name)) as SwitchedResponse, name),
+    checkout: async (name, plan) => {
+      // Razorpay (ED-79): pay first, then the same call creates it; a closed payment page changes nothing
+      const done = await payAndRepeat((payment) => newOrganisationApi.create(name, plan, payment));
+      if (done === 'dismissed') return done;
+      finish(done, name);
+      return undefined;
+    },
     join: async (invitation) =>
       finish(await newOrganisationApi.join(invitation.id), invitation.organisation_name),
   };

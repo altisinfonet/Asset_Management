@@ -48,6 +48,8 @@ describe('operator console: the Plan action (ED-77)', () => {
     expect(await within(dialog).findByTestId('plan-effective')).toHaveTextContent(
       'Now in force: Free, up to 250 active assets',
     );
+    // no Razorpay subscription (ED-79): no such section
+    expect(within(dialog).queryByTestId('operator-plan-subscription')).toBeNull();
     await expectNoA11yViolations(dialog);
     const user = userEvent.setup();
     await user.click(within(dialog).getByRole('combobox', { name: /^Plan/ }));
@@ -90,6 +92,29 @@ describe('operator console: the Plan action (ED-77)', () => {
     expect(
       await within(dialog).findByText('Enter a whole number, or leave it blank.'),
     ).toBeVisible();
+  });
+
+  it('shows the Razorpay subscription read-only, and saving keeps it (ED-79)', async () => {
+    seedOperatorSession();
+    renderConsole(<OrganisationsScreen />);
+    await screen.findByText('Acme Schools');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan of Acme Schools' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan of Acme Schools' });
+    const facts = await within(dialog).findByTestId('operator-plan-subscription');
+    expect(within(facts).getByText('sub_EXAMPLEonly0001')).toBeVisible();
+    expect(within(facts).getByText('active')).toBeVisible();
+    expect(within(facts).getByText('Pro, monthly')).toBeVisible();
+    expect(within(facts).getByText('No')).toBeVisible();
+    expect(within(facts).getByText('Change or refund it on the Razorpay dashboard.')).toBeVisible();
+    // nothing of it is a form field
+    expect(within(facts).queryByRole('textbox')).toBeNull();
+    await expectNoA11yViolations(dialog);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save plan' }));
+    await waitFor(() =>
+      expect(operatorState().plans?.[MOCK_ORGANISATIONS.acme]?.subscription?.subscription_id).toBe(
+        'sub_EXAMPLEonly0001',
+      ),
+    );
   });
 });
 

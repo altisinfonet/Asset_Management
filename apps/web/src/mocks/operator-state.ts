@@ -152,6 +152,35 @@ function seed(): OperatorMockState {
   const [initech, globex] = organisations;
   return {
     organisations,
+    // ED-79: Acme pays Pro by card through Razorpay (mock ids, never real ones)
+    plans: {
+      [MOCK_ORGANISATIONS.acme]: {
+        plan_key: 'pro',
+        payment: 'card',
+        asset_limit: null,
+        user_limit: null,
+        addons: [],
+        contract_start: null,
+        contract_end: null,
+        grace_days: null,
+        note: null,
+        signup_email: 'alice@example.org',
+        updated_at: daysAgo(30),
+        updated_by: null,
+        subscription: {
+          provider: 'razorpay',
+          subscription_id: 'sub_EXAMPLEonly0001',
+          status: 'active',
+          plan: 'pro',
+          interval: 'monthly',
+          verified_at: daysAgo(30),
+          current_period_end: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10),
+          cancel_at_period_end: false,
+          payment_failed_at: null,
+          created_at: daysAgo(30),
+        },
+      },
+    },
     audit: [
       event(3, daysAgo(2), 'operator.organisation.create', initech!, {
         name: initech!.name,

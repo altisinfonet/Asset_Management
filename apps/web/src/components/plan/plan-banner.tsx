@@ -26,6 +26,7 @@ export interface PlanWarningLine {
 const ORDER: PlanWarning[] = [
   'lapsed',
   'assets_at_limit',
+  'assets_over_limit',
   'users_at_limit',
   'licenses_at_limit',
   'in_grace',
@@ -38,7 +39,9 @@ const ORDER: PlanWarning[] = [
 /**
  * The sentences of the plan's warnings (ED-77): 90 % of a limit ("You are using 230 of 250 active
  * assets on the Free plan."), a limit reached ("Your plan allows 250 active assets. Retire assets or
- * upgrade."), and the contract ending, in grace or lapsed. Shared by the banner and the plan page.
+ * upgrade."), and the contract ending, in grace or lapsed. A plan paid by card (ED-79) has its own words
+ * for the grace after a failed payment or an ended subscription, and for the soft asset limit (over the
+ * limit, adding works up to a ceiling until a date). Shared by the banner and the plan page.
  */
 export function planWarningLines(
   plan: OrganisationPlan,
@@ -79,6 +82,18 @@ export function planWarningLines(
           ),
         });
         break;
+      case 'assets_over_limit':
+        lines.push({
+          key,
+          tone: 'warning',
+          text: t('plan.warnings.assets_over_limit', {
+            limit: plan.limits.assets === null ? '' : formatNumber(plan.limits.assets),
+            plan: plan.plan.name,
+            ceiling: plan.soft_limit ? formatNumber(plan.soft_limit.assets_ceiling) : '',
+            date: plan.soft_limit ? formatDate(plan.soft_limit.ends_at) : '',
+          }),
+        });
+        break;
       case 'users_near_limit':
       case 'users_at_limit':
         lines.push({
@@ -111,13 +126,22 @@ export function planWarningLines(
         lines.push({
           key,
           tone: 'warning',
-          text: t('plan.warnings.in_grace', {
-            date: plan.contract?.grace_ends_on ? formatDate(plan.contract.grace_ends_on) : '',
-          }),
+          text: t(
+            plan.payment !== 'card'
+              ? 'plan.warnings.in_grace'
+              : plan.subscription?.payment_state === 'payment_failed'
+                ? 'plan.warnings.in_grace_payment_failed'
+                : 'plan.warnings.in_grace_card',
+            { date: plan.contract?.grace_ends_on ? formatDate(plan.contract.grace_ends_on) : '' },
+          ),
         });
         break;
       case 'lapsed':
-        lines.push({ key, tone: 'danger', text: t('plan.warnings.lapsed') });
+        lines.push({
+          key,
+          tone: 'danger',
+          text: t(plan.payment === 'card' ? 'plan.warnings.lapsed_card' : 'plan.warnings.lapsed'),
+        });
         break;
     }
   }

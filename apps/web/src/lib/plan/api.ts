@@ -2,12 +2,14 @@ import type { components } from '@assettracker/api-client';
 import { getApi, withoutIdempotencyKey } from '@/lib/api';
 import type { LoginResponse } from '@/lib/auth/types';
 import { setCsrfToken } from '@/lib/auth/http';
+import type { CheckoutPayment } from './razorpay-checkout';
 
 /**
  * Plans and self-service sign-up (M6-BILL-02, M6-BILL-05, M6-TOPS-01; ED-77, ED-78) over the generated
  * client: `GET /v1/plan` (any signed-in person: the banner and the locked menu items read it),
- * `POST /v1/plan/checkout` (Administrators; the placeholder checkout until the payment provider is
- * chosen), the public sign-up routes `/v1/signup*` and a signed-in person's `/v1/auth/new-organisation*`.
+ * `POST /v1/plan/checkout` (Administrators: the placeholder checkout of the fake provider, or Razorpay's,
+ * ED-79) with its confirmation, the card subscription's cancel and invoices, the public sign-up routes
+ * `/v1/signup*` and a signed-in person's `/v1/auth/new-organisation*`.
  */
 type S = components['schemas'];
 export type OrganisationPlan = S['OrganisationPlan'];
@@ -23,6 +25,20 @@ export type SignupAccepted = S['SignupAccepted'];
 export type CreateOrganisationStep = S['CreateOrganisationStep'];
 export type OpenInvitation = S['OpenInvitation'];
 export type SwitchedResponse = S['SwitchOrganisationResponse'];
+export type BillingInterval = NonNullable<S['PlanCheckout']['interval']>;
+export type CardSubscription = S['CardSubscription'];
+export type PlanInvoice = S['PlanInvoice'];
+/** `202` of a paid creation with Razorpay (ED-79): pay first, then send the same request again. */
+export type PaymentRequired = S['PaymentRequired'];
+
+/** Whether an answer is the `202 payment_required` of a paid creation. */
+export function isPaymentRequired(value: unknown): value is PaymentRequired {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { status?: unknown }).status === 'payment_required'
+  );
+}
 
 /** Who sees Settings > Plan and billing and may change the plan. */
 export const PLAN_MANAGE = 'organisation:manage';
@@ -37,10 +53,30 @@ export const planApi = {
     const { data } = await http().GET('/v1/plan', { signal });
     return data as OrganisationPlan;
   },
-  /** Placeholder checkout: the fake provider changes the plan at once (development and tests only). */
-  async checkout(plan: CardPlan): Promise<OrganisationPlan> {
-    const { data } = await http().POST('/v1/plan/checkout', { body: { plan } });
+  /**
+   * Starts paying for Starter or Pro. The fake provider (development and tests) changes the plan at once;
+   * Razorpay answers the plan unchanged with `checkout`, to open Razorpay Checkout with (ED-79).
+   */
+  async checkout(plan: CardPlan, interval?: BillingInterval): Promise<OrganisationPlan> {
+    const { data } = await http().POST('/v1/plan/checkout', {
+      body: { plan, ...(interval ? { interval } : {}) },
+    });
     return data as OrganisationPlan;
+  },
+  /** Razorpay's three values after a payment: the API verifies them and changes the plan. */
+  async confirm(payment: CheckoutPayment): Promise<OrganisationPlan> {
+    const { data } = await http().POST('/v1/plan/checkout/confirm', { body: payment });
+    return data as OrganisationPlan;
+  },
+  /** Cancels the card subscription at the end of the paid period. */
+  async cancelSubscription(): Promise<OrganisationPlan> {
+    const { data } = await http().POST('/v1/plan/subscription/cancel');
+    return data as OrganisationPlan;
+  },
+  /** Razorpay's invoices of the organisation (empty without Razorpay). */
+  async invoices(signal?: AbortSignal): Promise<PlanInvoice[]> {
+    const { data } = await http().GET('/v1/plan/invoices', { signal });
+    return (data as S['PlanInvoiceList']).data;
   },
 };
 
@@ -111,12 +147,26 @@ export const signupApi = {
     });
     return signedIn(data as LoginResponse);
   },
-  /** Placeholder checkout of an organisation on a paid plan; signs the person in. */
-  async checkout(token: string, plan: CardPlan, organisationName?: string): Promise<LoginResponse> {
+  /**
+   * An organisation on a paid plan; signs the person in (`201`). With Razorpay the first call answers `202`
+   * `payment_required` and creates nothing: pay, then call again with `payment` (ED-79).
+   */
+  async checkout(
+    token: string,
+    plan: CardPlan,
+    organisationName?: string,
+    payment?: CheckoutPayment,
+  ): Promise<LoginResponse | PaymentRequired> {
     const { data } = await http().POST('/v1/signup/checkout', {
-      body: { token, plan, ...(organisationName ? { organisation_name: organisationName } : {}) },
+      body: {
+        token,
+        plan,
+        ...(organisationName ? { organisation_name: organisationName } : {}),
+        ...payment,
+      },
       middleware: [withoutIdempotencyKey],
     });
+    if (isPaymentRequired(data)) return data;
     return signedIn(data as LoginResponse);
   },
 };
@@ -141,10 +191,16 @@ export const newOrganisationApi = {
     const { data } = await http().GET('/v1/auth/new-organisation', { signal });
     return data as CreateOrganisationStep;
   },
-  async create(organisationName: string, plan?: CardPlan): Promise<SwitchedResponse> {
+  /** `201` switched; on a paid plan with Razorpay first `202` `payment_required`: pay, then call again with `payment`. */
+  async create(
+    organisationName: string,
+    plan?: CardPlan,
+    payment?: CheckoutPayment,
+  ): Promise<SwitchedResponse | PaymentRequired> {
     const { data } = await http().POST('/v1/auth/new-organisation', {
-      body: { organisation_name: organisationName, ...(plan ? { plan } : {}) },
+      body: { organisation_name: organisationName, ...(plan ? { plan } : {}), ...payment },
     });
+    if (isPaymentRequired(data)) return data;
     return switched(data as SwitchedResponse);
   },
   async join(invitationId: string): Promise<SwitchedResponse> {

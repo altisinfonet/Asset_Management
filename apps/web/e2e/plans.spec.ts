@@ -188,6 +188,105 @@ test.describe('Plan and billing', () => {
   });
 });
 
+/**
+ * Razorpay (ED-79, plan decision 33) in the mock build: the checkout is the mock's stand-in, so nothing is
+ * loaded from razorpay.com (checked). Every price is MOCK DATA (1.00 INR and the like): none is decided (F-23).
+ */
+test.describe('Plan and billing with Razorpay', () => {
+  /** Fails the test when the page asks razorpay.com for anything. */
+  function noRazorpayRequests(page: Page): string[] {
+    const seen: string[] = [];
+    page.on('request', (request) => {
+      if (/razorpay\.com/.test(new URL(request.url()).hostname)) seen.push(request.url());
+    });
+    return seen;
+  }
+
+  test('prices per month or year, Upgrade pays through the checkout, the subscription and its invoices', async ({
+    page,
+  }) => {
+    const external = noRazorpayRequests(page);
+    await mockPlan(page, { plan: { key: 'free', provider: 'razorpay', assetsInUse: 10 } });
+    await gotoApp(page, '/settings/plan');
+    const starter = page.getByTestId('plan-offer-starter');
+    await expect(starter.getByTestId('plan-offer-price')).toHaveText('₹1.00 a month');
+    await expect(page.getByText(/Placeholder checkout/)).toHaveCount(0);
+    await page.getByText('Yearly', { exact: true }).click();
+    await expect(starter.getByTestId('plan-offer-price')).toHaveText('₹10.00 a year');
+    await page.getByText('Monthly', { exact: true }).click();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+
+    await starter.getByRole('button', { name: 'Upgrade to Starter' }).click();
+    await expect(page.getByRole('heading', { name: 'Starter plan' })).toBeVisible();
+    await expect(page.getByText('You are now on the Starter plan.')).toBeVisible();
+    const sub = page.getByTestId('plan-subscription');
+    await expect(sub.getByText('Starter plan, paid monthly')).toBeVisible();
+    await expect(sub.getByTestId('plan-subscription-state')).toHaveText('Paid');
+    await expect(sub.getByText(/^Renews on /)).toBeVisible();
+    await expect(page.getByTestId('plan-change-note')).toBeVisible();
+
+    const invoices = page.getByTestId('plan-invoices');
+    await invoices.getByRole('button', { name: 'Show invoices' }).click();
+    await expect(invoices.getByTestId('plan-invoice')).toHaveCount(3);
+    await expect(invoices.getByTestId('plan-invoice').first()).toContainText('₹1.00');
+    await expect(
+      invoices.getByRole('link', { name: /^View the invoice of / }).first(),
+    ).toHaveAttribute('target', '_blank');
+
+    // the plan survives a reload (the mock keeps it), and Cancel subscription asks first
+    await page.reload();
+    await sub.getByRole('button', { name: 'Cancel subscription' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Cancel the card subscription?' });
+    await dialog.getByRole('button', { name: 'Cancel subscription' }).click();
+    await expect(sub.getByText(/^Ends on /)).toBeVisible();
+    expect(external).toEqual([]);
+  });
+
+  test('a failed payment: the banner on every page, and on the plan page the way to fix it', async ({
+    page,
+  }) => {
+    const external = noRazorpayRequests(page);
+    await mockPlan(page, {
+      plan: { key: 'pro', provider: 'razorpay', assetsInUse: 300, subscription: 'payment_failed' },
+    });
+    await gotoApp(page, '/assets');
+    const banner = page.getByTestId('plan-banner');
+    await expect(banner).toContainText(
+      /The last payment for your plan failed\. Your plan keeps working until .+, then the Free limits apply\./,
+    );
+    await banner.getByRole('link', { name: 'See your plan' }).click();
+    await expect(page).toHaveURL(/\/settings\/plan\/?$/);
+    const failed = page.getByTestId('plan-payment-failed');
+    await expect(failed).toContainText(
+      /The last payment failed\. The plan keeps working until .+; then the Free limits apply\./,
+    );
+    const update = failed.getByRole('link', { name: /Update the payment method/ });
+    await expect(update).toHaveAttribute('href', 'https://rzp.io/rzp/EXAMPLEonly');
+    await expect(update).toHaveAttribute('target', '_blank');
+    await expect(update).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(page.getByTestId('plan-subscription-state')).toHaveText('Payment failed');
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    expect(external).toEqual([]);
+  });
+
+  test('closing the payment page changes nothing', async ({ page }) => {
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.setItem('at-mock-razorpay', 'dismiss');
+      } catch {
+        // storage unavailable
+      }
+    });
+    await mockPlan(page, { plan: { key: 'free', provider: 'razorpay', assetsInUse: 10 } });
+    await gotoApp(page, '/settings/plan');
+    await page.getByRole('button', { name: 'Upgrade to Pro' }).click();
+    await expect(page.getByTestId('plan-checkout-dismissed')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+  });
+});
+
 test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
   test.use({ session: 'none' });
 

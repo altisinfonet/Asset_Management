@@ -93,6 +93,7 @@ const DEFAULT_PLAN: MockOperatorPlan = {
   signup_email: null,
   updated_at: null,
   updated_by: null,
+  subscription: null,
 };
 
 function planOf(id: string): MockOperatorPlan {
@@ -574,6 +575,8 @@ export const operatorHandlers: HttpHandler[] = [
       signup_email: planOf(id).signup_email,
       updated_at: new Date().toISOString(),
       updated_by: MOCK_OPERATOR.email,
+      // the console never changes the Razorpay subscription (ED-79)
+      subscription: planOf(id).subscription ?? null,
     };
     const before = planOf(id);
     mutateOperator((state) => {

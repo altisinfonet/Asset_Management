@@ -1,13 +1,14 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTranslator } from '@/i18n/translator';
 import { setOperatorCsrfToken } from '@/lib/operator/api';
 import { OperatorSessionProvider } from '@/lib/operator/session';
 import { MOCK_ORGANISATIONS, mutateOperator } from '@/mocks/operator-state';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter } from '@/test/navigation';
 import { renderApp } from '@/test/render';
-import { OperatorAuditScreen } from './audit-screen';
+import { actionLabel, OperatorAuditScreen } from './audit-screen';
 
 vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
 
@@ -73,6 +74,15 @@ describe('OperatorAuditScreen', () => {
     expect(screen.getByRole('link', { name: 'Show all events' })).toHaveAttribute(
       'href',
       '/operator/audit',
+    );
+  });
+
+  it('names the actions Razorpay writes (ED-79)', () => {
+    const { t } = createTranslator({ locale: 'en' });
+    expect(actionLabel(t, 'operator.organisation.plan_checkout')).toBe('Plan paid by card');
+    expect(actionLabel(t, 'operator.organisation.plan_payment')).toBe('Plan payment changed');
+    expect(actionLabel(t, 'operator.organisation.something_new')).toBe(
+      'operator.organisation.something_new',
     );
   });
 });

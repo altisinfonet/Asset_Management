@@ -14,6 +14,7 @@ import { toUiError } from '@/lib/api';
 import type { LoginResponse } from '@/lib/auth/types';
 import { errorCode, isStatus } from '@/lib/auth/messages';
 import { signupApi } from '@/lib/plan/api';
+import { payAndRepeat } from '@/lib/plan/razorpay-checkout';
 import { openDashboard } from '../signup/verify/verify-screen';
 
 /**
@@ -99,8 +100,11 @@ export function SignupCreateOrganisation({
       openDashboard();
     },
     checkout: async (name, plan) => {
-      await signupApi.checkout(token, plan, name);
+      // Razorpay (ED-79): pay first, then the same call creates it; a closed payment page changes nothing
+      const done = await payAndRepeat((payment) => signupApi.checkout(token, plan, name, payment));
+      if (done === 'dismissed') return done;
       openDashboard();
+      return undefined;
     },
     join: async (invitation) => {
       await signupApi.join(token, invitation.id);

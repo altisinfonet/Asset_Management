@@ -197,7 +197,11 @@ describe('VerifyScreen: Create your organisation (ED-78, 2026-12-09)', () => {
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: /approval/i })).toBeNull();
     expect(screen.queryByText(/approve/i)).toBeNull();
-    expect(screen.getByText(/Placeholder checkout: no payment is taken/)).toBeVisible();
+    expect(
+      screen.getByText(
+        'Choosing a plan opens the payment page. The organisation is created once the payment goes through.',
+      ),
+    ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Create on Starter' })).toBeVisible();
     await expectNoA11yViolations(container);
     // Change the name goes back to the form

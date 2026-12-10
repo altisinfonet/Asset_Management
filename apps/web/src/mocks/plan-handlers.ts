@@ -10,6 +10,7 @@ import {
 import { problem, requireSession } from './http';
 import type { SwitchOrganisationResponse } from '@/lib/auth/types';
 import { licenseData } from './license-handlers';
+import { MOCK_RAZORPAY_KEY, mockSignature } from './razorpay';
 import { markNewOrganisation } from './onboarding-handlers';
 import { registry } from './registry-state';
 import { findUser, loadState, onMockReset, updateState, type MockUser } from './state';
@@ -32,6 +33,20 @@ import { startSession } from './handlers';
  *   { "plan": { "key": "pro" }, "prices": { "starter": "..." } }                 list prices (none are decided yet)
  *   { "signupClosed": true }                                                sign-up switched off
  *
+ * Razorpay (ED-79, plan decision 33) instead of the fake provider's placeholder checkout:
+ *
+ *   { "plan": { "key": "pro", "provider": "razorpay" } }                    Pro paid by card, an active subscription
+ *   { "plan": { "key": "pro", "provider": "razorpay", "subscription": "payment_failed" } }   the last renewal failed
+ *   ... "subscription": "cancel_requested" | "cancelled" | "none"            cancelled at period end / ended / none
+ *   { "plan": { "key": "free", "provider": "razorpay" } }                   Free: buying opens the mock checkout
+ *   { "plan": { ..., "razorpayPrices": { "pro": { "monthly": null, "yearly": null } } } }   a plan without prices
+ *   { "plan": { "key": "starter", "provider": "razorpay", "assetsInUse": 540, "softLimit": true } }  over the limit
+ *   { "invoices": "none" | "error" }                                         no invoices / Razorpay not reachable
+ *
+ * With Razorpay, paid creations (sign-up's second Free organisation, Create an organisation) answer `202
+ * payment_required` first; the stand-in checkout (src/mocks/razorpay.ts) "pays" and the same call then creates.
+ * Every price here is MOCK DATA for tests only (1.00 INR and the like): no price is decided (F-23).
+ *
  * `assetsInUse` stands for the active assets in use (the seeded registry has about 200), so the screens show a
  * Free plan near or at its own limit (250) whatever the registry holds; the limit is always the plan's. Sign-up
  * links open the step: `signup-valid` (creating signs in as the new organisation's owner),
@@ -42,6 +57,7 @@ import { startSession } from './handlers';
  * second-free-organisation`. Mock-only.
  */
 type OrganisationPlan = components['schemas']['OrganisationPlan'];
+type PlanOffer = components['schemas']['PlanOffer'];
 type PlanKey = OrganisationPlan['plan']['key'];
 type Payment = OrganisationPlan['payment'];
 
@@ -57,7 +73,28 @@ export interface MockPlan {
   graceEndsOn?: string;
   /** Placeholder checkout off (the production default without a provider). */
   noCheckout?: boolean;
+  /** The payment provider (default the fake one, as in development); `noCheckout` means none. */
+  provider?: 'fake' | 'razorpay';
+  /** Razorpay: how often the card plan is paid (default monthly). */
+  interval?: Interval;
+  /** Razorpay: the state of the card subscription (default `paid` on a card plan). */
+  subscription?: 'paid' | 'payment_failed' | 'cancel_requested' | 'cancelled' | 'none';
+  /** Razorpay: mock prices in paise per plan and interval, overriding `MOCK_PRICES` (null: not set). */
+  razorpayPrices?: Partial<Record<'starter' | 'pro', Partial<Record<Interval, number | null>>>>;
+  /** Razorpay: over the asset limit while the soft limit runs (needs `assetsInUse` over the limit). */
+  softLimit?: boolean;
 }
+
+type Interval = 'monthly' | 'yearly';
+
+/**
+ * MOCK DATA, tests only: Razorpay prices in paise (100 = 1.00 INR). No real price is decided (F-23); the real
+ * ones come from the Razorpay plans the founder creates.
+ */
+const MOCK_PRICES: Record<'starter' | 'pro', Record<Interval, number>> = {
+  starter: { monthly: 100, yearly: 1000 },
+  pro: { monthly: 200, yearly: 2000 },
+};
 
 interface MockPlanState {
   plan?: MockPlan;
@@ -74,6 +111,12 @@ interface MockPlanState {
   inAppJoined?: boolean;
   /** The password of the `signup-password` link was confirmed or set. */
   linkPasswordConfirmed?: boolean;
+  /** Razorpay: the invoices answer no rows, or `502` (Razorpay not reachable). */
+  invoices?: 'none' | 'error';
+  /** Razorpay: the subscriptions created for a checkout, waiting for their payment (by subscription id). */
+  pending?: Record<string, { plan: 'starter' | 'pro'; interval: Interval }>;
+  /** Razorpay: how many mock subscriptions were created (their ids count up). */
+  subscriptions?: number;
 }
 
 const KEY = 'at-mock-plan';
@@ -156,6 +199,7 @@ function save(state: MockPlanState): void {
 onMockReset(() => {
   try {
     globalThis.localStorage?.removeItem(KEY);
+    globalThis.localStorage?.removeItem(MOCK_RAZORPAY_KEY);
   } catch {
     // ignore
   }
@@ -276,12 +320,41 @@ export function planView(): OrganisationPlan {
     else if (licenses >= def.licenses * 0.9) warnings.push('licenses_near_limit');
   }
   const checkout = !plan.noCheckout && payment !== 'invoiced';
+  const provider = providerOf(plan);
+  const razorpay = provider === 'razorpay';
+  const subscription = razorpay && payment === 'card' ? cardSubscription(plan) : null;
+  let contract: OrganisationPlan['contract'] =
+    plan.contractStart || plan.contractEnd
+      ? {
+          start: plan.contractStart ?? null,
+          end: plan.contractEnd ?? null,
+          grace_ends_on: plan.graceEndsOn ?? null,
+        }
+      : null;
+  if (subscription && subscription.payment_state !== 'paid') {
+    // a failed renewal or an ended subscription: the plan keeps working through the grace (7 days)
+    contract = { start: null, end: dayFrom(0), grace_ends_on: dayFrom(GRACE_DAYS) };
+    warnings.push('in_grace');
+  }
+  let softLimit: OrganisationPlan['soft_limit'] = null;
+  if (razorpay && plan.softLimit && limit !== null && active > limit && subscription) {
+    softLimit = {
+      assets_ceiling: Math.floor(limit * 1.2),
+      over_since: new Date(Date.now() - 5 * DAY).toISOString(),
+      ends_at: new Date(Date.now() + 25 * DAY).toISOString(),
+    };
+    const at = warnings.indexOf('assets_at_limit');
+    if (at >= 0) warnings.splice(at, 1, 'assets_over_limit');
+  }
   return {
     plan: { key: plan.key, name: def.name },
     payment,
     managed_by_account_manager: payment === 'invoiced',
     checkout_available: checkout,
-    checkout_placeholder: checkout,
+    checkout_placeholder: checkout && !razorpay,
+    payment_provider: provider,
+    subscription,
+    soft_limit: softLimit,
     limits: { assets: limit, users: null, licenses: def.licenses },
     usage: { active_assets: active, users, licenses },
     warnings,
@@ -299,14 +372,7 @@ export function planView(): OrganisationPlan {
     features: featuresOf(plan.key),
     addons: [],
     api_requests_per_minute: def.api,
-    contract:
-      plan.contractStart || plan.contractEnd
-        ? {
-            start: plan.contractStart ?? null,
-            end: plan.contractEnd ?? null,
-            grace_ends_on: plan.graceEndsOn ?? null,
-          }
-        : null,
+    contract,
     includes: includes(plan.key),
     offers: (['free', 'starter', 'pro', 'enterprise'] as const).map((key) => ({
       key,
@@ -320,8 +386,187 @@ export function planView(): OrganisationPlan {
       api_requests_per_minute: DEFINITIONS[key].api,
       by_agreement: DEFINITIONS[key].byAgreement,
       checkout: key === 'starter' || key === 'pro',
+      prices: razorpay && (key === 'starter' || key === 'pro') ? pricesOf(plan, key) : null,
     })),
   };
+}
+
+const DAY = 86_400_000;
+const GRACE_DAYS = 7;
+
+/** A day from today (`YYYY-MM-DD`). */
+function dayFrom(days: number): string {
+  return new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+}
+
+function providerOf(plan: MockPlan): OrganisationPlan['payment_provider'] {
+  if (plan.noCheckout) return 'none';
+  return plan.provider ?? 'fake';
+}
+
+/** MOCK DATA: the Razorpay prices of a card plan (see `MOCK_PRICES`). */
+function pricesOf(plan: MockPlan, key: 'starter' | 'pro'): NonNullable<PlanOffer['prices']> {
+  const price = (interval: Interval) => {
+    const set = plan.razorpayPrices?.[key];
+    const amount = set && interval in set ? set[interval] : MOCK_PRICES[key][interval];
+    return amount === null || amount === undefined ? null : { amount, currency: 'INR' };
+  };
+  return { monthly: price('monthly'), yearly: price('yearly') };
+}
+
+/** The mock subscription id of the organisation's current card plan. */
+const CURRENT_SUBSCRIPTION = 'sub_EXAMPLEonly0001';
+/** MOCK: Razorpay's hosted page to update the payment method (an example address, not a real link). */
+const MOCK_UPDATE_URL = 'https://rzp.io/rzp/EXAMPLEonly';
+
+function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
+  const state = plan.subscription ?? 'paid';
+  if (state === 'none' || (plan.key !== 'starter' && plan.key !== 'pro')) return null;
+  const interval = plan.interval ?? 'monthly';
+  const base = {
+    provider: 'razorpay' as const,
+    subscription_id: CURRENT_SUBSCRIPTION,
+    plan: plan.key,
+    interval,
+  };
+  switch (state) {
+    case 'payment_failed':
+      return {
+        ...base,
+        status: 'pending',
+        payment_state: 'payment_failed',
+        current_period_end: dayFrom(0),
+        renews_on: dayFrom(0),
+        cancel_at_period_end: false,
+        update_payment_url: MOCK_UPDATE_URL,
+      };
+    case 'cancel_requested':
+      return {
+        ...base,
+        status: 'active',
+        payment_state: 'paid',
+        current_period_end: dayFrom(14),
+        renews_on: null,
+        cancel_at_period_end: true,
+        update_payment_url: null,
+      };
+    case 'cancelled':
+      return {
+        ...base,
+        status: 'cancelled',
+        payment_state: 'cancelled',
+        current_period_end: dayFrom(0),
+        renews_on: null,
+        cancel_at_period_end: true,
+        update_payment_url: null,
+      };
+    default:
+      return {
+        ...base,
+        status: 'active',
+        payment_state: 'paid',
+        current_period_end: dayFrom(14),
+        renews_on: dayFrom(14),
+        cancel_at_period_end: false,
+        update_payment_url: null,
+      };
+  }
+}
+
+/** The answer a Razorpay checkout starts with: a new mock subscription waiting for its payment. */
+function providerCheckout(
+  key: 'starter' | 'pro',
+  interval: Interval,
+  email: string | null,
+  name: string | null,
+): NonNullable<OrganisationPlan['checkout']> {
+  const state = load();
+  const n = (state.subscriptions ?? 1) + 1;
+  const subscriptionId = `sub_EXAMPLEonly${String(n).padStart(4, '0')}`;
+  save({
+    ...state,
+    subscriptions: n,
+    pending: { ...(state.pending ?? {}), [subscriptionId]: { plan: key, interval } },
+  });
+  return {
+    provider: 'razorpay',
+    // MOCK: an example key id; the real one comes from the API's settings, never from the code
+    key_id: 'rzp_EXAMPLEonlyKeyId',
+    subscription_id: subscriptionId,
+    plan: key,
+    interval,
+    name: 'Asset Tracker',
+    description: `${DEFINITIONS[key].name} plan, ${interval}`,
+    prefill: { name, email },
+    notes: { checkout_id: `chk_EXAMPLEonly${n}`, plan: key, interval },
+  };
+}
+
+/** The price check of a Razorpay checkout: `403` when the plan and interval have no price. */
+function unpriced(key: 'starter' | 'pro', interval: Interval): Response | null {
+  if (pricesOf(currentPlan(), key)[interval]) return null;
+  return problem(403, 'checkout-unavailable', 'Checkout not available', {
+    detail: 'Prices are not set yet, so this plan cannot be bought online yet.',
+  });
+}
+
+/** Verifies the three values of a payment; the pending subscription it paid for, or the `400`. */
+function verified(
+  body: Body | null,
+): { plan: 'starter' | 'pro'; interval: Interval; subscriptionId: string } | Response {
+  const subscriptionId = body?.razorpay_subscription_id;
+  const pending = typeof subscriptionId === 'string' ? load().pending?.[subscriptionId] : undefined;
+  if (
+    !pending ||
+    typeof body?.razorpay_payment_id !== 'string' ||
+    body.razorpay_signature !== mockSignature(String(subscriptionId))
+  ) {
+    return problem(400, 'payment-verification-failed', 'Payment could not be verified', {
+      detail:
+        'The payment could not be verified, so nothing was changed. If money was taken, it is refunded by Razorpay or we will sort it out: contact us.',
+    });
+  }
+  const state = load();
+  const rest = { ...(state.pending ?? {}) };
+  delete rest[String(subscriptionId)];
+  save({ ...state, pending: rest });
+  return { ...pending, subscriptionId: String(subscriptionId) };
+}
+
+function intervalOf(body: Body | null): Interval | Response {
+  const interval = body?.interval ?? 'monthly';
+  if (interval === 'monthly' || interval === 'yearly') return interval;
+  return problem(422, 'validation', 'Validation failed', {
+    errors: [{ pointer: '/interval', message: 'Choose monthly or yearly.', code: 'enum' }],
+  });
+}
+
+/** MOCK DATA: Razorpay's invoices of the current subscription (test-only amounts). */
+function mockInvoices(): Array<components['schemas']['PlanInvoice']> {
+  const plan = currentPlan();
+  const sub = cardSubscription(plan);
+  if (!sub || load().invoices === 'none') return [];
+  const amount = pricesOf(plan, sub.plan)[sub.interval]?.amount ?? 100;
+  const months = sub.interval === 'yearly' ? 12 : 1;
+  return [0, 1, 2].map((i) => {
+    const issued = new Date(Date.now() - (i * months * 30 + 16) * DAY);
+    const failed = i === 0 && sub.payment_state === 'payment_failed';
+    const day = issued.toISOString().slice(0, 10);
+    return {
+      id: `inv_EXAMPLEonly${i + 1}`,
+      subscription_id: sub.subscription_id,
+      status: failed ? 'issued' : 'paid',
+      amount,
+      amount_paid: failed ? 0 : amount,
+      currency: 'INR',
+      issued_at: issued.toISOString(),
+      paid_at: failed ? null : issued.toISOString(),
+      period_start: day,
+      period_end: new Date(issued.getTime() + months * 30 * DAY).toISOString().slice(0, 10),
+      // MOCK: an example address of Razorpay's hosted invoice page
+      url: `https://rzp.io/rzp/EXAMPLEonlyInvoice${i + 1}`,
+    };
+  });
 }
 
 /** `403 plan-limit-reached` when the plan allows no more active assets, else null. */
@@ -430,6 +675,31 @@ function secondFree(organisation: string): Response {
   });
 }
 
+/**
+ * A paid creation with Razorpay (ED-79): without the payment's values `202 payment_required`; with values that
+ * do not verify `400`; null once paid (the caller creates the organisation).
+ */
+function paymentOf(
+  body: Body | null,
+  plan: unknown,
+  email: string,
+  name: string | null,
+): Response | null {
+  const key = plan === 'pro' ? 'pro' : 'starter';
+  const interval = intervalOf(body);
+  if (typeof interval !== 'string') return interval;
+  if (typeof body?.razorpay_payment_id !== 'string') {
+    const noPrice = unpriced(key, interval);
+    if (noPrice) return noPrice;
+    return HttpResponse.json(
+      { status: 'payment_required', checkout: providerCheckout(key, interval, email, name) },
+      { status: 202 },
+    );
+  }
+  const paid = verified(body);
+  return paid instanceof Response ? paid : null;
+}
+
 /** Signed in: the session moves to the new (or joined) organisation, like a switch. */
 function switchTo(email: string, organisationName: string, status = 200): Response {
   const csrf = newId('csrf');
@@ -491,10 +761,92 @@ export const planHandlers: HttpHandler[] = [
         detail: 'Online checkout is not available for this organisation.',
       });
     }
+    if (providerOf(plan) === 'razorpay') {
+      // ED-79: nothing changes yet; the page opens Razorpay Checkout with `checkout`
+      const interval = intervalOf(body);
+      if (typeof interval !== 'string') return interval;
+      const noPrice = unpriced(key, interval);
+      if (noPrice) return noPrice;
+      const sub = cardSubscription(plan);
+      if (plan.key === key && sub?.payment_state === 'paid' && sub.interval === interval) {
+        return problem(409, 'conflict', 'Already on this plan', {
+          detail: 'Your organisation already pays for this plan.',
+        });
+      }
+      const session = loadState().session;
+      const user = session ? findUser(session.email) : undefined;
+      return HttpResponse.json({
+        ...planView(),
+        checkout: providerCheckout(
+          key,
+          interval,
+          session?.email ?? null,
+          user?.display_name ?? null,
+        ),
+      });
+    }
     if (plan.key === key) return problem(409, 'conflict', 'Already on this plan');
     const state = load();
     save({ ...state, plan: { key, payment: 'card' } });
     return HttpResponse.json(planView());
+  }),
+
+  // ED-79: Razorpay's three values after a payment; the plan changes once they verify
+  http.post('/v1/plan/checkout/confirm', async ({ request }) => {
+    const guard = requireSession(request, { mutation: true, permission: 'organisation:manage' });
+    if (!guard.ok) return guard.response;
+    const plan = currentPlan();
+    if (providerOf(plan) !== 'razorpay') {
+      return problem(403, 'checkout-unavailable', 'Checkout not available', {
+        detail: 'Online checkout with Razorpay is not available for this organisation.',
+      });
+    }
+    const paid = verified(await readBody(request));
+    if (paid instanceof Response) return paid;
+    const { assetsInUse, razorpayPrices, softLimit } = plan;
+    save({
+      ...load(),
+      plan: {
+        key: paid.plan,
+        payment: 'card',
+        provider: 'razorpay',
+        interval: paid.interval,
+        subscription: 'paid',
+        ...(assetsInUse === undefined ? {} : { assetsInUse }),
+        ...(razorpayPrices ? { razorpayPrices } : {}),
+        ...(softLimit ? { softLimit } : {}),
+      },
+    });
+    return HttpResponse.json(planView());
+  }),
+
+  http.post('/v1/plan/subscription/cancel', ({ request }) => {
+    const guard = requireSession(request, { mutation: true, permission: 'organisation:manage' });
+    if (!guard.ok) return guard.response;
+    const plan = currentPlan();
+    if (providerOf(plan) !== 'razorpay') {
+      return problem(404, 'not-found', 'Not found', { detail: 'There is no card subscription.' });
+    }
+    const sub = cardSubscription(plan);
+    if (!sub || sub.cancel_at_period_end || sub.payment_state === 'cancelled') {
+      return problem(409, 'conflict', 'Nothing to cancel', {
+        detail: 'The subscription is already cancelled.',
+      });
+    }
+    save({ ...load(), plan: { ...plan, subscription: 'cancel_requested' } });
+    return HttpResponse.json(planView());
+  }),
+
+  http.get('/v1/plan/invoices', ({ request }) => {
+    const guard = requireSession(request, { permission: 'organisation:manage' });
+    if (!guard.ok) return guard.response;
+    if (providerOf(currentPlan()) !== 'razorpay') return HttpResponse.json({ data: [] });
+    if (load().invoices === 'error') {
+      return problem(502, 'payment-provider-error', 'Payment provider not reachable', {
+        detail: 'Razorpay did not answer. Try again in a moment.',
+      });
+    }
+    return HttpResponse.json({ data: mockInvoices() });
   }),
 
   // ED-77: at the limit, adding active assets is refused before the registry sees the request
@@ -657,6 +1009,11 @@ export const planHandlers: HttpHandler[] = [
     }
     const name = nameOf(body, load().secondName ?? SECOND_ORGANISATION);
     if (typeof name !== 'string') return name;
+    if (providerOf(currentPlan()) === 'razorpay') {
+      // ED-79: 202 first (nothing created); the same call with the payment's three values creates
+      const paid = paymentOf(body, body.plan, SIGNUP_EMAIL, 'Ana Silva');
+      if (paid) return paid;
+    }
     return createOrganisation(String(body.token), name);
   }),
 
@@ -696,6 +1053,11 @@ export const planHandlers: HttpHandler[] = [
       save({ ...state, inAppFreeUsed: true });
     } else if (currentPlan().noCheckout) {
       return problem(403, 'checkout-unavailable', 'Checkout unavailable');
+    } else if (providerOf(currentPlan()) === 'razorpay') {
+      // ED-79: 202 first (nothing created); the same call with the payment's three values creates
+      const email = loadState().session!.email;
+      const paid = paymentOf(body, plan, email, findUser(email)?.display_name ?? null);
+      if (paid) return paid;
     }
     markNewOrganisation(name);
     return switchTo(loadState().session!.email, name, 201);

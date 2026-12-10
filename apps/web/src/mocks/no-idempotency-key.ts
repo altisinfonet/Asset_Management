@@ -12,6 +12,8 @@ import { problem } from './http';
  */
 export const NO_IDEMPOTENCY_KEY_ROUTES = [
   'POST /v1/api-keys',
+  // ED-79: called by Razorpay only (never by the web); the API refuses a key there too
+  'POST /v1/billing/razorpay/webhook',
   'POST /v1/integrations/snipeit/test',
   'POST /v1/webhooks',
   'POST /v1/webhooks/:id/rotate-secret',

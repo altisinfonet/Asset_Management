@@ -158,6 +158,9 @@ export const operatorMessages = {
         resend_invitation: 'Resend owner invitation',
         suspend: 'Suspend organisation',
         reactivate: 'Reactivate organisation',
+        // ED-79: written by the system when Razorpay reports a payment (subject `razorpay`)
+        plan_checkout: 'Plan paid by card',
+        plan_payment: 'Plan payment changed',
       },
       none: '-',
     },

@@ -11,6 +11,15 @@
  * NOT yet restrict scripts: the export emits per-page inline bootstrap scripts, so a script policy needs
  * per-page hashes (deferred, see docs/engineering/security-review-2026-12.md). Camera scanning (ED-57) needs
  * `camera=(self)`.
+ *
+ * Razorpay Checkout (ED-79, plan decision 33): the plan page and paid sign-up load
+ * https://checkout.razorpay.com/v1/checkout.js, which renders its checkout in an iframe from
+ * https://api.razorpay.com and may open popups (3-D Secure, UPI apps) that report back to their opener.
+ * So `payment=(self "https://api.razorpay.com")` lets Razorpay's frame use the Payment Request API, and
+ * `Cross-Origin-Opener-Policy: same-origin-allow-popups` keeps the opener of the popups this page opens
+ * (`same-origin` severed it and the payment never completed). When SR-16 adds a script policy, it must allow
+ * Razorpay: `script-src https://checkout.razorpay.com`, `frame-src https://api.razorpay.com` and
+ * `connect-src https://lumberjack.razorpay.com` (Razorpay's telemetry), besides the app's own sources.
  */
 export const EDGE_CSP = [
   "frame-ancestors 'none'",
@@ -25,8 +34,9 @@ export const EDGE_SECURITY_HEADERS = Object.freeze({
   'x-frame-options': 'DENY',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
-  'permissions-policy': 'camera=(self), microphone=(), geolocation=(), payment=()',
-  'cross-origin-opener-policy': 'same-origin',
+  'permissions-policy':
+    'camera=(self), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com")',
+  'cross-origin-opener-policy': 'same-origin-allow-popups',
 });
 
 /**

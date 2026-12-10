@@ -11,14 +11,26 @@ import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n';
 import { toUiError } from '@/lib/api';
 import { errorCode, isStatus } from '@/lib/auth/messages';
+import { uiErrorText } from '@/lib/error-text';
 import type { CardPlan, CreateOrganisationStep, OpenInvitation } from '@/lib/plan/api';
+import { CheckoutLoadError } from '@/lib/plan/razorpay-checkout';
+
+/** Refusals of a paid creation whose own words (`detail`) say what to do (ED-79). */
+const PAYMENT_PROBLEMS: readonly string[] = [
+  'payment-verification-failed',
+  'payment-provider-error',
+  'checkout-unavailable',
+];
 
 /** What the step does; the page (sign-up link) and the user menu (signed in) each bring their own. */
 export interface CreateOrganisationActions {
   /** Creates the organisation on Free; resolves once the caller is on its way there. */
   create: (organisationName: string) => Promise<void>;
-  /** The placeholder checkout of a paid plan. */
-  checkout: (organisationName: string, plan: CardPlan) => Promise<void>;
+  /**
+   * A paid plan: the placeholder checkout of the fake provider, or Razorpay Checkout first (ED-79).
+   * `dismissed`: the person closed the payment page, nothing was created.
+   */
+  checkout: (organisationName: string, plan: CardPlan) => Promise<void | 'dismissed'>;
   join: (invitation: OpenInvitation) => Promise<void>;
 }
 
@@ -61,7 +73,8 @@ function refusalOf(err: unknown, fallbackName: string): Refusal | null {
  * the same step in the user menu's "Create an organisation". The organisations that invited the email
  * come first, each with Join, so an invited person joins instead of creating a duplicate; then the
  * organisation's name. One Free organisation per person (decision 30): a second one is refused, and
- * the person chooses a paid plan (the placeholder checkout) for it. There is no customer
+ * the person chooses a paid plan for it: Razorpay Checkout (ED-79), or the placeholder checkout of the fake
+ * provider in development. There is no customer
  * request for approval (founder decision 2026-12-10); an exception is the operator creating the
  * organisation by hand.
  */
@@ -81,6 +94,8 @@ export function CreateOrganisationStepView({
   const [leaving, setLeaving] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [invitations, setInvitations] = useState(step.invitations);
+  /** The payment page of a paid plan was closed without paying (ED-79). */
+  const [notPaid, setNotPaid] = useState(false);
 
   const fail = (err: unknown, organisation: string) => {
     const refused = refusalOf(err, organisation);
@@ -92,6 +107,11 @@ export function CreateOrganisationStepView({
     const ui = toUiError(err);
     if (isStatus(err, 429)) {
       setFormError({ message: t('signup.errors.tooManyOrganisations'), requestId: ui.requestId });
+    } else if (err instanceof CheckoutLoadError) {
+      setFormError({ message: t('plan.checkout.loadFailed') });
+    } else if (ui.code && PAYMENT_PROBLEMS.includes(ui.code)) {
+      // the payment was not verified, Razorpay did not answer, or the plan has no price yet: the API says which
+      setFormError({ message: uiErrorText(t, ui), requestId: ui.requestId });
     } else if (
       isStatus(err, 422) &&
       ui.fieldErrors.some((f) => f.pointer === '/organisation_name')
@@ -158,12 +178,21 @@ export function CreateOrganisationStepView({
         disabled={disabled}
         heading={Heading}
         error={formError}
-        onCheckout={(plan) =>
-          void run(plan, refusal.organisation, () => actions.checkout(refusal.organisation, plan))
-        }
+        notPaid={notPaid}
+        onCheckout={(plan) => {
+          setNotPaid(false);
+          void run(plan, refusal.organisation, async () => {
+            if ((await actions.checkout(refusal.organisation, plan)) !== 'dismissed')
+              return 'leave';
+            // the payment page was closed: nothing was created, the person stays on this step
+            setNotPaid(true);
+            return 'stay';
+          });
+        }}
         onBack={() => {
           setRefusal(null);
           setFormError(null);
+          setNotPaid(false);
         }}
       />
     );
@@ -264,6 +293,7 @@ function SecondFree({
   disabled,
   heading: Heading,
   error,
+  notPaid,
   onCheckout,
   onBack,
 }: {
@@ -272,6 +302,7 @@ function SecondFree({
   disabled: boolean;
   heading: 'h2' | 'h3';
   error: { message: string; requestId?: string } | null;
+  notPaid: boolean;
   onCheckout: (plan: CardPlan) => void;
   onBack: () => void;
 }) {
@@ -296,7 +327,7 @@ function SecondFree({
       {refusal.checkoutAvailable ? (
         <div className="flex flex-col gap-2">
           <p className="text-base font-semibold text-text">{t('signup.second.paid')}</p>
-          <Banner tone="info">{t('plan.placeholder')}</Banner>
+          <p className="text-sm text-muted">{t('signup.second.payNote')}</p>
           <div className="flex flex-wrap gap-2">
             {PAID.map((p) => (
               <Button
@@ -311,6 +342,11 @@ function SecondFree({
             ))}
           </div>
         </div>
+      ) : null}
+      {notPaid ? (
+        <Banner tone="info">
+          <span data-testid="signup-not-paid">{t('signup.second.notPaid')}</span>
+        </Banner>
       ) : null}
       <FormError message={error?.message} requestId={error?.requestId} />
       <div>

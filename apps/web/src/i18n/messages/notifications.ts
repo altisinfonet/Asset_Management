@@ -84,6 +84,7 @@ export const notificationsMessages = {
       webhook_endpoint_paused: 'Webhook paused',
       license_expiring: 'Licence expiring',
       asset_warranty_expiring: 'Warranty ending',
+      plan_payment_failed: 'Plan payment failed',
     },
   },
 } as const;

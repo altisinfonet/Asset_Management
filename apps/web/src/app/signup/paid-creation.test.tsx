@@ -1,0 +1,164 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CreateOrganisationDialog } from '@/components/app-shell/create-organisation-dialog';
+import { MOCK_ACCOUNTS, MOCK_SIGNUP_TOKENS } from '@/mocks/fixtures';
+import { MOCK_RAZORPAY_KEY } from '@/mocks/razorpay';
+import { server } from '@/mocks/server';
+import { findUser, loadState } from '@/mocks/state';
+import { resetRouter } from '@/test/navigation';
+import { renderApp, seedSession } from '@/test/render';
+import { VerifyScreen } from './verify/verify-screen';
+
+vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
+
+/**
+ * Paid creation with Razorpay (ED-79): the first call answers `202 payment_required` and creates nothing;
+ * the checkout (the mock's stand-in) pays and the SAME call is sent again with Razorpay's three values.
+ */
+function razorpay(extra: Record<string, unknown> = {}) {
+  window.localStorage.setItem(
+    'at-mock-plan',
+    JSON.stringify({ plan: { key: 'pro', provider: 'razorpay' }, ...extra }),
+  );
+}
+
+/** Records the bodies of the creating call, to see the second one repeat the first with the payment. */
+function recordBodies(path: string): Array<Record<string, unknown>> {
+  const bodies: Array<Record<string, unknown>> = [];
+  server.events.on('request:start', ({ request }) => {
+    if (request.method === 'POST' && new URL(request.url).pathname === path) {
+      void request
+        .clone()
+        .json()
+        .then((b: Record<string, unknown>) => bodies.push(b));
+    }
+  });
+  return bodies;
+}
+
+async function secondFreeStep() {
+  window.history.pushState({}, '', `/signup/verify/?token=${MOCK_SIGNUP_TOKENS.second}`);
+  renderApp(<VerifyScreen />);
+  await userEvent.type(await screen.findByLabelText(/^Organisation name/), 'Hillside Primary');
+  await userEvent.click(screen.getByRole('button', { name: 'Create organisation' }));
+  expect(
+    await screen.findByRole('heading', { name: 'You already have a Free organisation' }),
+  ).toBeVisible();
+}
+
+describe('sign-up: a paid organisation with Razorpay (ED-79)', () => {
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.clear();
+    server.events.removeAllListeners();
+  });
+
+  it('202 opens the checkout, then the same request with the three values creates it and signs in', async () => {
+    razorpay();
+    const bodies = recordBodies('/v1/signup/checkout');
+    await secondFreeStep();
+    expect(screen.queryByText(/Placeholder checkout/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Create on Pro' }));
+    await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).toEqual({
+      token: MOCK_SIGNUP_TOKENS.second,
+      plan: 'pro',
+      organisation_name: 'Hillside Primary',
+    });
+    expect(bodies[1]).toMatchObject({
+      ...bodies[0],
+      razorpay_payment_id: expect.stringMatching(/^pay_EXAMPLEonly/),
+      razorpay_subscription_id: expect.stringMatching(/^sub_EXAMPLEonly/),
+      razorpay_signature: expect.any(String),
+    });
+  });
+
+  it('closing the payment page stays on the step with a note; nothing is created', async () => {
+    razorpay();
+    window.localStorage.setItem(MOCK_RAZORPAY_KEY, 'dismiss');
+    await secondFreeStep();
+    await userEvent.click(screen.getByRole('button', { name: 'Create on Starter' }));
+    expect(await screen.findByTestId('signup-not-paid')).toHaveTextContent(
+      'The payment page was closed. Nothing was paid and nothing was created.',
+    );
+    expect(loadState().session).toBeFalsy();
+    expect(screen.getByRole('button', { name: 'Create on Starter' })).toBeEnabled();
+  });
+
+  it('a payment that does not verify shows the API detail', async () => {
+    razorpay();
+    window.localStorage.setItem(MOCK_RAZORPAY_KEY, 'bad-signature');
+    await secondFreeStep();
+    await userEvent.click(screen.getByRole('button', { name: 'Create on Pro' }));
+    expect(
+      await screen.findByText(/The payment could not be verified, so nothing was changed\./),
+    ).toBeVisible();
+    expect(loadState().session).toBeFalsy();
+  });
+});
+
+describe('Create an organisation in the user menu with Razorpay (ED-79)', () => {
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    server.events.removeAllListeners();
+  });
+
+  it('pays, then the same request creates it and switches there', async () => {
+    razorpay({ inAppFreeUsed: true });
+    seedSession(MOCK_ACCOUNTS.owner);
+    const bodies = recordBodies('/v1/auth/new-organisation');
+    const reload = vi.fn();
+    renderApp(<CreateOrganisationDialog open onOpenChange={() => undefined} reload={reload} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Create an organisation' });
+    await userEvent.type(await within(dialog).findByLabelText(/^Organisation name/), 'Third Site');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create organisation' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Create on Starter' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(findUser(MOCK_ACCOUNTS.owner)?.tenantName).toBe('Third Site');
+    // the Free attempt, the 202, then the paid repeat
+    expect(bodies.map((b) => [b.plan ?? 'free', 'razorpay_signature' in b])).toEqual([
+      ['free', false],
+      ['starter', false],
+      ['starter', true],
+    ]);
+  });
+
+  it('a closed payment page leaves the dialog with a note', async () => {
+    razorpay({ inAppFreeUsed: true });
+    window.localStorage.setItem(MOCK_RAZORPAY_KEY, 'dismiss');
+    seedSession(MOCK_ACCOUNTS.owner);
+    const reload = vi.fn();
+    renderApp(<CreateOrganisationDialog open onOpenChange={() => undefined} reload={reload} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Create an organisation' });
+    await userEvent.type(await within(dialog).findByLabelText(/^Organisation name/), 'Third Site');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create organisation' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Create on Pro' }));
+    expect(await within(dialog).findByTestId('signup-not-paid')).toBeVisible();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('without Razorpay (the fake provider) the first 201 is the answer: no checkout', async () => {
+    window.localStorage.setItem('at-mock-plan', JSON.stringify({ inAppFreeUsed: true }));
+    seedSession(MOCK_ACCOUNTS.owner);
+    let paidRepeat = false;
+    server.use(
+      http.post('/v1/auth/new-organisation', async ({ request }) => {
+        if ('razorpay_signature' in ((await request.clone().json()) as object)) paidRepeat = true;
+        return undefined;
+      }),
+    );
+    const reload = vi.fn();
+    renderApp(<CreateOrganisationDialog open onOpenChange={() => undefined} reload={reload} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Create an organisation' });
+    await userEvent.type(await within(dialog).findByLabelText(/^Organisation name/), 'Fourth Site');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create organisation' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Create on Pro' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(paidRepeat).toBe(false);
+  });
+});

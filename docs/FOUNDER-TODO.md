@@ -1,7 +1,7 @@
 # What I need from you (founder to-do list)
 
-Everything only you can do: accounts, money, legal texts, pictures, decisions and phone tests. Updated 2026-12-09
-(released: v0.5.6, every M5 feature; M6 started). Grouped by **when it is needed**. Tick a box when it is done and tell me; anything
+Everything only you can do: accounts, money, legal texts, pictures, decisions and phone tests. Updated 2026-12-10
+(released: v0.6.2; Razorpay payments built in test mode, unreleased 0.6.3). Grouped by **when it is needed**. Tick a box when it is done and tell me; anything
 that ends in "send me" is a link or a file I put into the app.
 
 The details behind each item are in [05_backlog.md](05_backlog.md) (the F-numbers), in
@@ -133,15 +133,32 @@ The lawyer and the pictures take the longest.
 - [ ] **Decide** whether to get a security review before partners put real data in (F-29). Decision only. The internal review (2026-12, M4-SHA-04) **recommends yes**: a 3-5 day external test of the staging Cloud stack before the first partner's data, see [security-review-2026-12.md](engineering/security-review-2026-12.md) section 6, which also lists three smaller founder items (SR-14, SR-15, SR-17).
 - [ ] **Business insurance** (cyber / tech E&O, F-28): before partner data is on the beta.
 - [x] **Payment provider** (F-17): **Razorpay**, decided 2026-12-10 (plan decision 33).
-- [ ] **Razorpay business account** in the company's name: complete its verification (company documents, PAN, GSTIN,
-      bank account), ask for **Subscriptions** (and **international cards** if customers abroad should pay by card), then
-      give us test-mode access. The plans already run on a pretend provider; Razorpay replaces it.
+- [ ] **Razorpay business account** in the company's name: complete its verification (KYC: company documents, PAN,
+      GSTIN, bank account) and ask for **Subscriptions** (and **international cards** if customers abroad should pay by
+      card; ED-79 question 7).
+- [x] **Razorpay test keys**: done; the payments are built on them (ED-79, unreleased 0.6.3) and the live check passed
+      17 of 17 on 2026-12-10.
+- [ ] **Try the payments in test mode**: the [M6 checklist](acceptance/m6-checklist.md), "Razorpay test mode" (about an
+      hour: a test webhook, test plans with 1.00 INR test amounts, test cards and UPI ids). Then confirm the ED-79
+      defaults (a "yes" is enough): no proration on Change plan (refund by hand on request), 7 days of grace after a
+      failed payment, the soft limit (30 days, 20 % over) on paid card plans, paid but unfinished sign-ups checked once a
+      week in the Razorpay dashboard, subscriptions of 10 years.
+- [ ] **GST settings in Razorpay** (ED-79 question 4): complete the GSTIN and tax settings in the dashboard before live
+      mode, so Razorpay's invoices carry GST. Ask your accountant which GST rate applies.
+- [ ] **Live mode** (after the KYC, the GST settings and the prices): generate the **live keys** and set up the **live
+      webhook** (`https://<api host>/v1/billing/razorpay/webhook`, the events and a secret; I give you the exact steps,
+      [engineering/razorpay.md](engineering/razorpay.md)); the key secret and the webhook secret go into the Cloud's
+      secret store, never a chat or an email.
+- [ ] **Plans with the decided prices**: once the prices are decided (F-23, section 5), tell me the monthly and yearly
+      amounts of Starter and Pro; I run `billing:razorpay-sync-plans` in live mode and set the plans. Until then the
+      page says **Prices are not set yet**.
 
 ## 5. Later (M5-M6, the Cloud launch)
 
 - [ ] **Which features are in which plan** (Free 250 / Starter 500 / Pro 2,500 / Enterprise): I bring you a proposal
       with the M6 plans work (ED-77); confirm or change it.
-- [ ] **Pricing**: ask the beta partners what they would pay, then decide (F-23).
+- [ ] **Pricing**: ask the beta partners what they would pay, then decide (F-23): Starter and Pro, monthly and yearly,
+      in rupees. Razorpay's plans are made from them (section 4, "Plans with the decided prices").
 - [ ] **npm organisation** `@assettracker` (free for public packages) and the docs-site hosting, at launch (ED-76).
 - [ ] **Turn on public sign-up** at launch (it stays off in production until you say so).
 - [ ] **SSO vendor** (WorkOS or another) for SAML / SCIM: evaluate in M5, sign in M6 (F-18).

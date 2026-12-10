@@ -2,6 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { LIST_LAYOUT_KEY } from '@/lib/registry/asset-view';
+import { setCheckoutOpener } from '@/lib/plan/razorpay-checkout';
+import { mockRazorpayOpener } from '@/mocks/razorpay';
 import { server } from '@/mocks/server';
 import { resetMockState } from '@/mocks/state';
 
@@ -13,7 +15,11 @@ configure({ asyncUtilTimeout: 5000 });
 
 // Mock API for every test (MSW, handlers derived from docs/engineering/openapi.yaml). Tests that
 // need a different answer override it with `server.use(...)`; state resets after each test.
-beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: 'bypass' });
+  // ED-79: Razorpay Checkout is the mock's stand-in in every test; nothing loads razorpay.com
+  setCheckoutOpener(mockRazorpayOpener);
+});
 afterEach(() => {
   server.resetHandlers();
   resetMockState();

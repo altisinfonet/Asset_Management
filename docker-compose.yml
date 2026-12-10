@@ -64,6 +64,21 @@ x-api-env: &api-env
   PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
   PLAN_GRACE_DAYS: ${PLAN_GRACE_DAYS:-14}
   PLAN_REMINDER_DAYS: ${PLAN_REMINDER_DAYS:-30,7}
+  # ED-79: Razorpay (PAYMENT_PROVIDER=razorpay; docs/engineering/razorpay.md). Empty here: set them in .env (never
+  # committed); in production give the two secrets as files (RAZORPAY_KEY_SECRET_FILE, RAZORPAY_WEBHOOK_SECRET_FILE).
+  # The RAZORPAY_PLAN_* ids come from `cli billing:razorpay-sync-plans`; empty = that plan has no price yet.
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  RAZORPAY_API_BASE_URL: ${RAZORPAY_API_BASE_URL:-https://api.razorpay.com}
+  RAZORPAY_PLAN_STARTER_MONTHLY: ${RAZORPAY_PLAN_STARTER_MONTHLY:-}
+  RAZORPAY_PLAN_STARTER_YEARLY: ${RAZORPAY_PLAN_STARTER_YEARLY:-}
+  RAZORPAY_PLAN_PRO_MONTHLY: ${RAZORPAY_PLAN_PRO_MONTHLY:-}
+  RAZORPAY_PLAN_PRO_YEARLY: ${RAZORPAY_PLAN_PRO_YEARLY:-}
+  # A card plan's grace after a failed renewal; the soft asset limit of paid card plans (days, per cent; 0 days = hard).
+  BILLING_PAYMENT_GRACE_DAYS: ${BILLING_PAYMENT_GRACE_DAYS:-7}
+  PLAN_SOFT_LIMIT_DAYS: ${PLAN_SOFT_LIMIT_DAYS:-30}
+  PLAN_SOFT_LIMIT_PERCENT: ${PLAN_SOFT_LIMIT_PERCENT:-20}
   # ED-78: public self-service sign-up (/signup on the web). On in this dev stack; off by default in production until
   # the launch. Daily limits per address and per email (refusals in the security log).
   SIGNUP_ENABLED: ${SIGNUP_ENABLED:-true}

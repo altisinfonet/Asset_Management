@@ -21,6 +21,18 @@ describe('edge security headers (SR-11)', () => {
     expect(EDGE_SECURITY_HEADERS['permissions-policy']).toContain('camera=(self)');
   });
 
+  it("let Razorpay Checkout work (ED-79): its payment frame, and its popups' opener", () => {
+    const policy = EDGE_SECURITY_HEADERS['permissions-policy'];
+    expect(policy).toContain('payment=(self "https://api.razorpay.com")');
+    expect(policy).not.toContain('payment=()');
+    // the rest stays off
+    expect(policy).toContain('microphone=()');
+    expect(policy).toContain('geolocation=()');
+    expect(EDGE_SECURITY_HEADERS['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
+    // still no framing of the app itself
+    expect(EDGE_CSP).toContain("frame-ancestors 'none'");
+  });
+
   describe('the static server', () => {
     let root: string;
     let server: ReturnType<typeof createStaticServer>;

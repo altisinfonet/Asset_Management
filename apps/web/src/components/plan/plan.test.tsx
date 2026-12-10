@@ -80,9 +80,12 @@ describe('plan helpers (ED-77)', () => {
           'limits',
           'name',
           'price',
+          'prices',
         ].sort(),
       );
       expect(o.price).toBeNull();
+      // the fake provider has no Razorpay prices (ED-79)
+      expect(o.prices).toBeNull();
     }
     expect(offers.free).toMatchObject({
       features: { location_scoping: false, saml: false },

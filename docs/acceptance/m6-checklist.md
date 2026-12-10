@@ -86,3 +86,76 @@ The recommendations are built; say yes or change them: which features are in whi
 the design partners and existing organisations (2), hard or soft limit on paid plans (3), audit retention per plan (4), grace and
 reminders (5), the Pro trial (6), no prices shown until you decide them, F-23 (8); a CAPTCHA (ED-78 question 1), the daily limits (2), disposable domains (3), mail to
 the operators about approvals (4), `SIGNUP_ENABLED` at the launch (5).
+
+## Razorpay test mode (0.6.3)
+
+Card plans paid through Razorpay (M6-BILL-01, M6-BILL-03; ED-79; runbook
+[razorpay.md](../engineering/razorpay.md); user guide [21](../guides/21-plans-and-billing.md), "Paying with Razorpay").
+About 60 minutes. Everything here is in Razorpay's **Test mode**: no real money moves, and the test cards and UPI ids
+work only there.
+
+- Written for **version 0.6.3** (unreleased). Before release (AUDIT B.79) the API suite ran against a fake Razorpay
+  directly and through PgBouncer, and the opt-in live check passed 17 of 17 against your test account on 2026-12-10.
+- Never paste a key or secret into a chat, an issue or a committed file: only into `.env` (not committed) or a
+  secret file.
+
+### Set up (once)
+
+1. **Razorpay dashboard, Test mode** (the switch at the top). **Account & Settings > API keys**: generate a test key.
+   The key id is public; the **key secret** is shown once: keep it in your password manager.
+2. **A public address for the webhook.** Razorpay must reach the API from the internet: use the staging Cloud host, or
+   a tunnel to your local API (port 3000, for example Cloudflare Tunnel or ngrok). The webhook URL is
+   `https://<api host>/v1/billing/razorpay/webhook`.
+3. **Dashboard > Account & Settings > Webhooks > Add new webhook**: the URL above; a **secret** you make up (a long
+   random string; keep it); tick these events: `subscription.authenticated`, `subscription.activated`,
+   `subscription.charged`, `subscription.pending`, `subscription.halted`, `subscription.cancelled`,
+   `subscription.completed`, `subscription.paused`, `subscription.resumed`, `subscription.updated`, `payment.failed`.
+   Save.
+4. In `.env` (next to `docker-compose.yml`): `PAYMENT_PROVIDER=razorpay`, `RAZORPAY_KEY_ID=` the test key id,
+   `RAZORPAY_KEY_SECRET=` the key secret, `RAZORPAY_WEBHOOK_SECRET=` the webhook secret. Then
+   `docker compose up -d api worker scheduler`.
+5. **Test plans** with clearly test-only amounts (these are **not prices**; prices are F-23). First a dry run:
+   `docker compose run --rm --entrypoint node scheduler dist/cli/main.js billing:razorpay-sync-plans --starter-monthly 100 --starter-yearly 200 --pro-monthly 300 --pro-yearly 400 --dry-run`,
+   then the same without `--dry-run`. It prints four `RAZORPAY_PLAN_*=...` lines: put them in `.env`, then
+   `docker compose up -d api worker scheduler` again. (100 paise = 1.00 INR.)
+
+**Razorpay's test details** (from [test card details](https://razorpay.com/docs/payments/payments/test-card-details/)
+and [test UPI details](https://razorpay.com/docs/payments/payments/test-upi-details/); check the current list on those
+pages, Razorpay changes it): any future expiry date and any CVV; on Razorpay's test bank page an OTP of 4 to 10 digits
+succeeds, fewer than 4 fails. For subscriptions Razorpay lists the domestic Visa `4718 6091 0820 4366`; failure cards
+such as Visa `4100 2800 0006 0003` (`card_declined`) or `4100 2800 0008 0001` (`insufficient_fund`); UPI ids
+`success@razorpay` and `failure@razorpay`. Test-mode card tokens last only 3 days, so a renewal can only be tested
+within that time.
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do this | Expected | OK / Not OK |
+| --- | ------- | -------- | ----------- |
+| R1  | Sign in as `owner@acme.example`. Operator console, **Plan** on Acme: **Free**, **None**, **Save plan**. As the owner open **Settings > Plan and billing** | **Change plan** has **Billing period** **Monthly** / **Yearly**; Starter and Pro show the test amounts ("... a month" with 1.00 INR for Starter, and so on); no placeholder notice | |
+| R2  | In `.env` remove `RAZORPAY_PLAN_PRO_YEARLY`, `docker compose up -d api`, choose **Yearly** | Pro says **Prices are not set yet** and cannot be bought. Put the line back and restart | |
+| R3  | **Monthly**, **Upgrade to Starter** | The note "Changing plan starts a new subscription today; the unused days of the current one are not refunded."; Razorpay Checkout opens with **Asset Tracker**, "Starter plan, monthly", your name and email | |
+| R4  | Close Razorpay's window | "The payment page was closed. Nothing was paid and your plan has not changed."; still Free | |
+| R5  | **Upgrade to Starter** again; pay by card `4718 6091 0820 4366`, a future date, any CVV; on the test bank page an OTP of 4+ digits, **Success** | "You are now on the Starter plan."; **Paid by card**; **Card subscription**: **Paid**, **Renews on** a month from today. Razorpay dashboard > Subscriptions: the subscription **Active** | |
+| R6  | Organisation audit log (**Settings > Audit log**); operator console audit log | `plan.changed` (provider razorpay, cause checkout); `operator.organisation.plan_checkout` by `razorpay` | |
+| R7  | **Invoices** > **Show invoices** | One invoice, **Paid**, the test amount; **View** opens Razorpay's invoice page in a new tab | |
+| R8  | Operator console, **Plan** on Acme | **Razorpay subscription**: the subscription, **Status at Razorpay** active, Starter monthly, the period end, **Payment verified**; read-only ("Change or refund it on the Razorpay dashboard.") | |
+| R9  | UPI: as a Globex Administrator (Globex on Free first, as in R1), **Upgrade to Starter**, pay with UPI id `success@razorpay` | As R5, by UPI | |
+| R10 | Failed payment: on another Free organisation, **Upgrade to Starter**, card `4100 2800 0006 0003`, then **Failure** on the test page; then UPI `failure@razorpay` | Razorpay says the payment failed; our page keeps the plan unchanged (Free); nothing in the audit logs | |
+| R11 | Failed renewal: Razorpay dashboard, Acme's subscription; if the dashboard offers to make the next charge fail in test mode use it, otherwise skip to R13 (the e2e suite covers it) | Within a minute: **Card subscription** **Payment failed** with **Update the payment method** (opens Razorpay); a banner "The last payment for your plan failed. Your plan keeps working until <7 days>..."; Mailpit: "Plan payment failed" to the Administrators; audit `plan.payment_failed` | |
+| R12 | **Update the payment method**, pay with the success card | **Paid** again, the banner gone; operator audit `operator.organisation.plan_payment` (recovered) | |
+| R13 | **Change plan**: **Upgrade to Pro**, **Yearly**, pay with the success card | "You are now on the Pro plan."; **Card subscription** Pro yearly; Razorpay dashboard: the old Starter subscription **Cancelled**, the new one **Active**; no refund of the unused days | |
+| R14 | **Cancel subscription**, confirm | "The subscription is cancelled. Your plan stays until the end of the paid period."; **Ends on** the period end; Razorpay dashboard: cancel at cycle end; audit `plan.subscription_cancelled` | |
+| R15 | Sign-up on a paid plan: sign up with `you+5@example.com`, confirm the link and the password; create `Paid School`; when it says **You already have a Free organisation** (or by signing in as an existing owner and **Create an organisation**), **Create on Starter** | "Choosing a plan opens the payment page..."; Razorpay Checkout opens; close it: "Nothing was paid and nothing was created."; again, pay with the success card: the organisation is created on **Starter**, **Paid by card**, you are signed in (or switched) | |
+| R16 | Webhook signature: `curl -i -X POST https://<api host>/v1/billing/razorpay/webhook -H "Content-Type: application/json" -H "X-Razorpay-Signature: 00" -d "{}"` | `400`, "The payment could not be verified, so nothing was changed. ..."; nothing changes | |
+| R17 | Webhook replay: Razorpay dashboard > Webhooks > your webhook: the deliveries are `200`. If a delivery can be resent, resend one. Then `docker compose exec postgres psql -U postgres -d app -c "select event, outcome, received_at from identity.billing_event order by received_at desc limit 20"` | Each event once; a resent one changes nothing (no second audit entry) | |
+| R18 | Optional (the e2e suite covers it, B.79): soft limit. On an organisation on Starter paid by card (R9's Globex), import a CSV that takes it past 500 active assets (for example 510) | Over 500: adding still works, with "Your organisation is over the 500 active assets of the Starter plan. You can add up to 600 until <date>; ..."; at 600 refused | |
+| R19 | Clean up: Razorpay dashboard, cancel the test subscriptions left; in `.env` set `PAYMENT_PROVIDER=fake` (or remove the Razorpay lines) and restart | Back to the placeholder checkout | |
+
+### Founder decisions to take (ED-79)
+
+The recommendations are built; say yes or change them: prices and running the sync in live mode (question 1), no
+proration on Change plan (2), 7 days of grace after a failed payment (3), the GST settings in Razorpay before live mode
+(4), paid but unfinished sign-ups checked weekly in the dashboard (5), the soft-limit numbers 30 days and 20 % (6),
+international cards and UPI AutoPay limits (7), 10-year subscriptions (8).

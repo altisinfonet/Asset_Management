@@ -1,6 +1,7 @@
 import type { components } from '@assettracker/api-client';
 import {
   Boxes,
+  CreditCard,
   DatabaseBackup,
   FileDown,
   KeyRound,
@@ -141,6 +142,8 @@ const TYPES: Record<string, TypeInfo> = {
     icon: ShieldAlert,
     label: 'notifications.types.asset_warranty_expiring',
   },
+  // ED-79: a renewal of the Razorpay subscription failed (the API links to /settings/plan)
+  'plan.payment_failed': { icon: CreditCard, label: 'notifications.types.plan_payment_failed' },
 };
 
 export function notificationIcon(type: string): LucideIcon {

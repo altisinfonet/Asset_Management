@@ -189,6 +189,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/imports/api.ts'],
   },
   {
+    operationId: 'cancelOrganisationSubscription',
+    method: 'POST',
+    path: '/v1/plan/subscription/cancel',
+    usedIn: ['lib/plan/api.ts'],
+  },
+  {
     operationId: 'cancelSnipeItRun',
     method: 'POST',
     path: '/v1/integrations/snipeit/runs/{id}/cancel',
@@ -283,6 +289,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/auth/mfa/enrol/confirm',
     usedIn: ['lib/auth/auth-api.ts'],
+  },
+  {
+    operationId: 'confirmOrganisationPlanCheckout',
+    method: 'POST',
+    path: '/v1/plan/checkout/confirm',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'confirmSignupPassword',
@@ -1153,6 +1165,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/operator/signup-approvals',
     usedIn: ['lib/operator/api.ts'],
+  },
+  {
+    operationId: 'listOrganisationInvoices',
+    method: 'GET',
+    path: '/v1/plan/invoices',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'listPeople',

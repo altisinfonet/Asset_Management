@@ -66,7 +66,7 @@ export const planMessages = {
     contactUs: 'Contact us',
     enterpriseHint: 'Enterprise is arranged with us: a quote and an invoice.',
     placeholder:
-      'Placeholder checkout: no payment is taken. The real payment page comes when the payment provider is chosen.',
+      'Placeholder checkout: no payment is taken. The real Razorpay payment page comes when it is connected.',
     checkoutUnavailable: 'Online payment is not available yet. Contact us to change your plan.',
     changed: 'You are now on the {name} plan.',
     changeFailed: 'We could not change your plan.',

@@ -132,8 +132,10 @@ The lawyer and the pictures take the longest.
 - [ ] **Support routine** (F-27): response targets and incident message templates.
 - [ ] **Decide** whether to get a security review before partners put real data in (F-29). Decision only. The internal review (2026-12, M4-SHA-04) **recommends yes**: a 3-5 day external test of the staging Cloud stack before the first partner's data, see [security-review-2026-12.md](engineering/security-review-2026-12.md) section 6, which also lists three smaller founder items (SR-14, SR-15, SR-17).
 - [ ] **Business insurance** (cyber / tech E&O, F-28): before partner data is on the beta.
-- [ ] **Payment provider** (F-17): Stripe, Razorpay or both. M6 plans are being built now against a pretend provider;
-      the real one plugs in when you choose it and open the account.
+- [x] **Payment provider** (F-17): **Razorpay**, decided 2026-12-10 (plan decision 33).
+- [ ] **Razorpay business account** in the company's name: complete its verification (company documents, PAN, GSTIN,
+      bank account), ask for **Subscriptions** (and **international cards** if customers abroad should pay by card), then
+      give us test-mode access. The plans already run on a pretend provider; Razorpay replaces it.
 
 ## 5. Later (M5-M6, the Cloud launch)
 

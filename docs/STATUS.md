@@ -788,7 +788,7 @@ The Snipe-IT section used the repository's fake Snipe-IT: the founder's run agai
 ## 3d. M6 — Cloud launch 🟡
 
 Started 2026-12-09 with the pieces that need no founder accounts: plans and entitlements and public self-service sign-up.
-The payment provider (Stripe, Razorpay or both, F-17), the store submissions and the external pen test wait on the
+The payment provider is **Razorpay** (decision 33, 2026-12-10; its account is the founder's), the store submissions and the external pen test wait on the
 founder.
 
 ### v0.6.1 — plans and self-service sign-up ✅ (2026-12-09)
@@ -819,7 +819,7 @@ founder.
   timing check and daily limits (refusals in the security log); the funnel; `SIGNUP_ENABLED` (off in production)
   governs both.
 - **Placeholder:** card plans use a fake payment provider in development and tests only (refused in production) until
-  F-17 is decided.
+  Razorpay is connected (decision 33).
 - **Also in v0.6.1:** the Change plan cards list what each plan includes (Free says "Free", Starter and Pro "Price
   coming soon", Enterprise "Price on request"; "Upgrade to ..." / "Move to ..." with a warning when over the smaller
   plan's limits); the API key permission picker and the webhook event picker as one row per area (one shared
@@ -874,7 +874,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
 - [ ] Self-service sign-up (ED-78), built as recommended: no CAPTCHA (honeypot, timing check, daily limits); the daily
       limits 20 per address, 5 mails per email, 3 organisations per email, 5 per address; `SIGNUP_ENABLED` off in
       production until you open it at the launch.
-- [ ] Payment provider (F-17): Stripe, Razorpay or both; until then card plans are a placeholder (development only).
+- [ ] Razorpay business account (decision 33, chosen 2026-12-10): KYC, Subscriptions (and international cards if wanted) turned on, test-mode access for us; until then card plans are a placeholder (development only).
 - [ ] Prices of Starter and Pro (F-23); the cards say "Price coming soon" until they are set.
 - [ ] Cloud set-up (F-16), discussed 2026-12-09: Coolify on a server in India with a managed PostgreSQL for the beta
       (about $80-180 a month), or AWS Mumbai fully managed (about $250-400); for the paid launch a managed database with a

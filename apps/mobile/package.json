@@ -1,6 +1,6 @@
 {
   "name": "@assettracker/mobile",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "private": true,
   "description": "Expo (React Native) technician app: sign-in (the Cloud address built in), home, scan (M3). Runs in Expo Go.",
   "main": "expo-router/entry",

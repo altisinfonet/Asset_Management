@@ -2,7 +2,7 @@
   "expo": {
     "name": "Asset Tracker",
     "slug": "assettracker",
-    "version": "0.6.3",
+    "version": "0.6.4",
     "orientation": "portrait",
     "scheme": "assettracker",
     "userInterfaceStyle": "automatic",

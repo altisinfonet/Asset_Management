@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.6.3** (Razorpay payments: subscriptions, checkout, webhooks, the soft limit on paid plans). Tag `v0.6.3`; see the entry below for the commit.
+**Current version: 0.6.4** (small fixes: the segment-prefetch 404s of a Windows-built export; provisional rupee prices recorded). Tag `v0.6.4`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.6.4) - Small fixes
+## 0.6.4 - 2026-12-10 - Small fixes
 
 ### Fixed
 

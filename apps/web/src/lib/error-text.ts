@@ -60,6 +60,27 @@ export function planLimitText(t: Translator['t'], error: UiError): string | null
   if (!plan) return null;
   if (plan.code === 'plan-feature') return t('plan.refused.feature');
   if (plan.limit === undefined) return error.detail ?? t('plan.refused.generic');
+  // ED-81: "Your plan includes 1 GB of files. Delete files or upgrade."
+  if (plan.limitType === 'storage')
+    return t('plan.refused.storage', { size: storageSize(plan.limit) });
   const type = plan.limitType ?? 'assets';
   return t(`plan.refused.${type}`, { limit: plan.limit });
+}
+
+/**
+ * A storage size as the plan pages say it (ED-81): binary units like the API ("1 GB" = 1024^3 bytes),
+ * whole numbers without decimals, one decimal otherwise ("1.5 GB", "512 MB").
+ */
+export function storageSize(bytes: number): string {
+  const KB = 1024;
+  const MB = KB * 1024;
+  const GB = MB * 1024;
+  const one = (v: number) => {
+    const r = Math.round(v * 10) / 10;
+    return Number.isInteger(r) ? String(r) : r.toFixed(1);
+  };
+  if (bytes >= GB) return `${one(bytes / GB)} GB`;
+  if (bytes >= MB) return `${one(bytes / MB)} MB`;
+  if (bytes >= KB) return `${Math.round(bytes / KB)} KB`;
+  return `${bytes} bytes`;
 }

@@ -769,6 +769,8 @@ export interface paths {
          *     A **closed repair** (`entity_type=maintenance_record` with status `completed` or `cancelled`) still takes files, such as the final invoice that arrives later, but only from a caller that also holds `repair:manage` (`403` otherwise). Files of a closed repair are kept: they cannot be deleted.
          *
          *     Requires permission `attachment:write`.
+         *
+         *     The file must also fit the organisation's plan storage (ED-81: Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement): the bytes of its stored files plus `size_bytes`, else `403 storage-limit-reached`.
          */
         post: operations["createAttachment"];
         delete?: never;
@@ -1979,6 +1981,8 @@ export interface paths {
          *     The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row.
          *
          *     Requires permission `export:run`. A location-scoped requester (ED-26) gets only the rows inside its scope: the scope at request time is stored with the export and applied by the worker.
+         *
+         *     The whole organisation may have only a few exports waiting or being written at once (its plan's `quotas.concurrent_exports`; ED-81), so no organisation fills the export queue for the others: one more is `429 export-quota-exceeded` with `Retry-After`.
          */
         post: operations["createExport"];
         delete?: never;
@@ -3827,7 +3831,7 @@ export interface paths {
         get: operations["getOperatorOrganisationPlan"];
         /**
          * Set an organisation's plan (Plan action)
-         * @description Sets the plan by hand (plan decision 31, M6-BILL-05): the plan, how it is paid (`card` / `invoiced` / `none`), limit overrides, add-ons, the contract dates and a note (invoice or PO number). The organisation sees the change within 30 seconds; an invoiced plan's billing page says "Your plan is managed by your account manager". Audited (`operator.organisation.plan_set`, with the settings before and after).
+         * @description Sets the plan by hand (plan decision 31, M6-BILL-05): the plan, how it is paid (`card` / `invoiced` / `none`), limit overrides, add-ons, the contract dates and a note (invoice or PO number). The organisation sees the change within 30 seconds; an invoiced plan's billing page says "Your plan is managed by your account manager". Audited (`operator.organisation.plan_set`, with the settings before and after). Storage and audit retention can be overridden too (ED-81: Enterprise by agreement); both are audited with the rest.
          */
         put: operations["setOperatorOrganisationPlan"];
         post?: never;
@@ -3915,6 +3919,46 @@ export interface paths {
          * @description Lets the email create one more Free organisation (for example an IT contractor who looks after several schools). When a sign-up of that email is waiting, it gets a fresh link by mail to finish; otherwise the approval is used by its next sign-up. Audited (`operator.signup.free_approved`).
          */
         post: operations["approveOperatorSecondFreeOrganisation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/unfinished-signups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paid but unfinished sign-ups
+         * @description Razorpay subscriptions paid for a sign-up or an in-app Create an organisation whose organisation was never created (ED-79 question 5, ED-81): the ones still waiting, and the ones the daily sweep cancelled after `BILLING_UNFINISHED_SIGNUP_DAYS` (7) and refunded in full through Razorpay, or left as a refund for an operator. The payer gets a mail; each sweep is in the operator audit log (`operator.billing.unfinished_signup_swept`). Refunds to do come first.
+         */
+        get: operations["listOperatorUnfinishedSignups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/unfinished-signups/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a sign-up's refund as done
+         * @description After refunding a swept sign-up by hand on the Razorpay dashboard: the task is done. Audited (`operator.billing.unfinished_signup_resolved`).
+         */
+        post: operations["resolveOperatorUnfinishedSignup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4536,14 +4580,14 @@ export interface paths {
          * Get the audit retention
          * @description How long the organisation keeps its audit log (M5-AUD-02). Versioned with the organisation (`ETag`). Every day the retention job removes the entries of the months before `keeps_from` (whole months, UTC), as the narrow retention role; the removal is itself recorded in the audit log (`audit_log.purged`, with the number of entries and the cutoff).
          *
-         *     Requires permission `audit:read`.
+         *     Requires permission `audit:read`. The plan sets the longest retention (ED-81): `max_months`, with `options` saying which choices the plan allows and which plan allows the others. A smaller plan never shortens the log at once: the Administrators get a notice and the shorter retention applies 30 days later (`pending`).
          */
         get: operations["getAuditLogSettings"];
         /**
          * Change the audit retention
          * @description Sets how many months the audit log is kept (`null` = as long as the service keeps it). A shorter period removes the older entries at the next daily retention run, for good. Audited as `tenant_settings.audit_log_updated`. Organisation-wide administrators only (`organisation:manage`).
          *
-         *     Requires permission `organisation:manage`.
+         *     Requires permission `organisation:manage`. The organisation may choose less than its plan's maximum, never more (`422`, code `plan-maximum`).
          */
         put: operations["putAuditLogSettings"];
         post?: never;
@@ -5772,13 +5816,13 @@ export interface components {
             /** @description Extension member of `426 app-update-required`, when the server knows the newest release. */
             latest_app_version?: string;
             /**
-             * @description Extension member of `403 plan-limit-reached`: which limit.
+             * @description Extension member of `403 plan-limit-reached` and `403 storage-limit-reached`: which limit (`storage`: bytes of stored files).
              * @enum {string}
              */
-            limit_type?: "assets" | "users" | "licenses";
-            /** @description Extension member of `403 plan-limit-reached`: what the plan allows. */
+            limit_type?: "assets" | "users" | "licenses" | "storage";
+            /** @description Extension member of `403 plan-limit-reached`, `403 storage-limit-reached` (bytes) and `429 import-quota-exceeded` / `export-quota-exceeded` (jobs at a time): what the plan allows. */
             limit?: number;
-            /** @description Extension member of `403 plan-limit-reached`: what is in use now. */
+            /** @description Extension member of the same problems: what is in use now. */
             current?: number;
             /** @description Extension member of `403 plan-limit-reached` and `plan-feature`: the plan in force (`free`, `starter`...). */
             plan?: string;
@@ -10895,20 +10939,50 @@ export interface components {
             actions: string[];
         };
         AuditLogSettings: {
-            /** @description How many whole months the organisation keeps its audit log; `null` = as long as the service keeps it (`max_months`). */
+            /** @description How many whole months the organisation keeps its audit log; `null` = as long as its plan allows (`max_months`). */
             retention_months: number | null;
-            /** @description The retention in force: `retention_months`, never above `max_months`. */
+            /** @description The retention in force: `retention_months`, never above `in_force_months`. */
             readonly effective_months: number;
-            /** @description The longest retention this service offers (the plan's from M6; today the service-wide setting). */
+            /**
+             * @description The longest the organisation may choose: its plan's maximum (ED-81; Free 1, Starter 12, Pro 36, Enterprise 36 or as agreed), never above `service_max_months`.
+             * @example 1
+             */
             readonly max_months: number;
             /**
              * Format: date
              * @description The first day (UTC) of the oldest month kept: entries before it are removed by the next daily retention run.
              */
             readonly keeps_from: string;
+            /**
+             * @description The longest this service keeps any audit log (`AUDIT_LOG_RETENTION_MONTHS`).
+             * @example 36
+             */
+            readonly service_max_months: number;
+            /** @description The plan in force. */
+            readonly plan: {
+                /** @enum {string} */
+                key: "free" | "starter" | "pro" | "enterprise";
+                /** @example Free */
+                name: string;
+            };
+            /** @description The plan maximum the daily retention run applies today (above `max_months` while a smaller plan's notice runs, `pending`). */
+            readonly in_force_months: number;
+            /** @description A smaller plan's retention, announced and applied from `purge_from`; `null` when none is pending. */
+            readonly pending: components["schemas"]["AuditRetentionPending"] | null;
+            /** @description The choices the screen offers (1, 3, 6, 12, 24 and 36 months, and the plan's own maximum), each with whether the plan allows it. */
+            readonly options: {
+                months: number;
+                /** @description Within the plan's maximum: may be chosen. */
+                available: boolean;
+                /**
+                 * @description For a choice above the plan's maximum: the cheapest plan that keeps the log that long (the screen says "Available on Pro"); `null` when available, or by agreement.
+                 * @example Pro
+                 */
+                available_on: string | null;
+            }[];
         };
         AuditLogSettingsUpdate: {
-            /** @description `null` = as long as the service keeps it. Above `max_months` is `422`. */
+            /** @description `null` = as long as the plan allows. Above the plan's `max_months` is `422` (pointer `/retention_months`, code `plan-maximum`, naming the plan that keeps it that long). */
             retention_months: number | null;
         };
         ReportOverviewCard: {
@@ -11266,6 +11340,11 @@ export interface components {
             users: number | null;
             /** @description Software licence records (not archived); `null` = no limit (Free: 25). */
             licenses: number | null;
+            /**
+             * @description Bytes of stored files the plan includes (attachments, photos and import files; list exports, label sheets and data-export archives never count): Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement (250 GB to start). `null` = no limit. At the limit only new uploads are refused (`403 storage-limit-reached`).
+             * @example 1073741824
+             */
+            storage_bytes: number | null;
         };
         PlanUsage: {
             /** @description Assets that are not archived, not disposed and not in a retired (`archived`-type) status. */
@@ -11274,6 +11353,11 @@ export interface components {
             users: number;
             /** @description Software licence records that are not archived. */
             licenses: number;
+            /**
+             * @description Bytes of the organisation's stored files: every attachment whose file exists (deleted files count until the purge removes them, minutes later). Counted on every upload and delete and recounted daily.
+             * @example 52428800
+             */
+            storage_bytes: number;
         };
         /** @description Modules the plan includes. Every plan includes every module today (plan 8.2); a module that is off answers `403 plan-feature` on its routes and its menu items show it locked. */
         PlanModules: {
@@ -11317,6 +11401,7 @@ export interface components {
             checkout: boolean;
             /** @description Card plans (Starter, Pro): the prices of the payment provider. `null` for Free and Enterprise. */
             prices: components["schemas"]["PlanOfferPrices"] | null;
+            quotas: components["schemas"]["PlanQuotas"];
         };
         PlanContract: {
             /**
@@ -11360,8 +11445,8 @@ export interface components {
             limits: components["schemas"]["PlanLimits"];
             /** @description What is in use. Only for the organisation's Administrators (`organisation:manage`, organisation-wide); `null` for everybody else. */
             usage: components["schemas"]["PlanUsage"] | null;
-            /** @description `*_near_limit`: 90 % or more of a limit in use; `*_at_limit`: nothing more can be added; `assets_over_limit`: a paid card plan over its limit while the soft limit runs (`soft_limit`); `contract_ending`: the contract ends within 30 days; `in_grace`: it ended and the grace runs; `lapsed`: the grace passed and the Free limits apply. */
-            warnings: ("assets_near_limit" | "assets_at_limit" | "assets_over_limit" | "users_near_limit" | "users_at_limit" | "licenses_near_limit" | "licenses_at_limit" | "contract_ending" | "in_grace" | "lapsed")[];
+            /** @description `*_near_limit`: 90 % or more of a limit in use; `*_at_limit`: nothing more can be added; `assets_over_limit`: a paid card plan over its limit while the soft limit runs (`soft_limit`); `contract_ending`: the contract ends within 30 days; `in_grace`: it ended and the grace runs; `lapsed`: the grace passed and the Free limits apply. `storage_near_limit` / `storage_at_limit`: 90 % or all of the plan's storage is used (at the limit new uploads are refused; downloads, deleting and exports always work); `audit_retention_reducing`: a smaller plan keeps the audit log for less time from `audit_retention.pending.purge_from`. */
+            warnings: ("assets_near_limit" | "assets_at_limit" | "assets_over_limit" | "users_near_limit" | "users_at_limit" | "licenses_near_limit" | "licenses_at_limit" | "storage_near_limit" | "storage_at_limit" | "audit_retention_reducing" | "contract_ending" | "in_grace" | "lapsed")[];
             modules: components["schemas"]["PlanModules"];
             features: components["schemas"]["PlanFeatures"];
             addons: "saml"[];
@@ -11384,6 +11469,8 @@ export interface components {
             soft_limit: components["schemas"]["PlanSoftLimit"] | null;
             /** @description Only in the answer of `POST /v1/plan/checkout` with Razorpay: open Razorpay Checkout with it; the plan is not changed yet. */
             checkout?: components["schemas"]["ProviderCheckout"];
+            quotas: components["schemas"]["PlanQuotas"];
+            audit_retention: components["schemas"]["PlanAuditRetention"];
         };
         PlanCheckout: {
             /**
@@ -11435,6 +11522,18 @@ export interface components {
             updated_by: string | null;
             /** @description The organisation's newest Razorpay subscription; `null` when it never paid by card through Razorpay. */
             subscription: components["schemas"]["OperatorPlanSubscription"] | null;
+            /** @description Override of the plan's storage quota in bytes (Enterprise by agreement); `null` = the plan's own. */
+            storage_limit_bytes: number | null;
+            /** @description Override of the plan's longest audit retention in months; `null` = the plan's own. The service keeps at most `AUDIT_LOG_RETENTION_MONTHS` whatever is set. */
+            audit_retention_months: number | null;
+            /** @description What the organisation uses of its storage and the audit retention applied; `null` when it could not be read. */
+            usage: {
+                /** @description Bytes of the organisation's stored files (read as the system, the counter only). */
+                storage_bytes: number;
+                /** @description The plan maximum the daily retention run applies today. */
+                audit_retention_in_force_months: number;
+                audit_retention_pending: components["schemas"]["AuditRetentionPending"] | null;
+            } | null;
         };
         /** @description What the organisation gets now, after overrides, add-ons and a lapsed contract. */
         OrganisationPlanSummary: {
@@ -11451,6 +11550,10 @@ export interface components {
             grace_ends_on: string | null;
             limits: components["schemas"]["PlanLimits"];
             features: components["schemas"]["PlanFeatures"];
+            /** @description The storage quota in force (the operator's override, else the plan's; the Free one after a lapse). */
+            storage_bytes: number | null;
+            /** @description The longest audit retention in force (the override, else the plan's), never above the service's. */
+            audit_retention_months: number;
         };
         /** @description Replaces the organisation's plan settings (fields left out become `null` / empty). */
         OperatorPlanUpdate: {
@@ -11478,6 +11581,10 @@ export interface components {
             contract_end?: string | null;
             grace_days?: number | null;
             note?: string | null;
+            /** @description Override of the storage quota in bytes (`null` or absent: the plan's own). */
+            storage_limit_bytes?: number | null;
+            /** @description Override of the longest audit retention in months (`null` or absent: the plan's own). Lowering it below what is kept starts the 30-day notice; it never purges at once. */
+            audit_retention_months?: number | null;
         };
         OperatorSignupWaiting: {
             /** Format: uuid */
@@ -12067,6 +12174,120 @@ export interface components {
             erase_after: string;
             /** @description Items checked out to the person when the deletion was asked for. */
             items_checked_out: number;
+        };
+        /** @description The plan's quotas besides the counted limits (ED-81): generous, so normal use never meets them. */
+        PlanQuotas: {
+            /**
+             * @description As `limits.storage_bytes`.
+             * @example 1073741824
+             */
+            storage_bytes: number | null;
+            /**
+             * @description The longest the plan keeps the audit log, in whole months (Free 1, Starter 12, Pro 36, Enterprise 36 or as agreed); the organisation may choose less (`PUT /v1/settings/audit-log`), never more.
+             * @example 1
+             */
+            audit_retention_months: number;
+            /**
+             * @description Imports worked on at the same time (analysis, dry run, commit); one more is `429 import-quota-exceeded` (Free 1, Starter 2, Pro 3, Enterprise 4; never above the server's `IMPORT_MAX_CONCURRENT`).
+             * @example 1
+             */
+            concurrent_imports: number;
+            /**
+             * @description List exports of the whole organisation waiting or being written at the same time; one more is `429 export-quota-exceeded` (Free 3, Starter 5, Pro 8, Enterprise 12). Full data exports are not limited by this.
+             * @example 3
+             */
+            concurrent_exports: number;
+            /**
+             * @description Data rows one import file may hold (Free 5,000, Starter 25,000, Pro and Enterprise 100,000); a bigger file fails its analysis with a message to split it.
+             * @example 5000
+             */
+            import_rows: number;
+        };
+        /** @description A smaller plan keeps the audit log for less time: announced to the Administrators (in the app and by mail), applied only after the notice. Moving to a bigger plan before then ends it. */
+        AuditRetentionPending: {
+            /**
+             * @description The shorter retention that applies from `purge_from`.
+             * @example 1
+             */
+            months: number;
+            /**
+             * Format: date
+             * @description From this day the daily retention run removes the entries older than `months` (the notice period, `AUDIT_RETENTION_NOTICE_DAYS`, 30 days, after the smaller plan took effect).
+             * @example 2027-01-09
+             */
+            purge_from: string;
+        };
+        PlanAuditRetention: {
+            /**
+             * @description The longest the plan keeps the audit log (never above the service's `AUDIT_LOG_RETENTION_MONTHS`).
+             * @example 1
+             */
+            max_months: number;
+            /**
+             * @description The plan maximum the daily retention run applies today: `max_months`, or more while a smaller plan's notice runs.
+             * @example 36
+             */
+            in_force_months: number;
+            /** @description `null` unless a reduction is announced and not applied yet. */
+            pending: components["schemas"]["AuditRetentionPending"] | null;
+        };
+        /** @description A Razorpay subscription paid for a sign-up whose organisation does not exist. No payer email. */
+        OperatorUnfinishedSignup: {
+            /** Format: uuid */
+            id: string;
+            /** @example sub_EXAMPLEonly0001 */
+            subscription_id: string;
+            /** @enum {string} */
+            plan: "starter" | "pro";
+            /** @enum {string} */
+            interval: "monthly" | "yearly";
+            /**
+             * @description `signup`: a public sign-up; `in_app`: a signed-in person's Create an organisation.
+             * @enum {string}
+             */
+            source: "signup" | "in_app";
+            /** Format: date-time */
+            paid_at: string;
+            /**
+             * Format: date
+             * @description From this day the daily sweep cancels and refunds it, unless the organisation is created first.
+             */
+            sweep_on: string;
+            /**
+             * @description `waiting`: paid, the organisation may still be created; `cancelling`: the sweep is on it; `refund_to_do`: cancelled, the refund is an operator's task (refund it from the Razorpay dashboard, then Resolve); `done`: cancelled and refunded.
+             * @enum {string}
+             */
+            state: "waiting" | "cancelling" | "refund_to_do" | "done";
+            /** Format: date-time */
+            cancelled_at: string | null;
+            /**
+             * @description `refunded` through Razorpay; `manual`: an operator refunds it.
+             * @enum {string|null}
+             */
+            refund_status: "refunded" | "manual" | "not_needed" | null;
+            /** @example rfnd_EXAMPLEonly01 */
+            refund_id: string | null;
+            refund_note: string | null;
+            /** Format: date-time */
+            resolved_at: string | null;
+            resolved_by: string | null;
+        };
+        OperatorUnfinishedSignupList: {
+            /**
+             * @description `BILLING_UNFINISHED_SIGNUP_DAYS`.
+             * @example 7
+             */
+            sweep_after_days: number;
+            /**
+             * @description `BILLING_UNFINISHED_REFUND`: `auto` refunds through Razorpay; `manual` leaves every refund to an operator.
+             * @enum {string}
+             */
+            refund: "auto" | "manual";
+            data: components["schemas"]["OperatorUnfinishedSignup"][];
+        };
+        OperatorUnfinishedResolve: {
+            /** @description What was done (recorded in the operator audit log), e.g. the refund id from the dashboard. */
+            note?: string;
         };
     };
     responses: {
@@ -16705,7 +16926,25 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description No permission, or the plan's storage is full (`storage-limit-reached`: "Your plan includes 1 GB of files. Delete files or upgrade."; extension members `limit_type` = `storage`, `limit` and `current` in bytes, `plan`, `upgrade_url`). Downloading, deleting files and exports always work. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `storage-limit-reached`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             409: components["responses"]["Conflict"];
             /** @description The file is larger than the organisation's upload cap. Codes: `payload-too-large`. */
             413: {
@@ -23040,7 +23279,29 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             426: components["responses"]["AppUpdateRequired"];
-            429: components["responses"]["TooManyRequests"];
+            /** @description The organisation already has as many exports waiting or being written as its plan allows (`export-quota-exceeded`: Free 3, Starter 5, Pro 8, Enterprise 12; retry after `Retry-After`), or the general rate limit. Codes: `export-quota-exceeded`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/export-quota-exceeded",
+                     *       "title": "export quota exceeded",
+                     *       "status": 429,
+                     *       "code": "export-quota-exceeded",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getExport: {
@@ -33525,12 +33786,15 @@ export interface operations {
                      *         "limits": {
                      *           "assets": 1,
                      *           "users": 1,
-                     *           "licenses": 1
+                     *           "licenses": 1,
+                     *           "storage_bytes": 1073741824
                      *         },
                      *         "features": {
                      *           "location_scoping": true,
                      *           "saml": true
-                     *         }
+                     *         },
+                     *         "storage_bytes": 1048576,
+                     *         "audit_retention_months": 36
                      *       },
                      *       "updated_at": "2026-12-08T09:30:00Z",
                      *       "updated_by": "Oak Valley School updated by",
@@ -33545,6 +33809,16 @@ export interface operations {
                      *         "cancel_at_period_end": true,
                      *         "payment_failed_at": "2026-12-08T09:30:00Z",
                      *         "created_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "storage_limit_bytes": 1048576,
+                     *       "audit_retention_months": 36,
+                     *       "usage": {
+                     *         "storage_bytes": 1048576,
+                     *         "audit_retention_in_force_months": 36,
+                     *         "audit_retention_pending": {
+                     *           "months": 1,
+                     *           "purge_from": "2027-01-09"
+                     *         }
                      *       }
                      *     }
                      */
@@ -33663,12 +33937,15 @@ export interface operations {
                      *         "limits": {
                      *           "assets": 1,
                      *           "users": 1,
-                     *           "licenses": 1
+                     *           "licenses": 1,
+                     *           "storage_bytes": 1073741824
                      *         },
                      *         "features": {
                      *           "location_scoping": true,
                      *           "saml": true
-                     *         }
+                     *         },
+                     *         "storage_bytes": 1048576,
+                     *         "audit_retention_months": 36
                      *       },
                      *       "updated_at": "2026-12-08T09:30:00Z",
                      *       "updated_by": "Oak Valley School updated by",
@@ -33683,6 +33960,16 @@ export interface operations {
                      *         "cancel_at_period_end": true,
                      *         "payment_failed_at": "2026-12-08T09:30:00Z",
                      *         "created_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "storage_limit_bytes": 1048576,
+                     *       "audit_retention_months": 36,
+                     *       "usage": {
+                     *         "storage_bytes": 1048576,
+                     *         "audit_retention_in_force_months": 36,
+                     *         "audit_retention_pending": {
+                     *           "months": 1,
+                     *           "purge_from": "2027-01-09"
+                     *         }
                      *       }
                      *     }
                      */
@@ -34375,6 +34662,223 @@ export interface operations {
                      *       "title": "not found",
                      *       "status": 404,
                      *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listOperatorUnfinishedSignups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The paid but unfinished sign-ups. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "sweep_after_days": 7,
+                     *       "refund": "auto",
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "subscription_id": "sub_EXAMPLEonly0001",
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "source": "signup",
+                     *           "paid_at": "2026-12-08T09:30:00Z",
+                     *           "sweep_on": "2026-12-08",
+                     *           "state": "waiting",
+                     *           "cancelled_at": null,
+                     *           "refund_status": "refunded",
+                     *           "refund_id": "rfnd_EXAMPLEonly01",
+                     *           "refund_note": "Oak Valley School refund note",
+                     *           "resolved_at": null,
+                     *           "resolved_by": "Oak Valley School resolved by"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorUnfinishedSignupList"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resolveOperatorUnfinishedSignup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "note": "Refunded on the dashboard: rfnd_EXAMPLEonly01"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorUnfinishedResolve"];
+            };
+        };
+        responses: {
+            /** @description The list, updated. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "sweep_after_days": 7,
+                     *       "refund": "auto",
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "subscription_id": "sub_EXAMPLEonly0001",
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "source": "signup",
+                     *           "paid_at": "2026-12-08T09:30:00Z",
+                     *           "sweep_on": "2026-12-08",
+                     *           "state": "waiting",
+                     *           "cancelled_at": null,
+                     *           "refund_status": "refunded",
+                     *           "refund_id": "rfnd_EXAMPLEonly01",
+                     *           "refund_note": "Oak Valley School refund note",
+                     *           "resolved_at": null,
+                     *           "resolved_by": "Oak Valley School resolved by"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorUnfinishedSignupList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No swept sign-up with this id. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Its refund is not an operator's task (refunded through Razorpay, or already resolved). Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */
@@ -35224,12 +35728,14 @@ export interface operations {
                      *       "limits": {
                      *         "assets": 1,
                      *         "users": 1,
-                     *         "licenses": 1
+                     *         "licenses": 1,
+                     *         "storage_bytes": 1073741824
                      *       },
                      *       "usage": {
                      *         "active_assets": 1,
                      *         "users": 1,
-                     *         "licenses": 1
+                     *         "licenses": 1,
+                     *         "storage_bytes": 52428800
                      *       },
                      *       "warnings": [
                      *         "assets_near_limit"
@@ -35269,7 +35775,8 @@ export interface operations {
                      *           "limits": {
                      *             "assets": 1,
                      *             "users": 1,
-                     *             "licenses": 1
+                     *             "licenses": 1,
+                     *             "storage_bytes": 1073741824
                      *           },
                      *           "includes": [
                      *             "Example include"
@@ -35293,6 +35800,13 @@ export interface operations {
                      *               "amount": 100,
                      *               "currency": "INR"
                      *             }
+                     *           },
+                     *           "quotas": {
+                     *             "storage_bytes": 1073741824,
+                     *             "audit_retention_months": 1,
+                     *             "concurrent_imports": 1,
+                     *             "concurrent_exports": 3,
+                     *             "import_rows": 5000
                      *           }
                      *         }
                      *       ],
@@ -35330,6 +35844,21 @@ export interface operations {
                      *           "checkout_id": "0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                      *           "plan": "starter",
                      *           "interval": "monthly"
+                     *         }
+                     *       },
+                     *       "quotas": {
+                     *         "storage_bytes": 1073741824,
+                     *         "audit_retention_months": 1,
+                     *         "concurrent_imports": 1,
+                     *         "concurrent_exports": 3,
+                     *         "import_rows": 5000
+                     *       },
+                     *       "audit_retention": {
+                     *         "max_months": 1,
+                     *         "in_force_months": 36,
+                     *         "pending": {
+                     *           "months": 1,
+                     *           "purge_from": "2027-01-09"
                      *         }
                      *       }
                      *     }
@@ -35387,12 +35916,14 @@ export interface operations {
                      *       "limits": {
                      *         "assets": 1,
                      *         "users": 1,
-                     *         "licenses": 1
+                     *         "licenses": 1,
+                     *         "storage_bytes": 1073741824
                      *       },
                      *       "usage": {
                      *         "active_assets": 1,
                      *         "users": 1,
-                     *         "licenses": 1
+                     *         "licenses": 1,
+                     *         "storage_bytes": 52428800
                      *       },
                      *       "warnings": [
                      *         "assets_near_limit"
@@ -35432,7 +35963,8 @@ export interface operations {
                      *           "limits": {
                      *             "assets": 1,
                      *             "users": 1,
-                     *             "licenses": 1
+                     *             "licenses": 1,
+                     *             "storage_bytes": 1073741824
                      *           },
                      *           "includes": [
                      *             "Example include"
@@ -35456,6 +35988,13 @@ export interface operations {
                      *               "amount": 100,
                      *               "currency": "INR"
                      *             }
+                     *           },
+                     *           "quotas": {
+                     *             "storage_bytes": 1073741824,
+                     *             "audit_retention_months": 1,
+                     *             "concurrent_imports": 1,
+                     *             "concurrent_exports": 3,
+                     *             "import_rows": 5000
                      *           }
                      *         }
                      *       ],
@@ -35493,6 +36032,21 @@ export interface operations {
                      *           "checkout_id": "0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                      *           "plan": "starter",
                      *           "interval": "monthly"
+                     *         }
+                     *       },
+                     *       "quotas": {
+                     *         "storage_bytes": 1073741824,
+                     *         "audit_retention_months": 1,
+                     *         "concurrent_imports": 1,
+                     *         "concurrent_exports": 3,
+                     *         "import_rows": 5000
+                     *       },
+                     *       "audit_retention": {
+                     *         "max_months": 1,
+                     *         "in_force_months": 36,
+                     *         "pending": {
+                     *           "months": 1,
+                     *           "purge_from": "2027-01-09"
                      *         }
                      *       }
                      *     }
@@ -35610,12 +36164,14 @@ export interface operations {
                      *       "limits": {
                      *         "assets": 1,
                      *         "users": 1,
-                     *         "licenses": 1
+                     *         "licenses": 1,
+                     *         "storage_bytes": 1073741824
                      *       },
                      *       "usage": {
                      *         "active_assets": 1,
                      *         "users": 1,
-                     *         "licenses": 1
+                     *         "licenses": 1,
+                     *         "storage_bytes": 52428800
                      *       },
                      *       "warnings": [
                      *         "assets_near_limit"
@@ -35655,7 +36211,8 @@ export interface operations {
                      *           "limits": {
                      *             "assets": 1,
                      *             "users": 1,
-                     *             "licenses": 1
+                     *             "licenses": 1,
+                     *             "storage_bytes": 1073741824
                      *           },
                      *           "includes": [
                      *             "Example include"
@@ -35679,6 +36236,13 @@ export interface operations {
                      *               "amount": 100,
                      *               "currency": "INR"
                      *             }
+                     *           },
+                     *           "quotas": {
+                     *             "storage_bytes": 1073741824,
+                     *             "audit_retention_months": 1,
+                     *             "concurrent_imports": 1,
+                     *             "concurrent_exports": 3,
+                     *             "import_rows": 5000
                      *           }
                      *         }
                      *       ],
@@ -35716,6 +36280,21 @@ export interface operations {
                      *           "checkout_id": "0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                      *           "plan": "starter",
                      *           "interval": "monthly"
+                     *         }
+                     *       },
+                     *       "quotas": {
+                     *         "storage_bytes": 1073741824,
+                     *         "audit_retention_months": 1,
+                     *         "concurrent_imports": 1,
+                     *         "concurrent_exports": 3,
+                     *         "import_rows": 5000
+                     *       },
+                     *       "audit_retention": {
+                     *         "max_months": 1,
+                     *         "in_force_months": 36,
+                     *         "pending": {
+                     *           "months": 1,
+                     *           "purge_from": "2027-01-09"
                      *         }
                      *       }
                      *     }
@@ -35887,12 +36466,14 @@ export interface operations {
                      *       "limits": {
                      *         "assets": 1,
                      *         "users": 1,
-                     *         "licenses": 1
+                     *         "licenses": 1,
+                     *         "storage_bytes": 1073741824
                      *       },
                      *       "usage": {
                      *         "active_assets": 1,
                      *         "users": 1,
-                     *         "licenses": 1
+                     *         "licenses": 1,
+                     *         "storage_bytes": 52428800
                      *       },
                      *       "warnings": [
                      *         "assets_near_limit"
@@ -35932,7 +36513,8 @@ export interface operations {
                      *           "limits": {
                      *             "assets": 1,
                      *             "users": 1,
-                     *             "licenses": 1
+                     *             "licenses": 1,
+                     *             "storage_bytes": 1073741824
                      *           },
                      *           "includes": [
                      *             "Example include"
@@ -35956,6 +36538,13 @@ export interface operations {
                      *               "amount": 100,
                      *               "currency": "INR"
                      *             }
+                     *           },
+                     *           "quotas": {
+                     *             "storage_bytes": 1073741824,
+                     *             "audit_retention_months": 1,
+                     *             "concurrent_imports": 1,
+                     *             "concurrent_exports": 3,
+                     *             "import_rows": 5000
                      *           }
                      *         }
                      *       ],
@@ -35993,6 +36582,21 @@ export interface operations {
                      *           "checkout_id": "0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                      *           "plan": "starter",
                      *           "interval": "monthly"
+                     *         }
+                     *       },
+                     *       "quotas": {
+                     *         "storage_bytes": 1073741824,
+                     *         "audit_retention_months": 1,
+                     *         "concurrent_imports": 1,
+                     *         "concurrent_exports": 3,
+                     *         "import_rows": 5000
+                     *       },
+                     *       "audit_retention": {
+                     *         "max_months": 1,
+                     *         "in_force_months": 36,
+                     *         "pending": {
+                     *           "months": 1,
+                     *           "purge_from": "2027-01-09"
                      *         }
                      *       }
                      *     }
@@ -37761,8 +38365,25 @@ export interface operations {
                      * @example {
                      *       "retention_months": 36,
                      *       "effective_months": 36,
-                     *       "max_months": 36,
-                     *       "keeps_from": "2026-12-08"
+                     *       "max_months": 1,
+                     *       "keeps_from": "2026-12-08",
+                     *       "service_max_months": 36,
+                     *       "plan": {
+                     *         "key": "free",
+                     *         "name": "Free"
+                     *       },
+                     *       "in_force_months": 36,
+                     *       "pending": {
+                     *         "months": 1,
+                     *         "purge_from": "2027-01-09"
+                     *       },
+                     *       "options": [
+                     *         {
+                     *           "months": 36,
+                     *           "available": true,
+                     *           "available_on": "Pro"
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["AuditLogSettings"];
@@ -37833,8 +38454,25 @@ export interface operations {
                      * @example {
                      *       "retention_months": 36,
                      *       "effective_months": 36,
-                     *       "max_months": 36,
-                     *       "keeps_from": "2026-12-08"
+                     *       "max_months": 1,
+                     *       "keeps_from": "2026-12-08",
+                     *       "service_max_months": 36,
+                     *       "plan": {
+                     *         "key": "free",
+                     *         "name": "Free"
+                     *       },
+                     *       "in_force_months": 36,
+                     *       "pending": {
+                     *         "months": 1,
+                     *         "purge_from": "2027-01-09"
+                     *       },
+                     *       "options": [
+                     *         {
+                     *           "months": 36,
+                     *           "available": true,
+                     *           "available_on": "Pro"
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["AuditLogSettings"];

@@ -102,10 +102,14 @@ const envSchema = z
       .min(1024)
       .max(2_147_483_647)
       .default(100 * 1024 * 1024),
-    /** Imports (M2-IMP-01): most data rows of one file, rows per worker step, running imports per tenant. */
+    /**
+     * Imports (M2-IMP-01): most data rows of one file, rows per worker step, running imports per tenant. Since ED-81
+     * the plan sets an organisation's own numbers (Free 5,000 rows and 1 import at a time, Starter 25,000 and 2, Pro
+     * 100,000 and 3, Enterprise 100,000 and 4); these two are the server's ceilings over every plan.
+     */
     IMPORT_MAX_ROWS: z.coerce.number().int().min(10).max(1_000_000).default(100_000),
     IMPORT_BATCH_ROWS: z.coerce.number().int().min(1).max(5_000).default(1_000),
-    IMPORT_MAX_CONCURRENT: z.coerce.number().int().min(1).max(20).default(2),
+    IMPORT_MAX_CONCURRENT: z.coerce.number().int().min(1).max(20).default(4),
     // ED-25: how long a finished import keeps its rows (the cells of the file), samples and uploaded file.
     IMPORT_ROW_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
     /**
@@ -386,6 +390,18 @@ const envSchema = z
      */
     PLAN_SOFT_LIMIT_DAYS: z.coerce.number().int().min(0).max(90).default(30),
     PLAN_SOFT_LIMIT_PERCENT: z.coerce.number().int().min(0).max(100).default(20),
+    /**
+     * Plan limits (ED-81): days between the Administrators' notice that a smaller plan keeps the audit log for less
+     * time and the first purge at that shorter retention.
+     */
+    AUDIT_RETENTION_NOTICE_DAYS: z.coerce.number().int().min(0).max(365).default(30),
+    /**
+     * Paid but unfinished sign-ups (ED-79 question 5, ED-81): days after a payment whose organisation was never
+     * created before the daily sweep cancels the Razorpay subscription; `auto` then refunds the payment through
+     * Razorpay, `manual` leaves the refund to the operators (a task in the operator console).
+     */
+    BILLING_UNFINISHED_SIGNUP_DAYS: z.coerce.number().int().min(1).max(60).default(7),
+    BILLING_UNFINISHED_REFUND: z.enum(['auto', 'manual']).default('auto'),
     /** Days after a contract's end (without renewal) before the Free limits apply; an organisation may have its own. */
     PLAN_GRACE_DAYS: z.coerce.number().int().min(0).max(365).default(14),
     /** Days before a contract's end on which the operators are reminded (comma list). */

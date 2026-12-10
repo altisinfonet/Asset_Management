@@ -69,6 +69,14 @@ export interface RazorpayInvoice {
   payment_id?: string | null;
 }
 
+export interface RazorpayRefund {
+  id: string;
+  payment_id: string;
+  amount: number;
+  currency?: string;
+  status?: string;
+}
+
 export interface RazorpayApiOptions {
   baseUrl: string;
   keyId: string;
@@ -162,6 +170,22 @@ export class RazorpayApi {
       'POST',
       `/v1/subscriptions/${encodeURIComponent(id)}/cancel`,
       { cancel_at_cycle_end: atCycleEnd ? 1 : 0 },
+    );
+  }
+
+  /**
+   * A full refund of a payment (ED-81: a paid but unfinished sign-up). Never retried blindly (a POST): a second call
+   * after a lost answer is refused by Razorpay as "fully refunded already", which the caller reads as a task for the
+   * operators.
+   */
+  refundPayment(paymentId: string, notes: Record<string, string>): Promise<RazorpayRefund> {
+    return this.call<RazorpayRefund>(
+      'POST',
+      `/v1/payments/${encodeURIComponent(paymentId)}/refund`,
+      {
+        speed: 'normal',
+        notes,
+      },
     );
   }
 

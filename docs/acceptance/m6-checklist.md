@@ -201,3 +201,40 @@ The recommendations are built; say yes or change them: 7 days before the erasure
 organisation through support for now (2), the organisation's data export archives deleted with an erasure (3), the
 Administrators' notification naming the person (4), the support mailbox and the final page URL with the lawyer's text
 (5), the person may delete their own login (6), 72-hour confirmation links (7), backups in the privacy policy (8).
+
+## Plan limits (0.6.6)
+
+Storage, audit retention, imports and exports per plan; the redesigned Settings > Plan and billing; the operator's
+overrides; paid but unfinished sign-ups (M6-TOPS-03, M6-BILL-03; ED-81; user guide
+[21](../guides/21-plans-and-billing.md)). About 30 minutes.
+
+- Written for **version 0.6.6** (unreleased). Before release (AUDIT B.82) the whole API suite ran directly and through
+  PgBouncer with the new plan limits suite, and the web's mock suite with the redesigned page.
+- Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migration 0600 runs by itself). Mails
+  arrive in Mailpit (http://localhost:8025). The demo organisations are on Pro (50 GB, 36 months).
+- Steps L5-L8 need an operator account (`cli operator:create`, as for the 0.6.1 checklist).
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do this | Expected | OK / Not OK |
+| --- | ------- | -------- | ----------- |
+| L1  | Sign in as `owner@acme.example`, open **Settings > Plan and billing** at full width, then narrow the window to a phone's width | One width for the whole page: the summary card (Pro, how it is paid, renewal or contract), the **Usage** card (active assets, **Files and photos** with a bar, licences, users side by side; the API rate and "Audit log kept for 36 months" under them), **Change plan** with the Pro card highlighted; no "What your plan includes". On a phone: one column, no sideways scroll | |
+| L2  | With Razorpay test mode (the 0.6.3 section), a Starter plan with a price set | The summary shows the price without ".00" (for example "₹3,499 a month"), **Show invoices** opens the invoices inside the card | |
+| L3  | **Settings > Audit log** > the retention panel | "Your Pro plan keeps the audit log for at most 36 months"; every choice available | |
+| L4  | In the operator console (http://localhost:3001/operator) > **Create organisation** (a test one, its owner invited to an address you can read in Mailpit); then its **Plan**: Free, storage limit empty | The dialog shows the files used and the limit (1 GB) and the audit retention in force | |
+| L5  | As that organisation's owner: **Settings > Audit log** retention | "Your Free plan keeps the audit log for at most 1 month"; 3 months and longer greyed out "(available on Starter)", 36 "(available on Pro)" | |
+| L6  | In the operator console set that organisation's storage limit to **0.01** GB (about 10 MB). As its owner, add photos or documents of a few MB each to an asset | Past 90 % the banner and **Files and photos** on the plan page warn | |
+| L7  | Keep adding until one no longer fits | Refused: "Your plan includes 10.2 MB of files. Delete files or upgrade." with **See the plans**; opening, downloading and deleting the files already there still works, and after deleting one a new upload fits again | |
+| L8  | Operator console > **Sign-ups** | **Paid but unfinished sign-ups** (empty, or test ones from Razorpay test mode: a paid sign-up never finished is cancelled and refunded after 7 days, the person gets an email; a refund Razorpay refused shows **Mark refunded**) | |
+| L9  | Optional (the e2e suite covers it, B.82): an organisation on Free with audit entries older than a month gets, from the first night after the update, the notification "Your audit log will be kept for 1 month from ..." (and an email), the banner says so; nothing is deleted before that date | | |
+
+### Founder decisions to take (ED-81)
+
+The recommendations are built; say yes or change them: storage Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by
+agreement (question 1); full data exports and list exports never count (2); the plan sets the longest audit retention,
+Free 1 month, Starter 12, Pro 36 (3); 30 days' notice before a shorter retention (4); existing Free and Starter
+organisations get that notice from this release, so give the design partners their plan first (5); the import and
+export quotas (6); refunding paid but unfinished sign-ups automatically after 7 days (7); nothing deleted when storage
+is over a smaller plan's limit (8).

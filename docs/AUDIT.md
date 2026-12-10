@@ -4381,6 +4381,70 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   Administrator's dialog, the sign-in link and the public page; the phone screens are covered by the test renderer only
   (no web preview of the app: it has no react-native-web).
 
+### B.82 Plan limits (M6-TOPS-03 quotas, M6-BILL-03) - 2026-12-10 (unreleased, in 0.6.6)
+
+- **Scope:** ED-81. Stored files per plan (`app.plan_usage.storage_bytes`, a trigger on `app.attachment`, the daily
+  recount, `403 storage-limit-reached` on `POST /v1/attachments`), the audit retention the plan allows (the
+  organisation's setting capped, the 30-day notice before a shorter one, the purge's plan maximum), import and export
+  quotas per organisation and rows per import per plan, the operator's storage and retention overrides, the sweep of
+  paid but unfinished sign-ups (cancel and refund through Razorpay, an operator's task otherwise), the redesign of
+  Settings > Plan and billing from the founder's review; migration 0600. Branch `worktree-agent-ae2c1b81f8886f1b4` on
+  `main` (`bbf0a6f`, v0.6.5).
+- **Security review:**
+  - **Isolation:** the new tenant table has FORCE RLS and the standard policy (`apply_tenant_conventions`); the counter
+    trigger is SECURITY INVOKER with a fixed `search_path` and writes only the row of the attachment's own organisation
+    (RLS `WITH CHECK`); the recount and the storage check read under the caller's RLS context only. The operator console
+    reads an organisation's counter as the system in one tenant transaction (no new grant on schema `app` for
+    `app_operator`). The role audit checks the exact new grants (`app_user` on the table and the two plan columns,
+    `app_retention` two columns of the counter, `app_operator` three columns of `billing_subscription`); schema lint
+    and role audit clean.
+  - **Never locked out:** storage refuses only a new upload; downloads, deletes, exports, the full data export and every
+    read are never checked. A smaller plan never deletes audit entries without 30 days' notice; the purge uses the
+    larger of the applied maximum and the plan now, so an upgrade never waits for a job.
+  - **Races:** the storage check locks the organisation's counter row before comparing (the trigger takes that lock
+    anyway), the recount locks it before summing; the import and export quotas take an organisation-wide transaction
+    lock; the sweep claims a subscription before calling Razorpay (a second scheduler skips it, a later sign-up cannot
+    reuse it), gives the claim back after a failed cancel and never refunds twice.
+  - **Payments:** refunds only of a payment id recorded by our own verified checkout, for a subscription in our own
+    table; the fake Razorpay in every committed test; no payer email in the operator list (the mail goes to the
+    sign-up's verified address).
+- **Tests:**
+  - API unit `src/plan-limits/plan-limits.test.ts` (9): the quotas of the plan table and that they grow with the plan,
+    the operator's overrides and the Free quotas after a lapse, `formatBytes` and the storage problem, the storage and
+    audit warnings, `decideAuditRetention` (the notice for an organisation from before 0600, nothing at once when nothing
+    would be deleted, a bigger plan at once and the end of a notice, a new notice on a further change),
+    `purgeMaximum`, the screens' view; `reader.test.ts` the plan's row limit message; the purge's meta (`set_by`).
+  - API e2e `test/billing/plan-limits.e2e.test.ts` (9, direct and through PgBouncer): `GET /v1/plan` quotas, usage
+    and retention; an upload over an operator's 5 MiB override refused with the problem's members and nothing created,
+    the 90 % warning, delete never refused and the purged file no longer counted, the recount equal to the counter,
+    the operator's view and audit; an organisation without a counter row recounted at its first upload; the audit
+    retention choices ("available on Starter / Pro") and `422 plan-maximum`; the notice (warning, `pending`, the audit
+    entry and the outbox event, the purge keeping the entry, a replayed check changing nothing), the apply after the
+    notice and the purge (`set_by: plan`); a bigger plan ending a notice and keeping the entry, a new organisation at once;
+    the export quota on Free (`429 export-quota-exceeded`, `Retry-After`); the sweep against the fake Razorpay (the due
+    one cancelled and refunded, the recent one untouched, the one without a payment id an operator's task, the mail, the
+    operator audit, a replay without a second cancel or refund, the console list with **Mark refunded**, `409` twice,
+    `404` unknown) and a failed cancel giving the claim back. `test/importer/flows.e2e.test.ts`: one import at a time on
+    Free (`429` naming the plan, the second after the first finished). Existing suites updated: the plan parity matrix
+    (storage in the limits), the audit log settings, the route and scoped replays (the two operator routes exempt with
+    their reason), the role matrix and route rules (16 operator operations).
+  - Web unit: the plan screen (summary card, usage card with the storage bar, invoices in the card, prices without
+    ".00", the current plan highlighted, invoiced plans), the plan banner (storage and audit warnings), the audit
+    retention panel (the plan's maximum, greyed choices, the pending notice), the operator's Plan dialog (overrides,
+    usage) and the unfinished sign-ups (Mark refunded); axe on each. Mock e2e `plans.spec.ts` (one content width for the
+    summary, usage and plan cards, ₹3,499 without ".00", the storage refusal on an upload, the retention choices) and
+    `audit-log.spec.ts`. Screenshots before and after of Settings > Plan and billing at 1280 (light and dark) and 390,
+    the storage refusal, the audit retention panel with the plan's maximum, the operator's Plan dialog and the unfinished
+    sign-ups (scratchpad `atlim`).
+- **Results:** API e2e 1207/1207 directly and 1207/1207 through PgBouncer (both reports: 0 skipped, 0 todo,
+  `assert-no-skips.mjs` clean); the first full run found the two operator routes missing from the replay harnesses and
+  an import cycle (retention to the control plane) that crashed two files' app start-up, both fixed and those files
+  rerun in both modes (53/53). API unit 1032/1032 (82 files); web unit 1411/1411; mock e2e 1172/1172 with `--workers=3`
+  on a fresh `build-mock` export; `turbo lint typecheck test build --concurrency=2` 24/24; Prettier clean; migration
+  classifier OK (0600: 15 expand); schema lint and role audit clean; Prisma schema regenerated with `db:pull`; contract,
+  API.md, api-client, developer docs (74 problem codes, 334 requests) and the UI-API parity manifest (306 actions over
+  334 operations, 0 problems) regenerated. Own compose project `atlim` (ports 633xx), removed afterwards.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

@@ -14,6 +14,7 @@ import {
   Upload,
   Wrench,
   Bell,
+  History,
   Webhook,
   type LucideIcon,
 } from 'lucide-react';
@@ -144,6 +145,11 @@ const TYPES: Record<string, TypeInfo> = {
   },
   // ED-79: a renewal of the Razorpay subscription failed (the API links to /settings/plan)
   'plan.payment_failed': { icon: CreditCard, label: 'notifications.types.plan_payment_failed' },
+  // ED-81: a smaller plan keeps the audit log for less time, after a notice (the API links to /settings/audit-log)
+  'plan.audit_retention_reduced': {
+    icon: History,
+    label: 'notifications.types.plan_audit_retention_reduced',
+  },
 };
 
 export function notificationIcon(type: string): LucideIcon {

@@ -13,6 +13,7 @@ import { createPaymentProvider, PAYMENT_PROVIDER } from './payment-provider.js';
 import { PlanService } from './plan.service.js';
 import { RazorpayPaymentProvider } from './razorpay/razorpay-provider.js';
 import { RazorpayWebhookController } from './razorpay-webhook.controller.js';
+import { UNFINISHED_SIGNUPS_JOB, UnfinishedSignupsSweep } from './unfinished-signups.js';
 
 /**
  * Plans and billing (M6-BILL-01/02/03/04/05, ED-77, ED-79): the organisation's plan page, the payment provider seam
@@ -29,6 +30,7 @@ import { RazorpayWebhookController } from './razorpay-webhook.controller.js';
     PlanService,
     CardBillingService,
     ControlPlaneMailer,
+    UnfinishedSignupsSweep,
     {
       provide: PAYMENT_PROVIDER,
       inject: [APP_CONFIG, IdentityDb],
@@ -38,7 +40,13 @@ import { RazorpayWebhookController } from './razorpay-webhook.controller.js';
           : createPaymentProvider(config),
     },
   ],
-  exports: [PlanService, CardBillingService, PAYMENT_PROVIDER, ControlPlaneMailer],
+  exports: [
+    PlanService,
+    CardBillingService,
+    PAYMENT_PROVIDER,
+    ControlPlaneMailer,
+    UnfinishedSignupsSweep,
+  ],
 })
 export class BillingModule implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BillingModule.name);
@@ -48,9 +56,14 @@ export class BillingModule implements OnModuleInit, OnModuleDestroy {
     private readonly registry: JobHandlerRegistry,
     private readonly mailer: ControlPlaneMailer,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly unfinished: UnfinishedSignupsSweep,
   ) {}
 
   onModuleInit(): void {
+    // ED-81 (ED-79 question 5): paid but unfinished sign-ups, cancelled and refunded after 7 days
+    this.registry.registerSystem(UNFINISHED_SIGNUPS_JOB, async () => {
+      await this.unfinished.run();
+    });
     this.registry.registerSystem(CONTRACT_CHECK_JOB, async () => {
       const url = this.config.OPERATOR_DATABASE_URL;
       if (!url) {

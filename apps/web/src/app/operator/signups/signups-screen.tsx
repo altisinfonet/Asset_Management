@@ -23,6 +23,7 @@ import {
   type OperatorSignupWaiting,
 } from '@/lib/operator/api';
 import { useOperatorSession } from '@/lib/operator/session';
+import { UnfinishedSignups } from './unfinished-signups';
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FUNNEL_DAYS = 30;
@@ -251,6 +252,8 @@ export function SignupsScreen() {
             />
           )}
         </section>
+
+        <UnfinishedSignups onSessionEnded={sessionEnded} />
 
         <ApproveInAdvance busy={approving !== null} onApprove={approve} />
       </div>

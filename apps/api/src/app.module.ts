@@ -25,6 +25,7 @@ import { WebhooksModule } from './webhooks/index.js';
 import { pinoHttpParams } from './logging/logger.js';
 import { OpenApiModule } from './openapi/index.js';
 import { OnboardingModule } from './onboarding/index.js';
+import { PlanLimitsModule } from './plan-limits/index.js';
 import { OperatorModule } from './operator/index.js';
 import { PeopleModule } from './people/index.js';
 import { PlatformModule } from './platform/index.js';
@@ -100,6 +101,8 @@ export class AppModule {
               // M6: plans and billing (ED-77), self-service sign-up (ED-78)
               BillingModule,
               SignupModule,
+              // M6: per-plan storage, audit retention and job quotas (ED-81)
+              PlanLimitsModule,
             ]
           : []),
         HealthModule,

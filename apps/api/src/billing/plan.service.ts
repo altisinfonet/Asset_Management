@@ -16,6 +16,11 @@ import {
   WARNING_SHARE,
 } from '../control-plane/index.js';
 import { IdentityDb } from '../identity/index.js';
+import {
+  type AuditRetentionView,
+  auditRetentionView,
+  readRetentionState,
+} from '../plan-limits/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { problem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
@@ -39,6 +44,9 @@ type Warning =
   | 'users_at_limit'
   | 'licenses_near_limit'
   | 'licenses_at_limit'
+  | 'storage_near_limit'
+  | 'storage_at_limit'
+  | 'audit_retention_reducing'
   | 'contract_ending'
   | 'in_grace'
   | 'lapsed';
@@ -57,6 +65,7 @@ export function planWarnings(
   usage: PlanUsage,
   now = new Date(),
   softLimitRunning = false,
+  auditReducing = false,
 ): Warning[] {
   const out: Warning[] = [];
   const check = (limit: number | null, used: number, near: Warning, at: Warning) => {
@@ -69,6 +78,9 @@ export function planWarnings(
   else check(e.limits.assets, usage.active_assets, 'assets_near_limit', 'assets_at_limit');
   check(e.limits.users, usage.users, 'users_near_limit', 'users_at_limit');
   check(e.limits.licenses, usage.licenses, 'licenses_near_limit', 'licenses_at_limit');
+  // ED-81: the stored files (at the limit only a new upload is refused)
+  check(e.quotas.storageBytes, usage.storage_bytes, 'storage_near_limit', 'storage_at_limit');
+  if (auditReducing) out.push('audit_retention_reducing');
   if (e.lapsed) out.push('lapsed');
   else if (e.inGrace) out.push('in_grace');
   else if (e.contract?.end) {
@@ -97,7 +109,8 @@ function offers(prices: PlanPrices) {
       name: p.name,
       price: p.price,
       prices: key === 'starter' || key === 'pro' ? { ...prices[key] } : null,
-      limits: { ...p.limits },
+      limits: { ...p.limits, storage_bytes: p.quotas.storageBytes },
+      quotas: quotasDto(p.quotas),
       includes: [...p.includes],
       features: { ...p.features },
       addons_allowed: [...p.addonsAllowed],
@@ -106,6 +119,17 @@ function offers(prices: PlanPrices) {
       checkout: key === 'starter' || key === 'pro',
     };
   });
+}
+
+/** The plan's quotas as the contract names them (ED-81). */
+function quotasDto(q: Entitlements['quotas']) {
+  return {
+    storage_bytes: q.storageBytes,
+    audit_retention_months: q.auditRetentionMonths,
+    concurrent_imports: q.concurrentImports,
+    concurrent_exports: q.concurrentExports,
+    import_rows: q.importRows,
+  };
 }
 
 /**
@@ -136,7 +160,7 @@ export class PlanService {
       days: this.config.PLAN_SOFT_LIMIT_DAYS,
       percent: this.config.PLAN_SOFT_LIMIT_PERCENT,
     };
-    const { e, usage, overSince } = await this.tx(auth, async (trx) => {
+    const { e, usage, overSince, retention } = await this.tx(auth, async (trx) => {
       const e = await this.source.entitlementsFor(auth.tenantId, trx);
       const usage = await planUsage(trx);
       const limit = e.limits.assets;
@@ -144,7 +168,12 @@ export class PlanService {
         limit !== null && usage.active_assets > limit && softAssetLimit(e, soft)
           ? await assetsOverLimitSince(trx, limit)
           : null;
-      return { e, usage, overSince };
+      const retention = auditRetentionView(
+        e,
+        await readRetentionState(trx),
+        this.config.AUDIT_LOG_RETENTION_MONTHS,
+      );
+      return { e, usage, overSince, retention };
     });
     const admin = isOrganisationAdmin(auth);
     const [prices, subscription] = await Promise.all([
@@ -172,6 +201,7 @@ export class PlanService {
       await this.rateLimit.limitFor(auth.tenantId),
       prices,
       softRunning,
+      retention,
     );
     // the counts, the contract and the subscription are for the organisation's administrators; everybody gets the
     // plan, the limits, the warnings and the modules (the banner, the locked menu items)
@@ -186,6 +216,7 @@ export class PlanService {
     apiRate: number | null,
     prices: PlanPrices = NO_PRICES,
     softLimitRunning = false,
+    retention: AuditRetentionView | null = null,
   ) {
     const invoiced = e.payment === 'invoiced';
     return {
@@ -195,9 +226,15 @@ export class PlanService {
       checkout_available: this.provider.available && !invoiced,
       checkout_placeholder: this.provider.placeholder,
       payment_provider: this.provider.name,
-      limits: { ...e.limits },
+      limits: { ...e.limits, storage_bytes: e.quotas.storageBytes },
+      quotas: quotasDto(e.quotas),
+      audit_retention: retention ?? {
+        max_months: Math.min(e.quotas.auditRetentionMonths, this.config.AUDIT_LOG_RETENTION_MONTHS),
+        in_force_months: this.config.AUDIT_LOG_RETENTION_MONTHS,
+        pending: null,
+      },
       usage,
-      warnings: planWarnings(e, usage, new Date(), softLimitRunning),
+      warnings: planWarnings(e, usage, new Date(), softLimitRunning, retention?.pending != null),
       modules: { ...e.modules },
       features: { ...e.features },
       addons: [...e.addons],

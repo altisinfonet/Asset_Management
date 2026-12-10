@@ -59,6 +59,8 @@ export const PROBLEM_CATALOG = {
   'plan-limit-reached': { status: 403, title: 'Plan limit reached' },
   'plan-feature': { status: 403, title: 'Not included in the plan' },
   'checkout-unavailable': { status: 403, title: 'Checkout not available' },
+  // Plan limits (M6-TOPS-03; ED-81): the plan's storage is full (only a new upload is refused)
+  'storage-limit-reached': { status: 403, title: 'Storage limit reached' },
   // Razorpay payments (M6-BILL-01, ED-79): a payment or webhook signature that does not verify; the provider failed
   'payment-verification-failed': { status: 400, title: 'Payment could not be verified' },
   'payment-provider-error': { status: 502, title: 'Payment provider not reachable' },
@@ -112,6 +114,7 @@ export const PROBLEM_CATALOG = {
   'import-stale-dry-run': { status: 409, title: 'The dry run is out of date' },
   'import-wrong-state': { status: 409, title: 'The import is not in a state that allows this' },
   'import-quota-exceeded': { status: 429, title: 'Too many imports are running' },
+  'export-quota-exceeded': { status: 429, title: 'Too many exports are waiting' },
   'idempotency-key-in-flight': {
     status: 409,
     title: 'Request with this Idempotency-Key in flight',

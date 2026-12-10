@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
+import { PlanLimitLink } from '@/components/plan/plan-limit-link';
 import { Button, IconButton } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/cn';
@@ -245,6 +246,8 @@ export function UploadList({
                 <p role="alert" className="flex-1 text-sm text-danger-text">
                   {message}
                 </p>
+                {/* ED-81: the plan's storage is full: where to see the plans (Administrators) */}
+                <PlanLimitLink error={item.error} />
                 <Button size="sm" onClick={() => onRetry(item.key)}>
                   {t('files.retry')}
                 </Button>

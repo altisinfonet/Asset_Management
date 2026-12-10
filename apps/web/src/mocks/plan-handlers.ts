@@ -43,6 +43,14 @@ import { startSession } from './handlers';
  *   { "plan": { "key": "starter", "provider": "razorpay", "assetsInUse": 540, "softLimit": true } }  over the limit
  *   { "invoices": "none" | "error" }                                         no invoices / Razorpay not reachable
  *
+ * Plan quotas (ED-81): stored files and the audit retention of the plan.
+ *
+ *   { "plan": { "key": "free", "storageInUse": 1000000000 } }               Free, 0.93 of 1 GB (the 90 % warning)
+ *   { "plan": { "key": "free", "storageInUse": 1073741824 } }               at the limit: uploads are refused (403)
+ *   { "plan": { "key": "free", "auditPending": true } }                     a shorter audit log announced (30 days)
+ *   { "plan": { "key": "starter", "provider": "razorpay", "razorpayPrices": { "starter": { "monthly": 349900,
+ *     "yearly": 3499000 } } } }                                             Starter paid by card at ₹3,499 a month
+ *
  * With Razorpay, paid creations (sign-up's second Free organisation, Create an organisation) answer `202
  * payment_required` first; the stand-in checkout (src/mocks/razorpay.ts) "pays" and the same call then creates.
  * Every price here is MOCK DATA for tests only (1.00 INR and the like): no price is decided (F-23).
@@ -83,6 +91,12 @@ export interface MockPlan {
   razorpayPrices?: Partial<Record<'starter' | 'pro', Partial<Record<Interval, number | null>>>>;
   /** Razorpay: over the asset limit while the soft limit runs (needs `assetsInUse` over the limit). */
   softLimit?: boolean;
+  /** ED-81: bytes of stored files in use (default 48 MB). */
+  storageInUse?: number;
+  /** ED-81: an operator's storage override in bytes (null: no limit). */
+  storageLimit?: number | null;
+  /** ED-81: a smaller plan's shorter audit retention announced (applied 30 days from today). */
+  auditPending?: boolean;
 }
 
 type Interval = 'monthly' | 'yearly';
@@ -205,6 +219,86 @@ onMockReset(() => {
   }
 });
 
+const GB = 1024 ** 3;
+
+/** ED-81: the plan's quotas, as src/control-plane/plans.ts of the API. */
+const QUOTAS: Record<PlanKey, PlanOffer['quotas']> = {
+  free: {
+    storage_bytes: GB,
+    audit_retention_months: 1,
+    concurrent_imports: 1,
+    concurrent_exports: 3,
+    import_rows: 5000,
+  },
+  starter: {
+    storage_bytes: 10 * GB,
+    audit_retention_months: 12,
+    concurrent_imports: 2,
+    concurrent_exports: 5,
+    import_rows: 25000,
+  },
+  pro: {
+    storage_bytes: 50 * GB,
+    audit_retention_months: 36,
+    concurrent_imports: 3,
+    concurrent_exports: 8,
+    import_rows: 100000,
+  },
+  enterprise: {
+    storage_bytes: 250 * GB,
+    audit_retention_months: 36,
+    concurrent_imports: 4,
+    concurrent_exports: 12,
+    import_rows: 100000,
+  },
+};
+
+/** ED-81: the stored files of the mock organisation and the plan's storage quota. */
+export function storageOf(): { used: number; limit: number | null; plan: PlanKey } {
+  const plan = currentPlan();
+  return {
+    used: plan.storageInUse ?? 48 * 1024 * 1024,
+    limit: plan.storageLimit !== undefined ? plan.storageLimit : QUOTAS[plan.key].storage_bytes,
+    plan: plan.key,
+  };
+}
+
+/** ED-81: `403 storage-limit-reached` when an upload of `bytes` does not fit the plan, else null. */
+export function storageRefusal(bytes: number): Response | null {
+  const { used, limit, plan } = storageOf();
+  if (limit === null || used + bytes <= limit) return null;
+  const size = (n: number) =>
+    n >= GB ? `${Math.round((n / GB) * 10) / 10} GB` : `${Math.round(n / 1024 / 1024)} MB`;
+  return problem(403, 'storage-limit-reached', 'Storage limit reached', {
+    detail: `Your plan includes ${size(limit)} of files. Delete files or upgrade.`,
+    extensions: {
+      limit_type: 'storage',
+      limit,
+      current: used,
+      plan,
+      upgrade_url: '/settings/plan',
+    },
+  });
+}
+
+/** ED-81: the audit retention the plan allows (the audit log settings read it). */
+export function auditRetentionOf(): {
+  plan: { key: PlanKey; name: string };
+  maxMonths: number;
+  inForce: number;
+  pending: { months: number; purge_from: string } | null;
+} {
+  const plan = currentPlan();
+  const max = QUOTAS[plan.key].audit_retention_months;
+  const pending = plan.auditPending ? { months: max, purge_from: dayFrom(30) } : null;
+  return {
+    plan: { key: plan.key, name: DEFINITIONS[plan.key].name },
+    maxMonths: max,
+    inForce: pending ? 36 : max,
+    pending,
+  };
+}
+
 const DEFINITIONS: Record<
   PlanKey,
   {
@@ -319,6 +413,13 @@ export function planView(): OrganisationPlan {
     if (licenses >= def.licenses) warnings.push('licenses_at_limit');
     else if (licenses >= def.licenses * 0.9) warnings.push('licenses_near_limit');
   }
+  const storage = storageOf();
+  if (storage.limit !== null) {
+    if (storage.used >= storage.limit) warnings.push('storage_at_limit');
+    else if (storage.used >= Math.ceil(storage.limit * 0.9)) warnings.push('storage_near_limit');
+  }
+  const retention = auditRetentionOf();
+  if (retention.pending) warnings.push('audit_retention_reducing');
   const checkout = !plan.noCheckout && payment !== 'invoiced';
   const provider = providerOf(plan);
   const razorpay = provider === 'razorpay';
@@ -355,8 +456,14 @@ export function planView(): OrganisationPlan {
     payment_provider: provider,
     subscription,
     soft_limit: softLimit,
-    limits: { assets: limit, users: null, licenses: def.licenses },
-    usage: { active_assets: active, users, licenses },
+    limits: { assets: limit, users: null, licenses: def.licenses, storage_bytes: storage.limit },
+    usage: { active_assets: active, users, licenses, storage_bytes: storage.used },
+    quotas: { ...QUOTAS[plan.key], storage_bytes: storage.limit },
+    audit_retention: {
+      max_months: retention.maxMonths,
+      in_force_months: retention.inForce,
+      pending: retention.pending,
+    },
     warnings,
     modules: {
       registry: true,
@@ -379,7 +486,13 @@ export function planView(): OrganisationPlan {
       name: DEFINITIONS[key].name,
       // prices are not decided (F-23): none is shown, unless a test sets one (`prices`)
       price: load().prices?.[key] ?? null,
-      limits: { assets: DEFINITIONS[key].assets, users: null, licenses: DEFINITIONS[key].licenses },
+      limits: {
+        assets: DEFINITIONS[key].assets,
+        users: null,
+        licenses: DEFINITIONS[key].licenses,
+        storage_bytes: QUOTAS[key].storage_bytes,
+      },
+      quotas: { ...QUOTAS[key] },
       includes: includes(key),
       features: featuresOf(key),
       addons_allowed: [...DEFINITIONS[key].addons],

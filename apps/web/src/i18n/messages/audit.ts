@@ -85,14 +85,26 @@ export const auditMessages = {
       kept_one: 'Entries are kept for {count} month. The oldest entries shown are from {date}.',
       kept_other: 'Entries are kept for {count} months. The oldest entries shown are from {date}.',
       keptMax_one:
-        'Entries are kept as long as the service keeps them ({count} month). The oldest entries shown are from {date}.',
+        'Entries are kept as long as your plan allows ({count} month). The oldest entries shown are from {date}.',
       keptMax_other:
-        'Entries are kept as long as the service keeps them ({count} months). The oldest entries shown are from {date}.',
+        'Entries are kept as long as your plan allows ({count} months). The oldest entries shown are from {date}.',
       change: 'Keep entries for',
       months_one: '{count} month',
       months_other: '{count} months',
       max_one: '{count} month (the longest)',
       max_other: '{count} months (the longest)',
+      // ED-81: the plan sets the longest; longer choices name the plan that keeps the log that long
+      planMax_one: 'Your {plan} plan keeps the audit log for at most {count} month.',
+      planMax_other: 'Your {plan} plan keeps the audit log for at most {count} months.',
+      unavailable_one: '{count} month (available on {plan})',
+      unavailable_other: '{count} months (available on {plan})',
+      unavailableAgreement_one: '{count} month (by agreement)',
+      unavailableAgreement_other: '{count} months (by agreement)',
+      pending_one:
+        'From {date} your plan keeps the audit log for {count} month; older entries are then deleted. Upgrade to keep them, or export the log first.',
+      pending_other:
+        'From {date} your plan keeps the audit log for {count} months; older entries are then deleted. Upgrade to keep them, or export the log first.',
+      seePlans: 'See the plans',
       save: 'Save',
       saved: 'Retention saved.',
       saveFailed: 'We could not save the retention.',

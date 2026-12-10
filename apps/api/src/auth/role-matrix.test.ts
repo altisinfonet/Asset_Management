@@ -143,6 +143,9 @@ describe('role x operation matrix', () => {
         'listOperatorSignupApprovals',
         'approveOperatorSecondFreeOrganisation',
         'getOperatorFunnel',
+        // M6-BILL-03 (ED-81): paid but unfinished sign-ups
+        'listOperatorUnfinishedSignups',
+        'resolveOperatorUnfinishedSignup',
       ].sort(),
     );
     for (const op of operatorOps) {

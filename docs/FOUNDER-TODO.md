@@ -141,8 +141,8 @@ The lawyer and the pictures take the longest.
 - [ ] **Try the payments in test mode**: the [M6 checklist](acceptance/m6-checklist.md), "Razorpay test mode" (about an
       hour: a test webhook, test plans with 1.00 INR test amounts, test cards and UPI ids). Then confirm the ED-79
       defaults (a "yes" is enough): no proration on Change plan (refund by hand on request), 7 days of grace after a
-      failed payment, the soft limit (30 days, 20 % over) on paid card plans, paid but unfinished sign-ups checked once a
-      week in the Razorpay dashboard, subscriptions of 10 years.
+      failed payment, the soft limit (30 days, 20 % over) on paid card plans, subscriptions of 10 years. (Paid but
+      unfinished sign-ups are now cancelled and refunded automatically after 7 days, ED-81 question 7.)
 - [ ] **GST settings in Razorpay** (ED-79 question 4): complete the GSTIN and tax settings in the dashboard before live
       mode, so Razorpay's invoices carry GST. Ask your accountant which GST rate applies.
 - [ ] **Live mode** (after the KYC, the GST settings and the prices): generate the **live keys** and set up the **live
@@ -157,6 +157,11 @@ The lawyer and the pictures take the longest.
 
 - [ ] **Which features are in which plan** (Free 250 / Starter 500 / Pro 2,500 / Enterprise): I bring you a proposal
       with the M6 plans work (ED-77); confirm or change it.
+- [ ] **Plan limits** (ED-81, unreleased 0.6.6, built as recommended): files Free 1 GB / Starter 10 GB / Pro 50 GB /
+      Enterprise by agreement; the audit log kept 1 / 12 / 36 months, shortened only after 30 days' notice; import and
+      export quotas; automatic refunds of paid but unfinished sign-ups. Confirm or change (a "yes" is enough). Before
+      0.6.6 reaches the Cloud, give each design partner its plan in the operator console, or the ones still on Free get
+      the 30-day notice that their audit log will keep 1 month.
 - [ ] **Pricing**: the provisional prices (decision 34) are checked with the beta partners before the public launch
       (F-23); a change is a new Razorpay plan.
 - [ ] **npm organisation** `@assettracker` (free for public packages) and the docs-site hosting, at launch (ED-76).

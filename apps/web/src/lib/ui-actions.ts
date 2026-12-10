@@ -1209,6 +1209,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/api.ts'],
   },
   {
+    operationId: 'listOperatorUnfinishedSignups',
+    method: 'GET',
+    path: '/v1/operator/unfinished-signups',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
     operationId: 'listOrganisationInvoices',
     method: 'GET',
     path: '/v1/plan/invoices',
@@ -1495,6 +1501,12 @@ export const UI_ACTIONS = [
     method: 'DELETE',
     path: '/v1/users/{id}/mfa',
     usedIn: ['lib/registry/api.ts'],
+  },
+  {
+    operationId: 'resolveOperatorUnfinishedSignup',
+    method: 'POST',
+    path: '/v1/operator/unfinished-signups/{id}/resolve',
+    usedIn: ['lib/operator/api.ts'],
   },
   {
     operationId: 'resolveScan',

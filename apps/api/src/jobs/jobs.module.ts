@@ -48,6 +48,7 @@ export class JobsModule implements OnModuleInit {
         : {}),
       ownerDatabaseUrl: this.config.MAINTENANCE_DATABASE_URL ?? this.config.MIGRATOR_DATABASE_URL,
       retentionDatabaseUrl: this.config.RETENTION_DATABASE_URL,
+      planGraceDays: this.config.PLAN_GRACE_DAYS,
       retention: {
         auditLogMonths: this.config.AUDIT_LOG_RETENTION_MONTHS,
         assetHistoryMonths: this.config.ASSET_HISTORY_RETENTION_MONTHS,

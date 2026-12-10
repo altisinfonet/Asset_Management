@@ -66,6 +66,15 @@ export const PRODUCERS: readonly Producer[] = [
     everySeconds: 3600,
     perTenant: false,
   },
+  // M6-TOPS-03 (ED-81): the stored-files recount and the audit retention of the plan, once a day per tenant.
+  { name: 'plan-limits-check', queue: 'plan.limits-check', everySeconds: 86_400, perTenant: true },
+  // M6-BILL-03 (ED-81): paid but unfinished sign-ups are cancelled and refunded after 7 days, once a day.
+  {
+    name: 'unfinished-signups',
+    queue: 'billing.unfinished-signups',
+    everySeconds: 86_400,
+    perTenant: false,
+  },
 ];
 
 export interface SchedulerDeps {

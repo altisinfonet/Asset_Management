@@ -35,6 +35,8 @@ export class FakeRazorpay {
   readonly plans = new Map<string, Obj>();
   readonly subscriptions = new Map<string, Obj>();
   readonly invoices = new Map<string, Obj>();
+  /** Refunds by payment id (ED-81: the sweep of paid but unfinished sign-ups). */
+  readonly refunds = new Map<string, Obj>();
   /** Every request, for assertions (method and path). */
   readonly requests: Array<{ method: string; path: string; body: Obj | null }> = [];
   /** The next N requests answer this status (a 5xx: retries; a 4xx: refused). */
@@ -318,6 +320,31 @@ export class FakeRazorpay {
         Object.assign(sub, { status: 'cancelled', ended_at: now() });
       }
       return send(200, sub);
+    }
+    if (req.method === 'POST' && (m = /^\/v1\/payments\/([^/]+)\/refund$/.exec(path))) {
+      // a full refund (razorpay.com/docs/api/refunds/create-normal): the payment must exist (a paid invoice of it)
+      const paymentId = m[1]!;
+      const inv = [...this.invoices.values()].find((i) => i.payment_id === paymentId);
+      if (!inv) return badRequest('The id provided does not exist', 'payment_id');
+      if (this.refunds.has(paymentId))
+        return badRequest('The payment has been fully refunded already', 'payment_id');
+      const refund: Obj = {
+        id: id('rfnd'),
+        entity: 'refund',
+        amount: inv.amount,
+        currency: inv.currency ?? 'INR',
+        payment_id: paymentId,
+        notes: body?.notes ?? [],
+        receipt: null,
+        acquirer_data: { arn: null },
+        created_at: now(),
+        batch_id: null,
+        status: 'processed',
+        speed_processed: 'normal',
+        speed_requested: body?.speed ?? 'normal',
+      };
+      this.refunds.set(paymentId, refund);
+      return send(200, refund);
     }
     if (req.method === 'GET' && path === '/v1/invoices') {
       const subId = url.searchParams.get('subscription_id');

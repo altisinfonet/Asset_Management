@@ -6,6 +6,7 @@ import { Banner } from '@/components/ui/banner';
 import { useI18n, type Translator } from '@/i18n';
 import { useAuth } from '@/lib/auth/auth-context';
 import { cn } from '@/lib/cn';
+import { storageSize } from '@/lib/error-text';
 import {
   PLAN_MANAGE,
   PLAN_PAGE,
@@ -29,10 +30,13 @@ const ORDER: PlanWarning[] = [
   'assets_over_limit',
   'users_at_limit',
   'licenses_at_limit',
+  'storage_at_limit',
   'in_grace',
   'assets_near_limit',
   'users_near_limit',
   'licenses_near_limit',
+  'storage_near_limit',
+  'audit_retention_reducing',
   'contract_ending',
 ];
 
@@ -62,7 +66,9 @@ export function planWarningLines(
     | 'users_near_limit'
     | 'users_at_limit'
     | 'licenses_near_limit'
-    | 'licenses_at_limit';
+    | 'licenses_at_limit'
+    | 'storage_near_limit'
+    | 'storage_at_limit';
   const nearKey = (key: LimitWarning) =>
     short && key.endsWith('near_limit')
       ? (`${key}_short` as `${Extract<LimitWarning, `${string}near_limit`>}_short`)
@@ -113,6 +119,34 @@ export function planWarningLines(
           ),
         });
         break;
+      case 'storage_near_limit':
+      case 'storage_at_limit': {
+        // ED-81: sizes, not counts ("You are using 950 MB of the 1 GB of files ...")
+        const limit = plan.limits.storage_bytes;
+        lines.push({
+          key,
+          tone: key.endsWith('at_limit') ? 'danger' : 'warning',
+          text: t(`plan.warnings.${nearKey(key)}`, {
+            used: plan.usage ? storageSize(plan.usage.storage_bytes) : '',
+            limit: limit === null || limit === undefined ? '' : storageSize(limit),
+            plan: plan.plan.name,
+          }),
+        });
+        break;
+      }
+      case 'audit_retention_reducing': {
+        const pending = plan.audit_retention?.pending;
+        lines.push({
+          key,
+          tone: 'info',
+          text: t('plan.warnings.audit_retention_reducing', {
+            date: pending ? formatDate(pending.purge_from) : '',
+            months: pending ? t('plan.months', { count: pending.months }) : '',
+            plan: plan.plan.name,
+          }),
+        });
+        break;
+      }
       case 'contract_ending':
         lines.push({
           key,
@@ -161,7 +195,10 @@ export function PlanBanner() {
   // a plan refusal on the page already says it, with its own link: one message, not two
   const refusalShown = usePlanRefusalOnScreen();
   if (!plan.data || refusalShown) return null;
-  const [first] = planWarningLines(plan.data, t, formatNumber, formatDate);
+  // ED-81: the notice of a shorter audit log is for the people who manage the organisation
+  const [first] = planWarningLines(plan.data, t, formatNumber, formatDate).filter(
+    (w) => w.key !== 'audit_retention_reducing' || can(PLAN_MANAGE),
+  );
   if (!first) return null;
   // the plan page shows every warning itself
   if (pathname?.replace(/\/+$/, '') === PLAN_PAGE) return null;
@@ -193,21 +230,28 @@ export function UsageMeter({
   used,
   limit,
   testId,
+  format,
+  warning,
 }: {
   label: string;
   hint?: string;
   used: number;
   limit: number | null;
   testId?: string;
+  /** How a number is written (sizes for the storage meter, ED-81); counts by default. */
+  format?: (n: number) => string;
+  /** The plan's warning about this limit (90 %, at the limit, over it), shown under the meter. */
+  warning?: { tone: 'warning' | 'danger' | 'info'; text: string } | null;
 }) {
   const { t, formatNumber } = useI18n();
+  const show = format ?? ((n: number) => formatNumber(n));
   const share = shareOf(used, limit);
   const text =
     limit === null
-      ? t('plan.usageUnlimited', { used: formatNumber(used) })
-      : t('plan.usageLabel', { used: formatNumber(used), limit: formatNumber(limit) });
+      ? t('plan.usageUnlimited', { used: show(used) })
+      : t('plan.usageLabel', { used: show(used), limit: show(limit) });
   return (
-    <div className="flex flex-col gap-1.5" data-testid={testId}>
+    <div className="flex min-w-0 flex-col gap-1.5" data-testid={testId}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-base font-medium text-text">{label}</span>
         <span className="text-base text-text tabular-nums">{text}</span>
@@ -232,6 +276,21 @@ export function UsageMeter({
         </div>
       )}
       {hint ? <span className="text-sm text-muted">{hint}</span> : null}
+      {warning ? (
+        <p
+          className={cn(
+            'text-sm font-medium',
+            warning.tone === 'danger'
+              ? 'text-danger-text'
+              : warning.tone === 'warning'
+                ? 'text-warning-text'
+                : 'text-text',
+          )}
+          data-testid={testId ? `${testId}-warning` : undefined}
+        >
+          {warning.text}
+        </p>
+      ) : null}
     </div>
   );
 }

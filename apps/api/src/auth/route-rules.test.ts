@@ -211,8 +211,8 @@ describe('route access rules', async () => {
   it('implements every Operator operation of the contract, all under /v1/operator (M4-TOPS-01, ED-58)', () => {
     const implemented = new Set(routes.map((r) => `${r.method} ${toTemplate(r.path)}`));
     const operator = operations.filter((o) => o.tag === 'Operator');
-    // 9 of M4-TOPS-01 and the 5 of M6 (ED-77, ED-78)
-    expect(operator.length).toBe(14);
+    // 9 of M4-TOPS-01, the 5 of M6 (ED-77, ED-78) and the 2 of ED-81 (paid but unfinished sign-ups)
+    expect(operator.length).toBe(16);
     const missing = operator
       .filter((o) => !implemented.has(`${o.method} ${o.path}`))
       .map((o) => `${o.method.toUpperCase()} ${o.path} (${o.operationId})`);

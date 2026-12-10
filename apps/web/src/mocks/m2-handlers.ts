@@ -28,6 +28,7 @@ import { inScope, scopedLocationErrors } from './scope';
 import { onMockReset } from './state';
 import { w2 } from './w2-state';
 import { rememberImportUpload } from './w3-state';
+import { storageRefusal } from './plan-handlers';
 
 /**
  * Mock handlers of the M2 wave 1 endpoints of docs/engineering/openapi.yaml: locations, people (with
@@ -2530,6 +2531,9 @@ const attachmentHandlers: HttpHandler[] = [
         errors: [{ pointer: '/size_bytes', message: `Must be at most ${cap}.`, code: 'too-large' }],
       });
     }
+    // ED-81: the plan's storage for files
+    const full = storageRefusal(bytes);
+    if (full) return full;
     if (!ownerExists(String(body.entity_type), String(body.entity_id))) {
       return validation([
         {

@@ -63,6 +63,9 @@ export const planUpdateSchema = z
     contract_end: isoDay.nullable().optional(),
     grace_days: z.number().int().min(0).max(365).nullable().optional(),
     note: z.string().trim().max(500).nullable().optional(),
+    // M6-TOPS-03 (ED-81): the storage and audit-retention quotas agreed for this organisation (null = the plan's)
+    storage_limit_bytes: z.number().int().min(0).max(109_951_162_777_600).nullable().optional(),
+    audit_retention_months: z.number().int().min(1).max(120).nullable().optional(),
   })
   .strict();
 export type PlanUpdateBody = z.infer<typeof planUpdateSchema>;
@@ -75,6 +78,14 @@ export const freeApprovalSchema = z
   })
   .strict();
 export type FreeApprovalBody = z.infer<typeof freeApprovalSchema>;
+
+// ED-81: an operator marks the refund of a paid but unfinished sign-up as done
+export const unfinishedResolveSchema = z
+  .object({ note: z.string().trim().max(500).optional() })
+  .strict()
+  .optional()
+  .transform((v) => v ?? {});
+export type UnfinishedResolveBody = z.infer<typeof unfinishedResolveSchema>;
 
 export const funnelQuery = z.object({
   days: z.coerce.number().int().min(1).max(365).optional(),

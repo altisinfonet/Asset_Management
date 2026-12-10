@@ -68,6 +68,11 @@ export const en: Catalogue = {
   'notification.plan.payment_failed.body':
     'The card payment of the {plan} plan did not go through. The plan keeps working until {grace_ends_on}; after that the Free limits apply. Update the payment method in Razorpay (Settings > Plan and billing) or choose the plan again.',
 
+  'notification.plan.audit_retention_reduced.title':
+    'Your audit log will be kept for {months_text} from {purge_from}',
+  'notification.plan.audit_retention_reduced.body':
+    'The {plan} plan keeps the audit log for {months_text}. Entries older than that are deleted from {purge_from}. To keep them, upgrade in Settings > Plan and billing, or export the audit log (Settings > Audit log) before that day.',
+
   'notification.user.account_deleted.title': '{name} deleted their account',
   'notification.user.account_deleted.body':
     '{name} deleted their login account. Their personal data is erased on {erase_on}; until then they can cancel. {items} item(s) are still checked out to them: the custody stays recorded under "Erased person". Check them in or transfer them.',

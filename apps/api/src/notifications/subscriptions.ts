@@ -177,6 +177,27 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       };
     },
   },
+  // M6-BILL-03 (ED-81): the plan keeps the audit log for less time from a date (a notice before the purge).
+  // Payload { plan, months, purgeFrom }. Recipients: the users who manage the organisation (the Administrators).
+  {
+    event: 'plan.audit_retention_reduced',
+    type: 'plan.audit_retention_reduced',
+    recipients: holdersOf('organisation:manage'),
+    async describe(event) {
+      const plan = typeof event.payload.plan === 'string' ? event.payload.plan : 'current';
+      const months = typeof event.payload.months === 'number' ? event.payload.months : 1;
+      const from = typeof event.payload.purgeFrom === 'string' ? event.payload.purgeFrom : '';
+      return {
+        vars: {
+          plan,
+          months_text: `${months} month${months === 1 ? '' : 's'}`,
+          purge_from: from || 'the end of the notice period',
+        },
+        entity: { type: 'tenant', id: event.aggregateId },
+        link: '/settings/audit-log',
+      };
+    },
+  },
   // M6-MOBL-02 (ED-80): a person deleted their own account. Payload { items, eraseAfter }; the name is read from the
   // login now (before the erasure). Recipients: the users who manage users (the Administrators).
   {

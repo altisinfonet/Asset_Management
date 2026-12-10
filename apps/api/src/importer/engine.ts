@@ -51,6 +51,8 @@ export interface EngineDeps {
   handlers: Record<EntityType, EntityHandler>;
   refs: RefServices;
   config: EngineConfig;
+  /** The most data rows the organisation's plan takes in one file (ED-81); absent = only `config.maxRows`. */
+  planRows?: (tx: Tx, tenantId: string) => Promise<{ rows: number; plan: string }>;
 }
 
 /** Step memo entries that hold a reference resolver (handlers/asset.ts `asset:<mode>`, service-handler.ts `service:<mode>`). */
@@ -186,6 +188,11 @@ export class ImportEngine {
 
     const defs = await this.customTargets(tx);
     const tenant = await tx.tenant.findFirst({ select: { base_currency: true } });
+    const planRows = this.deps.planRows ? await this.deps.planRows(tx, tenantId) : null;
+    const maxRows =
+      planRows && planRows.rows < this.deps.config.maxRows
+        ? planRows.rows
+        : this.deps.config.maxRows;
     await tx.import_row.deleteMany({ where: { job_id: job.id } }).catch(() => undefined);
     const open = () => this.deps.storage.read(att.storage_key);
     try {
@@ -201,7 +208,8 @@ export class ImportEngine {
         },
         entity: job.entity_type,
         custom: defs,
-        maxRows: this.deps.config.maxRows,
+        maxRows,
+        ...(planRows && planRows.rows < this.deps.config.maxRows ? { plan: planRows.plan } : {}),
         sink: async (rows) => {
           await tx.import_row.createMany({
             data: rows.map((r) => ({

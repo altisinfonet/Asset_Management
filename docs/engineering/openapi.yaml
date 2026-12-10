@@ -51,6 +51,9 @@ info:
     ## Paying by card: Razorpay (ED-79)
     Starter and Pro are paid by card, UPI or net banking through Razorpay subscriptions (monthly or yearly, renewed automatically). `POST /v1/plan/checkout` answers a `checkout` for Razorpay Checkout; after the payment, `POST /v1/plan/checkout/confirm` (or Razorpay's signed webhook) changes the plan; the browser's word is never enough. A failed renewal keeps the plan for a grace period (`BILLING_PAYMENT_GRACE_DAYS`, 7) and notifies the Administrators; after it, the Free limits apply. Over the active-asset limit, a Starter or Pro plan paid by card has a soft limit (`soft_limit`: 30 days, up to 20 % more) before adding is refused.
 
+    ## Plan quotas (ED-81)
+    Besides active assets, each plan includes storage for files (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement: `403 storage-limit-reached` on a new upload at the limit; downloads, deletes and exports always work), the longest audit log retention (Free 1 month, Starter 12, Pro 36; the organisation may choose less; a smaller plan shortens it only after a 30-day notice), and fair-use job quotas per organisation: imports at a time (`429 import-quota-exceeded`), list exports at a time (`429 export-quota-exceeded`) and rows per import file. `GET /v1/plan` lists them (`quotas`).
+
     ## Developer documentation
     Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/asset-tracker.postman_collection.json`.
 
@@ -4943,6 +4946,8 @@ paths:
         A **closed repair** (`entity_type=maintenance_record` with status `completed` or `cancelled`) still takes files, such as the final invoice that arrives later, but only from a caller that also holds `repair:manage` (`403` otherwise). Files of a closed repair are kept: they cannot be deleted.
 
         Requires permission `attachment:write`.
+
+        The file must also fit the organisation's plan storage (ED-81: Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement): the bytes of its stored files plus `size_bytes`, else `403 storage-limit-reached`.
       x-permission: attachment:write
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -5008,7 +5013,26 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: "No permission, or the plan's storage is full (`storage-limit-reached`: \"Your plan includes 1 GB of files. Delete files or upgrade.\"; extension members `limit_type` = `storage`, `limit` and `current` in bytes, `plan`, `upgrade_url`). Downloading, deleting files and exports always work. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `storage-limit-reached`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - storage-limit-reached
         "409":
           $ref: "#/components/responses/Conflict"
         "413":
@@ -11640,6 +11664,8 @@ paths:
         The same query parameters as the list endpoint (`GET /v1/assets`, `/v1/people` or `/v1/locations`) without paging (`limit`, `cursor`, `include_total`, `fields`, `expand`), as a flat object: arrays are sent as arrays of strings, booleans and numbers as such; custom-field filters as `"cf[key]": "value"`. For `stocktake_items` (M3-STK-03): `stocktake_id` (required) and the filters of `GET /v1/stocktakes/{id}/items` (`result`, `variance`, `misplaced`, `q`). A name the list does not know is refused (`422`, `code: unknown-filter` at `/filters/<name>`): a list ignores an unknown query parameter, so a misspelled filter would otherwise export every row.
 
         Requires permission `export:run`. A location-scoped requester (ED-26) gets only the rows inside its scope: the scope at request time is stored with the export and applied by the worker.
+
+        The whole organisation may have only a few exports waiting or being written at once (its plan's `quotas.concurrent_exports`; ED-81), so no organisation fills the export queue for the others: one more is `429 export-quota-exceeded` with `Retry-After`.
       x-permission: export:run
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -11716,7 +11742,31 @@ paths:
         "426":
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
-          $ref: "#/components/responses/TooManyRequests"
+          description: "The organisation already has as many exports waiting or being written as its plan allows (`export-quota-exceeded`: Free 3, Starter 5, Pro 8, Enterprise 12; retry after `Retry-After`), or the general rate limit. Codes: `export-quota-exceeded`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/export-quota-exceeded
+                title: export quota exceeded
+                status: 429
+                code: export-quota-exceeded
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - export-quota-exceeded
+            - too-many-requests
       x-codeSamples:
         - lang: Shell
           label: curl
@@ -23129,9 +23179,12 @@ paths:
                     assets: 1
                     users: 1
                     licenses: 1
+                    storage_bytes: 1073741824
                   features:
                     location_scoping: true
                     saml: true
+                  storage_bytes: 1048576
+                  audit_retention_months: 36
                 updated_at: "2026-12-08T09:30:00Z"
                 updated_by: Oak Valley School updated by
                 subscription:
@@ -23145,6 +23198,14 @@ paths:
                   cancel_at_period_end: true
                   payment_failed_at: "2026-12-08T09:30:00Z"
                   created_at: "2026-12-08T09:30:00Z"
+                storage_limit_bytes: 1048576
+                audit_retention_months: 36
+                usage:
+                  storage_bytes: 1048576
+                  audit_retention_in_force_months: 36
+                  audit_retention_pending:
+                    months: 1
+                    purge_from: "2027-01-09"
         "401":
           description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
           headers:
@@ -23201,7 +23262,7 @@ paths:
         - Operator
       operationId: setOperatorOrganisationPlan
       summary: Set an organisation's plan (Plan action)
-      description: "Sets the plan by hand (plan decision 31, M6-BILL-05): the plan, how it is paid (`card` / `invoiced` / `none`), limit overrides, add-ons, the contract dates and a note (invoice or PO number). The organisation sees the change within 30 seconds; an invoiced plan's billing page says \"Your plan is managed by your account manager\". Audited (`operator.organisation.plan_set`, with the settings before and after)."
+      description: "Sets the plan by hand (plan decision 31, M6-BILL-05): the plan, how it is paid (`card` / `invoiced` / `none`), limit overrides, add-ons, the contract dates and a note (invoice or PO number). The organisation sees the change within 30 seconds; an invoiced plan's billing page says \"Your plan is managed by your account manager\". Audited (`operator.organisation.plan_set`, with the settings before and after). Storage and audit retention can be overridden too (ED-81: Enterprise by agreement); both are audited with the rest."
       security:
         - operatorSession: []
       x-operator: true
@@ -23262,9 +23323,12 @@ paths:
                     assets: 1
                     users: 1
                     licenses: 1
+                    storage_bytes: 1073741824
                   features:
                     location_scoping: true
                     saml: true
+                  storage_bytes: 1048576
+                  audit_retention_months: 36
                 updated_at: "2026-12-08T09:30:00Z"
                 updated_by: Oak Valley School updated by
                 subscription:
@@ -23278,6 +23342,14 @@ paths:
                   cancel_at_period_end: true
                   payment_failed_at: "2026-12-08T09:30:00Z"
                   created_at: "2026-12-08T09:30:00Z"
+                storage_limit_bytes: 1048576
+                audit_retention_months: 36
+                usage:
+                  storage_bytes: 1048576
+                  audit_retention_in_force_months: 36
+                  audit_retention_pending:
+                    months: 1
+                    purge_from: "2027-01-09"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -23994,6 +24066,230 @@ paths:
               -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
               -H "Content-Type: application/json" \
               -d '{"email":"it-contractor@example.org","note":"Looks after three schools."}'
+  /v1/operator/unfinished-signups:
+    get:
+      tags:
+        - Operator
+      operationId: listOperatorUnfinishedSignups
+      summary: Paid but unfinished sign-ups
+      description: "Razorpay subscriptions paid for a sign-up or an in-app Create an organisation whose organisation was never created (ED-79 question 5, ED-81): the ones still waiting, and the ones the daily sweep cancelled after `BILLING_UNFINISHED_SIGNUP_DAYS` (7) and refunded in full through Razorpay, or left as a refund for an operator. The payer gets a mail; each sweep is in the operator audit log (`operator.billing.unfinished_signup_swept`). Refunds to do come first."
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The paid but unfinished sign-ups.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorUnfinishedSignupList"
+              example:
+                sweep_after_days: 7
+                refund: auto
+                data:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    subscription_id: sub_EXAMPLEonly0001
+                    plan: starter
+                    interval: monthly
+                    source: signup
+                    paid_at: "2026-12-08T09:30:00Z"
+                    sweep_on: "2026-12-08"
+                    state: waiting
+                    cancelled_at: null
+                    refund_status: refunded
+                    refund_id: rfnd_EXAMPLEonly01
+                    refund_note: Oak Valley School refund note
+                    resolved_at: null
+                    resolved_by: Oak Valley School resolved by
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/unfinished-signups" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+  /v1/operator/unfinished-signups/{id}/resolve:
+    post:
+      tags:
+        - Operator
+      operationId: resolveOperatorUnfinishedSignup
+      summary: Mark a sign-up's refund as done
+      description: "After refunding a swept sign-up by hand on the Razorpay dashboard: the task is done. Audited (`operator.billing.unfinished_signup_resolved`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorUnfinishedResolve"
+            example:
+              note: "Refunded on the dashboard: rfnd_EXAMPLEonly01"
+      responses:
+        "200":
+          description: The list, updated.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorUnfinishedSignupList"
+              example:
+                sweep_after_days: 7
+                refund: auto
+                data:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    subscription_id: sub_EXAMPLEonly0001
+                    plan: starter
+                    interval: monthly
+                    source: signup
+                    paid_at: "2026-12-08T09:30:00Z"
+                    sweep_on: "2026-12-08"
+                    state: waiting
+                    cancelled_at: null
+                    refund_status: refunded
+                    refund_id: rfnd_EXAMPLEonly01
+                    refund_note: Oak Valley School refund note
+                    resolved_at: null
+                    resolved_by: Oak Valley School resolved by
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "No swept sign-up with this id. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "Its refund is not an operator's task (refunded through Razorpay, or already resolved). Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/unfinished-signups/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/resolve" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"note":"Refunded on the dashboard: rfnd_EXAMPLEonly01"}'
   /v1/people:
     get:
       tags:
@@ -24984,10 +25280,12 @@ paths:
                   assets: 1
                   users: 1
                   licenses: 1
+                  storage_bytes: 1073741824
                 usage:
                   active_assets: 1
                   users: 1
                   licenses: 1
+                  storage_bytes: 52428800
                 warnings:
                   - assets_near_limit
                 modules:
@@ -25020,6 +25318,7 @@ paths:
                       assets: 1
                       users: 1
                       licenses: 1
+                      storage_bytes: 1073741824
                     includes:
                       - Example include
                     features:
@@ -25037,6 +25336,12 @@ paths:
                       yearly:
                         amount: 100
                         currency: INR
+                    quotas:
+                      storage_bytes: 1073741824
+                      audit_retention_months: 1
+                      concurrent_imports: 1
+                      concurrent_exports: 3
+                      import_rows: 5000
                 payment_provider: none
                 subscription:
                   provider: razorpay
@@ -25068,6 +25373,18 @@ paths:
                     checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
+                quotas:
+                  storage_bytes: 1073741824
+                  audit_retention_months: 1
+                  concurrent_imports: 1
+                  concurrent_exports: 3
+                  import_rows: 5000
+                audit_retention:
+                  max_months: 1
+                  in_force_months: 36
+                  pending:
+                    months: 1
+                    purge_from: "2027-01-09"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -25128,10 +25445,12 @@ paths:
                   assets: 1
                   users: 1
                   licenses: 1
+                  storage_bytes: 1073741824
                 usage:
                   active_assets: 1
                   users: 1
                   licenses: 1
+                  storage_bytes: 52428800
                 warnings:
                   - assets_near_limit
                 modules:
@@ -25164,6 +25483,7 @@ paths:
                       assets: 1
                       users: 1
                       licenses: 1
+                      storage_bytes: 1073741824
                     includes:
                       - Example include
                     features:
@@ -25181,6 +25501,12 @@ paths:
                       yearly:
                         amount: 100
                         currency: INR
+                    quotas:
+                      storage_bytes: 1073741824
+                      audit_retention_months: 1
+                      concurrent_imports: 1
+                      concurrent_exports: 3
+                      import_rows: 5000
                 payment_provider: none
                 subscription:
                   provider: razorpay
@@ -25212,6 +25538,18 @@ paths:
                     checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
+                quotas:
+                  storage_bytes: 1073741824
+                  audit_retention_months: 1
+                  concurrent_imports: 1
+                  concurrent_exports: 3
+                  import_rows: 5000
+                audit_retention:
+                  max_months: 1
+                  in_force_months: 36
+                  pending:
+                    months: 1
+                    purge_from: "2027-01-09"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -25336,10 +25674,12 @@ paths:
                   assets: 1
                   users: 1
                   licenses: 1
+                  storage_bytes: 1073741824
                 usage:
                   active_assets: 1
                   users: 1
                   licenses: 1
+                  storage_bytes: 52428800
                 warnings:
                   - assets_near_limit
                 modules:
@@ -25372,6 +25712,7 @@ paths:
                       assets: 1
                       users: 1
                       licenses: 1
+                      storage_bytes: 1073741824
                     includes:
                       - Example include
                     features:
@@ -25389,6 +25730,12 @@ paths:
                       yearly:
                         amount: 100
                         currency: INR
+                    quotas:
+                      storage_bytes: 1073741824
+                      audit_retention_months: 1
+                      concurrent_imports: 1
+                      concurrent_exports: 3
+                      import_rows: 5000
                 payment_provider: none
                 subscription:
                   provider: razorpay
@@ -25420,6 +25767,18 @@ paths:
                     checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
+                quotas:
+                  storage_bytes: 1073741824
+                  audit_retention_months: 1
+                  concurrent_imports: 1
+                  concurrent_exports: 3
+                  import_rows: 5000
+                audit_retention:
+                  max_months: 1
+                  in_force_months: 36
+                  pending:
+                    months: 1
+                    purge_from: "2027-01-09"
         "400":
           description: "Malformed body, or the payment could not be verified (`payment-verification-failed`: not this organisation's subscription, a signature that does not match, not paid on the configured plan). Codes: `bad-request`, `payment-verification-failed`."
           headers:
@@ -25604,10 +25963,12 @@ paths:
                   assets: 1
                   users: 1
                   licenses: 1
+                  storage_bytes: 1073741824
                 usage:
                   active_assets: 1
                   users: 1
                   licenses: 1
+                  storage_bytes: 52428800
                 warnings:
                   - assets_near_limit
                 modules:
@@ -25640,6 +26001,7 @@ paths:
                       assets: 1
                       users: 1
                       licenses: 1
+                      storage_bytes: 1073741824
                     includes:
                       - Example include
                     features:
@@ -25657,6 +26019,12 @@ paths:
                       yearly:
                         amount: 100
                         currency: INR
+                    quotas:
+                      storage_bytes: 1073741824
+                      audit_retention_months: 1
+                      concurrent_imports: 1
+                      concurrent_exports: 3
+                      import_rows: 5000
                 payment_provider: none
                 subscription:
                   provider: razorpay
@@ -25688,6 +26056,18 @@ paths:
                     checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
+                quotas:
+                  storage_bytes: 1073741824
+                  audit_retention_months: 1
+                  concurrent_imports: 1
+                  concurrent_exports: 3
+                  import_rows: 5000
+                audit_retention:
+                  max_months: 1
+                  in_force_months: 36
+                  pending:
+                    months: 1
+                    purge_from: "2027-01-09"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -27720,7 +28100,7 @@ paths:
       description: |-
         How long the organisation keeps its audit log (M5-AUD-02). Versioned with the organisation (`ETag`). Every day the retention job removes the entries of the months before `keeps_from` (whole months, UTC), as the narrow retention role; the removal is itself recorded in the audit log (`audit_log.purged`, with the number of entries and the cutoff).
 
-        Requires permission `audit:read`.
+        Requires permission `audit:read`. The plan sets the longest retention (ED-81): `max_months`, with `options` saying which choices the plan allows and which plan allows the others. A smaller plan never shortens the log at once: the Administrators get a notice and the shorter retention applies 30 days later (`pending`).
       x-permission: audit:read
       responses:
         "200":
@@ -27743,8 +28123,20 @@ paths:
               example:
                 retention_months: 36
                 effective_months: 36
-                max_months: 36
+                max_months: 1
                 keeps_from: "2026-12-08"
+                service_max_months: 36
+                plan:
+                  key: free
+                  name: Free
+                in_force_months: 36
+                pending:
+                  months: 1
+                  purge_from: "2027-01-09"
+                options:
+                  - months: 36
+                    available: true
+                    available_on: Pro
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -27787,7 +28179,7 @@ paths:
       description: |-
         Sets how many months the audit log is kept (`null` = as long as the service keeps it). A shorter period removes the older entries at the next daily retention run, for good. Audited as `tenant_settings.audit_log_updated`. Organisation-wide administrators only (`organisation:manage`).
 
-        Requires permission `organisation:manage`.
+        Requires permission `organisation:manage`. The organisation may choose less than its plan's maximum, never more (`422`, code `plan-maximum`).
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -27824,8 +28216,20 @@ paths:
               example:
                 retention_months: 36
                 effective_months: 36
-                max_months: 36
+                max_months: 1
                 keeps_from: "2026-12-08"
+                service_max_months: 36
+                plan:
+                  key: free
+                  name: Free
+                in_force_months: 36
+                pending:
+                  months: 1
+                  purge_from: "2027-01-09"
+                options:
+                  - months: 36
+                    available: true
+                    available_on: Pro
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -34828,13 +35232,14 @@ components:
             - assets
             - users
             - licenses
-          description: "Extension member of `403 plan-limit-reached`: which limit."
+            - storage
+          description: "Extension member of `403 plan-limit-reached` and `403 storage-limit-reached`: which limit (`storage`: bytes of stored files)."
         limit:
           type: integer
-          description: "Extension member of `403 plan-limit-reached`: what the plan allows."
+          description: "Extension member of `403 plan-limit-reached`, `403 storage-limit-reached` (bytes) and `429 import-quota-exceeded` / `export-quota-exceeded` (jobs at a time): what the plan allows."
         current:
           type: integer
-          description: "Extension member of `403 plan-limit-reached`: what is in use now."
+          description: "Extension member of the same problems: what is in use now."
         plan:
           type: string
           description: "Extension member of `403 plan-limit-reached` and `plan-feature`: the plan in force (`free`, `starter`...)."
@@ -34891,6 +35296,7 @@ components:
         - reauth-failed
         - plan-limit-reached
         - plan-feature
+        - storage-limit-reached
         - checkout-unavailable
         - payment-verification-failed
         - payment-provider-error
@@ -34925,6 +35331,7 @@ components:
         - import-stale-dry-run
         - import-wrong-state
         - import-quota-exceeded
+        - export-quota-exceeded
         - loan-limit-reached
         - loaner-pool-inactive
         - stocktake-closed
@@ -46754,27 +47161,95 @@ components:
             - integer
             - "null"
           minimum: 1
-          description: How many whole months the organisation keeps its audit log; `null` = as long as the service keeps it (`max_months`).
+          description: How many whole months the organisation keeps its audit log; `null` = as long as its plan allows (`max_months`).
         effective_months:
           type: integer
           minimum: 1
-          description: "The retention in force: `retention_months`, never above `max_months`."
+          description: "The retention in force: `retention_months`, never above `in_force_months`."
           readOnly: true
         max_months:
           type: integer
           minimum: 1
-          description: The longest retention this service offers (the plan's from M6; today the service-wide setting).
+          examples:
+            - 1
+          description: "The longest the organisation may choose: its plan's maximum (ED-81; Free 1, Starter 12, Pro 36, Enterprise 36 or as agreed), never above `service_max_months`."
           readOnly: true
         keeps_from:
           type: string
           format: date
           description: "The first day (UTC) of the oldest month kept: entries before it are removed by the next daily retention run."
           readOnly: true
+        service_max_months:
+          type: integer
+          minimum: 1
+          examples:
+            - 36
+          description: The longest this service keeps any audit log (`AUDIT_LOG_RETENTION_MONTHS`).
+          readOnly: true
+        plan:
+          type: object
+          properties:
+            key:
+              type: string
+              enum:
+                - free
+                - starter
+                - pro
+                - enterprise
+            name:
+              type: string
+              examples:
+                - Free
+          required:
+            - key
+            - name
+          description: The plan in force.
+          readOnly: true
+        in_force_months:
+          type: integer
+          minimum: 1
+          description: The plan maximum the daily retention run applies today (above `max_months` while a smaller plan's notice runs, `pending`).
+          readOnly: true
+        pending:
+          oneOf:
+            - $ref: "#/components/schemas/AuditRetentionPending"
+            - type: "null"
+          readOnly: true
+          description: A smaller plan's retention, announced and applied from `purge_from`; `null` when none is pending.
+        options:
+          type: array
+          items:
+            type: object
+            properties:
+              months:
+                type: integer
+                minimum: 1
+              available:
+                type: boolean
+                description: "Within the plan's maximum: may be chosen."
+              available_on:
+                type:
+                  - string
+                  - "null"
+                examples:
+                  - Pro
+                description: "For a choice above the plan's maximum: the cheapest plan that keeps the log that long (the screen says \"Available on Pro\"); `null` when available, or by agreement."
+            required:
+              - months
+              - available
+              - available_on
+          description: The choices the screen offers (1, 3, 6, 12, 24 and 36 months, and the plan's own maximum), each with whether the plan allows it.
+          readOnly: true
       required:
         - retention_months
         - effective_months
         - max_months
         - keeps_from
+        - service_max_months
+        - plan
+        - in_force_months
+        - pending
+        - options
     AuditLogSettingsUpdate:
       type: object
       properties:
@@ -46784,7 +47259,7 @@ components:
             - "null"
           minimum: 1
           maximum: 1200
-          description: "`null` = as long as the service keeps it. Above `max_months` is `422`."
+          description: "`null` = as long as the plan allows. Above the plan's `max_months` is `422` (pointer `/retention_months`, code `plan-maximum`, naming the plan that keeps it that long)."
       required:
         - retention_months
       additionalProperties: false
@@ -47614,10 +48089,19 @@ components:
             - "null"
           minimum: 0
           description: "Software licence records (not archived); `null` = no limit (Free: 25)."
+        storage_bytes:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          examples:
+            - 1073741824
+          description: "Bytes of stored files the plan includes (attachments, photos and import files; list exports, label sheets and data-export archives never count): Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement (250 GB to start). `null` = no limit. At the limit only new uploads are refused (`403 storage-limit-reached`)."
       required:
         - assets
         - users
         - licenses
+        - storage_bytes
     PlanUsage:
       type: object
       properties:
@@ -47633,10 +48117,17 @@ components:
           type: integer
           minimum: 0
           description: Software licence records that are not archived.
+        storage_bytes:
+          type: integer
+          minimum: 0
+          examples:
+            - 52428800
+          description: "Bytes of the organisation's stored files: every attachment whose file exists (deleted files count until the purge removes them, minutes later). Counted on every upload and delete and recounted daily."
       required:
         - active_assets
         - users
         - licenses
+        - storage_bytes
     PlanModules:
       type: object
       properties:
@@ -47735,6 +48226,8 @@ components:
             - $ref: "#/components/schemas/PlanOfferPrices"
             - type: "null"
           description: "Card plans (Starter, Pro): the prices of the payment provider. `null` for Free and Enterprise."
+        quotas:
+          $ref: "#/components/schemas/PlanQuotas"
       required:
         - key
         - name
@@ -47747,6 +48240,7 @@ components:
         - by_agreement
         - checkout
         - prices
+        - quotas
     PlanContract:
       type: object
       properties:
@@ -47829,10 +48323,13 @@ components:
               - users_at_limit
               - licenses_near_limit
               - licenses_at_limit
+              - storage_near_limit
+              - storage_at_limit
+              - audit_retention_reducing
               - contract_ending
               - in_grace
               - lapsed
-          description: "`*_near_limit`: 90 % or more of a limit in use; `*_at_limit`: nothing more can be added; `assets_over_limit`: a paid card plan over its limit while the soft limit runs (`soft_limit`); `contract_ending`: the contract ends within 30 days; `in_grace`: it ended and the grace runs; `lapsed`: the grace passed and the Free limits apply."
+          description: "`*_near_limit`: 90 % or more of a limit in use; `*_at_limit`: nothing more can be added; `assets_over_limit`: a paid card plan over its limit while the soft limit runs (`soft_limit`); `contract_ending`: the contract ends within 30 days; `in_grace`: it ended and the grace runs; `lapsed`: the grace passed and the Free limits apply. `storage_near_limit` / `storage_at_limit`: 90 % or all of the plan's storage is used (at the limit new uploads are refused; downloads, deleting and exports always work); `audit_retention_reducing`: a smaller plan keeps the audit log for less time from `audit_retention.pending.purge_from`."
         modules:
           $ref: "#/components/schemas/PlanModules"
         features:
@@ -47883,6 +48380,10 @@ components:
         checkout:
           $ref: "#/components/schemas/ProviderCheckout"
           description: "Only in the answer of `POST /v1/plan/checkout` with Razorpay: open Razorpay Checkout with it; the plan is not changed yet."
+        quotas:
+          $ref: "#/components/schemas/PlanQuotas"
+        audit_retention:
+          $ref: "#/components/schemas/PlanAuditRetention"
       required:
         - plan
         - payment
@@ -47902,6 +48403,8 @@ components:
         - payment_provider
         - subscription
         - soft_limit
+        - quotas
+        - audit_retention
     PlanCheckout:
       type: object
       properties:
@@ -48005,6 +48508,41 @@ components:
             - $ref: "#/components/schemas/OperatorPlanSubscription"
             - type: "null"
           description: The organisation's newest Razorpay subscription; `null` when it never paid by card through Razorpay.
+        storage_limit_bytes:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          description: Override of the plan's storage quota in bytes (Enterprise by agreement); `null` = the plan's own.
+        audit_retention_months:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          maximum: 120
+          description: Override of the plan's longest audit retention in months; `null` = the plan's own. The service keeps at most `AUDIT_LOG_RETENTION_MONTHS` whatever is set.
+        usage:
+          oneOf:
+            - type: object
+              properties:
+                storage_bytes:
+                  type: integer
+                  minimum: 0
+                  description: Bytes of the organisation's stored files (read as the system, the counter only).
+                audit_retention_in_force_months:
+                  type: integer
+                  minimum: 1
+                  description: The plan maximum the daily retention run applies today.
+                audit_retention_pending:
+                  oneOf:
+                    - $ref: "#/components/schemas/AuditRetentionPending"
+                    - type: "null"
+              required:
+                - storage_bytes
+                - audit_retention_in_force_months
+                - audit_retention_pending
+            - type: "null"
+          description: What the organisation uses of its storage and the audit retention applied; `null` when it could not be read.
       required:
         - organisation_id
         - plan_key
@@ -48021,6 +48559,9 @@ components:
         - updated_at
         - updated_by
         - subscription
+        - storage_limit_bytes
+        - audit_retention_months
+        - usage
     OrganisationPlanSummary:
       type: object
       properties:
@@ -48051,12 +48592,24 @@ components:
           $ref: "#/components/schemas/PlanLimits"
         features:
           $ref: "#/components/schemas/PlanFeatures"
+        storage_bytes:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          description: The storage quota in force (the operator's override, else the plan's; the Free one after a lapse).
+        audit_retention_months:
+          type: integer
+          minimum: 1
+          description: The longest audit retention in force (the override, else the plan's), never above the service's.
       required:
         - plan
         - lapsed
         - grace_ends_on
         - limits
         - features
+        - storage_bytes
+        - audit_retention_months
       description: What the organisation gets now, after overrides, add-ons and a lapsed contract.
     OperatorPlanUpdate:
       type: object
@@ -48119,6 +48672,20 @@ components:
             - string
             - "null"
           maxLength: 500
+        storage_limit_bytes:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 109951162777600
+          description: "Override of the storage quota in bytes (`null` or absent: the plan's own)."
+        audit_retention_months:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          maximum: 120
+          description: "Override of the longest audit retention in months (`null` or absent: the plan's own). Lowering it below what is kept starts the 30-day notice; it never purges at once."
       required:
         - plan_key
         - payment
@@ -49250,6 +49817,213 @@ components:
         - requested_at
         - erase_after
         - items_checked_out
+    PlanQuotas:
+      type: object
+      properties:
+        storage_bytes:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          examples:
+            - 1073741824
+          description: As `limits.storage_bytes`.
+        audit_retention_months:
+          type: integer
+          minimum: 1
+          examples:
+            - 1
+          description: The longest the plan keeps the audit log, in whole months (Free 1, Starter 12, Pro 36, Enterprise 36 or as agreed); the organisation may choose less (`PUT /v1/settings/audit-log`), never more.
+        concurrent_imports:
+          type: integer
+          minimum: 1
+          examples:
+            - 1
+          description: Imports worked on at the same time (analysis, dry run, commit); one more is `429 import-quota-exceeded` (Free 1, Starter 2, Pro 3, Enterprise 4; never above the server's `IMPORT_MAX_CONCURRENT`).
+        concurrent_exports:
+          type: integer
+          minimum: 1
+          examples:
+            - 3
+          description: List exports of the whole organisation waiting or being written at the same time; one more is `429 export-quota-exceeded` (Free 3, Starter 5, Pro 8, Enterprise 12). Full data exports are not limited by this.
+        import_rows:
+          type: integer
+          minimum: 1
+          examples:
+            - 5000
+          description: Data rows one import file may hold (Free 5,000, Starter 25,000, Pro and Enterprise 100,000); a bigger file fails its analysis with a message to split it.
+      required:
+        - storage_bytes
+        - audit_retention_months
+        - concurrent_imports
+        - concurrent_exports
+        - import_rows
+      description: "The plan's quotas besides the counted limits (ED-81): generous, so normal use never meets them."
+    AuditRetentionPending:
+      type: object
+      properties:
+        months:
+          type: integer
+          minimum: 1
+          examples:
+            - 1
+          description: The shorter retention that applies from `purge_from`.
+        purge_from:
+          type: string
+          format: date
+          examples:
+            - "2027-01-09"
+          description: From this day the daily retention run removes the entries older than `months` (the notice period, `AUDIT_RETENTION_NOTICE_DAYS`, 30 days, after the smaller plan took effect).
+      required:
+        - months
+        - purge_from
+      description: "A smaller plan keeps the audit log for less time: announced to the Administrators (in the app and by mail), applied only after the notice. Moving to a bigger plan before then ends it."
+    PlanAuditRetention:
+      type: object
+      properties:
+        max_months:
+          type: integer
+          minimum: 1
+          examples:
+            - 1
+          description: The longest the plan keeps the audit log (never above the service's `AUDIT_LOG_RETENTION_MONTHS`).
+        in_force_months:
+          type: integer
+          minimum: 1
+          examples:
+            - 36
+          description: "The plan maximum the daily retention run applies today: `max_months`, or more while a smaller plan's notice runs."
+        pending:
+          oneOf:
+            - $ref: "#/components/schemas/AuditRetentionPending"
+            - type: "null"
+          description: "`null` unless a reduction is announced and not applied yet."
+      required:
+        - max_months
+        - in_force_months
+        - pending
+    OperatorUnfinishedSignup:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        subscription_id:
+          type: string
+          examples:
+            - sub_EXAMPLEonly0001
+        plan:
+          type: string
+          enum:
+            - starter
+            - pro
+        interval:
+          type: string
+          enum:
+            - monthly
+            - yearly
+        source:
+          type: string
+          enum:
+            - signup
+            - in_app
+          description: "`signup`: a public sign-up; `in_app`: a signed-in person's Create an organisation."
+        paid_at:
+          type: string
+          format: date-time
+        sweep_on:
+          type: string
+          format: date
+          description: From this day the daily sweep cancels and refunds it, unless the organisation is created first.
+        state:
+          type: string
+          enum:
+            - waiting
+            - cancelling
+            - refund_to_do
+            - done
+          description: "`waiting`: paid, the organisation may still be created; `cancelling`: the sweep is on it; `refund_to_do`: cancelled, the refund is an operator's task (refund it from the Razorpay dashboard, then Resolve); `done`: cancelled and refunded."
+        cancelled_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        refund_status:
+          type:
+            - string
+            - "null"
+          enum:
+            - refunded
+            - manual
+            - not_needed
+            - null
+          description: "`refunded` through Razorpay; `manual`: an operator refunds it."
+        refund_id:
+          type:
+            - string
+            - "null"
+          examples:
+            - rfnd_EXAMPLEonly01
+        refund_note:
+          type:
+            - string
+            - "null"
+        resolved_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        resolved_by:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - subscription_id
+        - plan
+        - interval
+        - source
+        - paid_at
+        - sweep_on
+        - state
+        - cancelled_at
+        - refund_status
+        - refund_id
+        - refund_note
+        - resolved_at
+        - resolved_by
+      description: A Razorpay subscription paid for a sign-up whose organisation does not exist. No payer email.
+    OperatorUnfinishedSignupList:
+      type: object
+      properties:
+        sweep_after_days:
+          type: integer
+          minimum: 1
+          examples:
+            - 7
+          description: "`BILLING_UNFINISHED_SIGNUP_DAYS`."
+        refund:
+          type: string
+          enum:
+            - auto
+            - manual
+          description: "`BILLING_UNFINISHED_REFUND`: `auto` refunds through Razorpay; `manual` leaves every refund to an operator."
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorUnfinishedSignup"
+      required:
+        - sweep_after_days
+        - refund
+        - data
+    OperatorUnfinishedResolve:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 500
+          description: What was done (recorded in the operator audit log), e.g. the refund id from the dashboard.
+      additionalProperties: false
 x-problem-codes:
   bad-request:
     status:
@@ -49357,6 +50131,11 @@ x-problem-codes:
       - 403
     description: The organisation's plan does not include this module or feature (extension members `feature` and `plan`); for example limiting a person to a site needs Starter or higher.
     fix: Move to a plan that includes the feature (Settings > Plan and billing), or leave the feature out of the request.
+  storage-limit-reached:
+    status:
+      - 403
+    description: "The organisation's plan storage is full: the bytes of its stored files (attachments, photos and import files) plus this upload would be more than the plan includes (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement). Nothing was created. Extension members: `limit_type` = `storage`, `limit` and `current` in bytes, `plan`, `upgrade_url`. Downloading and deleting files and every export always work."
+    fix: Delete files you no longer need (attachments and photos; a deleted file stops counting within minutes), or move to a plan with more storage in Settings > Plan and billing (`upgrade_url`). For Enterprise ask your account manager.
   checkout-unavailable:
     status:
       - 403
@@ -49525,8 +50304,13 @@ x-problem-codes:
   import-quota-exceeded:
     status:
       - 429
-    description: The organisation already runs the maximum number of imports at once; retry after the time in `Retry-After`.
-    fix: Wait for a running import to finish; retry after `Retry-After` seconds.
+    description: The organisation already runs as many imports at once as its plan allows (Free 1, Starter 2, Pro 3, Enterprise 4; ED-81); retry after the time in `Retry-After`. Extension members `limit`, `current`, `plan`.
+    fix: Wait for a running import to finish; retry after `Retry-After` seconds. A bigger plan runs more imports at once.
+  export-quota-exceeded:
+    status:
+      - 429
+    description: The organisation already has as many list exports waiting or being written as its plan allows (Free 3, Starter 5, Pro 8, Enterprise 12; ED-81); retry after the time in `Retry-After`. Extension members `limit`, `current`, `plan`.
+    fix: Wait until one of the organisation's exports has finished (usually seconds), then retry after `Retry-After` seconds.
   loan-limit-reached:
     status:
       - 409

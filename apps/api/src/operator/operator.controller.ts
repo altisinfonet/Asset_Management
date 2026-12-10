@@ -34,6 +34,8 @@ import {
   organisationListQuery,
   type StatusChangeBody,
   statusChangeSchema,
+  type UnfinishedResolveBody,
+  unfinishedResolveSchema,
 } from './operator.schemas.js';
 
 const NoStore = () => Header('Cache-Control', 'no-store');
@@ -187,5 +189,26 @@ export class OperatorController {
   @NoStore()
   funnel(@Query(new ZodValidationPipe(funnelQuery, 'query')) query: { days?: number }) {
     return this.plans.funnel(query.days ?? 30);
+  }
+
+  // ---- M6-BILL-03 (ED-81): paid but unfinished sign-ups
+
+  @Get('unfinished-signups')
+  @OperatorOnly()
+  @NoStore()
+  unfinishedSignups() {
+    return this.plans.unfinished();
+  }
+
+  @Post('unfinished-signups/:id/resolve')
+  @OperatorOnly()
+  @HttpCode(200)
+  resolveUnfinishedSignup(
+    @Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string },
+    @Body(new ZodValidationPipe(unfinishedResolveSchema)) body: UnfinishedResolveBody,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.plans.resolveUnfinished(params.id, body, operator, client);
   }
 }

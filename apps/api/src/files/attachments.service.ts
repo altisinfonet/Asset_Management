@@ -4,6 +4,7 @@ import { type AuthContext, permits } from '../auth/index.js';
 import { diffRecords } from '../audit/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
+import { PlanEnforcement } from '../control-plane/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { ApiProblem, type Page, listPage, problem } from '../platform/index.js';
 import {
@@ -176,6 +177,7 @@ export class AttachmentsService {
     @Inject(JOB_QUEUE) private readonly jobs: JobQueue,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly plans: PlanEnforcement,
   ) {}
 
   private tx<T>(auth: AuthContext, fn: (trx: Tx) => Promise<T>): Promise<T> {
@@ -305,6 +307,9 @@ export class AttachmentsService {
         );
       }
 
+      // ED-81: the plan's storage (the file's declared size is what the presigned upload allows, exactly); last,
+      // so the organisation's usage row is locked only for the insert that follows
+      await this.plans.assertStorageCapacity(trx, auth.tenantId, body.size_bytes);
       const id = uuidv7();
       const key = newObjectKey(auth.tenantId, { objectId: id });
       const row = (await trx.attachment.create({

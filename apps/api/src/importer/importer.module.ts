@@ -1,6 +1,7 @@
 import { Inject, Injectable, Module, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
+import { PlanEnforcement } from '../control-plane/index.js';
 import { DepartmentsModule, DepartmentsService } from '../departments/index.js';
 import { PURGE_JOB } from '../files/index.js';
 import { JobHandlerRegistry, type TenantJobContext } from '../jobs/index.js';
@@ -221,6 +222,7 @@ export class ImportRunner {
         DepartmentsService,
         LicensesService,
         APP_CONFIG,
+        PlanEnforcement,
       ],
       useFactory: (
         storage: StorageAdapter,
@@ -235,6 +237,7 @@ export class ImportRunner {
         departments: DepartmentsService,
         licenses: LicensesService,
         config: AppConfig,
+        plans: PlanEnforcement,
       ) =>
         new ImportEngine({
           storage,
@@ -251,6 +254,11 @@ export class ImportRunner {
             license_seat: new LicenseSeatHandler(licenses),
           },
           config: { batchRows: config.IMPORT_BATCH_ROWS, maxRows: config.IMPORT_MAX_ROWS },
+          // ED-81: the organisation's plan sets its own most rows of one file (below the server's)
+          planRows: async (tx, tenantId) => {
+            const e = await plans.entitlements(tenantId, tx);
+            return { rows: e.quotas.importRows, plan: e.plan.name };
+          },
         }),
     },
     ImportsService,

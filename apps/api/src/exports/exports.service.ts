@@ -3,6 +3,7 @@ import { AUDIT_LOG_FILTERS, auditLogFilterSchema } from '../audit-log/index.js';
 import { type AuthContext, locationScopeFor, permits } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
+import { PlanEnforcement } from '../control-plane/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { LocationsService, locationListSchema } from '../locations/index.js';
 import { PeopleService, personListSchema } from '../people/index.js';
@@ -77,6 +78,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** At most this many of a user's exports may wait or run at once. */
 export const MAX_PENDING_EXPORTS = 5;
+/** An export waiting or running for longer than this no longer counts against the plan's quota (ED-81). */
+export const EXPORT_QUOTA_WINDOW_HOURS = 2;
 
 /** Schema `Export` (the download link is added by `get` only). */
 function exportDto(
@@ -125,8 +128,33 @@ export class ExportsService extends RegistryBase {
     private readonly locations: LocationsService,
     private readonly stocktakes: StocktakesService,
     private readonly reports: ReportsService,
+    private readonly plans: PlanEnforcement,
   ) {
     super(tenancy, audit, outbox);
+  }
+
+  /**
+   * ED-81: the whole organisation's exports waiting or being written at once (its plan's number: Free 3, Starter 5,
+   * Pro 8, Enterprise 12), so that one organisation cannot fill the export queue and hold up the others. An export
+   * stuck for longer than {@link EXPORT_QUOTA_WINDOW_HOURS} no longer counts. The organisation's requests are
+   * serialised (a transaction lock), so two cannot both take the last place.
+   */
+  private async assertTenantCapacity(trx: Tx, tenantId: string): Promise<void> {
+    const e = await this.plans.entitlements(tenantId, trx);
+    const max = e.quotas.concurrentExports;
+    await trx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${`export-quota:${tenantId}`}, 0))`;
+    const since = new Date(Date.now() - EXPORT_QUOTA_WINDOW_HOURS * 3_600_000);
+    const waiting = await trx.export_job.count({
+      where: { status: { in: ['queued', 'running'] }, created_at: { gte: since } },
+    });
+    if (waiting >= max) {
+      throw new ApiProblem({
+        code: 'export-quota-exceeded',
+        detail: `${waiting} exports of your organisation are being written already (the ${e.plan.name} plan writes ${max} at a time). Wait a minute and try again.`,
+        headers: { 'Retry-After': '30' },
+        extensions: { limit: max, current: waiting, plan: e.plan.key },
+      });
+    }
   }
 
   async create(auth: AuthContext, body: ExportCreate): Promise<Record<string, unknown>> {
@@ -176,6 +204,7 @@ export class ExportsService extends RegistryBase {
           `You already have ${MAX_PENDING_EXPORTS} exports waiting. Wait for one to finish.`,
         );
       }
+      await this.assertTenantCapacity(trx, auth.tenantId);
       const id = uuidv7();
       // M2-LOC-03 (ED-26): the rows the requester may LIST: the export:run scope narrowed to the
       // scope of the resource's read permission (they can differ with custom role bundles)

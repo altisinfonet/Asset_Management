@@ -317,12 +317,17 @@ describe.skipIf(!dbEnabled)(`audit log screen (${mode})`, () => {
     it('defaults to as long as the service keeps it; only an Administrator changes it, with If-Match; audited', async () => {
       const got = await auditor.get('/v1/settings/audit-log');
       expect(got.status, got.raw).toBe(200);
-      expect(got.body).toEqual({
+      // the test organisation is on Enterprise (36 months, ED-81): every choice available
+      expect(got.body).toMatchObject({
         retention_months: null,
         effective_months: 36,
         max_months: 36,
+        service_max_months: 36,
+        in_force_months: 36,
+        pending: null,
         keeps_from: retentionCutoff(new Date(), 36),
       });
+      expect(got.body.options.every((o: { available: boolean }) => o.available)).toBe(true);
       const etag = String(got.headers.etag);
       expect(
         (await auditor.put('/v1/settings/audit-log', { retention_months: 12 }, ifMatch(etag)))

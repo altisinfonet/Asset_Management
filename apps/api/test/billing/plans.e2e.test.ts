@@ -314,7 +314,12 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
         });
       }
       expect(results[0]).toEqual(results[1]);
-      expect(results[0]!.limits).toEqual({ assets: 500, users: null, licenses: null });
+      expect(results[0]!.limits).toEqual({
+        assets: 500,
+        users: null,
+        licenses: null,
+        storage_bytes: 10 * 1024 ** 3,
+      });
       expect(results[0]!.api).toBe(120);
       expect(results[0]!.scoping).toEqual([201, null]);
       expect(results[0]!.behaviour).toEqual(expectedBehaviour(500));
@@ -324,7 +329,12 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
       const t = await createTenant(app, tenancy, 'ParityFree');
       expect((await setPlan(t, { plan_key: 'free', payment: 'none' })).status).toBe(200);
       const plan = (await t.admin.get('/v1/plan')).body;
-      expect(plan.limits).toEqual({ assets: 250, users: null, licenses: 25 });
+      expect(plan.limits).toEqual({
+        assets: 250,
+        users: null,
+        licenses: 25,
+        storage_bytes: 1024 ** 3,
+      });
       expect(plan.api_requests_per_minute).toBe(60);
       expect(await locationScoping(t)).toEqual([403, 'plan-feature']);
       expect(await limitBehaviour(t, 250)).toEqual(expectedBehaviour(250));

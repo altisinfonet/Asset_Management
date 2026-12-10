@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, CreditCard, ExternalLink, TriangleAlert } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { planWarningLines, UsageMeter } from '@/components/plan/plan-banner';
@@ -15,7 +16,8 @@ import { useToast } from '@/components/ui/toast';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { uiErrorText } from '@/lib/error-text';
+import { storageSize, uiErrorText } from '@/lib/error-text';
+import { formatPrice } from '@/lib/money';
 import {
   planApi,
   type BillingInterval,
@@ -68,114 +70,13 @@ export function PlanScreen() {
 }
 
 function PlanDetails({ plan }: { plan: OrganisationPlan }) {
-  const { t, formatNumber, formatDate } = useI18n();
-  const failed = plan.subscription?.payment_state === 'payment_failed';
-  // a failed payment is told once, in the subscription section with its link to fix it
-  const warnings = planWarningLines(plan, t, formatNumber, formatDate).filter(
-    (w) => !(failed && w.key === 'in_grace'),
-  );
   return (
-    <>
-      <section
-        aria-labelledby="plan-current"
-        className="flex max-w-3xl flex-col gap-4 rounded-lg border border-border bg-surface p-4"
-        data-testid="plan-current"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm text-muted">{t('plan.current')}</span>
-            <h3 id="plan-current" className="text-xl font-semibold text-text">
-              {t('plan.planName', { name: plan.plan.name })}
-            </h3>
-          </div>
-          <Badge tone={plan.payment === 'invoiced' ? 'info' : 'neutral'} icon={CreditCard}>
-            {t(`plan.paidBy.${plan.payment}`)}
-          </Badge>
-        </div>
-        {warnings.map((w) => (
-          <Banner key={w.key} tone={w.tone === 'danger' ? 'danger' : w.tone}>
-            {w.text}
-          </Banner>
-        ))}
-        {plan.usage ? (
-          <>
-            <h4 className="text-base font-semibold text-text">{t('plan.usage')}</h4>
-            <UsageMeter
-              label={t('plan.meters.assets')}
-              hint={t('plan.meters.assetsHint')}
-              used={plan.usage.active_assets}
-              limit={plan.limits.assets}
-              testId="plan-meter-assets"
-            />
-            <UsageMeter
-              label={t('plan.meters.users')}
-              used={plan.usage.users}
-              limit={plan.limits.users}
-              testId="plan-meter-users"
-            />
-            <UsageMeter
-              label={t('plan.meters.licenses')}
-              used={plan.usage.licenses}
-              limit={plan.limits.licenses}
-              testId="plan-meter-licenses"
-            />
-          </>
-        ) : null}
-        <p className="text-sm text-muted">
-          {plan.api_requests_per_minute === null
-            ? t('plan.apiRateUnlimited')
-            : t('plan.apiRate', { count: formatNumber(plan.api_requests_per_minute) })}
-        </p>
-        {plan.contract ? (
-          <div className="flex flex-col gap-1">
-            <h4 className="text-base font-semibold text-text">{t('plan.contract')}</h4>
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-base text-text">
-              {plan.contract.start ? (
-                <li>{t('plan.contractStart', { date: formatDate(plan.contract.start) })}</li>
-              ) : null}
-              {plan.contract.end ? (
-                <li>{t('plan.contractEnd', { date: formatDate(plan.contract.end) })}</li>
-              ) : null}
-              {plan.contract.grace_ends_on ? (
-                <li>{t('plan.graceEnds', { date: formatDate(plan.contract.grace_ends_on) })}</li>
-              ) : null}
-            </ul>
-          </div>
-        ) : null}
-      </section>
-
-      {plan.subscription ? <SubscriptionSection plan={plan} sub={plan.subscription} /> : null}
-
-      <section
-        aria-labelledby="plan-includes"
-        className="flex max-w-3xl flex-col gap-2 rounded-lg border border-border bg-surface p-4"
-      >
-        <h3 id="plan-includes" className="text-base font-semibold text-text">
-          {t('plan.includes')}
-        </h3>
-        <ul className="flex flex-col gap-1.5" data-testid="plan-includes">
-          {plan.includes.map((line) => (
-            <li key={line} className="flex items-start gap-2 text-base text-text">
-              <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
-              {line}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {plan.managed_by_account_manager ? (
-        <div className="max-w-3xl" data-testid="plan-managed">
-          <Banner tone="info" title={t('plan.managed')}>
-            {t('plan.managedHint')}
-          </Banner>
-        </div>
-      ) : (
-        <>
-          <Offers plan={plan} />
-          {plan.payment_provider === 'razorpay' ? <Invoices /> : null}
-        </>
-      )}
-    </>
+    // one content width for the whole page, the width of the Change plan grid (founder 2026-12-10)
+    <div className="flex w-full max-w-5xl flex-col gap-4" data-testid="plan-page">
+      <SummaryCard plan={plan} />
+      <UsageCard plan={plan} />
+      {plan.managed_by_account_manager ? null : <Offers plan={plan} />}
+    </div>
   );
 }
 
@@ -185,53 +86,155 @@ const STATE_TONE: Record<CardSubscription['payment_state'], NonNullable<BadgePro
   cancelled: 'neutral',
 };
 
+/** Warnings that belong to a meter of the usage card; the rest are said in the summary. */
+const METER_WARNINGS: readonly string[] = [
+  'assets_near_limit',
+  'assets_at_limit',
+  'assets_over_limit',
+  'users_near_limit',
+  'users_at_limit',
+  'licenses_near_limit',
+  'licenses_at_limit',
+  'storage_near_limit',
+  'storage_at_limit',
+  'audit_retention_reducing',
+];
+
 /**
- * The card subscription at Razorpay (ED-79): the plan and how often it is paid, whether the last payment
- * went through, when it renews or ends, the way out of a failed payment (Razorpay's own page to update
- * the payment method, a new tab) and Cancel subscription (it stays until the end of the paid period).
+ * The summary of the plan (founder 2026-12-10: one card instead of three): the plan, how it is paid, the price
+ * and period of a card subscription, when it renews or ends, whether the last payment went through (and the way
+ * out of a failed one), Cancel subscription and the invoices on the right; for an invoiced plan "Managed by your
+ * account manager" and the contract dates.
  */
-function SubscriptionSection({ plan, sub }: { plan: OrganisationPlan; sub: CardSubscription }) {
-  const { t, formatDate } = useI18n();
+function SummaryCard({ plan }: { plan: OrganisationPlan }) {
+  const { t, formatNumber, formatDate, locale } = useI18n();
   const { toast } = useToast();
   const client = useQueryClient();
   const [confirming, setConfirming] = useState(false);
-  const name = plan.offers.find((o) => o.key === sub.plan)?.name ?? plan.plan.name;
-  const ends = sub.cancel_at_period_end || sub.payment_state === 'cancelled';
+  const [invoicesOpen, setInvoicesOpen] = useState(false);
+  const sub = plan.subscription;
+  const failed = sub?.payment_state === 'payment_failed';
+  // a failed payment is told once, here with its link to fix it; meter warnings sit in their meters
+  const warnings = planWarningLines(plan, t, formatNumber, formatDate).filter(
+    (w) => !METER_WARNINGS.includes(w.key) && !(failed && w.key === 'in_grace'),
+  );
+  const offer = sub ? plan.offers.find((o) => o.key === sub.plan) : undefined;
+  const name = offer?.name ?? plan.plan.name;
+  const price = sub ? offer?.prices?.[sub.interval] : null;
+  const ends = sub ? sub.cancel_at_period_end || sub.payment_state === 'cancelled' : false;
   const grace = plan.contract?.grace_ends_on;
-  const canCancel = sub.payment_state !== 'cancelled' && !sub.cancel_at_period_end;
+  const canCancel = sub ? sub.payment_state !== 'cancelled' && !sub.cancel_at_period_end : false;
+  const invoiced = plan.managed_by_account_manager;
+  const showInvoices = plan.payment_provider === 'razorpay' && !invoiced;
+  const badge =
+    plan.payment === 'none' && plan.plan.key === 'free'
+      ? t('plan.paidBy.free')
+      : t(`plan.paidBy.${plan.payment}`);
+  const contract = plan.contract;
+  const contractLine =
+    contract && !sub
+      ? contract.start && contract.end
+        ? t('plan.summary.contract', {
+            start: formatDate(contract.start),
+            end: formatDate(contract.end),
+          })
+        : contract.end
+          ? t('plan.summary.contractTo', { end: formatDate(contract.end) })
+          : contract.start
+            ? t('plan.summary.contractFrom', { start: formatDate(contract.start) })
+            : null
+      : null;
   return (
     <section
-      aria-labelledby="plan-subscription"
-      className="flex max-w-3xl flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      data-testid="plan-subscription"
+      aria-labelledby="plan-current"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+      data-testid="plan-current"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-col gap-0.5">
-          <h3 id="plan-subscription" className="text-base font-semibold text-text">
-            {t('plan.subscription.title')}
-          </h3>
-          <p className="text-base text-text">
-            {t('plan.subscription.summary', {
-              plan: name,
-              interval: t(`plan.interval.${sub.interval}Lower`),
-            })}
-          </p>
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-sm text-muted">{t('plan.current')}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 id="plan-current" className="text-xl font-semibold text-text">
+              {t('plan.planName', { name: plan.plan.name })}
+            </h3>
+            <Badge
+              tone={invoiced ? 'info' : plan.payment === 'card' ? 'primary' : 'neutral'}
+              icon={CreditCard}
+            >
+              {badge}
+            </Badge>
+            {sub ? (
+              <Badge tone={STATE_TONE[sub.payment_state]} data-testid="plan-subscription-state">
+                {t(`plan.subscription.state.${sub.payment_state}`)}
+              </Badge>
+            ) : null}
+          </div>
+          {sub ? (
+            <div className="flex flex-col gap-0.5" data-testid="plan-subscription">
+              <p className="text-lg font-medium text-text" data-testid="plan-subscription-price">
+                {price
+                  ? t(sub.interval === 'yearly' ? 'plan.offer.perYear' : 'plan.offer.perMonth', {
+                      amount: formatPrice(price.amount, price.currency, locale),
+                    })
+                  : t('plan.subscription.summary', {
+                      plan: name,
+                      interval: t(`plan.interval.${sub.interval}Lower`),
+                    })}
+              </p>
+              {/* after a failed payment the banner below says until when the plan works */}
+              {sub.current_period_end && !failed ? (
+                <p className="text-base text-text" data-testid="plan-subscription-period">
+                  {ends
+                    ? t('plan.subscription.endsOn', { date: formatDate(sub.current_period_end) })
+                    : t('plan.subscription.renewsOn', {
+                        date: formatDate(sub.renews_on ?? sub.current_period_end),
+                      })}
+                </p>
+              ) : null}
+              {sub.cancel_at_period_end && sub.payment_state !== 'cancelled' ? (
+                <p className="text-sm text-muted">{t('plan.subscription.cancelRequested')}</p>
+              ) : null}
+            </div>
+          ) : invoiced ? (
+            <p className="flex flex-col text-base text-text" data-testid="plan-managed">
+              <span>{t('plan.managed')}</span>
+              <span className="text-sm text-muted">{t('plan.managedHint')}</span>
+            </p>
+          ) : plan.plan.key === 'free' ? (
+            <p className="text-base text-muted">{t('plan.summary.freePrice')}</p>
+          ) : null}
+          {contractLine ? (
+            <p className="text-base text-text" data-testid="plan-contract">
+              {contractLine}
+              {contract?.grace_ends_on ? (
+                <span className="block text-sm text-muted">
+                  {t('plan.graceEnds', { date: formatDate(contract.grace_ends_on) })}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
         </div>
-        <Badge tone={STATE_TONE[sub.payment_state]} data-testid="plan-subscription-state">
-          {t(`plan.subscription.state.${sub.payment_state}`)}
-        </Badge>
+        {canCancel || showInvoices ? (
+          <div className="flex shrink-0 flex-wrap gap-2 md:justify-end">
+            {showInvoices ? (
+              <Button
+                variant="secondary"
+                aria-expanded={invoicesOpen}
+                aria-controls="plan-invoices"
+                onClick={() => setInvoicesOpen((v) => !v)}
+              >
+                {t(invoicesOpen ? 'plan.invoices.hide' : 'plan.invoices.show')}
+              </Button>
+            ) : null}
+            {canCancel ? (
+              <Button variant="ghost" onClick={() => setConfirming(true)}>
+                {t('plan.subscription.cancel')}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      {/* after a failed payment the banner below says until when the plan works */}
-      {sub.current_period_end && sub.payment_state !== 'payment_failed' ? (
-        <p className="text-base text-text" data-testid="plan-subscription-period">
-          {ends
-            ? t('plan.subscription.endsOn', { date: formatDate(sub.current_period_end) })
-            : t('plan.subscription.renewsOn', {
-                date: formatDate(sub.renews_on ?? sub.current_period_end),
-              })}
-        </p>
-      ) : null}
-      {sub.payment_state === 'payment_failed' ? (
+      {failed && sub ? (
         <div data-testid="plan-payment-failed">
           <Banner tone="danger">
             <p>
@@ -252,34 +255,141 @@ function SubscriptionSection({ plan, sub }: { plan: OrganisationPlan; sub: CardS
           </Banner>
         </div>
       ) : null}
-      {sub.cancel_at_period_end && sub.payment_state !== 'cancelled' ? (
-        <p className="text-sm text-muted">{t('plan.subscription.cancelRequested')}</p>
-      ) : null}
-      {canCancel ? (
-        <div>
-          <Button onClick={() => setConfirming(true)}>{t('plan.subscription.cancel')}</Button>
+      {warnings.map((w) => (
+        <Banner key={w.key} tone={w.tone === 'danger' ? 'danger' : w.tone}>
+          {w.text}
+        </Banner>
+      ))}
+      {showInvoices && invoicesOpen ? (
+        <div
+          id="plan-invoices"
+          className="flex flex-col gap-2 border-t border-border pt-3"
+          data-testid="plan-invoices"
+        >
+          <h4 className="text-base font-semibold text-text">{t('plan.invoices.title')}</h4>
+          <p className="text-sm text-muted">{t('plan.invoices.description')}</p>
+          <InvoiceList />
         </div>
       ) : null}
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t('plan.subscription.cancelTitle')}
-        description={
-          sub.current_period_end
-            ? t('plan.subscription.cancelDescription', {
-                plan: name,
-                date: formatDate(sub.current_period_end),
-              })
-            : t('plan.subscription.cancelDescriptionNoDate', { plan: name })
-        }
-        confirmLabel={t('plan.subscription.cancelConfirm')}
-        destructive
-        onConfirm={async () => {
-          const next = await planApi.cancelSubscription();
-          client.setQueryData(PLAN_KEY, next);
-          toast({ variant: 'success', title: t('plan.subscription.cancelled') });
-        }}
-      />
+      {sub ? (
+        <ConfirmDialog
+          open={confirming}
+          onOpenChange={setConfirming}
+          title={t('plan.subscription.cancelTitle')}
+          description={
+            sub.current_period_end
+              ? t('plan.subscription.cancelDescription', {
+                  plan: name,
+                  date: formatDate(sub.current_period_end),
+                })
+              : t('plan.subscription.cancelDescriptionNoDate', { plan: name })
+          }
+          confirmLabel={t('plan.subscription.cancelConfirm')}
+          destructive
+          onConfirm={async () => {
+            const next = await planApi.cancelSubscription();
+            client.setQueryData(PLAN_KEY, next);
+            toast({ variant: 'success', title: t('plan.subscription.cancelled') });
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * What the organisation uses of its plan (founder 2026-12-10: one card, the meters side by side on a wide
+ * screen): active assets, the stored files (ED-81), software licences and users, each with its own warning; the
+ * API rate as small text; the audit log retention of the plan and a reduction announced (ED-81).
+ */
+function UsageCard({ plan }: { plan: OrganisationPlan }) {
+  const { t, formatNumber, formatDate } = useI18n();
+  const lines = planWarningLines(plan, t, formatNumber, formatDate);
+  const warningOf = (prefix: string) => {
+    const line = lines.find((w) => w.key.startsWith(prefix) && METER_WARNINGS.includes(w.key));
+    return line ? { tone: line.tone, text: line.text } : null;
+  };
+  const retention = plan.audit_retention;
+  const storageLimit = plan.limits.storage_bytes ?? null;
+  return (
+    <section
+      aria-labelledby="plan-usage"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+      data-testid="plan-usage"
+    >
+      <h3 id="plan-usage" className="text-base font-semibold text-text">
+        {t('plan.usage')}
+      </h3>
+      {plan.usage ? (
+        <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+          <UsageMeter
+            label={t('plan.meters.assets')}
+            hint={t('plan.meters.assetsHint')}
+            used={plan.usage.active_assets}
+            limit={plan.limits.assets}
+            testId="plan-meter-assets"
+            warning={warningOf('assets_')}
+          />
+          <UsageMeter
+            label={t('plan.meters.storage')}
+            hint={t('plan.meters.storageHint')}
+            used={plan.usage.storage_bytes ?? 0}
+            limit={storageLimit}
+            format={storageSize}
+            testId="plan-meter-storage"
+            warning={warningOf('storage_')}
+          />
+          <UsageMeter
+            label={t('plan.meters.licenses')}
+            used={plan.usage.licenses}
+            limit={plan.limits.licenses}
+            testId="plan-meter-licenses"
+            warning={warningOf('licenses_')}
+          />
+          <UsageMeter
+            label={t('plan.meters.users')}
+            used={plan.usage.users}
+            limit={plan.limits.users}
+            testId="plan-meter-users"
+            warning={warningOf('users_')}
+          />
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-1 border-t border-border pt-3 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-4">
+        {retention ? (
+          <p className="text-base text-text" data-testid="plan-retention">
+            <span className="font-medium">{t('plan.retention.title')}: </span>
+            {t('plan.retention.kept', {
+              months: t('plan.months', { count: retention.max_months }),
+            })}
+          </p>
+        ) : null}
+        <p className="text-sm text-muted" data-testid="plan-api-rate">
+          {plan.api_requests_per_minute === null
+            ? t('plan.apiRateUnlimited')
+            : t('plan.apiRate', { count: formatNumber(plan.api_requests_per_minute) })}
+        </p>
+      </div>
+      {retention?.pending ? (
+        <div data-testid="plan-retention-pending">
+          <Banner
+            tone="info"
+            action={
+              <Link
+                href="/settings/audit-log"
+                className="text-sm font-medium text-primary-text underline underline-offset-4"
+              >
+                {t('plan.retention.settings')}
+              </Link>
+            }
+          >
+            {t('plan.retention.pending', {
+              date: formatDate(retention.pending.purge_from),
+              months: t('plan.months', { count: retention.pending.months }),
+            })}
+          </Banner>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -287,32 +397,8 @@ function SubscriptionSection({ plan, sub }: { plan: OrganisationPlan; sub: CardS
 const INVOICES_KEY = [...PLAN_KEY, 'invoices'] as const;
 const INVOICE_STATES = ['paid', 'issued', 'partially_paid', 'draft', 'cancelled', 'expired'];
 
-/** Razorpay's invoices of the subscription: loaded only when asked for (one call to Razorpay each time). */
-function Invoices() {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  return (
-    <section
-      aria-labelledby="plan-invoices"
-      className="flex max-w-3xl flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      data-testid="plan-invoices"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-col gap-0.5">
-          <h3 id="plan-invoices" className="text-base font-semibold text-text">
-            {t('plan.invoices.title')}
-          </h3>
-          <p className="text-sm text-muted">{t('plan.invoices.description')}</p>
-        </div>
-        {open ? null : <Button onClick={() => setOpen(true)}>{t('plan.invoices.show')}</Button>}
-      </div>
-      {open ? <InvoiceList /> : null}
-    </section>
-  );
-}
-
 function InvoiceList() {
-  const { t, formatDate, formatCurrency } = useI18n();
+  const { t, formatDate, locale } = useI18n();
   const invoices = useQuery({
     queryKey: INVOICES_KEY,
     queryFn: ({ signal }) => planApi.invoices(signal),
@@ -378,7 +464,7 @@ function InvoiceList() {
               >
                 <td className="py-2 pr-3 whitespace-nowrap">{shown}</td>
                 <td className="py-2 pr-3 text-right whitespace-nowrap tabular-nums">
-                  {formatCurrency(invoice.amount / 100, invoice.currency)}
+                  {formatPrice(invoice.amount, invoice.currency, locale)}
                 </td>
                 <td className="py-2 pr-3">
                   <Badge tone={invoice.status === 'paid' ? 'success' : 'neutral'}>
@@ -423,7 +509,7 @@ function pricedIntervals(offer: PlanOffer): BillingInterval[] {
  * "Contact us" (Enterprise).
  */
 function Offers({ plan }: { plan: OrganisationPlan }) {
-  const { t, formatNumber, formatCurrency } = useI18n();
+  const { t, formatNumber, locale } = useI18n();
   const { toast } = useToast();
   const client = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
@@ -469,7 +555,7 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
   return (
     <section
       aria-labelledby="plan-upgrade"
-      className="flex max-w-5xl flex-col gap-3"
+      className="flex flex-col gap-3"
       data-testid="plan-offers"
     >
       <div>
@@ -548,8 +634,13 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
           return (
             <li
               key={offer.key}
-              className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+              className={cn(
+                'flex min-w-0 flex-col gap-3 rounded-lg border bg-surface p-4',
+                current ? 'border-primary ring-2 ring-primary' : 'border-border',
+              )}
               data-testid={`plan-offer-${offer.key}`}
+              data-current={current ? 'true' : undefined}
+              aria-current={current ? 'true' : undefined}
             >
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2">
@@ -557,11 +648,24 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
                   {current ? <Badge tone="primary">{t('plan.yourPlan')}</Badge> : null}
                 </div>
                 {price ? (
-                  <p className="text-base font-medium text-text" data-testid="plan-offer-price">
-                    {t(buyInterval === 'yearly' ? 'plan.offer.perYear' : 'plan.offer.perMonth', {
-                      amount: formatCurrency(price.amount / 100, price.currency),
-                    })}
-                  </p>
+                  <div className="flex flex-col">
+                    <p className="text-base font-medium text-text" data-testid="plan-offer-price">
+                      {t(buyInterval === 'yearly' ? 'plan.offer.perYear' : 'plan.offer.perMonth', {
+                        amount: formatPrice(price.amount, price.currency, locale),
+                      })}
+                    </p>
+                    {buyInterval === 'yearly' ? (
+                      <p className="text-sm text-muted" data-testid="plan-offer-monthly">
+                        {t('plan.offer.perMonthEquivalent', {
+                          amount: formatPrice(
+                            Math.round(price.amount / 12),
+                            price.currency,
+                            locale,
+                          ),
+                        })}
+                      </p>
+                    ) : null}
+                  </div>
                 ) : unpriced ? (
                   <p className="text-sm text-muted" data-testid="plan-offer-price">
                     {t('plan.offer.pricesNotSet')}
@@ -682,6 +786,22 @@ function offerFeatures(
       ? t('plan.offer.usersUnlimited')
       : t('plan.offer.users', { count: formatNumber(users) }),
   );
+  // ED-81: the files the plan stores and how long it keeps the audit log
+  const storage = offer.quotas?.storage_bytes ?? offer.limits.storage_bytes ?? null;
+  lines.push(
+    storage === null || storage === undefined
+      ? t('plan.offer.storageUnlimited')
+      : t(offer.by_agreement ? 'plan.offer.storageAgreement' : 'plan.offer.storage', {
+          size: storageSize(storage),
+        }),
+  );
+  if (offer.quotas) {
+    lines.push(
+      t('plan.offer.auditRetention', {
+        months: t('plan.months', { count: offer.quotas.audit_retention_months }),
+      }),
+    );
+  }
   if (offer.features.location_scoping) lines.push(t('plan.offer.siteRoles'));
   if (offer.features.saml) lines.push(t('plan.offer.samlIncluded'));
   else if (offer.addons_allowed.includes('saml')) lines.push(t('plan.offer.samlAddon'));

@@ -44,6 +44,48 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.6.6) - Plan limits and the support console
+
+Each plan now also limits stored files, how long the audit log is kept and how many imports and exports run at once
+(M6-TOPS-03, M6-BILL-03); paid but unfinished sign-ups are refunded. ED-81; AUDIT B.82; migration 0600; user guide
+[21](guides/21-plans-and-billing.md); founder steps in [m6-checklist.md](acceptance/m6-checklist.md) "Plan limits".
+
+### Added
+
+- **Plan limits: storage per plan.** Free 1 GB, Starter 10 GB, Pro 50 GB of files and photos, Enterprise by agreement
+  (250 GB to start). At the limit a new upload is refused with "Your plan includes 1 GB of files. Delete files or
+  upgrade." (`403 storage-limit-reached`); downloading, deleting files and every export keep working. A warning at 90 %
+  on the banner like the asset meter; a storage bar on Settings > Plan and billing. List exports, label sheets and full
+  data-export archives never count (they expire).
+- **Plan limits: audit log retention per plan.** The plan sets the longest the audit log is kept (Free 1 month, Starter
+  12, Pro 36, Enterprise 36 or as agreed); Settings > Audit log offers less, never more, and greys longer choices out
+  with "Available on Pro". A smaller plan never shortens the log at once: the Administrators get a notice (in the app,
+  by email, on the banner) and the shorter retention applies 30 days later (`AUDIT_RETENTION_NOTICE_DAYS`); a bigger
+  plan applies at once. Organisations that already exist start from 36 months, so the ones on Free or Starter get the
+  notice from the first daily run after this release.
+- **Plan limits: fair imports and exports.** Imports at a time per organisation (Free 1, Starter 2, Pro 3, Enterprise 4)
+  and list exports waiting at once (3, 5, 8, 12; new `429 export-quota-exceeded`), rows per import file (5,000, 25,000,
+  100,000, 100,000), each refusal naming the plan. Full data exports are not limited.
+- **Plan limits: paid but unfinished sign-ups.** A Razorpay payment for a sign-up whose organisation was never created
+  is cancelled and refunded in full through Razorpay after 7 days by a daily job (`BILLING_UNFINISHED_SIGNUP_DAYS`,
+  `BILLING_UNFINISHED_REFUND`), the person gets an email; a refund Razorpay refuses becomes an operator's task.
+- **Plan limits: operator console.** The Plan dialog sets a storage limit (GB) and the longest audit retention
+  (months) per organisation and shows the storage used and the retention in force; the Sign-ups page lists the paid but
+  unfinished sign-ups with **Mark refunded** (`GET /v1/operator/unfinished-signups`, `POST .../{id}/resolve`, 334
+  operations).
+
+### Changed
+
+- **Plan limits: Settings > Plan and billing redesigned** (founder review 2026-12-10): one width for the whole page, a
+  summary card (plan, how it is paid, the price "₹3,499 a month", renewal or end, the payment state, Show invoices and
+  Cancel subscription), a usage card (active assets, storage, licences, users and the audit retention, each warning in
+  its meter), "What your plan includes" removed (the current plan's card in Change plan is highlighted), prices
+  without ".00" and in Indian grouping (₹1,09,990), the monthly / yearly toggle above the plans.
+- **Plan limits:** `GET /v1/plan` adds `quotas`, `audit_retention`, `limits.storage_bytes`, `usage.storage_bytes` and the
+  warnings `storage_near_limit`, `storage_at_limit`, `audit_retention_reducing`; `GET /v1/settings/audit-log` adds the
+  plan's maximum, the choices and a pending reduction; `IMPORT_MAX_CONCURRENT` (now a ceiling over the plans) defaults
+  to 4.
+
 ## 0.6.5 - 2026-12-10 - Delete my account
 
 A person can delete their own account in the phone app and on the web (App Store 5.1.1(v), Google Play's account

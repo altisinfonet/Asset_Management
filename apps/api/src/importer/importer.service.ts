@@ -338,16 +338,28 @@ export class ImportsService extends RegistryBase {
     });
   }
 
-  /** Imports that are being worked on right now; the tenant may run only a few at once. */
-  private async assertCapacity(trx: Tx, exceptId: string): Promise<void> {
+  /**
+   * Imports that are being worked on right now; the tenant may run only a few at once: its plan's number (ED-81: Free
+   * 1, Starter 2, Pro 3, Enterprise 4), never more than the server's `IMPORT_MAX_CONCURRENT`. The organisation's
+   * starts are serialised (a transaction lock), so two cannot both take the last place; with at most a few jobs of one
+   * organisation in the queue, no organisation can hold up the others' imports.
+   */
+  private async assertCapacity(trx: Tx, tenantId: string, exceptId: string): Promise<void> {
+    const e = await this.plans.entitlements(tenantId, trx);
+    const max = Math.min(e.quotas.concurrentImports, this.config.IMPORT_MAX_CONCURRENT);
+    await trx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${`import-quota:${tenantId}`}, 0))`;
     const running = await trx.import_job.count({
       where: { state: { in: [...RUNNING_STATES] }, id: { not: exceptId } },
     });
-    if (running >= this.config.IMPORT_MAX_CONCURRENT) {
+    if (running >= max) {
       throw new ApiProblem({
         code: 'import-quota-exceeded',
-        detail: `${running} imports are running already (at most ${this.config.IMPORT_MAX_CONCURRENT} at once). Wait for one to finish.`,
+        detail:
+          running === 1
+            ? `An import is running already, and the ${e.plan.name} plan runs ${max === 1 ? 'one import' : `${max} imports`} at a time. Wait for it to finish, then start this one.`
+            : `${running} imports are running already (the ${e.plan.name} plan runs ${max} at a time). Wait for one to finish.`,
         headers: { 'Retry-After': '30' },
+        extensions: { limit: max, current: running, plan: e.plan.key },
       });
     }
   }
@@ -764,7 +776,7 @@ export class ImportsService extends RegistryBase {
         if (err instanceof FileFormatError) bad(err.message);
         throw err;
       }
-      await this.assertCapacity(trx, id);
+      await this.assertCapacity(trx, auth.tenantId, id);
       const parse = {
         ...((body.file_attachment_id && body.file_attachment_id !== job.file_attachment_id
           ? {}
@@ -827,7 +839,7 @@ export class ImportsService extends RegistryBase {
         );
       }
       this.assertMayRun(auth, job);
-      await this.assertCapacity(trx, id);
+      await this.assertCapacity(trx, auth.tenantId, id);
       const row = await trx.import_job.update({
         where: { id },
         data: {
@@ -886,7 +898,7 @@ export class ImportsService extends RegistryBase {
         });
       }
       this.assertMayRun(auth, job);
-      await this.assertCapacity(trx, id);
+      await this.assertCapacity(trx, auth.tenantId, id);
       // M6-BILL-02 (ED-77): the assets the dry run would create must fit the plan, or nothing is imported (a row that
       // still does not fit when it runs fails on its own: the registry checks every created asset)
       if (job.entity_type === 'asset' && job.plan_create > 0) {

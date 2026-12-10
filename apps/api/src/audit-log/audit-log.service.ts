@@ -5,6 +5,19 @@ import type { AuthContext } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import {
+  AUDIT_RETENTION_CHOICES,
+  ENTITLEMENT_SOURCE,
+  type EntitlementSource,
+  type Entitlements,
+  firstPlanKeepingAudit,
+  PLAN_KEYS,
+} from '../control-plane/index.js';
+import {
+  type AuditRetentionView,
+  auditRetentionView,
+  readRetentionState,
+} from '../plan-limits/index.js';
+import {
   DEFAULT_LIMIT,
   type IfMatch,
   MAX_LIMIT,
@@ -95,7 +108,15 @@ interface AuditRow {
 export interface AuditLogSettingsDto {
   retention_months: number | null;
   effective_months: number;
+  /** The longest the organisation may choose: its plan's maximum (ED-81), never above the service's. */
   max_months: number;
+  /** The longest the service keeps any audit log (`AUDIT_LOG_RETENTION_MONTHS`). */
+  service_max_months: number;
+  plan: { key: string; name: string };
+  /** The plan maximum the purge applies today (above `max_months` while a smaller plan's notice runs). */
+  in_force_months: number;
+  pending: { months: number; purge_from: string } | null;
+  options: Array<{ months: number; available: boolean; available_on: string | null }>;
   keeps_from: string;
 }
 
@@ -121,6 +142,7 @@ export class AuditLogService {
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) private readonly outbox: OutboxPublisher,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(ENTITLEMENT_SOURCE) private readonly source: EntitlementSource,
   ) {}
 
   list(auth: AuthContext, query: AuditLogListQuery): Promise<Page<AuditEntryDto>> {
@@ -218,8 +240,9 @@ export class AuditLogService {
       const tenant = await trx.tenant.findFirstOrThrow({
         select: { settings: true, version: true },
       });
+      const { e, view } = await this.planRetention(trx, auth.tenantId);
       return {
-        data: this.settingsDto(storedRetentionMonths(tenant.settings)),
+        data: this.settingsDto(storedRetentionMonths(tenant.settings), e, view),
         version: tenant.version,
       };
     });
@@ -230,17 +253,30 @@ export class AuditLogService {
     ifMatch: IfMatch,
     input: AuditLogSettingsUpdate,
   ): Promise<{ data: AuditLogSettingsDto; version: number }> {
-    const max = this.config.AUDIT_LOG_RETENTION_MONTHS;
-    if (input.retention_months !== null && input.retention_months > max) {
+    const serviceMax = this.config.AUDIT_LOG_RETENTION_MONTHS;
+    if (input.retention_months !== null && input.retention_months > serviceMax) {
       throw problem.validation([
         {
           pointer: '/retention_months',
-          message: `at most ${max} months (the longest this service keeps the audit log); null keeps it that long`,
+          message: `at most ${serviceMax} months (the longest this service keeps the audit log); null keeps it that long`,
           code: 'too_big',
         },
       ]);
     }
     return this.tx(auth, async (trx) => {
+      const { e, view } = await this.planRetention(trx, auth.tenantId);
+      const max = view.max_months;
+      // ED-81: the plan sets the longest; the organisation may choose less, never more
+      if (input.retention_months !== null && input.retention_months > max) {
+        const next = availableOn(input.retention_months, e);
+        throw problem.validation([
+          {
+            pointer: '/retention_months',
+            message: `The ${e.plan.name} plan keeps the audit log for at most ${monthsText(max)}${next ? `; ${monthsText(input.retention_months)} is available on ${next}` : ''}. Choose ${monthsText(max)} or less, or null for the longest the plan allows.`,
+            code: 'plan-maximum',
+          },
+        ]);
+      }
       const tenant = await trx.tenant.findFirstOrThrow({
         select: { id: true, version: true, settings: true },
       });
@@ -281,17 +317,48 @@ export class AuditLogService {
         aggregateId: tenant.id,
         payload: { version: after.version },
       });
-      return { data: this.settingsDto(input.retention_months), version: after.version };
+      return { data: this.settingsDto(input.retention_months, e, view), version: after.version };
     });
   }
 
-  private settingsDto(stored: number | null, now: Date = new Date()): AuditLogSettingsDto {
-    const max = this.config.AUDIT_LOG_RETENTION_MONTHS;
-    const effective = effectiveRetentionMonths(stored, max);
+  /** The plan's part of the audit retention (ED-81), read in the caller's transaction. */
+  private async planRetention(
+    trx: Tx,
+    tenantId: string,
+  ): Promise<{ e: Entitlements; view: AuditRetentionView }> {
+    const e = await this.source.entitlementsFor(tenantId, trx);
+    const view = auditRetentionView(
+      e,
+      await readRetentionState(trx),
+      this.config.AUDIT_LOG_RETENTION_MONTHS,
+    );
+    return { e, view };
+  }
+
+  private settingsDto(
+    stored: number | null,
+    e: Entitlements,
+    view: AuditRetentionView,
+    now: Date = new Date(),
+  ): AuditLogSettingsDto {
+    const serviceMax = this.config.AUDIT_LOG_RETENTION_MONTHS;
+    const effective = effectiveRetentionMonths(stored, view.in_force_months);
+    const months = [...new Set([...AUDIT_RETENTION_CHOICES, view.max_months])]
+      .filter((m) => m <= serviceMax)
+      .sort((a, b) => a - b);
     return {
       retention_months: stored,
       effective_months: effective,
-      max_months: max,
+      max_months: view.max_months,
+      service_max_months: serviceMax,
+      plan: { key: e.plan.key, name: e.plan.name },
+      in_force_months: view.in_force_months,
+      pending: view.pending,
+      options: months.map((m) => ({
+        months: m,
+        available: m <= view.max_months,
+        available_on: m <= view.max_months ? null : availableOn(m, e),
+      })),
       keeps_from: retentionCutoff(now, effective),
     };
   }
@@ -299,4 +366,13 @@ export class AuditLogService {
   private tx<T>(auth: AuthContext, fn: (trx: Tx) => Promise<T>): Promise<T> {
     return this.tenancy.withTenantTx({ tenantId: auth.tenantId, actorId: auth.principalId }, fn);
   }
+}
+
+const monthsText = (n: number): string => `${n} month${n === 1 ? '' : 's'}`;
+
+/** The cheapest plan above the organisation's own that keeps the audit log `months` long ("Available on Pro"). */
+function availableOn(months: number, e: Pick<Entitlements, 'plan'>): string | null {
+  const first = firstPlanKeepingAudit(months);
+  if (!first) return null;
+  return PLAN_KEYS.indexOf(first.key) > PLAN_KEYS.indexOf(e.plan.key) ? first.name : null;
 }

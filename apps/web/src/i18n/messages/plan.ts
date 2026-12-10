@@ -14,6 +14,17 @@ export const planMessages = {
       card: 'Paid by card',
       invoiced: 'Invoiced by us',
       none: 'Nothing to pay',
+      free: 'Free',
+    },
+    months_one: '{count} month',
+    months_other: '{count} months',
+    summary: {
+      label: 'Your plan',
+      contract: 'Contract {start} to {end}',
+      contractFrom: 'Contract from {start}',
+      contractTo: 'Contract until {end}',
+      noPrice: 'No price set for this plan yet',
+      freePrice: 'Free, nothing to pay',
     },
     managed: 'Your plan is managed by your account manager.',
     managedHint: 'To change it, contact your account manager. There is nothing to pay here.',
@@ -26,6 +37,15 @@ export const planMessages = {
       assetsHint: 'Retired, disposed and archived assets never count.',
       users: 'Users',
       licenses: 'Software licences',
+      storage: 'Files and photos',
+      storageHint: 'Attachments, photos and import files. Exports never count.',
+    },
+    retention: {
+      title: 'Audit log',
+      kept: 'Kept for {months} on your plan',
+      pending:
+        'From {date} your plan keeps the audit log for {months}; older entries are then deleted. Upgrade to keep them, or export the audit log first.',
+      settings: 'Audit log settings',
     },
     includes: 'What your plan includes',
     contract: 'Contract',
@@ -65,6 +85,11 @@ export const planMessages = {
       pricesNotSet: 'Prices are not set yet',
       perMonth: '{amount} a month',
       perYear: '{amount} a year',
+      perMonthEquivalent: 'That is {amount} a month',
+      storage: '{size} of files and photos',
+      storageAgreement: 'Files and photos by agreement ({size} to start)',
+      storageUnlimited: 'No limit on files and photos',
+      auditRetention: 'Audit log kept for {months}',
       switchInterval: 'Pay {interval} instead',
     },
     interval: {
@@ -112,6 +137,7 @@ export const planMessages = {
       title: 'Invoices',
       description: 'The invoices of your card subscription, issued by Razorpay.',
       show: 'Show invoices',
+      hide: 'Hide invoices',
       loading: 'Loading the invoices',
       loadFailed: 'We could not load the invoices.',
       empty: 'There are no invoices yet.',
@@ -151,6 +177,13 @@ export const planMessages = {
       users_at_limit: 'Your plan allows {limit} users. Remove users or upgrade.',
       licenses_near_limit: 'You are using {used} of {limit} software licences on the {plan} plan.',
       licenses_at_limit: 'Your plan allows {limit} software licences. Archive licences or upgrade.',
+      // ED-81: the plan's storage for files, and a smaller plan's shorter audit log (after a notice)
+      storage_near_limit: 'You are using {used} of the {limit} of files on the {plan} plan.',
+      storage_near_limit_short:
+        'Your organisation is close to the {limit} of files its {plan} plan includes.',
+      storage_at_limit: 'Your plan includes {limit} of files. Delete files or upgrade.',
+      audit_retention_reducing:
+        'From {date} your {plan} plan keeps the audit log for {months}; older entries are then deleted.',
       // for people who are not administrators: the plan answers without the counts (ED-77)
       assets_near_limit_short:
         'Your organisation is close to the {limit} active assets its {plan} plan allows.',
@@ -177,6 +210,7 @@ export const planMessages = {
       assets: 'Your plan allows {limit} active assets. Retire assets or upgrade.',
       users: 'Your plan allows {limit} users. Remove users or upgrade.',
       licenses: 'Your plan allows {limit} software licences. Archive licences or upgrade.',
+      storage: 'Your plan includes {size} of files. Delete files or upgrade.',
       generic: 'Your plan allows no more of this. Upgrade to add more.',
       feature: 'This is not included in your plan.',
       seePlans: 'See the plans',
@@ -338,6 +372,16 @@ export const planMessages = {
     effectiveUnlimited: 'no asset limit',
     effectiveLimit: 'up to {count} active assets',
     effectiveLapsed: 'The contract has lapsed: the Free limits apply.',
+    // ED-81: storage and audit retention agreed for this organisation
+    storageLimit: 'Storage for files (GB)',
+    storageLimitHint: "Leave blank for the plan's own ({size}).",
+    retentionMonths: 'Longest audit retention (months)',
+    retentionMonthsHint: "Leave blank for the plan's own ({months}).",
+    usage: 'Files: {used} of {limit}. Audit log kept up to {months}.',
+    usageUnlimited: 'Files: {used} (no limit). Audit log kept up to {months}.',
+    usagePending: 'A shorter audit retention ({months}) applies from {date}.',
+    gbInvalid: 'Enter a number of GB (up to 102,400), or leave it blank.',
+    monthsInvalid: 'Enter 1 to 120 months, or leave it blank.',
     subscription: {
       title: 'Razorpay subscription',
       hint: 'Change or refund it on the Razorpay dashboard.',
@@ -390,6 +434,36 @@ export const planMessages = {
       note: 'Why',
       approveSubmit: 'Approve',
       emailInvalid: 'Enter a valid email address.',
+      unfinished: {
+        title: 'Paid but unfinished sign-ups',
+        description:
+          'Card payments for a sign-up whose organisation was never created. After {days} days they are cancelled and refunded through Razorpay; a refund that needs you is listed first.',
+        descriptionManual:
+          'Card payments for a sign-up whose organisation was never created. After {days} days they are cancelled; refund them on the Razorpay dashboard, then mark them done.',
+        tableLabel: 'Paid but unfinished sign-ups',
+        loadFailed: 'We could not load the paid but unfinished sign-ups.',
+        empty: 'None. Every paid sign-up created its organisation.',
+        columns: {
+          subscription: 'Subscription',
+          paid: 'Paid',
+          state: 'State',
+          actions: 'Actions',
+        },
+        source: {
+          signup: 'Sign-up',
+          in_app: 'Create an organisation (in the app)',
+        },
+        state: {
+          waiting: 'Waiting until {date}',
+          cancelling: 'Being cancelled',
+          refund_to_do: 'Refund to do',
+          done: 'Cancelled and refunded',
+        },
+        what: '{plan}, {interval} · {source}',
+        resolve: 'Mark refunded',
+        resolveNamed: 'Mark refunded: {subscription}',
+        resolved: '{subscription} marked as refunded.',
+      },
       funnelTitle: 'Sign-up funnel, last {days} days',
       funnelFailed: 'We could not load the funnel.',
       funnel: {

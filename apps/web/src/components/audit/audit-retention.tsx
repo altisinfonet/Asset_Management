@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ import { getApi } from '@/lib/api';
 import { AUDIT_RETENTION_PERMISSION, auditApi } from '@/lib/audit/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
+import { PLAN_MANAGE, PLAN_PAGE } from '@/lib/plan/api';
 
 export const AUDIT_SETTINGS_KEY = ['audit-log', 'settings'] as const;
 /** The retention choices, in months; the longest the service offers is added as "N months (the longest)". */
@@ -63,18 +65,38 @@ export function AuditRetention() {
   const selected = choice ?? current;
   const months = (v: string) => (v === MAX ? null : Number(v));
   const effective = (v: string) => months(v) ?? value.max_months;
+  // ED-81: the plan sets the longest (`max_months`); the longer choices are shown, greyed, with the plan
+  // that keeps the log that long ("available on Pro")
+  const choices =
+    value.options ??
+    RETENTION_CHOICES.map((m) => ({
+      months: m,
+      available: m <= value.max_months,
+      available_on: null,
+    }));
   const options = [
-    ...RETENTION_CHOICES.filter((m) => m < value.max_months).map((m) => ({
-      value: String(m),
-      label: t('audit.retention.months', { count: m }),
-    })),
+    ...choices
+      .filter((o) => o.available && o.months < value.max_months)
+      .map((o) => ({
+        value: String(o.months),
+        label: t('audit.retention.months', { count: o.months }),
+      })),
     // a value set earlier that is not one of the choices stays selectable
     ...(value.retention_months !== null &&
-    !(RETENTION_CHOICES as readonly number[]).includes(value.retention_months) &&
+    !choices.some((o) => o.months === value.retention_months) &&
     value.retention_months < value.max_months
       ? [{ value: current, label: t('audit.retention.months', { count: value.retention_months }) }]
       : []),
     { value: MAX, label: t('audit.retention.max', { count: value.max_months }) },
+    ...choices
+      .filter((o) => !o.available)
+      .map((o) => ({
+        value: `unavailable-${o.months}`,
+        disabled: true,
+        label: o.available_on
+          ? t('audit.retention.unavailable', { count: o.months, plan: o.available_on })
+          : t('audit.retention.unavailableAgreement', { count: o.months }),
+      })),
   ];
   const keepsFrom = formatDate(`${value.keeps_from}T00:00:00Z`, { timeZone: 'UTC' });
   const submit = () => {
@@ -94,9 +116,32 @@ export function AuditRetention() {
       </h3>
       <p className="text-base" data-testid="audit-retention-text">
         {value.retention_months === null
-          ? t('audit.retention.keptMax', { count: value.max_months, date: keepsFrom })
+          ? t('audit.retention.keptMax', { count: value.effective_months, date: keepsFrom })
           : t('audit.retention.kept', { count: value.effective_months, date: keepsFrom })}
       </p>
+      {value.plan ? (
+        <p className="text-sm text-muted" data-testid="audit-retention-plan">
+          {t('audit.retention.planMax', { count: value.max_months, plan: value.plan.name })}{' '}
+          {choices.some((o) => !o.available) && can(PLAN_MANAGE) ? (
+            <Link
+              href={PLAN_PAGE}
+              className="font-medium text-primary-text underline underline-offset-4"
+            >
+              {t('audit.retention.seePlans')}
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
+      {value.pending ? (
+        <div data-testid="audit-retention-pending">
+          <Banner tone="info">
+            {t('audit.retention.pending', {
+              count: value.pending.months,
+              date: formatDate(`${value.pending.purge_from}T00:00:00Z`, { timeZone: 'UTC' }),
+            })}
+          </Banner>
+        </div>
+      ) : null}
       {editable ? (
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">

@@ -1300,6 +1300,10 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'operator console (ED-58, ED-78): no tenant credential is accepted, control-plane rows only (test/signup)',
     'get /v1/operator/funnel':
       'operator console (ED-58, ED-78): no tenant credential is accepted, counts only (test/signup)',
+    'get /v1/operator/unfinished-signups':
+      'operator console (ED-58, ED-81): no tenant credential is accepted, control-plane rows only (test/billing)',
+    'post /v1/operator/unfinished-signups/:id/resolve':
+      'operator console (ED-58, ED-81): no tenant credential is accepted, control-plane rows only (test/billing)',
     'get /v1/signup': 'pre-tenant: public sign-up status, no tenant data (ED-78)',
     'post /v1/signup':
       'pre-tenant: public sign-up, no tenant credential or id (ED-78, test/signup)',

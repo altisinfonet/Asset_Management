@@ -58,3 +58,25 @@ export function sumMoney(values: ReadonlyArray<Money | null | undefined>): Money
   }
   return [...totals].map(([currency, amount_minor]) => ({ amount_minor, currency }));
 }
+
+/**
+ * A price as the plan page shows it (ED-81, founder 2026-12-10): no ".00" on a whole amount ("₹3,499"), the paise
+ * only when there are some ("₹3,499.50"); rupees in Indian digit grouping ("₹1,09,990") whatever the language.
+ * `amountMinor` in minor units (paise).
+ */
+export function formatPrice(amountMinor: number, currency: string, locale = 'en'): string {
+  const digits = minorDigits(currency);
+  const major = amountMinor / 10 ** digits;
+  const whole = amountMinor % 10 ** digits === 0;
+  const tag = currency === 'INR' ? 'en-IN' : locale;
+  try {
+    return new Intl.NumberFormat(tag, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: whole ? 0 : digits,
+      maximumFractionDigits: whole ? 0 : digits,
+    }).format(major);
+  } catch {
+    return `${major} ${currency}`;
+  }
+}

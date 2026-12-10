@@ -1444,6 +1444,24 @@ model person {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model plan_usage {
+  tenant_id             String    @id @db.Uuid
+  storage_bytes         BigInt    @default(0)
+  storage_reconciled_at DateTime? @db.Timestamptz(6)
+  audit_max_months      Int?
+  audit_pending_months  Int?
+  audit_notice_at       DateTime? @db.Timestamptz(6)
+  audit_purge_from      DateTime? @db.Date
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime  @default(now()) @db.Timestamptz(6)
+  tenant                tenant    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model role {
   id              String            @id @db.Uuid
@@ -1770,6 +1788,7 @@ model tenant {
   notification_rule       notification_rule[]
   outbox_event            outbox_event[]
   person                  person[]
+  plan_usage              plan_usage?
   role                    role[]
   role_assignment         role_assignment[]
   saved_view              saved_view[]
@@ -2093,12 +2112,19 @@ model billing_subscription {
   created_by                 String?
   created_at                 DateTime               @default(now()) @db.Timestamptz(6)
   updated_at                 DateTime               @default(now()) @db.Timestamptz(6)
+  abandoned_at               DateTime?              @db.Timestamptz(6)
+  refund_status              String?
+  refund_id                  String?
+  refund_note                String?
+  resolved_at                DateTime?              @db.Timestamptz(6)
+  resolved_by                String?
   billing_subscription       billing_subscription?  @relation("billing_subscriptionTobilling_subscription", fields: [replaces_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_billing_subscription billing_subscription[] @relation("billing_subscriptionTobilling_subscription")
   tenant_directory           tenant_directory?      @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([signup_id], map: "billing_subscription_signup_idx", where: raw("(signup_id IS NOT NULL)"))
   @@index([tenant_id, created_at(sort: Desc)], map: "billing_subscription_tenant_idx", where: raw("(tenant_id IS NOT NULL)"))
+  @@index([verified_at], map: "billing_subscription_unfinished_idx", where: raw("((tenant_id IS NULL) AND (verified_at IS NOT NULL) AND (abandoned_at IS NULL))"))
   @@schema("identity")
 }
 
@@ -2503,25 +2529,27 @@ model tenant_overview {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model tenant_plan {
-  tenant_id         String           @id @db.Uuid
-  plan_key          String
-  payment           String           @default("none")
-  asset_limit       Int?
-  user_limit        Int?
-  addons            String[]         @default([])
-  contract_start    DateTime?        @db.Date
-  contract_end      DateTime?        @db.Date
-  grace_days        Int?
-  note              String?
-  signup_email      String?
-  provider          String?
-  provider_ref      String?
-  reminders_sent    Int[]            @default([])
-  lapse_recorded_at DateTime?        @db.Timestamptz(6)
-  created_at        DateTime         @default(now()) @db.Timestamptz(6)
-  updated_at        DateTime         @default(now()) @db.Timestamptz(6)
-  updated_by        String?
-  tenant_directory  tenant_directory @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
+  tenant_id              String           @id @db.Uuid
+  plan_key               String
+  payment                String           @default("none")
+  asset_limit            Int?
+  user_limit             Int?
+  addons                 String[]         @default([])
+  contract_start         DateTime?        @db.Date
+  contract_end           DateTime?        @db.Date
+  grace_days             Int?
+  note                   String?
+  signup_email           String?
+  provider               String?
+  provider_ref           String?
+  reminders_sent         Int[]            @default([])
+  lapse_recorded_at      DateTime?        @db.Timestamptz(6)
+  created_at             DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime         @default(now()) @db.Timestamptz(6)
+  updated_by             String?
+  storage_limit_bytes    BigInt?
+  audit_retention_months Int?
+  tenant_directory       tenant_directory @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([contract_end], where: raw("(contract_end IS NOT NULL)"))
   @@index([signup_email], where: raw("(signup_email IS NOT NULL)"))

@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { createTranslator } from '@/i18n';
 import { toUiError } from '@/lib/api';
-import { planLimitText, uiErrorText } from '@/lib/error-text';
+import { planLimitText, storageSize, uiErrorText } from '@/lib/error-text';
+import { formatPrice } from '@/lib/money';
 import { moduleOpen, shareOf, type OrganisationPlan } from '@/lib/plan/api';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
 import { planView } from '@/mocks/plan-handlers';
@@ -81,6 +82,7 @@ describe('plan helpers (ED-77)', () => {
           'name',
           'price',
           'prices',
+          'quotas',
         ].sort(),
       );
       expect(o.price).toBeNull();
@@ -121,8 +123,8 @@ describe('plan helpers (ED-77)', () => {
     const plan: OrganisationPlan = {
       ...planView(),
       plan: { key: 'free', name: 'Free' },
-      limits: { assets: 250, users: null, licenses: 25 },
-      usage: { active_assets: 230, users: 4, licenses: 25 },
+      limits: { assets: 250, users: null, licenses: 25, storage_bytes: 1024 ** 3 },
+      usage: { active_assets: 230, users: 4, licenses: 25, storage_bytes: 0 },
       warnings: ['assets_near_limit', 'licenses_at_limit'],
     };
     const lines = planWarningLines(plan, t, formatNumber, formatDate);
@@ -134,7 +136,7 @@ describe('plan helpers (ED-77)', () => {
     const plan: OrganisationPlan = {
       ...planView(),
       plan: { key: 'free', name: 'Free' },
-      limits: { assets: 250, users: null, licenses: 25 },
+      limits: { assets: 250, users: null, licenses: 25, storage_bytes: 1024 ** 3 },
       usage: null,
       contract: null,
       warnings: ['assets_near_limit', 'licenses_at_limit'],
@@ -144,6 +146,59 @@ describe('plan helpers (ED-77)', () => {
       'Your plan allows 25 software licences. Archive licences or upgrade.',
       'Your organisation is close to the 250 active assets its Free plan allows.',
     ]);
+  });
+});
+
+describe('plan limits (ED-81)', () => {
+  it('storage warnings say sizes, and a shorter audit log is announced with its date', () => {
+    const plan: OrganisationPlan = {
+      ...planView(),
+      plan: { key: 'free', name: 'Free' },
+      limits: { assets: 250, users: null, licenses: 25, storage_bytes: 1024 ** 3 },
+      usage: { active_assets: 10, users: 4, licenses: 1, storage_bytes: 1000 * 1024 ** 2 },
+      audit_retention: {
+        max_months: 1,
+        in_force_months: 36,
+        pending: { months: 1, purge_from: '2027-01-09' },
+      },
+      warnings: ['storage_near_limit', 'audit_retention_reducing'],
+    };
+    const lines = planWarningLines(plan, t, formatNumber, formatDate);
+    expect(lines.map((l) => l.text)).toEqual([
+      'You are using 1000 MB of the 1 GB of files on the Free plan.',
+      `From ${formatDate('2027-01-09')} your Free plan keeps the audit log for 1 month; older entries are then deleted.`,
+    ]);
+    const full = planWarningLines(
+      { ...plan, warnings: ['storage_at_limit'] },
+      t,
+      formatNumber,
+      formatDate,
+    );
+    expect(full[0]).toMatchObject({
+      tone: 'danger',
+      text: 'Your plan includes 1 GB of files. Delete files or upgrade.',
+    });
+  });
+
+  it('a storage refusal is worded like a plan limit, with the size', () => {
+    expect(storageSize(1024 ** 3)).toBe('1 GB');
+    expect(storageSize(1.5 * 1024 ** 3)).toBe('1.5 GB');
+    expect(storageSize(512 * 1024 ** 2)).toBe('512 MB');
+    expect(
+      planLimitText(t, {
+        kind: 'forbidden',
+        messageKey: 'error.forbidden',
+        fieldErrors: [],
+        planLimit: { code: 'storage-limit-reached', limitType: 'storage', limit: 1024 ** 3 },
+      }),
+    ).toBe('Your plan includes 1 GB of files. Delete files or upgrade.');
+  });
+
+  it('prices: no ".00" on whole rupees, Indian grouping, paise only when there are some', () => {
+    expect(formatPrice(349900, 'INR')).toBe('₹3,499');
+    expect(formatPrice(10999000, 'INR')).toBe('₹1,09,990');
+    expect(formatPrice(349950, 'INR')).toBe('₹3,499.50');
+    expect(formatPrice(100, 'INR')).toBe('₹1');
   });
 });
 

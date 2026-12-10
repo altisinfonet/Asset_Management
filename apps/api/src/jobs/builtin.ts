@@ -23,6 +23,8 @@ export function registerBuiltinJobs(
     ownerDatabaseUrl?: string;
     retentionDatabaseUrl?: string;
     retention?: PartitionRetention;
+    /** ED-81: the plan's grace after a contract end (which plan's audit maximum applies), `PLAN_GRACE_DAYS`. */
+    planGraceDays?: number;
     /** ED-80: erases the deleted accounts whose grace has passed (bound to the retention pool), if configured. */
     eraseDueAccounts?: () => Promise<{ erased: unknown[]; refused: Array<{ reason: string }> }>;
   },
@@ -74,7 +76,13 @@ export function registerBuiltinJobs(
     const purged = await withOwnerClient(
       retentionUrl,
       (client) =>
-        purgeExpiredAuditEntries(client, retention.auditLogMonths, { subject: 'scheduler' }),
+        purgeExpiredAuditEntries(
+          client,
+          retention.auditLogMonths,
+          { subject: 'scheduler' },
+          new Date(),
+          { planGraceDays: options.planGraceDays },
+        ),
       'audit-retention',
     );
     ctx.logger.info(

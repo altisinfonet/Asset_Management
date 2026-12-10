@@ -107,7 +107,7 @@ test.describe('audit log', () => {
   test('an Administrator shortens the retention after a warning', async ({ page }) => {
     await openAudit(page);
     const panel = page.getByTestId('audit-retention');
-    await expect(panel).toContainText('as long as the service keeps them (36 months)');
+    await expect(panel).toContainText('as long as your plan allows (36 months)');
     await panel.getByRole('combobox', { name: 'Keep entries for' }).click();
     await page.getByRole('option', { name: '12 months' }).click();
     await panel.getByRole('button', { name: 'Save' }).click();

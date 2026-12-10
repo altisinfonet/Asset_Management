@@ -112,6 +112,23 @@ describe('header detection and analysis (M2-IMP-02)', () => {
     await expect(run('a,b\n1,"2\n')).rejects.toMatchObject({ line: 2 });
   });
 
+  it("names the plan when the row limit is the plan's (ED-81)", async () => {
+    await expect(
+      analyseFile({
+        open: file(`a,b\n${'1,2\n'.repeat(4)}`),
+        filename: 'x.csv',
+        overrides: {},
+        entity: 'asset',
+        custom: [],
+        maxRows: 3,
+        plan: 'Free',
+        sink: async () => undefined,
+      }),
+    ).rejects.toThrow(
+      /more than 3 data rows, which is the most one import takes on the Free plan\. .*or upgrade/,
+    );
+  });
+
   it('refuses old .xls files and unknown extensions up front', async () => {
     await expect(
       analyseFile({

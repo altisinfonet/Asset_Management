@@ -3,10 +3,15 @@
 export { RetentionRefusedError, type RetentionActor } from './actor.js';
 // M5-AUD-02 (ED-73): each organisation's own audit retention, by row deletion under its RLS context
 export {
+  decideAuditRetention,
   effectiveRetentionMonths,
   purgeExpiredAuditEntries,
+  purgeMaximum,
+  readRetentionPlanState,
   storedRetentionMonths,
   type AuditPurge,
+  type RetentionDecision,
+  type RetentionPlanState,
 } from './audit-retention.js';
 export {
   dropExpiredPartitions,

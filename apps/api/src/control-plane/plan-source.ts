@@ -13,7 +13,8 @@ import {
 /** Reads one organisation's plan row: the columns the runtime role may read, nothing else. */
 export async function readPlanRow(db: PlanReader, tenantId: string): Promise<TenantPlanRow | null> {
   const rows = await db.$queryRaw<TenantPlanRow[]>`
-    select plan_key, payment, asset_limit, user_limit, addons, contract_start, contract_end, grace_days
+    select plan_key, payment, asset_limit, user_limit, addons, contract_start, contract_end, grace_days,
+           storage_limit_bytes, audit_retention_months
       from identity.tenant_plan where tenant_id = ${tenantId}::uuid`;
   return rows[0] ?? null;
 }

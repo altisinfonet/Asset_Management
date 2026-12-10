@@ -2,9 +2,9 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { ApiProblem } from '../platform/index.js';
-import type { Tx } from '../tenancy/index.js';
+import { Prisma, type Tx } from '../tenancy/index.js';
 import { ENTITLEMENT_SOURCE, type EntitlementSource, type Entitlements } from './entitlements.js';
-import { type FeatureKey, type ModuleKey, PLANS } from './plans.js';
+import { type FeatureKey, GB, type ModuleKey, PLANS } from './plans.js';
 
 /** Where the web app shows the plans (the `upgrade_url` of a plan problem). */
 export const UPGRADE_URL = '/settings/plan';
@@ -77,6 +77,8 @@ export interface PlanUsage {
   active_assets: number;
   users: number;
   licenses: number;
+  /** Bytes of stored files (ED-81). */
+  storage_bytes: number;
 }
 
 export async function planUsage(trx: Tx): Promise<PlanUsage> {
@@ -84,7 +86,101 @@ export async function planUsage(trx: Tx): Promise<PlanUsage> {
     active_assets: await countActiveAssets(trx),
     users: await countUsers(trx),
     licenses: await countLicenses(trx),
+    storage_bytes: await storageInUse(trx),
   };
+}
+
+// ------------------------------------------------------------------------------- stored files (ED-81)
+
+/** The organisation's row of `app.plan_usage` (under the caller's RLS context). */
+const USAGE_ROW = Prisma.sql`nullif(current_setting('app.tenant_id', true), '')::uuid`;
+
+/** The bytes of the organisation's stored files counted from the attachment rows (the trigger's own rule). */
+async function sumStoredBytes(trx: Tx): Promise<number> {
+  const [row] = await trx.$queryRaw<Array<{ n: bigint | number | null }>>`
+    select coalesce(sum(app.attachment_stored_bytes(size_bytes, scan_status, purged_at)), 0)::bigint as n
+      from app.attachment`;
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * Recounts the organisation's stored bytes from its attachment rows and writes the counter (`app.plan_usage`, the
+ * daily `plan.limits-check` job and the first upload after migration 0600). The counter row is locked FIRST and the
+ * rows summed after, in a later statement: an upload that already counted its file has committed by then (it held the
+ * lock), and one that has not yet waits for this transaction and adds its file afterwards; nothing is counted twice or
+ * lost. Returns the counter before (null without a row) and after.
+ */
+export async function recountStorage(trx: Tx): Promise<{ before: number | null; after: number }> {
+  const before = await lockUsageRow(trx);
+  const after = await sumStoredBytes(trx);
+  await trx.$executeRaw`
+    update app.plan_usage set storage_bytes = ${after}, storage_reconciled_at = now(), updated_at = now()
+     where tenant_id = ${USAGE_ROW}`;
+  return { before: before.existed ? before.bytes : null, after };
+}
+
+/** Creates the organisation's usage row when missing and locks it until the transaction ends. */
+async function lockUsageRow(
+  trx: Tx,
+): Promise<{ bytes: number; reconciled: boolean; existed: boolean }> {
+  const inserted = await trx.$queryRaw<Array<{ tenant_id: string }>>`
+    insert into app.plan_usage (tenant_id) values (${USAGE_ROW})
+    on conflict (tenant_id) do nothing
+    returning tenant_id::text as tenant_id`;
+  const [row] = await trx.$queryRaw<
+    Array<{ storage_bytes: bigint | number; storage_reconciled_at: Date | null }>
+  >`select storage_bytes, storage_reconciled_at from app.plan_usage for update`;
+  return {
+    bytes: Number(row?.storage_bytes ?? 0),
+    reconciled: (row?.storage_reconciled_at ?? null) !== null,
+    existed: inserted.length === 0,
+  };
+}
+
+/**
+ * The bytes of stored files in use now, for the screens (no lock, no write): the counter once it was ever recounted,
+ * else the sum of the rows.
+ */
+export async function storageInUse(trx: Tx): Promise<number> {
+  const rows = await trx.$queryRaw<
+    Array<{ storage_bytes: bigint | number; storage_reconciled_at: Date | null }>
+  >`select storage_bytes, storage_reconciled_at from app.plan_usage`;
+  const row = rows[0];
+  if (row && row.storage_reconciled_at) return Number(row.storage_bytes);
+  return sumStoredBytes(trx);
+}
+
+/** "1 GB", "10 GB", "512 MB", "1.5 GB": sizes as the screens and problems say them (binary units). */
+export function formatBytes(n: number): string {
+  const MB = 1024 ** 2;
+  const trim = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1).replace(/\.0$/, ''));
+  if (n >= GB) return `${trim(Math.round((n / GB) * 10) / 10)} GB`;
+  if (n >= MB) return `${trim(Math.round((n / MB) * 10) / 10)} MB`;
+  if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+  return `${n} bytes`;
+}
+
+/**
+ * `403 storage-limit-reached` (ED-81): the plan's storage is full. Downloads, deleting files and exports always work;
+ * only a new upload is refused.
+ */
+export function storageLimitProblem(
+  limit: number,
+  current: number,
+  adding: number,
+  e: Pick<Entitlements, 'plan'>,
+): ApiProblem {
+  return new ApiProblem({
+    code: 'storage-limit-reached',
+    detail: `Your plan includes ${formatBytes(limit)} of files. Delete files or upgrade. (${formatBytes(current)} in use; this file needs ${formatBytes(adding)}.)`,
+    extensions: {
+      limit_type: 'storage',
+      limit,
+      current,
+      plan: e.plan.key,
+      upgrade_url: UPGRADE_URL,
+    },
+  });
 }
 
 type LimitType = 'assets' | 'users' | 'licenses';
@@ -222,6 +318,22 @@ export class PlanEnforcement {
     if (limit === null) return;
     const current = await countLicenses(trx);
     if (current + adding > limit) throw planLimitProblem('licenses', limit, current, e, adding);
+  }
+
+  /**
+   * A new upload of `adding` bytes must fit the plan's storage (ED-81). Takes the organisation's usage row lock (the
+   * counter's trigger takes it anyway for the rest of the transaction), recounts a counter that never was, then
+   * compares. Never called for a download, a delete or an export.
+   */
+  async assertStorageCapacity(trx: Tx, tenantId: string, adding: number): Promise<void> {
+    if (adding <= 0) return;
+    const e = await this.source.entitlementsFor(tenantId, trx);
+    const limit = e.quotas.storageBytes;
+    if (limit === null) return;
+    const usage = await lockUsageRow(trx);
+    let current = usage.bytes;
+    if (!usage.reconciled) current = (await recountStorage(trx)).after;
+    if (current + adding > limit) throw storageLimitProblem(limit, current, adding, e);
   }
 
   async assertFeature(tenantId: string, feature: FeatureKey, trx?: Tx): Promise<void> {

@@ -5,6 +5,7 @@ import type { AppConfig } from '../config/env.js';
 import {
   type AddonKey,
   ENTITLEMENT_SOURCE,
+  storageInUse,
   type EntitlementSource,
   type Entitlements,
   isPlanKey,
@@ -15,12 +16,17 @@ import {
 } from '../control-plane/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { ApiProblem, problem } from '../platform/index.js';
+import { auditRetentionView, readRetentionState } from '../plan-limits/index.js';
 import { SignupService } from '../signup/index.js';
-import type { Tx } from '../tenancy/index.js';
+import { TenancyService, type Tx } from '../tenancy/index.js';
 import { type OperatorAction, OperatorAuditService } from './operator-audit.service.js';
 import type { OperatorContext } from './operator-context.js';
 import { OPERATOR_DB, type OperatorDb, operatorTx } from './operator-db.js';
-import type { FreeApprovalBody, PlanUpdateBody } from './operator.schemas.js';
+import type {
+  FreeApprovalBody,
+  PlanUpdateBody,
+  UnfinishedResolveBody,
+} from './operator.schemas.js';
 
 /** Everything of a plan row the console shows (the operator role reads every column). */
 interface FullPlanRow extends TenantPlanRow {
@@ -29,6 +35,14 @@ interface FullPlanRow extends TenantPlanRow {
   signup_email: string | null;
   updated_at: Date;
   updated_by: string | null;
+  storage_limit_bytes: bigint | null;
+  audit_retention_months: number | null;
+}
+
+/** What the console shows of an organisation's usage (ED-81): counted as the system, under its RLS. */
+interface UsageView {
+  storageBytes: number;
+  retention: ReturnType<typeof auditRetentionView>;
 }
 
 const PLAN_SELECT = {
@@ -45,6 +59,8 @@ const PLAN_SELECT = {
   signup_email: true,
   updated_at: true,
   updated_by: true,
+  storage_limit_bytes: true,
+  audit_retention_months: true,
 } as const;
 
 const isoDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -117,7 +133,28 @@ export class OperatorPlansService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly audit: OperatorAuditService,
     private readonly signups: SignupService,
+    private readonly tenancy: TenancyService,
   ) {}
+
+  /**
+   * The organisation's stored bytes and the audit retention its plan applies (ED-81): read as the system in ONE tenant
+   * transaction under its RLS (the counter row only; nothing of its data). Null when it cannot be read.
+   */
+  private async usage(tenantId: string, row: TenantPlanRow | null): Promise<UsageView | null> {
+    try {
+      return await this.tenancy.withTenantTx({ tenantId }, async (trx) => ({
+        storageBytes: await storageInUse(trx),
+        retention: auditRetentionView(
+          this.resolve(tenantId, row),
+          await readRetentionState(trx),
+          this.config.AUDIT_LOG_RETENTION_MONTHS,
+        ),
+      }));
+    } catch (err) {
+      this.logger.warn(`could not read the usage of ${tenantId}: ${String(err)}`);
+      return null;
+    }
+  }
 
   private resolve(tenantId: string, row: TenantPlanRow | null): Entitlements {
     return resolveEntitlements(tenantId, row, new Date(), this.config.PLAN_GRACE_DAYS);
@@ -146,7 +183,12 @@ export class OperatorPlansService {
     if (!found) throw problem.notFound('Organisation not found.');
   }
 
-  private detail(tenantId: string, row: FullPlanRow | null, sub: SubscriptionView | null = null) {
+  private detail(
+    tenantId: string,
+    row: FullPlanRow | null,
+    sub: SubscriptionView | null = null,
+    usage: UsageView | null = null,
+  ) {
     const e = this.resolve(tenantId, row);
     return {
       organisation_id: tenantId,
@@ -160,13 +202,30 @@ export class OperatorPlansService {
       grace_days: row?.grace_days ?? null,
       note: row?.note ?? null,
       signup_email: row?.signup_email ?? null,
+      storage_limit_bytes:
+        row?.storage_limit_bytes === null || row?.storage_limit_bytes === undefined
+          ? null
+          : Number(row.storage_limit_bytes),
+      audit_retention_months: row?.audit_retention_months ?? null,
       effective: {
         plan: { key: e.plan.key, name: e.plan.name },
         lapsed: e.lapsed,
         grace_ends_on: e.contract?.graceEndsOn ?? null,
-        limits: { ...e.limits },
+        limits: { ...e.limits, storage_bytes: e.quotas.storageBytes },
         features: { ...e.features },
+        storage_bytes: e.quotas.storageBytes,
+        audit_retention_months: Math.min(
+          e.quotas.auditRetentionMonths,
+          this.config.AUDIT_LOG_RETENTION_MONTHS,
+        ),
       },
+      usage: usage
+        ? {
+            storage_bytes: usage.storageBytes,
+            audit_retention_in_force_months: usage.retention.in_force_months,
+            audit_retention_pending: usage.retention.pending,
+          }
+        : null,
       updated_at: row?.updated_at.toISOString() ?? null,
       updated_by: row?.updated_by ?? null,
       subscription: subscriptionDto(sub),
@@ -184,7 +243,7 @@ export class OperatorPlansService {
         sub: await newestSubscription(trx, tenantId),
       };
     });
-    return this.detail(tenantId, row, sub);
+    return this.detail(tenantId, row, sub, await this.usage(tenantId, row));
   }
 
   /** Field errors of a plan update the schema cannot see (combinations). */
@@ -248,6 +307,11 @@ export class OperatorPlansService {
           contract_end: contractEnd,
           grace_days: body.grace_days ?? null,
           note: body.note ?? null,
+          storage_limit_bytes:
+            body.storage_limit_bytes === null || body.storage_limit_bytes === undefined
+              ? null
+              : BigInt(body.storage_limit_bytes),
+          audit_retention_months: body.audit_retention_months ?? null,
           // a new end date starts the reminders and the lapse record again
           ...(endChanged ? { reminders_sent: [], lapse_recorded_at: null } : {}),
           updated_at: new Date(),
@@ -278,7 +342,7 @@ export class OperatorPlansService {
       void before;
       this.source.invalidate(tenantId);
       const sub = await operatorTx(this.db, (trx) => newestSubscription(trx, tenantId));
-      return this.detail(tenantId, after, sub);
+      return this.detail(tenantId, after, sub, await this.usage(tenantId, after));
     } catch (err) {
       await this.audit
         .record({
@@ -388,6 +452,111 @@ export class OperatorPlansService {
     };
   }
 
+  // --------------------------------------------------------------- paid but unfinished sign-ups (ED-81)
+
+  /**
+   * Razorpay subscriptions paid for a sign-up or an in-app creation whose organisation does not exist (yet): the ones
+   * still waiting (the sweep cancels and refunds them after `BILLING_UNFINISHED_SIGNUP_DAYS`), the ones swept, and
+   * the refunds left to an operator (`refund_status = manual` until resolved). Newest first; no payer email.
+   */
+  async unfinished() {
+    const rows = await operatorTx(
+      this.db,
+      (trx) =>
+        trx.$queryRaw<
+          Array<{
+            id: string;
+            subscription_id: string;
+            plan_key: string;
+            billing_interval: string;
+            source: string;
+            verified_at: Date;
+            abandoned_at: Date | null;
+            status: string;
+            refund_status: string | null;
+            refund_id: string | null;
+            refund_note: string | null;
+            resolved_at: Date | null;
+            resolved_by: string | null;
+          }>
+        >`
+        select id::text as id, subscription_id, plan_key, billing_interval,
+               case when signup_id is not null then 'signup' else 'in_app' end as source, verified_at, abandoned_at,
+               status, refund_status, refund_id, refund_note, resolved_at, resolved_by
+          from identity.billing_subscription
+         where tenant_id is null and verified_at is not null
+         order by (refund_status = 'manual' and resolved_at is null) desc nulls last, verified_at desc
+         limit 200`,
+    );
+    const days = this.config.BILLING_UNFINISHED_SIGNUP_DAYS;
+    return {
+      sweep_after_days: days,
+      refund: this.config.BILLING_UNFINISHED_REFUND,
+      data: rows.map((r) => ({
+        id: r.id,
+        subscription_id: r.subscription_id,
+        plan: r.plan_key,
+        interval: r.billing_interval,
+        source: r.source as 'signup' | 'in_app',
+        paid_at: r.verified_at.toISOString(),
+        sweep_on: new Date(r.verified_at.getTime() + days * 86_400_000).toISOString().slice(0, 10),
+        state: (r.abandoned_at === null
+          ? 'waiting'
+          : r.refund_status === 'manual' && r.resolved_at === null
+            ? 'refund_to_do'
+            : r.refund_status === null
+              ? 'cancelling'
+              : 'done') as 'waiting' | 'cancelling' | 'refund_to_do' | 'done',
+        cancelled_at: r.abandoned_at?.toISOString() ?? null,
+        refund_status: r.refund_status as 'refunded' | 'manual' | 'not_needed' | null,
+        refund_id: r.refund_id,
+        refund_note: r.refund_note,
+        resolved_at: r.resolved_at?.toISOString() ?? null,
+        resolved_by: r.resolved_by,
+      })),
+    };
+  }
+
+  /** An operator refunded a swept sign-up by hand (Razorpay dashboard): the task is done; audited. */
+  async resolveUnfinished(
+    id: string,
+    body: UnfinishedResolveBody,
+    operator: OperatorContext,
+    client: ClientInfo,
+  ) {
+    await operatorTx(this.db, async (trx) => {
+      const rows = await trx.$queryRaw<
+        Array<{ subscription_id: string; refund_status: string | null; resolved_at: Date | null }>
+      >`
+        select subscription_id, refund_status, resolved_at from identity.billing_subscription
+         where id = ${id}::uuid and tenant_id is null and abandoned_at is not null for update`;
+      const row = rows[0];
+      if (!row) throw problem.notFound('No swept sign-up with this id.');
+      if (row.refund_status !== 'manual' || row.resolved_at !== null) {
+        throw problem.conflict('This sign-up has no refund left to do.');
+      }
+      await trx.$executeRaw`
+        update identity.billing_subscription
+           set resolved_at = now(), resolved_by = ${operator.email}
+         where id = ${id}::uuid and resolved_at is null`;
+      await this.audit.record(
+        {
+          action: 'operator.billing.unfinished_signup_resolved',
+          operatorId: operator.operatorId,
+          subject: operator.email,
+          tenantId: null,
+          client: { ip: client.ip, userAgent: client.userAgent },
+          detail: {
+            subscription_id: row.subscription_id,
+            ...(body.note ? { note: body.note } : {}),
+          },
+        },
+        trx,
+      );
+    });
+    return this.unfinished();
+  }
+
   // -------------------------------------------------------------------------------------- funnel
 
   async funnel(days: number) {
@@ -436,5 +605,7 @@ function auditView(row: FullPlanRow) {
     contract_end: isoDate(row.contract_end),
     grace_days: row.grace_days,
     note: row.note,
+    storage_limit_bytes: row.storage_limit_bytes === null ? null : Number(row.storage_limit_bytes),
+    audit_retention_months: row.audit_retention_months,
   };
 }

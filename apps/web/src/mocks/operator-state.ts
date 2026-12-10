@@ -38,8 +38,15 @@ export interface MockOperatorOrganisation {
 /** M6-BILL-05 (ED-77): the plan an operator set (absent: Free). */
 export type MockOperatorPlan = Omit<
   components['schemas']['OperatorPlanDetail'],
-  'effective' | 'organisation_id'
->;
+  'effective' | 'organisation_id' | 'usage' | 'storage_limit_bytes' | 'audit_retention_months'
+> & {
+  /** ED-81: the operator's storage and audit-retention overrides (absent: the plan's own). */
+  storage_limit_bytes?: number | null;
+  audit_retention_months?: number | null;
+};
+
+/** ED-81: a Razorpay subscription paid for a sign-up whose organisation was never created. */
+export type MockUnfinishedSignup = components['schemas']['OperatorUnfinishedSignup'];
 
 export type MockSignupWaiting = components['schemas']['OperatorSignupWaiting'];
 
@@ -52,6 +59,8 @@ export interface OperatorMockState {
   waiting?: MockSignupWaiting[];
   /** Emails approved for a second Free organisation. */
   approvals?: string[];
+  /** ED-81: paid but unfinished sign-ups (absent: the seed's). */
+  unfinished?: MockUnfinishedSignup[];
   /** Newest first. */
   audit: OperatorAuditEvent[];
 }

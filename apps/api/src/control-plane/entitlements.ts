@@ -8,6 +8,7 @@ import {
   type PaymentWay,
   type PlanKey,
   type PlanLimits,
+  type PlanQuotas,
   PLANS,
 } from './plans.js';
 
@@ -35,6 +36,10 @@ export interface TenantPlanRow {
   contract_start: Date | null;
   contract_end: Date | null;
   grace_days: number | null;
+  /** Operator override of the storage quota in bytes (migration 0600, ED-81); null or absent = the plan's own. */
+  storage_limit_bytes?: bigint | number | null;
+  /** Operator override of the audit retention maximum in months (ED-81); null or absent = the plan's own. */
+  audit_retention_months?: number | null;
 }
 
 export interface Entitlements {
@@ -51,6 +56,8 @@ export interface Entitlements {
   addons: AddonKey[];
   /** null = unlimited. */
   limits: PlanLimits;
+  /** Storage, audit retention and job quotas (ED-81), with the operator's overrides. */
+  quotas: PlanQuotas;
   /** API requests a minute of the plan; null = the server default. */
   apiRequestsPerMinute: number | null;
   contract: { start: string | null; end: string | null; graceEndsOn: string | null } | null;
@@ -86,8 +93,8 @@ const isoDate = (d: Date | null): string | null => (d ? d.toISOString().slice(0,
  * The pure rule (M6-BILL-02, M6-BILL-04, ED-77): what an organisation gets from its plan row (or none) at `now`.
  *  - no row: Free (founder decision 2026-12-09: no exemption; every organisation created before plans, by the CLI,
  *    the seed or the operator console, until an operator sets another plan);
- *  - the plan's definition (src/control-plane/plans.ts), its limits replaced by the operator's overrides, its
- *    features widened by the add-ons the plan takes;
+ *  - the plan's definition (src/control-plane/plans.ts), its limits and its storage and audit-retention quotas
+ *    replaced by the operator's overrides (ED-81), its features widened by the add-ons the plan takes;
  *  - a contract whose end (inclusive) plus the grace (`grace_days`, else `defaultGraceDays`) has passed: the Free
  *    limits and features (overrides and add-ons no longer apply), the plan key `free`; reads never change.
  * The same function serves every source of a plan (operator-invoiced, card checkout, Free sign-up): the parity test
@@ -111,6 +118,7 @@ export function resolveEntitlements(
       features: { ...free.features },
       addons: [],
       limits: { ...free.limits },
+      quotas: { ...free.quotas },
       apiRequestsPerMinute: free.apiRequestsPerMinute,
       contract: null,
       inGrace: false,
@@ -154,6 +162,7 @@ export function resolveEntitlements(
       features: { ...free.features },
       addons: [],
       limits: { ...free.limits },
+      quotas: { ...free.quotas },
       apiRequestsPerMinute: free.apiRequestsPerMinute,
       contract,
       inGrace: false,
@@ -179,6 +188,14 @@ export function resolveEntitlements(
       assets: row.asset_limit ?? def.limits.assets,
       users: row.user_limit ?? def.limits.users,
       licenses: def.limits.licenses,
+    },
+    quotas: {
+      ...def.quotas,
+      storageBytes:
+        row.storage_limit_bytes !== null && row.storage_limit_bytes !== undefined
+          ? Number(row.storage_limit_bytes)
+          : def.quotas.storageBytes,
+      auditRetentionMonths: row.audit_retention_months ?? def.quotas.auditRetentionMonths,
     },
     apiRequestsPerMinute: def.apiRequestsPerMinute,
     contract,

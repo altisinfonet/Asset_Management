@@ -33,6 +33,8 @@ export interface AnalysisInput {
   entity: EntityType;
   custom: readonly CustomTarget[];
   maxRows: number;
+  /** The plan whose row limit `maxRows` is (ED-81), for the message; absent = the server's limit. */
+  plan?: string;
   /** Receives the data rows in batches (row numbers are 1-based and contiguous). */
   sink: (rows: Array<{ row_no: number; line_no: number; raw: string[] }>) => Promise<void>;
   batch?: number;
@@ -61,7 +63,9 @@ export async function analyseFile(input: AnalysisInput): Promise<Analysis> {
     rowNo++;
     if (rowNo > input.maxRows) {
       throw new FileFormatError(
-        `The file has more than ${input.maxRows.toLocaleString('en')} data rows, which is the most one import takes. Split the file and import it in parts.`,
+        input.plan
+          ? `The file has more than ${input.maxRows.toLocaleString('en')} data rows, which is the most one import takes on the ${input.plan} plan. Split the file and import it in parts, or upgrade.`
+          : `The file has more than ${input.maxRows.toLocaleString('en')} data rows, which is the most one import takes. Split the file and import it in parts.`,
       );
     }
     const width = headers!.length;

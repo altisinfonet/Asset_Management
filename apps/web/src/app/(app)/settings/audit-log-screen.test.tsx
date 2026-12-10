@@ -32,7 +32,7 @@ describe('AuditLogScreen', () => {
     expect(within(table()).getAllByText('System').length).toBeGreaterThan(0);
     expect(screen.getByTestId('audit-range')).toHaveTextContent('Entries 1 to 25');
     expect(screen.getByTestId('audit-retention-text')).toHaveTextContent(
-      'Entries are kept as long as the service keeps them (36 months).',
+      'Entries are kept as long as your plan allows (36 months).',
     );
     await expectNoA11yViolations(container);
   });
@@ -95,5 +95,29 @@ describe('AuditLogScreen', () => {
     renderApp(<AuditLogScreen />);
     expect(await screen.findByText('Only an Administrator can change this.')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Keep entries for' })).not.toBeInTheDocument();
+  });
+
+  it('ED-81: the plan sets the longest retention; longer choices name the plan; a reduction is announced', async () => {
+    window.localStorage.setItem(
+      'at-mock-plan',
+      JSON.stringify({ plan: { key: 'free', auditPending: true } }),
+    );
+    const { container } = renderApp(<AuditLogScreen />);
+    expect(await screen.findByTestId('audit-retention-plan')).toHaveTextContent(
+      'Your Free plan keeps the audit log for at most 1 month.',
+    );
+    expect(screen.getByTestId('audit-retention-pending')).toHaveTextContent(
+      /^From .+ your plan keeps the audit log for 1 month; older entries are then deleted\./,
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Keep entries for' }));
+    const longer = await screen.findByRole('option', { name: '12 months (available on Starter)' });
+    expect(longer).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('option', { name: '36 months (available on Pro)' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('option', { name: '1 month (the longest)' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expectNoA11yViolations(container);
   });
 });

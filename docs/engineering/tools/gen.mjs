@@ -187,6 +187,8 @@ const PROBLEM_CODES = {
   // [M6-PLANS] ED-77, ED-78: plans, entitlements and self-service sign-up
   'plan-limit-reached': [[403], "The organisation's plan allows no more of this: active assets (retired, disposed and archived assets never count), login accounts or software licences. Nothing was created. Extension members: `limit_type` (`assets`, `users`, `licenses`), `limit`, `current`, `plan` and `upgrade_url`. Reading, exporting, checking in, retiring and archiving always work at the limit."],
   'plan-feature': [[403], "The organisation's plan does not include this module or feature (extension members `feature` and `plan`); for example limiting a person to a site needs Starter or higher."],
+  // [M6-LIMITS] ED-81: per-plan storage
+  'storage-limit-reached': [[403], "The organisation's plan storage is full: the bytes of its stored files (attachments, photos and import files) plus this upload would be more than the plan includes (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement). Nothing was created. Extension members: `limit_type` = `storage`, `limit` and `current` in bytes, `plan`, `upgrade_url`. Downloading and deleting files and every export always work."],
   'checkout-unavailable': [[403], "Online checkout is not available: the organisation's plan is managed by its account manager (invoiced), this server has no payment provider, or no price is set yet for the plan (\"Prices are not set yet\")."],
   // [M6-RAZORPAY] ED-79: Razorpay payments
   'payment-verification-failed': [[400], 'A payment (Razorpay Checkout\'s `razorpay_signature`) or a webhook (`X-Razorpay-Signature`) could not be verified: the subscription is not one this server created for the caller, the HMAC-SHA256 signature does not match, or Razorpay does not report it paid on the configured plan. Nothing was changed; the attempt is in the security log.'],
@@ -228,7 +230,8 @@ const PROBLEM_CODES = {
   'no-loaner-available': [[409], 'The loaner pool has no available member.'],
   'import-stale-dry-run': [[409], 'The dry run being committed is not the one reviewed: the file, mapping, options or value mapping changed after it, or a newer dry run exists.'],
   'import-wrong-state': [[409], 'The import is not in a state that allows this action (for example a commit before a dry run, or editing a running import). `state` and `allowed` say which.'],
-  'import-quota-exceeded': [[429], 'The organisation already runs the maximum number of imports at once; retry after the time in `Retry-After`.'],
+  'import-quota-exceeded': [[429], 'The organisation already runs as many imports at once as its plan allows (Free 1, Starter 2, Pro 3, Enterprise 4; ED-81); retry after the time in `Retry-After`. Extension members `limit`, `current`, `plan`.'],
+  'export-quota-exceeded': [[429], 'The organisation already has as many list exports waiting or being written as its plan allows (Free 3, Starter 5, Pro 8, Enterprise 12; ED-81); retry after the time in `Retry-After`. Extension members `limit`, `current`, `plan`.'],
   // [LOAN] ED-20 loaner pools
   'loan-limit-reached': [[409], 'The borrower already holds the most open loans the pool allows (`max_loans_per_person`).'],
   'loaner-pool-inactive': [[409], 'The loaner pool is switched off (`is_active = false`): it lends nothing until it is switched on again.'],
@@ -5349,6 +5352,143 @@ S_.Me.required.push('mfa_policy');
 }
 // [M6-MOBL-02] END
 
+// [M6-LIMITS] BEGIN per-plan limits (M6-TOPS-03, M6-BILL-03; ED-81): stored files per plan (`403 storage-limit-reached`),
+// the audit retention the plan allows (the organisation may choose less; a smaller plan shortens it only after a notice),
+// import and export quotas per organisation, the operator's storage and retention overrides, and the sweep of paid but
+// unfinished sign-ups. The quotas live in apps/api/src/control-plane/plans.ts with the other plan limits.
+{
+  const opOf = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[M6-LIMITS] no operation ${id}`);
+  };
+  const codesOf = (resp, fallback) => resp?.$ref ? (C.responses[resp.$ref.split('/').pop()]['x-problem-codes'] ?? fallback) : (resp?.['x-problem-codes'] ?? fallback);
+  const addCodes = (id, status, codes, text, fallback) => {
+    const op = opOf(id);
+    op.responses[status] = specificProblem(status, [...new Set([...codesOf(op.responses[status], fallback), ...codes])], text);
+  };
+  const BYTES = (o = {}) => ({ type: ['integer', 'null'], minimum: 0, ...o });
+
+  // ---- the plan's quotas and usage (GET /v1/plan)
+  S_.PlanLimits.properties.storage_bytes = BYTES({ examples: [1073741824], description: 'Bytes of stored files the plan includes (attachments, photos and import files; list exports, label sheets and data-export archives never count): Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement (250 GB to start). `null` = no limit. At the limit only new uploads are refused (`403 storage-limit-reached`).' });
+  S_.PlanLimits.required.push('storage_bytes');
+  S_.PlanUsage.properties.storage_bytes = int({ minimum: 0, examples: [52428800], description: 'Bytes of the organisation\'s stored files: every attachment whose file exists (deleted files count until the purge removes them, minutes later). Counted on every upload and delete and recounted daily.' });
+  S_.PlanUsage.required.push('storage_bytes');
+  S_.PlanQuotas = obj({
+    storage_bytes: BYTES({ examples: [1073741824], description: 'As `limits.storage_bytes`.' }),
+    audit_retention_months: int({ minimum: 1, examples: [1], description: 'The longest the plan keeps the audit log, in whole months (Free 1, Starter 12, Pro 36, Enterprise 36 or as agreed); the organisation may choose less (`PUT /v1/settings/audit-log`), never more.' }),
+    concurrent_imports: int({ minimum: 1, examples: [1], description: 'Imports worked on at the same time (analysis, dry run, commit); one more is `429 import-quota-exceeded` (Free 1, Starter 2, Pro 3, Enterprise 4; never above the server\'s `IMPORT_MAX_CONCURRENT`).' }),
+    concurrent_exports: int({ minimum: 1, examples: [3], description: 'List exports of the whole organisation waiting or being written at the same time; one more is `429 export-quota-exceeded` (Free 3, Starter 5, Pro 8, Enterprise 12). Full data exports are not limited by this.' }),
+    import_rows: int({ minimum: 1, examples: [5000], description: 'Data rows one import file may hold (Free 5,000, Starter 25,000, Pro and Enterprise 100,000); a bigger file fails its analysis with a message to split it.' }),
+  }, ['storage_bytes', 'audit_retention_months', 'concurrent_imports', 'concurrent_exports', 'import_rows'], { description: 'The plan\'s quotas besides the counted limits (ED-81): generous, so normal use never meets them.' });
+  S_.AuditRetentionPending = obj({
+    months: int({ minimum: 1, examples: [1], description: 'The shorter retention that applies from `purge_from`.' }),
+    purge_from: date({ examples: ['2027-01-09'], description: 'From this day the daily retention run removes the entries older than `months` (the notice period, `AUDIT_RETENTION_NOTICE_DAYS`, 30 days, after the smaller plan took effect).' }),
+  }, ['months', 'purge_from'], { description: 'A smaller plan keeps the audit log for less time: announced to the Administrators (in the app and by mail), applied only after the notice. Moving to a bigger plan before then ends it.' });
+  S_.PlanAuditRetention = obj({
+    max_months: int({ minimum: 1, examples: [1], description: 'The longest the plan keeps the audit log (never above the service\'s `AUDIT_LOG_RETENTION_MONTHS`).' }),
+    in_force_months: int({ minimum: 1, examples: [36], description: 'The plan maximum the daily retention run applies today: `max_months`, or more while a smaller plan\'s notice runs.' }),
+    pending: { oneOf: [S('AuditRetentionPending'), { type: 'null' }], description: '`null` unless a reduction is announced and not applied yet.' },
+  }, ['max_months', 'in_force_months', 'pending']);
+  const plan = S_.OrganisationPlan;
+  plan.properties.quotas = S('PlanQuotas');
+  plan.properties.audit_retention = S('PlanAuditRetention');
+  plan.required.push('quotas', 'audit_retention');
+  const warnings = plan.properties.warnings;
+  warnings.items.enum.splice(warnings.items.enum.indexOf('contract_ending'), 0, 'storage_near_limit', 'storage_at_limit', 'audit_retention_reducing');
+  warnings.description += ' `storage_near_limit` / `storage_at_limit`: 90 % or all of the plan\'s storage is used (at the limit new uploads are refused; downloads, deleting and exports always work); `audit_retention_reducing`: a smaller plan keeps the audit log for less time from `audit_retention.pending.purge_from`.';
+  S_.PlanOffer.properties.quotas = S('PlanQuotas');
+  S_.PlanOffer.required.push('quotas');
+  S_.Problem.properties.limit_type.enum.push('storage');
+  S_.Problem.properties.limit_type.description = 'Extension member of `403 plan-limit-reached` and `403 storage-limit-reached`: which limit (`storage`: bytes of stored files).';
+  S_.Problem.properties.limit.description = 'Extension member of `403 plan-limit-reached`, `403 storage-limit-reached` (bytes) and `429 import-quota-exceeded` / `export-quota-exceeded` (jobs at a time): what the plan allows.';
+  S_.Problem.properties.current.description = 'Extension member of the same problems: what is in use now.';
+  S_.OrganisationPlanSummary.properties.storage_bytes = BYTES({ description: 'The storage quota in force (the operator\'s override, else the plan\'s; the Free one after a lapse).' });
+  S_.OrganisationPlanSummary.properties.audit_retention_months = int({ minimum: 1, description: 'The longest audit retention in force (the override, else the plan\'s), never above the service\'s.' });
+  S_.OrganisationPlanSummary.required.push('storage_bytes', 'audit_retention_months');
+
+  // ---- where the quotas are enforced
+  addCodes('createAttachment', '403', ['storage-limit-reached'], 'No permission, or the plan\'s storage is full (`storage-limit-reached`: "Your plan includes 1 GB of files. Delete files or upgrade."; extension members `limit_type` = `storage`, `limit` and `current` in bytes, `plan`, `upgrade_url`). Downloading, deleting files and exports always work.', ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive']);
+  opOf('createAttachment').description += '\n\nThe file must also fit the organisation\'s plan storage (ED-81: Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement): the bytes of its stored files plus `size_bytes`, else `403 storage-limit-reached`.';
+  opOf('createExport').responses['429'] = specificProblem('429', ['export-quota-exceeded', 'too-many-requests'], 'The organisation already has as many exports waiting or being written as its plan allows (`export-quota-exceeded`: Free 3, Starter 5, Pro 8, Enterprise 12; retry after `Retry-After`), or the general rate limit.');
+  opOf('createExport').description += '\n\nThe whole organisation may have only a few exports waiting or being written at once (its plan\'s `quotas.concurrent_exports`; ED-81), so no organisation fills the export queue for the others: one more is `429 export-quota-exceeded` with `Retry-After`.';
+
+  // ---- the audit retention setting
+  const ALS = S_.AuditLogSettings;
+  ALS.properties.retention_months.description = 'How many whole months the organisation keeps its audit log; `null` = as long as its plan allows (`max_months`).';
+  ALS.properties.effective_months = ro(int({ minimum: 1, description: 'The retention in force: `retention_months`, never above `in_force_months`.' }));
+  ALS.properties.max_months = ro(int({ minimum: 1, examples: [1], description: 'The longest the organisation may choose: its plan\'s maximum (ED-81; Free 1, Starter 12, Pro 36, Enterprise 36 or as agreed), never above `service_max_months`.' }));
+  ALS.properties.service_max_months = ro(int({ minimum: 1, examples: [36], description: 'The longest this service keeps any audit log (`AUDIT_LOG_RETENTION_MONTHS`).' }));
+  ALS.properties.plan = ro(obj({ key: en(['free', 'starter', 'pro', 'enterprise']), name: str({ examples: ['Free'] }) }, ['key', 'name'], { description: 'The plan in force.' }));
+  ALS.properties.in_force_months = ro(int({ minimum: 1, description: 'The plan maximum the daily retention run applies today (above `max_months` while a smaller plan\'s notice runs, `pending`).' }));
+  ALS.properties.pending = { oneOf: [S('AuditRetentionPending'), { type: 'null' }], readOnly: true, description: 'A smaller plan\'s retention, announced and applied from `purge_from`; `null` when none is pending.' };
+  ALS.properties.options = ro(arr(obj({
+    months: int({ minimum: 1 }),
+    available: bool({ description: 'Within the plan\'s maximum: may be chosen.' }),
+    available_on: nstr({ examples: ['Pro'], description: 'For a choice above the plan\'s maximum: the cheapest plan that keeps the log that long (the screen says "Available on Pro"); `null` when available, or by agreement.' }),
+  }, ['months', 'available', 'available_on']), { description: 'The choices the screen offers (1, 3, 6, 12, 24 and 36 months, and the plan\'s own maximum), each with whether the plan allows it.' }));
+  ALS.required.push('service_max_months', 'plan', 'in_force_months', 'pending', 'options');
+  S_.AuditLogSettingsUpdate.properties.retention_months.description = '`null` = as long as the plan allows. Above the plan\'s `max_months` is `422` (pointer `/retention_months`, code `plan-maximum`, naming the plan that keeps it that long).';
+  opOf('getAuditLogSettings').description += ' The plan sets the longest retention (ED-81): `max_months`, with `options` saying which choices the plan allows and which plan allows the others. A smaller plan never shortens the log at once: the Administrators get a notice and the shorter retention applies 30 days later (`pending`).';
+  opOf('putAuditLogSettings').description += ' The organisation may choose less than its plan\'s maximum, never more (`422`, code `plan-maximum`).';
+
+  // ---- the operator's overrides and the organisation's usage
+  const OPD = S_.OperatorPlanDetail;
+  OPD.properties.storage_limit_bytes = BYTES({ description: 'Override of the plan\'s storage quota in bytes (Enterprise by agreement); `null` = the plan\'s own.' });
+  OPD.properties.audit_retention_months = { type: ['integer', 'null'], minimum: 1, maximum: 120, description: 'Override of the plan\'s longest audit retention in months; `null` = the plan\'s own. The service keeps at most `AUDIT_LOG_RETENTION_MONTHS` whatever is set.' };
+  OPD.properties.usage = { oneOf: [obj({
+    storage_bytes: int({ minimum: 0, description: 'Bytes of the organisation\'s stored files (read as the system, the counter only).' }),
+    audit_retention_in_force_months: int({ minimum: 1, description: 'The plan maximum the daily retention run applies today.' }),
+    audit_retention_pending: { oneOf: [S('AuditRetentionPending'), { type: 'null' }] },
+  }, ['storage_bytes', 'audit_retention_in_force_months', 'audit_retention_pending']), { type: 'null' }], description: 'What the organisation uses of its storage and the audit retention applied; `null` when it could not be read.' };
+  OPD.required.push('storage_limit_bytes', 'audit_retention_months', 'usage');
+  S_.OperatorPlanUpdate.properties.storage_limit_bytes = { type: ['integer', 'null'], minimum: 0, maximum: 109951162777600, description: 'Override of the storage quota in bytes (`null` or absent: the plan\'s own).' };
+  S_.OperatorPlanUpdate.properties.audit_retention_months = { type: ['integer', 'null'], minimum: 1, maximum: 120, description: 'Override of the longest audit retention in months (`null` or absent: the plan\'s own). Lowering it below what is kept starts the 30-day notice; it never purges at once.' };
+  opOf('setOperatorOrganisationPlan').description += ' Storage and audit retention can be overridden too (ED-81: Enterprise by agreement); both are audited with the rest.';
+
+  // ---- paid but unfinished sign-ups (ED-79 question 5)
+  S_.OperatorUnfinishedSignup = obj({
+    id: uuid(),
+    subscription_id: str({ examples: ['sub_EXAMPLEonly0001'] }),
+    plan: en(['starter', 'pro']),
+    interval: en(['monthly', 'yearly']),
+    source: en(['signup', 'in_app'], { description: '`signup`: a public sign-up; `in_app`: a signed-in person\'s Create an organisation.' }),
+    paid_at: dt(),
+    sweep_on: date({ description: 'From this day the daily sweep cancels and refunds it, unless the organisation is created first.' }),
+    state: en(['waiting', 'cancelling', 'refund_to_do', 'done'], { description: '`waiting`: paid, the organisation may still be created; `cancelling`: the sweep is on it; `refund_to_do`: cancelled, the refund is an operator\'s task (refund it from the Razorpay dashboard, then Resolve); `done`: cancelled and refunded.' }),
+    cancelled_at: ndt(),
+    refund_status: { type: ['string', 'null'], enum: ['refunded', 'manual', 'not_needed', null], description: '`refunded` through Razorpay; `manual`: an operator refunds it.' },
+    refund_id: nstr({ examples: ['rfnd_EXAMPLEonly01'] }),
+    refund_note: nstr(),
+    resolved_at: ndt(),
+    resolved_by: nstr(),
+  }, ['id', 'subscription_id', 'plan', 'interval', 'source', 'paid_at', 'sweep_on', 'state', 'cancelled_at', 'refund_status', 'refund_id', 'refund_note', 'resolved_at', 'resolved_by'], { description: 'A Razorpay subscription paid for a sign-up whose organisation does not exist. No payer email.' });
+  S_.OperatorUnfinishedSignupList = obj({
+    sweep_after_days: int({ minimum: 1, examples: [7], description: '`BILLING_UNFINISHED_SIGNUP_DAYS`.' }),
+    refund: en(['auto', 'manual'], { description: '`BILLING_UNFINISHED_REFUND`: `auto` refunds through Razorpay; `manual` leaves every refund to an operator.' }),
+    data: arr(S('OperatorUnfinishedSignup')),
+  }, ['sweep_after_days', 'refund', 'data']);
+  S_.OperatorUnfinishedResolve = obj({
+    note: str({ maxLength: 500, description: 'What was done (recorded in the operator audit log), e.g. the refund id from the dashboard.' }),
+  }, [], { additionalProperties: false });
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  addOp('/v1/operator/unfinished-signups', 'get', {
+    tag: 'Operator', id: 'listOperatorUnfinishedSignups', summary: 'Paid but unfinished sign-ups', hasId: false, extensions: { security: [{ operatorSession: [] }], 'x-operator': true },
+    description: 'Razorpay subscriptions paid for a sign-up or an in-app Create an organisation whose organisation was never created (ED-79 question 5, ED-81): the ones still waiting, and the ones the daily sweep cancelled after `BILLING_UNFINISHED_SIGNUP_DAYS` (7) and refunded in full through Razorpay, or left as a refund for an operator. The payer gets a mail; each sweep is in the operator audit log (`operator.billing.unfinished_signup_swept`). Refunds to do come first.',
+    problems: { 401: OP_401 },
+    success: { 200: okResp(200, 'The paid but unfinished sign-ups.', S('OperatorUnfinishedSignupList'), { replay: false }) },
+  });
+  addOp('/v1/operator/unfinished-signups/{id}/resolve', 'post', {
+    tag: 'Operator', id: 'resolveOperatorUnfinishedSignup', summary: 'Mark a sign-up\'s refund as done', params: [ID], idem: 'none', extensions: { security: [{ operatorSession: [] }], 'x-operator': true },
+    description: 'After refunding a swept sign-up by hand on the Razorpay dashboard: the task is done. Audited (`operator.billing.unfinished_signup_resolved`).',
+    body: jsonBody(S('OperatorUnfinishedResolve'), false, { note: 'Refunded on the dashboard: rfnd_EXAMPLEonly01' }),
+    problems: { 401: OP_401, 403: { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' }, 404: { codes: ['not-found'], text: 'No swept sign-up with this id.' }, 409: { codes: ['conflict'], text: 'Its refund is not an operator\'s task (refunded through Razorpay, or already resolved).' } },
+    success: { 200: okResp(200, 'The list, updated.', S('OperatorUnfinishedSignupList'), { replay: false }) },
+  });
+
+  doc.info.description += '\n\n## Plan quotas (ED-81)\nBesides active assets, each plan includes storage for files (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement: `403 storage-limit-reached` on a new upload at the limit; downloads, deletes and exports always work), the longest audit log retention (Free 1 month, Starter 12, Pro 36; the organisation may choose less; a smaller plan shortens it only after a 30-day notice), and fair-use job quotas per organisation: imports at a time (`429 import-quota-exceeded`), list exports at a time (`429 export-quota-exceeded`) and rows per import file. `GET /v1/plan` lists them (`quotas`).';
+}
+// [M6-LIMITS] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:
@@ -5595,6 +5735,9 @@ S_.Me.required.push('mfa_policy');
     // [M6-PLANS] ED-77, ED-78
     'plan-limit-reached': 'Retire, dispose of or archive assets you no longer use (they never count), or move to a bigger plan in Settings > Plan and billing (`upgrade_url`). For an invoiced plan ask your account manager.',
     'plan-feature': 'Move to a plan that includes the feature (Settings > Plan and billing), or leave the feature out of the request.',
+    // [M6-LIMITS] ED-81
+    'storage-limit-reached': 'Delete files you no longer need (attachments and photos; a deleted file stops counting within minutes), or move to a plan with more storage in Settings > Plan and billing (`upgrade_url`). For Enterprise ask your account manager.',
+    'export-quota-exceeded': 'Wait until one of the organisation\'s exports has finished (usually seconds), then retry after `Retry-After` seconds.',
     'checkout-unavailable': 'Ask your account manager to change an invoiced plan; otherwise wait until online payment (and the plan\'s price) is available on this server.',
     // [M6-RAZORPAY] ED-79
     'payment-verification-failed': 'Send exactly the three values Razorpay Checkout\'s success handler gave for the checkout this organisation (or sign-up) started; do not change them. If money was taken and the plan did not change, contact support with the payment id.',
@@ -5628,7 +5771,7 @@ S_.Me.required.push('mfa_policy');
     'no-loaner-available': 'Wait for a device to come back, or add devices to the pool.',
     'import-stale-dry-run': 'Run the dry run again and commit that one.',
     'import-wrong-state': 'Follow the import steps in order; `state` and `allowed` in the answer say what is possible now.',
-    'import-quota-exceeded': 'Wait for a running import to finish; retry after `Retry-After` seconds.',
+    'import-quota-exceeded': 'Wait for a running import to finish; retry after `Retry-After` seconds. A bigger plan runs more imports at once.',
     'loan-limit-reached': 'Return one of the borrower\'s loans first, or raise `max_loans_per_person` of the pool.',
     'loaner-pool-inactive': 'Switch the pool on (`is_active: true`) or use another pool.',
     'stocktake-closed': 'Start a new stocktake; a completed or cancelled one takes no changes.',

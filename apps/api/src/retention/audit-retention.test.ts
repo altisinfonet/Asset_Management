@@ -68,7 +68,7 @@ describe('audit retention of each organisation (M5-AUD-02, ED-73)', () => {
     const entry = log.find((l) => l.sql.includes('insert into app.audit_log'))!;
     expect(entry.sql).toContain("'audit_log.purged'");
     expect(JSON.parse(String(entry.params[1]))).toEqual({
-      meta: { deleted: 3, before: '2026-11-01', retention_months: 1 },
+      meta: { deleted: 3, before: '2026-11-01', retention_months: 1, set_by: 'organisation' },
     });
     const control = log.find((l) => l.sql.includes('identity.operator_audit'))!;
     expect(control.params).toContain('operator.retention.audit_purged');

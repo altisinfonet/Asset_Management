@@ -234,6 +234,8 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
     'Webhook endpoints (an address and an ENCRYPTED signing secret, never exported; ED-74). Add them again in the new system.',
   webhook_delivery:
     'The webhook delivery log (copies of events already sent, kept a few months; ED-74).',
+  plan_usage:
+    'Usage counters of the plan (bytes of stored files, the audit retention in force), counted again from the data (ED-81).',
 };
 
 /** Columns of every table that are always left out besides the generated ones. */

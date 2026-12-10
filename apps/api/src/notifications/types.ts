@@ -150,6 +150,15 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: false,
     defaults: { inApp: true, email: 'immediate' },
   },
+  // M6-BILL-03 (ED-81): a smaller plan keeps the audit log for less time; the shorter retention applies after a notice
+  'plan.audit_retention_reduced': {
+    label: 'Audit log retention reduced',
+    description:
+      "The organisation's plan keeps the audit log for less time; older entries are deleted after a notice period.",
+    recipients: 'Users who manage the organisation (Administrators).',
+    roleConfigurable: false,
+    defaults: { inApp: true, email: 'immediate' },
+  },
   // M6-MOBL-02 (ED-80): a person deleted their own account ("Delete my account")
   'user.account_deleted': {
     label: 'Account deleted',

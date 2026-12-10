@@ -22,15 +22,15 @@ const free: TenantPlanRow = {
 describe('billing (ED-77)', () => {
   it('warns at 90 % of a limit and at the limit (M4-LIC-02), never for an unlimited plan', () => {
     const e = resolveEntitlements(T, free, NOW, 14);
-    expect(planWarnings(e, { active_assets: 224, users: 3, licenses: 0 }, NOW)).toEqual([]);
-    expect(planWarnings(e, { active_assets: 225, users: 3, licenses: 23 }, NOW)).toEqual([
-      'assets_near_limit',
-      'licenses_near_limit',
-    ]);
-    expect(planWarnings(e, { active_assets: 250, users: 3, licenses: 25 }, NOW)).toEqual([
-      'assets_at_limit',
-      'licenses_at_limit',
-    ]);
+    expect(
+      planWarnings(e, { active_assets: 224, users: 3, licenses: 0, storage_bytes: 0 }, NOW),
+    ).toEqual([]);
+    expect(
+      planWarnings(e, { active_assets: 225, users: 3, licenses: 23, storage_bytes: 0 }, NOW),
+    ).toEqual(['assets_near_limit', 'licenses_near_limit']);
+    expect(
+      planWarnings(e, { active_assets: 250, users: 3, licenses: 25, storage_bytes: 0 }, NOW),
+    ).toEqual(['assets_at_limit', 'licenses_at_limit']);
     const unlimited = resolveEntitlements(
       T,
       { ...free, plan_key: 'enterprise', payment: 'invoiced', asset_limit: null },
@@ -39,9 +39,13 @@ describe('billing (ED-77)', () => {
     );
     // Enterprise by agreement has an asset limit (10,000); only the users are unlimited
     expect(unlimited.limits.users).toBeNull();
-    expect(planWarnings(unlimited, { active_assets: 100, users: 900, licenses: 900 }, NOW)).toEqual(
-      [],
-    );
+    expect(
+      planWarnings(
+        unlimited,
+        { active_assets: 100, users: 900, licenses: 900, storage_bytes: 0 },
+        NOW,
+      ),
+    ).toEqual([]);
   });
 
   it('warns 30 days before a contract ends, then in the grace, then lapsed', () => {
@@ -51,7 +55,7 @@ describe('billing (ED-77)', () => {
       payment: 'invoiced',
       contract_end: day(end),
     });
-    const usage = { active_assets: 10, users: 1, licenses: 0 };
+    const usage = { active_assets: 10, users: 1, licenses: 0, storage_bytes: 0 };
     const at = (end: string) => planWarnings(resolveEntitlements(T, pro(end), NOW, 14), usage, NOW);
     expect(at('2027-05-01')).toEqual([]);
     expect(at('2027-04-10')).toEqual(['contract_ending']);

@@ -19,7 +19,7 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/i18n';
 import type { UiError } from '@/lib/api';
-import { uiErrorText } from '@/lib/error-text';
+import { storageSize, uiErrorText } from '@/lib/error-text';
 import {
   operatorApi,
   toOperatorError,
@@ -43,6 +43,9 @@ interface FormState {
   contract_end: string;
   grace_days: string;
   note: string;
+  /** ED-81: the storage override in GB and the longest audit retention in months (blank: the plan's). */
+  storage_gb: string;
+  audit_months: string;
 }
 
 type FieldKey =
@@ -54,7 +57,14 @@ type FieldKey =
   | 'note'
   | 'addons'
   | 'payment'
-  | 'plan_key';
+  | 'plan_key'
+  | 'storage_limit_bytes'
+  | 'audit_retention_months';
+
+const GB = 1024 ** 3;
+/** ED-81: each plan's own storage (GB) and longest audit retention (months), for the hints. */
+const PLAN_STORAGE_GB: Record<PlanKey, number> = { free: 1, starter: 10, pro: 50, enterprise: 250 };
+const PLAN_RETENTION: Record<PlanKey, number> = { free: 1, starter: 12, pro: 36, enterprise: 36 };
 
 function toForm(detail: OperatorPlanDetail): FormState {
   return {
@@ -67,7 +77,22 @@ function toForm(detail: OperatorPlanDetail): FormState {
     contract_end: detail.contract_end ?? '',
     grace_days: detail.grace_days === null ? '' : String(detail.grace_days),
     note: detail.note ?? '',
+    storage_gb:
+      detail.storage_limit_bytes === null
+        ? ''
+        : String(Math.round((detail.storage_limit_bytes / GB) * 100) / 100),
+    audit_months:
+      detail.audit_retention_months === null ? '' : String(detail.audit_retention_months),
   };
+}
+
+/** ED-81: GB typed by the operator ("250", "0.5") as bytes; blank is null, anything else undefined. */
+function gigabytes(value: string): number | null | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return undefined;
+  const gb = Number(trimmed);
+  return gb <= 102_400 ? Math.round(gb * GB) : undefined;
 }
 
 /** A blank field is null; otherwise a whole number, or undefined when it is not one. */
@@ -198,6 +223,14 @@ export function PlanDialog({
     if (assetLimit === undefined) found.asset_limit = t('operatorPlan.numberInvalid');
     if (userLimit === undefined) found.user_limit = t('operatorPlan.numberInvalid');
     if (grace === undefined) found.grace_days = t('operatorPlan.numberInvalid');
+    const storage = gigabytes(form.storage_gb);
+    const auditMonths = wholeNumber(form.audit_months);
+    if (storage === undefined) found.storage_limit_bytes = t('operatorPlan.gbInvalid');
+    if (
+      auditMonths === undefined ||
+      (auditMonths !== null && (auditMonths < 1 || auditMonths > 120))
+    )
+      found.audit_retention_months = t('operatorPlan.monthsInvalid');
     setErrors(found);
     setFormError(null);
     if (Object.keys(found).length > 0) return;
@@ -211,6 +244,8 @@ export function PlanDialog({
       contract_end: form.contract_end || null,
       grace_days: grace ?? null,
       note: form.note.trim() || null,
+      storage_limit_bytes: storage ?? null,
+      audit_retention_months: auditMonths ?? null,
     };
     setBusy(true);
     try {
@@ -267,6 +302,30 @@ export function PlanDialog({
                 <span data-testid="plan-effective">{effectiveText}</span>
                 {effective.lapsed ? (
                   <span className="block">{t('operatorPlan.effectiveLapsed')}</span>
+                ) : null}
+                {detail?.usage ? (
+                  <span className="block" data-testid="plan-usage">
+                    {effective.storage_bytes === null
+                      ? t('operatorPlan.usageUnlimited', {
+                          used: storageSize(detail.usage.storage_bytes),
+                          months: t('plan.months', { count: effective.audit_retention_months }),
+                        })
+                      : t('operatorPlan.usage', {
+                          used: storageSize(detail.usage.storage_bytes),
+                          limit: storageSize(effective.storage_bytes),
+                          months: t('plan.months', { count: effective.audit_retention_months }),
+                        })}
+                    {detail.usage.audit_retention_pending ? (
+                      <span className="block">
+                        {t('operatorPlan.usagePending', {
+                          months: t('plan.months', {
+                            count: detail.usage.audit_retention_pending.months,
+                          }),
+                          date: detail.usage.audit_retention_pending.purge_from,
+                        })}
+                      </span>
+                    ) : null}
+                  </span>
                 ) : null}
               </Banner>
             ) : null}
@@ -373,6 +432,40 @@ export function PlanDialog({
                     inputMode="numeric"
                     value={form.grace_days}
                     onChange={(e) => set('grace_days', e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label={t('operatorPlan.storageLimit')}
+                hint={t('operatorPlan.storageLimitHint', {
+                  size: `${PLAN_STORAGE_GB[form.plan_key]} GB`,
+                })}
+                error={errors.storage_limit_bytes}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    name="storage_gb"
+                    inputMode="decimal"
+                    value={form.storage_gb}
+                    onChange={(e) => set('storage_gb', e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label={t('operatorPlan.retentionMonths')}
+                hint={t('operatorPlan.retentionMonthsHint', {
+                  months: t('plan.months', { count: PLAN_RETENTION[form.plan_key] }),
+                })}
+                error={errors.audit_retention_months}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    name="audit_months"
+                    inputMode="numeric"
+                    value={form.audit_months}
+                    onChange={(e) => set('audit_months', e.target.value)}
                   />
                 )}
               </Field>

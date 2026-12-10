@@ -80,6 +80,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-77 | Plans and entitlements (unreleased, in 0.6.1; M6-BILL-02/04/05, AUDIT B.77): one plan table in code (Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000 by agreement; no row = Free, no unlimited plan; every module on every plan; site limits from Starter; SAML Enterprise or the Pro add-on; API 60/120/600), a plan row per organisation in `identity.tenant_plan` (no row = Free), the Free limits after a contract's end and grace, the active-asset meter (retired, disposed, archived never count) enforced in the transaction of every write that adds (never reads, export, check-in, retiring, archiving), `403 plan-limit-reached` / `plan-feature`, module flags (`@PlanModule`, `x-plan-module`), the operator's Plan action and daily contract job, the fake payment provider (dev and tests only) | M6 | migration 0510; contract `[M6-PLANS]`; settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`, `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS` |
 | ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan; from 2026-12-10 no customer request for approval, only the operator can allow one more), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport. **Amended 2026-12-09 (founder):** two steps (the person, then after the link "Create your organisation" with the invitations of the email first), 7 days to finish, "Create an organisation" in the user menu (the current login's password hash copied, then a switch, ED-59). **Amended 2026-12-09 (founder), in 0.6.2:** signing in with a pending sign-up's email and password (no login matched) asks to confirm the email first, then shows Create your organisation with a 30-minute token; the same 401, cost and lockout otherwise; `/signup/resume` removed. **Security amendment 2026-12-09 (0.6.2):** signing up again never replaces a waiting sign-up's password; the link's holder confirms it (or sets a new one) before it is used. **Amended 2026-12-10 (founder), in 0.6.2:** a second Free organisation must be paid; no customer request for approval, `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` removed | M6 | migrations 0520, 0540, 0550; contract tag Sign-up, `/v1/auth/new-organisation`; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
 | ED-80 | Delete my account (unreleased, in 0.6.5; M6-MOBL-02, AUDIT B.81): `POST /v1/auth/me/deletion` (password, plus TOTP when enrolled) switches the login off at once (disabled, every session, phone sign-in and API key revoked) and schedules the ED-62 person erasure 7 days later (`account.deletion-erase`, hourly, scheduler, retention role); cancellable from the mailed link (a person's own) or by an Administrator (an Administrator's, `POST`/`DELETE /v1/users/{id}/deletion`); `409 last-administrator` for the only active Administrator; "all my logins" mails a confirmation link to each other login of the email (its own factor asked, no organisation learns about another); Administrators notified of items still checked out; web Account > Delete account, phone Me > Delete my account, public `/delete-account` (draft text for the lawyer) | M6 | migration 0580 (`identity.account_deletion`); contract block `[M6-MOBL-02]` (7 operations, problem code `last-administrator`); env `ACCOUNT_DELETION_GRACE_DAYS`, `ACCOUNT_DELETION_CONFIRM_HOURS`; notification `user.account_deleted`; 8 founder questions |
+| ED-81 | Per-plan limits (unreleased, in 0.6.6; M6-TOPS-03, M6-BILL-03, AUDIT B.82): stored files per plan (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement; counted by a trigger on attachments, recounted daily; `403 storage-limit-reached` on a new upload only; exports and data-export archives never count); the plan sets the longest audit retention (Free 1, Starter 12, Pro 36 months; the organisation may choose less; a smaller plan applies only after a 30-day notice to the Administrators, existing organisations included); imports and list exports at a time and rows per import per plan (`429 import-quota-exceeded`, `429 export-quota-exceeded`); operator overrides of storage and retention; paid but unfinished sign-ups cancelled and refunded through Razorpay after 7 days (or an operator's task), with a mail | M6 | migration 0600 (`app.plan_usage`, two `tenant_plan` overrides, the sweep's columns on `billing_subscription`); contract block `[M6-LIMITS]` (2 operations, 334 in all); env `AUDIT_RETENTION_NOTICE_DAYS`, `BILLING_UNFINISHED_SIGNUP_DAYS`, `BILLING_UNFINISHED_REFUND`, `IMPORT_MAX_CONCURRENT` default 4; jobs `plan.limits-check`, `billing.unfinished-signups`; notification `plan.audit_retention_reduced`; 8 founder questions |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -2984,7 +2985,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     filter), so an archived asset, person, location or licence keeps its tag and name and its link (the asset page
     shows archived assets); only a record that no longer exists (hard-deleted, purged with its organisation) has no
     name, and the screen then shows its short id and "No longer exists". Founder review of 2026-12-08.
-- **Founder question, recommendation.** What should the default retention be, and how should the plan tiers map to
+- **Founder question, recommendation.** (Built in ED-81 as recommended.) What should the default retention be, and how should the plan tiers map to
   it in M6? Recommendation: during the Cloud beta keep everything for the service maximum (36 months, `null`), so no
   organisation loses history it did not choose to lose; in M6 the plan sets `max_months` (Free 1, Starter 12, Pro 36,
   Enterprise custom) through the entitlements, and an organisation may choose less but never more. Not blocking: the
@@ -3831,7 +3832,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      mode.
   5. **Paid but unfinished sign-ups** (a subscription paid whose organisation was never created). The next attempt of
      the same sign-up or email reuses it, so nobody pays twice. Founder question, recommendation: an operator check once
-     a week in the Razorpay dashboard for now; later a sweep that cancels and refunds such a subscription after 7 days.
+     a week in the Razorpay dashboard for now; later a sweep that cancels and refunds such a subscription after 7 days. **Built in ED-81** (0.6.6).
   6. **The soft limit numbers** (30 days, up to 20 % over). Founder question, recommendation: keep; both are settings,
      and nothing is billed for the overage.
   7. **International cards and UPI AutoPay.** International cards need Razorpay's approval of the account; UPI AutoPay
@@ -3956,3 +3957,142 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      the backup retention in the privacy policy (the lawyer's text) and never restore an erased person from a backup
      (the runbook says so when restores are built, M6-MON-03).
 - **Milestone.** M6 (unreleased, in 0.6.5).
+
+## ED-81. Per-plan limits: stored files, the audit retention a plan allows (with a notice before a shorter one), fair import and export quotas, and the sweep of paid but unfinished sign-ups
+
+- **Context** (M6-TOPS-03 remainder, M6-BILL-03; plan 8.2 and decisions 30-34; ED-73 founder question, ED-77 founder
+  question 4, ED-79 founder question 5; unreleased, in 0.6.6, AUDIT B.82). The plans of ED-77 limit active assets,
+  users and licences. The plan docs also give each tier an audit log retention (Free 30 days, Starter 1 year, Pro 3
+  years, Enterprise custom) and "fair use" storage, and the backlog asks for per-tenant job concurrency, import and
+  export quotas and storage quotas by tier, so that one organisation cannot fill the disks or the job queues of every
+  other one. ED-73 left each organisation's audit retention free up to the service maximum (36 months), and ED-79 left
+  paid but unfinished sign-ups to a weekly operator check. The founder said "do it to your recommendation": each
+  choice below is built as recommended and noted as a founder question.
+- **Decision** (unreleased, in 0.6.6).
+  - **One plan table, again.** The quotas sit with the other limits in `apps/api/src/control-plane/plans.ts`
+    (`PlanQuotas`): storage, the longest audit retention, imports at a time, list exports at a time, rows per import
+    file. Free 1 GB / 1 month / 1 import / 3 exports / 5,000 rows; Starter 10 GB / 12 months / 2 / 5 / 25,000; Pro 50 GB /
+    36 months / 3 / 8 / 100,000; Enterprise 250 GB to start / 36 months or as agreed / 4 / 12 / 100,000. Each plan's "what
+    it includes" lines name the storage and the retention. `resolveEntitlements` gives them as `quotas`, with the
+    operator's overrides (below); a lapsed contract falls back to Free's like every other limit.
+  - **Operator overrides** (Enterprise "by agreement"): `identity.tenant_plan` gains `storage_limit_bytes` and
+    `audit_retention_months` (migration 0600; null = the plan's own; the runtime role reads both with the other plan
+    columns). The Plan action of the operator console sets them (GB and months in the dialog), audited with the rest in
+    `operator.organisation.plan_set`.
+  - **Stored files.** What counts: every attachment whose file exists (photos, documents, signatures, import files),
+    by its declared size, which is exactly what the presigned upload allows; a file counts from the upload's start
+    until its object is purged (deleted files a few minutes later; infected ones at once). List exports, label sheets
+    and **full data-export archives never count**: they expire within hours or days, and counting them would let an
+    export push an organisation over its limit. Thumbnails (a few KB) are not counted. The counter is
+    `app.plan_usage.storage_bytes` (a new tenant table, FORCE RLS, one row per organisation), kept by an `AFTER` trigger
+    on `app.attachment` (insert, delete, size, scan result, purge) in the transaction of the change, and recounted from
+    the rows by the daily `plan.limits-check` job (a drift is logged); an organisation that existed before 0600 is
+    recounted the first time an upload checks it, so no backfill is needed (the owner is bound by FORCE RLS anyway). The
+    recount locks the counter row first and sums in a later statement, so a concurrent upload is never counted twice or
+    lost.
+  - **At the limit** a new upload (`POST /v1/attachments`, which every upload of the web, the phone, the importer and
+    the Snipe-IT importer goes through) is refused with `403 storage-limit-reached`: "Your plan includes 1 GB of files.
+    Delete files or upgrade." (the use and the file's size after it), extension members `limit_type: storage`, `limit`
+    and `current` in bytes, `plan`, `upgrade_url`, a `fix` text in the catalogue. The check runs inside the upload's
+    transaction after the organisation's usage row is locked (the trigger takes that lock anyway), so two uploads cannot
+    both take the last space. **Never refused:** downloads, deleting files, list and full data exports, reads. `GET
+    /v1/plan` adds `limits.storage_bytes`, `usage.storage_bytes` (Administrators) and the warnings `storage_near_limit`
+    (90 %) and `storage_at_limit`, which the banner shows like the asset meter; Settings > Plan and billing shows the
+    bar; the operator console shows use and limit in the Plan dialog.
+  - **Audit retention by plan.** The plan sets the LONGEST retention; the organisation's own setting (ED-73) may choose
+    less, never more: `PUT /v1/settings/audit-log` above the plan's maximum is `422` (code `plan-maximum`, naming the
+    cheapest plan that keeps it that long). `GET /v1/settings/audit-log` adds `max_months` (now the plan's),
+    `service_max_months`, `plan`, `in_force_months`, `pending` and `options` (1, 3, 6, 12, 24, 36 and the plan's own
+    maximum, each `available` or with `available_on`: the screen greys the longer ones out with "Available on Pro").
+    Whole months as before, so Free's "30 days" is one whole month (between 30 and 61 days kept).
+  - **Never shortened at once.** `app.plan_usage` records the plan maximum the purge applies (`audit_max_months`;
+    null = never evaluated = the service maximum) and a reduction announced but not applied (`audit_pending_months`,
+    `audit_notice_at`, `audit_purge_from`). The daily per-tenant job `plan.limits-check` (worker, the organisation's
+    own transaction) decides (`decideAuditRetention`, pure): a bigger or equal plan applies at once and ends a notice;
+    a smaller one applies at once only when it would delete nothing (the organisation's own setting is already as
+    short, or no entry is older than the new cutoff: every new organisation); otherwise the Administrators get a
+    **notice** (the notification `plan.audit_retention_reduced`, in the app and by mail, the organisation's audit entry
+    `plan.audit_retention_notice`, the warning `audit_retention_reducing` on the banner, `pending` on both screens) and the
+    shorter retention applies `AUDIT_RETENTION_NOTICE_DAYS` (30) later (`plan.audit_retention_applied`). A further plan
+    change during the notice starts a new one (never an earlier purge than announced). The purge of the retention role
+    (`purgeExpiredAuditEntries`, ED-73) keeps `min(the organisation's choice, max(the applied maximum, the plan now))`:
+    an upgrade counts at once even before the daily job ran; a downgrade only after its notice. The purge entry's meta
+    names whose limit it was (`set_by: organisation | plan`).
+  - **Existing organisations.** All of them start from the service maximum (36 months, what they kept). On the first
+    daily run after the release one on Free with entries older than a month gets the 30-day notice and is purged to a
+    month after it; Starter ones to 12 months the same way; Pro and Enterprise keep 36; a new organisation gets its
+    plan's maximum at once (nothing to delete). So nobody loses history without 30 days' warning.
+  - **Fair job quotas.** Imports at a time per organisation are its plan's (`429 import-quota-exceeded`, now naming the
+    plan, `limit`, `current`), never above the server's `IMPORT_MAX_CONCURRENT`, whose default rises from 2 to 4 (a
+    ceiling over every plan); list exports waiting or being written per organisation are its plan's (new `429
+    export-quota-exceeded` with `Retry-After`; an export older than 2 hours no longer counts, so a stuck one cannot block
+    an organisation for good), on top of the per-person 5 of M2. Both checks take an organisation-wide transaction lock,
+    so two requests cannot both take the last place. **Fairness:** pg-boss serves its queue in priority and arrival
+    order; with at most a few jobs of one organisation in the queue at any time, one organisation can never hold up the
+    others' imports or exports, which is what "queued fairly" needs without a per-tenant scheduler. Rows per import file
+    are the plan's (below the server's `IMPORT_MAX_ROWS`); a bigger file fails its analysis with "...the most one import
+    takes on the Free plan. Split the file and import it in parts, or upgrade." Full data exports keep their own rule
+    (one at a time, ED-63) and no plan quota: an organisation's own data always leaves.
+  - **Paid but unfinished sign-ups** (ED-79 founder question 5). A Razorpay subscription paid (verified) for a sign-up
+    or an in-app Create an organisation whose organisation was never created is swept by the daily system job
+    `billing.unfinished-signups` (scheduler role, sign-in pool) after `BILLING_UNFINISHED_SIGNUP_DAYS` (7, the life of
+    a sign-up link): cancelled at Razorpay at once and its payment **refunded in full** through Razorpay's refund API
+    (`BILLING_UNFINISHED_REFUND=auto`); when the refund fails, no payment id was recorded, or the setting is `manual`,
+    the refund becomes an operator's task (`refund_status = manual`). The payer gets a mail ("We cancelled your Asset
+    Tracker subscription", refunded or "will refund within a few working days", Sign up again); the operator audit log
+    gets `operator.billing.unfinished_signup_swept`. **Replay-safe:** a row is claimed first (`abandoned_at`, only while
+    unset and still without an organisation), so a second run or a second scheduler skips it and no later sign-up can
+    reuse it; a failed cancel gives the claim back for the next day; a refund is never attempted twice (a failure after
+    the cancel waits for an operator). The operator console's Sign-ups page lists them (`GET
+    /v1/operator/unfinished-signups`: waiting, cancelling, refund to do, done; no payer email) with **Mark refunded**
+    (`POST .../{id}/resolve`, audited `operator.billing.unfinished_signup_resolved`). `identity.billing_subscription`
+    gains `abandoned_at`, `refund_status`, `refund_id`, `refund_note`, `resolved_at`, `resolved_by`; the operator role
+    may update only the last two and `refund_status`.
+  - **Roles** (migration 0600; the role audit checks the exact sets): `app_user` SELECT, INSERT, UPDATE on
+    `app.plan_usage` and SELECT of the two new plan columns; `app_retention` SELECT, DELETE on the new table (every tenant
+    table) and UPDATE of `storage_bytes` and `updated_at` only (the trigger runs when the organisation purge or a
+    person's erasure deletes attachments); `app_operator` UPDATE of `refund_status`, `resolved_at`, `resolved_by` on
+    `identity.billing_subscription`. The table is classified "not exported" in the full data export (counters, counted
+    again from the data).
+- **Rationale.** Limits that are product decisions stay in the one plan table; only what differs per organisation is
+  data. A trigger keeps the counter exact in the transaction of every change without touching each of the call sites
+  that add, purge or delete a file, and the daily recount guards it. Storage checks only the one thing that grows
+  storage (a new upload) so the rule "never lock anybody out of their data" of M4-LIC-02 still holds. Shortening an
+  audit trail is irreversible, so it never happens without notice; lengthening it is harmless, so it is immediate.
+  Per-organisation job caps at the door are simpler and fairer than a weighted scheduler for the beta's volume.
+  Refunding a customer we cannot serve is cheaper than a support case, and a person's task is kept for whatever the
+  API cannot do.
+- **Consequences.** Migration 0600 (range 0600-0619). New settings `AUDIT_RETENTION_NOTICE_DAYS`,
+  `BILLING_UNFINISHED_SIGNUP_DAYS`, `BILLING_UNFINISHED_REFUND` (`.env.example`, docker-compose);
+  `IMPORT_MAX_CONCURRENT` now defaults to 4. Contract block `[M6-LIMITS]` (two operator operations, 334 in all; schemas `PlanQuotas`,
+  `PlanAuditRetention`, `AuditRetentionPending`, `OperatorUnfinishedSignup(List)`, `OperatorUnfinishedResolve`; new
+  fields on `OrganisationPlan`, `PlanOffer`, `PlanLimits`, `PlanUsage`, `AuditLogSettings`, `OperatorPlanDetail`,
+  `OperatorPlanUpdate`; problem codes `storage-limit-reached` and `export-quota-exceeded`). New jobs
+  `plan.limits-check` (daily per tenant) and `billing.unfinished-signups` (daily, scheduler). Notification type
+  `plan.audit_retention_reduced`. Settings > Plan and billing redesigned with the founder's review of 2026-12-10 (one
+  width, a summary card, a usage card with the storage bar and the audit retention, no "What your plan includes", prices
+  without ".00" in Indian grouping); the audit retention panel, the upload refusal and the operator console's Plan
+  dialog and unfinished sign-ups. Tests: AUDIT B.82.
+- **Founder questions** (each with a recommendation; built as recommended):
+  1. **Storage per plan.** Recommendation: Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement (250 GB to
+     start), an operator override per organisation; values in the plan table (built).
+  2. **Do full data-export archives count?** Recommendation: no, and neither list exports nor label sheets: they expire,
+     and an organisation's own data must always be able to leave (built).
+  3. **Audit retention per plan.** Recommendation: the plan sets the maximum (Free 1 month, Starter 12, Pro 36,
+     Enterprise 36 or by agreement through the override), the organisation may choose less (built; closes ED-73's and
+     ED-77's question 4).
+  4. **Moving down a plan.** Recommendation: 30 days' warning to the Administrators (in the app, by mail, the banner),
+     then the purge; an upgrade within the notice cancels it (built; `AUDIT_RETENTION_NOTICE_DAYS`).
+  5. **Existing organisations.** Recommendation: everyone starts from 36 months; Free and Starter organisations get the
+     30-day notice from the first daily run after this release (built). Before the release reaches the Cloud, give the
+     design partners their plan (ED-77 question 2) so that none of them gets a notice by mistake.
+  6. **Import and export quotas.** Recommendation: imports at a time 1 / 2 / 3 / 4, list exports waiting 3 / 5 / 8 / 12,
+     rows per import 5,000 / 25,000 / 100,000 / 100,000 (Free's 5,000: twenty times its asset limit, enough for people,
+     locations and a full register with room for updates, while a 100,000-row file is a paid customer's migration);
+     generous so normal use never meets them (built).
+  7. **Paid but unfinished sign-ups.** Recommendation: after 7 days cancel and refund in full automatically through
+     Razorpay, mail the person, an operator's task only when the refund fails (built; `BILLING_UNFINISHED_REFUND=manual`
+     if you prefer to approve every refund by hand). This replaces the weekly dashboard check of ED-79 question 5.
+  8. **Storage of a plan below what is stored** (a downgrade, a lapse). Recommendation: nothing is deleted; only new
+     uploads are refused until files are deleted or the plan is raised (built).
+- **Milestone.** M6 (unreleased, in 0.6.6).

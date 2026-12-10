@@ -21,6 +21,8 @@ export type OperatorPlanUpdate = components['schemas']['OperatorPlanUpdate'];
 export type OperatorSignupWaiting = components['schemas']['OperatorSignupWaiting'];
 export type OperatorFreeApproval = components['schemas']['OperatorFreeApproval'];
 export type OperatorFunnel = components['schemas']['OperatorFunnel'];
+export type OperatorUnfinishedSignup = components['schemas']['OperatorUnfinishedSignup'];
+export type OperatorUnfinishedSignupList = components['schemas']['OperatorUnfinishedSignupList'];
 
 let operatorCsrf: string | undefined;
 
@@ -140,6 +142,21 @@ export const operatorApi = {
       body: note ? { email, note } : { email },
     });
     return data as OperatorFreeApproval;
+  },
+
+  /** ED-81: Razorpay payments for a sign-up whose organisation was never created. */
+  async unfinishedSignups(signal?: AbortSignal): Promise<OperatorUnfinishedSignupList> {
+    const { data } = await http().GET('/v1/operator/unfinished-signups', { signal });
+    return data as OperatorUnfinishedSignupList;
+  },
+
+  /** ED-81: the refund of a swept sign-up was made by hand on the Razorpay dashboard. */
+  async resolveUnfinishedSignup(id: string, note?: string): Promise<OperatorUnfinishedSignupList> {
+    const { data } = await http().POST('/v1/operator/unfinished-signups/{id}/resolve', {
+      params: { path: { id } },
+      body: note ? { note } : {},
+    });
+    return data as OperatorUnfinishedSignupList;
   },
 
   async funnel(days = 30, signal?: AbortSignal): Promise<OperatorFunnel> {

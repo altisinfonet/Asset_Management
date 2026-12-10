@@ -383,6 +383,38 @@ export const QUEUES = {
     expireInSeconds: 15 * MINUTE,
     dedupeSeconds: 50 * MINUTE,
   },
+  // ---- M6 plan limits (M6-TOPS-03, M6-BILL-03; ED-81) -------------------------------------------
+  /**
+   * Daily per tenant: recounts the bytes of the organisation's stored files (`app.plan_usage`, kept by a trigger;
+   * the recount corrects any drift) and decides the audit retention the purge applies: a bigger plan at once, a
+   * smaller one only after a notice to the Administrators (`plan.audit_retention_reduced`, 30 days).
+   */
+  'plan.limits-check': {
+    name: 'plan.limits-check',
+    tenantScoped: true,
+    priorityClass: 'scheduled',
+    runsIn: 'worker',
+    retryLimit: 3,
+    retryDelay: 60,
+    retryDelayMax: 15 * MINUTE,
+    expireInSeconds: 10 * MINUTE,
+    dedupeSeconds: 6 * 60 * MINUTE,
+  },
+  /**
+   * Daily: Razorpay subscriptions paid for a sign-up or an in-app creation whose organisation was never created
+   * (`BILLING_UNFINISHED_SIGNUP_DAYS`, 7) are cancelled and refunded at Razorpay, or left to the operators when the
+   * refund needs a person; the payer gets a mail (ED-79 question 5). On the sign-in pool, in the scheduler role.
+   */
+  'billing.unfinished-signups': {
+    name: 'billing.unfinished-signups',
+    tenantScoped: false,
+    priorityClass: 'scheduled',
+    runsIn: 'scheduler',
+    retryLimit: 3,
+    retryDelay: 300,
+    expireInSeconds: 15 * MINUTE,
+    dedupeSeconds: 6 * 60 * MINUTE,
+  },
 } as const satisfies Record<string, QueueDefinition>;
 
 export type QueueName = keyof typeof QUEUES;

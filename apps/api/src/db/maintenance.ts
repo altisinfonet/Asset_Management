@@ -192,6 +192,10 @@ const OPERATOR_PRIVILEGES: RolePrivileges = {
     'identity.operator_account': {
       UPDATE: ['totp_last_used_step', 'last_login_at', 'updated_at'],
     },
+    // M6-BILL-03 (ED-81, migration 0600): an operator marks a paid but unfinished sign-up's refund as done
+    'identity.billing_subscription': {
+      UPDATE: ['refund_status', 'resolved_at', 'resolved_by'],
+    },
   },
 };
 
@@ -265,6 +269,9 @@ export const RUNTIME_IDENTITY_PRIVILEGES: RolePrivileges = {
         'contract_start',
         'contract_end',
         'grace_days',
+        // M6-TOPS-03 (ED-81, migration 0600): the operator's storage and audit-retention overrides
+        'storage_limit_bytes',
+        'audit_retention_months',
       ],
     },
   },
@@ -478,6 +485,9 @@ export const RETENTION_COLUMNS: Readonly<
     ],
   },
   'identity.tenant_directory': { UPDATE: ['status'] },
+  // M6-TOPS-03 (ED-81, migration 0600): the storage counter's trigger runs when the organisation purge or a person's
+  // erasure deletes attachments
+  'app.plan_usage': { UPDATE: ['storage_bytes', 'updated_at'] },
 };
 
 /**

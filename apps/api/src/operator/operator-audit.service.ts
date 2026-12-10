@@ -21,7 +21,10 @@ export type OperatorAction =
   // M6-BILL-01/03 (ED-79): written by the sign-in pool when Razorpay changed a plan (a verified payment; a failed,
   // recovered or cancelled subscription)
   | 'operator.organisation.plan_checkout'
-  | 'operator.organisation.plan_payment';
+  | 'operator.organisation.plan_payment'
+  // M6-BILL-03 (ED-81): the sweep of paid but unfinished sign-ups (the scheduler) and an operator's refund by hand
+  | 'operator.billing.unfinished_signup_swept'
+  | 'operator.billing.unfinished_signup_resolved';
 
 export interface OperatorAuditEntry {
   action: OperatorAction;

@@ -94,15 +94,15 @@ export interface UiError {
   detail?: string;
   /** Counts of what still references the record, from a `409` (`usage` in the problem), e.g. `{ assets: 12 }`. */
   usage?: Record<string, number>;
-  /** What the plan refused (`403 plan-limit-reached` or `plan-feature`, ED-77). */
+  /** What the plan refused (`403 plan-limit-reached`, `storage-limit-reached` or `plan-feature`, ED-77, ED-81). */
   planLimit?: PlanLimitInfo;
   fieldErrors: FieldError[];
 }
 
 /** The plan's refusal: which limit and how much it allows, or which feature it lacks. */
 export interface PlanLimitInfo {
-  code: 'plan-limit-reached' | 'plan-feature';
-  limitType?: 'assets' | 'users' | 'licenses';
+  code: 'plan-limit-reached' | 'plan-feature' | 'storage-limit-reached';
+  limitType?: 'assets' | 'users' | 'licenses' | 'storage';
   limit?: number;
   current?: number;
   plan?: string;
@@ -112,15 +112,25 @@ export interface PlanLimitInfo {
 /** Problem codes of the plan (ED-77): a limit reached, or a module or feature not in the plan. */
 export const PLAN_LIMIT_REACHED = 'plan-limit-reached';
 export const PLAN_FEATURE = 'plan-feature';
+/** ED-81: the plan's storage for files is full (only a new upload is refused). */
+export const STORAGE_LIMIT_REACHED = 'storage-limit-reached';
 
 function planLimitOf(problem: ProblemDetails | undefined): PlanLimitInfo | undefined {
-  if (problem?.code !== PLAN_LIMIT_REACHED && problem?.code !== PLAN_FEATURE) return undefined;
+  if (
+    problem?.code !== PLAN_LIMIT_REACHED &&
+    problem?.code !== PLAN_FEATURE &&
+    problem?.code !== STORAGE_LIMIT_REACHED
+  )
+    return undefined;
   const limitType =
     problem.limit_type === 'assets' ||
     problem.limit_type === 'users' ||
-    problem.limit_type === 'licenses'
+    problem.limit_type === 'licenses' ||
+    problem.limit_type === 'storage'
       ? problem.limit_type
-      : undefined;
+      : problem.code === STORAGE_LIMIT_REACHED
+        ? 'storage'
+        : undefined;
   return {
     code: problem.code,
     ...(limitType ? { limitType } : {}),
@@ -224,7 +234,11 @@ export function createWebApi(fetchImpl?: typeof fetch): WebApi {
         // The organisation was suspended while the app was open (ED-58): the session is kept, but nothing works.
         if (response.status === 403 && problemCode === TENANT_INACTIVE) reportTenantInactive();
         // ED-77: the plan allows no more; the banner reads the plan again and says what to do.
-        if (response.status === 403 && problemCode === PLAN_LIMIT_REACHED) reportPlanLimit();
+        if (
+          response.status === 403 &&
+          (problemCode === PLAN_LIMIT_REACHED || problemCode === STORAGE_LIMIT_REACHED)
+        )
+          reportPlanLimit();
       },
     }),
     etags,

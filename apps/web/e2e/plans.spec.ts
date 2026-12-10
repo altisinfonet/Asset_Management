@@ -6,7 +6,7 @@ import {
   MOCK_SIGNUP_TOKENS,
 } from '../src/mocks/fixtures';
 import { violations } from './axe';
-import { expect, gotoApp, settled, test } from './fixtures';
+import { assetId, expect, gotoApp, settled, test } from './fixtures';
 
 /**
  * Plans and self-service sign-up (M6-BILL-02, M6-BILL-05, M6-TOPS-01; ED-77, ED-78) against the mock API:
@@ -209,10 +209,10 @@ test.describe('Plan and billing with Razorpay', () => {
     await mockPlan(page, { plan: { key: 'free', provider: 'razorpay', assetsInUse: 10 } });
     await gotoApp(page, '/settings/plan');
     const starter = page.getByTestId('plan-offer-starter');
-    await expect(starter.getByTestId('plan-offer-price')).toHaveText('₹1.00 a month');
+    await expect(starter.getByTestId('plan-offer-price')).toHaveText('₹1 a month');
     await expect(page.getByText(/Placeholder checkout/)).toHaveCount(0);
     await page.getByText('Yearly', { exact: true }).click();
-    await expect(starter.getByTestId('plan-offer-price')).toHaveText('₹10.00 a year');
+    await expect(starter.getByTestId('plan-offer-price')).toHaveText('₹10 a year');
     await page.getByText('Monthly', { exact: true }).click();
     await settled(page);
     expect(await violations(page)).toEqual([]);
@@ -221,23 +221,25 @@ test.describe('Plan and billing with Razorpay', () => {
     await expect(page.getByRole('heading', { name: 'Starter plan' })).toBeVisible();
     // .first(): the toast and its screen-reader announcement both carry the sentence
     await expect(page.getByText('You are now on the Starter plan.').first()).toBeVisible();
+    const summary = page.getByTestId('plan-current');
     const sub = page.getByTestId('plan-subscription');
-    await expect(sub.getByText('Starter plan, paid monthly')).toBeVisible();
-    await expect(sub.getByTestId('plan-subscription-state')).toHaveText('Paid');
+    await expect(sub.getByTestId('plan-subscription-price')).toHaveText('₹1 a month');
+    await expect(page.getByTestId('plan-subscription-state')).toHaveText('Paid');
     await expect(sub.getByText(/^Renews on /)).toBeVisible();
     await expect(page.getByTestId('plan-change-note')).toBeVisible();
 
+    // the invoices open inside the summary card (founder 2026-12-10)
+    await summary.getByRole('button', { name: 'Show invoices' }).click();
     const invoices = page.getByTestId('plan-invoices');
-    await invoices.getByRole('button', { name: 'Show invoices' }).click();
     await expect(invoices.getByTestId('plan-invoice')).toHaveCount(3);
-    await expect(invoices.getByTestId('plan-invoice').first()).toContainText('₹1.00');
+    await expect(invoices.getByTestId('plan-invoice').first()).toContainText('₹1');
     await expect(
       invoices.getByRole('link', { name: /^View the invoice of / }).first(),
     ).toHaveAttribute('target', '_blank');
 
     // the plan survives a reload (the mock keeps it), and Cancel subscription asks first
     await page.reload();
-    await sub.getByRole('button', { name: 'Cancel subscription' }).click();
+    await summary.getByRole('button', { name: 'Cancel subscription' }).click();
     const dialog = page.getByRole('dialog', { name: 'Cancel the card subscription?' });
     await dialog.getByRole('button', { name: 'Cancel subscription' }).click();
     await expect(sub.getByText(/^Ends on /)).toBeVisible();
@@ -285,6 +287,96 @@ test.describe('Plan and billing with Razorpay', () => {
     await page.getByRole('button', { name: 'Upgrade to Pro' }).click();
     await expect(page.getByTestId('plan-checkout-dismissed')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+  });
+});
+
+/** ED-81 (M6-TOPS-03, M6-BILL-03): storage for files and the audit retention of the plan. */
+test.describe('plan limits', () => {
+  test('Starter at ₹3,499 a month: one summary card, the usage card with the storage bar, aligned widths', async ({
+    page,
+  }) => {
+    await mockPlan(page, {
+      plan: {
+        key: 'starter',
+        provider: 'razorpay',
+        assetsInUse: 120,
+        storageInUse: 9.4 * 1024 ** 3,
+        razorpayPrices: { starter: { monthly: 349900, yearly: 3499000 } },
+      },
+    });
+    await gotoApp(page, '/settings/plan');
+    await expect(page.getByTestId('plan-subscription-price')).toHaveText('₹3,499 a month');
+    await expect(page.getByTestId('plan-meter-storage').getByRole('meter')).toHaveAttribute(
+      'aria-valuetext',
+      '9.4 GB of 10 GB',
+    );
+    await expect(page.getByTestId('plan-meter-storage-warning')).toHaveText(
+      'You are using 9.4 GB of the 10 GB of files on the Starter plan.',
+    );
+    await expect(page.getByText('What your plan includes')).toHaveCount(0);
+    await expect(page.getByTestId('plan-offer-starter')).toHaveAttribute('aria-current', 'true');
+    await settled(page);
+    // one content width: the summary, the usage and the Change plan grid line up
+    const widths = await Promise.all(
+      ['plan-current', 'plan-usage', 'plan-offers'].map(async (id) => {
+        const box = await page.getByTestId(id).boundingBox();
+        return [Math.round(box!.x), Math.round(box!.width)];
+      }),
+    );
+    expect(new Set(widths.map((w) => w.join(':'))).size).toBe(1);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test('the storage bar near its limit also warns on every page', async ({ page }) => {
+    await mockPlan(page, { plan: { key: 'free', storageInUse: 1000 * 1024 ** 2 } });
+    await gotoApp(page, '/assets');
+    await expect(page.getByTestId('plan-banner')).toContainText(
+      'You are using 1000 MB of the 1 GB of files on the Free plan.',
+    );
+  });
+
+  test('a full storage refuses a new upload with the plan message and a link to the plans', async ({
+    page,
+  }) => {
+    await mockPlan(page, { plan: { key: 'free', storageInUse: 1024 ** 3 } });
+    await gotoApp(page, `/assets/view?id=${assetId(124)}&tab=attachments`);
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'manual.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4 mock'),
+    });
+    const row = page.getByRole('listitem').filter({ hasText: 'manual.pdf' });
+    await expect(row.getByRole('alert')).toHaveText(
+      'Your plan includes 1 GB of files. Delete files or upgrade.',
+    );
+    await expect(row.getByTestId('plan-limit-link')).toHaveAttribute(
+      'href',
+      /\/settings\/plan\/?$/,
+    );
+    // downloads and deletes are never refused: the existing files stay downloadable
+    await expect(page.getByRole('button', { name: 'Download purchase-order.pdf' })).toBeVisible();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test('the audit retention: the plan maximum, longer choices greyed with the plan, a reduction announced', async ({
+    page,
+  }) => {
+    await mockPlan(page, { plan: { key: 'free', auditPending: true } });
+    await gotoApp(page, '/settings/audit-log');
+    await expect(page.getByTestId('audit-retention-plan')).toContainText(
+      'Your Free plan keeps the audit log for at most 1 month.',
+    );
+    await expect(page.getByTestId('audit-retention-pending')).toContainText(
+      'your plan keeps the audit log for 1 month',
+    );
+    await page.getByRole('combobox', { name: 'Keep entries for' }).click();
+    await expect(
+      page.getByRole('option', { name: '36 months (available on Pro)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Escape');
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
   });
 });
 
@@ -498,8 +590,23 @@ test.describe('operator console', () => {
     await expect(row).toContainText('Enterprise');
     await expect(row).toContainText('Invoiced by us');
 
+    // ED-81: the storage and audit-retention overrides, and what is used
+    await page.getByRole('button', { name: 'Plan of Acme Schools' }).click();
+    const acme = page.getByRole('dialog', { name: 'Plan of Acme Schools' });
+    await expect(acme.getByTestId('plan-usage')).toContainText('Files: 7.4 GB of 50 GB.');
+    await acme.getByLabel(/^Storage for files/).fill('75');
+    await acme.getByRole('button', { name: 'Save plan' }).click();
+    await expect(acme.getByTestId('plan-usage')).toContainText('Files: 7.4 GB of 75 GB.');
+    await acme.getByRole('button', { name: 'Cancel' }).click();
+
     await page.getByRole('link', { name: 'Sign-ups' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sign-ups' })).toBeVisible();
     await expect(page.getByText('ana.silva@example.org')).toBeVisible();
+    // ED-81: paid but unfinished sign-ups
+    const unfinished = page.getByTestId('signup-unfinished');
+    await expect(unfinished.getByText('Refund to do')).toBeVisible();
+    await unfinished.getByRole('button', { name: 'Mark refunded: sub_EXAMPLEonly0091' }).click();
+    await expect(unfinished.getByText('Refund to do')).toHaveCount(0);
+    expect(await violations(page)).toEqual([]);
   });
 });

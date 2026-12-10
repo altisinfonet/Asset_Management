@@ -4,6 +4,7 @@ import { checkIfMatch, etagOf, problem, requireSession } from './http';
 import { MOCK_LICENSE_IDS, licenseData } from './license-handlers';
 import { readBody, validation } from './registry-handlers';
 import { registry } from './registry-state';
+import { auditRetentionOf } from './plan-handlers';
 import { onMockReset } from './state';
 import { rejectUnknown } from './w2-common';
 
@@ -361,13 +362,39 @@ const firstOfMonth = (monthsBack: number) => {
     .slice(0, 10);
 };
 
+const CHOICES = [1, 3, 6, 12, 24, 36];
+const PLAN_ORDER = [
+  { key: 'free', name: 'Free', months: 1 },
+  { key: 'starter', name: 'Starter', months: 12 },
+  { key: 'pro', name: 'Pro', months: 36 },
+  { key: 'enterprise', name: 'Enterprise', months: 36 },
+];
+
+/** ED-81: the plan sets the longest retention; the organisation may choose less, never more. */
 function settingsView(): S['AuditLogSettings'] {
   const { retention_months } = auditData().settings;
-  const effective = Math.min(retention_months ?? MOCK_AUDIT_MAX_MONTHS, MOCK_AUDIT_MAX_MONTHS);
+  const plan = auditRetentionOf();
+  const max = Math.min(plan.maxMonths, MOCK_AUDIT_MAX_MONTHS);
+  const effective = Math.min(retention_months ?? plan.inForce, plan.inForce);
+  const rank = PLAN_ORDER.findIndex((p) => p.key === plan.plan.key);
   return {
     retention_months,
     effective_months: effective,
-    max_months: MOCK_AUDIT_MAX_MONTHS,
+    max_months: max,
+    service_max_months: MOCK_AUDIT_MAX_MONTHS,
+    plan: plan.plan,
+    in_force_months: plan.inForce,
+    pending: plan.pending,
+    options: [...new Set([...CHOICES, max])]
+      .sort((a, b) => a - b)
+      .map((months) => {
+        const first = PLAN_ORDER.findIndex((p) => p.months >= months);
+        return {
+          months,
+          available: months <= max,
+          available_on: months <= max || first <= rank ? null : PLAN_ORDER[first]!.name,
+        };
+      }),
     keeps_from: firstOfMonth(effective),
   };
 }
@@ -446,6 +473,12 @@ export const auditHandlers: HttpHandler[] = [
         pointer: '/retention_months',
         message: 'Invalid input: expected int',
         code: 'invalid_type',
+      });
+    } else if (typeof months === 'number' && months > settingsView().max_months) {
+      errors.push({
+        pointer: '/retention_months',
+        message: `The ${auditRetentionOf().plan.name} plan keeps the audit log for at most ${settingsView().max_months} month(s).`,
+        code: 'plan-maximum',
       });
     } else if (typeof months === 'number' && (months < 1 || months > MOCK_AUDIT_MAX_MONTHS)) {
       errors.push({

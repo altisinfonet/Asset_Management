@@ -178,8 +178,11 @@ The product never refunds. Refunds, disputes (chargebacks) and settlements are h
   api logs "subscription ... (replaced by ...) could not be cancelled at Razorpay: cancel it on the dashboard". Do so;
   its late events change nothing on the plan.
 - **Paid but unfinished sign-ups** (ED-79 question 5): a subscription paid for a sign-up whose organisation was never
-  created is reused by the person's next try. Once a week, look in the dashboard for active subscriptions whose notes
-  have no `tenant_id`; after 7 days cancel and refund them.
+  created is reused by the person's next try for 7 days. Since 0.6.6 (ED-81) the scheduler's daily
+  `billing.unfinished-signups` job then cancels it and refunds the payment in full through the refund API
+  (`BILLING_UNFINISHED_REFUND=auto`), and mails the person. A refund Razorpay refuses (or every refund, with
+  `manual`) appears in the operator console's **Sign-ups** page as **Refund to do**: refund it here in the dashboard
+  (Payments > the payment > Refund), then press **Mark refunded** there.
 - The operator console shows each organisation's subscription read-only (**Plan**, **Razorpay subscription**). To give
   someone a plan without payment, use the **Plan** action (invoiced or none), not Razorpay.
 

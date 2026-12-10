@@ -4,11 +4,13 @@ import { problem } from './http';
 import {
   MOCK_OPERATOR_ID,
   MOCK_OPERATOR_IP,
+  MOCK_ORGANISATIONS,
   mutateOperator,
   operatorState,
   type MockOperatorOrganisation,
   type MockOperatorPlan,
   type MockSignupWaiting,
+  type MockUnfinishedSignup,
   type OperatorAuditEvent,
 } from './operator-state';
 
@@ -127,9 +129,115 @@ function effectiveOf(plan: MockOperatorPlan) {
   };
 }
 
+const GB = 1024 ** 3;
+/** ED-81: the plan's storage and longest audit retention (src/control-plane/plans.ts of the API). */
+const PLAN_STORAGE: Record<PlanKey, number> = {
+  free: GB,
+  starter: 10 * GB,
+  pro: 50 * GB,
+  enterprise: 250 * GB,
+};
+const PLAN_RETENTION: Record<PlanKey, number> = { free: 1, starter: 12, pro: 36, enterprise: 36 };
+/** ED-81: MOCK DATA, the bytes of each organisation's stored files. */
+const STORAGE_USED: Record<string, number> = { [MOCK_ORGANISATIONS.acme]: 7.4 * GB };
+
 function planDetail(id: string) {
   const plan = planOf(id);
-  return { organisation_id: id, ...plan, effective: effectiveOf(plan) };
+  const effective = effectiveOf(plan);
+  const key = effective.plan.key;
+  const storage = effective.lapsed
+    ? PLAN_STORAGE.free
+    : (plan.storage_limit_bytes ?? PLAN_STORAGE[key]);
+  const retention = effective.lapsed
+    ? PLAN_RETENTION.free
+    : Math.min(plan.audit_retention_months ?? PLAN_RETENTION[key], 36);
+  return {
+    organisation_id: id,
+    ...plan,
+    storage_limit_bytes: plan.storage_limit_bytes ?? null,
+    audit_retention_months: plan.audit_retention_months ?? null,
+    effective: {
+      ...effective,
+      limits: { ...effective.limits, storage_bytes: storage },
+      storage_bytes: storage,
+      audit_retention_months: retention,
+    },
+    usage: {
+      storage_bytes: Math.round(STORAGE_USED[id] ?? 12 * 1024 * 1024),
+      audit_retention_in_force_months: retention,
+      audit_retention_pending: null,
+    },
+  };
+}
+
+/** ED-81: the seed of the paid but unfinished sign-ups (MOCK ids, never real ones). */
+function seedUnfinished(): MockUnfinishedSignup[] {
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  return [
+    {
+      id: '0190a6b2-0000-7000-8000-00000000d001',
+      subscription_id: 'sub_EXAMPLEonly0091',
+      plan: 'starter',
+      interval: 'monthly',
+      source: 'signup',
+      paid_at: ago(9).toISOString(),
+      sweep_on: day(ago(2)),
+      state: 'refund_to_do',
+      cancelled_at: ago(2).toISOString(),
+      refund_status: 'manual',
+      refund_id: null,
+      refund_note:
+        'The refund failed (Razorpay could not be reached): refund it from the Razorpay dashboard.',
+      resolved_at: null,
+      resolved_by: null,
+    },
+    {
+      id: '0190a6b2-0000-7000-8000-00000000d002',
+      subscription_id: 'sub_EXAMPLEonly0092',
+      plan: 'pro',
+      interval: 'yearly',
+      source: 'in_app',
+      paid_at: ago(2).toISOString(),
+      sweep_on: day(new Date(Date.now() + 5 * 86_400_000)),
+      state: 'waiting',
+      cancelled_at: null,
+      refund_status: null,
+      refund_id: null,
+      refund_note: null,
+      resolved_at: null,
+      resolved_by: null,
+    },
+    {
+      id: '0190a6b2-0000-7000-8000-00000000d003',
+      subscription_id: 'sub_EXAMPLEonly0093',
+      plan: 'starter',
+      interval: 'monthly',
+      source: 'signup',
+      paid_at: ago(20).toISOString(),
+      sweep_on: day(ago(13)),
+      state: 'done',
+      cancelled_at: ago(13).toISOString(),
+      refund_status: 'refunded',
+      refund_id: 'rfnd_EXAMPLEonly01',
+      refund_note: 'Refunded in full through Razorpay.',
+      resolved_at: null,
+      resolved_by: null,
+    },
+  ];
+}
+
+function unfinished(): MockUnfinishedSignup[] {
+  return operatorState().unfinished ?? seedUnfinished();
+}
+
+function unfinishedList() {
+  const rows = [...unfinished()].sort(
+    (a, b) =>
+      Number(b.state === 'refund_to_do') - Number(a.state === 'refund_to_do') ||
+      b.paid_at.localeCompare(a.paid_at),
+  );
+  return { sweep_after_days: 7, refund: 'auto' as const, data: rows };
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -572,6 +680,8 @@ export const operatorHandlers: HttpHandler[] = [
       contract_end: end,
       grace_days: (body.grace_days as number | null | undefined) ?? null,
       note: (body.note as string | null | undefined) ?? null,
+      storage_limit_bytes: (body.storage_limit_bytes as number | null | undefined) ?? null,
+      audit_retention_months: (body.audit_retention_months as number | null | undefined) ?? null,
       signup_email: planOf(id).signup_email,
       updated_at: new Date().toISOString(),
       updated_by: MOCK_OPERATOR.email,
@@ -622,6 +732,41 @@ export const operatorHandlers: HttpHandler[] = [
       },
       { status: 201 },
     );
+  }),
+
+  // ED-81: paid but unfinished sign-ups
+  http.get('/v1/operator/unfinished-signups', ({ request }) => {
+    const denied = guard(request);
+    if (denied) return denied;
+    return HttpResponse.json(unfinishedList());
+  }),
+
+  http.post('/v1/operator/unfinished-signups/:id/resolve', ({ request, params }) => {
+    const denied = guard(request, true);
+    if (denied) return denied;
+    const rows = unfinished();
+    const row = rows.find((r) => r.id === params.id && r.cancelled_at !== null);
+    if (!row) return problem(404, 'not-found', 'No swept sign-up with this id.');
+    if (row.refund_status !== 'manual' || row.resolved_at !== null) {
+      return problem(409, 'conflict', 'This sign-up has no refund left to do.');
+    }
+    const next = rows.map((r) =>
+      r.id === row.id
+        ? {
+            ...r,
+            state: 'done' as const,
+            resolved_at: new Date().toISOString(),
+            resolved_by: MOCK_OPERATOR.email,
+          }
+        : r,
+    );
+    mutateOperator((state) => {
+      state.unfinished = next;
+    });
+    audit('operator.billing.unfinished_signup_resolved', 'succeeded', null, {
+      subscription_id: row.subscription_id,
+    });
+    return HttpResponse.json(unfinishedList());
   }),
 
   http.get('/v1/operator/funnel', ({ request }) => {

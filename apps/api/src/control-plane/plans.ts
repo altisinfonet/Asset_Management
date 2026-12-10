@@ -47,6 +47,30 @@ export interface PlanLimits {
   licenses: number | null;
 }
 
+/** One gibibyte, the unit of the storage quotas ("1 GB" on the screens). */
+export const GB = 1024 ** 3;
+
+/**
+ * The plan's quotas besides the counted limits (M6-TOPS-03, M6-BILL-03; ED-81). Generous on purpose: normal use never
+ * meets them; they stop one organisation from filling the disks or the job queues of every other one.
+ */
+export interface PlanQuotas {
+  /**
+   * Bytes of stored files: attachments, photos and import files (list exports, label sheets and full data-export
+   * archives never count: they expire). At the limit new uploads are refused (`403 storage-limit-reached`); reading,
+   * downloading and deleting files never are. `null` = no limit.
+   */
+  storageBytes: number | null;
+  /** The longest the audit log is kept, in whole months; the organisation may choose less (ED-73), never more. */
+  auditRetentionMonths: number;
+  /** Imports worked on at the same time (analysis, dry run, commit). */
+  concurrentImports: number;
+  /** List exports waiting or being written at the same time, for the whole organisation. */
+  concurrentExports: number;
+  /** Data rows one import file may hold. */
+  importRows: number;
+}
+
 export interface PlanDefinition {
   key: PlanKey;
   name: string;
@@ -61,6 +85,8 @@ export interface PlanDefinition {
   features: Record<FeatureKey, boolean>;
   /** Add-ons the operator may switch on for this plan (`saml` on Pro; included on Enterprise). */
   addonsAllowed: readonly AddonKey[];
+  /** Storage, audit retention and job quotas (ED-81); an operator may override storage and retention. */
+  quotas: PlanQuotas;
   /** API requests a minute (ED-75); null = by agreement: the organisation's own limit, else RATE_LIMIT_PER_MINUTE. */
   apiRequestsPerMinute: number | null;
   /** What the plan includes, in plain words, for the billing page (one line each). */
@@ -96,11 +122,20 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
     modules: ALL_MODULES,
     features: { location_scoping: false, saml: false },
     addonsAllowed: [],
+    quotas: {
+      storageBytes: 1 * GB,
+      auditRetentionMonths: 1,
+      concurrentImports: 1,
+      concurrentExports: 3,
+      importRows: 5_000,
+    },
     apiRequestsPerMinute: 60,
     includes: [
       'Up to 250 active assets',
       ...CORE,
       'Up to 25 software licences',
+      '1 GB of files and photos',
+      'Audit log kept for 1 month',
       'API: 60 requests a minute',
     ],
     byAgreement: false,
@@ -113,12 +148,21 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
     modules: ALL_MODULES,
     features: { location_scoping: true, saml: false },
     addonsAllowed: [],
+    quotas: {
+      storageBytes: 10 * GB,
+      auditRetentionMonths: 12,
+      concurrentImports: 2,
+      concurrentExports: 5,
+      importRows: 25_000,
+    },
     apiRequestsPerMinute: 120,
     includes: [
       'Up to 500 active assets',
       ...CORE,
       'Unlimited software licences',
       'Limit a person to a site (location scoping)',
+      '10 GB of files and photos',
+      'Audit log kept for 12 months',
       'API: 120 requests a minute',
     ],
     byAgreement: false,
@@ -131,6 +175,13 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
     modules: ALL_MODULES,
     features: { location_scoping: true, saml: false },
     addonsAllowed: ['saml'],
+    quotas: {
+      storageBytes: 50 * GB,
+      auditRetentionMonths: 36,
+      concurrentImports: 3,
+      concurrentExports: 8,
+      importRows: 100_000,
+    },
     apiRequestsPerMinute: 600,
     includes: [
       'Up to 2,500 active assets',
@@ -138,6 +189,8 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
       'Unlimited software licences',
       'Limit a person to a site (location scoping)',
       'SAML single sign-on as a paid add-on',
+      '50 GB of files and photos',
+      'Audit log kept for 36 months',
       'API: 600 requests a minute',
     ],
     byAgreement: false,
@@ -150,6 +203,14 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
     modules: ALL_MODULES,
     features: { location_scoping: true, saml: true },
     addonsAllowed: ['saml'],
+    // by agreement: an operator sets the agreed storage and audit retention (the Plan action); these are the start
+    quotas: {
+      storageBytes: 250 * GB,
+      auditRetentionMonths: 36,
+      concurrentImports: 4,
+      concurrentExports: 12,
+      importRows: 100_000,
+    },
     // by agreement: the organisation's own limit (`cli tenant:api-limit`), else the server default
     apiRequestsPerMinute: null,
     includes: [
@@ -158,6 +219,8 @@ export const PLANS: Readonly<Record<PlanKey, PlanDefinition>> = {
       'Unlimited software licences',
       'Limit a person to a site (location scoping)',
       'SAML single sign-on included',
+      'Files and photos by agreement (250 GB to start)',
+      'Audit log kept for 36 months, or as agreed',
       'Named contact and onboarding',
       'API rate by agreement',
     ],
@@ -171,3 +234,14 @@ export function isPlanKey(value: unknown): value is PlanKey {
 
 /** Share of a limit from which the screens warn (M4-LIC-02: a warning at 90 %). */
 export const WARNING_SHARE = 0.9;
+
+/** The audit retention choices the screens offer, in months (ED-73). */
+export const AUDIT_RETENTION_CHOICES = [1, 3, 6, 12, 24, 36] as const;
+
+/** The cheapest plan whose audit retention reaches `months` (for "Available on Pro"), or null. */
+export function firstPlanKeepingAudit(months: number): PlanDefinition | null {
+  for (const key of PLAN_KEYS) {
+    if (PLANS[key].quotas.auditRetentionMonths >= months) return PLANS[key];
+  }
+  return null;
+}

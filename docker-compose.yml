@@ -78,6 +78,11 @@ x-api-env: &api-env
   # A card plan's grace after a failed renewal; the soft asset limit of paid card plans (days, per cent; 0 days = hard).
   BILLING_PAYMENT_GRACE_DAYS: ${BILLING_PAYMENT_GRACE_DAYS:-7}
   ACCOUNT_DELETION_GRACE_DAYS: ${ACCOUNT_DELETION_GRACE_DAYS:-7}
+  # ED-81: the notice before a smaller plan shortens the audit log; the sweep of paid but unfinished sign-ups (days after
+  # the payment; auto = refund through Razorpay, manual = an operator refunds)
+  AUDIT_RETENTION_NOTICE_DAYS: ${AUDIT_RETENTION_NOTICE_DAYS:-30}
+  BILLING_UNFINISHED_SIGNUP_DAYS: ${BILLING_UNFINISHED_SIGNUP_DAYS:-7}
+  BILLING_UNFINISHED_REFUND: ${BILLING_UNFINISHED_REFUND:-auto}
   PLAN_SOFT_LIMIT_DAYS: ${PLAN_SOFT_LIMIT_DAYS:-30}
   PLAN_SOFT_LIMIT_PERCENT: ${PLAN_SOFT_LIMIT_PERCENT:-20}
   # ED-78: public self-service sign-up (/signup on the web). On in this dev stack; off by default in production until

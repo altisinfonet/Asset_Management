@@ -934,6 +934,27 @@ describe.skipIf(!dbEnabled)(`import flows (${mode})`, { timeout: 120_000 }, () =
     return drain(ih, admin(), t.tenantId, importId);
   }
 
+  it('the plan sets how many imports run at once (ED-81): one on Free, with the plan named in the problem', async () => {
+    const free = await createTenant(ih.h.app, tenancy, 'impfree', { plan: 'free' });
+    const a = await analyzed(ih, free.admin, free.tenantId, 'asset', {
+      filename: 'f1.csv',
+      body: assetFile(2, 'FA'),
+    });
+    const b = await analyzed(ih, free.admin, free.tenantId, 'asset', {
+      filename: 'f2.csv',
+      body: assetFile(2, 'FB'),
+    });
+    expect((await free.admin.post(`/v1/imports/${a.id}/dry-run`, {})).status).toBe(202);
+    const second = await free.admin.post(`/v1/imports/${b.id}/dry-run`, {});
+    expect(second.status).toBe(429);
+    expect(second.body).toMatchObject({ code: 'import-quota-exceeded', limit: 1, plan: 'free' });
+    expect(second.body.detail).toContain('Free plan runs one import at a time');
+    expect(second.headers['retry-after']).toBeTruthy();
+    await drain(ih, free.admin, free.tenantId, a.id);
+    expect((await free.admin.post(`/v1/imports/${b.id}/dry-run`, {})).status).toBe(202);
+    await drain(ih, free.admin, free.tenantId, b.id);
+  });
+
   async function fetchBinary(client: typeof t.admin, url: string): Promise<Buffer> {
     const res = await ih.h.app.inject({
       method: 'GET',

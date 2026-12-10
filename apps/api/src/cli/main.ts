@@ -637,7 +637,10 @@ ${USAGE}`);
       );
       const purged = await withOwnerClient(
         need('RETENTION_DATABASE_URL'),
-        (c) => purgeExpiredAuditEntries(c, config.AUDIT_LOG_RETENTION_MONTHS, cliActor()),
+        (c) =>
+          purgeExpiredAuditEntries(c, config.AUDIT_LOG_RETENTION_MONTHS, cliActor(), new Date(), {
+            planGraceDays: config.PLAN_GRACE_DAYS,
+          }),
         'assettracker-cli-retention',
       );
       for (const p of purged) {

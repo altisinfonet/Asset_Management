@@ -80,6 +80,35 @@ describe('operator console: the Plan action (ED-77)', () => {
     );
   });
 
+  it('ED-81: shows the storage used and the retention, and sets storage and retention overrides', async () => {
+    seedOperatorSession();
+    renderConsole(<OrganisationsScreen />);
+    await screen.findByText('Acme Schools');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan of Acme Schools' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Plan of Acme Schools' });
+    expect(await within(dialog).findByTestId('plan-usage')).toHaveTextContent(
+      'Files: 7.4 GB of 50 GB. Audit log kept up to 36 months.',
+    );
+    const user = userEvent.setup();
+    await user.type(within(dialog).getByLabelText(/^Storage for files/), '75');
+    await user.type(within(dialog).getByLabelText(/^Longest audit retention/), '84');
+    await user.click(within(dialog).getByRole('button', { name: 'Save plan' }));
+    expect(await screen.findByText('Plan of Acme Schools saved.')).toBeVisible();
+    await waitFor(() =>
+      expect(operatorState().plans?.[MOCK_ORGANISATIONS.acme]).toMatchObject({
+        storage_limit_bytes: 75 * 1024 ** 3,
+        audit_retention_months: 84,
+      }),
+    );
+    expect(within(dialog).getByTestId('plan-usage')).toHaveTextContent('Files: 7.4 GB of 75 GB.');
+    await user.clear(within(dialog).getByLabelText(/^Storage for files/));
+    await user.type(within(dialog).getByLabelText(/^Storage for files/), 'lots');
+    await user.click(within(dialog).getByRole('button', { name: 'Save plan' }));
+    expect(
+      await within(dialog).findByText('Enter a number of GB (up to 102,400), or leave it blank.'),
+    ).toBeVisible();
+  });
+
   it('a bad number is refused at the field', async () => {
     seedOperatorSession();
     renderConsole(<OrganisationsScreen />);
@@ -158,5 +187,22 @@ describe('operator console: waiting sign-ups and the funnel (ED-78)', () => {
     await user.type(screen.getByLabelText(/^Email/), 'it-contractor@example.org');
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(await screen.findByText('Approved for it-contractor@example.org.')).toBeVisible();
+  });
+
+  it('ED-81: paid but unfinished sign-ups, refunds to do first, Mark refunded', async () => {
+    seedOperatorSession();
+    const { container } = renderConsole(<SignupsScreen />);
+    const section = await screen.findByTestId('signup-unfinished');
+    expect(await within(section).findByText('sub_EXAMPLEonly0091')).toBeVisible();
+    expect(within(section).getByText('Refund to do')).toBeVisible();
+    expect(within(section).getByText(/^Waiting until /)).toBeVisible();
+    expect(within(section).getByText('Cancelled and refunded')).toBeVisible();
+    await expectNoA11yViolations(container);
+    await userEvent.click(
+      within(section).getByRole('button', { name: 'Mark refunded: sub_EXAMPLEonly0091' }),
+    );
+    expect(await screen.findByText('sub_EXAMPLEonly0091 marked as refunded.')).toBeVisible();
+    expect(within(section).queryByText('Refund to do')).toBeNull();
+    expect(operatorState().audit[0]?.action).toBe('operator.billing.unfinished_signup_resolved');
   });
 });

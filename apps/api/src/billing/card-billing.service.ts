@@ -162,11 +162,12 @@ export class CardBillingService {
         ? itx.$queryRaw<SubscriptionRow[]>`
             select ${ROW_COLUMNS} from identity.billing_subscription
              where signup_id = ${owner.signupId}::uuid and tenant_id is null and created_by = 'signup'
-               and verified_at is not null
+               and verified_at is not null and abandoned_at is null
              order by created_at desc limit 1`
         : itx.$queryRaw<SubscriptionRow[]>`
             select ${ROW_COLUMNS} from identity.billing_subscription
              where tenant_id is null and created_by = ${`in_app:${owner.email}`} and verified_at is not null
+               and abandoned_at is null
              order by created_at desc limit 1`,
     );
     return rows[0] ?? null;

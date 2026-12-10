@@ -326,11 +326,59 @@ const envSchema = z
      */
     SIGNUP_ENABLED: z.stringbool().optional(),
     /**
-     * The payment provider behind card plans. `fake`: a built-in placeholder that activates a paid plan without any
-     * payment (development and tests only: refused when NODE_ENV=production); `none`: no online checkout. Unset:
-     * `fake` in development and tests, `none` in production. Stripe or Razorpay (F-17) come behind the same seam.
+     * The payment provider behind card plans. `razorpay` (plan decision 33, ED-79): Razorpay subscriptions, Checkout
+     * and signed webhooks; `fake`: a built-in placeholder that activates a paid plan without any payment (development
+     * and tests only: refused when NODE_ENV=production); `none`: no online checkout. Unset: `fake` in development and
+     * tests, `none` in production.
      */
-    PAYMENT_PROVIDER: z.enum(['none', 'fake']).optional(),
+    PAYMENT_PROVIDER: z.enum(['none', 'fake', 'razorpay']).optional(),
+    /**
+     * Razorpay (ED-79). The key id is public (Razorpay Checkout in the browser gets it); the key secret and the
+     * webhook secret are secrets: `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` or their `_FILE` forms (Docker
+     * secrets), read through `readSecret`, never logged. Required when PAYMENT_PROVIDER=razorpay.
+     */
+    RAZORPAY_KEY_ID: z
+      .string()
+      .regex(/^rzp_[A-Za-z0-9_]{6,60}$/, 'must be a Razorpay key id (it starts with rzp_)')
+      .optional(),
+    RAZORPAY_KEY_SECRET: z.string().min(8).max(200).optional(),
+    RAZORPAY_KEY_SECRET_FILE: z.string().min(1).optional(),
+    RAZORPAY_WEBHOOK_SECRET: z.string().min(8).max(200).optional(),
+    RAZORPAY_WEBHOOK_SECRET_FILE: z.string().min(1).optional(),
+    /** Razorpay's API (tests and the fake Razorpay server only; https://api.razorpay.com in every real use). */
+    RAZORPAY_API_BASE_URL: z.url().default('https://api.razorpay.com'),
+    /**
+     * The Razorpay plan of each card plan and interval (`plan_...`, made by `cli billing:razorpay-sync-plans` from the
+     * prices the founder sets, F-23). Unset = that plan and interval has no price yet and cannot be bought.
+     */
+    RAZORPAY_PLAN_STARTER_MONTHLY: z
+      .string()
+      .regex(/^plan_[A-Za-z0-9]{6,40}$/)
+      .optional(),
+    RAZORPAY_PLAN_STARTER_YEARLY: z
+      .string()
+      .regex(/^plan_[A-Za-z0-9]{6,40}$/)
+      .optional(),
+    RAZORPAY_PLAN_PRO_MONTHLY: z
+      .string()
+      .regex(/^plan_[A-Za-z0-9]{6,40}$/)
+      .optional(),
+    RAZORPAY_PLAN_PRO_YEARLY: z
+      .string()
+      .regex(/^plan_[A-Za-z0-9]{6,40}$/)
+      .optional(),
+    /**
+     * Days a card plan keeps working after a renewal payment failed (or the subscription was halted, cancelled or
+     * completed) before the Free limits apply (ED-79; the organisation's Administrators are told at once).
+     */
+    BILLING_PAYMENT_GRACE_DAYS: z.coerce.number().int().min(0).max(60).default(7),
+    /**
+     * The soft asset limit of paid card plans (ED-77 founder question 3, ED-79): over the plan's active-asset limit, a
+     * Starter or Pro organisation paid by card may keep adding for this many days (0 = a hard limit), up to
+     * `PLAN_SOFT_LIMIT_PERCENT` % above the limit. Free and invoiced plans keep the hard limit.
+     */
+    PLAN_SOFT_LIMIT_DAYS: z.coerce.number().int().min(0).max(90).default(30),
+    PLAN_SOFT_LIMIT_PERCENT: z.coerce.number().int().min(0).max(100).default(20),
     /** Days after a contract's end (without renewal) before the Free limits apply; an organisation may have its own. */
     PLAN_GRACE_DAYS: z.coerce.number().int().min(0).max(365).default(14),
     /** Days before a contract's end on which the operators are reminded (comma list). */
@@ -377,6 +425,34 @@ const envSchema = z
         message:
           'false is for local development only and is refused when NODE_ENV=production (serve the app over HTTPS)',
       });
+    }
+    if (env.PAYMENT_PROVIDER === 'razorpay') {
+      if (!env.RAZORPAY_KEY_ID)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RAZORPAY_KEY_ID'],
+          message: 'required when PAYMENT_PROVIDER=razorpay',
+        });
+      if (!env.RAZORPAY_KEY_SECRET && !env.RAZORPAY_KEY_SECRET_FILE)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RAZORPAY_KEY_SECRET'],
+          message:
+            'RAZORPAY_KEY_SECRET or RAZORPAY_KEY_SECRET_FILE is required when PAYMENT_PROVIDER=razorpay',
+        });
+      if (!env.RAZORPAY_WEBHOOK_SECRET && !env.RAZORPAY_WEBHOOK_SECRET_FILE)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RAZORPAY_WEBHOOK_SECRET'],
+          message:
+            'RAZORPAY_WEBHOOK_SECRET or RAZORPAY_WEBHOOK_SECRET_FILE is required when PAYMENT_PROVIDER=razorpay',
+        });
+      if (env.NODE_ENV === 'production' && !env.RAZORPAY_API_BASE_URL.startsWith('https://'))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RAZORPAY_API_BASE_URL'],
+          message: 'must be an https:// URL when NODE_ENV=production',
+        });
     }
     if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER === 'fake') {
       ctx.addIssue({
@@ -431,10 +507,14 @@ export function signupEnabled(config: Pick<AppConfig, 'SIGNUP_ENABLED' | 'NODE_E
   return config.SIGNUP_ENABLED ?? config.NODE_ENV !== 'production';
 }
 
-/** The payment provider in use (ED-77): `PAYMENT_PROVIDER`, else `fake` outside production and `none` in it. */
+/**
+ * The payment provider in use (ED-77, ED-79): `razorpay` when set, else `PAYMENT_PROVIDER`, else `fake` outside
+ * production and `none` in it.
+ */
 export function paymentProviderName(
   config: Pick<AppConfig, 'PAYMENT_PROVIDER' | 'NODE_ENV'>,
-): 'none' | 'fake' {
+): 'none' | 'fake' | 'razorpay' {
+  if (config.PAYMENT_PROVIDER === 'razorpay') return 'razorpay';
   // `fake` is refused at start-up in production (envSchema); never assume it there.
   if (config.NODE_ENV === 'production') return 'none';
   return config.PAYMENT_PROVIDER ?? 'fake';

@@ -1,9 +1,11 @@
+import { Readable } from 'node:stream';
 import type { ModuleMetadata } from '@nestjs/common';
 import type { FastifyInstance } from 'fastify';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
 import { AppModule, type AppModuleOptions } from './app.module.js';
+import { RAZORPAY_WEBHOOK_PATH } from './billing/razorpay-webhook.controller.js';
 import type { AppConfig } from './config/env.js';
 import { toFastifyTrustProxy } from './config/trust-proxy.js';
 import { registerHttpObservability } from './observability/index.js';
@@ -51,6 +53,40 @@ function registerFileBodyParser(fastify: FastifyInstance): void {
   });
 }
 
+/** The largest webhook body kept raw (Razorpay's events are a few KB). */
+const WEBHOOK_MAX_BYTES = 256 * 1024;
+
+/**
+ * Razorpay's webhook (ED-79) is signed over its exact bytes, so the raw body of THAT path is read once before parsing
+ * and kept next to the parsed one (`request.rawBody`); the same bytes then go to the normal JSON parser (its limits
+ * and prototype-poisoning checks unchanged). No other route keeps a copy.
+ */
+function registerRawWebhookBody(fastify: FastifyInstance): void {
+  fastify.addHook('preParsing', async (request, _reply, payload) => {
+    if (request.method !== 'POST' || request.url.split('?')[0] !== RAZORPAY_WEBHOOK_PATH) {
+      return payload;
+    }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of payload) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
+      size += buf.length;
+      if (size > WEBHOOK_MAX_BYTES) {
+        throw Object.assign(new Error('Request body is too large'), {
+          code: 'FST_ERR_CTP_BODY_TOO_LARGE',
+          statusCode: 413,
+        });
+      }
+      chunks.push(buf);
+    }
+    const raw = Buffer.concat(chunks);
+    (request as typeof request & { rawBody?: string }).rawBody = raw.toString('utf8');
+    const replay = Readable.from([raw]) as Readable & { receivedEncodedLength?: number };
+    replay.receivedEncodedLength = raw.length;
+    return replay;
+  });
+}
+
 /** Builds (but does not listen) the HTTP app; shared by main.ts and the e2e tests. */
 export async function createApiApp(
   config: AppConfig,
@@ -79,6 +115,7 @@ export async function createApiApp(
   // documents, `app.request_id`, audit rows; plus RED metrics and a trace span per request.
   registerHttpObservability(fastify);
   registerFileBodyParser(fastify);
+  registerRawWebhookBody(fastify);
   // The minimum mobile app version (ED-56): announced on every app request, older apps refused.
   registerAppVersionCheck(fastify, {
     min: config.MOBILE_MIN_APP_VERSION,

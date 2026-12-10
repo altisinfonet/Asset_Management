@@ -1,4 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { APP_CONFIG } from '../config/config.module.js';
+import type { AppConfig } from '../config/env.js';
 import { ApiProblem } from '../platform/index.js';
 import type { Tx } from '../tenancy/index.js';
 import { ENTITLEMENT_SOURCE, type EntitlementSource, type Entitlements } from './entitlements.js';
@@ -20,6 +22,44 @@ export async function countActiveAssets(trx: Tx): Promise<number> {
      where a.archived_at is null and a.disposed_on is null and s.state_type <> 'archived'`;
   return row?.n ?? 0;
 }
+
+/**
+ * When the organisation went over its active-asset limit, worked out from the data (no state to keep): the creation
+ * time of the active asset at place `limit + 1` in creation order, or null when it is not over. Retiring assets
+ * back under the limit ends it; going over again starts a new period. (Restoring an old archived asset counts from
+ * that asset's creation, which can only shorten a soft-limit period, never lengthen it.)
+ */
+export async function assetsOverLimitSince(trx: Tx, limit: number): Promise<Date | null> {
+  const rows = await trx.$queryRaw<Array<{ at: Date }>>`
+    select a.created_at as at
+      from app.asset a
+      join app.status_label s on s.id = a.status_id
+     where a.archived_at is null and a.disposed_on is null and s.state_type <> 'archived'
+     order by a.created_at, a.id
+     offset ${limit} limit 1`;
+  return rows[0]?.at ?? null;
+}
+
+/**
+ * The soft asset limit of a paid card plan (ED-77 founder question 3, built with the payment provider, ED-79): a
+ * Starter or Pro organisation paid by card (not in a grace period, not lapsed) may go over its active-asset limit for
+ * `days` days, up to `ceiling` active assets, before adding is refused like on every other plan. Free and invoiced
+ * plans, and `PLAN_SOFT_LIMIT_DAYS=0`, keep the hard limit. Pure.
+ */
+export function softAssetLimit(
+  e: Pick<Entitlements, 'payment' | 'plan' | 'inGrace' | 'lapsed' | 'limits'>,
+  settings: { days: number; percent: number },
+): { ceiling: number; days: number } | null {
+  const limit = e.limits.assets;
+  if (limit === null || settings.days <= 0 || settings.percent <= 0) return null;
+  if (e.payment !== 'card' || e.inGrace || e.lapsed) return null;
+  if (e.plan.key !== 'starter' && e.plan.key !== 'pro') return null;
+  return { ceiling: limit + Math.floor((limit * settings.percent) / 100), days: settings.days };
+}
+
+/** The end (exclusive) of a soft-limit period that started at `since`. */
+export const softLimitEndsAt = (since: Date, days: number): Date =>
+  new Date(since.getTime() + days * 86_400_000);
 
 export async function countUsers(trx: Tx): Promise<number> {
   const [row] = await trx.$queryRaw<Array<{ n: number }>>`
@@ -128,7 +168,17 @@ const NEAR_LIMIT = 25;
  */
 @Injectable()
 export class PlanEnforcement {
-  constructor(@Inject(ENTITLEMENT_SOURCE) private readonly source: EntitlementSource) {}
+  private readonly soft: { days: number; percent: number };
+
+  constructor(
+    @Inject(ENTITLEMENT_SOURCE) private readonly source: EntitlementSource,
+    @Optional() @Inject(APP_CONFIG) config?: AppConfig,
+  ) {
+    this.soft = {
+      days: config?.PLAN_SOFT_LIMIT_DAYS ?? 30,
+      percent: config?.PLAN_SOFT_LIMIT_PERCENT ?? 20,
+    };
+  }
 
   entitlements(tenantId: string, trx?: Tx): Promise<Entitlements> {
     return this.source.entitlementsFor(tenantId, trx);
@@ -148,7 +198,14 @@ export class PlanEnforcement {
       await trx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${`plan-assets:${tenantId}`}, 0))`;
       current = await countActiveAssets(trx);
     }
-    if (current + adding > limit) throw planLimitProblem('assets', limit, current, e, adding);
+    if (current + adding <= limit) return;
+    // the soft limit of a paid card plan: over the limit for a while, up to the ceiling
+    const soft = softAssetLimit(e, this.soft);
+    if (soft && current + adding <= soft.ceiling) {
+      const since = current > limit ? await assetsOverLimitSince(trx, limit) : null;
+      if (!since || softLimitEndsAt(since, soft.days).getTime() > Date.now()) return;
+    }
+    throw planLimitProblem('assets', limit, current, e, adding);
   }
 
   async assertUserCapacity(trx: Tx, tenantId: string, adding = 1): Promise<void> {

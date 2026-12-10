@@ -254,6 +254,16 @@ describe.skipIf(!dbEnabled)(
         // organisation-wide only
         'get /v1/plan': [list('/v1/plan')],
         'post /v1/plan/checkout': [orgOnly('POST', '/v1/plan/checkout', { plan: 'starter' })],
+        // ED-79: confirming a payment, cancelling the subscription and the invoices are organisation-wide only
+        'post /v1/plan/checkout/confirm': [
+          orgOnly('POST', '/v1/plan/checkout/confirm', {
+            razorpay_payment_id: 'pay_REPLAY00000001',
+            razorpay_subscription_id: 'sub_REPLAYofA0001',
+            razorpay_signature: 'ab'.repeat(32),
+          }),
+        ],
+        'post /v1/plan/subscription/cancel': [orgOnly('POST', '/v1/plan/subscription/cancel')],
+        'get /v1/plan/invoices': [orgOnly('GET', '/v1/plan/invoices')],
         'get /v1/onboarding': [orgOnly('GET', '/v1/onboarding')],
         'post /v1/onboarding/start': [orgOnly('POST', '/v1/onboarding/start')],
         'post /v1/onboarding/dismiss': [orgOnly('POST', '/v1/onboarding/dismiss')],
@@ -1147,6 +1157,8 @@ describe.skipIf(!dbEnabled)(
         'pre-tenant: the link of a verified sign-up is the credential; joins only an invitation of that email (ED-78, test/signup)',
       'post /v1/signup/checkout':
         'pre-tenant: the single-use link is the credential; creates a new organisation (ED-78, test/signup)',
+      'post /v1/billing/razorpay/webhook':
+        "public, Razorpay's webhook (ED-79): no tenant credential, the signature is the credential (test/billing/razorpay)",
       'get /healthz': 'probe: no tenant data',
       'get /readyz': 'probe: no tenant data',
       'get /v1/health': 'probe: no tenant data',

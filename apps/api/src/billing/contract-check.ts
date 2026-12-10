@@ -9,6 +9,8 @@ const DAY_MS = 86_400_000;
 export interface ContractRow {
   tenant_id: string;
   plan_key: string;
+  /** `card`: a Razorpay plan in its grace after a failed payment or the end of its subscription (ED-79). */
+  payment: string;
   contract_end: Date;
   grace_days: number | null;
   reminders_sent: number[];
@@ -73,7 +75,7 @@ export async function runContractCheck(
   const rows = await deps.db.withPreTenantTx(
     (trx) =>
       trx.$queryRaw<ContractRow[]>`
-        select p.tenant_id::text as tenant_id, p.plan_key, p.contract_end, p.grace_days, p.reminders_sent,
+        select p.tenant_id::text as tenant_id, p.plan_key, p.payment, p.contract_end, p.grace_days, p.reminders_sent,
                p.lapse_recorded_at, v.name, d.slug
           from identity.tenant_plan p
           join identity.tenant_directory d on d.tenant_id = p.tenant_id
@@ -88,7 +90,9 @@ export async function runContractCheck(
   let reminded = 0;
   let lapsed = 0;
   for (const row of rows) {
-    const decision = decideContract(row, now, deps.reminderDays, deps.defaultGraceDays);
+    // a card plan's end is the payment provider's (ED-79): no contract reminders, only the lapse is recorded
+    const card = row.payment === 'card';
+    const decision = decideContract(row, now, card ? [] : deps.reminderDays, deps.defaultGraceDays);
     const org = row.name ?? row.slug;
     const end = row.contract_end.toISOString().slice(0, 10);
     if (decision.remind.length > 0) {
@@ -128,12 +132,15 @@ export async function runContractCheck(
         await audit(trx, 'operator.organisation.plan_lapsed', row.tenant_id, {
           plan_key: row.plan_key,
           contract_end: end,
+          ...(card ? { payment: 'card' } : {}),
         });
       });
       for (const op of operators) {
         await deps.mail(op.email, {
           title: `${org} is now on the Free limits`,
-          body: `The contract of "${org}" (${row.slug}) ended on ${end} and its grace period has passed, so the Free limits apply. Its data is untouched. Set a new contract end in the operator console (Plan) to restore the plan.`,
+          body: card
+            ? `The card payments of "${org}" (${row.slug}) stopped on ${end} (a failed renewal or a cancelled Razorpay subscription) and the grace period has passed, so the Free limits apply. Its data is untouched. The organisation's administrators can choose a plan again in Settings > Plan and billing.`
+            : `The contract of "${org}" (${row.slug}) ended on ${end} and its grace period has passed, so the Free limits apply. Its data is untouched. Set a new contract end in the operator console (Plan) to restore the plan.`,
           url: deps.consoleUrl,
           ctaLabel: 'Open the operator console',
         });

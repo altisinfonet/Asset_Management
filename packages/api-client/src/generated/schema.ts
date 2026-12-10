@@ -1188,7 +1188,7 @@ export interface paths {
         put?: never;
         /**
          * Create an organisation and switch to it
-         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan through the placeholder checkout. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
          */
         post: operations["createNewOrganisation"];
         delete?: never;
@@ -1355,6 +1355,26 @@ export interface paths {
          * @description Opens a new browser session in another organisation of the caller's email and ends the current one (new cookie, new `csrf_token`). Browser sessions only; the mobile app uses `POST /v1/auth/mobile/switch`. A target is reachable only through a login of the **same email** that is active, whose user is active, whose organisation is active, that has a password (the person accepted the invitation or reset the password from their mailbox) and is not locked; anything else is `404 not-found`, exactly like an organisation that does not exist. No password is asked; when the target login has MFA its own TOTP code or recovery code is (`mfa_required`, then the same request with `method` and `code`; a wrong code is `422 mfa-invalid-code`, throttled like the sign-in). The new sign-in keeps the absolute end of the one it replaces, which is revoked. Audited in both organisations (`auth.organisation.switched_out` / `auth.organisation.switched_in`, linked by the request id, neither naming the other organisation). Not available on an organisation's own hostname (`403`). ED-59. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
          */
         post: operations["switchOrganisation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/razorpay/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Razorpay webhook
+         * @description **Public, called by Razorpay only** (ED-79): no session, API key, CSRF token or Idempotency-Key; the signature is the credential. A bad or missing signature is `400 payment-verification-failed` (security log). The event id is recorded once (`identity.billing_event`, no payload kept). For a subscription this server created, the subscription is FETCHED from Razorpay and its current state applied to the organisation's plan, so late, repeated and out-of-order events are harmless: `active` (activated, charged, recovered after a failed payment) = the plan paid by card; `pending` or `halted` (a renewal payment failed) = the plan keeps working through the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Administrators are notified (`plan.payment_failed`); `cancelled`, `completed`, `expired` = the plan works until the end of the period paid for, then the grace, then Free. Every change is audited in the organisation and operator audit logs. Unknown subscriptions and other events are acknowledged and ignored. Razorpay could not be reached: `502`, nothing recorded, Razorpay delivers again. `404` when this server does not use Razorpay.
+         */
+        post: operations["receiveRazorpayWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4037,12 +4057,76 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Move to a paid plan by card (placeholder checkout)
-         * @description **Placeholder until the payment provider is chosen (founder decision F-17, ED-77).** With the built-in fake provider (development and tests only; refused when `NODE_ENV=production`) the plan changes at once to Starter or Pro, paid by `card`, with no payment. With no provider (`PAYMENT_PROVIDER=none`, the production default) it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`, as the person who did it) and counted in the sign-up funnel (`checkout_completed`).
+         * Move to a paid plan by card
+         * @description Starts paying for Starter or Pro (`interval` monthly or yearly). **Razorpay** (`payment_provider: razorpay`, plan decision 33, ED-79): creates a Razorpay subscription for this organisation and answers the plan, unchanged, with `checkout`: open Razorpay Checkout with it, then send Razorpay's three values to `POST /v1/plan/checkout/confirm`; the plan changes only once the payment is verified there (or Razorpay's signed webhook arrives). A plan and interval without a price (`prices` `null`) answers `403 checkout-unavailable` ("Prices are not set yet"). **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid: the old one is cancelled at once, with no proration (the unused days of the old period are not refunded). **The fake provider** (development and tests only; refused when `NODE_ENV=production`) changes the plan at once without any payment. Without a provider it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`) and counted in the sign-up funnel (`checkout_completed`).
+         */
+        post: operations["checkoutOrganisationPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plan/checkout/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a Razorpay payment and change the plan
+         * @description After Razorpay Checkout's success handler: the server checks that the subscription is the one it created for THIS organisation (another organisation's id is refused like a bad signature), that `razorpay_signature` is Razorpay's HMAC-SHA256 of `razorpay_payment_id|subscription_id` under the key secret (constant time), and that Razorpay reports the subscription `authenticated` or `active` on the configured plan; then the plan changes (Starter or Pro, paid by `card`), audited in the organisation audit log (`plan.changed`) and the operator audit log (`operator.organisation.plan_checkout`). A replaced subscription (Change plan) is cancelled at Razorpay. Sending the same values again changes nothing. Every refusal is written to the security log.
          *
          *     Requires permission `organisation:manage`.
          */
-        post: operations["checkoutOrganisationPlan"];
+        post: operations["confirmOrganisationPlanCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plan/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The card plan's invoices (receipts)
+         * @description The invoices Razorpay made for the organisation's subscriptions (newest first, the last 10 subscriptions), each with a link to Razorpay's hosted invoice page. Empty without Razorpay. GST invoices are Razorpay's (the product never makes invoices, ED-77).
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        get: operations["listOrganisationInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plan/subscription/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the card subscription at the end of the period
+         * @description Cancels the organisation's Razorpay subscription at the end of the period paid for (Razorpay `cancel_at_cycle_end`): nothing more is charged, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again before the end starts a new subscription.
+         *
+         *     Requires permission `organisation:manage`.
+         */
+        post: operations["cancelOrganisationSubscription"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4551,8 +4635,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create your organisation on a paid plan (placeholder checkout)
-         * @description Public. **Placeholder until the payment provider is chosen (F-17, ED-77):** with the built-in fake provider (development and tests only) it creates the organisation on Starter or Pro paid by `card` without any payment, and signs the person in. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.
+         * Create your organisation on a paid plan
+         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.
          */
         post: operations["checkoutSignup"];
         delete?: never;
@@ -10481,7 +10565,7 @@ export interface components {
             /** @description The operator, or for a failed sign-in the email that was tried. */
             operator_email: string | null;
             /**
-             * @description `operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78); recorded by the system: `operator.organisation.plan_checkout` (a card checkout), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`.
+             * @description `operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`.
              * @example operator.organisation.suspend
              */
             action: string;
@@ -11133,6 +11217,8 @@ export interface components {
             by_agreement: boolean;
             /** @description Can be bought with a card through `POST /v1/plan/checkout` (Starter, Pro). */
             checkout: boolean;
+            /** @description Card plans (Starter, Pro): the prices of the payment provider. `null` for Free and Enterprise. */
+            prices: components["schemas"]["PlanOfferPrices"] | null;
         };
         PlanContract: {
             /**
@@ -11169,15 +11255,15 @@ export interface components {
             payment: "card" | "invoiced" | "none";
             /** @description `true` for an invoiced plan: the screen says "Your plan is managed by your account manager" and shows no card form. */
             managed_by_account_manager: boolean;
-            /** @description `true` when `POST /v1/plan/checkout` can be used: a payment provider is set up and the plan is not invoiced. */
+            /** @description `true` when `POST /v1/plan/checkout` can be used: a payment provider is set up and the plan is not invoiced. With Razorpay, an offer whose `prices` are `null` still cannot be bought ("Prices are not set yet"). */
             checkout_available: boolean;
             /** @description `true` while the payment provider is the built-in fake (development and tests only, ED-77): the checkout changes the plan without any payment. */
             checkout_placeholder: boolean;
             limits: components["schemas"]["PlanLimits"];
             /** @description What is in use. Only for the organisation's Administrators (`organisation:manage`, organisation-wide); `null` for everybody else. */
             usage: components["schemas"]["PlanUsage"] | null;
-            /** @description `*_near_limit`: 90 % or more of a limit in use; `*_at_limit`: nothing more can be added; `contract_ending`: the contract ends within 30 days; `in_grace`: it ended and the grace runs; `lapsed`: the grace passed and the Free limits apply. */
-            warnings: ("assets_near_limit" | "assets_at_limit" | "users_near_limit" | "users_at_limit" | "licenses_near_limit" | "licenses_at_limit" | "contract_ending" | "in_grace" | "lapsed")[];
+            /** @description `*_near_limit`: 90 % or more of a limit in use; `*_at_limit`: nothing more can be added; `assets_over_limit`: a paid card plan over its limit while the soft limit runs (`soft_limit`); `contract_ending`: the contract ends within 30 days; `in_grace`: it ended and the grace runs; `lapsed`: the grace passed and the Free limits apply. */
+            warnings: ("assets_near_limit" | "assets_at_limit" | "assets_over_limit" | "users_near_limit" | "users_at_limit" | "licenses_near_limit" | "licenses_at_limit" | "contract_ending" | "in_grace" | "lapsed")[];
             modules: components["schemas"]["PlanModules"];
             features: components["schemas"]["PlanFeatures"];
             addons: "saml"[];
@@ -11189,6 +11275,17 @@ export interface components {
             includes: string[];
             /** @description The plans for the "Upgrade" choice (Free, Starter, Pro, Enterprise). */
             offers: components["schemas"]["PlanOffer"][];
+            /**
+             * @description The payment provider of this server: `razorpay` (card plans through Razorpay Checkout), `fake` (development and tests: no payment), `none`.
+             * @enum {string}
+             */
+            payment_provider: "none" | "fake" | "razorpay";
+            /** @description The Razorpay subscription of a card plan; only for Administrators (`null` for everybody else and for plans not paid through Razorpay). */
+            subscription: components["schemas"]["CardSubscription"] | null;
+            /** @description `null` unless a paid card plan is over its active-asset limit (the soft limit runs, ED-79). */
+            soft_limit: components["schemas"]["PlanSoftLimit"] | null;
+            /** @description Only in the answer of `POST /v1/plan/checkout` with Razorpay: open Razorpay Checkout with it; the plan is not changed yet. */
+            checkout?: components["schemas"]["ProviderCheckout"];
         };
         PlanCheckout: {
             /**
@@ -11196,6 +11293,11 @@ export interface components {
              * @enum {string}
              */
             plan: "starter" | "pro";
+            /**
+             * @description How often the plan is paid. Default `monthly`.
+             * @enum {string}
+             */
+            interval?: "monthly" | "yearly";
         };
         OperatorPlanDetail: {
             /** Format: uuid */
@@ -11233,6 +11335,8 @@ export interface components {
             updated_at: string | null;
             /** @description The operator (email) or `checkout` / `signup`. */
             updated_by: string | null;
+            /** @description The organisation's newest Razorpay subscription; `null` when it never paid by card through Razorpay. */
+            subscription: components["schemas"]["OperatorPlanSubscription"] | null;
         };
         /** @description What the organisation gets now, after overrides, add-ons and a lapsed contract. */
         OrganisationPlanSummary: {
@@ -11404,6 +11508,26 @@ export interface components {
             plan: "starter" | "pro";
             /** @description The organisation to create; without it, the name of the refused creation. */
             organisation_name?: string;
+            /**
+             * @description How often the plan is paid. Default `monthly`.
+             * @enum {string}
+             */
+            interval?: "monthly" | "yearly";
+            /**
+             * @description `razorpay_payment_id` from Razorpay Checkout's success handler.
+             * @example pay_EXAMPLEonly0001
+             */
+            razorpay_payment_id?: string;
+            /**
+             * @description `razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`).
+             * @example sub_EXAMPLEonly0001
+             */
+            razorpay_subscription_id?: string;
+            /**
+             * @description `razorpay_signature` from Razorpay Checkout: HMAC-SHA256 of `payment_id|subscription_id`, checked on the server (never trusted as such).
+             * @example 5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e
+             */
+            razorpay_signature?: string;
         };
         /** @description An organisation that invited this email and is waiting for the person to join. */
         OpenInvitation: {
@@ -11446,10 +11570,30 @@ export interface components {
             /** @description The organisation's name (shown in the app, in mails and on labels; it can be changed later). */
             organisation_name: string;
             /**
-             * @description Default `free`. `starter` / `pro`: the placeholder checkout (the fake provider in development and tests; `403 checkout-unavailable` without a provider).
+             * @description Default `free`. `starter` / `pro`: a paid plan (Razorpay: pay first, `202`; the fake provider in development and tests: at once; `403 checkout-unavailable` without a provider).
              * @enum {string}
              */
             plan?: "free" | "starter" | "pro";
+            /**
+             * @description How often the plan is paid. Default `monthly`.
+             * @enum {string}
+             */
+            interval?: "monthly" | "yearly";
+            /**
+             * @description `razorpay_payment_id` from Razorpay Checkout's success handler.
+             * @example pay_EXAMPLEonly0001
+             */
+            razorpay_payment_id?: string;
+            /**
+             * @description `razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`).
+             * @example sub_EXAMPLEonly0001
+             */
+            razorpay_subscription_id?: string;
+            /**
+             * @description `razorpay_signature` from Razorpay Checkout: HMAC-SHA256 of `payment_id|subscription_id`, checked on the server (never trusted as such).
+             * @example 5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e
+             */
+            razorpay_signature?: string;
         };
         NewOrganisationJoin: {
             /**
@@ -11457,6 +11601,271 @@ export interface components {
              * @description `id` of one of the step's `invitations`.
              */
             invitation_id: string;
+        };
+        /** @description A price as the payment provider holds it (the Razorpay plan of the card plan and interval). */
+        PlanPrice: {
+            /**
+             * @description In minor units (paise for INR).
+             * @example 100
+             */
+            amount: number;
+            /** @example INR */
+            currency: string;
+        };
+        /** @description The price per interval; `null` = no price is set yet (founder decision F-23: prices come only from the Razorpay plans the operator configured), and that interval cannot be bought ("Prices are not set yet"). */
+        PlanOfferPrices: {
+            monthly: components["schemas"]["PlanPrice"] | null;
+            yearly: components["schemas"]["PlanPrice"] | null;
+        };
+        /** @description What the page needs to open Razorpay Checkout (checkout.js from checkout.razorpay.com) for a subscription. After a successful payment the page sends Razorpay's three values to the confirming operation; the plan changes only once the server verified them (or a signed webhook arrived). */
+        ProviderCheckout: {
+            /** @enum {string} */
+            provider: "razorpay";
+            /**
+             * @description Razorpay's PUBLIC key id (the `key` option of Razorpay Checkout). The key secret never leaves the server.
+             * @example rzp_EXAMPLEonlyKeyId
+             */
+            key_id: string;
+            /**
+             * @description `razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`).
+             * @example sub_EXAMPLEonly0001
+             */
+            subscription_id: string;
+            /** @enum {string} */
+            plan: "starter" | "pro";
+            /**
+             * @description How often the plan is paid. Default `monthly`.
+             * @enum {string}
+             */
+            interval: "monthly" | "yearly";
+            /**
+             * @description What Razorpay Checkout shows as the merchant.
+             * @example Asset Tracker
+             */
+            name: string;
+            /** @example Starter plan, monthly */
+            description: string;
+            prefill: {
+                /** @example Maria Lopez */
+                name: string | null;
+                /** @example maria.lopez@example.org */
+                email: string | null;
+            };
+            /**
+             * @description Notes recorded on the subscription (our checkout id, the plan; the organisation or sign-up). The server never relies on them alone: it looks the subscription up in its own records.
+             * @example {
+             *       "checkout_id": "0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+             *       "plan": "starter",
+             *       "interval": "monthly"
+             *     }
+             */
+            notes: {
+                [key: string]: string;
+            };
+        };
+        /** @description The card subscription behind a plan paid through Razorpay (Administrators only). */
+        CardSubscription: {
+            /** @enum {string} */
+            provider: "razorpay";
+            /**
+             * @description `razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`).
+             * @example sub_EXAMPLEonly0001
+             */
+            subscription_id: string;
+            /**
+             * @description Razorpay's status of the subscription.
+             * @enum {string}
+             */
+            status: "created" | "authenticated" | "active" | "pending" | "halted" | "cancelled" | "completed" | "expired" | "paused";
+            /** @enum {string} */
+            plan: "starter" | "pro";
+            /**
+             * @description How often the plan is paid. Default `monthly`.
+             * @enum {string}
+             */
+            interval: "monthly" | "yearly";
+            /**
+             * @description `paid`; `payment_failed`: a renewal payment failed, the plan works until the grace ends (`contract.grace_ends_on`), update the payment method at `update_payment_url`; `cancelled`: the subscription ended.
+             * @enum {string}
+             */
+            payment_state: "paid" | "payment_failed" | "cancelled";
+            /**
+             * Format: date
+             * @description The end of the period paid for.
+             */
+            current_period_end: string | null;
+            /**
+             * Format: date
+             * @description The next renewal (charged automatically); `null` when the subscription ends at the period end or has ended.
+             */
+            renews_on: string | null;
+            /** @description Cancel subscription was chosen: the plan stays until `current_period_end`, then the grace, then Free. */
+            cancel_at_period_end: boolean;
+            /**
+             * @description Razorpay's page to authorise a new payment method after a failed payment; `null` otherwise.
+             * @example https://rzp.io/i/EXAMPLEonly
+             */
+            update_payment_url: string | null;
+        };
+        /** @description The soft asset limit of a paid card plan (Starter or Pro paid by card, ED-79) while the organisation is over its active-asset limit. */
+        PlanSoftLimit: {
+            /**
+             * @description Active assets allowed while the soft limit runs (`PLAN_SOFT_LIMIT_PERCENT`, 20 %, above the limit).
+             * @example 600
+             */
+            assets_ceiling: number;
+            /**
+             * Format: date-time
+             * @description When the organisation went over its active-asset limit.
+             */
+            over_since: string;
+            /**
+             * Format: date-time
+             * @description From then on adding active assets is refused (`403 plan-limit-reached`) until the organisation is back under its limit or on a bigger plan (`PLAN_SOFT_LIMIT_DAYS`, 30 days).
+             */
+            ends_at: string;
+        };
+        PlanCheckoutConfirm: {
+            /**
+             * @description `razorpay_payment_id` from Razorpay Checkout's success handler.
+             * @example pay_EXAMPLEonly0001
+             */
+            razorpay_payment_id: string;
+            /**
+             * @description `razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`).
+             * @example sub_EXAMPLEonly0001
+             */
+            razorpay_subscription_id: string;
+            /**
+             * @description `razorpay_signature` from Razorpay Checkout: HMAC-SHA256 of `payment_id|subscription_id`, checked on the server (never trusted as such).
+             * @example 5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e
+             */
+            razorpay_signature: string;
+        };
+        PlanInvoice: {
+            /** @example inv_EXAMPLEonly0001 */
+            id: string;
+            /**
+             * @description `razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`).
+             * @example sub_EXAMPLEonly0001
+             */
+            subscription_id: string | null;
+            /**
+             * @description Razorpay's invoice status (`paid`, `issued`, `partially_paid`, `cancelled`, `expired`...).
+             * @example paid
+             */
+            status: string;
+            /**
+             * @description Minor units (paise).
+             * @example 100
+             */
+            amount: number;
+            /** @example 100 */
+            amount_paid: number | null;
+            /** @example INR */
+            currency: string;
+            /** Format: date-time */
+            issued_at: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            /** Format: date */
+            period_start: string | null;
+            /** Format: date */
+            period_end: string | null;
+            /**
+             * @description Razorpay's hosted invoice (receipt) page.
+             * @example https://rzp.io/i/EXAMPLEonly
+             */
+            url: string | null;
+        };
+        PlanInvoiceList: {
+            data: components["schemas"]["PlanInvoice"][];
+        };
+        /** @description Pay at Razorpay first: open Razorpay Checkout with `checkout`, then send the same request again with Razorpay's `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`. Nothing was created yet. */
+        PaymentRequired: {
+            /** @enum {string} */
+            status: "payment_required";
+            checkout: components["schemas"]["ProviderCheckout"];
+        };
+        /** @description Read-only: the organisation's newest Razorpay subscription (ED-79). Change or refund it on the Razorpay dashboard. */
+        OperatorPlanSubscription: {
+            /** @enum {string} */
+            provider: "razorpay";
+            /**
+             * @description `razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`).
+             * @example sub_EXAMPLEonly0001
+             */
+            subscription_id: string;
+            /**
+             * @description Razorpay's status of the subscription.
+             * @enum {string}
+             */
+            status: "created" | "authenticated" | "active" | "pending" | "halted" | "cancelled" | "completed" | "expired" | "paused";
+            /** @enum {string} */
+            plan: "starter" | "pro";
+            /**
+             * @description How often the plan is paid. Default `monthly`.
+             * @enum {string}
+             */
+            interval: "monthly" | "yearly";
+            /**
+             * Format: date-time
+             * @description When a payment of it was verified (checkout signature or signed webhook).
+             */
+            verified_at: string | null;
+            /** Format: date-time */
+            current_period_end: string | null;
+            cancel_at_period_end: boolean;
+            /** Format: date-time */
+            payment_failed_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description A Razorpay webhook event (razorpay.com/docs/webhooks). */
+        RazorpayWebhookEvent: {
+            /** @example event */
+            entity?: string;
+            /** @example acc_EXAMPLEonly0001 */
+            account_id?: string;
+            /**
+             * @description Acted on: `subscription.authenticated`, `.activated`, `.charged`, `.pending`, `.halted`, `.cancelled`, `.completed`, `.paused`, `.resumed`, `.updated`, `payment.failed`. Others are acknowledged and ignored.
+             * @example subscription.charged
+             */
+            event: string;
+            /**
+             * @example [
+             *       "subscription",
+             *       "payment"
+             *     ]
+             */
+            contains?: string[];
+            /**
+             * @description Razorpay's entities (`subscription.entity`, `payment.entity`). Only the subscription id is taken from it: the state applied is fetched from Razorpay.
+             * @example {
+             *       "subscription": {
+             *         "entity": {
+             *           "id": "sub_EXAMPLEonly0001",
+             *           "status": "active"
+             *         }
+             *       }
+             *     }
+             */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** @example 1765359000 */
+            created_at?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        RazorpayWebhookReceived: {
+            /** @constant */
+            received: true;
+            /**
+             * @description What was done: `activated`, `grace`, `unchanged`, `duplicate` (an event id already received), `unknown_subscription`, `ignored`, ...
+             * @example activated
+             */
+            outcome: string;
         };
     };
     responses: {
@@ -18565,7 +18974,58 @@ export interface operations {
                     "application/json": components["schemas"]["SwitchOrganisationResponse"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            /** @description Razorpay: pay first. Nothing was created; open Razorpay Checkout with `checkout`, then repeat the request with Razorpay's three values. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "payment_required",
+                     *       "checkout": {
+                     *         "provider": "razorpay",
+                     *         "key_id": "rzp_EXAMPLEonlyKeyId",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "name": "Asset Tracker",
+                     *         "description": "Starter plan, monthly",
+                     *         "prefill": {
+                     *           "name": "Maria Lopez",
+                     *           "email": "maria.lopez@example.org"
+                     *         },
+                     *         "notes": {
+                     *           "checkout_id": "0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+                     *           "plan": "starter",
+                     *           "interval": "monthly"
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PaymentRequired"];
+                };
+            };
+            /** @description Malformed body, or the payment could not be verified (`payment-verification-failed`). Codes: `bad-request`, `payment-verification-failed`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/bad-request",
+                     *       "title": "bad request",
+                     *       "status": 400,
+                     *       "code": "bad-request",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             /** @description Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `signup-disabled`, `second-free-organisation`, `checkout-unavailable`. */
             403: {
@@ -18623,6 +19083,25 @@ export interface operations {
                      *       "title": "too many requests",
                      *       "status": 429,
                      *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Razorpay could not be reached or refused the request. Nothing was changed; try again. Codes: `payment-provider-error`. */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/payment-provider-error",
+                     *       "title": "payment provider error",
+                     *       "status": 502,
+                     *       "code": "payment-provider-error",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */
@@ -19501,6 +19980,124 @@ export interface operations {
                      *       "title": "account locked",
                      *       "status": 429,
                      *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    receiveRazorpayWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Hex HMAC-SHA256 of the raw body under the webhook secret (`RAZORPAY_WEBHOOK_SECRET`), checked in constant time before anything is read. */
+                "X-Razorpay-Signature": string;
+                /** @description Razorpay's event id: each is acted on once (a replay or a second delivery answers `200` with `outcome: duplicate`). */
+                "X-Razorpay-Event-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "entity": "event",
+                 *       "account_id": "acc_EXAMPLEonly0001",
+                 *       "event": "subscription.charged",
+                 *       "contains": [
+                 *         "subscription",
+                 *         "payment"
+                 *       ],
+                 *       "payload": {
+                 *         "subscription": {
+                 *           "entity": {
+                 *             "id": "sub_EXAMPLEonly0001",
+                 *             "status": "active"
+                 *           }
+                 *         }
+                 *       },
+                 *       "created_at": 1765359000
+                 *     }
+                 */
+                "application/json": components["schemas"]["RazorpayWebhookEvent"];
+            };
+        };
+        responses: {
+            /** @description Received (acted on, or acknowledged and ignored). */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "received": true,
+                     *       "outcome": "activated"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RazorpayWebhookReceived"];
+                };
+            };
+            /** @description No or a bad signature (`payment-verification-failed`), or not JSON. Codes: `bad-request`, `payment-verification-failed`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/bad-request",
+                     *       "title": "bad request",
+                     *       "status": 400,
+                     *       "code": "bad-request",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This server does not use Razorpay. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Razorpay could not be reached or refused the request. Nothing was changed; try again. Codes: `payment-provider-error`. */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/payment-provider-error",
+                     *       "title": "payment provider error",
+                     *       "status": 502,
+                     *       "code": "payment-provider-error",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */
@@ -32234,7 +32831,19 @@ export interface operations {
                      *         }
                      *       },
                      *       "updated_at": "2026-12-08T09:30:00Z",
-                     *       "updated_by": "Oak Valley School updated by"
+                     *       "updated_by": "Oak Valley School updated by",
+                     *       "subscription": {
+                     *         "provider": "razorpay",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "status": "created",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "verified_at": "2026-12-08T09:30:00Z",
+                     *         "current_period_end": "2026-12-08T09:30:00Z",
+                     *         "cancel_at_period_end": true,
+                     *         "payment_failed_at": "2026-12-08T09:30:00Z",
+                     *         "created_at": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorPlanDetail"];
@@ -32360,7 +32969,19 @@ export interface operations {
                      *         }
                      *       },
                      *       "updated_at": "2026-12-08T09:30:00Z",
-                     *       "updated_by": "Oak Valley School updated by"
+                     *       "updated_by": "Oak Valley School updated by",
+                     *       "subscription": {
+                     *         "provider": "razorpay",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "status": "created",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "verified_at": "2026-12-08T09:30:00Z",
+                     *         "current_period_end": "2026-12-08T09:30:00Z",
+                     *         "cancel_at_period_end": true,
+                     *         "payment_failed_at": "2026-12-08T09:30:00Z",
+                     *         "created_at": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorPlanDetail"];
@@ -33960,9 +34581,55 @@ export interface operations {
                      *           ],
                      *           "api_requests_per_minute": 3,
                      *           "by_agreement": true,
-                     *           "checkout": true
+                     *           "checkout": true,
+                     *           "prices": {
+                     *             "monthly": {
+                     *               "amount": 100,
+                     *               "currency": "INR"
+                     *             },
+                     *             "yearly": {
+                     *               "amount": 100,
+                     *               "currency": "INR"
+                     *             }
+                     *           }
                      *         }
-                     *       ]
+                     *       ],
+                     *       "payment_provider": "none",
+                     *       "subscription": {
+                     *         "provider": "razorpay",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "status": "created",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "payment_state": "paid",
+                     *         "current_period_end": "2027-06-30",
+                     *         "renews_on": "2026-12-08",
+                     *         "cancel_at_period_end": true,
+                     *         "update_payment_url": "https://rzp.io/i/EXAMPLEonly"
+                     *       },
+                     *       "soft_limit": {
+                     *         "assets_ceiling": 600,
+                     *         "over_since": "2026-12-08T09:30:00Z",
+                     *         "ends_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "checkout": {
+                     *         "provider": "razorpay",
+                     *         "key_id": "rzp_EXAMPLEonlyKeyId",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "name": "Asset Tracker",
+                     *         "description": "Starter plan, monthly",
+                     *         "prefill": {
+                     *           "name": "Maria Lopez",
+                     *           "email": "maria.lopez@example.org"
+                     *         },
+                     *         "notes": {
+                     *           "checkout_id": "0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+                     *           "plan": "starter",
+                     *           "interval": "monthly"
+                     *         }
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -33992,6 +34659,229 @@ export interface operations {
                  *     }
                  */
                 "application/json": components["schemas"]["PlanCheckout"];
+            };
+        };
+        responses: {
+            /** @description The organisation's plan: changed (the fake provider), or unchanged with `checkout` (Razorpay: pay first). */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "plan": {
+                     *         "key": "free",
+                     *         "name": "Free"
+                     *       },
+                     *       "payment": "card",
+                     *       "managed_by_account_manager": true,
+                     *       "checkout_available": true,
+                     *       "checkout_placeholder": true,
+                     *       "limits": {
+                     *         "assets": 1,
+                     *         "users": 1,
+                     *         "licenses": 1
+                     *       },
+                     *       "usage": {
+                     *         "active_assets": 1,
+                     *         "users": 1,
+                     *         "licenses": 1
+                     *       },
+                     *       "warnings": [
+                     *         "assets_near_limit"
+                     *       ],
+                     *       "modules": {
+                     *         "registry": true,
+                     *         "custody": true,
+                     *         "stocktake": true,
+                     *         "maintenance": true,
+                     *         "imports": true,
+                     *         "reports": true,
+                     *         "api_access": true,
+                     *         "integrations": true,
+                     *         "audit_log": true
+                     *       },
+                     *       "features": {
+                     *         "location_scoping": true,
+                     *         "saml": true
+                     *       },
+                     *       "addons": [
+                     *         "saml"
+                     *       ],
+                     *       "api_requests_per_minute": 3,
+                     *       "contract": {
+                     *         "start": "2026-12-08",
+                     *         "end": "2027-06-30",
+                     *         "grace_ends_on": "2027-06-30"
+                     *       },
+                     *       "includes": [
+                     *         "Oak Valley School include"
+                     *       ],
+                     *       "offers": [
+                     *         {
+                     *           "key": "free",
+                     *           "name": "Starter",
+                     *           "price": "Example price",
+                     *           "limits": {
+                     *             "assets": 1,
+                     *             "users": 1,
+                     *             "licenses": 1
+                     *           },
+                     *           "includes": [
+                     *             "Example include"
+                     *           ],
+                     *           "features": {
+                     *             "location_scoping": true,
+                     *             "saml": true
+                     *           },
+                     *           "addons_allowed": [
+                     *             "saml"
+                     *           ],
+                     *           "api_requests_per_minute": 3,
+                     *           "by_agreement": true,
+                     *           "checkout": true,
+                     *           "prices": {
+                     *             "monthly": {
+                     *               "amount": 100,
+                     *               "currency": "INR"
+                     *             },
+                     *             "yearly": {
+                     *               "amount": 100,
+                     *               "currency": "INR"
+                     *             }
+                     *           }
+                     *         }
+                     *       ],
+                     *       "payment_provider": "none",
+                     *       "subscription": {
+                     *         "provider": "razorpay",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "status": "created",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "payment_state": "paid",
+                     *         "current_period_end": "2027-06-30",
+                     *         "renews_on": "2026-12-08",
+                     *         "cancel_at_period_end": true,
+                     *         "update_payment_url": "https://rzp.io/i/EXAMPLEonly"
+                     *       },
+                     *       "soft_limit": {
+                     *         "assets_ceiling": 600,
+                     *         "over_since": "2026-12-08T09:30:00Z",
+                     *         "ends_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "checkout": {
+                     *         "provider": "razorpay",
+                     *         "key_id": "rzp_EXAMPLEonlyKeyId",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "name": "Asset Tracker",
+                     *         "description": "Starter plan, monthly",
+                     *         "prefill": {
+                     *           "name": "Maria Lopez",
+                     *           "email": "maria.lopez@example.org"
+                     *         },
+                     *         "notes": {
+                     *           "checkout_id": "0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+                     *           "plan": "starter",
+                     *           "interval": "monthly"
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OrganisationPlan"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, no payment provider, or no price set for the plan). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Already on this plan, or more active assets in use than the plan allows (retire some first). Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Razorpay could not be reached or refused the request. Nothing was changed; try again. Codes: `payment-provider-error`. */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/payment-provider-error",
+                     *       "title": "payment provider error",
+                     *       "status": 502,
+                     *       "code": "payment-provider-error",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    confirmOrganisationPlanCheckout: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "razorpay_payment_id": "pay_EXAMPLEonly0001",
+                 *       "razorpay_subscription_id": "sub_EXAMPLEonly0001",
+                 *       "razorpay_signature": "5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PlanCheckoutConfirm"];
             };
         };
         responses: {
@@ -34077,17 +34967,81 @@ export interface operations {
                      *           ],
                      *           "api_requests_per_minute": 3,
                      *           "by_agreement": true,
-                     *           "checkout": true
+                     *           "checkout": true,
+                     *           "prices": {
+                     *             "monthly": {
+                     *               "amount": 100,
+                     *               "currency": "INR"
+                     *             },
+                     *             "yearly": {
+                     *               "amount": 100,
+                     *               "currency": "INR"
+                     *             }
+                     *           }
                      *         }
-                     *       ]
+                     *       ],
+                     *       "payment_provider": "none",
+                     *       "subscription": {
+                     *         "provider": "razorpay",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "status": "created",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "payment_state": "paid",
+                     *         "current_period_end": "2027-06-30",
+                     *         "renews_on": "2026-12-08",
+                     *         "cancel_at_period_end": true,
+                     *         "update_payment_url": "https://rzp.io/i/EXAMPLEonly"
+                     *       },
+                     *       "soft_limit": {
+                     *         "assets_ceiling": 600,
+                     *         "over_since": "2026-12-08T09:30:00Z",
+                     *         "ends_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "checkout": {
+                     *         "provider": "razorpay",
+                     *         "key_id": "rzp_EXAMPLEonlyKeyId",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "name": "Asset Tracker",
+                     *         "description": "Starter plan, monthly",
+                     *         "prefill": {
+                     *           "name": "Maria Lopez",
+                     *           "email": "maria.lopez@example.org"
+                     *         },
+                     *         "notes": {
+                     *           "checkout_id": "0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+                     *           "plan": "starter",
+                     *           "interval": "monthly"
+                     *         }
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            /** @description Malformed body, or the payment could not be verified (`payment-verification-failed`: not this organisation's subscription, a signature that does not match, not paid on the configured plan). Codes: `bad-request`, `payment-verification-failed`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/bad-request",
+                     *       "title": "bad request",
+                     *       "status": 400,
+                     *       "code": "bad-request",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
-            /** @description No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, or no payment provider). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`. */
+            /** @description No `organisation:manage`, or this server does not use Razorpay (`checkout-unavailable`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -34106,7 +35060,284 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Already on this plan, or more active assets in use than the plan allows (retire some first). Codes: `conflict`. */
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Razorpay could not be reached or refused the request. Nothing was changed; try again. Codes: `payment-provider-error`. */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/payment-provider-error",
+                     *       "title": "payment provider error",
+                     *       "status": 502,
+                     *       "code": "payment-provider-error",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listOrganisationInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoices. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "inv_EXAMPLEonly0001",
+                     *           "subscription_id": "sub_EXAMPLEonly0001",
+                     *           "status": "paid",
+                     *           "amount": 100,
+                     *           "amount_paid": 100,
+                     *           "currency": "INR",
+                     *           "issued_at": "2026-12-08T09:30:00Z",
+                     *           "paid_at": "2026-12-08T09:30:00Z",
+                     *           "period_start": "2026-12-08",
+                     *           "period_end": "2027-06-30",
+                     *           "url": "https://rzp.io/i/EXAMPLEonly"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PlanInvoiceList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description Razorpay could not be reached or refused the request. Nothing was changed; try again. Codes: `payment-provider-error`. */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/payment-provider-error",
+                     *       "title": "payment provider error",
+                     *       "status": 502,
+                     *       "code": "payment-provider-error",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelOrganisationSubscription: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organisation's plan (`subscription.cancel_at_period_end` is `true`). */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "plan": {
+                     *         "key": "free",
+                     *         "name": "Free"
+                     *       },
+                     *       "payment": "card",
+                     *       "managed_by_account_manager": true,
+                     *       "checkout_available": true,
+                     *       "checkout_placeholder": true,
+                     *       "limits": {
+                     *         "assets": 1,
+                     *         "users": 1,
+                     *         "licenses": 1
+                     *       },
+                     *       "usage": {
+                     *         "active_assets": 1,
+                     *         "users": 1,
+                     *         "licenses": 1
+                     *       },
+                     *       "warnings": [
+                     *         "assets_near_limit"
+                     *       ],
+                     *       "modules": {
+                     *         "registry": true,
+                     *         "custody": true,
+                     *         "stocktake": true,
+                     *         "maintenance": true,
+                     *         "imports": true,
+                     *         "reports": true,
+                     *         "api_access": true,
+                     *         "integrations": true,
+                     *         "audit_log": true
+                     *       },
+                     *       "features": {
+                     *         "location_scoping": true,
+                     *         "saml": true
+                     *       },
+                     *       "addons": [
+                     *         "saml"
+                     *       ],
+                     *       "api_requests_per_minute": 3,
+                     *       "contract": {
+                     *         "start": "2026-12-08",
+                     *         "end": "2027-06-30",
+                     *         "grace_ends_on": "2027-06-30"
+                     *       },
+                     *       "includes": [
+                     *         "Oak Valley School include"
+                     *       ],
+                     *       "offers": [
+                     *         {
+                     *           "key": "free",
+                     *           "name": "Starter",
+                     *           "price": "Example price",
+                     *           "limits": {
+                     *             "assets": 1,
+                     *             "users": 1,
+                     *             "licenses": 1
+                     *           },
+                     *           "includes": [
+                     *             "Example include"
+                     *           ],
+                     *           "features": {
+                     *             "location_scoping": true,
+                     *             "saml": true
+                     *           },
+                     *           "addons_allowed": [
+                     *             "saml"
+                     *           ],
+                     *           "api_requests_per_minute": 3,
+                     *           "by_agreement": true,
+                     *           "checkout": true,
+                     *           "prices": {
+                     *             "monthly": {
+                     *               "amount": 100,
+                     *               "currency": "INR"
+                     *             },
+                     *             "yearly": {
+                     *               "amount": 100,
+                     *               "currency": "INR"
+                     *             }
+                     *           }
+                     *         }
+                     *       ],
+                     *       "payment_provider": "none",
+                     *       "subscription": {
+                     *         "provider": "razorpay",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "status": "created",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "payment_state": "paid",
+                     *         "current_period_end": "2027-06-30",
+                     *         "renews_on": "2026-12-08",
+                     *         "cancel_at_period_end": true,
+                     *         "update_payment_url": "https://rzp.io/i/EXAMPLEonly"
+                     *       },
+                     *       "soft_limit": {
+                     *         "assets_ceiling": 600,
+                     *         "over_since": "2026-12-08T09:30:00Z",
+                     *         "ends_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "checkout": {
+                     *         "provider": "razorpay",
+                     *         "key_id": "rzp_EXAMPLEonlyKeyId",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "name": "Asset Tracker",
+                     *         "description": "Starter plan, monthly",
+                     *         "prefill": {
+                     *           "name": "Maria Lopez",
+                     *           "email": "maria.lopez@example.org"
+                     *         },
+                     *         "notes": {
+                     *           "checkout_id": "0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+                     *           "plan": "starter",
+                     *           "interval": "monthly"
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OrganisationPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description No `organisation:manage`. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This server does not use Razorpay. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No card subscription to cancel, or it is already cancelled at the period end. Codes: `conflict`. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -34125,9 +35356,27 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            422: components["responses"]["Unprocessable"];
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
+            /** @description Razorpay could not be reached or refused the request. Nothing was changed; try again. Codes: `payment-provider-error`. */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/payment-provider-error",
+                     *       "title": "payment provider error",
+                     *       "status": 502,
+                     *       "code": "payment-provider-error",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listRepairs: {
@@ -36576,7 +37825,40 @@ export interface operations {
                     "application/json": components["schemas"]["LoginResponse"];
                 };
             };
-            /** @description Malformed body. Codes: `bad-request`. */
+            /** @description Razorpay: pay first. Nothing was created; open Razorpay Checkout with `checkout`, then repeat the request with Razorpay's three values. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "payment_required",
+                     *       "checkout": {
+                     *         "provider": "razorpay",
+                     *         "key_id": "rzp_EXAMPLEonlyKeyId",
+                     *         "subscription_id": "sub_EXAMPLEonly0001",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "name": "Asset Tracker",
+                     *         "description": "Starter plan, monthly",
+                     *         "prefill": {
+                     *           "name": "Maria Lopez",
+                     *           "email": "maria.lopez@example.org"
+                     *         },
+                     *         "notes": {
+                     *           "checkout_id": "0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+                     *           "plan": "starter",
+                     *           "interval": "monthly"
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PaymentRequired"];
+                };
+            };
+            /** @description Malformed body, or the payment could not be verified (`payment-verification-failed`). Codes: `bad-request`, `payment-verification-failed`. */
             400: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -36689,6 +37971,25 @@ export interface operations {
                      *       "title": "too many requests",
                      *       "status": 429,
                      *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Razorpay could not be reached or refused the request. Nothing was changed; try again. Codes: `payment-provider-error`. */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/payment-provider-error",
+                     *       "title": "payment provider error",
+                     *       "status": 502,
+                     *       "code": "payment-provider-error",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */

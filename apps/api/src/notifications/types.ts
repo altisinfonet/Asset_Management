@@ -141,6 +141,15 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: false,
     defaults: { inApp: true, email: 'immediate' },
   },
+  // M6-BILL-03 (ED-79): a card plan's renewal payment failed (or Razorpay halted the subscription): the grace runs
+  'plan.payment_failed': {
+    label: 'Plan payment failed',
+    description:
+      "The card payment of the organisation's plan failed; the plan keeps working for a grace period, then the Free limits apply.",
+    recipients: 'Users who manage the organisation (Administrators).',
+    roleConfigurable: false,
+    defaults: { inApp: true, email: 'immediate' },
+  },
   'import.completed': {
     label: 'Import finished',
     description: 'An import you started has finished.',

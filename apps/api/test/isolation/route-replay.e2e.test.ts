@@ -572,6 +572,24 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       // ---- M6 (ED-77): B's own plan and counts; a checkout of an unknown plan is refused before anything happens
       'get /v1/plan': [list('/v1/plan')],
       'post /v1/plan/checkout': [refused('POST', '/v1/plan/checkout', { plan: 'enterprise' })],
+      // ED-79: B confirms a payment of A's subscription (A's id): this server has the fake provider, so there is no
+      // confirmation at all (403); with Razorpay the subscription is looked up as B's and refused (test/billing)
+      'post /v1/plan/checkout/confirm': [
+        {
+          method: 'POST',
+          url: '/v1/plan/checkout/confirm',
+          body: {
+            razorpay_payment_id: 'pay_REPLAY00000001',
+            razorpay_subscription_id: 'sub_REPLAYofA0001',
+            razorpay_signature: 'ab'.repeat(32),
+          },
+          expect: [403],
+        },
+      ],
+      'post /v1/plan/subscription/cancel': [
+        { method: 'POST', url: '/v1/plan/subscription/cancel', expect: [404, 409] },
+      ],
+      'get /v1/plan/invoices': [list('/v1/plan/invoices')],
       'get /v1/onboarding': [list('/v1/onboarding')],
       'post /v1/onboarding/start': [{ method: 'POST', url: '/v1/onboarding/start', expect: [200] }],
       'post /v1/onboarding/dismiss': [
@@ -1295,6 +1313,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'pre-tenant: the link of a verified sign-up is the credential; joins only an invitation of that email (ED-78, test/signup)',
     'post /v1/signup/checkout':
       'pre-tenant: the single-use link is the credential; creates a new organisation (ED-78, test/signup)',
+    'post /v1/billing/razorpay/webhook':
+      "public, Razorpay's webhook (ED-79): no tenant credential; the signature over the raw body is the credential and a subscription is looked up in this server's own records, never by the payload's notes (test/billing/razorpay)",
     'get /healthz': 'probe: no tenant data',
     'get /readyz': 'probe: no tenant data',
     'get /v1/health': 'probe: no tenant data',
@@ -1573,6 +1593,19 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
        insert into identity.signup_funnel (id, event, signup_id, tenant_id)
        select gen_random_uuid(), 'organisation_created', r.id, $1 from r`,
       [A.tenantId, `${marker}@replay.example`.toLowerCase()],
+    );
+    // [M6-RAZORPAY] (ED-79): A's Razorpay subscription and a webhook event of it (control plane, with A's id)
+    const aSubscription = `sub_REPLAYofA${marker.replace(/[^A-Za-z0-9]/g, '').slice(0, 20)}`;
+    await ownerSql(
+      `insert into identity.billing_subscription
+         (id, provider, subscription_id, tenant_id, plan_key, billing_interval, provider_plan_id, status, created_by)
+       values (gen_random_uuid(), 'razorpay', $2, $1, 'starter', 'monthly', 'plan_REPLAYplan01', 'active', 'replay')`,
+      [A.tenantId, aSubscription],
+    );
+    await ownerSql(
+      `insert into identity.billing_event (event_id, provider, event, subscription_id, tenant_id, outcome)
+       values ($3, 'razorpay', 'subscription.charged', $2, $1, 'unchanged')`,
+      [A.tenantId, aSubscription, `evt_${marker.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)}`],
     );
     // [M2-W2 LABELS]
     const aTemplates = (await a.get('/v1/labels/templates')).body.data as Array<{ id: string }>;

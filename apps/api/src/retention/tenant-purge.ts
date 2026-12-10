@@ -28,6 +28,9 @@ export const IDENTITY_TENANT_TABLES = [
   'tenant_plan',
   'signup_request',
   'signup_funnel',
+  // M6-BILL-01 (ED-79): its Razorpay subscriptions and the webhook events of them (before the directory row)
+  'billing_subscription',
+  'billing_event',
   'tenant_overview',
   'tenant_directory',
 ] as const;

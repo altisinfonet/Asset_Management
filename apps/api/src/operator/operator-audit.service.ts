@@ -17,7 +17,11 @@ export type OperatorAction =
   | 'operator.organisation.plan_set'
   | 'operator.signup.free_approved'
   | 'operator.organisation.contract_reminder'
-  | 'operator.organisation.plan_lapsed';
+  | 'operator.organisation.plan_lapsed'
+  // M6-BILL-01/03 (ED-79): written by the sign-in pool when Razorpay changed a plan (a verified payment; a failed,
+  // recovered or cancelled subscription)
+  | 'operator.organisation.plan_checkout'
+  | 'operator.organisation.plan_payment';
 
 export interface OperatorAuditEntry {
   action: OperatorAction;

@@ -27,7 +27,16 @@ import {
 import { seedDemoData } from '../seed/seed.js';
 import { createStorageAdapter } from '../storage/index.js';
 import { TenancyService } from '../tenancy/index.js';
-import { runContractCheck } from '../billing/index.js';
+import {
+  configuredPlanId,
+  parsePlanAmounts,
+  RazorpayApi,
+  RazorpayError,
+  runContractCheck,
+  syncRazorpayPlans,
+} from '../billing/index.js';
+import { readSecret } from '../crypto/index.js';
+import { OutboundPolicy } from '../outbound/index.js';
 import { renderTemplate, SmtpMailTransport } from '../mail/index.js';
 
 const USAGE = `usage: cli <command> [options]
@@ -75,6 +84,13 @@ const USAGE = `usage: cli <command> [options]
       reminders to every operator before a contract ends (PLAN_REMINDER_DAYS, 30 and 7) and the record of a lapsed
       one. Each reminder is sent once per end date, so running it again sends nothing new. Mails go through SMTP_URL.
       Uses OPERATOR_DATABASE_URL (the operator role).
+  billing:razorpay-sync-plans --starter-monthly <paise> [--starter-yearly <paise>] [--pro-monthly <paise>]
+                              [--pro-yearly <paise>] [--dry-run]
+      Create the Razorpay subscription plans of Starter and Pro (INR, monthly / yearly; M6-BILL-01, ED-79) from the
+      amounts given, in PAISE (49900 = 499.00 INR). No price is built in (F-23): at least one amount is required.
+      A slot whose configured plan (RAZORPAY_PLAN_<PLAN>_<INTERVAL>) already has that amount is kept; otherwise a new
+      plan is created (Razorpay plans cannot be edited; existing subscriptions keep theirs). Prints the plan ids as
+      the RAZORPAY_PLAN_* settings to give the api. Uses RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET (or _FILE).
   retention:run
       Drop the months of audit_log, asset_history and webhook_delivery past AUDIT_LOG_RETENTION_MONTHS (36) /
       ASSET_HISTORY_RETENTION_MONTHS (84) / WEBHOOK_DELIVERY_RETENTION_MONTHS (3) now, then remove each organisation's audit entries older than its own
@@ -530,6 +546,69 @@ ${USAGE}`);
       } finally {
         transport?.close();
         await db.onModuleDestroy();
+      }
+    }
+    case 'billing:razorpay-sync-plans': {
+      const { values } = parseArgs({
+        args: rest,
+        options: {
+          'starter-monthly': { type: 'string' },
+          'starter-yearly': { type: 'string' },
+          'pro-monthly': { type: 'string' },
+          'pro-yearly': { type: 'string' },
+          'dry-run': { type: 'boolean' },
+        },
+      });
+      let amounts;
+      try {
+        amounts = parsePlanAmounts(values as Record<string, string | undefined>);
+      } catch (err) {
+        console.error((err as Error).message);
+        return 2;
+      }
+      const config = loadConfig({
+        ...process.env,
+        APP_ROLE: 'api',
+        DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://unused@localhost/unused',
+        IDENTITY_DATABASE_URL:
+          process.env.IDENTITY_DATABASE_URL ?? 'postgres://unused@localhost/unused',
+      });
+      const keySecret = readSecret('RAZORPAY_KEY_SECRET');
+      if (!config.RAZORPAY_KEY_ID || !keySecret) {
+        console.error(
+          'RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET (or RAZORPAY_KEY_SECRET_FILE) are required',
+        );
+        return 2;
+      }
+      const api = new RazorpayApi({
+        baseUrl: config.RAZORPAY_API_BASE_URL,
+        keyId: config.RAZORPAY_KEY_ID,
+        keySecret,
+        policy: new OutboundPolicy(config.OUTBOUND_PRIVATE_ALLOWLIST),
+        timeoutMs: 15_000,
+      });
+      try {
+        const synced = await syncRazorpayPlans(
+          api,
+          amounts,
+          (plan, interval) => configuredPlanId(config, plan, interval),
+          { dryRun: values['dry-run'] === true },
+        );
+        for (const s of synced) {
+          console.log(
+            `${s.plan} ${s.interval}: ${s.amount} paise INR -> ${s.id} (${s.created ? 'created' : 'kept'})`,
+          );
+        }
+        console.log('\nSettings for the api (and docker-compose / the Cloud secrets):');
+        for (const s of synced) if (s.id.startsWith('plan_')) console.log(`${s.setting}=${s.id}`);
+        return 0;
+      } catch (err) {
+        console.error(
+          err instanceof RazorpayError
+            ? `Razorpay refused or could not be reached: ${err.status || 'no answer'} ${err.providerMessage}`
+            : `failed: ${(err as Error).message}`,
+        );
+        return 1;
       }
     }
     case 'retention:run': {

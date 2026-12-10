@@ -64,6 +64,10 @@ export const en: Catalogue = {
   'notification.webhook_endpoint.paused.body':
     'Events could not be delivered to {url} ({failures} failed attempts in a row; last error: {error}). Sending is paused. Fix the receiver, then resume it in Settings > Webhooks.',
 
+  'notification.plan.payment_failed.title': 'Payment of your {plan} plan failed',
+  'notification.plan.payment_failed.body':
+    'The card payment of the {plan} plan did not go through. The plan keeps working until {grace_ends_on}; after that the Free limits apply. Update the payment method in Razorpay (Settings > Plan and billing) or choose the plan again.',
+
   'notification.import.completed.title': 'Import finished',
   'notification.import.completed.body':
     'The import of {filename} finished: {created} created, {updated} updated, {failed} rows with errors.',

@@ -37,6 +37,7 @@ export {
   type PlanLimits,
 } from './plans.js';
 export {
+  assetsOverLimitSince,
   countActiveAssets,
   countLicenses,
   countUsers,
@@ -44,6 +45,8 @@ export {
   planFeatureProblem,
   planLimitProblem,
   planUsage,
+  softAssetLimit,
+  softLimitEndsAt,
   UPGRADE_URL,
   type PlanUsage,
 } from './plan-enforcement.js';

@@ -187,7 +187,10 @@ const PROBLEM_CODES = {
   // [M6-PLANS] ED-77, ED-78: plans, entitlements and self-service sign-up
   'plan-limit-reached': [[403], "The organisation's plan allows no more of this: active assets (retired, disposed and archived assets never count), login accounts or software licences. Nothing was created. Extension members: `limit_type` (`assets`, `users`, `licenses`), `limit`, `current`, `plan` and `upgrade_url`. Reading, exporting, checking in, retiring and archiving always work at the limit."],
   'plan-feature': [[403], "The organisation's plan does not include this module or feature (extension members `feature` and `plan`); for example limiting a person to a site needs Starter or higher."],
-  'checkout-unavailable': [[403], "Online checkout is not available: the organisation's plan is managed by its account manager (invoiced), or this server has no payment provider yet."],
+  'checkout-unavailable': [[403], "Online checkout is not available: the organisation's plan is managed by its account manager (invoiced), this server has no payment provider, or no price is set yet for the plan (\"Prices are not set yet\")."],
+  // [M6-RAZORPAY] ED-79: Razorpay payments
+  'payment-verification-failed': [[400], 'A payment (Razorpay Checkout\'s `razorpay_signature`) or a webhook (`X-Razorpay-Signature`) could not be verified: the subscription is not one this server created for the caller, the HMAC-SHA256 signature does not match, or Razorpay does not report it paid on the configured plan. Nothing was changed; the attempt is in the security log.'],
+  'payment-provider-error': [[502], 'The payment provider (Razorpay) could not be reached, did not answer in time, or refused the request. Nothing was changed.'],
   'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).'],
   'signup-password-required': [[403], 'The password a sign-up holds is used only once the holder of the link in the mail confirmed it (`POST /v1/signup/password`) or set a new one (`POST /v1/signup/password/new`): anybody can sign up with any email (ED-78, 2026-12-09).'],
   'signup-unfinished': [[403], 'The mobile sign-in got the email and password of a sign-up that is not finished yet (no login matched them; ED-78, 2026-12-09): the email is not confirmed or no organisation was created or joined. The phone cannot finish a sign-up.'],
@@ -4882,7 +4885,7 @@ S_.Me.required.push('mfa_policy');
     success: { 200: okResp(200, 'The funnel.', S('OperatorFunnel'), { replay: false }) },
   });
   const auditAction = S_.OperatorAuditEvent.properties.action;
-  auditAction.description = auditAction.description.replace('`operator.organisation.reactivate`;', '`operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78); recorded by the system: `operator.organisation.plan_checkout` (a card checkout), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler);');
+  auditAction.description = auditAction.description.replace('`operator.organisation.reactivate`;', '`operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler);');
 
   // ---- self-service sign-up (public), in two steps (ED-78 and its amendment of 2026-12-09)
   const SIGNUP_403 = { codes: ['signup-disabled'], text: 'Sign-up is switched off on this server.' };
@@ -5040,6 +5043,189 @@ S_.Me.required.push('mfa_policy');
   doc.tags.push({ name: 'Sign-up', description: 'Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, then after the email is verified create an organisation on the Free plan or join one that invited you; one Free organisation per person.' });
 }
 // [M6-PLANS] END
+
+// [M6-RAZORPAY] BEGIN Razorpay payments (M6-BILL-01, M6-BILL-03; plan decision 33, ED-79): card plans through Razorpay
+// subscriptions and Razorpay Checkout, the server-side verification of a payment, the signed webhook, cancelling a
+// subscription, the invoices, the soft asset limit of paid card plans, and the operator's read-only view.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[M6-RAZORPAY] no operation ${id}`);
+  };
+  const CARD_PLAN = en(['starter', 'pro']);
+  const INTERVAL = en(['monthly', 'yearly'], { description: 'How often the plan is paid. Default `monthly`.' });
+  const PAY_ID = str({ pattern: '^pay_[A-Za-z0-9]{1,40}$', examples: ['pay_EXAMPLEonly0001'], description: '`razorpay_payment_id` from Razorpay Checkout\'s success handler.' });
+  const SUB_ID = str({ pattern: '^sub_[A-Za-z0-9]{1,40}$', examples: ['sub_EXAMPLEonly0001'], description: '`razorpay_subscription_id` from Razorpay Checkout\'s success handler (the `subscription_id` of the `checkout`).' });
+  const SIGNATURE = str({ pattern: '^[0-9a-fA-F]{64}$', examples: ['5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e'], description: '`razorpay_signature` from Razorpay Checkout: HMAC-SHA256 of `payment_id|subscription_id`, checked on the server (never trusted as such).' });
+  const PROVIDER_502 = { codes: ['payment-provider-error'], text: 'Razorpay could not be reached or refused the request. Nothing was changed; try again.' };
+  const VERIFY_400 = { codes: ['bad-request', 'payment-verification-failed'], text: 'Malformed body, or the payment could not be verified (`payment-verification-failed`: not this organisation\'s subscription, a signature that does not match, not paid on the configured plan).' };
+
+  S_.PlanPrice = obj({
+    amount: int({ minimum: 1, examples: [100], description: 'In minor units (paise for INR).' }),
+    currency: str({ pattern: '^[A-Z]{3}$', examples: ['INR'] }),
+  }, ['amount', 'currency'], { description: 'A price as the payment provider holds it (the Razorpay plan of the card plan and interval).' });
+  S_.PlanOfferPrices = obj({
+    monthly: nref('PlanPrice'),
+    yearly: nref('PlanPrice'),
+  }, ['monthly', 'yearly'], { description: 'The price per interval; `null` = no price is set yet (founder decision F-23: prices come only from the Razorpay plans the operator configured), and that interval cannot be bought ("Prices are not set yet").' });
+  S_.PlanOffer.properties.prices = { oneOf: [S('PlanOfferPrices'), { type: 'null' }], description: 'Card plans (Starter, Pro): the prices of the payment provider. `null` for Free and Enterprise.' };
+  S_.PlanOffer.required.push('prices');
+
+  S_.ProviderCheckout = obj({
+    provider: en(['razorpay']),
+    key_id: str({ pattern: '^rzp_[A-Za-z0-9_]{6,60}$', examples: ['rzp_EXAMPLEonlyKeyId'], description: 'Razorpay\'s PUBLIC key id (the `key` option of Razorpay Checkout). The key secret never leaves the server.' }),
+    subscription_id: SUB_ID,
+    plan: CARD_PLAN,
+    interval: INTERVAL,
+    name: str({ examples: ['Asset Tracker'], description: 'What Razorpay Checkout shows as the merchant.' }),
+    description: str({ examples: ['Starter plan, monthly'] }),
+    prefill: obj({ name: nstr({ examples: ['Maria Lopez'] }), email: nstr({ examples: ['maria.lopez@example.org'] }) }, ['name', 'email']),
+    notes: { type: 'object', additionalProperties: str({ maxLength: 256 }), description: 'Notes recorded on the subscription (our checkout id, the plan; the organisation or sign-up). The server never relies on them alone: it looks the subscription up in its own records.', examples: [{ checkout_id: '0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f', plan: 'starter', interval: 'monthly' }] },
+  }, ['provider', 'key_id', 'subscription_id', 'plan', 'interval', 'name', 'description', 'prefill', 'notes'], { description: 'What the page needs to open Razorpay Checkout (checkout.js from checkout.razorpay.com) for a subscription. After a successful payment the page sends Razorpay\'s three values to the confirming operation; the plan changes only once the server verified them (or a signed webhook arrived).' });
+  S_.CardSubscription = obj({
+    provider: en(['razorpay']),
+    subscription_id: SUB_ID,
+    status: en(['created', 'authenticated', 'active', 'pending', 'halted', 'cancelled', 'completed', 'expired', 'paused'], { description: 'Razorpay\'s status of the subscription.' }),
+    plan: CARD_PLAN,
+    interval: INTERVAL,
+    payment_state: en(['paid', 'payment_failed', 'cancelled'], { description: '`paid`; `payment_failed`: a renewal payment failed, the plan works until the grace ends (`contract.grace_ends_on`), update the payment method at `update_payment_url`; `cancelled`: the subscription ended.' }),
+    current_period_end: ndate({ description: 'The end of the period paid for.' }),
+    renews_on: ndate({ description: 'The next renewal (charged automatically); `null` when the subscription ends at the period end or has ended.' }),
+    cancel_at_period_end: bool({ description: 'Cancel subscription was chosen: the plan stays until `current_period_end`, then the grace, then Free.' }),
+    update_payment_url: nstr({ examples: ['https://rzp.io/i/EXAMPLEonly'], description: 'Razorpay\'s page to authorise a new payment method after a failed payment; `null` otherwise.' }),
+  }, ['provider', 'subscription_id', 'status', 'plan', 'interval', 'payment_state', 'current_period_end', 'renews_on', 'cancel_at_period_end', 'update_payment_url'], { description: 'The card subscription behind a plan paid through Razorpay (Administrators only).' });
+  S_.PlanSoftLimit = obj({
+    assets_ceiling: int({ minimum: 0, examples: [600], description: 'Active assets allowed while the soft limit runs (`PLAN_SOFT_LIMIT_PERCENT`, 20 %, above the limit).' }),
+    over_since: dt({ description: 'When the organisation went over its active-asset limit.' }),
+    ends_at: dt({ description: 'From then on adding active assets is refused (`403 plan-limit-reached`) until the organisation is back under its limit or on a bigger plan (`PLAN_SOFT_LIMIT_DAYS`, 30 days).' }),
+  }, ['assets_ceiling', 'over_since', 'ends_at'], { description: 'The soft asset limit of a paid card plan (Starter or Pro paid by card, ED-79) while the organisation is over its active-asset limit.' });
+  const plan = S_.OrganisationPlan;
+  plan.properties.payment_provider = en(['none', 'fake', 'razorpay'], { description: 'The payment provider of this server: `razorpay` (card plans through Razorpay Checkout), `fake` (development and tests: no payment), `none`.' });
+  plan.properties.subscription = { oneOf: [S('CardSubscription'), { type: 'null' }], description: 'The Razorpay subscription of a card plan; only for Administrators (`null` for everybody else and for plans not paid through Razorpay).' };
+  plan.properties.soft_limit = { oneOf: [S('PlanSoftLimit'), { type: 'null' }], description: '`null` unless a paid card plan is over its active-asset limit (the soft limit runs, ED-79).' };
+  plan.properties.checkout = { ...S('ProviderCheckout'), description: 'Only in the answer of `POST /v1/plan/checkout` with Razorpay: open Razorpay Checkout with it; the plan is not changed yet.' };
+  plan.required.push('payment_provider', 'subscription', 'soft_limit');
+  const warnings = plan.properties.warnings;
+  warnings.items.enum.splice(2, 0, 'assets_over_limit');
+  warnings.description = warnings.description.replace('`*_at_limit`: nothing more can be added;', '`*_at_limit`: nothing more can be added; `assets_over_limit`: a paid card plan over its limit while the soft limit runs (`soft_limit`);');
+  plan.properties.checkout_available.description = '`true` when `POST /v1/plan/checkout` can be used: a payment provider is set up and the plan is not invoiced. With Razorpay, an offer whose `prices` are `null` still cannot be bought ("Prices are not set yet").';
+  S_.PlanCheckout.properties.interval = INTERVAL;
+  S_.PlanCheckoutConfirm = obj({ razorpay_payment_id: PAY_ID, razorpay_subscription_id: SUB_ID, razorpay_signature: SIGNATURE }, ['razorpay_payment_id', 'razorpay_subscription_id', 'razorpay_signature'], { additionalProperties: false });
+  S_.PlanInvoice = obj({
+    id: str({ examples: ['inv_EXAMPLEonly0001'] }),
+    subscription_id: { ...SUB_ID, type: ['string', 'null'] },
+    status: str({ examples: ['paid'], description: 'Razorpay\'s invoice status (`paid`, `issued`, `partially_paid`, `cancelled`, `expired`...).' }),
+    amount: int({ minimum: 0, examples: [100], description: 'Minor units (paise).' }),
+    amount_paid: { type: ['integer', 'null'], minimum: 0, examples: [100] },
+    currency: str({ examples: ['INR'] }),
+    issued_at: ndt(),
+    paid_at: ndt(),
+    period_start: ndate(),
+    period_end: ndate(),
+    url: nstr({ examples: ['https://rzp.io/i/EXAMPLEonly'], description: 'Razorpay\'s hosted invoice (receipt) page.' }),
+  }, ['id', 'subscription_id', 'status', 'amount', 'amount_paid', 'currency', 'issued_at', 'paid_at', 'period_start', 'period_end', 'url']);
+  S_.PlanInvoiceList = obj({ data: arr(S('PlanInvoice')) }, ['data']);
+  S_.PaymentRequired = obj({
+    status: en(['payment_required']),
+    checkout: S('ProviderCheckout'),
+  }, ['status', 'checkout'], { description: 'Pay at Razorpay first: open Razorpay Checkout with `checkout`, then send the same request again with Razorpay\'s `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`. Nothing was created yet.' });
+  for (const name of ['SignupCheckout', 'NewOrganisationCreate']) {
+    Object.assign(S_[name].properties, {
+      interval: INTERVAL,
+      razorpay_payment_id: PAY_ID,
+      razorpay_subscription_id: SUB_ID,
+      razorpay_signature: SIGNATURE,
+    });
+  }
+  S_.OperatorPlanSubscription = obj({
+    provider: en(['razorpay']),
+    subscription_id: SUB_ID,
+    status: S_.CardSubscription.properties.status,
+    plan: CARD_PLAN,
+    interval: INTERVAL,
+    verified_at: ndt({ description: 'When a payment of it was verified (checkout signature or signed webhook).' }),
+    current_period_end: ndt(),
+    cancel_at_period_end: bool(),
+    payment_failed_at: ndt(),
+    created_at: dt(),
+  }, ['provider', 'subscription_id', 'status', 'plan', 'interval', 'verified_at', 'current_period_end', 'cancel_at_period_end', 'payment_failed_at', 'created_at'], { description: 'Read-only: the organisation\'s newest Razorpay subscription (ED-79). Change or refund it on the Razorpay dashboard.' });
+  S_.OperatorPlanDetail.properties.subscription = { oneOf: [S('OperatorPlanSubscription'), { type: 'null' }], description: 'The organisation\'s newest Razorpay subscription; `null` when it never paid by card through Razorpay.' };
+  S_.OperatorPlanDetail.required.push('subscription');
+
+  // ---- the plan page
+  const checkout = opById('checkoutOrganisationPlan');
+  checkout.summary = 'Move to a paid plan by card';
+  checkout.description = 'Starts paying for Starter or Pro (`interval` monthly or yearly). **Razorpay** (`payment_provider: razorpay`, plan decision 33, ED-79): creates a Razorpay subscription for this organisation and answers the plan, unchanged, with `checkout`: open Razorpay Checkout with it, then send Razorpay\'s three values to `POST /v1/plan/checkout/confirm`; the plan changes only once the payment is verified there (or Razorpay\'s signed webhook arrives). A plan and interval without a price (`prices` `null`) answers `403 checkout-unavailable` ("Prices are not set yet"). **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid: the old one is cancelled at once, with no proration (the unused days of the old period are not refunded). **The fake provider** (development and tests only; refused when `NODE_ENV=production`) changes the plan at once without any payment. Without a provider it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`) and counted in the sign-up funnel (`checkout_completed`).';
+  checkout.responses['403'] = specificProblem('403', ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'checkout-unavailable'], 'No `organisation:manage`, or no checkout here (`checkout-unavailable`: invoiced plan, no payment provider, or no price set for the plan).');
+  checkout.responses['502'] = specificProblem('502', PROVIDER_502.codes, PROVIDER_502.text);
+  checkout.responses['200'].description = 'The organisation\'s plan: changed (the fake provider), or unchanged with `checkout` (Razorpay: pay first).';
+
+  addOp('/v1/plan/checkout/confirm', 'post', {
+    tag: 'Organisation', id: 'confirmOrganisationPlanCheckout', summary: 'Confirm a Razorpay payment and change the plan', perm: 'organisation:manage', hasId: false, idem: 'none', conflict: false,
+    description: 'After Razorpay Checkout\'s success handler: the server checks that the subscription is the one it created for THIS organisation (another organisation\'s id is refused like a bad signature), that `razorpay_signature` is Razorpay\'s HMAC-SHA256 of `razorpay_payment_id|subscription_id` under the key secret (constant time), and that Razorpay reports the subscription `authenticated` or `active` on the configured plan; then the plan changes (Starter or Pro, paid by `card`), audited in the organisation audit log (`plan.changed`) and the operator audit log (`operator.organisation.plan_checkout`). A replaced subscription (Change plan) is cancelled at Razorpay. Sending the same values again changes nothing. Every refusal is written to the security log.',
+    body: jsonBody(S('PlanCheckoutConfirm'), true, { razorpay_payment_id: 'pay_EXAMPLEonly0001', razorpay_subscription_id: 'sub_EXAMPLEonly0001', razorpay_signature: '5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e' }),
+    problems: { 400: VERIFY_400, 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'checkout-unavailable'], text: 'No `organisation:manage`, or this server does not use Razorpay (`checkout-unavailable`).' }, 502: PROVIDER_502 },
+    success: { 200: okResp(200, 'The organisation\'s plan, changed.', S('OrganisationPlan'), { replay: false }) },
+  });
+  addOp('/v1/plan/subscription/cancel', 'post', {
+    tag: 'Organisation', id: 'cancelOrganisationSubscription', summary: 'Cancel the card subscription at the end of the period', perm: 'organisation:manage', hasId: false, idem: 'none',
+    description: 'Cancels the organisation\'s Razorpay subscription at the end of the period paid for (Razorpay `cancel_at_cycle_end`): nothing more is charged, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again before the end starts a new subscription.',
+    problems: { 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive'], text: 'No `organisation:manage`.' }, 404: { codes: ['not-found'], text: 'This server does not use Razorpay.' }, 409: { codes: ['conflict'], text: 'No card subscription to cancel, or it is already cancelled at the period end.' }, 502: PROVIDER_502 },
+    success: { 200: okResp(200, 'The organisation\'s plan (`subscription.cancel_at_period_end` is `true`).', S('OrganisationPlan'), { replay: false }) },
+  });
+  addOp('/v1/plan/invoices', 'get', {
+    tag: 'Organisation', id: 'listOrganisationInvoices', summary: 'The card plan\'s invoices (receipts)', perm: 'organisation:manage', hasId: false,
+    description: 'The invoices Razorpay made for the organisation\'s subscriptions (newest first, the last 10 subscriptions), each with a link to Razorpay\'s hosted invoice page. Empty without Razorpay. GST invoices are Razorpay\'s (the product never makes invoices, ED-77).',
+    problems: { 502: PROVIDER_502 },
+    success: { 200: okResp(200, 'The invoices.', S('PlanInvoiceList'), { replay: false }) },
+  });
+
+  // ---- the webhook
+  doc.tags.push({ name: 'Billing', description: 'The payment provider\'s webhook (Razorpay, ED-79). Called by Razorpay, never by clients.' });
+  S_.RazorpayWebhookEvent = obj({
+    entity: str({ examples: ['event'] }),
+    account_id: str({ examples: ['acc_EXAMPLEonly0001'] }),
+    event: str({ examples: ['subscription.charged'], description: 'Acted on: `subscription.authenticated`, `.activated`, `.charged`, `.pending`, `.halted`, `.cancelled`, `.completed`, `.paused`, `.resumed`, `.updated`, `payment.failed`. Others are acknowledged and ignored.' }),
+    contains: arr(str(), { examples: [['subscription', 'payment']] }),
+    payload: { type: 'object', description: 'Razorpay\'s entities (`subscription.entity`, `payment.entity`). Only the subscription id is taken from it: the state applied is fetched from Razorpay.', additionalProperties: true, examples: [{ subscription: { entity: { id: 'sub_EXAMPLEonly0001', status: 'active' } } }] },
+    created_at: int({ examples: [1765359000] }),
+  }, ['event', 'payload'], { description: 'A Razorpay webhook event (razorpay.com/docs/webhooks).', additionalProperties: true });
+  S_.RazorpayWebhookReceived = obj({
+    received: bool({ const: true }),
+    outcome: str({ examples: ['activated'], description: 'What was done: `activated`, `grace`, `unchanged`, `duplicate` (an event id already received), `unknown_subscription`, `ignored`, ...' }),
+  }, ['received', 'outcome']);
+  addOp('/v1/billing/razorpay/webhook', 'post', {
+    tag: 'Billing', id: 'receiveRazorpayWebhook', summary: 'Razorpay webhook', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    params: [
+      { name: 'X-Razorpay-Signature', in: 'header', required: true, description: 'Hex HMAC-SHA256 of the raw body under the webhook secret (`RAZORPAY_WEBHOOK_SECRET`), checked in constant time before anything is read.', schema: str({ pattern: '^[0-9a-fA-F]{64}$' }) },
+      { name: 'X-Razorpay-Event-Id', in: 'header', required: false, description: 'Razorpay\'s event id: each is acted on once (a replay or a second delivery answers `200` with `outcome: duplicate`).', schema: str({ maxLength: 100 }) },
+    ],
+    description: '**Public, called by Razorpay only** (ED-79): no session, API key, CSRF token or Idempotency-Key; the signature is the credential. A bad or missing signature is `400 payment-verification-failed` (security log). The event id is recorded once (`identity.billing_event`, no payload kept). For a subscription this server created, the subscription is FETCHED from Razorpay and its current state applied to the organisation\'s plan, so late, repeated and out-of-order events are harmless: `active` (activated, charged, recovered after a failed payment) = the plan paid by card; `pending` or `halted` (a renewal payment failed) = the plan keeps working through the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Administrators are notified (`plan.payment_failed`); `cancelled`, `completed`, `expired` = the plan works until the end of the period paid for, then the grace, then Free. Every change is audited in the organisation and operator audit logs. Unknown subscriptions and other events are acknowledged and ignored. Razorpay could not be reached: `502`, nothing recorded, Razorpay delivers again. `404` when this server does not use Razorpay.',
+    body: jsonBody(S('RazorpayWebhookEvent'), true, { entity: 'event', account_id: 'acc_EXAMPLEonly0001', event: 'subscription.charged', contains: ['subscription', 'payment'], payload: { subscription: { entity: { id: 'sub_EXAMPLEonly0001', status: 'active' } } }, created_at: 1765359000 }),
+    problems: { 400: { codes: ['bad-request', 'payment-verification-failed'], text: 'No or a bad signature (`payment-verification-failed`), or not JSON.' }, 404: { codes: ['not-found'], text: 'This server does not use Razorpay.' }, 502: PROVIDER_502 },
+    success: { 200: okResp(200, 'Received (acted on, or acknowledged and ignored).', S('RazorpayWebhookReceived'), { replay: false }) },
+  });
+  delete doc.paths['/v1/billing/razorpay/webhook'].post.responses['422'];
+
+  // ---- paid creation in sign-up and in the app: pay first with Razorpay
+  const PAYMENT_REQUIRED = { description: 'Razorpay: pay first. Nothing was created; open Razorpay Checkout with `checkout`, then repeat the request with Razorpay\'s three values.', headers: { 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('PaymentRequired') } } };
+  const PAY_TEXT = ' **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up\'s subscription, Razorpay\'s signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly.';
+  const signupCheckout = opById('checkoutSignup');
+  signupCheckout.summary = 'Create your organisation on a paid plan';
+  signupCheckout.description = 'Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment.' + PAY_TEXT + ' Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.';
+  signupCheckout.responses['202'] = PAYMENT_REQUIRED;
+  signupCheckout.responses['400'] = specificProblem('400', ['bad-request', 'payment-verification-failed'], 'Malformed body, or the payment could not be verified (`payment-verification-failed`).');
+  signupCheckout.responses['502'] = specificProblem('502', PROVIDER_502.codes, PROVIDER_502.text);
+  const inApp = opById('createNewOrganisation');
+  inApp.description = inApp.description.replace('on Free, or on a paid plan through the placeholder checkout.', 'on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once).' + PAY_TEXT.replace('for this sign-up', 'for this person'));
+  inApp.responses['202'] = PAYMENT_REQUIRED;
+  inApp.responses['400'] = specificProblem('400', ['bad-request', 'payment-verification-failed'], 'Malformed body, or the payment could not be verified (`payment-verification-failed`).');
+  inApp.responses['502'] = specificProblem('502', PROVIDER_502.codes, PROVIDER_502.text);
+  S_.NewOrganisationCreate.properties.plan.description = 'Default `free`. `starter` / `pro`: a paid plan (Razorpay: pay first, `202`; the fake provider in development and tests: at once; `403 checkout-unavailable` without a provider).';
+
+  doc.info.description += '\n\n## Paying by card: Razorpay (ED-79)\nStarter and Pro are paid by card, UPI or net banking through Razorpay subscriptions (monthly or yearly, renewed automatically). `POST /v1/plan/checkout` answers a `checkout` for Razorpay Checkout; after the payment, `POST /v1/plan/checkout/confirm` (or Razorpay\'s signed webhook) changes the plan; the browser\'s word is never enough. A failed renewal keeps the plan for a grace period (`BILLING_PAYMENT_GRACE_DAYS`, 7) and notifies the Administrators; after it, the Free limits apply. Over the active-asset limit, a Starter or Pro plan paid by card has a soft limit (`soft_limit`: 30 days, up to 20 % more) before adding is refused.';
+}
+// [M6-RAZORPAY] END
 
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
@@ -5286,7 +5472,10 @@ S_.Me.required.push('mfa_policy');
     // [M6-PLANS] ED-77, ED-78
     'plan-limit-reached': 'Retire, dispose of or archive assets you no longer use (they never count), or move to a bigger plan in Settings > Plan and billing (`upgrade_url`). For an invoiced plan ask your account manager.',
     'plan-feature': 'Move to a plan that includes the feature (Settings > Plan and billing), or leave the feature out of the request.',
-    'checkout-unavailable': 'Ask your account manager to change an invoiced plan; otherwise wait until online payment is available on this server.',
+    'checkout-unavailable': 'Ask your account manager to change an invoiced plan; otherwise wait until online payment (and the plan\'s price) is available on this server.',
+    // [M6-RAZORPAY] ED-79
+    'payment-verification-failed': 'Send exactly the three values Razorpay Checkout\'s success handler gave for the checkout this organisation (or sign-up) started; do not change them. If money was taken and the plan did not change, contact support with the payment id.',
+    'payment-provider-error': 'Try again in a minute. If it keeps failing, Razorpay may be down (status.razorpay.com) or the server\'s Razorpay keys or plan ids are wrong (an operator checks them).',
     'signup-disabled': "Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.",
     'signup-password-required': 'Enter the password you chose at sign-up (`POST /v1/signup/password`), or set a new one from the link (`POST /v1/signup/password/new`), then try again.',
     'signup-unfinished': 'Sign in on the web with the same email and password: confirm the email, then create your organisation or join one that invited you. Then sign in on the phone.',

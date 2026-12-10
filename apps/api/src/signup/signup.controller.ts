@@ -10,6 +10,7 @@ import {
   Public,
   SelfService,
 } from '../auth/index.js';
+import type { ProviderCheckout } from '../billing/index.js';
 import { ZodValidationPipe } from '../platform/index.js';
 import { SignupService } from './signup.service.js';
 
@@ -39,15 +40,57 @@ export const signupPasswordSchema = z.strictObject({
   password: z.string().min(1).max(1024),
 });
 export const signupJoinSchema = z.strictObject({ token, invitation_id: invitationId });
-export const signupCheckoutSchema = z.strictObject({
-  token,
-  plan: z.enum(['starter', 'pro']),
-  organisation_name: organisationName.optional(),
-});
-export const newOrganisationSchema = z.strictObject({
-  organisation_name: organisationName,
-  plan: z.enum(['free', 'starter', 'pro']).optional(),
-});
+/** Razorpay Checkout's three values after a successful payment (ED-79): all three or none. */
+const payment = {
+  interval: z.enum(['monthly', 'yearly']).optional(),
+  razorpay_payment_id: z
+    .string()
+    .regex(/^pay_[A-Za-z0-9]{1,40}$/)
+    .optional(),
+  razorpay_subscription_id: z
+    .string()
+    .regex(/^sub_[A-Za-z0-9]{1,40}$/)
+    .optional(),
+  razorpay_signature: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/)
+    .optional(),
+};
+const allOrNone = (v: {
+  razorpay_payment_id?: string;
+  razorpay_subscription_id?: string;
+  razorpay_signature?: string;
+}) => {
+  const n = [v.razorpay_payment_id, v.razorpay_subscription_id, v.razorpay_signature].filter(
+    (x) => x !== undefined,
+  ).length;
+  return n === 0 || n === 3;
+};
+const ALL_OR_NONE = {
+  message: 'Send razorpay_payment_id, razorpay_subscription_id and razorpay_signature together.',
+  path: ['razorpay_signature'],
+};
+export const signupCheckoutSchema = z
+  .strictObject({
+    token,
+    plan: z.enum(['starter', 'pro']),
+    organisation_name: organisationName.optional(),
+    ...payment,
+  })
+  .refine(allOrNone, ALL_OR_NONE);
+export const newOrganisationSchema = z
+  .strictObject({
+    organisation_name: organisationName,
+    plan: z.enum(['free', 'starter', 'pro']).optional(),
+    ...payment,
+  })
+  .refine(allOrNone, ALL_OR_NONE);
+
+/** `202`: pay at Razorpay first (ED-79). */
+function paymentRequired(reply: FastifyReply, checkout: ProviderCheckout) {
+  void reply.status(202);
+  return { status: 'payment_required' as const, checkout };
+}
 export const newOrganisationJoinSchema = z.strictObject({ invitation_id: invitationId });
 
 function withCookie(reply: FastifyReply, cookie: string | undefined): void {
@@ -176,7 +219,20 @@ export class SignupController {
       body.plan,
       body.organisation_name,
       client,
+      {
+        ...(body.interval ? { interval: body.interval } : {}),
+        ...(body.razorpay_payment_id && body.razorpay_subscription_id && body.razorpay_signature
+          ? {
+              payment: {
+                razorpay_payment_id: body.razorpay_payment_id,
+                razorpay_subscription_id: body.razorpay_subscription_id,
+                razorpay_signature: body.razorpay_signature,
+              },
+            }
+          : {}),
+      },
     );
+    if ('paymentRequired' in result) return paymentRequired(reply, result.paymentRequired);
     withCookie(reply, result.cookie);
     return result.body;
   }
@@ -211,6 +267,7 @@ export class NewOrganisationController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const result = await this.signups.createInApp(auth, body, client);
+    if ('paymentRequired' in result) return paymentRequired(reply, result.paymentRequired);
     withCookie(reply, result.cookie);
     return result.body;
   }

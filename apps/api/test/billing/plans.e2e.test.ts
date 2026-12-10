@@ -39,7 +39,12 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
   let source: EntitlementSource;
 
   beforeAll(async () => {
-    ({ app } = await startApp({ OPERATOR_DATABASE_URL: env.operatorUrl! }));
+    // the hard limit on every source: the soft limit of paid card plans (ED-79) is a payment policy on top of the
+    // one rule, tested in test/billing/razorpay.e2e.test.ts
+    ({ app } = await startApp({
+      OPERATOR_DATABASE_URL: env.operatorUrl!,
+      PLAN_SOFT_LIMIT_DAYS: '0',
+    }));
     tenancy = newTenancy();
     source = app.get(ENTITLEMENT_SOURCE);
     ({ op } = await signedInOperator(app, 'plans'));

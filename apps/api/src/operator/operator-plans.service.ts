@@ -48,6 +48,46 @@ const PLAN_SELECT = {
 } as const;
 
 const isoDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
+/** The newest Razorpay subscription of an organisation (ED-79), as the console shows it (read-only). */
+interface SubscriptionView {
+  subscription_id: string;
+  status: string;
+  plan_key: string;
+  billing_interval: string;
+  verified_at: Date | null;
+  current_end: Date | null;
+  cancel_at_period_end: boolean;
+  payment_failed_at: Date | null;
+  created_at: Date;
+}
+
+async function newestSubscription(trx: Tx, tenantId: string): Promise<SubscriptionView | null> {
+  const rows = await trx.$queryRaw<SubscriptionView[]>`
+    select subscription_id, status, plan_key, billing_interval, verified_at, current_end, cancel_at_period_end,
+           payment_failed_at, created_at
+      from identity.billing_subscription
+     where tenant_id = ${tenantId}::uuid
+     order by (verified_at is not null) desc, created_at desc
+     limit 1`;
+  return rows[0] ?? null;
+}
+
+function subscriptionDto(s: SubscriptionView | null) {
+  if (!s) return null;
+  return {
+    provider: 'razorpay' as const,
+    subscription_id: s.subscription_id,
+    status: s.status,
+    plan: s.plan_key,
+    interval: s.billing_interval,
+    verified_at: s.verified_at?.toISOString() ?? null,
+    current_period_end: s.current_end?.toISOString() ?? null,
+    cancel_at_period_end: s.cancel_at_period_end,
+    payment_failed_at: s.payment_failed_at?.toISOString() ?? null,
+    created_at: s.created_at.toISOString(),
+  };
+}
 const toDate = (s: string | null | undefined) => (s ? new Date(`${s}T00:00:00Z`) : null);
 
 /** The plan of an organisation as the operator list shows it (ED-77). */
@@ -106,7 +146,7 @@ export class OperatorPlansService {
     if (!found) throw problem.notFound('Organisation not found.');
   }
 
-  private detail(tenantId: string, row: FullPlanRow | null) {
+  private detail(tenantId: string, row: FullPlanRow | null, sub: SubscriptionView | null = null) {
     const e = this.resolve(tenantId, row);
     return {
       organisation_id: tenantId,
@@ -129,15 +169,22 @@ export class OperatorPlansService {
       },
       updated_at: row?.updated_at.toISOString() ?? null,
       updated_by: row?.updated_by ?? null,
+      subscription: subscriptionDto(sub),
     };
   }
 
   async get(tenantId: string) {
-    const row = await operatorTx(this.db, async (trx) => {
+    const { row, sub } = await operatorTx(this.db, async (trx) => {
       await this.directoryExists(trx, tenantId);
-      return trx.tenant_plan.findUnique({ where: { tenant_id: tenantId }, select: PLAN_SELECT });
+      return {
+        row: await trx.tenant_plan.findUnique({
+          where: { tenant_id: tenantId },
+          select: PLAN_SELECT,
+        }),
+        sub: await newestSubscription(trx, tenantId),
+      };
     });
-    return this.detail(tenantId, row);
+    return this.detail(tenantId, row, sub);
   }
 
   /** Field errors of a plan update the schema cannot see (combinations). */
@@ -230,7 +277,8 @@ export class OperatorPlansService {
       });
       void before;
       this.source.invalidate(tenantId);
-      return this.detail(tenantId, after);
+      const sub = await operatorTx(this.db, (trx) => newestSubscription(trx, tenantId));
+      return this.detail(tenantId, after, sub);
     } catch (err) {
       await this.audit
         .record({

@@ -654,7 +654,7 @@
                 "new-organisation"
               ]
             },
-            "description": "Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan through the placeholder checkout. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.",
+            "description": "Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"organisation_name\": \"Pine Ridge School\"\n}",
@@ -11174,7 +11174,7 @@
         },
         {
           "id": "0790d592-5129-44eb-a5aa-8cabe2c9cd68",
-          "name": "Move to a paid plan by card (placeholder checkout)",
+          "name": "Move to a paid plan by card",
           "request": {
             "method": "POST",
             "header": [
@@ -11194,7 +11194,7 @@
                 "checkout"
               ]
             },
-            "description": "**Placeholder until the payment provider is chosen (founder decision F-17, ED-77).** With the built-in fake provider (development and tests only; refused when `NODE_ENV=production`) the plan changes at once to Starter or Pro, paid by `card`, with no payment. With no provider (`PAYMENT_PROVIDER=none`, the production default) it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`, as the person who did it) and counted in the sign-up funnel (`checkout_completed`).\n\nRequires permission `organisation:manage`.",
+            "description": "Starts paying for Starter or Pro (`interval` monthly or yearly). **Razorpay** (`payment_provider: razorpay`, plan decision 33, ED-79): creates a Razorpay subscription for this organisation and answers the plan, unchanged, with `checkout`: open Razorpay Checkout with it, then send Razorpay's three values to `POST /v1/plan/checkout/confirm`; the plan changes only once the payment is verified there (or Razorpay's signed webhook arrives). A plan and interval without a price (`prices` `null`) answers `403 checkout-unavailable` (\"Prices are not set yet\"). **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid: the old one is cancelled at once, with no proration (the unused days of the old period are not refunded). **The fake provider** (development and tests only; refused when `NODE_ENV=production`) changes the plan at once without any payment. Without a provider it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`) and counted in the sign-up funnel (`checkout_completed`).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"plan\": \"starter\"\n}",
@@ -11204,6 +11204,85 @@
                 }
               }
             }
+          },
+          "response": []
+        },
+        {
+          "id": "3a835b60-5f40-4419-abcd-1184f67ac0dc",
+          "name": "Confirm a Razorpay payment and change the plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/plan/checkout/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "plan",
+                "checkout",
+                "confirm"
+              ]
+            },
+            "description": "After Razorpay Checkout's success handler: the server checks that the subscription is the one it created for THIS organisation (another organisation's id is refused like a bad signature), that `razorpay_signature` is Razorpay's HMAC-SHA256 of `razorpay_payment_id|subscription_id` under the key secret (constant time), and that Razorpay reports the subscription `authenticated` or `active` on the configured plan; then the plan changes (Starter or Pro, paid by `card`), audited in the organisation audit log (`plan.changed`) and the operator audit log (`operator.organisation.plan_checkout`). A replaced subscription (Change plan) is cancelled at Razorpay. Sending the same values again changes nothing. Every refusal is written to the security log.\n\nRequires permission `organisation:manage`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razorpay_payment_id\": \"pay_EXAMPLEonly0001\",\n  \"razorpay_subscription_id\": \"sub_EXAMPLEonly0001\",\n  \"razorpay_signature\": \"5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "6c115461-06d3-478d-a4e3-a694a46f38e8",
+          "name": "The card plan's invoices (receipts)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/plan/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "plan",
+                "invoices"
+              ]
+            },
+            "description": "The invoices Razorpay made for the organisation's subscriptions (newest first, the last 10 subscriptions), each with a link to Razorpay's hosted invoice page. Empty without Razorpay. GST invoices are Razorpay's (the product never makes invoices, ED-77).\n\nRequires permission `organisation:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "905c1842-8a87-4842-aa57-751560366857",
+          "name": "Cancel the card subscription at the end of the period",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/plan/subscription/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "plan",
+                "subscription",
+                "cancel"
+              ]
+            },
+            "description": "Cancels the organisation's Razorpay subscription at the end of the period paid for (Razorpay `cancel_at_cycle_end`): nothing more is charged, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again before the end starts a new subscription.\n\nRequires permission `organisation:manage`."
           },
           "response": []
         },
@@ -13410,7 +13489,7 @@
         },
         {
           "id": "41290151-aa62-4647-ad37-071a74394095",
-          "name": "Create your organisation on a paid plan (placeholder checkout)",
+          "name": "Create your organisation on a paid plan",
           "request": {
             "method": "POST",
             "header": [
@@ -13430,7 +13509,7 @@
                 "checkout"
               ]
             },
-            "description": "Public. **Placeholder until the payment provider is chosen (F-17, ED-77):** with the built-in fake provider (development and tests only) it creates the organisation on Starter or Pro paid by `card` without any payment, and signs the person in. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.",
+            "description": "Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\",\n  \"plan\": \"starter\",\n  \"organisation_name\": \"Pine Ridge School\"\n}",
@@ -13663,6 +13742,63 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Billing",
+      "description": "The payment provider's webhook (Razorpay, ED-79). Called by Razorpay, never by clients.",
+      "item": [
+        {
+          "id": "7cfffce1-806e-4f81-ad46-11597a0984a3",
+          "name": "Razorpay webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Razorpay-Signature",
+                "value": "",
+                "description": "Hex HMAC-SHA256 of the raw body under the webhook secret (`RAZORPAY_WEBHOOK_SECRET`), checked in constant time before anything is read.",
+                "disabled": false
+              },
+              {
+                "key": "X-Razorpay-Event-Id",
+                "value": "",
+                "description": "Razorpay's event id: each is acted on once (a replay or a second delivery answers `200` with `outcome: duplicate`).",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/billing/razorpay/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "billing",
+                "razorpay",
+                "webhook"
+              ]
+            },
+            "description": "**Public, called by Razorpay only** (ED-79): no session, API key, CSRF token or Idempotency-Key; the signature is the credential. A bad or missing signature is `400 payment-verification-failed` (security log). The event id is recorded once (`identity.billing_event`, no payload kept). For a subscription this server created, the subscription is FETCHED from Razorpay and its current state applied to the organisation's plan, so late, repeated and out-of-order events are harmless: `active` (activated, charged, recovered after a failed payment) = the plan paid by card; `pending` or `halted` (a renewal payment failed) = the plan keeps working through the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Administrators are notified (`plan.payment_failed`); `cancelled`, `completed`, `expired` = the plan works until the end of the period paid for, then the grace, then Free. Every change is audited in the organisation and operator audit logs. Unknown subscriptions and other events are acknowledged and ignored. Razorpay could not be reached: `502`, nothing recorded, Razorpay delivers again. `404` when this server does not use Razorpay.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entity\": \"event\",\n  \"account_id\": \"acc_EXAMPLEonly0001\",\n  \"event\": \"subscription.charged\",\n  \"contains\": [\n    \"subscription\",\n    \"payment\"\n  ],\n  \"payload\": {\n    \"subscription\": {\n      \"entity\": {\n        \"id\": \"sub_EXAMPLEonly0001\",\n        \"status\": \"active\"\n      }\n    }\n  },\n  \"created_at\": 1765359000\n}",
               "options": {
                 "raw": {
                   "language": "json"

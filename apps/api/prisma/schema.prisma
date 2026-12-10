@@ -2027,6 +2027,56 @@ model auth_throttle {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model billing_event {
+  event_id         String    @id
+  provider         String
+  event            String
+  subscription_id  String?
+  tenant_id        String?   @db.Uuid
+  outcome          String
+  event_created_at DateTime? @db.Timestamptz(6)
+  received_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([received_at(sort: Desc)], map: "billing_event_received_idx")
+  @@index([tenant_id], map: "billing_event_tenant_idx", where: raw("(tenant_id IS NOT NULL)"))
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model billing_subscription {
+  id                         String                 @id @db.Uuid
+  provider                   String
+  subscription_id            String                 @unique
+  tenant_id                  String?                @db.Uuid
+  signup_id                  String?                @db.Uuid
+  plan_key                   String
+  billing_interval           String
+  provider_plan_id           String
+  status                     String                 @default("created")
+  short_url                  String?
+  verified_at                DateTime?              @db.Timestamptz(6)
+  payment_id                 String?
+  current_start              DateTime?              @db.Timestamptz(6)
+  current_end                DateTime?              @db.Timestamptz(6)
+  cancel_at_period_end       Boolean                @default(false)
+  payment_failed_at          DateTime?              @db.Timestamptz(6)
+  replaces_id                String?                @db.Uuid
+  last_event_at              DateTime?              @db.Timestamptz(6)
+  created_by                 String?
+  created_at                 DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime               @default(now()) @db.Timestamptz(6)
+  billing_subscription       billing_subscription?  @relation("billing_subscriptionTobilling_subscription", fields: [replaces_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_billing_subscription billing_subscription[] @relation("billing_subscriptionTobilling_subscription")
+  tenant_directory           tenant_directory?      @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([signup_id], map: "billing_subscription_signup_idx", where: raw("(signup_id IS NOT NULL)"))
+  @@index([tenant_id, created_at(sort: Desc)], map: "billing_subscription_tenant_idx", where: raw("(tenant_id IS NOT NULL)"))
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model credential {
   tenant_id           String       @db.Uuid
   user_id             String       @db.Uuid
@@ -2383,15 +2433,16 @@ model tenant_api_limit {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model tenant_directory {
-  tenant_id        String            @id @db.Uuid
-  slug             String            @unique
-  status           String            @default("active")
-  cell             String            @default("us-1")
-  created_at       DateTime          @default(now()) @db.Timestamptz(6)
-  tenant_api_limit tenant_api_limit?
-  tenant           tenant            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  tenant_overview  tenant_overview?
-  tenant_plan      tenant_plan?
+  tenant_id            String                 @id @db.Uuid
+  slug                 String                 @unique
+  status               String                 @default("active")
+  cell                 String                 @default("us-1")
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  billing_subscription billing_subscription[]
+  tenant_api_limit     tenant_api_limit?
+  tenant               tenant                 @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tenant_overview      tenant_overview?
+  tenant_plan          tenant_plan?
 
   @@schema("identity")
 }

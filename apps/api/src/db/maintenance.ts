@@ -182,6 +182,9 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   'identity.free_org_approval': ['SELECT', 'INSERT'],
   'identity.signup_request': ['SELECT'],
   'identity.signup_funnel': ['SELECT'],
+  // M6-BILL-01 (ED-79, migration 0560): an organisation's Razorpay subscription and the webhook events (read only)
+  'identity.billing_subscription': ['SELECT'],
+  'identity.billing_event': ['SELECT'],
 };
 const OPERATOR_PRIVILEGES: RolePrivileges = {
   tables: OPERATOR_ROLE_PRIVILEGES,
@@ -227,6 +230,12 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     'identity.free_org_approval': ['SELECT', 'UPDATE'],
     'identity.signup_request': SIUD,
     'identity.signup_funnel': ['INSERT'],
+    // M6-BILL-01 (ED-79, migration 0560): Razorpay checkouts, their verification and the webhook write the
+    // subscriptions and the events received, and a plan change caused by Razorpay is written to the operator audit
+    // log (append-only, like the retention role's purge entry) in the same transaction as the plan row
+    'identity.billing_subscription': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.billing_event': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.operator_audit': ['INSERT'],
   },
   columns: { 'identity.tenant_directory': { UPDATE: ['status'] } },
 };
@@ -427,6 +436,9 @@ export const RETENTION_IDENTITY_TABLES = [
   'tenant_plan',
   'signup_request',
   'signup_funnel',
+  // M6-BILL-01 (ED-79): the organisation's Razorpay subscriptions and webhook events
+  'billing_subscription',
+  'billing_event',
 ] as const;
 
 /** Columns the retention role may update (DSAR anonymisation in place, and the directory's status). */

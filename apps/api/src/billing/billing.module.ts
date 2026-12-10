@@ -1,35 +1,44 @@
 import { Inject, Logger, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { AuthModule } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
-import { type AppConfig, planReminderDays } from '../config/env.js';
+import { type AppConfig, paymentProviderName, planReminderDays } from '../config/env.js';
+import { IdentityDb } from '../identity/index.js';
 import { JobHandlerRegistry } from '../jobs/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { BillingController } from './billing.controller.js';
+import { CardBillingService } from './card-billing.service.js';
 import { CONTRACT_CHECK_JOB, runContractCheck } from './contract-check.js';
 import { ControlPlaneMailer } from './control-plane-mailer.js';
 import { createPaymentProvider, PAYMENT_PROVIDER } from './payment-provider.js';
 import { PlanService } from './plan.service.js';
+import { RazorpayPaymentProvider } from './razorpay/razorpay-provider.js';
+import { RazorpayWebhookController } from './razorpay-webhook.controller.js';
 
 /**
- * Plans and billing (M6-BILL-01/02/04/05, ED-77): the organisation's plan page, the payment provider seam (the fake
- * provider in development and tests, none in production until F-17), the control-plane mailer, and the daily contract
- * job of the scheduler (`billing.contract-check`, on the operator role's pool: `OPERATOR_DATABASE_URL`; skipped and
- * logged without it). Needs (global) TenancyService, IdentityDb, the entitlement source and the mail transport; the
- * RateLimitService of the auth module.
+ * Plans and billing (M6-BILL-01/02/03/04/05, ED-77, ED-79): the organisation's plan page, the payment provider seam
+ * (Razorpay with `PAYMENT_PROVIDER=razorpay`, plan decision 33; the fake provider in development and tests; none
+ * otherwise), card subscriptions and Razorpay's webhook (`CardBillingService`), the control-plane mailer, and the daily
+ * contract job of the scheduler (`billing.contract-check`, on the operator role's pool: `OPERATOR_DATABASE_URL`;
+ * skipped and logged without it). Needs (global) TenancyService, IdentityDb, the entitlement source and the mail
+ * transport; the RateLimitService and SecurityLogService of the auth module.
  */
 @Module({
   imports: [AuthModule],
-  controllers: [BillingController],
+  controllers: [BillingController, RazorpayWebhookController],
   providers: [
     PlanService,
+    CardBillingService,
     ControlPlaneMailer,
     {
       provide: PAYMENT_PROVIDER,
-      inject: [APP_CONFIG],
-      useFactory: (config: AppConfig) => createPaymentProvider(config),
+      inject: [APP_CONFIG, IdentityDb],
+      useFactory: (config: AppConfig, identity: IdentityDb) =>
+        paymentProviderName(config) === 'razorpay'
+          ? new RazorpayPaymentProvider(config, identity)
+          : createPaymentProvider(config),
     },
   ],
-  exports: [PlanService, PAYMENT_PROVIDER, ControlPlaneMailer],
+  exports: [PlanService, CardBillingService, PAYMENT_PROVIDER, ControlPlaneMailer],
 })
 export class BillingModule implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BillingModule.name);

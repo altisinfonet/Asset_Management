@@ -40,6 +40,11 @@ export const REDACTED_LOG_FIELDS = [
   'cookie',
   'smtpUrl',
   'databaseUrl',
+  // ED-79: Razorpay's key secret, webhook secret and the Checkout's payment signature
+  'keySecret',
+  'key_secret',
+  'webhookSecret',
+  'razorpay_signature',
 ] as const;
 
 const NESTING = ['', '*.', '*.*.', '*.*.*.'];
@@ -48,6 +53,7 @@ export const redact: string[] = [
   'req.headers.authorization',
   'req.headers.cookie',
   'req.headers["x-api-key"]',
+  'req.headers["x-razorpay-signature"]',
   'res.headers["set-cookie"]',
   ...NESTING.flatMap((prefix) => REDACTED_LOG_FIELDS.map((field) => `${prefix}${field}`)),
 ];

@@ -151,7 +151,7 @@ The catalogue of codes (generated from the contract):
 
 <!-- problem-codes:start -->
 
-Generated from the root `x-problem-codes` of the contract: **69 codes**. Branch on `code`, not on the title; the set grows over time.
+Generated from the root `x-problem-codes` of the contract: **71 codes**. Branch on `code`, not on the title; the set grows over time.
 
 | Status    | Code                             | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -161,6 +161,7 @@ Generated from the root `x-problem-codes` of the contract: **69 codes**. Branch 
 | 400       | `invalid-client`                 | Mobile sign-in: unknown `client_id`, or a `redirect_uri` the client did not register.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | 400       | `invalid-cursor`                 | The cursor is not valid for this list: it is garbled, or it was issued for a different sort or filter. Start again without a cursor.                                                                                                                                                                                                                                                                                                                                                                           |
 | 400       | `invalid-grant`                  | Mobile token endpoint: the authorization code or refresh token is unknown, expired or already used, or the PKCE verifier, client, redirect URI or device does not match. Sign in again.                                                                                                                                                                                                                                                                                                                        |
+| 400       | `payment-verification-failed`    | A payment (Razorpay Checkout's `razorpay_signature`) or a webhook (`X-Razorpay-Signature`) could not be verified: the subscription is not one this server created for the caller, the HMAC-SHA256 signature does not match, or Razorpay does not report it paid on the configured plan. Nothing was changed; the attempt is in the security log.                                                                                                                                                               |
 | 401       | `access-token-expired`           | The mobile access token has expired; refresh it with `POST /v1/auth/mobile/token` (`grant_type=refresh_token`) and retry.                                                                                                                                                                                                                                                                                                                                                                                      |
 | 401       | `device-signed-out`              | The mobile sign-in behind the token ended: signed out, revoked (Security page or an administrator), expired, or the account was disabled. Delete the stored tokens and sign in again.                                                                                                                                                                                                                                                                                                                          |
 | 401       | `invalid-credentials`            | Wrong email or password. Never reveals which one, or whether the account exists.                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -169,7 +170,7 @@ Generated from the root `x-problem-codes` of the contract: **69 codes**. Branch 
 | 401       | `refresh-token-reused`           | A refresh token was presented again after it had been used (replay). The whole sign-in of that device was revoked; sign in again.                                                                                                                                                                                                                                                                                                                                                                              |
 | 401       | `session-expired`                | The session hit its idle or absolute timeout, or was revoked; sign in again.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 401       | `unauthorized`                   | No credential, or the credential is not valid (generic).                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| 403       | `checkout-unavailable`           | Online checkout is not available: the organisation's plan is managed by its account manager (invoiced), or this server has no payment provider yet.                                                                                                                                                                                                                                                                                                                                                            |
+| 403       | `checkout-unavailable`           | Online checkout is not available: the organisation's plan is managed by its account manager (invoiced), this server has no payment provider, or no price is set yet for the plan ("Prices are not set yet").                                                                                                                                                                                                                                                                                                   |
 | 403       | `csrf-invalid`                   | A cookie-authenticated mutation is missing a valid X-CSRF-Token.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | 403       | `forbidden`                      | Authenticated, but the principal lacks the required permission (or the request needs a browser session).                                                                                                                                                                                                                                                                                                                                                                                                       |
 | 403       | `mfa-enrolment-required`         | The tenant requires MFA and the user has not enrolled; only enrolment endpoints and logout work until then.                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -223,6 +224,7 @@ Generated from the root `x-problem-codes` of the contract: **69 codes**. Branch 
 | 429       | `import-quota-exceeded`          | The organisation already runs the maximum number of imports at once; retry after the time in `Retry-After`.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 429       | `too-many-requests`              | Rate limit exceeded: the organisation's API keys used up this minute (ED-75), or a throttle (sign-in, scan lookups). Wait `Retry-After` seconds.                                                                                                                                                                                                                                                                                                                                                               |
 | 500       | `internal`                       | Unexpected server error; quote request_id.                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 502       | `payment-provider-error`         | The payment provider (Razorpay) could not be reached, did not answer in time, or refused the request. Nothing was changed.                                                                                                                                                                                                                                                                                                                                                                                     |
 | 503       | `unavailable`                    | A dependency is down or the service is starting.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 <!-- problem-codes:end -->
@@ -402,7 +404,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **321 operations on 232 paths in 34 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **325 operations on 236 paths in 35 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -843,20 +845,23 @@ Append-only audit log.
 
 The organisation's own name and currency, and its first-run set-up guide with the activation events of the beta metrics (M4-TOPS-03, ED-60). Administrators only (`organisation:manage`).
 
-| Method | Path                             | Permission            | Requires | Purpose                                            |
-| ------ | -------------------------------- | --------------------- | -------- | -------------------------------------------------- |
-| GET    | `/v1/data-exports`               | `organisation:manage` | -        | The organisation's data exports                    |
-| POST   | `/v1/data-exports`               | `organisation:manage` | -        | Export all of the organisation's data              |
-| GET    | `/v1/data-exports/{id}`          | `organisation:manage` | -        | Get a data export                                  |
-| POST   | `/v1/data-exports/{id}/download` | `organisation:manage` | -        | A download link for a data export                  |
-| GET    | `/v1/onboarding`                 | `organisation:manage` | -        | The set-up guide and the activation events         |
-| POST   | `/v1/onboarding/dismiss`         | `organisation:manage` | -        | Hide the set-up guide                              |
-| POST   | `/v1/onboarding/start`           | `organisation:manage` | -        | Open the set-up guide                              |
-| PUT    | `/v1/onboarding/steps/{step}`    | `organisation:manage` | -        | Mark a set-up step done, skipped or pending        |
-| GET    | `/v1/plan`                       | signed in             | -        | The organisation's plan, usage and limits          |
-| POST   | `/v1/plan/checkout`              | `organisation:manage` | -        | Move to a paid plan by card (placeholder checkout) |
-| GET    | `/v1/settings/organisation`      | `organisation:manage` | -        | Get the organisation's name and currency           |
-| PUT    | `/v1/settings/organisation`      | `organisation:manage` | If-Match | Change the organisation's name and currency        |
+| Method | Path                             | Permission            | Requires | Purpose                                               |
+| ------ | -------------------------------- | --------------------- | -------- | ----------------------------------------------------- |
+| GET    | `/v1/data-exports`               | `organisation:manage` | -        | The organisation's data exports                       |
+| POST   | `/v1/data-exports`               | `organisation:manage` | -        | Export all of the organisation's data                 |
+| GET    | `/v1/data-exports/{id}`          | `organisation:manage` | -        | Get a data export                                     |
+| POST   | `/v1/data-exports/{id}/download` | `organisation:manage` | -        | A download link for a data export                     |
+| GET    | `/v1/onboarding`                 | `organisation:manage` | -        | The set-up guide and the activation events            |
+| POST   | `/v1/onboarding/dismiss`         | `organisation:manage` | -        | Hide the set-up guide                                 |
+| POST   | `/v1/onboarding/start`           | `organisation:manage` | -        | Open the set-up guide                                 |
+| PUT    | `/v1/onboarding/steps/{step}`    | `organisation:manage` | -        | Mark a set-up step done, skipped or pending           |
+| GET    | `/v1/plan`                       | signed in             | -        | The organisation's plan, usage and limits             |
+| POST   | `/v1/plan/checkout`              | `organisation:manage` | -        | Move to a paid plan by card                           |
+| POST   | `/v1/plan/checkout/confirm`      | `organisation:manage` | -        | Confirm a Razorpay payment and change the plan        |
+| GET    | `/v1/plan/invoices`              | `organisation:manage` | -        | The card plan's invoices (receipts)                   |
+| POST   | `/v1/plan/subscription/cancel`   | `organisation:manage` | -        | Cancel the card subscription at the end of the period |
+| GET    | `/v1/settings/organisation`      | `organisation:manage` | -        | Get the organisation's name and currency              |
+| PUT    | `/v1/settings/organisation`      | `organisation:manage` | If-Match | Change the organisation's name and currency           |
 
 ### Operator
 
@@ -957,17 +962,25 @@ Outgoing webhooks (M5-HOOK, ED-74): endpoints that receive events (an asset was 
 
 Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, then after the email is verified create an organisation on the Free plan or join one that invited you; one Free organisation per person.
 
-| Method | Path                      | Permission | Requires | Purpose                                                        |
-| ------ | ------------------------- | ---------- | -------- | -------------------------------------------------------------- |
-| GET    | `/v1/signup`              | public     | -        | Whether sign-up is open, and a form token                      |
-| POST   | `/v1/signup`              | public     | -        | Sign up with your own details (the email is verified first)    |
-| POST   | `/v1/signup/checkout`     | public     | -        | Create your organisation on a paid plan (placeholder checkout) |
-| POST   | `/v1/signup/join`         | public     | -        | Join an organisation that invited you                          |
-| POST   | `/v1/signup/organisation` | public     | -        | Create your organisation (Free)                                |
-| POST   | `/v1/signup/password`     | public     | -        | Confirm the password you chose at sign-up                      |
-| POST   | `/v1/signup/password/new` | public     | -        | Set a new password for your sign-up                            |
-| POST   | `/v1/signup/resend`       | public     | -        | Send the link again                                            |
-| POST   | `/v1/signup/verify`       | public     | -        | Verify the email: the second step                              |
+| Method | Path                      | Permission | Requires | Purpose                                                     |
+| ------ | ------------------------- | ---------- | -------- | ----------------------------------------------------------- |
+| GET    | `/v1/signup`              | public     | -        | Whether sign-up is open, and a form token                   |
+| POST   | `/v1/signup`              | public     | -        | Sign up with your own details (the email is verified first) |
+| POST   | `/v1/signup/checkout`     | public     | -        | Create your organisation on a paid plan                     |
+| POST   | `/v1/signup/join`         | public     | -        | Join an organisation that invited you                       |
+| POST   | `/v1/signup/organisation` | public     | -        | Create your organisation (Free)                             |
+| POST   | `/v1/signup/password`     | public     | -        | Confirm the password you chose at sign-up                   |
+| POST   | `/v1/signup/password/new` | public     | -        | Set a new password for your sign-up                         |
+| POST   | `/v1/signup/resend`       | public     | -        | Send the link again                                         |
+| POST   | `/v1/signup/verify`       | public     | -        | Verify the email: the second step                           |
+
+### Billing
+
+The payment provider's webhook (Razorpay, ED-79). Called by Razorpay, never by clients.
+
+| Method | Path                           | Permission | Requires | Purpose          |
+| ------ | ------------------------------ | ---------- | -------- | ---------------- |
+| POST   | `/v1/billing/razorpay/webhook` | public     | -        | Razorpay webhook |
 
 <!-- api-catalogue:end -->
 

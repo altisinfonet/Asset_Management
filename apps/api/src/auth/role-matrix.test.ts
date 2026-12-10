@@ -84,6 +84,8 @@ describe('contract coverage', () => {
         'createSignupOrganisation',
         'joinSignupInvitation',
         'checkoutSignup',
+        // ED-79: Razorpay's webhook (the signature over the raw body is the credential)
+        'receiveRazorpayWebhook',
       ].sort(),
     );
   });

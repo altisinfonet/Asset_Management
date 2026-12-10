@@ -59,6 +59,9 @@ export const PROBLEM_CATALOG = {
   'plan-limit-reached': { status: 403, title: 'Plan limit reached' },
   'plan-feature': { status: 403, title: 'Not included in the plan' },
   'checkout-unavailable': { status: 403, title: 'Checkout not available' },
+  // Razorpay payments (M6-BILL-01, ED-79): a payment or webhook signature that does not verify; the provider failed
+  'payment-verification-failed': { status: 400, title: 'Payment could not be verified' },
+  'payment-provider-error': { status: 502, title: 'Payment provider not reachable' },
   'signup-disabled': { status: 403, title: 'Sign-up is closed' },
   'second-free-organisation': {
     status: 403,

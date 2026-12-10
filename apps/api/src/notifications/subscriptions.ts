@@ -161,6 +161,22 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       };
     },
   },
+  // M6-BILL-03 (ED-79): a card plan's payment failed (Razorpay `subscription.pending` / `halted`, `payment.failed`).
+  // Payload { plan, graceEndsOn }. Recipients: the users who manage the organisation (the Administrators).
+  {
+    event: 'plan.payment_failed',
+    type: 'plan.payment_failed',
+    recipients: holdersOf('organisation:manage'),
+    async describe(event) {
+      const plan = typeof event.payload.plan === 'string' ? event.payload.plan : 'paid';
+      const grace = typeof event.payload.graceEndsOn === 'string' ? event.payload.graceEndsOn : '';
+      return {
+        vars: { plan, grace_ends_on: grace || 'the end of the grace period' },
+        entity: { type: 'tenant', id: event.aggregateId },
+        link: '/settings/plan',
+      };
+    },
+  },
   // The virus scan found something in a file: tell whoever uploaded it (M2-SEC-02).
   {
     event: 'attachment.infected',

@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.6.4** (small fixes: the segment-prefetch 404s of a Windows-built export; provisional rupee prices recorded). Tag `v0.6.4`; see the entry below for the commit.
+**Current version: 0.6.5** (Delete my account on the web and the phone, erasure after 7 days, the public deletion page; Expo SDK 58 patch updates). Tag `v0.6.5`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.6.5) - Delete my account
+## 0.6.5 - 2026-12-10 - Delete my account
 
 A person can delete their own account in the phone app and on the web (App Store 5.1.1(v), Google Play's account
 deletion policy, the DPDP Act's right to erasure); an Administrator can delete another person's account. M6-MOBL-02

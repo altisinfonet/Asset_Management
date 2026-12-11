@@ -1,12 +1,15 @@
 'use client';
 
 import {
+  GUIDES,
   SUPPORT_CATEGORIES,
   SUPPORT_EMAIL,
   SUPPORT_MESSAGE_MAX,
   SUPPORT_MESSAGE_MIN,
+  guideUrl,
+  guidesIndexUrl,
 } from '@assettracker/schemas';
-import { BookOpen, CircleCheck, LifeBuoy, Mail, ShieldCheck } from 'lucide-react';
+import { BookOpen, CircleCheck, ExternalLink, LifeBuoy, Mail, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/auth/form-error';
@@ -21,6 +24,7 @@ import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
 import { routes } from '@/lib/routes';
+import { SITE_URL } from '@/lib/site-url';
 import {
   SUPPORT_ACCESS_PERMISSION,
   WEB_APP_VERSION,
@@ -30,24 +34,12 @@ import {
   type SupportRequest,
 } from '@/lib/support/api';
 
-/** The user guides (docs/guides), by title: they are not served by the app yet (STATUS, ED-83). */
-const GUIDES = [
-  'setUp',
-  'import',
-  'labels',
-  'loaners',
-  'stocktake',
-  'people',
-  'reports',
-  'plans',
-  'supportAccess',
-] as const;
-
 const linkClass = 'text-primary-text underline underline-offset-2';
 
 /**
- * Help and support (M6-TOPS-06, ED-83), opened from the user menu: the guides, the support address, the
- * Contact support form (`POST /v1/support/requests`: a subject, a message of 10 to 5000 characters; the reference
+ * Help and support (M6-TOPS-06, ED-83), opened from the user menu: the guides (links to the public website,
+ * `${NEXT_PUBLIC_SITE_URL}/help/<slug>/`, opening in a new tab; the list is `GUIDES` of @assettracker/schemas), the
+ * support address, the Contact support form (`POST /v1/support/requests`: a subject, a message of 10 to 5000 characters; the reference
  * and "We reply by email" on success) and what happens when support needs to look into the organisation's data
  * (an Administrator grants support access in Settings, ED-82; anybody else is told to ask their Administrator).
  */
@@ -100,14 +92,38 @@ export function HelpScreen() {
 
         <Section id="help-guides" icon={BookOpen} title={t('help.guides.title')}>
           <p className="text-base text-muted">{t('help.guides.intro')}</p>
-          <ul className="list-disc pl-5 text-base text-text">
-            {GUIDES.map((key) => (
-              <li key={key}>{t(`help.guides.${key}`)}</li>
+          <ul
+            className="list-disc space-y-1 pl-5 text-base text-text"
+            data-testid="help-guide-list"
+          >
+            {GUIDES.map((guide) => (
+              <li key={guide.slug}>
+                <ExternalAnchor href={guideUrl(SITE_URL, guide.slug)}>{guide.title}</ExternalAnchor>
+              </li>
             ))}
           </ul>
+          <p className="text-base text-text">
+            <ExternalAnchor href={guidesIndexUrl(SITE_URL)}>{t('help.guides.all')}</ExternalAnchor>
+          </p>
         </Section>
       </div>
     </>
+  );
+}
+
+/** A link to the public website, opening in a new tab; the hint "(opens in a new tab)" is read by screen readers. */
+function ExternalAnchor({ href, children }: { href: string; children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`${linkClass} inline-flex min-h-6 items-center gap-1`}
+    >
+      {children} <span className="sr-only">{t('help.guides.newTab')}</span>
+      <ExternalLink aria-hidden className="size-4 shrink-0" />
+    </a>
   );
 }
 

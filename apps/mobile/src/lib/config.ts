@@ -46,6 +46,28 @@ export function configuredServerUrl(
   return CLOUD_API_URL;
 }
 
+/**
+ * The address of the public website (apps/site), beside the Cloud address: Help and support opens its guides
+ * (`/help/`, ED-83). A placeholder until the founder registers the domain: change it here, with CLOUD_API_URL.
+ */
+export const CLOUD_SITE_URL = 'https://assettracker.example';
+
+/**
+ * The website this build links to: `EXPO_PUBLIC_SITE_URL` when set (development: the PC's network address of the
+ * local site, e.g. `http://192.168.1.101:3005`), otherwise the Cloud website. Same rules as the server address.
+ */
+export function configuredSiteUrl(
+  fromEnv: string | undefined = process.env.EXPO_PUBLIC_SITE_URL,
+  allowHttp: boolean = ALLOW_HTTP,
+): string {
+  if (fromEnv && fromEnv.trim()) {
+    const normalized = normalizeServerUrl(fromEnv, { allowHttp });
+    if (normalized.ok) return normalized.url;
+    console.warn(`EXPO_PUBLIC_SITE_URL "${fromEnv}" is not usable here; using ${CLOUD_SITE_URL}.`);
+  }
+  return CLOUD_SITE_URL;
+}
+
 /** The server of the app: the configured address and the app's OAuth client. */
 export interface AppServer {
   /** Base URL (`https://app.assettracker.example`; `http://192.168.1.101:3001` in development). */

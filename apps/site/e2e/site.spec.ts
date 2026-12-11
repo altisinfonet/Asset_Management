@@ -80,6 +80,15 @@ test('Start free and Sign in go to the app', async ({ page }) => {
   );
 });
 
+test('Contact and Help link to Help and support in the app', async ({ page }) => {
+  expect(appLinks.help).toBe(`${siteConfig.appUrl}/help`);
+  await page.goto('/contact/');
+  await expect(page.getByTestId('contact-app-help')).toHaveAttribute('href', appLinks.help);
+  await expect(page.getByRole('link', { name: 'Open Help and support in the app' })).toBeVisible();
+  await page.goto('/help/');
+  await expect(page.getByTestId('help-app-link')).toHaveAttribute('href', appLinks.help);
+});
+
 test('the product name and company come from the settings', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(siteConfig.productName);

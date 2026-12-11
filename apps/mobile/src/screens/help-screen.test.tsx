@@ -1,5 +1,6 @@
 import { SUPPORT_EMAIL } from '@assettracker/schemas';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { configuredSiteUrl } from '@/lib/config';
 import { sendSupportRequest } from '@/lib/support-api';
 import { json, routedApi, wrap } from '@/test/routed';
 import { HelpScreen } from './HelpScreen';
@@ -40,6 +41,10 @@ describe('Help and support', () => {
   it('shows the support address (tap to write an email), the reply-to and the look-in text', async () => {
     const { openLink } = await renderHelp(() => null);
     expect(screen.getByText(SUPPORT_EMAIL)).toBeTruthy();
+    // the guides on the public website open in the browser (the Cloud website unless EXPO_PUBLIC_SITE_URL is set)
+    expect(screen.getByText('Guides')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('help-guides'));
+    expect(openLink).toHaveBeenCalledWith(`${configuredSiteUrl()}/help/`);
     await fireEvent.press(screen.getByTestId('help-email'));
     expect(openLink).toHaveBeenCalledWith(`mailto:${SUPPORT_EMAIL}`);
     expect(screen.getByTestId('help-reply-to')).toHaveTextContent('tess@example.org');

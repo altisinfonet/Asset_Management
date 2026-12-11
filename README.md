@@ -105,7 +105,9 @@ pnpm --filter @assettracker/web dev                 # http://localhost:3001, pro
 serves it from S3 + CloudFront (or Caddy self-hosted) with `/v1` routed to the API at the edge,
 so no API URL is baked in. Next.js `rewrites` are not allowed with `output: 'export'`, so the
 dev-only `/v1` proxy exists only in the dev-server phase of `next.config.ts` (target:
-`API_PROXY_URL`, default `http://localhost:3000`).
+`API_PROXY_URL`, default `http://localhost:3000`). The Help page links the guides to the public website
+(`NEXT_PUBLIC_SITE_URL`, read at build time; default `http://localhost:3005`, the local site): set it for a
+production build.
 
 ### Public website (apps/site)
 

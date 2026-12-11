@@ -12,16 +12,9 @@ export const helpMessages = {
     guides: {
       title: 'Guides',
       intro:
-        'Step-by-step guides for the people who set up and run Asset Tracker. They will be online here soon; until then, ask us and we send the one you need.',
-      setUp: 'Set up your organisation',
-      import: 'Import your spreadsheet (CSV or Excel)',
-      labels: 'Print and apply labels',
-      loaners: 'Run a loaner day',
-      stocktake: 'Run a stocktake',
-      people: 'People and logins',
-      reports: 'Reports, the dashboard and book value',
-      plans: 'Plans and billing',
-      supportAccess: 'Let support look in',
+        'Step-by-step guides for the people who set up and run Asset Tracker, on our website. Each opens in a new tab.',
+      all: 'All guides on the website',
+      newTab: '(opens in a new tab)',
     },
     email: {
       title: 'Email us',

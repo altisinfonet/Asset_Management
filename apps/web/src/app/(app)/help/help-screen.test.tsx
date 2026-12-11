@@ -1,4 +1,4 @@
-import { SUPPORT_EMAIL } from '@assettracker/schemas';
+import { GUIDES, SUPPORT_EMAIL } from '@assettracker/schemas';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
 import { resetSupportRequests, sentSupportRequests } from '@/mocks/help-handlers';
 import { resetMockState } from '@/mocks/state';
 import { expectNoA11yViolations } from '@/test/axe';
+import { DEFAULT_SITE_URL, resolveSiteUrl, SITE_URL } from '@/lib/site-url';
 import { resetRouter } from '@/test/navigation';
 import { renderApp, seedSession } from '@/test/render';
 import { HelpScreen } from './help-screen';
@@ -30,7 +31,17 @@ describe('Help and support (M6-TOPS-06, ED-83)', () => {
     ).toBeVisible();
     const mail = screen.getByRole('link', { name: SUPPORT_EMAIL });
     expect(mail).toHaveAttribute('href', `mailto:${SUPPORT_EMAIL}`);
-    expect(screen.getByText('Run a stocktake')).toBeVisible();
+    // every guide links to its page on the public website, in a new tab, and says so to screen readers
+    const stocktake = screen.getByRole('link', { name: 'Run a stocktake (opens in a new tab)' });
+    expect(stocktake).toHaveAttribute('href', `${SITE_URL}/help/11-stocktake/`);
+    expect(stocktake).toHaveAttribute('target', '_blank');
+    expect(stocktake).toHaveAttribute('rel', 'noopener noreferrer');
+    const list = screen.getByTestId('help-guide-list');
+    expect(list.querySelectorAll('a')).toHaveLength(GUIDES.length);
+    expect(list.querySelector('a[href*="10-mobile-app-testing"]')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'All guides on the website (opens in a new tab)' }),
+    ).toHaveAttribute('href', `${SITE_URL}/help/`);
     expect(screen.getByRole('radio', { name: 'Question' })).toBeChecked();
     // required: no marker; the read-only reply-to carries none either
     expect(screen.getByLabelText('Message')).toHaveAttribute('aria-required', 'true');
@@ -41,6 +52,14 @@ describe('Help and support (M6-TOPS-06, ED-83)', () => {
       '/settings/support-access',
     );
     await expectNoA11yViolations(container);
+  });
+
+  it('the website address: NEXT_PUBLIC_SITE_URL without a trailing slash, else the local site (port 3005)', () => {
+    expect(SITE_URL).toBe(DEFAULT_SITE_URL);
+    expect(DEFAULT_SITE_URL).toBe('http://localhost:3005');
+    expect(resolveSiteUrl(' https://site.example/ ')).toBe('https://site.example');
+    expect(resolveSiteUrl('')).toBe(DEFAULT_SITE_URL);
+    expect(resolveSiteUrl(undefined)).toBe(DEFAULT_SITE_URL);
   });
 
   it('tells a person who is not an Administrator to ask their Administrator', async () => {

@@ -22389,7 +22389,7 @@ paths:
         - Operator
       operationId: listOperatorAuditEvents
       summary: Operator audit log
-      description: Every operator action and sign-in attempt (operator, action, organisation, time, IP), newest first, cursor-paginated. `organisation_id` narrows it to one organisation.
+      description: "Every operator action and sign-in attempt (operator, action, organisation, time, IP, user agent, request id, the detail), newest first, cursor-paginated; the cursor is bound to the filters. Filter by organisation, operator, action, outcome, time and support session. With `group=support_session` the requests of each support session come back as one entry (`group`: how many, how many refused, the first and last time); list them with `support_session_id` and `action=operator.support.request`. `GET /v1/operator/audit-events/export` is the same list as a CSV file."
       security:
         - operatorSession: []
       x-operator: true
@@ -22402,6 +22402,73 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: operator_id
+          in: query
+          description: Only the events of this operator account (`GET /v1/operator/operators`).
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: query
+          description: Only this action.
+          schema:
+            type: string
+            enum:
+              - operator.login
+              - operator.logout
+              - operator.organisation.create
+              - operator.organisation.resend_invitation
+              - operator.organisation.suspend
+              - operator.organisation.reactivate
+              - operator.organisation.api_limit_set
+              - operator.organisation.purged
+              - operator.person.erased
+              - operator.retention.partitions_dropped
+              - operator.retention.audit_purged
+              - operator.organisation.plan_set
+              - operator.signup.free_approved
+              - operator.organisation.contract_reminder
+              - operator.organisation.plan_lapsed
+              - operator.organisation.plan_checkout
+              - operator.organisation.plan_payment
+              - operator.billing.unfinished_signup_swept
+              - operator.billing.unfinished_signup_resolved
+              - operator.support.session_started
+              - operator.support.session_ended
+              - operator.support.request
+        - name: outcome
+          in: query
+          description: Only succeeded or only failed (refused) events.
+          schema:
+            type: string
+            enum:
+              - succeeded
+              - failed
+        - name: from
+          in: query
+          description: At or after.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Before.
+          schema:
+            type: string
+            format: date-time
+        - name: support_session_id
+          in: query
+          description: Only the entries of this support session (its start, its requests, its end).
+          schema:
+            type: string
+            format: uuid
+        - name: group
+          in: query
+          description: "Group the requests of each support session (`operator.support.request`) into one entry with `group` set. The grouping covers every matching request, not a page: a session is never split across pages."
+          schema:
+            type: string
+            enum:
+              - support_session
       responses:
         "200":
           description: A page of events.
@@ -22430,6 +22497,15 @@ paths:
                     organisation_name: Oak Valley School
                     ip: 203.0.113.24
                     detail: {}
+                    user_agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)
+                    request_id: 01JEX4MPLE0REQUEST0000001
+                    group:
+                      kind: support_session
+                      session_id: Oak Valley School session id
+                      count: 3
+                      failed: 1
+                      first_at: "2026-12-08T09:30:00Z"
+                      last_at: "2026-12-08T09:30:00Z"
                 page:
                   next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
                   has_more: false
@@ -22486,6 +22562,153 @@ paths:
           label: curl
           source: |-
             curl -X GET "$AT_BASE_URL/v1/operator/audit-events?limit=50" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+  /v1/operator/audit-events/export:
+    get:
+      tags:
+        - Operator
+      operationId: exportOperatorAuditEvents
+      summary: Export the operator audit log (CSV)
+      description: "The filtered operator audit log as a CSV file (UTF-8 with a byte order mark, RFC 4180, a leading apostrophe on a cell that could be read as a formula): one line per entry, never grouped, newest first, at most 100,000 lines. Columns: `Time (UTC)`, `Operator`, `Operator id`, `Action`, `Outcome`, `Organisation`, `Organisation id`, `IP address`, `User agent`, `Request id`, `Support session`, `Method`, `Path`, `Status` (the support request's), `Details` (the rest of the detail as JSON). Redacted like the list: no secret is ever written."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - name: organisation_id
+          in: query
+          description: Only the events about this organisation.
+          schema:
+            type: string
+            format: uuid
+        - name: operator_id
+          in: query
+          description: Only the events of this operator account (`GET /v1/operator/operators`).
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: query
+          description: Only this action.
+          schema:
+            type: string
+            enum:
+              - operator.login
+              - operator.logout
+              - operator.organisation.create
+              - operator.organisation.resend_invitation
+              - operator.organisation.suspend
+              - operator.organisation.reactivate
+              - operator.organisation.api_limit_set
+              - operator.organisation.purged
+              - operator.person.erased
+              - operator.retention.partitions_dropped
+              - operator.retention.audit_purged
+              - operator.organisation.plan_set
+              - operator.signup.free_approved
+              - operator.organisation.contract_reminder
+              - operator.organisation.plan_lapsed
+              - operator.organisation.plan_checkout
+              - operator.organisation.plan_payment
+              - operator.billing.unfinished_signup_swept
+              - operator.billing.unfinished_signup_resolved
+              - operator.support.session_started
+              - operator.support.session_ended
+              - operator.support.request
+        - name: outcome
+          in: query
+          description: Only succeeded or only failed (refused) events.
+          schema:
+            type: string
+            enum:
+              - succeeded
+              - failed
+        - name: from
+          in: query
+          description: At or after.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Before.
+          schema:
+            type: string
+            format: date-time
+        - name: support_session_id
+          in: query
+          description: Only the entries of this support session (its start, its requests, its end).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The CSV file.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Content-Disposition:
+              description: attachment; filename="operator-audit-YYYY-MM-DD.csv"
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: |
+                asset_tag,name,serial
+                LAP-00042,Latitude 7440 (room 12),5CG2481XYZ
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/audit-events/export" \
               -b "__Host-at_operator=$AT_OPERATOR_SESSION"
   /v1/operator/auth/login:
     post:
@@ -22881,6 +23104,89 @@ paths:
           label: curl
           source: |-
             curl -X GET "$AT_BASE_URL/v1/operator/funnel" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+  /v1/operator/operators:
+    get:
+      tags:
+        - Operator
+      operationId: listOperators
+      summary: Operator accounts
+      description: "Every operator account (name, email, last sign-in), by name: the audit log's operator filter. Accounts are created, reset and disabled by the CLI only."
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The operator accounts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorList"
+              example:
+                data:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    email: maria.lopez@example.org
+                    display_name: Maria Lopez
+                    last_login_at: "2026-12-08T09:30:00Z"
+        "401":
+          description: "No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/operators" \
               -b "__Host-at_operator=$AT_OPERATOR_SESSION"
   /v1/operator/organisations:
     get:
@@ -47169,7 +47475,30 @@ components:
           type: string
           examples:
             - operator.organisation.suspend
-          description: "`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78; only in entries before 0.6.7, when the approval of a second Free organisation was removed); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status)."
+          description: "`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78; only in entries before 0.6.7, when the approval of a second Free organisation was removed); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status). Also `operator.organisation.api_limit_set` (an organisation's API rate limit set by the CLI, ED-75), `operator.retention.audit_purged` (expired entries of an organisation's audit log deleted, ED-73), `operator.billing.unfinished_signup_swept` and `operator.billing.unfinished_signup_resolved` (a paid but unfinished sign-up found by the scheduler, its refund marked by an operator, ED-81). A new action is added to this enum first."
+          enum:
+            - operator.login
+            - operator.logout
+            - operator.organisation.create
+            - operator.organisation.resend_invitation
+            - operator.organisation.suspend
+            - operator.organisation.reactivate
+            - operator.organisation.api_limit_set
+            - operator.organisation.purged
+            - operator.person.erased
+            - operator.retention.partitions_dropped
+            - operator.retention.audit_purged
+            - operator.organisation.plan_set
+            - operator.signup.free_approved
+            - operator.organisation.contract_reminder
+            - operator.organisation.plan_lapsed
+            - operator.organisation.plan_checkout
+            - operator.organisation.plan_payment
+            - operator.billing.unfinished_signup_swept
+            - operator.billing.unfinished_signup_resolved
+            - operator.support.session_started
+            - operator.support.session_ended
+            - operator.support.request
         outcome:
           type: string
           enum:
@@ -47191,6 +47520,53 @@ components:
         detail:
           type: object
           additionalProperties: true
+          description: "What the action recorded, redacted like the organisation's audit log (a value under a key that names a secret is `[REDACTED]`, and so is a token-like segment of a support request's `path`). A plan change: `before` and `after`; a suspension: `reason`; a support session: `session_id`, `level`, `reason`, `expires_at`, `end_reason`; a support request: `session_id`, `method`, `path`, `status` and `refused` when it was refused."
+        user_agent:
+          type:
+            - string
+            - "null"
+          description: The browser of the operator (null for the scheduler, the CLI and Razorpay).
+        request_id:
+          type:
+            - string
+            - "null"
+          description: The `X-Request-Id` of the request that wrote the entry.
+        group:
+          type:
+            - object
+            - "null"
+          properties:
+            kind:
+              type: string
+              enum:
+                - support_session
+            session_id:
+              type: string
+              description: The support session.
+            count:
+              type: integer
+              minimum: 1
+              description: Requests of the session that match the filters.
+            failed:
+              type: integer
+              minimum: 0
+              description: "Of those, how many were refused (`outcome: failed`: read-only, not allowed)."
+            first_at:
+              type: string
+              format: date-time
+              description: The first of those requests.
+            last_at:
+              type: string
+              format: date-time
+              description: The latest of those requests (also the entry's `at`).
+          required:
+            - kind
+            - session_id
+            - count
+            - failed
+            - first_at
+            - last_at
+          description: "Only with `group=support_session`: this entry stands for every request (`operator.support.request`) of one support session; its other fields are those of the latest request. `null` for an ordinary entry."
       required:
         - id
         - at
@@ -47202,6 +47578,9 @@ components:
         - organisation_name
         - ip
         - detail
+        - user_agent
+        - request_id
+        - group
     OperatorAuditEventList:
       type: object
       properties:
@@ -51123,6 +51502,15 @@ components:
         - category
         - reply_to
         - created_at
+    OperatorList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Operator"
+      required:
+        - data
 x-problem-codes:
   bad-request:
     status:

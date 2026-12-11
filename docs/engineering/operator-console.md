@@ -157,9 +157,36 @@ created in the console are never counted by the one-Free rule.
 
 ## 7. Audit log
 
-**Audit log** lists every operator action and sign-in attempt, newest first: time, operator (or the email tried), what
-was done, the organisation, succeeded or failed, and the IP address. From an organisation's row **Actions** menu (⋯),
-**Audit log** shows only that organisation. The log cannot be changed or deleted by the console's role.
+**Audit log** lists every operator action and sign-in attempt, newest first: when and who (the operator, the email
+tried for a failed sign-in, or `scheduler`, the CLI user, `razorpay`), what was done **in plain words** ("Signed in",
+"Suspended organisation", "Changed plan", "Started support session", "Support viewed assets", "Support was refused
+(read-only)"), the organisation, succeeded or failed, and the IP address (from 1440 px). The log cannot be changed or
+deleted by the console's role. Since 0.6.7 (founder 2026-12-11, ED-58 amendment):
+
+- **Filters**, kept in the address (a reload or a copied link opens the same view): **Operator**, **Organisation**
+  (the organisation row's **Actions** menu (⋯) > **Audit log** opens the log with it set), **Action** (grouped: Sign-in,
+  Organisations, Plans and billing, Support, Data retention), **Outcome** and **From** / **To** (UTC days, both
+  included). **Clear filters** resets them.
+- **Support sessions in one line.** With **Group the requests of each support session** (on by default) the requests
+  of one support session show as one line: "Support session by {operator} for {organisation}: 20 requests,
+  12:41-12:43", with "1 refused" when some were refused. **Show the requests** opens them below it (50 at a time,
+  **Show more requests**); untick the box to see every request as its own line. The grouping is done by the API over
+  every matching request (`group=support_session`), so a session is never split across pages.
+- **Details.** Select a line (or its **Details** button, or Enter on a focused line) for the drawer: time to the
+  second, operator, organisation, outcome, IP address, request id, browser, the action's code, and what it recorded:
+  a plan change as a **Changes** table (before / after), a reason, a support session's id, access level, reason and
+  end, a support request's method, path and status (and why it was refused). Secrets are never shown ("Hidden"): the
+  API redacts the detail like the organisation's audit log, and token-like parts of a path. **Show this support
+  session** (on a support entry) filters the log to that session's start, requests and end.
+- **Export CSV** downloads the filtered list (never grouped, at most 100,000 lines, newest first) with the time
+  (UTC), operator, action code, outcome, organisation, IP address, browser, request id, the support request's session,
+  method, path and status, and the rest of the detail as JSON; redacted like the screen.
+
+API: `GET /v1/operator/audit-events` (filters `organisation_id`, `operator_id`, `action`, `outcome`, `from`, `to`,
+`support_session_id`; `group=support_session`), `GET /v1/operator/audit-events/export` (CSV),
+`GET /v1/operator/operators` (the operator filter). Every action is in the contract's enum
+(`apps/api/src/operator/operator-actions.ts`); a new action is added there, to `gen.mjs` and to the web's
+`lib/operator/audit-labels.ts` (unit tests on both sides fail otherwise).
 
 ## 8. Troubleshooting
 

@@ -2430,9 +2430,11 @@ model operator_audit {
   detail           Json              @default("{}")
   operator_account operator_account? @relation(fields: [operator_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@index([action, at(sort: Desc), id(sort: Desc)], map: "operator_audit_action_idx")
   @@index([at(sort: Desc), id(sort: Desc)], map: "operator_audit_at_idx")
   @@index([ip, at(sort: Desc)], map: "operator_audit_login_ip_idx", where: raw("((action = 'operator.login'::text) AND (outcome = 'failed'::text))"))
   @@index([subject, at(sort: Desc)], map: "operator_audit_login_subject_idx", where: raw("((action = 'operator.login'::text) AND (outcome = 'failed'::text))"))
+  @@index([operator_id, at(sort: Desc), id(sort: Desc)], map: "operator_audit_operator_idx", where: raw("(operator_id IS NOT NULL)"))
   @@index([tenant_id, at(sort: Desc)], map: "operator_audit_tenant_idx", where: raw("(tenant_id IS NOT NULL)"))
   @@schema("identity")
 }

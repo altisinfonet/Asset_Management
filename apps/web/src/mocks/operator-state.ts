@@ -63,6 +63,11 @@ const KEY = 'at-mock-operator';
 
 export const MOCK_OPERATOR_ID = '0190a6b2-0000-7000-8000-00000000f001';
 export const MOCK_OPERATOR_IP = '203.0.113.10';
+export const MOCK_OPERATOR_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+/** The seeded support session in Acme (20 requests). */
+export const MOCK_SUPPORT_SESSION = '0190a6b2-0000-7000-8000-00000000c0a2';
+const MOCK_SUPPORT_ASSET = '0190a6b2-0000-7000-8000-0000000a5e01';
 
 /** Ids of the seeded organisations (Acme is the tenant the tenant mock signs in to). */
 export const MOCK_ORGANISATIONS = {
@@ -137,9 +142,10 @@ function seed(): OperatorMockState {
   const event = (
     n: number,
     at: string,
-    action: string,
+    action: OperatorAuditEvent['action'],
     organisation: MockOperatorOrganisation | null,
     detail: Record<string, unknown> = {},
+    more: Partial<OperatorAuditEvent> = {},
   ): OperatorAuditEvent => ({
     id: `0190a6b2-0000-7000-8000-00000000e${String(n).padStart(3, '0')}`,
     at,
@@ -150,9 +156,64 @@ function seed(): OperatorMockState {
     organisation_id: organisation?.id ?? null,
     organisation_name: organisation?.name ?? null,
     ip: MOCK_OPERATOR_IP,
+    user_agent: MOCK_OPERATOR_UA,
+    request_id: `req-mock-${String(n).padStart(3, '0')}`,
     detail,
+    group: null,
+    ...more,
   });
-  const [initech, globex] = organisations;
+  const [initech, globex, acme] = organisations;
+  // A support session in Acme yesterday (ED-82): its start, 20 requests a few seconds apart (one change refused,
+  // read-only) and its end. Mock ids only.
+  const sessionAt = Date.now() - 86_400_000;
+  const tick = (seconds: number) => new Date(sessionAt + seconds * 1000).toISOString();
+  const support: OperatorAuditEvent[] = [];
+  const PATHS = [
+    '/v1/auth/me',
+    '/v1/assets',
+    `/v1/assets/${MOCK_SUPPORT_ASSET}`,
+    `/v1/assets/${MOCK_SUPPORT_ASSET}/history`,
+    '/v1/labels/templates',
+    '/v1/locations',
+    '/v1/people',
+    '/v1/assets',
+    `/v1/assets/${MOCK_SUPPORT_ASSET}`,
+    '/v1/settings/organisation',
+  ];
+  support.push(
+    event(100, tick(0), 'operator.support.session_started', acme!, {
+      session_id: MOCK_SUPPORT_SESSION,
+      grant_id: '0190a6b2-0000-7000-8000-00000000c0a1',
+      level: 'read_only',
+      reason: 'HD-2291: labels print blank',
+      expires_at: tick(3600),
+    }),
+  );
+  for (let i = 0; i < 20; i += 1) {
+    const refused = i === 12;
+    support.push(
+      event(
+        101 + i,
+        tick(10 + i * 6),
+        'operator.support.request',
+        acme!,
+        {
+          session_id: MOCK_SUPPORT_SESSION,
+          method: refused ? 'PATCH' : 'GET',
+          path: PATHS[i % PATHS.length],
+          status: refused ? 403 : 200,
+          ...(refused ? { refused: 'support-read-only' } : {}),
+        },
+        refused ? { outcome: 'failed' } : {},
+      ),
+    );
+  }
+  support.push(
+    event(121, tick(150), 'operator.support.session_ended', acme!, {
+      session_id: MOCK_SUPPORT_SESSION,
+      end_reason: 'ended',
+    }),
+  );
   return {
     organisations,
     // ED-79: Acme pays Pro by card through Razorpay (mock ids, never real ones)
@@ -185,13 +246,56 @@ function seed(): OperatorMockState {
       },
     },
     audit: [
-      event(3, daysAgo(2), 'operator.organisation.create', initech!, {
+      ...support.reverse(),
+      event(
+        6,
+        daysAgo(1.5),
+        'operator.organisation.contract_reminder',
+        globex!,
+        {
+          plan_key: 'pro',
+          contract_end: daysAgo(-30).slice(0, 10),
+          days_left: 30,
+        },
+        { operator_id: null, operator_email: 'scheduler', ip: null, user_agent: null },
+      ),
+      event(5, daysAgo(2), 'operator.organisation.create', initech!, {
         name: initech!.name,
         slug: initech!.slug,
         owner_email: initech!.owner_email,
       }),
+      event(4, daysAgo(3), 'operator.organisation.plan_set', globex!, {
+        before: {
+          plan_key: 'starter',
+          payment: 'card',
+          asset_limit: null,
+          user_limit: null,
+          addons: [],
+          contract_end: null,
+          note: null,
+        },
+        after: {
+          plan_key: 'pro',
+          payment: 'invoiced',
+          asset_limit: 4000,
+          user_limit: null,
+          addons: ['saml'],
+          contract_end: daysAgo(-30).slice(0, 10),
+          note: 'PO 2026-118',
+        },
+      }),
       event(2, daysAgo(5), 'operator.organisation.suspend', globex!, { reason: 'Unpaid invoice' }),
-      event(1, daysAgo(5.01), 'operator.login', null),
+      event(1, daysAgo(5.01), 'operator.login', null, {
+        session_id: '0190a6b2-0000-7000-8000-00000000d001',
+      }),
+      event(
+        0,
+        daysAgo(5.02),
+        'operator.login',
+        null,
+        { reason: 'invalid-code' },
+        { outcome: 'failed', ip: '198.51.100.7' },
+      ),
     ],
   };
 }

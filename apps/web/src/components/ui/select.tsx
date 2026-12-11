@@ -8,6 +8,20 @@ export interface SelectOption {
   value: string;
   label: string;
   disabled?: boolean;
+  /** A heading the option is listed under; consecutive options with the same heading form one group. */
+  group?: string;
+}
+
+/** The options in runs of the same `group` (an option without one is a run of its own). */
+function runsOf(options: SelectOption[]): Array<{ group?: string; options: SelectOption[] }> {
+  const runs: Array<{ group?: string; options: SelectOption[] }> = [];
+  for (const option of options) {
+    const last = runs[runs.length - 1];
+    if (last && option.group !== undefined && last.group === option.group)
+      last.options.push(option);
+    else runs.push({ group: option.group, options: [option] });
+  }
+  return runs;
 }
 
 export interface SelectProps {
@@ -52,6 +66,23 @@ export function Select({
   'aria-required': ariaRequired,
   ...root
 }: SelectProps) {
+  const renderItem = (option: SelectOption) => (
+    <SelectPrimitive.Item
+      key={option.value}
+      value={option.value}
+      disabled={option.disabled}
+      className={cn(
+        'relative flex min-h-(--size-control-dense) cursor-pointer items-center rounded-md py-1 pr-3 pl-8 text-base select-none',
+        'data-[highlighted]:bg-sunken data-[highlighted]:outline-none',
+        'data-[disabled]:cursor-not-allowed data-[disabled]:text-muted',
+      )}
+    >
+      <SelectPrimitive.ItemIndicator className="absolute left-2 inline-flex items-center">
+        <Check aria-hidden className="size-4 text-primary-text" />
+      </SelectPrimitive.ItemIndicator>
+      <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+    </SelectPrimitive.Item>
+  );
   return (
     <SelectPrimitive.Root {...root}>
       <SelectPrimitive.Trigger
@@ -88,23 +119,18 @@ export function Select({
           )}
         >
           <SelectPrimitive.Viewport className="p-1">
-            {options.map((option) => (
-              <SelectPrimitive.Item
-                key={option.value}
-                value={option.value}
-                disabled={option.disabled}
-                className={cn(
-                  'relative flex min-h-(--size-control-dense) cursor-pointer items-center rounded-md py-1 pr-3 pl-8 text-base select-none',
-                  'data-[highlighted]:bg-sunken data-[highlighted]:outline-none',
-                  'data-[disabled]:cursor-not-allowed data-[disabled]:text-muted',
-                )}
-              >
-                <SelectPrimitive.ItemIndicator className="absolute left-2 inline-flex items-center">
-                  <Check aria-hidden className="size-4 text-primary-text" />
-                </SelectPrimitive.ItemIndicator>
-                <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
-              </SelectPrimitive.Item>
-            ))}
+            {runsOf(options).map((run, ri) =>
+              run.group === undefined ? (
+                run.options.map(renderItem)
+              ) : (
+                <SelectPrimitive.Group key={`group-${ri}`}>
+                  <SelectPrimitive.Label className="px-2 pt-2 pb-1 text-xs font-semibold text-muted">
+                    {run.group}
+                  </SelectPrimitive.Label>
+                  {run.options.map(renderItem)}
+                </SelectPrimitive.Group>
+              ),
+            )}
           </SelectPrimitive.Viewport>
         </SelectPrimitive.Content>
       </SelectPrimitive.Portal>

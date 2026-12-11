@@ -4,7 +4,7 @@ import { getCsrfToken } from '@/lib/auth/http';
 import { getOperatorCsrfToken, operatorApi, setOperatorCsrfToken } from '@/lib/operator/api';
 import { seedSession } from '@/test/render';
 import { MOCK_ACCOUNTS, MOCK_OPERATOR } from './fixtures';
-import { MOCK_ORGANISATIONS, operatorState } from './operator-state';
+import { MOCK_ORGANISATIONS, MOCK_SUPPORT_SESSION, operatorState } from './operator-state';
 
 /**
  * The operator mock endpoints follow docs/engineering/openapi.yaml (tag Operator) and
@@ -47,7 +47,7 @@ describe('mock operator sign-in', () => {
       (e) => e.action === 'operator.login' && e.outcome === 'failed',
     );
     expect(failed.map((e) => e.operator_email)).toContain('ghost@example.org');
-    expect(failed).toHaveLength(3);
+    expect(failed).toHaveLength(3 + 1); // and the seeded failed sign-in
   });
 
   it('requires the 6-digit code (422) and throttles the locked address (429)', async () => {
@@ -170,9 +170,43 @@ describe('mock operator organisations', () => {
     expect(second.data.map((e) => e.id)).not.toContain(first.data[0]?.id);
     const all = await operatorApi.auditEvents({ limit: 200 });
     expect(all.page).toEqual({ next_cursor: null, has_more: false });
-    expect(all.data).toHaveLength(4);
+    expect(all.data).toHaveLength(28 + 1); // the seed (22 of them a support session) and this sign-in
 
     const globex = await operatorApi.auditEvents({ organisation_id: MOCK_ORGANISATIONS.globex });
-    expect(globex.data.map((e) => e.action)).toEqual(['operator.organisation.suspend']);
+    expect(globex.data.map((e) => e.action)).toEqual([
+      'operator.organisation.contract_reminder',
+      'operator.organisation.plan_set',
+      'operator.organisation.suspend',
+    ]);
+  });
+
+  it('filters, groups a support session into one entry and lists the operators, like the API', async () => {
+    const grouped = await operatorApi.auditEvents({ limit: 200, group: 'support_session' });
+    expect(grouped.data).toHaveLength(29 - 20 + 1);
+    const group = grouped.data.find((e) => e.group);
+    expect(group?.group).toMatchObject({
+      kind: 'support_session',
+      session_id: MOCK_SUPPORT_SESSION,
+      count: 20,
+      failed: 1,
+    });
+    expect(group?.at).toBe(group?.group?.last_at);
+    const refused = await operatorApi.auditEvents({
+      outcome: 'failed',
+      action: 'operator.support.request',
+    });
+    expect(refused.data.map((e) => e.detail.refused)).toEqual(['support-read-only']);
+    const session = await operatorApi.auditEvents({ support_session_id: MOCK_SUPPORT_SESSION });
+    expect(session.data).toHaveLength(22);
+    const old = await operatorApi.auditEvents({
+      to: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+    });
+    expect(old.data.map((e) => e.action)).toEqual([
+      'operator.organisation.suspend',
+      'operator.login',
+      'operator.login',
+    ]);
+    const operators = await operatorApi.operators();
+    expect(operators.map((o) => o.email)).toContain(MOCK_OPERATOR.email);
   });
 });

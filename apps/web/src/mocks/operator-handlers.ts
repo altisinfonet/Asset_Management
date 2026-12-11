@@ -4,6 +4,7 @@ import { problem } from './http';
 import {
   MOCK_OPERATOR_ID,
   MOCK_OPERATOR_IP,
+  MOCK_OPERATOR_UA,
   MOCK_ORGANISATIONS,
   mutateOperator,
   operatorState,
@@ -291,12 +292,15 @@ function audit(
     at: new Date().toISOString(),
     operator_id: operator.id,
     operator_email: operator.email,
-    action,
+    action: action as OperatorAuditEvent['action'],
     outcome,
     organisation_id: organisation?.id ?? null,
     organisation_name: organisation?.name ?? null,
     ip: MOCK_OPERATOR_IP,
+    user_agent: MOCK_OPERATOR_UA,
+    request_id: `req-${newUuid().slice(-8)}`,
     detail,
+    group: null,
   };
   mutateOperator((state) => {
     state.audit.unshift(event);
@@ -320,6 +324,80 @@ function session() {
 }
 
 /** 401 without an operator session; 403 `csrf-invalid` on a mutation without its token. */
+const OUTCOMES = new Set(['succeeded', 'failed']);
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * The audit log filtered like `GET /v1/operator/audit-events` (organisation, operator, action, outcome, from, to,
+ * support session), newest first; a `400` for a malformed filter.
+ */
+function filteredAudit(params: URLSearchParams): OperatorAuditEvent[] | Response {
+  const organisation = params.get('organisation_id');
+  const operator = params.get('operator_id');
+  const session = params.get('support_session_id');
+  for (const [name, value] of [
+    ['organisation_id', organisation],
+    ['operator_id', operator],
+    ['support_session_id', session],
+  ] as const) {
+    if (value && !UUID.test(value)) return problem(400, 'bad-request', `${name} must be a UUID`);
+  }
+  const action = params.get('action');
+  if (action && !/^operator\.[a-z_.]+$/.test(action)) {
+    return problem(400, 'bad-request', 'Unknown action');
+  }
+  const outcome = params.get('outcome');
+  if (outcome && !OUTCOMES.has(outcome)) return problem(400, 'bad-request', 'Unknown outcome');
+  const from = params.get('from');
+  const to = params.get('to');
+  if ((from && !INSTANT.test(from)) || (to && !INSTANT.test(to))) {
+    return problem(400, 'bad-request', 'from and to are date-times');
+  }
+  return operatorState().audit.filter(
+    (e) =>
+      (!organisation || e.organisation_id === organisation) &&
+      (!operator || e.operator_id === operator) &&
+      (!action || e.action === action) &&
+      (!outcome || e.outcome === outcome) &&
+      (!from || e.at >= new Date(from).toISOString()) &&
+      (!to || e.at < new Date(to).toISOString()) &&
+      (!session || (e.action.startsWith('operator.support.') && e.detail.session_id === session)),
+  );
+}
+
+/** `group=support_session`: the requests of each session as one entry at its latest request (the API's grouping). */
+function groupSupportRequests(events: OperatorAuditEvent[]): OperatorAuditEvent[] {
+  const bySession = new Map<string, OperatorAuditEvent[]>();
+  for (const e of events) {
+    const session = e.detail.session_id;
+    if (e.action === 'operator.support.request' && typeof session === 'string') {
+      bySession.set(session, [...(bySession.get(session) ?? []), e]);
+    }
+  }
+  const out: OperatorAuditEvent[] = [];
+  for (const e of events) {
+    const session = e.detail.session_id;
+    if (e.action !== 'operator.support.request' || typeof session !== 'string') {
+      out.push(e);
+      continue;
+    }
+    const members = bySession.get(session)!;
+    if (members[0] !== e) continue; // newest first: the first member stands for the session
+    out.push({
+      ...e,
+      group: {
+        kind: 'support_session',
+        session_id: session,
+        count: members.length,
+        failed: members.filter((m) => m.outcome === 'failed').length,
+        first_at: members[members.length - 1]!.at,
+        last_at: e.at,
+      },
+    });
+  }
+  return out;
+}
+
 function guard(request: Request, mutation = false): Response | null {
   const current = operatorState().session;
   if (!current) return problem(401, 'unauthorized', 'Authentication required');
@@ -562,9 +640,11 @@ export const operatorHandlers: HttpHandler[] = [
     if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
       return problem(400, 'bad-request', 'limit must be 1-200');
     }
-    const organisation = params.get('organisation_id');
-    if (organisation && !UUID.test(organisation)) {
-      return problem(400, 'bad-request', 'organisation_id must be a UUID');
+    const filtered = filteredAudit(params);
+    if (filtered instanceof Response) return filtered;
+    const group = params.get('group');
+    if (group !== null && group !== 'support_session') {
+      return problem(400, 'bad-request', 'group must be support_session');
     }
     let offset = 0;
     const cursor = params.get('cursor');
@@ -574,14 +654,80 @@ export const operatorHandlers: HttpHandler[] = [
         return problem(400, 'bad-request', 'Invalid cursor');
       }
     }
-    const all = operatorState().audit.filter(
-      (e) => !organisation || e.organisation_id === organisation,
-    );
+    const all = group ? groupSupportRequests(filtered) : filtered;
     const data = all.slice(offset, offset + limit);
     const hasMore = offset + limit < all.length;
     return HttpResponse.json({
       data,
       page: { next_cursor: hasMore ? btoa(`o:${offset + limit}`) : null, has_more: hasMore },
+    });
+  }),
+
+  // the filtered log as CSV, like the API (no grouping; secrets are never in the mock's details)
+  http.get('/v1/operator/audit-events/export', ({ request }) => {
+    const denied = guard(request);
+    if (denied) return denied;
+    const filtered = filteredAudit(new URL(request.url).searchParams);
+    if (filtered instanceof Response) return filtered;
+    const cell = (v: unknown) => {
+      if (v === null || v === undefined) return '';
+      if (typeof v === 'number') return String(v);
+      const text = /^[=+\-@\t\r]/.test(String(v)) ? `'${String(v)}` : String(v);
+      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const lines = [
+      'Time (UTC),Operator,Operator id,Action,Outcome,Organisation,Organisation id,IP address,User agent,Request id,Support session,Method,Path,Status,Details',
+      ...filtered.map((e) => {
+        const support = e.action.startsWith('operator.support.');
+        const { session_id, method, path, status, ...rest } = support ? e.detail : {};
+        const details = support ? rest : e.detail;
+        return [
+          e.at,
+          e.operator_email,
+          e.operator_id,
+          e.action,
+          e.outcome,
+          e.organisation_name,
+          e.organisation_id,
+          e.ip,
+          e.user_agent,
+          e.request_id,
+          support ? session_id : null,
+          method,
+          path,
+          status,
+          Object.keys(details).length ? JSON.stringify(details) : null,
+        ]
+          .map(cell)
+          .join(',');
+      }),
+    ];
+    return new HttpResponse(`\uFEFF${lines.join('\r\n')}\r\n`, {
+      headers: {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': `attachment; filename="operator-audit-${new Date().toISOString().slice(0, 10)}.csv"`,
+      },
+    });
+  }),
+
+  http.get('/v1/operator/operators', ({ request }) => {
+    const denied = guard(request);
+    if (denied) return denied;
+    return HttpResponse.json({
+      data: [
+        {
+          id: '0190a6b2-0000-7000-8000-00000000f002',
+          email: 'priya@assettracker.test',
+          display_name: 'Priya Support',
+          last_login_at: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+        },
+        {
+          id: MOCK_OPERATOR_ID,
+          email: MOCK_OPERATOR.email,
+          display_name: MOCK_OPERATOR.displayName,
+          last_login_at: new Date().toISOString(),
+        },
+      ],
     });
   }),
   http.get('/v1/operator/organisations/:id/plan', ({ request, params }) => {

@@ -150,6 +150,9 @@ describe('role x operation matrix', () => {
         'startOperatorSupportSession',
         'listOperatorSupportSessions',
         'endOperatorSupportSession',
+        // 0.6.7: the audit log's CSV export and its operator filter
+        'exportOperatorAuditEvents',
+        'listOperators',
       ].sort(),
     );
     for (const op of operatorOps) {

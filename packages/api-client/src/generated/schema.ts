@@ -3702,9 +3702,29 @@ export interface paths {
         };
         /**
          * Operator audit log
-         * @description Every operator action and sign-in attempt (operator, action, organisation, time, IP), newest first, cursor-paginated. `organisation_id` narrows it to one organisation.
+         * @description Every operator action and sign-in attempt (operator, action, organisation, time, IP, user agent, request id, the detail), newest first, cursor-paginated; the cursor is bound to the filters. Filter by organisation, operator, action, outcome, time and support session. With `group=support_session` the requests of each support session come back as one entry (`group`: how many, how many refused, the first and last time); list them with `support_session_id` and `action=operator.support.request`. `GET /v1/operator/audit-events/export` is the same list as a CSV file.
          */
         get: operations["listOperatorAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/audit-events/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the operator audit log (CSV)
+         * @description The filtered operator audit log as a CSV file (UTF-8 with a byte order mark, RFC 4180, a leading apostrophe on a cell that could be read as a formula): one line per entry, never grouped, newest first, at most 100,000 lines. Columns: `Time (UTC)`, `Operator`, `Operator id`, `Action`, `Outcome`, `Organisation`, `Organisation id`, `IP address`, `User agent`, `Request id`, `Support session`, `Method`, `Path`, `Status` (the support request's), `Details` (the rest of the detail as JSON). Redacted like the list: no secret is ever written.
+         */
+        get: operations["exportOperatorAuditEvents"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3785,6 +3805,26 @@ export interface paths {
          * @description Counts of the self-service funnel over the last `days` (default 30): sign-ups started, emails verified, organisations created, checkouts, and of those organisations how many reached the first asset, 100 assets and the first label sheet (the activation timestamps the console last counted).
          */
         get: operations["getOperatorFunnel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/operators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Operator accounts
+         * @description Every operator account (name, email, last sign-in), by name: the audit log's operator filter. Accounts are created, reset and disabled by the CLI only.
+         */
+        get: operations["listOperators"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10847,19 +10887,46 @@ export interface components {
             /** @description The operator, or for a failed sign-in the email that was tried. */
             operator_email: string | null;
             /**
-             * @description `operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78; only in entries before 0.6.7, when the approval of a second Free organisation was removed); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status).
+             * @description `operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78; only in entries before 0.6.7, when the approval of a second Free organisation was removed); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status). Also `operator.organisation.api_limit_set` (an organisation's API rate limit set by the CLI, ED-75), `operator.retention.audit_purged` (expired entries of an organisation's audit log deleted, ED-73), `operator.billing.unfinished_signup_swept` and `operator.billing.unfinished_signup_resolved` (a paid but unfinished sign-up found by the scheduler, its refund marked by an operator, ED-81). A new action is added to this enum first.
              * @example operator.organisation.suspend
+             * @enum {string}
              */
-            action: string;
+            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request";
             /** @enum {string} */
             outcome: "succeeded" | "failed";
             /** Format: uuid */
             organisation_id: string | null;
             organisation_name: string | null;
             ip: string | null;
+            /** @description What the action recorded, redacted like the organisation's audit log (a value under a key that names a secret is `[REDACTED]`, and so is a token-like segment of a support request's `path`). A plan change: `before` and `after`; a suspension: `reason`; a support session: `session_id`, `level`, `reason`, `expires_at`, `end_reason`; a support request: `session_id`, `method`, `path`, `status` and `refused` when it was refused. */
             detail: {
                 [key: string]: unknown;
             };
+            /** @description The browser of the operator (null for the scheduler, the CLI and Razorpay). */
+            user_agent: string | null;
+            /** @description The `X-Request-Id` of the request that wrote the entry. */
+            request_id: string | null;
+            /** @description Only with `group=support_session`: this entry stands for every request (`operator.support.request`) of one support session; its other fields are those of the latest request. `null` for an ordinary entry. */
+            group: {
+                /** @enum {string} */
+                kind: "support_session";
+                /** @description The support session. */
+                session_id: string;
+                /** @description Requests of the session that match the filters. */
+                count: number;
+                /** @description Of those, how many were refused (`outcome: failed`: read-only, not allowed). */
+                failed: number;
+                /**
+                 * Format: date-time
+                 * @description The first of those requests.
+                 */
+                first_at: string;
+                /**
+                 * Format: date-time
+                 * @description The latest of those requests (also the entry's `at`).
+                 */
+                last_at: string;
+            } | null;
         };
         OperatorAuditEventList: {
             data: components["schemas"]["OperatorAuditEvent"][];
@@ -12628,6 +12695,9 @@ export interface components {
             reply_to: string;
             /** Format: date-time */
             created_at: string;
+        };
+        OperatorList: {
+            data: components["schemas"]["Operator"][];
         };
     };
     responses: {
@@ -33373,6 +33443,20 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Only the events about this organisation. */
                 organisation_id?: string;
+                /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
+                operator_id?: string;
+                /** @description Only this action. */
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request";
+                /** @description Only succeeded or only failed (refused) events. */
+                outcome?: "succeeded" | "failed";
+                /** @description At or after. */
+                from?: string;
+                /** @description Before. */
+                to?: string;
+                /** @description Only the entries of this support session (its start, its requests, its end). */
+                support_session_id?: string;
+                /** @description Group the requests of each support session (`operator.support.request`) into one entry with `group` set. The grouping covers every matching request, not a page: a session is never split across pages. */
+                group?: "support_session";
             };
             header?: never;
             path?: never;
@@ -33403,7 +33487,17 @@ export interface operations {
                      *           "organisation_id": "0193c1a0-76b5-77a6-8d0d-5e3b17b836f7",
                      *           "organisation_name": "Oak Valley School",
                      *           "ip": "203.0.113.24",
-                     *           "detail": {}
+                     *           "detail": {},
+                     *           "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                     *           "request_id": "01JEX4MPLE0REQUEST0000001",
+                     *           "group": {
+                     *             "kind": "support_session",
+                     *             "session_id": "Oak Valley School session id",
+                     *             "count": 3,
+                     *             "failed": 1,
+                     *             "first_at": "2026-12-08T09:30:00Z",
+                     *             "last_at": "2026-12-08T09:30:00Z"
+                     *           }
                      *         }
                      *       ],
                      *       "page": {
@@ -33440,6 +33534,92 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    exportOperatorAuditEvents: {
+        parameters: {
+            query?: {
+                /** @description Only the events about this organisation. */
+                organisation_id?: string;
+                /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
+                operator_id?: string;
+                /** @description Only this action. */
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request";
+                /** @description Only succeeded or only failed (refused) events. */
+                outcome?: "succeeded" | "failed";
+                /** @description At or after. */
+                from?: string;
+                /** @description Before. */
+                to?: string;
+                /** @description Only the entries of this support session (its start, its requests, its end). */
+                support_session_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description attachment; filename="operator-audit-YYYY-MM-DD.csv" */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example asset_tag,name,serial
+                     *     LAP-00042,Latitude 7440 (room 12),5CG2481XYZ
+                     */
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -33808,6 +33988,85 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listOperators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The operator accounts. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "last_login_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorList"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

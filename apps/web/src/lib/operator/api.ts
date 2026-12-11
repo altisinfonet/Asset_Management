@@ -1,5 +1,11 @@
-import { createTypedClient, type components, type TypedClient } from '@assettracker/api-client';
+import {
+  ApiError,
+  createTypedClient,
+  type components,
+  type TypedClient,
+} from '@assettracker/api-client';
 import { toUiError, type UiError } from '@/lib/api';
+import type { OperatorAuditFilters } from './audit-view';
 
 /**
  * The operator console's own API wrapper (M4-TOPS-01, ED-58). Deliberately separate from the tenant
@@ -156,7 +162,11 @@ export const operatorApi = {
   },
 
   async auditEvents(
-    query: { cursor?: string; limit?: number; organisation_id?: string } = {},
+    query: OperatorAuditFilters & {
+      cursor?: string;
+      limit?: number;
+      group?: 'support_session';
+    } = {},
     signal?: AbortSignal,
   ): Promise<OperatorAuditEventList> {
     const { data } = await http().GET('/v1/operator/audit-events', {
@@ -165,4 +175,44 @@ export const operatorApi = {
     });
     return data as OperatorAuditEventList;
   },
+
+  /** The operator accounts, for the audit log's operator filter. */
+  async operators(signal?: AbortSignal): Promise<Operator[]> {
+    const { data } = await http().GET('/v1/operator/operators', { signal });
+    return (data as { data: Operator[] }).data;
+  },
+
+  /** The filtered audit log as a CSV file, saved by the browser (a plain GET: the operator cookie is all it needs). */
+  async exportAuditEvents(query: OperatorAuditFilters): Promise<void> {
+    const qs = new URLSearchParams(query as Record<string, string>).toString();
+    await download(`/v1/operator/audit-events/export?${qs}`, 'operator-audit.csv');
+  },
 };
+
+/** A file download outside the typed client (it expects JSON); a failure throws like the typed calls. */
+async function download(path: string, fallbackName: string): Promise<void> {
+  const response = await fetch(new URL(path, window.location.origin), {
+    credentials: 'same-origin',
+    headers: { accept: 'text/csv' },
+  });
+  if (!response.ok) {
+    failedRequestId = response.headers.get('x-request-id') ?? undefined;
+    let body: Record<string, unknown> = {};
+    try {
+      body = (await response.json()) as Record<string, unknown>;
+    } catch {
+      // not a problem document
+    }
+    throw new ApiError(`GET ${path} failed with ${response.status}`, response.status, body);
+  }
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

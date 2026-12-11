@@ -82,8 +82,31 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   (`support@assettrack.com`, a placeholder until the domain is decided); the public "Delete your account" page reads it
   from there now. New settings `SUPPORT_EMAIL` (default: that address) and `SUPPORT_REQUESTS_PER_HOUR` (5). New mail
   templates `support.request` and `support.request-received`.
+- **Operator console: the Audit log's filters, details and export** (founder 2026-12-11, ED-58 amendment; AUDIT
+  B.87). **Filters** kept in the address: Operator, Organisation (the organisation row's **Actions** > **Audit log**
+  still opens it set), Action (grouped: Sign-in, Organisations, Plans and billing, Support, Data retention), Outcome,
+  From / To, and **Clear filters**. **Select an entry** (or its **Details** button, or Enter) for a drawer like Settings >
+  Audit log's: time, operator, organisation, outcome, IP address, browser, request id, the action's code, and what it
+  recorded (a plan change as a before / after table, a reason, a support session's id, level, reason and end, a
+  support request's method, path and status); secrets show as "Hidden". **Export CSV** downloads the filtered list.
+- **API** (contract block `[OPS-AUDIT]`, 343 operations): `GET /v1/operator/audit-events/export`
+  (`exportOperatorAuditEvents`; CSV with a byte order mark and the formula guard, one line per entry, at most 100,000)
+  and `GET /v1/operator/operators` (`listOperators`, the operator filter). `GET /v1/operator/audit-events` takes
+  `operator_id`, `action`, `outcome`, `from`, `to`, `support_session_id` and `group=support_session`, and every entry
+  answers `user_agent`, `request_id` and `group`. **Migration 0680** adds two indexes on `identity.operator_audit`.
 
 ### Changed
+
+- **Operator console: the Audit log in plain words** (founder 2026-12-11, ED-58 amendment; AUDIT B.87). Every action
+  has words, newer ones too (before, `operator.support.request`, `operator.support.session_ended` and others showed
+  their codes): "Signed in", "Sign-in failed", "Suspended organisation", "Changed plan", "Started support session",
+  "Support session ended", "Support viewed assets", "Support was refused (read-only)" and so on; the older labels are
+  now in the past tense ("Suspend organisation" is "Suspended organisation"). **The requests of a support session are
+  one line** ("Support session by {operator} for {organisation}: 20 requests, 12:41-12:43", "1 refused" when some were)
+  that opens to its requests, instead of one line per request; untick **Group the requests of each support session**
+  for one line each. The time and the operator share the first column; the "Showing the events of ..." banner is
+  replaced by the Organisation filter. API: `OperatorAuditEvent.action` is now an enum of the 22 actions (a new one is
+  a contract change); the detail is redacted on read like the organisation's audit log.
 
 - **Form labels say "(optional)" instead of "(required)"** (founder 2026-12-11, design system W8, the GOV.UK pattern).
   On the web app and the phone app a field a person may leave empty says "(optional)" in muted text after its label;

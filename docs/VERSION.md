@@ -59,6 +59,28 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   problems ("Choose a column for the category ...") say which fields must be matched. Hints that started with
   "Optional." or "Required." lost those words.
 
+### Removed
+
+- **The operator console's approval of a second Free organisation** (founder decision 2026-12-11, plan decisions 30
+  and 31 amended, ED-78 amendment). The **Sign-ups** page no longer lists people waiting for a second Free
+  organisation and has no **Approve second Free organisation** or **Approve an email in advance**; it keeps the sign-up
+  funnel and the paid but unfinished sign-ups. The rule is simply one Free organisation per verified email; any other
+  needs a paid plan. Nothing changes for customers: a second Free organisation is refused with **You already have a
+  Free organisation** and the paid plans are offered. For a special case (an IT contractor who looks after several
+  schools) the operator uses **Organisations > Create organisation**: creates the organisation, invites the person as
+  its owner and sets the plan. API: `GET /v1/operator/signup-approvals` (`listOperatorSignupApprovals`) and
+  `POST /v1/operator/signup-approvals` (`approveOperatorSecondFreeOrganisation`) are removed with their four schemas
+  (operator-only routes, not covered by the public deprecation promise); 340 operations (was 342). An approval given
+  before no longer lets a second Free organisation through. No migration: the table `identity.free_org_approval` stays,
+  unused, until a later contract step drops it (ED-64).
+
+### Deprecated
+
+- **`approval_requested`** of `403 second-free-organisation` and of the "Create your organisation" step
+  (`CreateOrganisationStep`) is always `false` and marked `deprecated` in the contract; it is removed after the 6-month
+  deprecation period (not before 2027-06-11). The web's "We were asked to approve ..." note is gone. See the
+  [API changelog](developers/changelog.md).
+
 ## 0.6.6 - 2026-12-11 - Plan limits and the support console
 
 Each plan now also limits stored files, how long the audit log is kept and how many imports and exports run at once

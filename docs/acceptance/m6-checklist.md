@@ -72,8 +72,8 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 | 27  | Sign in as `you+1@example.com` (Test School). User menu | **Create an organisation** next to **Switch organisation** (or alone) | |
 | 28  | **Create an organisation**, name `Second School`, **Create organisation** | **You already have a Free organisation**: "To create Second School, choose a paid plan for it." with **Create on Starter**, **Create on Pro** and **Change the name**; no **Ask for approval** anywhere | |
 | 29  | **Change the name** | Back to the form with `Second School` still in the box | |
-| 30  | Operator console (a special case only), **Sign-ups**, **Approve an email in advance**: your email, a reason, **Approve** | "Approved for ..."; the page lists nothing waiting for a request made in the app (there is no request button any more) | |
-| 31  | Back in the app: user menu, **Create an organisation**, `Second School`, **Create organisation** | "Switching to Second School..."; the app reloads in **Second School** (set-up guide open) on the Free plan | |
+| 30  | Operator console (a special case only, 0.6.7): **Sign-ups** shows the funnel and the paid but unfinished sign-ups, with nothing to approve. **Organisations**, **Create organisation**: name `Second School`, owner `you+1@example.com` | `Second School` is listed; Mailpit has the owner invitation for `you+1@example.com` | |
+| 31  | Back in the app: user menu, **Create an organisation** | **Second School** is listed first with **Join**; **Join** switches to **Second School** as its Administrator (the same password) | |
 | 32  | **Switch organisation**; sign out and in | **Switch organisation** lists both; the same password opens both (choose the organisation) | |
 | 33  | Sign out; **Sign up** again with `you+1@example.com`, open the link, name `Third School`, **Create organisation**, then **Create on Starter** | Created on **Starter**, **Paid by card** (the placeholder, no payment) | |
 | 34  | Send the sign-up form for a fresh email 6 times within a day | The 6th says too many sign-ups today | |
@@ -85,7 +85,7 @@ Plans and the active-asset meter (M6-BILL-02, M6-BILL-04), operator-managed plan
 The recommendations are built; say yes or change them: which features are in which plan (ED-77 question 1), the plans of
 the design partners and existing organisations (2), hard or soft limit on paid plans (3), audit retention per plan (4), grace and
 reminders (5), the Pro trial (6), no prices shown until you decide them, F-23 (8); a CAPTCHA (ED-78 question 1), the daily limits (2), disposable domains (3), mail to
-the operators about approvals (4), `SIGNUP_ENABLED` at the launch (5).
+the operators about approvals (4; moot since 0.6.7, there are no approvals), `SIGNUP_ENABLED` at the launch (5).
 
 ## Razorpay test mode (0.6.3)
 

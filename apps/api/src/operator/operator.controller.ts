@@ -23,8 +23,6 @@ import {
   type AuditListQuery,
   auditListQuery,
   type CreateOrganisationBody,
-  type FreeApprovalBody,
-  freeApprovalSchema,
   funnelQuery,
   type PlanUpdateBody,
   planUpdateSchema,
@@ -168,24 +166,6 @@ export class OperatorController {
     @Client() client: ClientInfo,
   ) {
     return this.plans.set(params.id, body, operator, client);
-  }
-
-  @Get('signup-approvals')
-  @OperatorOnly()
-  @NoStore()
-  waitingSignups() {
-    return this.plans.waiting();
-  }
-
-  @Post('signup-approvals')
-  @OperatorOnly()
-  @HttpCode(201)
-  approveSecondFree(
-    @Body(new ZodValidationPipe(freeApprovalSchema)) body: FreeApprovalBody,
-    @CurrentOperator() operator: OperatorContext,
-    @Client() client: ClientInfo,
-  ) {
-    return this.plans.approve(body, operator, client);
   }
 
   @Get('funnel')

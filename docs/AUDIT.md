@@ -4531,6 +4531,45 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   removed afterwards. Screenshots of the web (light, 1280 and 390): Settings > Support access with a grant and a
   session's activity, the operator's start dialog, the support banner, a read-only refusal.
 
+### B.84 No operator approval of a second Free organisation - 2026-12-11 (unreleased, in 0.6.7)
+
+- **Scope:** founder decision 2026-12-11 (plan decisions 30 and 31 amended, ED-78 amendment of 2026-12-11). Removed:
+  the operator operations `listOperatorSignupApprovals` (`GET /v1/operator/signup-approvals`) and
+  `approveOperatorSecondFreeOrganisation` (`POST /v1/operator/signup-approvals`), their four schemas, controller routes
+  and service code (the waiting list, the approval, its mail and fresh link), the operator module's dependency on the
+  sign-up module; the Free check no longer reads `identity.free_org_approval`; the operator console's waiting list,
+  **Approve second Free organisation**, **Approve an email in advance**, their toasts and i18n keys, the operator API
+  calls, the MSW handlers and seed; the web's "We were asked to approve ..." banner. Deprecated (public API, kept):
+  `approval_requested` of `403 second-free-organisation` and of `CreateOrganisationStep`, always `false`, removal not
+  before 2027-06-11. No migration (ED-64): the table, its grants and the statuses stay until a later contract step.
+  Branch `worktree-agent-a35ca838984552fb8` on `main` (`e1c39c6`).
+- **Security review:** the change only narrows what is allowed. The Free rule is now one count of
+  `tenant_plan` rows by `signup_email` (no other way through); an old approval row is ignored (tested). The two
+  operator routes are gone (`404`), so their exemptions in the route-replay and scope-replay harnesses and the role
+  matrix are removed. The grants of `app_operator` (SELECT, INSERT) and `app_identity` (SELECT, UPDATE) on the unused
+  table stay as the role audit expects; they are revoked with the table's drop. Operator-created organisations were
+  never counted by the rule (`signup_email` is set only by sign-up); the special case goes through the audited
+  Create organisation (ED-58).
+- **Tests:** API e2e `test/signup/signup.e2e.test.ts`: a second Free organisation is refused `403
+  second-free-organisation` with `approval_requested: false`, also with an approval row inserted as before 0.6.7; both
+  operator routes answer `404`; the operator's Create organisation invites the same email as owner, the waiting
+  sign-up step lists the invitation and joining it signs the person in there; paid creations are never refused by the
+  Free rule and the daily organisation limit still applies; in the app a pre-0.6.2 `approval_requested` request shows
+  `approval_requested: false` and a second Free one is still refused. API unit: role matrix and route rules (18 operator
+  operations). Web unit `plan-and-signups.test.tsx` (the Sign-ups page shows the funnel and the paid but unfinished
+  sign-ups, no approve button, axe); mock e2e `plans.spec.ts` (the console's Sign-ups page without approval).
+- **Flake fixed on the way:** `test/retention/retention.e2e.test.ts` "partitions past retention" failed in two
+  consecutive full runs on a reused database (`could not obtain lock on relation "app.asset"`): the drop takes its
+  locks with `NOWAIT` while other files write assets. The test now retries the drop on a lock conflict, as it already
+  did for `ensurePartitions`; the product code is unchanged (the scheduler tries again on its next run).
+- **Results:** API e2e 1205/1205 directly and 1205/1205 through PgBouncer (110 files each), 0 skipped
+  (`assert-no-skips.mjs`); API unit 1048 (83 files); web unit 1431 (134 files); mobile 444; mock e2e 1176 passed,
+  0 failed, 0 skipped with `--workers=3` on a fresh `build-mock` export (port 63541);
+  `turbo lint typecheck test build --concurrency=2` 24/24; Prettier clean; Redocly lint valid; no migration (so no
+  classifier run); `migrate` twice (second a no-op), schema lint 0 violations, role audit OK; contract, API.md,
+  api-client, developer docs and the UI-API parity manifest (312 actions over 340 operations, 0 problems) regenerated.
+  Own compose project `atnoappr` (ports 64001-64006, infrastructure only), removed afterwards.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

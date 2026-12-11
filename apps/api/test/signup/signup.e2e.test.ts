@@ -31,10 +31,10 @@ import { type OperatorClient, signedInOperator } from '../billing/support.js';
  *  - the link opens the second step (7 days to finish; the same link opens it again; signing up again or Send again
  *    resumes the request): creating makes the organisation on Free with the person as its signed-in Administrator and
  *    the set-up guide open; an invited person sees the invitations first and joins instead;
- *  - one Free organisation per person (decision 30): the second needs an operator's approval or a paid plan (the fake
- *    checkout); invitations are never limited;
+ *  - one Free organisation per person (decision 30): the second needs a paid plan (the fake checkout); nobody approves
+ *    one (2026-12-11): an operator can create it and invite the person as owner; invitations are never limited;
  *  - a signed-in person creates an organisation (the same password, the session switches there) or joins an invitation
- *    from the app, with decision 30 and the approval;
+ *    from the app, with decision 30;
  *  - the daily limits (mails per email, organisations per email), recorded in the security log;
  *  - sign-up can be switched off (both the public steps and the app's); the funnel counts.
  */
@@ -392,7 +392,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     expect((await new Client(app).post('/v1/signup/verify', { token })).status).toBe(404);
   });
 
-  it('one Free organisation per person: the second needs a paid plan; only an operator can allow it, which mails a fresh link (decision 30)', async () => {
+  it('one Free organisation per person: the second needs a paid plan, nobody approves one; an operator can create it and invite the owner (decision 30, 2026-12-11)', async () => {
     const email = newEmail('contractor');
     const { created } = await signUpAndCreate(email, 'School One');
     expect(created.status).toBe(201);
@@ -430,55 +430,51 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       ).body.approval_requested,
     ).toBe(false);
 
-    const waiting = await op.get('/v1/operator/signup-approvals');
-    const mine = waiting.body.data.find((w: { email: string }) => w.email === email);
-    expect(mine).toMatchObject({
-      organisation_name: 'School Two',
-      status: 'needs_approval',
-      source: 'public',
-    });
-    expect(mine.free_organisations).toHaveLength(1);
-
-    const before = mailsTo(email).length;
-    const approved = await op.post('/v1/operator/signup-approvals', {
-      email,
-      note: 'Looks after two schools.',
-    });
-    expect(approved.status).toBe(201);
-    expect(approved.body).toMatchObject({
-      email,
-      notified: true,
-      note: 'Looks after two schools.',
-    });
-    expect(mailsTo(email)).toHaveLength(before + 1);
-    expect(mailsTo(email).at(-1)!.subject).toBe('Your organisation "School Two" was approved');
-    // the old link stopped working; the new one opens the step with the name, and creates the second Free one
-    expect((await new Client(app).post('/v1/signup/verify', { token })).status).toBe(404);
-    const fresh = lastLink(email);
-    expect(
-      (await new Client(app).post('/v1/signup/verify', { token: fresh })).body.organisation_name,
-    ).toBe('School Two');
-    const browser = new Client(app);
-    const second = await browser.post('/v1/signup/organisation', {
-      token: fresh,
-      organisation_name: 'School Two',
-    });
-    expect(second.status).toBe(201);
-    expect((await browser.get('/v1/plan')).body.plan.key).toBe('free');
-    const approval = await ownerSql(
-      `select used_at is not null as used, used_tenant_id is not null as tenant from identity.free_org_approval where email = $1`,
+    // the operator's approval of a second Free organisation is gone too (founder 2026-12-11): no such routes
+    expect((await op.get('/v1/operator/signup-approvals')).status).toBe(404);
+    expect((await op.post('/v1/operator/signup-approvals', { email })).status).toBe(404);
+    // an approval row left from before 0.6.7 lets nothing through any more
+    await ownerSql(
+      `insert into identity.free_org_approval (id, email, approved_by)
+       select gen_random_uuid(), $1, id from identity.operator_account limit 1`,
       [email],
     );
-    expect(approval.rows).toEqual([{ used: true, tenant: true }]);
-    const audit = await op.get('/v1/operator/audit-events?limit=50');
-    expect(
-      audit.body.data.some(
-        (e: { action: string; detail: { email?: string } }) =>
-          e.action === 'operator.signup.free_approved' && e.detail.email === email,
-      ),
-    ).toBe(true);
+    const stillRefused = await new Client(app).post('/v1/signup/organisation', {
+      token,
+      organisation_name: 'School Two',
+    });
+    expect([stillRefused.status, stillRefused.body.code]).toEqual([
+      403,
+      'second-free-organisation',
+    ]);
+    expect(stillRefused.body.approval_requested).toBe(false);
 
-    // a third: a paid plan through the (fake) checkout needs no approval
+    // the special case: an operator creates the organisation (Create organisation) and invites the person as
+    // its owner; the waiting step lists the invitation and the person joins it
+    // (the invitation mail goes through the new organisation's outbox; the step shows the invitation itself)
+    const schoolTwo = `School Two ${uniq()}`;
+    const created2 = await op.post('/v1/operator/organisations', {
+      name: schoolTwo,
+      owner_email: email,
+      owner_name: 'Contractor',
+    });
+    expect(created2.status).toBe(201);
+    const step = await new Client(app).post('/v1/signup/verify', { token });
+    const invitation = step.body.invitations.find(
+      (i: { organisation_name: string }) => i.organisation_name === schoolTwo,
+    );
+    expect(invitation).toBeTruthy();
+    const browser = new Client(app);
+    const joined = await browser.post('/v1/signup/join', {
+      token,
+      invitation_id: invitation.id,
+    });
+    expect(joined.status).toBe(201);
+    browser.csrf = joined.body.csrf_token;
+    const me = await browser.get('/v1/auth/me');
+    expect([me.body.user.email, me.body.tenant.id]).toEqual([email, created2.body.id]);
+
+    // a paid plan through the (fake) checkout is never refused by the Free rule
     await signUp(email);
     await confirm(lastLink(email));
     const third = new Client(app);
@@ -493,7 +489,6 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       payment: 'card',
     });
 
-    // three organisations today: the fourth is refused (SIGNUP_ORGS_PER_EMAIL_PER_DAY = 3), in the security log
     await signUp(email);
     await confirm(lastLink(email));
     const fourth = await new Client(app).post('/v1/signup/checkout', {
@@ -501,8 +496,19 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       plan: 'pro',
       organisation_name: 'School Four',
     });
-    expect([fourth.status, fourth.body.code]).toEqual([429, 'too-many-requests']);
-    expect(fourth.headers['retry-after']).toBeTruthy();
+    expect(fourth.status).toBe(201);
+
+    // three organisations created by this email today (the operator's one and the joined invitation do not
+    // count): the next is refused (SIGNUP_ORGS_PER_EMAIL_PER_DAY = 3), in the security log
+    await signUp(email);
+    await confirm(lastLink(email));
+    const fifth = await new Client(app).post('/v1/signup/checkout', {
+      token: lastLink(email),
+      plan: 'pro',
+      organisation_name: 'School Five',
+    });
+    expect([fifth.status, fifth.body.code]).toEqual([429, 'too-many-requests']);
+    expect(fifth.headers['retry-after']).toBeTruthy();
     const throttled = await ownerSql(
       `select count(*)::int as n from identity.security_event
         where subject = $1 and event_type = 'throttled' and detail->>'reason' = 'organisations_per_email_daily_limit'`,
@@ -575,7 +581,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       );
       expect(testPorts.audit.actions(newTenant)).not.toContain('auth.login.succeeded');
 
-      // a second Free one: refused; asked; approved (a mail to create it from the app); then created
+      // a second Free one: refused, with no way to ask for an approval (2026-12-10) nor an operator's (2026-12-11)
       const refused = await home.admin.post('/v1/auth/new-organisation', {
         organisation_name: 'Third Site School',
       });
@@ -586,7 +592,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
         organisation_name: 'Third Site School',
       });
       expect(asked.status).toBe(404);
-      // a request made before 0.6.2 still waits for the operator (columns and statuses stay, ED-64)
+      // a request asked before 0.6.2 (columns and statuses stay, ED-64) only names the organisation waiting for a
+      // paid plan: `approval_requested` is deprecated and always false since 0.6.7, and nothing lets it through
       await ownerSql(
         `insert into identity.signup_request
            (id, email, display_name, organisation_name, status, source, send_count, expires_at, verified_at, approval_requested_at)
@@ -596,30 +603,18 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       );
       expect((await home.admin.get('/v1/auth/new-organisation')).body).toMatchObject({
         organisation_name: 'Third Site School',
-        approval_requested: true,
+        approval_requested: false,
       });
-      const waiting = (await op.get('/v1/operator/signup-approvals')).body.data.find(
-        (w: { email: string }) => w.email === home.adminEmail.toLowerCase(),
-      );
-      expect(waiting).toMatchObject({ source: 'in_app', organisation_name: 'Third Site School' });
-      const approved = await op.post('/v1/operator/signup-approvals', {
-        email: home.adminEmail.toLowerCase(),
-      });
-      expect(approved.body.notified).toBe(true);
-      const mail = mailsTo(home.adminEmail.toLowerCase()).at(-1)!;
-      expect(mail.text).toContain('Create an organisation');
-      expect(mail.text).not.toContain('/signup/verify');
-      const third = await home.admin.post('/v1/auth/new-organisation', {
+      const again = await home.admin.post('/v1/auth/new-organisation', {
         organisation_name: 'Third Site School',
       });
-      expect(third.status).toBe(201);
-      home.admin.csrf = third.body.csrf_token;
-      const settled = await ownerSql(
-        `select status from identity.signup_request where email = $1 and organisation_name = 'Third Site School' order by created_at`,
-        [home.adminEmail.toLowerCase()],
-      );
-      expect(settled.rows.map((r) => r.status)).toEqual(['expired', 'completed']);
-      // a paid one needs no approval
+      expect([again.status, again.body.code, again.body.approval_requested]).toEqual([
+        403,
+        'second-free-organisation',
+        false,
+      ]);
+      expect((await op.get('/v1/operator/signup-approvals')).status).toBe(404);
+      // a paid one is never refused by the Free rule
       const paid = await home.admin.post('/v1/auth/new-organisation', {
         organisation_name: 'Paid Site School',
         plan: 'pro',

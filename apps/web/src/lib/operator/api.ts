@@ -18,8 +18,6 @@ export type OperatorAuditEvent = components['schemas']['OperatorAuditEvent'];
 export type OperatorAuditEventList = components['schemas']['OperatorAuditEventList'];
 export type OperatorPlanDetail = components['schemas']['OperatorPlanDetail'];
 export type OperatorPlanUpdate = components['schemas']['OperatorPlanUpdate'];
-export type OperatorSignupWaiting = components['schemas']['OperatorSignupWaiting'];
-export type OperatorFreeApproval = components['schemas']['OperatorFreeApproval'];
 export type OperatorFunnel = components['schemas']['OperatorFunnel'];
 export type OperatorUnfinishedSignup = components['schemas']['OperatorUnfinishedSignup'];
 export type OperatorUnfinishedSignupList = components['schemas']['OperatorUnfinishedSignupList'];
@@ -132,19 +130,6 @@ export const operatorApi = {
       body,
     });
     return data as OperatorPlanDetail;
-  },
-
-  /** Sign-ups waiting for a second Free organisation (decision 30, ED-78). */
-  async signupApprovals(signal?: AbortSignal): Promise<OperatorSignupWaiting[]> {
-    const { data } = await http().GET('/v1/operator/signup-approvals', { signal });
-    return (data as { data: OperatorSignupWaiting[] }).data;
-  },
-
-  async approveSecondFree(email: string, note?: string): Promise<OperatorFreeApproval> {
-    const { data } = await http().POST('/v1/operator/signup-approvals', {
-      body: note ? { email, note } : { email },
-    });
-    return data as OperatorFreeApproval;
   },
 
   /** ED-81: Razorpay payments for a sign-up whose organisation was never created. */

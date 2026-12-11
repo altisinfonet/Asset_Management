@@ -51,12 +51,6 @@ export const UI_ACTIONS = [
     usedIn: ['lib/imports/api.ts'],
   },
   {
-    operationId: 'approveOperatorSecondFreeOrganisation',
-    method: 'POST',
-    path: '/v1/operator/signup-approvals',
-    usedIn: ['lib/operator/api.ts'],
-  },
-  {
     operationId: 'archiveAccessory',
     method: 'DELETE',
     path: '/v1/accessories/{id}',
@@ -1218,12 +1212,6 @@ export const UI_ACTIONS = [
     operationId: 'listOperatorOrganisations',
     method: 'GET',
     path: '/v1/operator/organisations',
-    usedIn: ['lib/operator/api.ts'],
-  },
-  {
-    operationId: 'listOperatorSignupApprovals',
-    method: 'GET',
-    path: '/v1/operator/signup-approvals',
     usedIn: ['lib/operator/api.ts'],
   },
   {

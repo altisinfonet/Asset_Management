@@ -139,16 +139,18 @@ end (blank = `PLAN_GRACE_DAYS`, 14) and a note (invoice or PO number). The organ
 
 ## 6b. Sign-ups (ED-78)
 
-**Sign-ups** (in the console's menu) lists people who verified their email but already created a Free organisation (one
-Free organisation per person, plan decision 30), with the new organisation's name, whether they asked for approval (customers can no longer ask since 0.6.2,
-founder decision 2026-12-10: a second Free organisation must be paid; this list holds the requests made before and the
-refused creations the operator may allow as a special case), and the Free organisations they have. **Approve second Free organisation** lets that email create one more Free organisation
-and mails them a fresh link to finish (`operator.signup.free_approved` in the audit log); a request made by a signed-in
-person's **Create an organisation** (shown "Asked in the app") gets a mail asking them to create it from the app again
-(ED-78 amendment of 2026-12-09). **Approve an email in advance**
-does the same before they sign up. The **funnel** card counts, for the last 30 days: sign-ups started, emails verified,
-organisations created, paid checkouts, and how many of those organisations reached the first asset, 100 assets and the
-first labels.
+**Sign-ups** (in the console's menu) shows the **funnel** card and the **Paid but unfinished sign-ups** (ED-81). The
+funnel counts, for the last 30 days: sign-ups started, emails verified, organisations created, paid checkouts, and how
+many of those organisations reached the first asset, 100 assets and the first labels.
+
+**A second Free organisation for someone** (plan decision 30): a verified email may create one Free organisation; any
+other needs a paid plan, for customers and in the console alike. There is no approval of a second Free organisation
+(removed in 0.6.7, founder decision 2026-12-11; customers' requests were removed in 0.6.2). For a special case, for
+example an IT contractor who looks after several schools, use **Organisations > Create organisation** (section 4):
+name the organisation, give the person's email as the owner, then set its plan with **Plan** (section 6a). The person
+gets the invitation by mail; if they already have a login with that email, they can also join it from **Create an
+organisation** in the app's user menu, or from the sign-up step, where invitations are listed first. Organisations
+created in the console are never counted by the one-Free rule.
 
 ## 7. Audit log
 

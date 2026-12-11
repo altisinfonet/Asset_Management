@@ -14,19 +14,13 @@ import {
   resolveEntitlements,
   type TenantPlanRow,
 } from '../control-plane/index.js';
-import { uuidv7 } from '../ids/uuidv7.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import { auditRetentionView, readRetentionState } from '../plan-limits/index.js';
-import { SignupService } from '../signup/index.js';
 import { TenancyService, type Tx } from '../tenancy/index.js';
-import { type OperatorAction, OperatorAuditService } from './operator-audit.service.js';
+import { OperatorAuditService } from './operator-audit.service.js';
 import type { OperatorContext } from './operator-context.js';
 import { OPERATOR_DB, type OperatorDb, operatorTx } from './operator-db.js';
-import type {
-  FreeApprovalBody,
-  PlanUpdateBody,
-  UnfinishedResolveBody,
-} from './operator.schemas.js';
+import type { PlanUpdateBody, UnfinishedResolveBody } from './operator.schemas.js';
 
 /** Everything of a plan row the console shows (the operator role reads every column). */
 interface FullPlanRow extends TenantPlanRow {
@@ -118,10 +112,10 @@ export function operatorPlanDto(e: Entitlements) {
 }
 
 /**
- * The operator console's plans (M6-BILL-05, decision 31; ED-77) and second Free organisations (decision 30; ED-78):
- * the Plan action (read and set an organisation's plan row on the operator pool, audited with the settings before and
- * after), the sign-ups waiting for an approval, the approval itself, and the sign-up funnel. Counts and settings
- * only: nothing of an organisation's data is read here.
+ * The operator console's plans (M6-BILL-05, decision 31; ED-77) and sign-ups (ED-78, ED-81): the Plan action (read
+ * and set an organisation's plan row on the operator pool, audited with the settings before and after), the paid but
+ * unfinished sign-ups, and the sign-up funnel. Counts and settings only: nothing of an organisation's data is read
+ * here. (There is no approval of a second Free organisation since 0.6.7, ED-78 amendment of 2026-12-11.)
  */
 @Injectable()
 export class OperatorPlansService {
@@ -132,7 +126,6 @@ export class OperatorPlansService {
     @Inject(ENTITLEMENT_SOURCE) private readonly source: EntitlementSource,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly audit: OperatorAuditService,
-    private readonly signups: SignupService,
     private readonly tenancy: TenancyService,
   ) {}
 
@@ -360,96 +353,6 @@ export class OperatorPlansService {
         .catch((e: unknown) => this.logger.error(`operator audit write failed: ${String(e)}`));
       throw err;
     }
-  }
-
-  // ------------------------------------------------------------------- second Free organisations
-
-  async waiting() {
-    const rows = await operatorTx(this.db, async (trx) => {
-      const requests = await trx.signup_request.findMany({
-        where: { status: { in: ['needs_approval', 'approval_requested'] } },
-        orderBy: [
-          { approval_requested_at: { sort: 'desc', nulls: 'last' } },
-          { verified_at: 'desc' },
-        ],
-        select: {
-          id: true,
-          email: true,
-          display_name: true,
-          organisation_name: true,
-          status: true,
-          source: true,
-          verified_at: true,
-          approval_requested_at: true,
-        },
-        take: 200,
-      });
-      const emails = [...new Set(requests.map((r) => r.email))];
-      const free =
-        emails.length === 0
-          ? []
-          : await trx.$queryRaw<Array<{ email: string; id: string; name: string; slug: string }>>`
-              select p.signup_email as email, d.tenant_id::text as id,
-                     coalesce(v.name, d.slug) as name, d.slug
-                from identity.tenant_plan p
-                join identity.tenant_directory d on d.tenant_id = p.tenant_id
-                left join identity.tenant_overview v on v.tenant_id = p.tenant_id
-               where p.plan_key = 'free' and p.signup_email = any(${emails}::text[])
-               order by d.created_at`;
-      return { requests, free };
-    });
-    return {
-      data: rows.requests.map((r) => ({
-        id: r.id,
-        email: r.email,
-        display_name: r.display_name,
-        // ED-78 (2026-12-09): a waiting request always names its organisation (the second step sets it)
-        organisation_name: r.organisation_name ?? '',
-        status: r.status as 'needs_approval' | 'approval_requested',
-        source: r.source as 'public' | 'in_app',
-        verified_at: r.verified_at?.toISOString() ?? null,
-        approval_requested_at: r.approval_requested_at?.toISOString() ?? null,
-        free_organisations: rows.free
-          .filter((f) => f.email === r.email)
-          .map((f) => ({ id: f.id, name: f.name, slug: f.slug })),
-      })),
-    };
-  }
-
-  /** Approves one more Free organisation for an email; a waiting sign-up of it gets a fresh link to finish. */
-  async approve(body: FreeApprovalBody, operator: OperatorContext, client: ClientInfo) {
-    const email = body.email.trim().toLowerCase();
-    const id = uuidv7();
-    const approval = await operatorTx(this.db, async (trx) => {
-      const created = await trx.free_org_approval.create({
-        data: { id, email, approved_by: operator.operatorId, note: body.note ?? null },
-        select: { id: true, email: true, approved_at: true, note: true },
-      });
-      await this.audit.record(
-        {
-          action: 'operator.signup.free_approved' satisfies OperatorAction,
-          operatorId: operator.operatorId,
-          subject: operator.email,
-          tenantId: null,
-          client: { ip: client.ip, userAgent: client.userAgent },
-          detail: { email, ...(body.note ? { note: body.note } : {}) },
-        },
-        trx,
-      );
-      return created;
-    });
-    // the system side, on the sign-in pool: a waiting sign-up of this email gets a fresh link by mail
-    const notified = await this.signups.resumeAfterApproval(email).catch((err: unknown) => {
-      this.logger.error(`could not mail the approved sign-up: ${String(err)}`);
-      return false;
-    });
-    return {
-      id: approval.id,
-      email: approval.email,
-      approved_at: approval.approved_at.toISOString(),
-      note: approval.note,
-      notified,
-    };
   }
 
   // --------------------------------------------------------------- paid but unfinished sign-ups (ED-81)

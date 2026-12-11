@@ -179,6 +179,7 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   // M6-BILL-05 (ED-77, migration 0510): the Plan action and the contract reminders; approvals of a second Free
   // organisation (decision 30); M6-TOPS-01 (ED-78, 0520): the sign-ups waiting for approval and the funnel (read)
   'identity.tenant_plan': ['SELECT', 'INSERT', 'UPDATE'],
+  // free_org_approval: unused since 0.6.7 (founder 2026-12-11, ED-78 amendment); grants kept until the table is dropped
   'identity.free_org_approval': ['SELECT', 'INSERT'],
   'identity.signup_request': ['SELECT'],
   'identity.signup_funnel': ['SELECT'],
@@ -234,6 +235,7 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     // M6-BILL-02 / M6-TOPS-01 (ED-77, ED-78, migrations 0510, 0520): self-service sign-up creates the organisation's
     // plan row and the checkout changes it; the sign-up requests, the funnel (append-only) and the approvals it uses up
     'identity.tenant_plan': ['SELECT', 'INSERT', 'UPDATE'],
+    // free_org_approval: unused since 0.6.7 (ED-78 amendment of 2026-12-11); grants kept until the table is dropped
     'identity.free_org_approval': ['SELECT', 'UPDATE'],
     'identity.signup_request': SIUD,
     'identity.signup_funnel': ['INSERT'],

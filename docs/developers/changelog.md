@@ -3,12 +3,23 @@
 What changed in the REST API, release by release, newest first. Only changes a script or integration can notice are
 listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 
-**How to read it.** All releases so far only **added** to `/v1`: new operations, new optional fields, new problem
-codes, new enum values. None removed or renamed anything a client could rely on, so no deprecation has been needed yet.
-When one is, it is listed here with its dates, as the [deprecation policy](deprecation-policy.md) says.
+**How to read it.** Releases add to `/v1` (new operations, new optional fields, new problem codes, new enum values);
+0.6.2 removed two one-day-old operations as a founder exception, and the first deprecation is in 0.6.7
+(`approval_requested`, below). A deprecation is listed here with its dates, as the [deprecation policy](deprecation-policy.md) says.
 
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
+
+## Unreleased (in 0.6.7) - No approval of a second Free organisation
+
+- **Deprecated (2026-12-11; removed not before 2027-06-11):** the `approval_requested` member of
+  `403 second-free-organisation` and the `approval_requested` field of `CreateOrganisationStep`
+  (`POST /v1/signup/verify`, `GET /v1/auth/new-organisation`, the sign-in's `signup`). Both are always `false` from
+  0.6.7 and marked `deprecated: true`; nothing replaces them (a second Free organisation needs a paid plan, as before).
+  Ignore them.
+- **Removed (operator console only):** `GET /v1/operator/signup-approvals` and `POST /v1/operator/signup-approvals`
+  (founder decision 2026-12-11; ED-78 amendment). `/v1/operator/*` is our internal tool and is not covered by the
+  deprecation promise. 340 operations (was 342).
 
 ## Unreleased (in 0.6.2) - Sign in finishes a sign-up
 

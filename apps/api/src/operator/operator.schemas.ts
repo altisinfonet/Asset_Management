@@ -70,15 +70,6 @@ export const planUpdateSchema = z
   .strict();
 export type PlanUpdateBody = z.infer<typeof planUpdateSchema>;
 
-// ED-78: approving a second Free organisation, and the funnel
-export const freeApprovalSchema = z
-  .object({
-    email: z.string().trim().max(320).pipe(z.email()),
-    note: z.string().trim().max(500).optional(),
-  })
-  .strict();
-export type FreeApprovalBody = z.infer<typeof freeApprovalSchema>;
-
 // ED-81: an operator marks the refund of a paid but unfinished sign-up as done
 export const unfinishedResolveSchema = z
   .object({ note: z.string().trim().max(500).optional() })

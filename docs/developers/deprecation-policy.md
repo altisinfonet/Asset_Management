@@ -46,7 +46,7 @@ change cannot be made compatibly; `/v1` then keeps working for at least 6 months
 ## While the product is in beta
 
 The product is at version `0.x` (beta). This policy applies from the 0.5.5 release on. The promise was 12 months; on
-2026-12-10 it became **6 months**. Nothing has been deprecated so far (see the [changelog](changelog.md)).
+2026-12-10 it became **6 months**. The first deprecation is the `approval_requested` field (0.6.7, 2026-12-11; removed not before 2027-06-11; see the [changelog](changelog.md)).
 
 One exception is on record: two operations released in 0.6.1 on 2026-12-09, `POST /v1/signup/approval-request` and
 `POST /v1/auth/new-organisation/approval-request`, were **removed at once** in 0.6.2 (they now answer `404`), without a

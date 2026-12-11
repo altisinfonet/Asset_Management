@@ -147,46 +147,23 @@ describe('operator console: the Plan action (ED-77)', () => {
   });
 });
 
-describe('operator console: waiting sign-ups and the funnel (ED-78)', () => {
+describe('operator console: Sign-ups, the funnel (ED-78)', () => {
   beforeEach(() => {
     resetRouter();
     window.localStorage.clear();
     window.history.pushState({}, '', '/operator/signups/');
   });
 
-  it('lists who waits, approves a second Free organisation, and shows the funnel', async () => {
+  it('shows the funnel; there is no approval of a second Free organisation (2026-12-11)', async () => {
     seedOperatorSession();
     const { container } = renderConsole(<SignupsScreen />);
-    expect(await screen.findByText('ana.silva@example.org')).toBeVisible();
-    expect(screen.getByText('Hillside Primary')).toBeVisible();
-    expect(within(screen.getByTestId('signup-funnel')).getByText('Sign-ups started')).toBeVisible();
+    const funnel = await screen.findByTestId('signup-funnel');
+    expect(within(funnel).getByText('Sign-ups started')).toBeVisible();
+    await waitFor(() => expect(within(funnel).queryAllByText('-')).toHaveLength(0));
+    await screen.findByTestId('signup-unfinished');
     await expectNoA11yViolations(container);
-    await userEvent.click(
-      screen.getByRole('button', {
-        name: 'Approve second Free organisation for ana.silva@example.org',
-      }),
-    );
-    expect(
-      await screen.findByText(
-        'Approved for ana.silva@example.org. They got a link to finish by email.',
-      ),
-    ).toBeVisible();
-    expect(await screen.findByText('Nobody is waiting')).toBeVisible();
-    expect(operatorState().audit[0]?.action).toBe('operator.signup.free_approved');
-  });
-
-  it('approves an email in advance, after checking it', async () => {
-    seedOperatorSession();
-    renderConsole(<SignupsScreen />);
-    await screen.findByText('ana.silva@example.org');
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText(/^Email/), 'not-an-email');
-    await user.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(await screen.findByText('Enter a valid email address.')).toBeVisible();
-    await user.clear(screen.getByLabelText(/^Email/));
-    await user.type(screen.getByLabelText(/^Email/), 'it-contractor@example.org');
-    await user.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(await screen.findByText('Approved for it-contractor@example.org.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
+    expect(screen.queryByText(/second Free organisation/)).toBeNull();
   });
 
   it('ED-81: paid but unfinished sign-ups, refunds to do first, Mark refunded', async () => {

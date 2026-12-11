@@ -314,7 +314,6 @@ export const planMessages = {
       organisationHint: 'Your school, company or team. You can change it later.',
       plan: 'It starts on the Free plan: up to 250 active assets and unlimited users.',
       submit: 'Create organisation',
-      waiting: 'We were asked to approve {organisation}. You get an email when it is approved.',
       joinGone: 'That invitation is not open any more.',
     },
     second: {
@@ -414,33 +413,7 @@ export const planMessages = {
       nav: 'Sign-ups',
       title: 'Sign-ups',
       description:
-        'People who verified their email but already created a Free organisation (one Free organisation per person), and the sign-up funnel.',
-      tableLabel: 'Waiting sign-ups',
-      loadFailed: 'We could not load the waiting sign-ups.',
-      emptyTitle: 'Nobody is waiting',
-      emptyDescription: 'Sign-ups that need a second Free organisation appear here.',
-      fromApp: 'Asked in the app (approved: they create it from the app)',
-      columns: {
-        person: 'Person',
-        organisation: 'New organisation',
-        status: 'Status',
-        free: 'Free organisations they have',
-        actions: 'Actions',
-      },
-      status: {
-        needs_approval: 'Verified',
-        approval_requested: 'Asked for approval',
-      },
-      approve: 'Approve second Free organisation',
-      approveNamed: 'Approve second Free organisation for {email}',
-      approved: 'Approved for {email}.',
-      approvedNotified: 'Approved for {email}. They got a link to finish by email.',
-      advanceTitle: 'Approve an email in advance',
-      advanceDescription: 'Lets this email create one more Free organisation on its next sign-up.',
-      email: 'Email',
-      note: 'Why',
-      approveSubmit: 'Approve',
-      emailInvalid: 'Enter a valid email address.',
+        'The sign-up funnel, and card payments whose organisation was never created. To give someone another organisation, use Create organisation on the Organisations page.',
       unfinished: {
         title: 'Paid but unfinished sign-ups',
         description:

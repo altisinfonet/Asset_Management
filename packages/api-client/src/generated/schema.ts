@@ -1248,7 +1248,7 @@ export interface paths {
         };
         /**
          * Create an organisation: the step
-         * @description The "Create your organisation" step for the signed-in person's email: the organisation waiting for a paid plan (or for an approval asked for before 0.6.2) if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`).
+         * @description The "Create your organisation" step for the signed-in person's email: the organisation waiting for a paid plan if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`).
          */
         get: operations["getNewOrganisationStep"];
         put?: never;
@@ -3921,30 +3921,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/operator/signup-approvals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Sign-ups waiting for a second Free organisation
-         * @description Verified sign-ups whose email already created a Free organisation (plan decision 30), newest first, with the Free organisations that email created.
-         */
-        get: operations["listOperatorSignupApprovals"];
-        put?: never;
-        /**
-         * Approve a second Free organisation for an email
-         * @description Lets the email create one more Free organisation (for example an IT contractor who looks after several schools). When a sign-up of that email is waiting, it gets a fresh link by mail to finish; otherwise the approval is used by its next sign-up. Audited (`operator.signup.free_approved`).
-         */
-        post: operations["approveOperatorSecondFreeOrganisation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/operator/support-grants": {
         parameters: {
             query?: never;
@@ -4920,7 +4896,7 @@ export interface paths {
         put?: never;
         /**
          * Create your organisation (Free)
-         * @description Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no customer request for approval (founder decision 2026-12-10; `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`); only an operator can allow one more Free organisation. Limits per day of organisations created per email and per address (`429`, recorded in the security log).
+         * @description Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no customer request for approval (founder decision 2026-12-10; `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`), and since 0.6.7 no operator approval either (founder decision 2026-12-11): for an exception an operator creates the organisation in the operator console and invites the person as its owner. Limits per day of organisations created per email and per address (`429`, recorded in the security log).
          */
         post: operations["createSignupOrganisation"];
         delete?: never;
@@ -4980,7 +4956,7 @@ export interface paths {
         put?: never;
         /**
          * Send the link again
-         * @description Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or an approval by the operator; the old link stops working). Also "Send again" after signing in with the email and password of a sign-up whose email is not confirmed (`signup_verification_required`). Always `202`; limited per email and per address per day.
+         * @description Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step or for a paid plan; the old link stops working). Also "Send again" after signing in with the email and password of a sign-up whose email is not confirmed (`signup_verification_required`). Always `202`; limited per email and per address per day.
          */
         post: operations["resendSignupVerification"];
         delete?: never;
@@ -5000,7 +4976,7 @@ export interface paths {
         put?: never;
         /**
          * Verify the email: the second step
-         * @description Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a paid plan (or an approval by the operator) if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link's (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.
+         * @description Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a paid plan if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link's (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.
          */
         post: operations["verifySignup"];
         delete?: never;
@@ -5970,7 +5946,10 @@ export interface components {
             email?: string;
             /** @description Extension member of `403 second-free-organisation`: the organisation waiting to be created. */
             organisation_name?: string;
-            /** @description Extension member of `403 second-free-organisation`: an approval was asked for before 0.6.2 and not given yet. */
+            /**
+             * @deprecated
+             * @description Extension member of `403 second-free-organisation`. **Deprecated:** always `false` since 0.6.7 (there is no approval of a second Free organisation any more, ED-78 amendment of 2026-12-11); deprecated 2026-12-11, removed after the 6-month deprecation period (not before 2027-06-11). Do not rely on it; nothing replaces it (a second Free organisation needs a paid plan).
+             */
             approval_requested?: boolean;
             /** @description Extension member of `403 second-free-organisation`: a paid plan can be chosen now (`POST /v1/signup/checkout`, or `plan` of `POST /v1/auth/new-organisation`). */
             checkout_available?: boolean;
@@ -10848,7 +10827,7 @@ export interface components {
             /** @description The operator, or for a failed sign-in the email that was tried. */
             operator_email: string | null;
             /**
-             * @description `operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status).
+             * @description `operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78; only in entries before 0.6.7, when the approval of a second Free organisation was removed); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status).
              * @example operator.organisation.suspend
              */
             action: string;
@@ -11732,52 +11711,6 @@ export interface components {
             /** @description Override of the longest audit retention in months (`null` or absent: the plan's own). Lowering it below what is kept starts the 30-day notice; it never purges at once. */
             audit_retention_months?: number | null;
         };
-        OperatorSignupWaiting: {
-            /** Format: uuid */
-            id: string;
-            /** Format: email */
-            email: string;
-            display_name: string;
-            organisation_name: string;
-            /** @enum {string} */
-            status: "needs_approval" | "approval_requested";
-            /**
-             * @description `public`: a sign-up (approved, a fresh link comes by mail); `in_app`: a signed-in person's Create an organisation (approved, a mail asks them to create it from the app again).
-             * @enum {string}
-             */
-            source: "public" | "in_app";
-            /** Format: date-time */
-            verified_at: string | null;
-            /** Format: date-time */
-            approval_requested_at: string | null;
-            /** @description The Free organisations this email already created. */
-            free_organisations: {
-                /** Format: uuid */
-                id: string;
-                name: string;
-                slug: string;
-            }[];
-        };
-        OperatorSignupWaitingList: {
-            data: components["schemas"]["OperatorSignupWaiting"][];
-        };
-        OperatorFreeApprovalCreate: {
-            /** Format: email */
-            email: string;
-            /** @description Why (recorded in the operator audit log). */
-            note?: string;
-        };
-        OperatorFreeApproval: {
-            /** Format: uuid */
-            id: string;
-            /** Format: email */
-            email: string;
-            /** Format: date-time */
-            approved_at: string;
-            note: string | null;
-            /** @description `true` when a sign-up of this email was waiting: it got a fresh link by mail to finish. */
-            notified: boolean;
-        };
         /** @description The self-service activation funnel (M6-TOPS-01): counts only. */
         OperatorFunnel: {
             days: number;
@@ -11901,9 +11834,12 @@ export interface components {
              */
             email: string;
             display_name: string;
-            /** @description The organisation waiting for a paid plan (a refused creation, or an approval asked for before 0.6.2); `null` otherwise. */
+            /** @description The organisation waiting for a paid plan (a refused creation of a second Free organisation); `null` otherwise. */
             organisation_name: string | null;
-            /** @description An approval of a second Free organisation was asked for this email before 0.6.2 and not given yet (no new request can be made). */
+            /**
+             * @deprecated
+             * @description **Deprecated:** always `false` since 0.6.7 (there is no approval of a second Free organisation any more, ED-78 amendment of 2026-12-11); deprecated 2026-12-11, removed after the 6-month deprecation period (not before 2027-06-11). Do not rely on it; nothing replaces it (a second Free organisation needs a paid plan).
+             */
             approval_requested: boolean;
             /** @description A paid plan can be chosen now (the placeholder checkout while no payment provider is chosen). */
             checkout_available: boolean;
@@ -35001,205 +34937,6 @@ export interface operations {
                      *       "title": "conflict",
                      *       "status": 409,
                      *       "code": "conflict",
-                     *       "request_id": "01JABCDEF0123456789"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            422: components["responses"]["Unprocessable"];
-            426: components["responses"]["AppUpdateRequired"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listOperatorSignupApprovals: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The waiting sign-ups. */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "data": [
-                     *         {
-                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
-                     *           "email": "maria.lopez@example.org",
-                     *           "display_name": "Maria Lopez",
-                     *           "organisation_name": "Oak Valley School",
-                     *           "status": "needs_approval",
-                     *           "source": "public",
-                     *           "verified_at": "2026-12-08T09:30:00Z",
-                     *           "approval_requested_at": "2026-12-08T09:30:00Z",
-                     *           "free_organisations": [
-                     *             {
-                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
-                     *               "name": "Oak Valley School",
-                     *               "slug": "oak-valley"
-                     *             }
-                     *           ]
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["OperatorSignupWaitingList"];
-                };
-            };
-            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
-            401: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    /** @description Authentication scheme. */
-                    "WWW-Authenticate"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "https://api.assettracker.test/problems/unauthorized",
-                     *       "title": "unauthorized",
-                     *       "status": 401,
-                     *       "code": "unauthorized",
-                     *       "request_id": "01JABCDEF0123456789"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
-            404: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "https://api.assettracker.test/problems/not-found",
-                     *       "title": "not found",
-                     *       "status": 404,
-                     *       "code": "not-found",
-                     *       "request_id": "01JABCDEF0123456789"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            426: components["responses"]["AppUpdateRequired"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    approveOperatorSecondFreeOrganisation: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
-                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "email": "it-contractor@example.org",
-                 *       "note": "Looks after three schools."
-                 *     }
-                 */
-                "application/json": components["schemas"]["OperatorFreeApprovalCreate"];
-            };
-        };
-        responses: {
-            /** @description Approved. */
-            201: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
-                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
-                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
-                     *       "email": "maria.lopez@example.org",
-                     *       "approved_at": "2026-12-08T09:30:00Z",
-                     *       "note": "Loan for the exam week.",
-                     *       "notified": true
-                     *     }
-                     */
-                    "application/json": components["schemas"]["OperatorFreeApproval"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
-            401: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    /** @description Authentication scheme. */
-                    "WWW-Authenticate"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "https://api.assettracker.test/problems/unauthorized",
-                     *       "title": "unauthorized",
-                     *       "status": 401,
-                     *       "code": "unauthorized",
-                     *       "request_id": "01JABCDEF0123456789"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
-            403: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "https://api.assettracker.test/problems/forbidden",
-                     *       "title": "forbidden",
-                     *       "status": 403,
-                     *       "code": "forbidden",
-                     *       "request_id": "01JABCDEF0123456789"
-                     *     }
-                     */
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
-            404: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "type": "https://api.assettracker.test/problems/not-found",
-                     *       "title": "not found",
-                     *       "status": 404,
-                     *       "code": "not-found",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */

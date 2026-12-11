@@ -8,6 +8,12 @@
 /* Components use semantic colour variables only, so there is no `dark:` variant to maintain. */
 
 @layer base {
+  /* Edge adds its own reveal and clear buttons to password fields; ours (PasswordInput) is the one shown */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+
   html {
     font-family: var(--font-sans);
     font-size: 14px;

@@ -117,3 +117,10 @@ targetRules = ["generic-api-key"]
 condition = "AND"
 commits = ["05a80830f35a7514a6056d98704329b66cd2c87b"]
 paths = ['''(^|/)docs/acceptance/m6-checklist\.md$''']
+
+[[allowlists]]
+description = "False positive in one commit (98d3fc8): the operator audit test planted a made-up `sk_live_do_not_show_...` value to prove the audit log hides secrets; built from pieces in the next commit. Not a credential."
+targetRules = ["generic-api-key"]
+condition = "AND"
+commits = ["98d3fc8731b62033ffcffeecd1212764311791e2"]
+paths = ['''(^|/)apps/api/test/operator/operator-audit\.e2e\.test\.ts$''']

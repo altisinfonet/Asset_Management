@@ -1175,6 +1175,9 @@ describe.skipIf(!dbEnabled)(
         'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
       'get /v1/operator/operators':
         'operator console (ED-58): no tenant credential is accepted, control-plane rows only (test/operator)',
+      // M6-TOPS-06 follow-up (ED-83): the Contact support messages, from their control-plane copy (test/operator)
+      'get /v1/operator/support-requests':
+        'operator console (ED-58, ED-83): no tenant credential is accepted, control-plane rows only (test/operator)',
       'get /v1/signup': 'pre-tenant: public sign-up status, no tenant data (ED-78)',
       'post /v1/signup':
         'pre-tenant: public sign-up, no tenant credential or id (ED-78, test/signup)',

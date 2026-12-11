@@ -318,6 +318,36 @@ support session (3); four subjects (4); 5 messages per person an hour (5); what 
 confirmation to the person (7); the messages kept in the organisation and in its data export (8); no list in the
 operator console yet (9); guide titles until they are published (10).
 
+## Help and support follow-ups (0.6.8)
+
+SAML "coming soon" on the plan lines, the guides linked to the website, and the operator console's **Support requests**
+(ED-83, ED-58 and ED-77 amendments of 2026-12-11; runbook [operator-console.md](../engineering/operator-console.md)
+section 7a). About 10 minutes.
+
+- Written for **version 0.6.8** (unreleased). Before release (AUDIT B.89) the whole API suite ran directly and through
+  PgBouncer with the Support requests suite (the copy written with each message, filters, pages, operator only, the
+  database roles, the backfill, an erased person's copies gone, the worker's mail).
+- Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migration 0700 runs by itself and copies
+  the messages already sent). For the guide links run the website too: `pnpm --filter @assettracker/site dev` (port
+  3005).
+
+| Date | Tester | Browser / phone |
+| ---- | ------ | --------------- |
+|      |        |                 |
+
+| #   | Do this | Expected | OK / Not OK |
+| --- | ------- | -------- | ----------- |
+| F1  | Sign in as `owner@acme.example`, **Settings > Plan and billing** > **Change plan** | Pro: "SAML single sign-on as an add-on (coming soon)"; Enterprise: "SAML single sign-on included (coming soon)" | |
+| F2  | The website's **Pricing** (http://localhost:3005/pricing/) | Pro and Enterprise list the same SAML lines with "(coming soon)" | |
+| F3  | **Help and support** (user menu) > **Guides** | Every guide's title is a link with a small arrow icon; **Print and apply labels** opens http://localhost:3005/help/03-print-and-apply-labels/ in a new tab; **All guides on the website** opens the list | |
+| F4  | Phone: **Me** > **Help and support** > **Guides** | The browser opens the website's guides (in Expo Go: `EXPO_PUBLIC_SITE_URL` in `apps/mobile/.env`, else the placeholder address) | |
+| F5  | The website's **Contact** page > **Open Help and support in the app** (signed out) | The app's sign-in; after signing in, Help and support | |
+| F6  | Send a Contact support message (any text), then sign in to the operator console (http://localhost:3001/operator) and open **Support requests** | The message on top: the reference, the time, Acme Schools (a link), you with your email and roles, the subject and the start of the message | |
+| F7  | Press **Read** on it | The drawer: the whole message as written, your roles, the app version ("web") and your browser; **Reply by email** opens a mail to you with the reference in the subject | |
+| F8  | **Only this organisation**, then **Subject** > **Billing**, then **Clear filters** | The list narrows to Acme, then to Acme's billing messages (or none), then everything again; the address follows | |
+| F9  | Click the organisation's name in a line | Organisations opens searched for that organisation | |
+| F10 | Operator Plan dialog of an organisation on Pro | The SAML checkbox says "Not built yet: the add-on is recorded for the contract." | |
+
 ## Operator audit log (0.6.7)
 
 The operator console's Audit log in plain words, its filters, a support session's requests in one line, the details

@@ -91,6 +91,22 @@ export const organisationListQuery = z
   });
 export type OrganisationListQuery = z.output<typeof organisationListQuery>;
 
+/** `GET /v1/operator/support-requests` (M6-TOPS-06 follow-up, ED-83): filters and pages, newest first. */
+export const supportRequestListQuery = z
+  .object({
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    organisation_id: z.uuid().optional(),
+    category: csvOf(['question', 'problem', 'billing', 'other']),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, {
+    path: ['to'],
+    message: 'must not be before from',
+  });
+export type SupportRequestListQuery = z.output<typeof supportRequestListQuery>;
+
 /** The filters of the operator audit log (list and CSV export; 0.6.7 adds all but `organisation_id`). */
 const auditFilters = {
   organisation_id: z.uuid().optional(),

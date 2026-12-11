@@ -2,11 +2,11 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { ENTITLEMENT_SOURCE, type EntitlementSource } from '../control-plane/index.js';
-import { IdentityDb } from '../identity/index.js';
 import { type OutboxDelivery, OutboxSubscribers } from '../outbox/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
 import type { Tx } from '../tenancy/index.js';
 import { getVersionInfo } from '../version.js';
+import { supportRoles } from './support-person.js';
 import { SUPPORT_REQUEST_CREATED } from './support-requests.service.js';
 
 interface RequestRow {
@@ -34,14 +34,14 @@ interface RequestRow {
  *    session, token, IP address or key, and the message is the person's own text;
  *  - to the person: "We received your message SR-...; we reply by email".
  *
- * The details are read under the organisation's row-level security from the ids of the event; the slug comes from
- * the sign-in directory (`identity.tenant_directory`, the sign-in pool), the plan from the entitlements.
+ * The details are read under the organisation's row-level security from the ids of the event; the slug from the
+ * directory (`identity.tenant_directory`, which the runtime role reads: the relay runs in the WORKER, which has no
+ * sign-in pool), the plan from the entitlements.
  */
 @Injectable()
 export class SupportRequestMailer implements OnModuleInit {
   constructor(
     private readonly subscribers: OutboxSubscribers,
-    private readonly identity: IdentityDb,
     @Inject(MAIL_SENDER) private readonly mail: MailSender,
     @Inject(ENTITLEMENT_SOURCE) private readonly plans: EntitlementSource,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -66,17 +66,9 @@ export class SupportRequestMailer implements OnModuleInit {
         join app.tenant t on t.id = s.tenant_id
        where s.id = ${id}::uuid`;
     if (!r) return; // erased with its organisation before the relay got to it
-    const roles = await tx.$queryRaw<Array<{ name: string; scope_type: string }>>`
-      select r.name, ra.scope_type
-        from app.role_assignment ra
-        join app.role r on r.id = ra.role_id
-       where ra.user_id = ${r.user_id}::uuid
-       order by r.name, ra.scope_type`;
-    const [directory] = await this.identity.tx(
-      (itx) =>
-        itx.$queryRaw<Array<{ slug: string }>>`
-        select slug from identity.tenant_directory where tenant_id = ${event.tenantId}::uuid`,
-    );
+    const roleText = (await supportRoles(tx, r.user_id)) || 'none';
+    const [directory] = await tx.$queryRaw<Array<{ slug: string }>>`
+      select slug from identity.tenant_directory where tenant_id = ${event.tenantId}::uuid`;
     const plan = await this.plans.entitlementsFor(event.tenantId, tx);
     const planText = [
       plan.plan.name,
@@ -85,10 +77,6 @@ export class SupportRequestMailer implements OnModuleInit {
     ]
       .filter(Boolean)
       .join(' ');
-    const roleText =
-      roles
-        .map((x) => (x.scope_type === 'tenant' ? x.name : `${x.name} (${x.scope_type})`))
-        .join(', ') || 'none';
 
     await this.mail.send({
       to: this.config.SUPPORT_EMAIL,

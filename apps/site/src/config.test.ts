@@ -51,6 +51,7 @@ describe('site settings', () => {
 
     expect(siteUrl).toBe('https://trackrova.com');
     expect(appLinks.signup).toBe('https://app.trackrova.com/signup');
+    expect(appLinks.help).toBe('https://app.trackrova.com/help');
     expect(layoutMetadata.title).toEqual({ default: 'Trackrova', template: '%s | Trackrova' });
     expect(metadata.alternates?.canonical).toBe('https://trackrova.com/');
 

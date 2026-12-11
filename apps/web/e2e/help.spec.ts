@@ -1,4 +1,4 @@
-import { SUPPORT_EMAIL } from '@assettracker/schemas';
+import { GUIDES, SUPPORT_EMAIL } from '@assettracker/schemas';
 import { MOCK_ACCOUNTS } from '../src/mocks/fixtures';
 import { violations } from './axe';
 import { expect, gotoApp, settled, test } from './fixtures';
@@ -25,6 +25,14 @@ test.describe('Administrator', () => {
       `mailto:${SUPPORT_EMAIL}`,
     );
     await expect(page.getByRole('link', { name: 'Open Settings > Support access' })).toBeVisible();
+    // the guides link to the public website (NEXT_PUBLIC_SITE_URL; the local site by default), in a new tab
+    const labels = page.getByRole('link', { name: 'Print and apply labels (opens in a new tab)' });
+    await expect(labels).toHaveAttribute(
+      'href',
+      'http://localhost:3005/help/03-print-and-apply-labels/',
+    );
+    await expect(labels).toHaveAttribute('target', '_blank');
+    await expect(page.getByTestId('help-guide-list').getByRole('link')).toHaveCount(GUIDES.length);
     await expect(page.getByLabel('You may reply to')).toHaveValue(MOCK_ACCOUNTS.owner);
     await settled(page);
     expect(await violations(page)).toEqual([]);

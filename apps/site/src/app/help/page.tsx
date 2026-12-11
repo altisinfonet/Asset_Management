@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { siteConfig } from '@site/config';
+import { appLinks, siteConfig } from '@site/config';
 import { Container, PageHeader } from '@/components/ui';
 import { listGuides } from '@/lib/guides';
 import { pageMetadata } from '@/lib/seo';
@@ -35,8 +35,15 @@ export default function HelpPage() {
           ))}
         </ol>
         <p className="mt-10 text-base text-muted">
-          Signed in? Help and support inside the app links to these guides and lets you write to us.
-          Something unclear?{' '}
+          Signed in?{' '}
+          <a
+            href={appLinks.help}
+            className="text-primary-text underline underline-offset-2"
+            data-testid="help-app-link"
+          >
+            Help and support in the app
+          </a>{' '}
+          links to these guides and lets you write to us. Something unclear?{' '}
           <Link href="/contact/" className="text-primary-text underline underline-offset-2">
             Tell us
           </Link>

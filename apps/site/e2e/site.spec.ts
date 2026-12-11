@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { appLinks, siteConfig, siteUrl } from '../site.config';
 import { violations } from './axe';
@@ -80,6 +82,15 @@ test('Start free and Sign in go to the app', async ({ page }) => {
   );
 });
 
+test('Contact and Help link to Help and support in the app', async ({ page }) => {
+  expect(appLinks.help).toBe(`${siteConfig.appUrl}/help`);
+  await page.goto('/contact/');
+  await expect(page.getByTestId('contact-app-help')).toHaveAttribute('href', appLinks.help);
+  await expect(page.getByRole('link', { name: 'Open Help and support in the app' })).toBeVisible();
+  await page.goto('/help/');
+  await expect(page.getByTestId('help-app-link')).toHaveAttribute('href', appLinks.help);
+});
+
 test('the product name and company come from the settings', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(siteConfig.productName);
@@ -130,7 +141,12 @@ test('help: the index lists the guides, a guide shows its screenshots and links 
 }) => {
   await page.goto('/help/');
   const list = page.getByTestId('guide-list');
-  await expect(list.getByRole('listitem')).toHaveCount(23);
+  // every customer guide of docs/guides (guide 10, the Expo Go test guide, is left out)
+  const guides = readdirSync(path.resolve(process.cwd(), '../../docs/guides')).filter(
+    (f) => /^\d{2}-[a-z0-9-]+\.md$/.test(f) && !f.startsWith('10-'),
+  );
+  expect(guides.length).toBeGreaterThan(20);
+  await expect(list.getByRole('listitem')).toHaveCount(guides.length);
   await list.getByRole('link', { name: /Print and apply labels/ }).click();
   await expect(page).toHaveURL(/\/help\/03-print-and-apply-labels\/$/);
   const body = page.getByTestId('guide-body');

@@ -63,6 +63,10 @@ describe('operator console: the Plan action (ED-77)', () => {
     await user.click(within(dialog).getByRole('combobox', { name: /^How it is paid/ }));
     await user.click(await screen.findByRole('option', { name: 'Invoiced by us' }));
     await user.type(within(dialog).getByLabelText(/^Active-asset limit/), '4000');
+    // SAML is not built yet (M6-SSO): the checkbox only records the add-on for the contract
+    expect(
+      within(dialog).getByText(/Not built yet: the add-on is recorded for the contract\./),
+    ).toBeVisible();
     await user.click(within(dialog).getByRole('checkbox', { name: /SAML/ }));
     await user.type(within(dialog).getByLabelText(/^Contract end/), '2027-12-31');
     await user.type(within(dialog).getByLabelText(/^Note/), 'PO 2026-118');

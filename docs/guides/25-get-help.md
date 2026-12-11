@@ -47,6 +47,12 @@ is listed there and in the audit log, and it can be revoked at any time.
 - If you are not, the page says to ask your Administrator.
 - Support looks in through the web app only; the phone app has no support mode.
 
+## Guides
+
+The **Guides** part lists every user guide by its title. Each title is a link to the guide on our website; it opens in
+a new tab, so the app stays where you were. **All guides on the website** opens the list of guides. On the phone,
+**Guides** (above **Email support**) opens the guides in your browser.
+
 ## If something goes wrong
 
 - **"Write at least 10 characters."** The message is too short: add what you were doing and what happened.

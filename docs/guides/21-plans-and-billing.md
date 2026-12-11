@@ -20,7 +20,7 @@ This guide shows where to see your plan and what you use of it, what happens at 
 | Every module (register, check-out, labels, phone app, stocktakes, loans, repairs, imports, reports, audit log, API, webhooks) | yes | yes | yes | yes |
 | Software licences | up to 25 | unlimited | unlimited | unlimited |
 | Limit a person to a site ([guide 6](06-limit-a-user-to-a-site.md)) | no | yes | yes | yes |
-| SAML single sign-on | no | no | paid add-on | included |
+| SAML single sign-on (coming soon: not built yet) | no | no | paid add-on | included |
 | API requests a minute | 60 | 120 | 600 | 600 or more |
 | Files and photos | 1 GB | 10 GB | 50 GB | by agreement (250 GB to start) |
 | Audit log kept for | 1 month | 12 months | 36 months | 36 months, or as agreed |
@@ -115,8 +115,9 @@ full data export (**Settings > Export all data**) has no plan limit.
 
 1. In **Settings > Plan and billing**, **Change plan** shows one card for each plan: Free, Starter, Pro and Enterprise.
    Each card lists what the plan includes with a check mark: the active assets, software licences, users, limiting a
-   person to a site, SAML single sign-on (included, or as an add-on) and the API requests a minute. Under the name is the
-   price; until prices are decided it says **Price coming soon** (Free says **Free**, Enterprise **Price on request**).
+   person to a site, SAML single sign-on (included, or as an add-on; marked **(coming soon)** until it is built) and the
+   API requests a minute. Under the name is the price; until prices are decided it says **Price coming soon** (Free
+   says **Free**, Enterprise **Price on request**).
 2. Your plan has the **Your plan** badge and no button. A bigger plan has **Upgrade to Starter** (or **Upgrade to Pro**).
    On the real service Razorpay Checkout opens (see [Paying with Razorpay](#paying-with-razorpay)). On a test stack
    without Razorpay the plan changes at once (the placeholder notice says no payment is taken).

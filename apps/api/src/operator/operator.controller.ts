@@ -20,6 +20,7 @@ import { OperatorAuthService } from './operator-auth.service.js';
 import { CurrentOperator, type OperatorContext, operatorSessionDto } from './operator-context.js';
 import { OperatorOrganisationsService } from './operator-organisations.service.js';
 import { OperatorPlansService } from './operator-plans.service.js';
+import { OperatorSupportRequestsService } from './operator-support-requests.service.js';
 import { OperatorSupportService } from './operator-support.service.js';
 import {
   type AuditFilters,
@@ -38,6 +39,8 @@ import {
   type OrganisationListQuery,
   type StatusChangeBody,
   statusChangeSchema,
+  type SupportRequestListQuery,
+  supportRequestListQuery,
   type UnfinishedResolveBody,
   unfinishedResolveSchema,
 } from './operator.schemas.js';
@@ -56,6 +59,7 @@ export class OperatorController {
     private readonly audit: OperatorAuditService,
     private readonly plans: OperatorPlansService,
     private readonly support: OperatorSupportService,
+    private readonly supportRequests: OperatorSupportRequestsService,
   ) {}
 
   @Post('auth/login')
@@ -223,5 +227,16 @@ export class OperatorController {
     @Client() client: ClientInfo,
   ) {
     return this.plans.resolveUnfinished(params.id, body, operator, client);
+  }
+
+  // ---- M6-TOPS-06 follow-up (ED-83): the Contact support messages of every organisation (read only)
+
+  @Get('support-requests')
+  @OperatorOnly()
+  @NoStore()
+  supportRequestList(
+    @Query(new ZodValidationPipe(supportRequestListQuery, 'query')) query: SupportRequestListQuery,
+  ) {
+    return this.supportRequests.list(query);
   }
 }

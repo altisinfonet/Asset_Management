@@ -36,6 +36,8 @@ export const IDENTITY_TENANT_TABLES = [
   // M6-TOPS-04 (ED-82): its support sessions and grants (they point at the directory row)
   'support_session_lookup',
   'support_grant_lookup',
+  // M6-TOPS-06 follow-up (ED-83): the copies of its Contact support messages (they point at the directory row)
+  'support_request_lookup',
   'tenant_overview',
   'tenant_directory',
 ] as const;

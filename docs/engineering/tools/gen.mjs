@@ -5754,6 +5754,52 @@ S_.Me.required.push('mfa_policy');
   });
 }
 // [OPS-AUDIT] END
+// [OPS-SUPPORT-REQUESTS] BEGIN The operator console's Support requests page (M6-TOPS-06 follow-up, ED-83, ED-58
+// amendment of 2026-12-11): the Contact support messages of every organisation, read from their control-plane copy
+// (`identity.support_request_lookup`, migration 0700); the console's role never reads the tenant table.
+{
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential).' };
+  const OP_404 = { codes: ['not-found'], text: 'The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset).' };
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const CATEGORY = en(['question', 'problem', 'billing', 'other'], { description: 'What the message is about: `question`, `problem` ("Something is not working"), `billing` or `other`.' });
+  S_.OperatorSupportRequest = obj({
+    id: uuid(),
+    reference: str({ pattern: '^SR-[0-9A-HJKMNP-TV-Z]{8}$', examples: ['SR-0H2K9TQZ'], description: 'What the person quotes; also in the subject of the email to support.' }),
+    received_at: dt({ description: 'When the message was stored (and mailed to the support address).' }),
+    organisation: obj({
+      id: uuid('Organisation (tenant) id.'),
+      name: str({ examples: ['Oak Valley School'], description: 'Its name now (when counted), else its name when the message was sent.' }),
+      slug: str({ examples: ['oak-valley'] }),
+      status: en(['active', 'suspended', 'pending_deletion']),
+    }, ['id', 'name', 'slug', 'status']),
+    person: obj({
+      id: uuid('The login (user) that sent it.'),
+      name: str({ examples: ['Maria Lopez'] }),
+      email: str({ format: 'email', examples: ['maria.lopez@example.org'], description: 'Where support replies.' }),
+      roles: str({ examples: ['Administrator'], description: 'The person\'s roles when the message was sent (`Technician (location)` for a role limited to a site); empty without a role.' }),
+    }, ['id', 'name', 'email', 'roles']),
+    category: CATEGORY,
+    message: str({ minLength: 10, maxLength: 5000, examples: ['Labels print blank on our Brother QL-820 since this morning.'], description: 'The text the person sent to us, as written (also in the email to support).' }),
+    app_version: nstr({ examples: ['0.6.7'], description: 'The version of the app it was sent from (the phone app\'s or the web app\'s), if given.' }),
+    user_agent: nstr({ description: 'The browser or phone app that sent it.' }),
+  }, ['id', 'reference', 'received_at', 'organisation', 'person', 'category', 'message', 'app_version', 'user_agent']);
+  S_.OperatorSupportRequestList = obj({ data: arr(S('OperatorSupportRequest')), page: S('PageInfo') }, ['data', 'page']);
+
+  addOp('/v1/operator/support-requests', 'get', {
+    tag: 'Operator', id: 'listOperatorSupportRequests', summary: 'Contact support messages of every organisation', hasId: false, extensions: OPERATOR,
+    description: 'The Contact support messages (`POST /v1/support/requests`, ED-83) of every organisation, newest first: the reference, when it was received, the organisation, the person (name, email, roles), the category, the message, the app version and the user agent. The same details as the email to the support address; nothing secret (no session, token, key or IP address). Read from the control-plane copy the api writes with each message (the console never reads an organisation\'s own tables); read only, and not written to the operator audit log (no list of the console is). **Filters**: `organisation_id`, `category` (comma-separated, OR-ed), `from` / `to` (UTC days, both inclusive). Cursor-paginated (`limit` 1-200, default 50); the cursor is bound to the filters (`400 invalid-cursor` otherwise). A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`).',
+    params: [
+      P('Cursor'), P('Limit'),
+      qp('organisation_id', uuid(), 'Only the messages of this organisation.'),
+      arrQ('category', CATEGORY, 'Only these categories.'),
+      qp('from', date(), 'Received on or after this day (UTC).'),
+      qp('to', date(), 'Received on or before this day (UTC); not before `from`.'),
+    ],
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'A page of messages.', S('OperatorSupportRequestList'), { replay: false }) },
+  });
+}
+// [OPS-SUPPORT-REQUESTS] END
 
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.

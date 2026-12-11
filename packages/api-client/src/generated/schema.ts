@@ -3981,6 +3981,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/support-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contact support messages of every organisation
+         * @description The Contact support messages (`POST /v1/support/requests`, ED-83) of every organisation, newest first: the reference, when it was received, the organisation, the person (name, email, roles), the category, the message, the app version and the user agent. The same details as the email to the support address; nothing secret (no session, token, key or IP address). Read from the control-plane copy the api writes with each message (the console never reads an organisation's own tables); read only, and not written to the operator audit log (no list of the console is). **Filters**: `organisation_id`, `category` (comma-separated, OR-ed), `from` / `to` (UTC days, both inclusive). Cursor-paginated (`limit` 1-200, default 50); the cursor is bound to the filters (`400 invalid-cursor` otherwise). A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`).
+         */
+        get: operations["listOperatorSupportRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/support-sessions": {
         parameters: {
             query?: never;
@@ -12699,6 +12719,77 @@ export interface components {
         };
         OperatorList: {
             data: components["schemas"]["Operator"][];
+        };
+        OperatorSupportRequest: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description What the person quotes; also in the subject of the email to support.
+             * @example SR-0H2K9TQZ
+             */
+            reference: string;
+            /**
+             * Format: date-time
+             * @description When the message was stored (and mailed to the support address).
+             */
+            received_at: string;
+            organisation: {
+                /**
+                 * Format: uuid
+                 * @description Organisation (tenant) id.
+                 */
+                id: string;
+                /**
+                 * @description Its name now (when counted), else its name when the message was sent.
+                 * @example Oak Valley School
+                 */
+                name: string;
+                /** @example oak-valley */
+                slug: string;
+                /** @enum {string} */
+                status: "active" | "suspended" | "pending_deletion";
+            };
+            person: {
+                /**
+                 * Format: uuid
+                 * @description The login (user) that sent it.
+                 */
+                id: string;
+                /** @example Maria Lopez */
+                name: string;
+                /**
+                 * Format: email
+                 * @description Where support replies.
+                 * @example maria.lopez@example.org
+                 */
+                email: string;
+                /**
+                 * @description The person's roles when the message was sent (`Technician (location)` for a role limited to a site); empty without a role.
+                 * @example Administrator
+                 */
+                roles: string;
+            };
+            /**
+             * @description What the message is about: `question`, `problem` ("Something is not working"), `billing` or `other`.
+             * @enum {string}
+             */
+            category: "question" | "problem" | "billing" | "other";
+            /**
+             * @description The text the person sent to us, as written (also in the email to support).
+             * @example Labels print blank on our Brother QL-820 since this morning.
+             */
+            message: string;
+            /**
+             * @description The version of the app it was sent from (the phone app's or the web app's), if given.
+             * @example 0.6.7
+             */
+            app_version: string | null;
+            /** @description The browser or phone app that sent it. */
+            user_agent: string | null;
+        };
+        OperatorSupportRequestList: {
+            data: components["schemas"]["OperatorSupportRequest"][];
+            page: components["schemas"]["PageInfo"];
         };
     };
     responses: {
@@ -35350,6 +35441,119 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             /** @description Unknown organisation or session, or the operator console is not enabled on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listOperatorSupportRequests: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Only the messages of this organisation. */
+                organisation_id?: string;
+                /** @description Only these categories. */
+                category?: ("question" | "problem" | "billing" | "other")[];
+                /** @description Received on or after this day (UTC). */
+                from?: string;
+                /** @description Received on or before this day (UTC); not before `from`. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of messages. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "reference": "SR-0H2K9TQZ",
+                     *           "received_at": "2026-12-08T09:30:00Z",
+                     *           "organisation": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "name": "Oak Valley School",
+                     *             "slug": "oak-valley",
+                     *             "status": "active"
+                     *           },
+                     *           "person": {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "name": "Maria Lopez",
+                     *             "email": "maria.lopez@example.org",
+                     *             "roles": "Administrator"
+                     *           },
+                     *           "category": "question",
+                     *           "message": "Labels print blank on our Brother QL-820 since this morning.",
+                     *           "app_version": "0.6.7",
+                     *           "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorSupportRequestList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

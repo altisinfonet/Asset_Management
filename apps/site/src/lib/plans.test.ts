@@ -32,8 +32,8 @@ describe('pricing page plans match the API plan table', () => {
   it.each(SITE_PLANS.map((p) => [p.key, p] as const))(
     '%s: the lines say what the billing page says',
     (key, plan) => {
-      // SAML is not built yet (M6-SSO): the site adds "(coming soon)" to the API's wording
-      const lines = planLines(plan).map((line) => line.replace(/ \(coming soon\)$/, ''));
+      // SAML is not built yet (M6-SSO): the API's own lines say "(coming soon)", so they match word for word
+      const lines = planLines(plan);
       // the API's lines for the counted limits, storage, retention and API rate appear word for word
       for (const line of PLANS[key].includes) {
         if (/assets|licences|GB|Audit log|API|location scoping|SAML|Named contact/.test(line)) {

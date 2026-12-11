@@ -37,6 +37,10 @@
         "$TURBO_ROOT$/apps/web/src/i18n/messages/account-deletion.ts"
       ]
     },
+    "@assettracker/schemas#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/guides/*.md"]
+    },
     "@assettracker/site#test": {
       "dependsOn": ["^build"],
       "inputs": [

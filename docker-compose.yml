@@ -379,6 +379,8 @@ services:
       API_PROXY_URL: http://api:3000
       # Comma-separated hosts/IPs allowed to load the dev server's assets and HMR (e.g. 192.168.1.101); see next.config.ts
       DEV_ALLOWED_ORIGINS: ${DEV_ALLOWED_ORIGINS:-}
+      # The public website the Help page links the guides to (apps/site; `pnpm --filter @assettracker/site dev`)
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3005}
     ports:
       - '${WEB_PORT:-3001}:3001'
     volumes:

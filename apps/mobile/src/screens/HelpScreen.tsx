@@ -3,10 +3,12 @@ import {
   SUPPORT_EMAIL,
   SUPPORT_MESSAGE_MAX,
   SUPPORT_MESSAGE_MIN,
+  guidesIndexUrl,
   type SupportCategory,
 } from '@assettracker/schemas';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
+import { configuredSiteUrl } from '@/lib/config';
 import { isOffline, problemOf } from '@/lib/problem';
 import type { SupportRequest } from '@/lib/support-api';
 import { Segmented } from '@/ui/controls';
@@ -53,7 +55,8 @@ export function sendFailure(err: unknown): string {
 }
 
 /**
- * Help and support (M6-TOPS-06, ED-83), from the Me tab: the support address (tap to write an email), the Contact
+ * Help and support (M6-TOPS-06, ED-83), from the Me tab: the guides on the public website (`${site}/help/`, opened in
+ * the browser), the support address (tap to write an email), the Contact
  * support form (a subject and a message; the reply goes to the signed-in person's email) and what happens when support
  * needs to look into the organisation's data (an Administrator grants support access on the web; support looks in
  * through the web app only, the phone app has no support mode).
@@ -63,12 +66,15 @@ export function HelpScreen({
   onSend,
   onBack,
   openLink = (url: string) => void Linking.openURL(url).catch(() => undefined),
+  guidesUrl = guidesIndexUrl(configuredSiteUrl()),
 }: {
   /** The signed-in person's email: where support replies. */
   email: string | null;
   onSend: (input: { category: SupportCategory; message: string }) => Promise<SupportRequest>;
   onBack: () => void;
   openLink?: (url: string) => void;
+  /** The guide index on the public website (`EXPO_PUBLIC_SITE_URL` or the Cloud website, `/help/`). */
+  guidesUrl?: string;
 }) {
   const t = useTheme();
   const [category, setCategory] = useState<SupportCategory>('question');
@@ -108,6 +114,15 @@ export function HelpScreen({
       </Text>
 
       <Card style={{ paddingVertical: 4 }}>
+        <ListItem
+          title="Guides"
+          subtitle="Step-by-step help on our website"
+          icon="book-open"
+          iconColor={t.colors.info.text}
+          onPress={() => openLink(guidesUrl)}
+          accessibilityHint="Opens the guides in your browser"
+          testID="help-guides"
+        />
         <ListItem
           title="Email support"
           subtitle={SUPPORT_EMAIL}

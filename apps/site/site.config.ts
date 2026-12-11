@@ -94,12 +94,14 @@ export const siteConfig: SiteConfig = resolveSiteConfig({
 /** The site's own origin, e.g. `https://assettrack.com`. */
 export const siteUrl = `https://${siteConfig.domain}`;
 
-/** Sign-up and sign-in links into the web app. */
+/** Sign-up, sign-in and Help and support links into the web app. */
 export const appLinks = {
   signup: `${siteConfig.appUrl}/signup`,
   login: `${siteConfig.appUrl}/login`,
   /** The app itself (signed-in users find Help and support in its menu). */
   app: `${siteConfig.appUrl}/`,
+  /** Help and support in the app (an anonymous visitor signs in first and comes back to it). */
+  help: `${siteConfig.appUrl}/help`,
 };
 
 /**

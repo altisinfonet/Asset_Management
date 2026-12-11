@@ -24559,6 +24559,144 @@ paths:
           source: |-
             curl -X GET "$AT_BASE_URL/v1/operator/support-grants" \
               -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+  /v1/operator/support-requests:
+    get:
+      tags:
+        - Operator
+      operationId: listOperatorSupportRequests
+      summary: Contact support messages of every organisation
+      description: "The Contact support messages (`POST /v1/support/requests`, ED-83) of every organisation, newest first: the reference, when it was received, the organisation, the person (name, email, roles), the category, the message, the app version and the user agent. The same details as the email to the support address; nothing secret (no session, token, key or IP address). Read from the control-plane copy the api writes with each message (the console never reads an organisation's own tables); read only, and not written to the operator audit log (no list of the console is). **Filters**: `organisation_id`, `category` (comma-separated, OR-ed), `from` / `to` (UTC days, both inclusive). Cursor-paginated (`limit` 1-200, default 50); the cursor is bound to the filters (`400 invalid-cursor` otherwise). A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: organisation_id
+          in: query
+          description: Only the messages of this organisation.
+          schema:
+            type: string
+            format: uuid
+        - name: category
+          in: query
+          description: Only these categories.
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - question
+                - problem
+                - billing
+                - other
+              description: 'What the message is about: `question`, `problem` ("Something is not working"), `billing` or `other`.'
+        - name: from
+          in: query
+          description: Received on or after this day (UTC).
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Received on or before this day (UTC); not before `from`.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: A page of messages.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportRequestList"
+              example:
+                data:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    reference: SR-0H2K9TQZ
+                    received_at: "2026-12-08T09:30:00Z"
+                    organisation:
+                      id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      name: Oak Valley School
+                      slug: oak-valley
+                      status: active
+                    person:
+                      id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      name: Maria Lopez
+                      email: maria.lopez@example.org
+                      roles: Administrator
+                    category: question
+                    message: Labels print blank on our Brother QL-820 since this morning.
+                    app_version: 0.6.7
+                    user_agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)
+                page:
+                  next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
+                  has_more: false
+                  total: 3
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential). Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/support-requests?limit=50" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
   /v1/operator/support-sessions:
     get:
       tags:
@@ -51628,6 +51766,125 @@ components:
             $ref: "#/components/schemas/Operator"
       required:
         - data
+    OperatorSupportRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^SR-[0-9A-HJKMNP-TV-Z]{8}$
+          examples:
+            - SR-0H2K9TQZ
+          description: What the person quotes; also in the subject of the email to support.
+        received_at:
+          type: string
+          format: date-time
+          description: When the message was stored (and mailed to the support address).
+        organisation:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+              description: Organisation (tenant) id.
+            name:
+              type: string
+              examples:
+                - Oak Valley School
+              description: Its name now (when counted), else its name when the message was sent.
+            slug:
+              type: string
+              examples:
+                - oak-valley
+            status:
+              type: string
+              enum:
+                - active
+                - suspended
+                - pending_deletion
+          required:
+            - id
+            - name
+            - slug
+            - status
+        person:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+              description: The login (user) that sent it.
+            name:
+              type: string
+              examples:
+                - Maria Lopez
+            email:
+              type: string
+              format: email
+              examples:
+                - maria.lopez@example.org
+              description: Where support replies.
+            roles:
+              type: string
+              examples:
+                - Administrator
+              description: The person's roles when the message was sent (`Technician (location)` for a role limited to a site); empty without a role.
+          required:
+            - id
+            - name
+            - email
+            - roles
+        category:
+          type: string
+          enum:
+            - question
+            - problem
+            - billing
+            - other
+          description: 'What the message is about: `question`, `problem` ("Something is not working"), `billing` or `other`.'
+        message:
+          type: string
+          minLength: 10
+          maxLength: 5000
+          examples:
+            - Labels print blank on our Brother QL-820 since this morning.
+          description: The text the person sent to us, as written (also in the email to support).
+        app_version:
+          type:
+            - string
+            - "null"
+          examples:
+            - 0.6.7
+          description: The version of the app it was sent from (the phone app's or the web app's), if given.
+        user_agent:
+          type:
+            - string
+            - "null"
+          description: The browser or phone app that sent it.
+      required:
+        - id
+        - reference
+        - received_at
+        - organisation
+        - person
+        - category
+        - message
+        - app_version
+        - user_agent
+    OperatorSupportRequestList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorSupportRequest"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - data
+        - page
 x-problem-codes:
   bad-request:
     status:

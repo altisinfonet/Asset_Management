@@ -4733,6 +4733,59 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   regenerated and checked. Own compose project `atorgflt` (ports 64301-64307, infrastructure only, no image built),
   removed afterwards.
 
+### B.89 Help and support follow-ups: SAML "coming soon", the guides linked, the operator's Support requests - 2026-12-11 (unreleased, in 0.6.8)
+
+- **Scope:** three founder-approved follow-ups of 2026-12-11 (ED-77, ED-83 and ED-58 amendments). (1) SAML single
+  sign-on is not built (M6-SSO): the plan lines of the API catalogue (`includes`) and of the app's plan cards say
+  "(coming soon)"; the public site's pricing lines are now the API's word for word (its test no longer strips a
+  suffix); the operator's SAML add-on checkbox keeps its label and gains the hint "Not built yet: the add-on is
+  recorded for the contract." (2) The web Help page links every customer guide (24, the list `GUIDES` of
+  `@assettracker/schemas`) to `${NEXT_PUBLIC_SITE_URL}/help/<slug>/` in a new tab ("(opens in a new tab)" for screen
+  readers; 24 px targets), with "All guides on the website"; new web build setting `NEXT_PUBLIC_SITE_URL` (default
+  `http://localhost:3005`; `.env.example`, compose web profile, developer guide, README); the phone's Help and support
+  gains a Guides row (`CLOUD_SITE_URL`, `EXPO_PUBLIC_SITE_URL`); the site's Contact and Help pages link
+  `${appUrl}/help` (`appLinks.help`). (3) Operator console > **Support requests** (`/operator/support-requests`, nav
+  between Sign-ups and Audit log): filters (organisation, subject, received from / to) in the address, newest first,
+  25 a page with Load more, a drawer with the whole message, Reply by email and Only this organisation;
+  `GET /v1/operator/support-requests` (`listOperatorSupportRequests`, contract block `[OPS-SUPPORT-REQUESTS]`, 344
+  operations); **migration 0700** `identity.support_request_lookup`, written by the api with each message on the
+  sign-in pool, last inside the tenant transaction, and backfilled per organisation under its RLS context. Found and
+  fixed on the way: the outbox subscriber that mails a Contact support message read the slug on the sign-in pool,
+  which only the api role has, so in the worker every message's emails failed until dead-lettered; it reads the
+  directory with the runtime role now.
+- **Security review:** the operator role still has no USAGE on schema `app`; its new privilege is SELECT on the copy
+  only (role audit both ways: `app_operator` SELECT, `app_identity` INSERT only, `app_retention` SELECT and DELETE,
+  `app_user` nothing; the e2e suite proves each refusal with `42501`, including a forged insert by the runtime role).
+  The copy holds what the support mailbox already receives (no session, token, key or IP); it is deleted with the
+  organisation (the purge's table list) and a person's copies at their erasure (DSAR, "Delete my account"). Every
+  filter is a bound parameter; the cursor is bound to the filters (`400 invalid-cursor`); a bad value is `400` with
+  `query:<name>`; an operator session is required (`401` without one, with a tenant session). Operator reads are not
+  audited anywhere in the console, so this list is not either (ED-58 amendment). Guide links open with
+  `rel="noopener noreferrer"`. The migration is expand-only (classifier: one reviewed DO block, `compatible:`).
+- **Tests:** API e2e `test/operator/support-requests.e2e.test.ts` (10 tests: the copy written with the message and
+  listed; a refused message leaves none and a technician's roles; filters by organisation, category and days with
+  pages; seven bad values and a cursor of other filters; no credential and a tenant session `401`; the four database
+  roles; the migration's backfill run again restores a deleted copy and adds nothing on a second run; the subscriber
+  mails without a sign-in pool; an erased person's copies deleted); the route-replay and scope-replay exemptions, the
+  role matrix and route rules (21 operator operations). API unit: the identity table count (31). Web unit:
+  `support-requests-screen.test.tsx` (list, Load more, the drawer, Only this organisation, filters from the address,
+  view helpers, no session), `help-screen.test.tsx` (links, new tab, every guide but 10, the setting),
+  `plan-screen.test.tsx` and `plan-and-signups.test.tsx` (coming soon, the checkbox hint). Schemas unit
+  `guides.test.ts` (every guide file has an entry, titles = headings, URLs). Site unit `plans.test.ts` (the API's lines
+  word for word) and `config.test.ts` (`appLinks.help`); site e2e (Contact and Help link the app's Help). Mobile jest
+  (the Guides row, `configuredSiteUrl`). Mock e2e `operator-support-requests.spec.ts` (nav, list, Load more, drawer,
+  filters, the organisation link, axe light and dark), `help.spec.ts` (guide links), `plans.spec.ts`.
+- **Results:** API e2e 1270/1270 directly and 1270/1270 through PgBouncer (114 files each), 0 skipped
+  (`assert-no-skips.mjs`); API unit 1057 (85 files); web unit 1469 (139 files); schemas unit 23; site unit 48 and site
+  e2e 41 (after a build; the help-index count now follows docs/guides: it said 23 and failed since guide 25); mobile
+  jest 452 (45 suites); mock e2e 1196 passed, 0 failed with `--workers=3` on a fresh `build-mock` export (port 63611);
+  `turbo lint typecheck test build --concurrency=2` 28/28 (a first run had three web unit timeouts under load, two in
+  imports, none on a rerun); migration classifier, schema lint and role audit clean; Prisma schema regenerated with
+  `db:pull`; Prettier clean; contract, API.md, api-client, developer docs and the UI-API parity manifest (316 actions
+  over 344 operations, 0 problems) regenerated and checked; gitleaks on a clean export: no leaks. Own compose project
+  `atfollow` (ports 64401-64407, infrastructure only, no image built), removed afterwards. Screenshots (1280 px, light
+  and dark): the plan cards, the Help page's guide links, the Support requests list and drawer.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

@@ -51,8 +51,12 @@ export default function ContactPage() {
               problem with you.
             </p>
             <p className="mt-4">
-              <a href={appLinks.login} className={buttonClass('secondary')}>
-                Sign in
+              <a
+                href={appLinks.help}
+                className={buttonClass('secondary')}
+                data-testid="contact-app-help"
+              >
+                Open Help and support in the app
               </a>
             </p>
           </section>

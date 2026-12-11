@@ -32,6 +32,12 @@ function renderConsole(screenElement: React.ReactElement) {
   );
 }
 
+/** The Plan dialog opens from the row's Actions menu (founder 2026-12-11). */
+async function openPlan(name: string) {
+  await userEvent.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Plan...' }));
+}
+
 describe('operator console: the Plan action (ED-77)', () => {
   beforeEach(() => {
     resetRouter();
@@ -43,7 +49,7 @@ describe('operator console: the Plan action (ED-77)', () => {
     seedOperatorSession();
     renderConsole(<OrganisationsScreen />);
     await screen.findByText('Initech Labs');
-    await userEvent.click(screen.getByRole('button', { name: 'Plan of Initech Labs' }));
+    await openPlan('Initech Labs');
     const dialog = await screen.findByRole('dialog', { name: 'Plan of Initech Labs' });
     expect(await within(dialog).findByTestId('plan-effective')).toHaveTextContent(
       'Now in force: Free, up to 250 active assets',
@@ -84,7 +90,7 @@ describe('operator console: the Plan action (ED-77)', () => {
     seedOperatorSession();
     renderConsole(<OrganisationsScreen />);
     await screen.findByText('Acme Schools');
-    await userEvent.click(screen.getByRole('button', { name: 'Plan of Acme Schools' }));
+    await openPlan('Acme Schools');
     const dialog = await screen.findByRole('dialog', { name: 'Plan of Acme Schools' });
     expect(await within(dialog).findByTestId('plan-usage')).toHaveTextContent(
       'Files: 7.4 GB of 50 GB. Audit log kept up to 36 months.',
@@ -113,7 +119,7 @@ describe('operator console: the Plan action (ED-77)', () => {
     seedOperatorSession();
     renderConsole(<OrganisationsScreen />);
     await screen.findByText('Initech Labs');
-    await userEvent.click(screen.getByRole('button', { name: 'Plan of Initech Labs' }));
+    await openPlan('Initech Labs');
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByTestId('plan-effective');
     await userEvent.type(within(dialog).getByLabelText(/^User limit/), 'ten');
@@ -127,7 +133,7 @@ describe('operator console: the Plan action (ED-77)', () => {
     seedOperatorSession();
     renderConsole(<OrganisationsScreen />);
     await screen.findByText('Acme Schools');
-    await userEvent.click(screen.getByRole('button', { name: 'Plan of Acme Schools' }));
+    await openPlan('Acme Schools');
     const dialog = await screen.findByRole('dialog', { name: 'Plan of Acme Schools' });
     const facts = await within(dialog).findByTestId('operator-plan-subscription');
     expect(within(facts).getByText('sub_EXAMPLEonly0001')).toBeVisible();

@@ -89,13 +89,16 @@ Open `/operator` (it sends you to `/operator/login`), enter the email, the passw
    categories, label templates, the first-run set-up guide that the owner meets on the first sign-in, guide
    [12](../guides/12-set-up-your-organisation.md)) and the owner gets the same invitation mail an administrator's invitation sends, with a link valid for
    7 days. Locally the mail is in Mailpit (http://localhost:8025).
-4. The list shows the owner as **Invitation pending** until they accept. **Resend invitation** sends a new link (the
-   old one stops working); it is offered only while the invitation is pending.
+4. The list shows the owner as **Invitation pending** until they accept. **Resend invitation** in the row's **Actions**
+   menu (⋯) sends a new link (the old one stops working); it is offered only while the invitation is pending.
 
 A slug that already exists is refused ("An organisation with the slug … already exists"): the console never reuses an
 existing organisation.
 
 ## 5. Suspend and reactivate
+
+Every action on an organisation is in its row's **Actions** menu (⋯, since 0.6.7): **Resend invitation** (while the
+owner is invited), **Plan...**, **Audit log**, then **Suspend...** or **Reactivate...**; each "..." item asks first.
 
 **Suspend** (with an optional reason) stops the organisation at once: its people cannot sign in, open sessions, phone
 sign-ins and API keys are refused (`403 tenant-inactive`, "This workspace is not active. Contact your administrator."),
@@ -121,7 +124,7 @@ again.
 
 ## 6a. Plan (M6-BILL-05, ED-77)
 
-**Plan** on an organisation's row sets its plan by hand, for an invoiced customer or to correct one: the plan, how it is
+**Plan...** in an organisation's row **Actions** menu (⋯) sets its plan by hand, for an invoiced customer or to correct one: the plan, how it is
 paid (**Card (self-service)**, **Invoiced by us**, **None**), an active-asset limit and a user limit (blank = the plan's
 own), the SAML add-on (Pro only; Enterprise includes it), the contract start and end (inclusive), grace days after the
 end (blank = `PLAN_GRACE_DAYS`, 14) and a note (invoice or PO number). The organisation sees the change within 30 seconds
@@ -153,8 +156,8 @@ first labels.
 ## 7. Audit log
 
 **Audit log** lists every operator action and sign-in attempt, newest first: time, operator (or the email tried), what
-was done, the organisation, succeeded or failed, and the IP address. From an organisation's row, **Audit log** shows
-only that organisation. The log cannot be changed or deleted by the console's role.
+was done, the organisation, succeeded or failed, and the IP address. From an organisation's row **Actions** menu (⋯),
+**Audit log** shows only that organisation. The log cannot be changed or deleted by the console's role.
 
 ## 8. Troubleshooting
 

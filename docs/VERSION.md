@@ -59,6 +59,16 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   problems ("Choose a column for the category ...") say which fields must be matched. Hints that started with
   "Optional." or "Required." lost those words.
 
+- **Operator console: one Actions menu per organisation** (founder 2026-12-11). The Organisations table's row actions
+  (Resend invitation, Plan, Audit log, Suspend / Reactivate) wrapped into a tall stack of mixed buttons and a link once
+  the Support access column made the table wide. Each row now has one **Actions** button (⋯, "Actions for {name}")
+  that opens a menu: **Resend invitation** (only while the owner is invited and the organisation active), **Plan...**,
+  **Audit log** (still a link), a separator, then **Suspend...** (in the danger colour) or **Reactivate...**; the
+  confirmation and Plan dialogs are unchanged. **Start support session** stays in the Support access column. The
+  accessible names "Suspend {name}", "Plan of {name}", "Audit log of {name}" and "Resend invitation for {name}" are
+  gone (the menu items are named by their text); the operator guide and the M4/M6 checklists say "the **Actions** menu
+  (⋯) > ...".
+
 ## 0.6.6 - 2026-12-11 - Plan limits and the support console
 
 Each plan now also limits stored files, how long the audit log is kept and how many imports and exports run at once

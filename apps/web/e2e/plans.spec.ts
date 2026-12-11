@@ -598,7 +598,8 @@ test.describe('operator console', () => {
     await page.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Organisations' })).toBeVisible();
-    await page.getByRole('button', { name: 'Plan of Initech Labs' }).click();
+    await page.getByRole('button', { name: 'Actions for Initech Labs' }).click();
+    await page.getByRole('menuitem', { name: 'Plan...' }).click();
     const dialog = page.getByRole('dialog', { name: 'Plan of Initech Labs' });
     await expect(dialog.getByTestId('plan-effective')).toHaveText(
       'Now in force: Free, up to 250 active assets',
@@ -618,7 +619,8 @@ test.describe('operator console', () => {
     await expect(row).toContainText('Invoiced by us');
 
     // ED-81: the storage and audit-retention overrides, and what is used
-    await page.getByRole('button', { name: 'Plan of Acme Schools' }).click();
+    await page.getByRole('button', { name: 'Actions for Acme Schools' }).click();
+    await page.getByRole('menuitem', { name: 'Plan...' }).click();
     const acme = page.getByRole('dialog', { name: 'Plan of Acme Schools' });
     await expect(acme.getByTestId('plan-usage')).toContainText('Files: 7.4 GB of 50 GB.');
     await acme.getByLabel(/^Storage for files/).fill('75');

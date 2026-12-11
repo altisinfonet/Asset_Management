@@ -39,6 +39,8 @@ export const planMessages = {
       licenses: 'Software licences',
       storage: 'Files and photos',
       storageHint: 'Attachments, photos and import files. Exports never count.',
+      licensesHint: 'The software licences you keep track of.',
+      usersHint: 'Everyone who can sign in, in any role.',
     },
     retention: {
       title: 'Audit log',

@@ -354,6 +354,7 @@ function UsageCard({ plan }: { plan: OrganisationPlan }) {
           />
           <UsageMeter
             label={t('plan.meters.licenses')}
+            hint={t('plan.meters.licensesHint')}
             used={plan.usage.licenses}
             limit={plan.limits.licenses}
             testId="plan-meter-licenses"
@@ -361,6 +362,7 @@ function UsageCard({ plan }: { plan: OrganisationPlan }) {
           />
           <UsageMeter
             label={t('plan.meters.users')}
+            hint={t('plan.meters.usersHint')}
             used={plan.usage.users}
             limit={plan.limits.users}
             testId="plan-meter-users"

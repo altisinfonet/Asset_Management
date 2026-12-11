@@ -284,13 +284,26 @@ export function UsageMeter({
     limit === null
       ? t('plan.usageUnlimited', { used: show(used) })
       : t('plan.usageLabel', { used: show(used), limit: show(limit) });
+  // the count large, then "of 500" or "(unlimited)" small (founder 2026-12-11: every meter the same shape)
+  const usedText = show(used);
+  const rest = text.startsWith(usedText) ? text.slice(usedText.length) : null;
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid={testId}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-base font-medium text-text">{label}</span>
-        <span className="text-base text-text tabular-nums">{text}</span>
-      </div>
-      {limit === null ? null : (
+      <span className="text-sm font-medium text-muted">{label}</span>
+      <p className="text-base text-text tabular-nums">
+        {rest === null ? (
+          text
+        ) : (
+          <>
+            <span className="text-xl font-semibold">{usedText}</span>
+            <span className="text-sm text-muted">{rest}</span>
+          </>
+        )}
+      </p>
+      {limit === null ? (
+        // no bar without a limit, but the same space, so the hints line up
+        <div aria-hidden className="h-2" />
+      ) : (
         <div
           role="meter"
           aria-label={label}

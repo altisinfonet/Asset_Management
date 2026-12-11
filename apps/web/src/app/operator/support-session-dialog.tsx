@@ -1,9 +1,9 @@
 'use client';
 
 import { LifeBuoy } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { FormError } from '@/components/auth/form-error';
-import { Badge } from '@/components/ui/badge';
+import { badgeVariants } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -15,7 +15,9 @@ import {
 } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Input, Textarea } from '@/components/ui/input';
+import { Tooltip } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n';
+import { cn } from '@/lib/cn';
 import type { UiError } from '@/lib/api';
 import { uiErrorText } from '@/lib/error-text';
 import { toOperatorError } from '@/lib/operator/api';
@@ -32,41 +34,57 @@ export interface SupportTarget {
 }
 
 /**
- * The organisation row's support access (ED-82): "Support access granted until ... (read-only)" with
- * the Administrator's note and Start support session, or "No support access" (no way to look in).
+ * The organisation row's support access (ED-82), on one line (founder 2026-12-11): a short calm badge
+ * "Read-only until Dec 12, 11:12 AM" (the year only when it is not this year) or "No support access"
+ * (no way to look in). The full sentence and the Administrator's note are in the badge's tooltip (the
+ * badge takes keyboard focus) and, for screen readers, in its description. Start support session... is
+ * in the row's Actions menu.
  */
-export function SupportGrantCell({
-  organisation,
-  grant,
-  onStart,
-}: {
-  organisation: SupportTarget;
-  grant: OperatorSupportGrant | undefined;
-  onStart: (organisation: SupportTarget, grant: OperatorSupportGrant) => void;
-}) {
-  const { t, formatDateTime } = useI18n();
+export function SupportGrantCell({ grant }: { grant: OperatorSupportGrant | undefined }) {
+  const { t, formatDate, formatDateTime } = useI18n();
+  const describedBy = useId();
   if (!grant) return <span className="text-sm text-muted">{t('support.operator.noGrant')}</span>;
+  const thisYear =
+    formatDate(grant.expires_at, { dateStyle: undefined, year: 'numeric' }) ===
+    formatDate(new Date(), { dateStyle: undefined, year: 'numeric' });
+  const short = formatDateTime(grant.expires_at, {
+    dateStyle: undefined,
+    timeStyle: undefined,
+    month: 'short',
+    day: 'numeric',
+    ...(thisYear ? {} : { year: 'numeric' }),
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  const full = t('support.operator.grantedUntil', {
+    time: formatDateTime(grant.expires_at),
+    level: t(`support.access.levelShort.${grant.level}`),
+  });
+  const note = grant.note ? t('support.operator.grantNote', { note: grant.note }) : null;
   return (
-    <span className="flex flex-col items-start gap-1" data-testid="operator-support-grant">
-      <Badge tone="warning" icon={LifeBuoy}>
-        {t('support.operator.grantedUntil', {
-          time: formatDateTime(grant.expires_at),
-          level: t(`support.access.levelShort.${grant.level}`),
-        })}
-      </Badge>
-      {grant.note ? (
-        <span className="text-sm break-words text-muted">
-          {t('support.operator.grantNote', { note: grant.note })}
-        </span>
-      ) : null}
-      <Button
-        size="sm"
-        onClick={() => onStart(organisation, grant)}
-        aria-label={t('support.operator.startNamed', { name: organisation.name })}
+    <>
+      <Tooltip
+        content={
+          <span className="flex flex-col gap-0.5">
+            <span>{full}</span>
+            {note ? <span className="break-words">{note}</span> : null}
+          </span>
+        }
       >
-        {t('support.operator.start')}
-      </Button>
-    </span>
+        <span
+          tabIndex={0}
+          aria-describedby={describedBy}
+          className={cn(badgeVariants({ tone: 'info' }), 'cursor-default')}
+          data-testid="operator-support-grant"
+        >
+          <LifeBuoy aria-hidden className="size-3.5 shrink-0" />
+          {t(`support.operator.badge.${grant.level}`, { time: short })}
+        </span>
+      </Tooltip>
+      <span id={describedBy} className="sr-only">
+        {note ? `${full}. ${note}` : full}
+      </span>
+    </>
   );
 }
 

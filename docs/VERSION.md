@@ -101,10 +101,21 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   the Support access column made the table wide. Each row now has one **Actions** button (⋯, "Actions for {name}")
   that opens a menu: **Resend invitation** (only while the owner is invited and the organisation active), **Plan...**,
   **Audit log** (still a link), a separator, then **Suspend...** (in the danger colour) or **Reactivate...**; the
-  confirmation and Plan dialogs are unchanged. **Start support session** stays in the Support access column. The
+  confirmation and Plan dialogs are unchanged. **Start support session...** moved into the menu as well (below). The
   accessible names "Suspend {name}", "Plan of {name}", "Audit log of {name}" and "Resend invitation for {name}" are
   gone (the menu items are named by their text); the operator guide and the M4/M6 checklists say "the **Actions** menu
   (⋯) > ...".
+
+- **Operator console: the Support access column is one short line** (founder 2026-12-11). An organisation with a
+  support access grant showed a long warning-coloured badge "Support access granted until ... (Read-only)", the note
+  and a **Start support session** button, which made its row three times taller. The column now shows one calm (info)
+  badge, **Read-only until Dec 12, 11:12 AM** or **Changes allowed until ...** (the year only when it is not this
+  year); the full sentence and the Administrator's note are in the badge's tooltip (it takes keyboard focus, and
+  screen readers read both as its description). **Start support session...** is now the first item of the row's
+  **Actions** menu (⋯), offered only while a grant is in force and the organisation is active, and opens the same
+  dialog (reason and authenticator code). The accessible name "Start support session in {name}" is gone. No API
+  change.
+
 ### Removed
 
 - **The operator console's approval of a second Free organisation** (founder decision 2026-12-11, plan decisions 30

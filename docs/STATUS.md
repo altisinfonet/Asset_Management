@@ -943,7 +943,8 @@ external pen test wait on the founder.
 - **The customer:** Settings > Support access: 1 hour, 24 hours (default) or 7 days; read-only by default or "Allow
   changes"; a note; Revoke; expiry by itself; one grant at a time; the list of support sessions and what each did; the
   Administrators emailed when a session starts.
-- **The operator:** the console's Support access column; Start support session with the authenticator code again and
+- **The operator:** the console's Support access column (one short badge, the note in its tooltip); Start support
+  session... in the row's Actions menu with the authenticator code again and
   a reason; at most an hour (`SUPPORT_SESSION_MINUTES`), never past the grant; the customer's web app with a permanent
   support banner and End session; the Support sessions list with End.
 - **Rules:** a separate principal (`actor_type: support`) acting for the granting Administrator, never the customer's

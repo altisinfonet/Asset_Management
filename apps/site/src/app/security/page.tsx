@@ -87,7 +87,7 @@ function topics(): Topic[] {
       planned: true,
       points: [
         `The cloud service will run in ${siteConfig.hostingRegion}.`,
-        'Managed database backups with a tested restore, monitoring and alerting are being set up for the launch.',
+        'Continuous encrypted database backups kept in a separate storage service, with a tested restore, plus monitoring and alerting, are being set up for the launch.',
         'An independent penetration test is planned before the public launch.',
       ],
     },

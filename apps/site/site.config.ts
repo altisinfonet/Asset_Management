@@ -48,7 +48,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   ogImage: '/og.png',
   tagline:
     'Know where every device is: a simple asset register with phone scanning for schools and small teams.',
-  hostingRegion: 'India (AWS Mumbai, ap-south-1)',
+  hostingRegion: 'India',
 };
 
 /** The `NEXT_PUBLIC_SITE_*` variables (see the header). */

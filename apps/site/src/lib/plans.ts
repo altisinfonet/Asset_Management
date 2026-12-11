@@ -121,8 +121,8 @@ export function planLines(plan: SitePlan): string[] {
       : `Up to ${formatCount(plan.licenses)} software licences`,
   ];
   if (plan.locationScoping) lines.push('Limit a person to a site (location scoping)');
-  if (plan.saml === 'addon') lines.push('SAML single sign-on as a paid add-on');
-  if (plan.saml === 'included') lines.push('SAML single sign-on included');
+  if (plan.saml === 'addon') lines.push('SAML single sign-on as a paid add-on (coming soon)');
+  if (plan.saml === 'included') lines.push('SAML single sign-on included (coming soon)');
   lines.push(
     plan.byAgreement
       ? `Files and photos by agreement (${plan.storageGb} GB to start)`

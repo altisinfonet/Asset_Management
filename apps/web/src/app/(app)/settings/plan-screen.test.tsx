@@ -81,7 +81,7 @@ describe('Settings > Plan and billing (ED-77)', () => {
       'Limit a person to a site',
       'API: 120 requests a minute',
     ]);
-    expect(lines('pro')).toContain('SAML single sign-on as an add-on');
+    expect(lines('pro')).toContain('SAML single sign-on as an add-on (coming soon)');
     expect(lines('pro')).toContain('API: 600 requests a minute');
     expect(lines('enterprise')).toEqual([
       '10,000 active assets or more, by agreement',
@@ -90,7 +90,7 @@ describe('Settings > Plan and billing (ED-77)', () => {
       'Files and photos by agreement (250 GB to start)',
       'Audit log kept for 36 months',
       'Limit a person to a site',
-      'SAML single sign-on included',
+      'SAML single sign-on included (coming soon)',
       'API rate by agreement',
       'Custom limits',
       'Invoiced, with contract terms',

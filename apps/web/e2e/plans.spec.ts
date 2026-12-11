@@ -87,7 +87,7 @@ test.describe('Plan and billing', () => {
     await expect(free.getByText('Your plan')).toBeVisible();
     await expect(free.getByRole('button')).toHaveCount(0);
     const pro = page.getByTestId('plan-offer-pro');
-    await expect(pro.getByText('SAML single sign-on as an add-on')).toBeVisible();
+    await expect(pro.getByText('SAML single sign-on as an add-on (coming soon)')).toBeVisible();
     await expect(pro.getByText('Limit a person to a site')).toBeVisible();
     await expect(pro.getByRole('button', { name: 'Upgrade to Pro' })).toBeEnabled();
     const enterprise = page.getByTestId('plan-offer-enterprise');

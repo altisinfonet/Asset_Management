@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.6.7) - No approval of a second Free organisation
+## 0.6.7 - 2026-12-11 - No approval of a second Free organisation
 
 - **Deprecated (2026-12-11; removed not before 2027-06-11):** the `approval_requested` member of
   `403 second-free-organisation` and the `approval_requested` field of `CreateOrganisationStep`
